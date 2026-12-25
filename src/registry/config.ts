@@ -10,7 +10,6 @@ import type { SourceOptions, SourceSpec } from "../resolve/sources/index.js";
 import {
   existsSync,
   mkdirSync,
-  readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -28,6 +27,7 @@ import {
   branchSourceProblem,
   defaultCacheDir,
   ofsHome,
+  parsedOnce,
   withEnvFile,
 } from "../exec/home.js";
 import { identitiesSchema } from "../identity/config.js";
@@ -333,19 +333,20 @@ export function readConfig(
   return { ...config, roles };
 }
 
+const readConfigFile = parsedOnce((text) => parseConfig(parse(text)));
+
 /** The config with the keys the file has, as it is changed and written back. */
 function readWritten(env: NodeJS.ProcessEnv): FileConfig {
   const file = configPath(env);
   if (!existsSync(file)) return configSchema.parse({});
-  let raw: unknown;
   try {
-    raw = parse(readFileSync(file, "utf8"));
+    return readConfigFile(file);
   } catch (error) {
+    if (error instanceof MachineConfigError) throw error;
     throw new MachineConfigError(
       `config.yaml cannot be parsed: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  return parseConfig(raw);
 }
 
 /** The machine config as one process reads it over time: an invalid file changes nothing. */

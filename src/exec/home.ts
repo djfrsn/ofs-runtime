@@ -94,6 +94,26 @@ export function withEnvFile(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return out;
 }
 
+/**
+ * A reader of a home's file, for one that is read often: a runner reads its config on every pass.
+ * The file is read every time, and its text parsed only when it changed. What `parsed` makes of it
+ * is plain data, and each call gives a copy, so what one caller does to its value reaches no other.
+ */
+export function parsedOnce<T>(
+  parsed: (text: string) => T,
+): (file: string) => T {
+  const lastRead = new Map<string, { text: string; value: T }>();
+  return (file) => {
+    const text = readFileSync(file, "utf8");
+    let last = lastRead.get(file);
+    if (last?.text !== text) {
+      last = { text, value: parsed(text) };
+      lastRead.set(file, last);
+    }
+    return structuredClone(last.value);
+  };
+}
+
 /** Lowercase `[a-z0-9-]` slug, never empty, at most 40 characters. */
 export function slugify(name: string): string {
   const slug = name

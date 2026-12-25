@@ -2,7 +2,8 @@
  * What the tests of `ofs start --serve` share: the command started in this process, with what it
  * printed so far, an agent whose turn waits for the test, and a home with one queued task.
  */
-import { afterEach, expect } from "vitest";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { afterAll, afterEach, beforeAll, expect } from "vitest";
 import type { CliOptions } from "../../src/cli/context.js";
 import { runCli } from "../../src/cli/program.js";
 import { FakeAgent, scriptTable } from "../../src/exec/fake-agent.js";
@@ -19,11 +20,11 @@ import {
 } from "./helpers.js";
 
 /**
- * The tests' folders. They are made here, before the hook below that stops what a test left
- * running: hooks run last-registered first, so a runner is stopped before its home is removed.
- * Windows refuses to remove a folder whose files a process still holds open.
+ * The tests' folders. They are removed when the file has ended, since its tests may run beside each
+ * other: by then every runner is stopped. Windows refuses to remove a folder whose files a process
+ * still holds open.
  */
-export const temp = useTemp();
+export const temp = useTemp("file");
 const built = useBuiltCli("quick");
 
 /** The built CLI entry the tests' servers run from. */
@@ -38,32 +39,22 @@ function latch() {
   return { promise, resolve: () => settle.forEach((done) => done()) };
 }
 
-/** A turn of `implement` that waits until the test lets it go. */
-const held: Array<() => void> = [];
-
-export function heldAgent() {
-  const go = latch();
-  const asked = latch();
-  const script = scriptTable(sampleRules());
-  const factory: NonNullable<CliOptions["runtime"]>["driverFactory"] = (ctx) =>
-    new FakeAgent(
-      async (turn) => {
-        if (turn.meta.stage === "implement") {
-          asked.resolve();
-          await go.promise;
-        }
-        return script(turn);
-      },
-      { sessions: ctx.sessions },
-    );
-  held.push(go.resolve);
-  return { factory, release: go.resolve, asked: asked.promise };
-}
+/** The command whose code is running: a listener it adds to this process is its own. */
+const commands = new AsyncLocalStorage<Started>();
+const heard = (event: string | symbol, listener: () => void) => {
+  if (event === "SIGTERM") commands.getStore()?.onSignal.push(listener);
+};
+beforeAll(() => void process.on("newListener", heard));
+afterAll(() => void process.off("newListener", heard));
 
 /** `ofs start` in this process: what it printed so far, and its end. */
 export class Started {
   out = "";
   err = "";
+  /** What this command does on SIGTERM. The commands of the tests beside it have their own. */
+  readonly onSignal: Array<() => void> = [];
+  /** The test has ended it, or waits for its end itself. */
+  forgotten = false;
   readonly done: Promise<number>;
 
   constructor(
@@ -78,29 +69,36 @@ export class Started {
       command?: "restart";
     } = {},
   ) {
-    this.done = runCli(
-      [options.command ?? "start", ...args],
-      {
-        stdout: (t) => void (this.out += t),
-        stderr: (t) => void (this.err += t),
-      },
-      {
-        env: personEnv({ ...options.env, OFS_HOME: home }),
-        interactive: true,
-        // The server is a process of its own: started from a build, restarted without the real waits.
-        serve: {
-          entry: options.entry ?? built.entry(),
-          firstMs: 20,
-          capMs: 80,
+    const run = () =>
+      runCli(
+        [options.command ?? "start", ...args],
+        {
+          stdout: (t) => void (this.out += t),
+          stderr: (t) => void (this.err += t),
         },
-        runtime: {
-          pollMs: 20,
-          ...(options.driverFactory && {
-            driverFactory: options.driverFactory,
-          }),
+        {
+          env: personEnv({ ...options.env, OFS_HOME: home }),
+          interactive: true,
+          // The server is a process of its own: started from a build, restarted without the real waits.
+          serve: {
+            entry: options.entry ?? built.entry(),
+            firstMs: 20,
+            capMs: 80,
+          },
+          runtime: {
+            pollMs: 20,
+            ...(options.driverFactory && {
+              driverFactory: options.driverFactory,
+            }),
+          },
         },
-      },
-    );
+      );
+    this.done = commands.run(this, run);
+  }
+
+  /** Tells this command, and no other of this process, that the process got SIGTERM. */
+  signal(): void {
+    for (const stop of this.onSignal.splice(0)) stop();
   }
 
   /** Resolves once it printed something that matches; fails when it ended without. */
@@ -126,35 +124,81 @@ export class Started {
   }
 }
 
-const running: Started[] = [];
-afterEach(async () => {
-  // A test that failed with a turn still held: let it go, or its runner never stops.
-  for (const release of held.splice(0)) release();
-  for (const started of running.splice(0)) {
-    process.emit("SIGTERM", "SIGTERM");
-    await started.done;
-  }
-});
+/** What one test left to end: its commands, and the turns it holds. */
+class Left {
+  private readonly held: Array<() => void> = [];
+  private readonly running: Started[] = [];
 
-export function start(
-  args: string[],
-  home: string,
-  options: ConstructorParameters<typeof Started>[2] = {},
-): Started {
-  const started = new Started(args, home, options);
-  running.push(started);
-  return started;
+  /** An agent whose turn of `implement` waits until the test lets it go. */
+  readonly heldAgent = () => {
+    const go = latch();
+    const asked = latch();
+    const script = scriptTable(sampleRules());
+    const factory: NonNullable<CliOptions["runtime"]>["driverFactory"] = (
+      ctx,
+    ) =>
+      new FakeAgent(
+        async (turn) => {
+          if (turn.meta.stage === "implement") {
+            asked.resolve();
+            await go.promise;
+          }
+          return script(turn);
+        },
+        { sessions: ctx.sessions },
+      );
+    this.held.push(go.resolve);
+    return { factory, release: go.resolve, asked: asked.promise };
+  };
+
+  readonly start = (
+    args: string[],
+    home: string,
+    options: ConstructorParameters<typeof Started>[2] = {},
+  ): Started => {
+    const started = new Started(args, home, options);
+    this.running.push(started);
+    return started;
+  };
+
+  async end(): Promise<void> {
+    // A test that failed with a turn still held: let it go, or its runner never stops.
+    for (const release of this.held.splice(0)) release();
+    for (const started of this.running.splice(0)) {
+      if (started.forgotten) continue;
+      started.signal();
+      await started.done;
+    }
+  }
+}
+
+const left = new Left();
+afterEach(() => left.end());
+
+/** `ofs start` in this process, ended after the test, in a file whose tests run one after another. */
+export const { start } = left;
+
+/**
+ * `start` and `heldAgent` of one test that runs beside others. What it leaves is ended with it:
+ * give the `onTestFinished` of its context.
+ */
+export function runners(
+  onTestFinished: (end: () => Promise<void>) => void,
+): Pick<Left, "start" | "heldAgent"> {
+  const mine = new Left();
+  onTestFinished(() => mine.end());
+  return mine;
 }
 
 /** The test has ended this command itself (`ofs stop`): nothing is left to interrupt. */
 export function forget(started: Started): void {
-  running.splice(running.indexOf(started), 1);
+  started.forgotten = true;
 }
 
 /** Ends a started command as Ctrl-C does, and returns its exit code. */
 export async function interrupt(started: Started): Promise<number> {
   forget(started);
-  process.emit("SIGTERM", "SIGTERM");
+  started.signal();
   return started.done;
 }
 

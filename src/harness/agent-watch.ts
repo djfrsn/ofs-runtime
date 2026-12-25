@@ -71,7 +71,9 @@ END {
 
 /**
  * What the watch runs; `$1` is the agent's process id. A line on its input says that the agent
- * exited while its starter lives: what is left of its group is ended. The end of the input says
+ * exited while its starter lives: what is left of its group is ended. Most agents leave nothing,
+ * which the shell can tell by itself (a signal 0 to the group finds nobody), so the process table is
+ * not read then: that costs more than the rest of an agent's end. The end of the input says
  * that the starter is gone: the agent is stopped, so that it starts nothing more, and everything
  * of it is ended.
  *
@@ -82,7 +84,7 @@ END {
  */
 const WATCH = `
 trap '' INT TERM HUP
-if read -r _; then deep=0 asks=5; else deep=1 asks=20; kill -STOP "$1"; fi
+if read -r _; then kill -0 -"$1" || exit 0; deep=0 asks=5; else deep=1 asks=20; kill -STOP "$1"; fi
 last= looks=0
 while [ $looks -lt 50 ]; do
   now=$(ps -A -o pid= -o ppid= -o pgid= -o stat= |

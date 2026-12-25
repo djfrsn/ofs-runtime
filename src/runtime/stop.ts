@@ -14,6 +14,12 @@ export function stepCount(steps: number): string {
   return `${steps} running step${steps === 1 ? "" : "s"}`;
 }
 
+/**
+ * The longest pause between two looks, at each end of `ofs stop`: a person waits for both, and a
+ * look reads one row. What a runner does while nobody waits keeps the runtime's own pause.
+ */
+const LOOK_MS = 100;
+
 /** What ends the work of the runner: `stop` starts no new step, `quit` stops the work in flight. */
 interface StopWatch {
   stop: AbortSignal;
@@ -33,6 +39,7 @@ interface StopWatchAsk {
   askedBy: () => Actor | undefined;
   /** The caller's own signal (Ctrl-C): the same as a request to stop. */
   signal: AbortSignal | undefined;
+  /** The runtime's pause between two looks; the request is looked for at least every `LOOK_MS`. */
   everyMs: number;
   onAsked: (how: StopHow) => void;
 }
@@ -55,7 +62,7 @@ export function watchStop(ask: StopWatchAsk): StopWatch {
     stop.abort();
     if (how === "now") quit.abort();
   };
-  const timer = setInterval(look, ask.everyMs);
+  const timer = setInterval(look, Math.min(ask.everyMs, LOOK_MS));
   return {
     stop: ask.signal ? AbortSignal.any([ask.signal, stop.signal]) : stop.signal,
     quit: quit.signal,
@@ -107,7 +114,8 @@ export async function stopRuntimeProcess(
   runtime: Runtime,
   options: StopRuntimeOptions,
 ): Promise<StopResult> {
-  const { machine, pollMs } = runtime;
+  const { machine } = runtime;
+  const everyMs = Math.min(runtime.pollMs, LOOK_MS);
   const asked = machine.askToStop(
     options.now ? "now" : "after-steps",
     commandActor(runtime),
@@ -117,7 +125,7 @@ export async function stopRuntimeProcess(
   options.onAsked({ pid, steps });
   const began = Date.now();
   // Counted in looks, not in time: after a machine slept the heartbeat is old for a moment.
-  const patience = Math.ceil(machine.staleMs / pollMs);
+  const patience = Math.ceil(machine.staleMs / everyMs);
   let quietLooks = 0;
   let quit = options.now;
   while (quietLooks <= patience) {
@@ -133,7 +141,7 @@ export async function stopRuntimeProcess(
         : { kind: "stopped", pid, steps, ms, died: at === "dead" };
     }
     quietLooks = at === "running" ? 0 : quietLooks + 1;
-    await sleep(pollMs).done;
+    await sleep(everyMs).done;
   }
   return { kind: "silent", pid };
 }
