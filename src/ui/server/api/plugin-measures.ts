@@ -219,10 +219,11 @@ function behindOf(
     tasks: measureBehind(own, range).map(({ task, at, value, why }) => {
       const known = called?.get(task);
       const name = known?.name ?? known?.title;
+      const standIn = known?.standIn === true || known?.name === undefined;
       return {
         task,
         ...(known?.ticket !== undefined && { ticket: known.ticket }),
-        ...(name !== undefined && { name }),
+        ...(name !== undefined && { name, ...(standIn && { standIn }) }),
         at: new Date(at).toISOString(),
         value,
         ...(why !== undefined && { why }),

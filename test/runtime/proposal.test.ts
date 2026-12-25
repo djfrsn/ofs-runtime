@@ -31,6 +31,37 @@ const IMPLEMENTS: FakeRule = {
   ),
 };
 
+describe("the title of a proposal", () => {
+  it("asks again for a title that is longer than a task's title may be", async () => {
+    const long = "Count the ledger ".repeat(5).trim();
+    let prompt = "";
+    const t = await proposalFactory(temp, {
+      rules: [
+        {
+          kind: "stage",
+          stage: "propose",
+          attempt: 1,
+          reply: (turn) => {
+            prompt = turn.prompt;
+            return proposes({ title: long })(turn);
+          },
+        },
+        {
+          kind: "stage",
+          stage: "propose",
+          reply: (turn) => proposes({ cases: casesIn(prompt) })(turn),
+        },
+      ],
+    });
+    const id = await t.ask();
+    expect(prompt).toContain("at most 70 characters that starts with a verb");
+    expect(
+      t.eventsOf(id, "output.rejected").map((e) => e.payload.reason),
+    ).toEqual([expect.stringContaining("a title is at most 70 characters")]);
+    expect((await t.shown(id)).state).toBe("waiting");
+  });
+});
+
 describe.concurrent("asking for a proposal", () => {
   it("runs a task that changes no file and waits with a finding and one request (AC1)", async () => {
     const t = await proposalFactory(temp, { rules: [PROPOSES] });

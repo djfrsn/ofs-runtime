@@ -8,7 +8,7 @@ const gate = (more: Partial<OpenGate> = {}): OpenGate => ({
   id: "g-1",
   to: { kind: "inside", path: "/storefront/tasks/t-1" },
   text: "checkout-limits",
-  title: "checkout-limits · SHOP-7 · t-1",
+  ticket: "SHOP-7",
   gate: "scope",
   question: "Is this the right scope?",
   at: "2026-03-08T14:48:00.000Z",
@@ -32,9 +32,8 @@ test("a card is one link to the task, with the gate, what it asks, how long it h
   const [card] = within(list).getAllByRole("link");
   expect(within(list).getAllByRole("link")).toHaveLength(2);
   expect(card?.getAttribute("href")).toBe("/storefront/tasks/t-1");
-  expect(card?.getAttribute("title")).toBe("checkout-limits · SHOP-7 · t-1");
   expect(card?.textContent).toBe(
-    "Gate scopecheckout-limitsIs this the right scope? · waiting 12mReview gate: checkout-limits",
+    "Gate scopecheckout-limits SHOP-7Is this the right scope? · waiting 12mReview gate: checkout-limits",
   );
   // Nothing on it acts: the button is a part of the link.
   expect(within(list).queryByRole("button")).toBeNull();

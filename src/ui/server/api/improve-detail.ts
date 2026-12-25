@@ -18,6 +18,8 @@ import { proposalFolder } from "../../../improve/read.js";
 import type { ProposalView } from "../../../improve/records.js";
 import { scrubPaths } from "../../../model/commands.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
+import type { TaskCalledView } from "../api-types.js";
+import { storedLabels } from "../../../runtime/records.js";
 import { titleOf, type UiContext } from "../context.js";
 import { lenientList, lenientObject, optionalText } from "../lenient.js";
 import type {
@@ -77,15 +79,20 @@ async function changeOf(record: ProposalView): Promise<ImproveChangeView> {
   return { kind: "lines", files, cut };
 }
 
-/** The first line of a task's request; nothing for a task the factory's state no longer has. */
-function titles(ctx: UiContext, entry: RegisteredFactory) {
+/** What a task is called; nothing for a task the factory's state no longer has. */
+function calledIn(ctx: UiContext, entry: RegisteredFactory) {
   const store = ctx.home.tryStore(entry);
-  const known = new Map<string, string | undefined>();
-  return (taskId: string): string | undefined => {
+  const known = new Map<string, TaskCalledView | undefined>();
+  return (taskId: string): TaskCalledView | undefined => {
     if (taskId === "" || store === undefined) return undefined;
     if (!known.has(taskId)) {
       const request = store.getTask(taskId)?.request;
-      known.set(taskId, request === undefined ? undefined : titleOf(request));
+      known.set(
+        taskId,
+        request === undefined
+          ? undefined
+          : { title: titleOf(request), ...storedLabels(store, taskId) },
+      );
     }
     return known.get(taskId);
   };
@@ -135,7 +142,7 @@ export async function improveDetail(
 ): Promise<ImproveDetailResponse> {
   const fields = Detail.parse(record);
   const visible = Detail.parse(shown).pattern.signals;
-  const titleOfTask = titles(ctx, entry);
+  const called = calledIn(ctx, entry);
   const signals = visible
     .slice(0, MAX_SIGNALS)
     .map((signal): ImproveSignalView => {
@@ -144,9 +151,8 @@ export async function improveDetail(
         taskId: signal.taskId,
         kind: signal.kind,
         time: signal.time,
+        ...called(signal.taskId),
       };
-      const title = titleOfTask(signal.taskId);
-      if (title !== undefined) view.title = title;
       if (signal.stage !== undefined) view.stage = signal.stage;
       if (signal.worker !== undefined) view.worker = signal.worker;
       if (signal.detail !== undefined) view.detail = scrubPaths(signal.detail);

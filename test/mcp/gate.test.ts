@@ -64,6 +64,7 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
       const started = StartResult.parse(
         (
           await mcp.call("start_task", {
+            name: "Fix the bug",
             request: "make the change",
             cwd: f.webRepo,
             ticket: TICKET,

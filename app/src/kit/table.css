@@ -195,6 +195,15 @@
   text-decoration: none;
 }
 
+.ofs-table [data-whole="true"] .ofs-title-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.ofs-table-link > .ofs-title {
+  contain: inline-size;
+}
+
 .ofs-table-link::after {
   position: absolute;
   content: "";

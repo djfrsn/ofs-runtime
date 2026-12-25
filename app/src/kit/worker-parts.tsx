@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import type { Hue } from "./diagram.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import { StageTile } from "./inspector.tsx";
+import { type Titled, TitleLink } from "./title.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./page-head.css";
 import "./worker-parts.css";
@@ -124,12 +125,8 @@ export const PlainOff = (props: {
 /** The way from a cell to the thing it names. */
 export const PlainLink = (props: {
   readonly to: string;
-  readonly text: string;
-}) => (
-  <a className="kit-plain-link" href={props.to} title={props.text}>
-    {props.text}
-  </a>
-);
+  readonly of: Titled;
+}) => <TitleLink of={props.of} className="kit-plain-link" href={props.to} />;
 
 /** The tile every worker has: the same for all, as a worker is told by its name. */
 export const WorkerTile = (props: { readonly large?: boolean }) => (

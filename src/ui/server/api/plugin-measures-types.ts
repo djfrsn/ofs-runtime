@@ -74,6 +74,8 @@ const behind = z.strictObject({
       ticket: z.string().exactOptional(),
       /** Its name, else the first line of its request. */
       name: z.string().exactOptional(),
+      /** The name was made from the request, or is its first line: the task has no title yet. */
+      standIn: z.literal(true).exactOptional(),
       /** When it is counted. */
       at: time,
       value,

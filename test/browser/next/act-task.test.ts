@@ -93,7 +93,7 @@ describe("the name of a task and the tab beside it, by clicks", () => {
       // The page is drawn: until then its title is the task's id.
       await pencil.waitFor();
       const before = await title.innerText();
-      const field = page.getByRole("textbox", { name: "Rename the task" });
+      const field = page.getByRole("textbox", { name: "Title" });
       // A reload would take this mark away.
       await page.evaluate("window.notLoadedAgain = true");
 

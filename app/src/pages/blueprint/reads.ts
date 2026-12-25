@@ -7,6 +7,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 
 const Edge = z.object({ to: z.string(), when: z.string().optional() });
 
@@ -125,6 +126,7 @@ const Live = z.object({
   positions: z.array(
     z.object({
       id: z.string(),
+      ...CALLED,
       title: z.string(),
       status: Status,
       stage: z.string(),
@@ -134,6 +136,7 @@ const Live = z.object({
   visits: z.array(
     z.object({
       taskId: z.string(),
+      ...CALLED,
       title: z.string(),
       status: Status,
       visit: z.number(),

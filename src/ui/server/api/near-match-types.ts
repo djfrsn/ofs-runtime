@@ -83,6 +83,8 @@ export interface LooksFinishedView {
   id: string;
   ticket?: string;
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   title: string;
   status: TaskStatus;
   match: MatchView;

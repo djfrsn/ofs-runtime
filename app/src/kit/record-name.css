@@ -18,6 +18,26 @@
   width: 100%;
 }
 
+/* What is written, and how much of its room it takes. */
+.ofs-record-name-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-label);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-record-name-count {
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-body-weight);
+}
+
+.ofs-record-name-count[data-over] {
+  color: var(--ofs-status-fail);
+}
+
 /* A place a hand can press, with the design's small pencil in it. */
 .ofs-record-name-edit {
   display: inline-flex;

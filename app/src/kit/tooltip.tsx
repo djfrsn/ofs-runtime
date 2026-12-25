@@ -55,6 +55,8 @@ export function Tooltip(props: {
    * an element outside that list. Beside the control without it.
    */
   readonly within?: RefObject<HTMLElement | null>;
+  /** Asked as it is about to be shown, of its control: whether there is something to say. */
+  readonly when?: (control: Element) => boolean;
   /** A heading over the words: they are then a small card, under `under` where it is given. */
   readonly title?: string;
   /** Under the words of a card, quieter: why it says them. */
@@ -62,14 +64,20 @@ export function Tooltip(props: {
   readonly under?: RefObject<HTMLElement | null>;
 }) {
   const { text, children, open = false } = props;
-  const { side = "top", disabled = false, stays = false, title } = props;
+  const { side = "top", disabled = false, stays = false, title, when } = props;
   const [shown, setShown] = useState(false);
   const id = useId();
   const place = useRef<HTMLSpanElement>(null);
   if (text.trim() === "") return children;
   const visible = !disabled && (open || shown);
   return (
-    <Base.Root open={visible} onOpenChange={setShown} disabled={disabled}>
+    <Base.Root
+      open={visible}
+      onOpenChange={(next, { trigger }) =>
+        setShown(next && (trigger === undefined || (when?.(trigger) ?? true)))
+      }
+      disabled={disabled}
+    >
       <Base.Trigger
         render={children}
         closeOnClick={!stays}

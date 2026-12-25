@@ -12,9 +12,8 @@ design's boards have them.
 
 On the left, from top to bottom:
 
-- **The way back** to the tasks, and under it **the task's name** (its name; the key people report
-  it by when it has none; the first line of its request when it has neither; all it is known by is
-  the title of the name). The top bar's crumb and the window's title say the same. The request is
+- **The way back** to the tasks, and under it **the task's title** (the start of its request, lighter,
+  until it has one; all it is known by is the title of the heading). The top bar's crumb and the window's title say the same. The request is
   not in the head: it is the first thing of the timeline.
 - **Its state** as a pill (**Waiting on you**, **Running**, **Starting** while a runner has taken
   it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
@@ -228,12 +227,13 @@ it (404 or 409), which is a toast over the task as it now is. What was written i
 **Cancel task** or **Retry from** is still there when it is opened again after **Not now**, or after
 a command that was refused or could not be sent. The page of another task starts without it.
 
-**The name of the task** is changed where it stands. The pencil after it opens the name for
-writing: **Enter** saves it (`ofs rename <task> "<name>"`), **Escape** leaves it as it was, and an
-empty name takes it away, so the task is called by its ticket or its request again, which the empty
-field shows. Once the server has taken it, the title, the way to the task in the top bar, the sidebar
-and the list of tasks have the new name with no reload. A name the server refuses (more than 100
-characters) stays in the field with the reason under it. Whoever may start a task from this control
+**The title of the task** is changed where it stands. The pencil after it opens the field **Title**,
+which counts its characters (`45/70`) and takes no more than 70; a longer one from before can be
+opened, and is saved once it is short enough. A task without a title opens an empty field with what
+stands in for one as its placeholder. **Enter** saves it (`ofs rename <task> "<name>"`), **Escape** leaves it as it was, and an
+empty title takes it away, so the task is called by the first line of its request again. Once the server has taken it, the title, the way to the task in the top bar, the sidebar
+and the list of tasks have the new name with no reload. A title the server refuses (more than 70
+characters among others) stays in the field with the reason under it. Whoever may start a task from this control
 room may rename one, in any state of the task, and no rule of a delegate is needed; for a session
 that may not, the pencil opens the command to copy, with the reason. The ticket does not change: it
 names the branch.

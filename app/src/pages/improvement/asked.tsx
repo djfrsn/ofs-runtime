@@ -4,12 +4,13 @@
  * change once a person approved it, and beside those the answer and the history.
  */
 import { useQuery } from "@tanstack/react-query";
+import { titledOf } from "../../data/title.ts";
 import { ButtonLink } from "../../kit/button.tsx";
 import { Section, Words } from "../../kit/card.tsx";
 import { Ago, CaseStatus, KindBadge } from "../../kit/case-list.tsx";
 import { Command } from "../../kit/command.tsx";
 import { ErrorNotice, LoadingWord } from "../../kit/data-state.tsx";
-import { EntryList } from "../../kit/entry-list.tsx";
+import { type Entry, EntryList } from "../../kit/entry-list.tsx";
 import { timeText } from "../../kit/format.ts";
 import { Stack } from "../../kit/layout.tsx";
 import { PairList, type PairRow } from "../../kit/meter-list.tsx";
@@ -104,6 +105,7 @@ function ItsTask({ data }: { readonly data: AskedData }) {
           {
             id,
             title,
+            of: titledOf(change),
             to: taskAddress(factory.id, id),
             end: timeText(createdAt),
             facts: [
@@ -132,6 +134,24 @@ function Problems({ data }: { readonly data: AskedData }) {
   if (cases.length === 0 && hiddenSignals === 0) return null;
   // Only once something was found does a case show it or not.
   const found = versions.length > 0;
+  const entryOf = ({
+    eventId,
+    taskId,
+    what,
+    shows,
+    ...called
+  }: AskedData["cases"][number]): Entry => ({
+    id: eventId,
+    title: called.title ?? `Task ${taskId}`,
+    // Nothing is known of a task the factory's state no longer has but its id.
+    of:
+      called.title === undefined
+        ? undefined
+        : titledOf({ ...called, id: taskId }),
+    to: eventAddress(factory.id, { eventId, taskId }),
+    facts: found && !shows ? [{ text: "does not show the finding" }] : [],
+    lines: [{ text: what }],
+  });
   const more = (proposal.evidence?.signals ?? 0) - cases.length - hiddenSignals;
   const foot = [
     more > 0 ? `And ${more} more it was not given.` : "",
@@ -157,13 +177,7 @@ function Problems({ data }: { readonly data: AskedData }) {
       <EntryList
         label="The problems the proposal is made from"
         empty={hiddenSignals > 0 ? "None of its signals is shown" : ""}
-        entries={cases.map(({ eventId, taskId, title, what, shows }) => ({
-          id: eventId,
-          title: title ?? `Task ${taskId}`,
-          to: eventAddress(factory.id, { eventId, taskId }),
-          facts: found && !shows ? [{ text: "does not show the finding" }] : [],
-          lines: [{ text: what }],
-        }))}
+        entries={cases.map(entryOf)}
       />
     </Section>
   );

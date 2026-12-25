@@ -6,6 +6,7 @@
  */
 
 import type { Place } from "../../../app/place.js";
+import type { TaskCalledView } from "../api-types.js";
 
 /** One line of a change: as it was and is, taken away, or put in. Text, never markup. */
 interface ImproveLineView {
@@ -50,12 +51,11 @@ export type ImproveChangeView =
   | { kind: "gone" };
 
 /** One signal behind a proposal, as its record holds it. */
-export interface ImproveSignalView {
+/** With what its task is called, while the task is still in the factory's state. */
+export interface ImproveSignalView extends Partial<TaskCalledView> {
   /** The id of its event; for a signal a plugin gave, which is no event, `s-` and a hash. */
   eventId: string;
   taskId: string;
-  /** The first line of the task's request, when the task is still in the factory's state. */
-  title?: string;
   /** What kind of signal it is (`check-failed`, `judge-failed`, …; docs/improve.md), a plugin's with its id. */
   kind: string;
   stage?: string;

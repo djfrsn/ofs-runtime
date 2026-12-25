@@ -251,7 +251,7 @@ test("a poll that has more to say opens in place: the task it started leads to t
   await pass();
   expect(
     within(main()).getByRole("link", {
-      name: "Export drops footnotes in nested lists",
+      name: "Export drops footnotes in nested lists · no title yet",
     }),
   ).toHaveProperty("pathname", `/${SHOP.id}/tasks/t-88`);
   expect(words()).toContain("Held for a later poll #90, #91");

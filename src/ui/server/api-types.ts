@@ -99,6 +99,16 @@ export type TaskStartView =
       by?: { kind: string; name: string; via: string };
     };
 
+/** What a task is called: its name, or without one the first line of its request, and its ticket. */
+export interface TaskCalledView {
+  ticket?: string;
+  name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
+  /** The first line of the request. */
+  title: string;
+}
+
 export interface GateView extends WithPull {
   factory: FactoryRefView;
   id: string;
@@ -107,6 +117,8 @@ export interface GateView extends WithPull {
   ticket?: string;
   /** The friendly name of the gate's task (`ofs run --name`); absent when it carries none. */
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   /** How the gate's task was started; absent where the reader did not look it up. */
   startedBy?: TaskStartView;
   /** First line of the task's request. */
@@ -132,6 +144,8 @@ export interface FailedTaskView extends WithPull {
   ticket?: string;
   /** The friendly name of the task (`ofs run --name`); absent when it carries none. */
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   title: string;
   failureReason?: string;
   /** When the task entered `failed`. */
@@ -153,6 +167,8 @@ export interface HeldTaskView extends WithPull {
   id: string;
   ticket?: string;
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   title: string;
   /** What holds it, as `TaskHoldView` names it. */
   kind: string;
@@ -289,6 +305,8 @@ export interface AnsweredGateView extends WithPull {
   ticket?: string;
   /** The friendly name of the gate's task (`ofs run --name`); absent when it carries none. */
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   /** First line of the task's request. */
   taskTitle: string;
   stage: string;
@@ -358,6 +376,8 @@ export interface TaskRowView extends StepInRow, WithPull {
   ticket?: string;
   /** The friendly name of the task (`ofs run --name`); absent when it carries none. */
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   /** First line of the request. */
   title: string;
   status: TaskStatus;
@@ -1105,10 +1125,8 @@ export interface FactoryMapResponse {
 }
 
 /** One task of the factory and the stage it sits at now. */
-export interface MapTaskPositionView {
+export interface MapTaskPositionView extends TaskCalledView {
   id: string;
-  /** First line of the request. */
-  title: string;
   status: TaskStatus;
   stage: string;
   /** When the task entered its current status. */
@@ -1116,9 +1134,8 @@ export interface MapTaskPositionView {
 }
 
 /** One past entry into a stage. */
-export interface MapVisitView {
+export interface MapVisitView extends TaskCalledView {
   taskId: string;
-  title: string;
   status: TaskStatus;
   visit: number;
   at: string;
@@ -1345,7 +1362,7 @@ export interface NumbersResponse {
 // ---------------------------------------------------------------------------
 
 /** One verdict of a scorer's judge, from the task's log. Every text is shown as text. */
-export interface ScoreVerdictView {
+export interface ScoreVerdictView extends Partial<TaskCalledView> {
   taskId: string;
   /** `worker <id>`, `stage <name>` or `task`. */
   target: string;
@@ -1361,8 +1378,6 @@ export interface ScoreVerdictView {
   independence?: string;
   /** Whether the judge was given the change and the code, and why not. Absent in an older score. */
   code?: { given: boolean; reason?: string };
-  /** The first line of the task's request, for the factory `?factory=` names, when the task is on record. */
-  title?: string;
 }
 
 /** Seven days of a scorer's verdicts. */
@@ -1669,7 +1684,7 @@ export interface ImproveProposalRowView {
     /** What it asks for; absent until the agent proposed something. */
     kind?: ChangeKind;
     /** The task that makes the change, once a person approved it. */
-    task?: { id: string; title: string; status: string; stage?: string };
+    task?: TaskCalledView & { id: string; status: string; stage?: string };
   };
 }
 
@@ -1807,6 +1822,8 @@ export interface RecentTaskView {
   ticket?: string;
   /** The friendly name of the task (`ofs run --name`); absent when it carries none. */
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   /** First line of the request. */
   title: string;
   status: TaskStatus;

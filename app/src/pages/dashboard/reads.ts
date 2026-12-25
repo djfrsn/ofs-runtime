@@ -12,14 +12,14 @@ import {
   type OverviewAnswer,
   overviewAnswer,
 } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 
 const Factory = z.object({ id: z.string(), name: z.string() });
 
 /** What each task that waits for a person has. */
 const Task = z.object({
   factory: Factory,
-  ticket: z.string().optional(),
-  name: z.string().optional(),
+  ...CALLED,
   startedBy: StartedBy,
   pull: NamedPull,
 });

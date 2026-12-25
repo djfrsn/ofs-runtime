@@ -7,6 +7,17 @@ export const LONG =
 /** One word that has no place to break. */
 export const UNBROKEN = "implementation-checkpoint-".repeat(8);
 
+/** What a task is called, in each way it can be. */
+export const TITLES = [
+  { text: "Wait for the usage limit to reset", ticket: "X-limit-wait" },
+  { text: "Round prices the same way on every page" },
+  {
+    text: "Show every state of the search in the picture for the design gate",
+    ticket: "X-search-states-in-gate",
+  },
+  { text: "After a restart the list of runs is empty until…", standIn: true },
+] as const;
+
 export const ELSEWHERE = {
   kind: "outside",
   url: "https://example.com/pull/12",

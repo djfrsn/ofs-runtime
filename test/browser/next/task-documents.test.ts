@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { attachDocument } from "./document-support.js";
 import { taskId } from "./fixture.js";
 import { SHOTS } from "../helpers.js";
-import { servedShell } from "./shell-support.js";
+import { nameInHeading, servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
@@ -157,7 +157,7 @@ describe("over the fixture home", () => {
       await page.setViewportSize({ width: 1332, height: 1600 });
       // The window has the task's id for a name until the task's answer has come, and its name
       // from then on: that title is the one a document must not change.
-      const name = await page.locator(".ofs-record-page-head h1").innerText();
+      const name = await nameInHeading(page);
       const title = `${name} · storefront · ofs control room`;
       // Before it stands how many gates wait (`(3) `), which is no part of the name.
       const said = async () => (await page.title()).replace(/^\(\d+\) /, "");

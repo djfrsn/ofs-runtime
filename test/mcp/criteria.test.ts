@@ -45,6 +45,7 @@ describe("ofs MCP server: acceptance criteria", () => {
     const mcp = await connect({ home, spawnPid: process.pid });
     try {
       const refused = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Make the change",
         cwd: repo,
       });
@@ -54,6 +55,7 @@ describe("ofs MCP server: acceptance criteria", () => {
       );
       expect(refused.text).toContain("`criteria` field of start_task");
       const blank = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Make the change",
         cwd: repo,
         criteria: ["   "],
@@ -85,6 +87,7 @@ describe("ofs MCP server: acceptance criteria", () => {
     const mcp = await connect({ home, spawnPid: process.pid });
     try {
       const started = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Make the change",
         cwd: repo,
         criteria: [
@@ -109,6 +112,7 @@ describe("ofs MCP server: acceptance criteria", () => {
     const mcp = await connect({ home, spawnPid: process.pid });
     const start = (criteria: string[]) =>
       mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Make the change",
         cwd: repo,
         criteria,

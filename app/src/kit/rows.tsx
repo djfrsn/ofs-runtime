@@ -10,6 +10,7 @@ import { StatusPill } from "./pill.tsx";
 import "./card.css";
 import "./rows.css";
 import type { State } from "./state-mark.tsx";
+import { type Titled, TitleLink } from "./title.tsx";
 
 export interface RowsColumn {
   readonly id: string;
@@ -33,6 +34,8 @@ interface RowsCell {
   readonly mono?: boolean;
   /** The name of the row: darker, and where a row is a link, the link. */
   readonly strong?: boolean;
+  /** The text is what a task is called: this, with its ticket under it. */
+  readonly of?: Titled;
   /** One of several things: a dot in its colour before the text. */
   readonly series?: number;
   /** In place of plain text: its state in a pill with a dot; `bare`, without the dot. */
@@ -58,7 +61,8 @@ export interface RowsRow {
 }
 
 function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
-  const { text, before, why, mono, strong, series, state, bare, under } = cell;
+  const { text, before, why, mono, strong, series, state, bare, under, of } =
+    cell;
   if (text === undefined)
     return (
       <span className="ofs-rows-none" title={why ?? "Not recorded"}>
@@ -94,6 +98,8 @@ function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
         )}
         {to === undefined ? (
           words
+        ) : of !== undefined ? (
+          <TitleLink of={of} className="ofs-rows-link" href={to} />
         ) : (
           <a className="ofs-rows-link" href={to}>
             {words}

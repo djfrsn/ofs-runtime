@@ -45,6 +45,8 @@ export function taskTicket(events: readonly OfsEvent[]): string | undefined {
 export interface TaskLabels {
   ticket?: string;
   name?: string;
+  /** The name was made from the request at the start: it stands in until the task has a title. */
+  standIn?: true;
 }
 
 /** The event types `taskLabels` reads. */
@@ -63,7 +65,18 @@ export function taskLabels(events: readonly OfsEvent[]): TaskLabels {
   const { name } = (renamed ?? created).payload;
   if (ticket !== undefined) out.ticket = ticket;
   if (name !== undefined) out.name = name;
+  if (renamed === undefined && created.payload.nameFrom === "derived")
+    out.standIn = true;
   return out;
+}
+
+/** The labels alone of a record that holds more, for one that is made from it. */
+export function labelsOf({ ticket, name, standIn }: TaskLabels): TaskLabels {
+  return {
+    ...(ticket !== undefined && { ticket }),
+    ...(name !== undefined && { name }),
+    ...(standIn !== undefined && { standIn }),
+  };
 }
 
 /**

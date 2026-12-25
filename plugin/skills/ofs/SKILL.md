@@ -26,6 +26,10 @@ Call `start_task` with the user's request in their words and `cwd` set to your c
 directory (absolute path). The runtime picks the factory that drives the repository checked out
 there. Pass `factory` only if the user named one. Do not do the work yourself as well.
 
+Give the task a title in `name`: at most 70 characters, starting with a verb, saying what is to
+change, without ids, file names or reasons ("Refuse an expired token at sign-in"). A call without one
+is refused.
+
 Then tell the user: the task id, the factory, and the result's `next` text (a runner was already running, was started in the background, or the user must run `ofs start`).
 
 When the user has a spec, a design or a mock-up for the work, pass it as a **document**:

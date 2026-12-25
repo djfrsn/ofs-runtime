@@ -346,6 +346,8 @@ export const SECTIONS: DrawnSection[] = [
       "Empty",
       "Long text",
       "States without a form of their own",
+      "Titles",
+      "Titles, narrow",
       "Pull requests",
       "Pull requests, narrow",
     ],

@@ -35,11 +35,11 @@ it.each(["light", "dark"] as const)(
       "/workbench/shell?state=task/rename-refused",
       async (page) => {
         await page.getByRole("button", { name: "Rename the task" }).click();
-        const field = page.getByRole("textbox", { name: "Rename the task" });
+        const field = page.getByRole("textbox", { name: "Title" });
         await expect
           .poll(() =>
             page.evaluate<boolean>(
-              "document.activeElement.matches('input[aria-label=\"Rename the task\"]')",
+              "document.activeElement.matches('.ofs-record-name-form input')",
             ),
           )
           .toBe(true);

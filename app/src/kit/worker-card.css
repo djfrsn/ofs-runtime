@@ -378,15 +378,12 @@
 }
 
 .kit-worker-task-name {
-  overflow: hidden;
   min-width: 0;
   flex: 1;
   border-radius: var(--ofs-radius-xs);
   color: var(--ofs-ink-900);
   font: var(--ofs-text-lead);
   text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .kit-worker-task-name:hover {

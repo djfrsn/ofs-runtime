@@ -4,11 +4,14 @@
  */
 import { Link } from "./link.tsx";
 import type { Place } from "./place.ts";
+import { type Titled, TitleLink } from "./title.tsx";
 import "./entry-list.css";
 
 export interface Entry {
   readonly id: string;
   readonly title: string;
+  /** The title is what a task is called: this, with its ticket under it. */
+  readonly of?: Titled | undefined;
   /** The title is an identifier, such as a file's path. */
   readonly mono?: boolean;
   /** The address the title leads to. */
@@ -31,11 +34,13 @@ export interface Entry {
 }
 
 function EntryRow({ entry }: { readonly entry: Entry }) {
-  const { title, mono, to, end, facts = [], lines } = entry;
+  const { title, of, mono, to, end, facts = [], lines } = entry;
   return (
     <li className="kit-entry">
       <div className="kit-entry-head">
-        {to === undefined ? (
+        {to !== undefined && of !== undefined ? (
+          <TitleLink of={of} className="kit-entry-title" href={to} />
+        ) : to === undefined ? (
           <span className="kit-entry-title" data-mono={mono}>
             {title}
           </span>

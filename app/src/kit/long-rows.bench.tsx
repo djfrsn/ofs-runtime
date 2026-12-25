@@ -1,7 +1,7 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { type LongRow, LongRows } from "./long-rows.tsx";
 import { EACH_PULL, LONG_PULL } from "./pull-samples.ts";
-import { LONG, TASKS, UNBROKEN } from "./samples.ts";
+import { LONG, TASKS, TITLES, UNBROKEN } from "./samples.ts";
 
 const NOW = "2026-01-15T10:42:00.000Z";
 
@@ -13,7 +13,7 @@ const ROWS: readonly LongRow[] = [
     id: "1",
     to: TASKS,
     text: "checkout-limits",
-    key: "X-checkout",
+    ticket: "X-checkout",
     tip: () => ({
       state: "Waiting on you",
       when: "for 12m",
@@ -151,7 +151,7 @@ const listOf =
   );
 
 /** The row alone, under room for what it says of itself. */
-const pointedAt = (id: string, rows = ROWS) => {
+const pointedAt = (id: string, rows: readonly LongRow[] = ROWS) => {
   const list = listOf(
     rows.filter((row) => row.id === id),
     id,
@@ -166,6 +166,10 @@ const long = ROWS.map((row) => ({
   start: { text: UNBROKEN, detail: LONG },
   cost: "≥ $12,345.67",
 }));
+
+const titles = TITLES.flatMap((title, at) =>
+  ROWS.slice(1, 2).map((row) => ({ ...row, ...title, id: `title-${at}` })),
+);
 
 /** One of each state, and a row that has none between them. */
 const pulls = [
@@ -186,12 +190,14 @@ const LONG_ROWS_STATES: readonly BenchState[] = [
   { name: "Hover", force: "hover", draw: listOf(ROWS.slice(0, 3)) },
   { name: "Focus", force: "focus", draw: listOf(ROWS.slice(0, 3)) },
   { name: "Pressed", force: "pressed", draw: listOf(ROWS.slice(0, 3)) },
+  { name: "Titles", draw: listOf(titles) },
   { name: "Long text", draw: listOf(long) },
   { name: "Pointed at, waiting", draw: pointedAt("1") },
   { name: "Pointed at, running", draw: pointedAt("3") },
   { name: "Pointed at, complete", draw: pointedAt("5") },
   { name: "Pointed at, failed", draw: pointedAt("6") },
   { name: "Pointed at, its name cut", draw: pointedAt("1", long) },
+  { name: "Pointed at, no title yet", draw: pointedAt("title-3", titles) },
   { name: "Pull requests", draw: listOf(pulls) },
   { name: "Two thousand rows", only: "window", draw: listOf(many) },
 ];

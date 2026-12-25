@@ -99,6 +99,14 @@ test("a proposal that waits says what it found, what it asks for and which tasks
     `/${FACTORY.id}/tasks/t-p7wd2c/events/e-000067`,
     `/${FACTORY.id}/tasks/t-x4hn8s/events/e-000102`,
   ]);
+  // Called by its title with the ticket under it, by the start of its request, or by its id alone.
+  expect(problems.getAllByRole("link").map((link) => link.textContent)).toEqual(
+    [
+      "Show the delivery date in the basket SHOP-218",
+      "Round prices to the currency's smallest unit",
+      "Task t-x4hn8s",
+    ],
+  );
   expect(problems.getAllByRole("listitem")[2]?.textContent).toContain(
     "does not show the finding",
   );
@@ -113,6 +121,21 @@ test("a proposal that waits says what it found, what it asks for and which tasks
   ]);
 });
 
+test("a task without a title says that it has none yet at the focus, and one with a title says nothing twice", async () => {
+  await open("asked-waiting");
+  const [titled, standsIn] = within(
+    card("Tasks with this problem"),
+  ).getAllByRole("link");
+  act(() => titled?.focus());
+  await pass();
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  act(() => standsIn?.focus());
+  await pass();
+  expect(screen.getByRole("tooltip").textContent).toBe(
+    "Round prices to the currency's smallest unit\nNo title yet: this is from its request",
+  );
+});
+
 test("a person approves: the answer is sent once, and the page shows the task it started", async () => {
   const server = await open("asked-approves");
   await press("Approve and start the task");
@@ -120,8 +143,10 @@ test("a person approves: the answer is sent once, and the page shows the task it
     ["/api/act/answer", { gate: "g-7k2m9q", choice: "approve" }],
   ]);
   expect(words("Your answer")).toContain("Its task makes the change.");
-  expect(within(card("Its task")).getByRole("link").getAttribute("href")).toBe(
-    `/${FACTORY.id}/tasks/t-c7h2ng`,
+  const link = within(card("Its task")).getByRole("link");
+  expect(link.getAttribute("href")).toBe(`/${FACTORY.id}/tasks/t-c7h2ng`);
+  expect(link.textContent).toBe(
+    "Have the implementer run the tests before it finishes",
   );
 });
 

@@ -8,10 +8,12 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 
 const Started = z.object({
   key: z.string(),
   taskId: z.string(),
+  ...CALLED,
   title: z.string().optional(),
   status: z.string().optional(),
 });

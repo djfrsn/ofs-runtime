@@ -263,7 +263,7 @@ The stage changes no file: what its agent changes is undone, as for every read-o
 | `kind` | `factory`: a change to the factory's files. `code`: a change to the code of the repository. `machine`: one thing a person does on this machine. `nothing`: the problems have nothing in common |
 | `finding` | What goes wrong and why |
 | `cases` | The ids of the given events that show it |
-| `title` | The change in one line of at most 100 characters |
+| `title` | The change as a title of at most 70 characters that starts with a verb; the task that makes the change is called by it |
 | `request` | The whole request of the task that makes the change; for `machine`, what to do. Absent for `nothing` |
 
 A result that names an event it was not given, or whose title or request holds text of another task's log,

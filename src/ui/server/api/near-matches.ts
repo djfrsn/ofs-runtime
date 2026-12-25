@@ -10,6 +10,7 @@ import {
 } from "../../../exec/resolution.js";
 import type { Store } from "../../../exec/store.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
+import { labelsOf } from "../../../deliver/state.js";
 import { storedLabels } from "../../../runtime/records.js";
 import { titleOf } from "../context.js";
 import type { FactoryIndex } from "../index-cache.js";
@@ -55,7 +56,6 @@ export function tasksThatLookFinished(
     const task = store.getTask(id);
     if (match === undefined || task === undefined) continue;
     if (task.resolved !== undefined) continue;
-    const { ticket, name } = index.task(id);
     const view: LooksFinishedView = {
       factory: { id: entry.id, name: entry.name },
       id,
@@ -63,9 +63,7 @@ export function tasksThatLookFinished(
       status: task.status,
       match,
     };
-    if (ticket !== undefined) view.ticket = ticket;
-    if (name !== undefined) view.name = name;
-    views.push(view);
+    views.push(Object.assign(view, labelsOf(index.task(id))));
   }
   return views;
 }

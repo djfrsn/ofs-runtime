@@ -64,14 +64,17 @@ export function TasksTab(props: {
               <PlainLink
                 key="task"
                 to={taskAddress(factory, task.id)}
-                text={row.title}
+                of={row.title}
               />,
               <PlainMono
                 key="stage"
                 text={stageName(task.stage ?? "")}
                 known={task.stage}
               />,
-              <PlainOff key="attempts" about={`Attempts of ${row.title}`} />,
+              <PlainOff
+                key="attempts"
+                about={`Attempts of ${row.title.text}`}
+              />,
               row.cost,
               row.age,
             ],

@@ -53,7 +53,6 @@ const rows = () =>
   rowLinks().map((row) => ({
     to: row.getAttribute("href"),
     name: row.querySelector(".ofs-rows-text")?.textContent,
-    title: row.querySelector(".ofs-rows-text")?.getAttribute("title"),
     mark: row.firstElementChild?.firstElementChild?.getAttribute("data-state"),
     facts: [...(row.querySelector(".ofs-rows-facts")?.children ?? [])].map(
       (fact) => fact.textContent,
@@ -109,9 +108,8 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
   expect(rows()).toEqual([
     {
       to: "/release-train-00000003/tasks/t-held5",
-      // It has no name and no key: the first line of its request.
+      // It has no title and no ticket: the first line of its request.
       name: "Let a customer add a gift message",
-      title: "Let a customer add a gift message · t-held5",
       mark: "held",
       facts: [
         "Held: the factory's files changed since it started",
@@ -123,8 +121,7 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
     },
     {
       to: "/docs-site-00000002/tasks/t-fail31",
-      name: "search-index",
-      title: "search-index · X-search-31 · t-fail31",
+      name: "search-index X-search-31",
       mark: "fail",
       facts: [
         "Failed at Security check: the check unit-tests failed 3 times · stage security-check",
@@ -135,8 +132,7 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
     },
     {
       to: "/storefront-00000001/tasks/t-open60",
-      name: "checkout-limits",
-      title: "checkout-limits · X-checkout-60 · t-open60",
+      name: "checkout-limits X-checkout-60",
       mark: "warn",
       facts: [
         "Waiting on you: Gate ship: Ship this change?",

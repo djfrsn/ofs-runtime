@@ -100,6 +100,7 @@ describe("held tasks", () => {
         title: expect.stringMatching(/./),
         // Nobody named it: its name is from its request.
         name: expect.stringMatching(/./),
+        standIn: true,
         kind: "factory-changed",
         message: "the files changed; run ofs accept",
         since: events.find(({ type }) => type === "factory.changed")?.time,

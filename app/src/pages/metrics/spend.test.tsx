@@ -194,7 +194,7 @@ test("a task of the table leads to its page, and its pull request to the forge",
   const table = within(card("Most expensive tasks"));
   expect(
     table
-      .getByRole("link", { name: "Keep the cart when a session expires" })
+      .getByRole("link", { name: /^Keep the cart when a session expires/ })
       .getAttribute("href"),
   ).toBe("/storefront-00000001/tasks/t-001");
   const forge = table.getByRole("link", { name: /^Pull request 418, / });

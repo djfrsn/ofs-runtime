@@ -34,6 +34,7 @@ describe("ofs MCP server: start_task documents", () => {
       const started = StartResult.parse(
         (
           await mcp.call("start_task", {
+            name: "Fix the bug",
             request: "Build the gift message field",
             cwd: f.webRepo,
             documents: [
@@ -62,6 +63,7 @@ describe("ofs MCP server: start_task documents", () => {
     const mcp = await connect({ home: f.home, spawnPid: process.pid });
     try {
       const kind = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Build it",
         cwd: f.webRepo,
         documents: [{ name: "design.pdf", content: "%PDF" }],
@@ -70,6 +72,7 @@ describe("ofs MCP server: start_task documents", () => {
       expect(kind.text).toContain("documents: design.pdf:");
       expect(kind.text).toContain(".html, .htm, .md, .txt");
       const twice = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Build it",
         cwd: f.webRepo,
         documents: [

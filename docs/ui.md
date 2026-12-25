@@ -81,7 +81,7 @@ runner is online, which opens what that means and the command that starts one; t
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 
 Until the record of a task has arrived, it goes there and in the window's title by what the lists that
-were read call it: its name if one of them has it, else its ticket, else the first line of its request.
+were read call it: its name if one of them has it, else the first line of its request.
 One that no list has goes by its id.
 
 **The window's title** begins with how many gates wait, in every factory together: "(3) Tasks ·
@@ -728,6 +728,9 @@ that `ofs answer` takes (`criteria` for a whole list, or `addCriteria`, `removeC
 A refusal is `{ "error": …, "command": … }`: the reason, and where there is one the `ofs answer`
 command that gives the same answer from a terminal. No answer carries a CORS header, no cookie is
 set, `form-action 'none'` stays in the policy, and no answer names a path of this machine.
+
+Every answer that names a task has `name`, `ticket` and `standIn`, each only when it is so: `standIn`
+says that the name was derived from the request and no title has taken its place yet.
 
 **Starting a task** is `POST /api/act/start`, behind the same checks. Its body is `factory` (the
 id), `request`, and any of `ticket`, `name`, `criteria`, `documents` and `causedBy` (the landed task

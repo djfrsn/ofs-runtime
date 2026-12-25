@@ -10,14 +10,12 @@ import { StatusPill } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { ShareBar } from "./progress.tsx";
 import { RecordIcon } from "./record-icon.tsx";
+import { type Titled, TitleLink } from "./title.tsx";
 import "./match-rows.css";
 
-export interface MatchItem {
+export interface MatchItem extends Titled {
   readonly id: string;
   readonly to: Place;
-  /** Its name, alone, and all it is known by. */
-  readonly text: string;
-  readonly title: string;
   /** The short id of what was found, and where that is. */
   readonly code: string;
   readonly on: string;
@@ -80,9 +78,11 @@ const One = (props: { readonly item: MatchItem; readonly now: string }) => {
   return (
     <Row
       name={
-        <a href={addressOf(item.to)} title={item.title}>
-          {item.text}
-        </a>
+        <TitleLink
+          of={item}
+          className="ofs-match-item-name"
+          href={addressOf(item.to)}
+        />
       }
       facts={
         <>
@@ -99,17 +99,21 @@ const One = (props: { readonly item: MatchItem; readonly now: string }) => {
 const Narrow = (props: { readonly item: MatchItem; readonly now: string }) => {
   const { item, now } = props;
   return (
-    <a className="ofs-match-card" href={addressOf(item.to)}>
-      <span>
-        {PILL}
-        <Since at={item.at} now={now} />
-      </span>
-      <b>{item.text}</b>
-      <span>
-        <code>{item.code}</code> on {item.on} has {item.percent}% of its lines.
-        Is it finished?
-      </span>
-    </a>
+    <TitleLink of={item} className="ofs-match-card" href={addressOf(item.to)}>
+      {(title) => (
+        <>
+          <span>
+            {PILL}
+            <Since at={item.at} now={now} />
+          </span>
+          {title}
+          <span>
+            <code>{item.code}</code> on {item.on} has {item.percent}% of its
+            lines. Is it finished?
+          </span>
+        </>
+      )}
+    </TitleLink>
   );
 };
 
@@ -146,9 +150,11 @@ function Several(props: Shown & { readonly first: MatchItem }) {
         <ul id={id} className="ofs-match-list" aria-label={title}>
           {items.map((item) => (
             <li key={item.id}>
-              <a href={addressOf(item.to)} title={item.title}>
-                {item.text}
-              </a>
+              <TitleLink
+                of={item}
+                className="ofs-match-list-name"
+                href={addressOf(item.to)}
+              />
               <span className="ofs-match-list-share">
                 <ShareBar small share={item.percent / 100} />
                 {item.percent}% on {item.on}

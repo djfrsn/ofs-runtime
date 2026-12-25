@@ -24,7 +24,6 @@ const Entry = z.object({
   id: word,
   taskId: word,
   name: word,
-  ticket: word,
   title: word,
   taskTitle: word,
 });
@@ -45,9 +44,9 @@ function entriesIn(answer: unknown, task: string): EntryData[] {
 }
 
 /**
- * Its name if any list has one, else the key people report it by, else the first line of its request:
- * a list may have only that line of a task that has a name. Of two names, two keys or two lines, the
- * one that was read last. Undefined for a task that no list has.
+ * Its name if any list has one, else the first line of its request, as its page calls it (`titledOf`):
+ * a list may have only that line of a task that has a name. Of two names or two lines, the one that
+ * was read last. Undefined for a task that no list has.
  */
 export function listedName(
   client: QueryClient,
@@ -61,7 +60,6 @@ export function listedName(
     .flatMap(({ state }) => entriesIn(state.data, task));
   return (
     entries.find(({ name }) => name !== undefined)?.name ??
-    entries.find(({ ticket }) => ticket !== undefined)?.ticket ??
     entries
       .map(({ title, taskTitle }) => title ?? taskTitle)
       .find((title) => title !== undefined)

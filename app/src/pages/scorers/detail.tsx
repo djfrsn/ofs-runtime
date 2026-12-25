@@ -16,6 +16,7 @@ import { Tabs } from "../../kit/tabs.tsx";
 import { Hint } from "../../kit/text.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { Trend as TrendChart } from "../../kit/trend.tsx";
+import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import { Off } from "../../kit/off.tsx";
 import { placeOf, useNarrow } from "../../shell/places.ts";
@@ -46,24 +47,29 @@ const VERDICTS: readonly RowsColumn[] = [
 
 const NOT_WITH_A_VERDICT = "Not recorded with a verdict yet";
 
-const verdictRow = (factory: string, verdict: VerdictData): RowsRow => ({
-  id: `${verdict.taskId} ${verdict.target} ${verdict.at}`,
-  to: taskAddress(factory, verdict.taskId),
-  cells: {
-    task: {
-      text: verdict.title ?? verdict.taskId,
-      strong: true,
-      under: underOf(verdict),
+const verdictRow = (factory: string, verdict: VerdictData): RowsRow => {
+  const of = titledOf({ ...verdict, id: verdict.taskId });
+  const under = underOf(verdict);
+  return {
+    id: `${verdict.taskId} ${verdict.target} ${verdict.at}`,
+    to: taskAddress(factory, verdict.taskId),
+    cells: {
+      task: {
+        text: of.text,
+        of,
+        strong: true,
+        ...(under !== undefined && { under }),
+      },
+      result: verdict.passed
+        ? { text: "Pass", state: "ok", bare: true, why: verdict.reason }
+        : { text: "Fail", state: "fail", bare: true, why: verdict.reason },
+      score: { text: undefined, why: NOT_WITH_A_VERDICT },
+      label: { text: verdict.label },
+      time: { text: undefined, why: NOT_WITH_A_VERDICT },
+      cost: { text: undefined, why: NOT_WITH_A_VERDICT },
     },
-    result: verdict.passed
-      ? { text: "Pass", state: "ok", bare: true, why: verdict.reason }
-      : { text: "Fail", state: "fail", bare: true, why: verdict.reason },
-    score: { text: undefined, why: NOT_WITH_A_VERDICT },
-    label: { text: verdict.label },
-    time: { text: undefined, why: NOT_WITH_A_VERDICT },
-    cost: { text: undefined, why: NOT_WITH_A_VERDICT },
-  },
-});
+  };
+};
 
 /** How often a person is on the judge's side, on the tasks it failed: this decides. */
 function OnFailed({ scorer }: { readonly scorer: ScorerData }) {

@@ -62,6 +62,14 @@ it("is listed, counted and read while it waits, and answered with a changed requ
   expect(one.versions).toHaveLength(1);
   expect(one.cases).toHaveLength(3);
   expect(one.cases.every((c) => c.shows && c.title !== undefined)).toBe(true);
+  // What each task is called goes with it: its title once it has one, beside its request's line.
+  const [first] = one.cases;
+  const named = present(first, "a case").taskId;
+  await t.ok("rename", named, "Mend the unit check");
+  for (const { taskId, name, title } of (await page.one(id)).cases) {
+    expect(title).toBe("A task of its own");
+    expect(name).toBe(taskId === named ? "Mend the unit check" : undefined);
+  }
   expect(one.approved).toBeUndefined();
 
   const sent = await page.r.act(ANSWER_PATH, {
@@ -81,7 +89,13 @@ it("is listed, counted and read while it waits, and answered with a changed requ
   expect(after.versions[0]?.request).toBe(
     "Tell the implementer to write the count first.",
   );
-  expect(after.change).toMatchObject({ id: started, status: "queued" });
+  expect(after.change).toMatchObject({
+    id: started,
+    status: "queued",
+    title: "Write the count first.",
+    name: "Count the ledger before it is read",
+  });
+  expect(after.change?.standIn).toBeUndefined();
   expect(after.answers).toMatchObject([{ choice: "approve", by: "sam" }]);
   expect(await page.count()).toBe(0);
   const again = await page.r.act(ANSWER_PATH, { gate, choice: "approve" });

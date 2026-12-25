@@ -256,7 +256,7 @@ test("a command quotes what a shell would split", () => {
   );
 });
 
-test("a task goes by its name, else by its key, else by the first line of its request", () => {
+test("a task goes by its title, else by the first line of its request, and is known by its ticket too", () => {
   const { task } = taskOf("waiting");
   const request = "Add a field to the form and keep the old one working";
   const words = (known: { name?: string; ticket?: string }) => {
@@ -268,10 +268,9 @@ test("a task goes by its name, else by its key, else by the first line of its re
     "gift",
     `gift · X-gift · ${task.id}`,
   ]);
-  // The key is the name the control room shows, not the request, however long that is.
   expect(words({ ticket: "X-gift" })).toEqual([
-    "X-gift",
-    `X-gift · ${task.id}`,
+    request,
+    `${request} · X-gift · ${task.id}`,
   ]);
   expect(words({})).toEqual([request, `${request} · ${task.id}`]);
 });

@@ -191,7 +191,8 @@ describe("the gates that wait", () => {
       const [mark] = await boxesOf(page, ".ofs-waits-mark");
       if (!first || !second || !filter || !go || !mark || !answer)
         throw new Error("a card is not drawn");
-      expect(first.height).toBe(75);
+      // The first has a ticket under its title.
+      expect(Math.round(first.height)).toBe(75 + 16);
       expect(Math.round(first.x + first.width)).toBe(1440 - 31);
       expect(Math.round(first.y - (filter.y + filter.height))).toBe(16);
       expect(Math.round(second.y - (first.y + first.height))).toBe(8);
@@ -232,7 +233,8 @@ describe("the gates that wait", () => {
       const [choice] = await boxesOf(page, ".ofs-answer");
       if (!card || !row || !form || !choice)
         throw new Error("the form is not drawn");
-      expect(row.height).toBe(73);
+      // With the ticket under the title.
+      expect(Math.round(row.height)).toBe(73 + 16);
       expect(Math.round(form.y - (row.y + row.height))).toBe(0);
       expect(form.width).toBe(card.width - 2);
       // The form's parts are 16 inside it, under the line that parts it from the card's own.

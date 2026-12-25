@@ -109,6 +109,8 @@ export interface TaskFacts {
   ticket?: string;
   /** The friendly name of the task (`ofs run --name`, `ofs rename`), the newest; folded as the key is. */
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   /**
    * The automation that started the task, from `task.created`: its name and the key of the
    * item. Absent for a task a person or an agent started. It is no number: folded as the key is.

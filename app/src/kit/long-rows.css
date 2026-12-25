@@ -32,7 +32,7 @@
   min-height: var(--ofs-size-long-row);
   flex-wrap: wrap;
   align-items: center;
-  padding: var(--ofs-space-3);
+  padding: var(--ofs-space-2) var(--ofs-space-3);
   border-radius: var(--ofs-radius-lg);
   color: var(--ofs-ink-quiet);
   cursor: pointer;
@@ -77,17 +77,15 @@
   background: var(--ofs-status-warn-row);
 }
 
-/* What is said of it for a reader that hears the page is cut with it, and widens nothing. */
+.ofs-long-link:has(.ofs-title-ticket) {
+  min-height: var(--ofs-size-long-row-two);
+}
+
 .ofs-long-text {
-  position: relative;
-  overflow: hidden;
   min-width: 0;
   flex: 1 1 var(--ofs-size-long-name);
-  color: var(--ofs-ink-900);
   font: var(--ofs-text-long-name);
   font-variant-numeric: var(--ofs-numeric-in-place);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ofs-long-facts {
@@ -201,12 +199,13 @@
   }
 
   .ofs-long-text {
-    display: -webkit-box;
     flex: 1 1 0;
+  }
+
+  .ofs-long-text .ofs-title-text {
+    display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-    overflow-wrap: anywhere;
-    white-space: normal;
   }
 
   .ofs-long-facts {

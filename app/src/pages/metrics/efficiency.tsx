@@ -15,6 +15,7 @@ import {
 } from "../../kit/metric-table.tsx";
 import { hoursText, numberText } from "../../kit/format.ts";
 import { WeekPlot } from "../../kit/week-plot.tsx";
+import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import {
   eachText,
@@ -173,9 +174,8 @@ const expensiveRow = (factory: string, row: ExpensiveData, now: string) => ({
   cells: {
     pr: pullRequestCell(row, now),
     task: {
-      kind: "line",
-      lead: row.ticket,
-      text: row.name ?? row.title ?? row.taskId,
+      kind: "title",
+      of: titledOf({ ...row, id: row.taskId }),
       to: { kind: "inside", path: taskAddress(factory, row.taskId) },
     },
     model: modelCell(row),

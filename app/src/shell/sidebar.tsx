@@ -3,8 +3,10 @@
  * here. Collapsed, it is a rail with an icon for the Dashboard and one for each factory.
  */
 import type { FrameData, RecentTask } from "../data/reads.ts";
+import { titledOf } from "../data/title.ts";
 import { Icon } from "../kit/icon.tsx";
 import { type LinkKeys, NavButton, NavLink, NavOff } from "../kit/nav.tsx";
+import { STANDS_IN, TitleWords } from "../kit/title.tsx";
 import { Tooltip } from "../kit/tooltip.tsx";
 import { pageAddress, taskAddress } from "./address.ts";
 import { FactoryTile } from "./factory-tile.tsx";
@@ -193,10 +195,6 @@ function ageOf(since: string, now: string): string {
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
-/** What a person calls a task: its name, else its ticket, else the first line of its request. */
-const nameOf = ({ name, ticket, title, id }: RecentTask) =>
-  name ?? ticket ?? (title.trim() || id);
-
 function Recents({ frame }: { readonly frame: FrameData | undefined }) {
   return (
     <section aria-labelledby="recents">
@@ -209,21 +207,28 @@ function Recents({ frame }: { readonly frame: FrameData | undefined }) {
       <ul className="shell-recents">
         {frame?.recent.map((task) => {
           const [mark, word] = stateOf(task);
+          const { text, standIn } = titledOf(task);
           const detail = `${task.factory.name} · ${ageOf(task.changedAt, frame.now)}`;
           return (
             <li key={`${task.factory.id}/${task.id}`}>
-              <a
-                className="shell-recent"
-                href={taskAddress(task.factory.id, task.id)}
-                title={`${nameOf(task)}, ${word}`}
+              <Tooltip
+                side="right"
+                text={`${text}, ${word}${standIn === true ? `\n${STANDS_IN}` : ""}`}
               >
-                <TaskMark kind={mark} />
-                <span className="shell-recent-words">
-                  <span className="shell-recent-name">{nameOf(task)}</span>
-                  <span className="kit-spoken">, {word}, </span>
-                  <span className="shell-recent-detail">{detail}</span>
-                </span>
-              </a>
+                <a
+                  className="shell-recent"
+                  href={taskAddress(task.factory.id, task.id)}
+                >
+                  <TaskMark kind={mark} />
+                  <span className="shell-recent-words">
+                    <span className="shell-recent-name">
+                      <TitleWords of={{ text, standIn }} />
+                    </span>
+                    <span className="kit-spoken">, {word}, </span>
+                    <span className="shell-recent-detail">{detail}</span>
+                  </span>
+                </a>
+              </Tooltip>
             </li>
           );
         })}

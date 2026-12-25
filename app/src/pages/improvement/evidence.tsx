@@ -7,6 +7,7 @@ import { type Entry, EntryList } from "../../kit/entry-list.tsx";
 import { timeText } from "../../kit/format.ts";
 import { CountPill } from "../../kit/pill.tsx";
 import { Text } from "../../kit/text.tsx";
+import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import type { DetailData, ProposalData, SignalData } from "./reads.ts";
 import { kindText, many, pluginOf } from "./words.ts";
@@ -40,6 +41,7 @@ function entryOf(signal: SignalData, factory: string): Entry {
     id: eventId,
     title:
       title ?? (taskId === "" ? "Its task is not recorded" : `Task ${taskId}`),
+    of: title === undefined ? undefined : titledOf({ ...signal, id: taskId }),
     to: eventAddress(factory, signal),
     end: signal.time === "" ? eventId : timeText(signal.time),
     facts,

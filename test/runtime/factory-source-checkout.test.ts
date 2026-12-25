@@ -132,7 +132,7 @@ describe("a new task and the commit its factory was chosen at", () => {
                       spawn: () => ({}),
                     },
                   },
-                  { request: "a change", cwd: checkout },
+                  { name: "Change it", request: "a change", cwd: checkout },
                 )
               ).task.taskId;
         expect(moved).toBe(true);

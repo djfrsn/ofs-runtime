@@ -10,15 +10,13 @@ import { agoText, timeText } from "./format.ts";
 import "./open-gates.css";
 import { addressOf, type Place } from "./place.ts";
 import { PullNamed, type ShownPull } from "./pull-mark.tsx";
+import { type Titled, TitleLink } from "./title.tsx";
 
-export interface OpenGate {
+/** With what its task is called. */
+export interface OpenGate extends Titled {
   readonly id: string;
   /** The task at its gate. */
   readonly to: Place;
-  /** The task's name, alone. */
-  readonly text: string;
-  /** All it is known by, as the title of its name; without it, the name. */
-  readonly title?: string | undefined;
   /** The gate's name, an identifier. */
   readonly gate: string;
   /** What the gate asks, as it was written: text, never markup. */
@@ -104,29 +102,29 @@ function Leading(props: {
   const { gate, now, action } = props;
   const question = gate.question.trim();
   return (
-    <a
-      className="ofs-waits-one"
-      href={addressOf(gate.to)}
-      title={gate.title ?? gate.text}
-    >
-      <span className="ofs-waits-mark" aria-hidden="true" />
-      <span className="ofs-waits-main">
-        <span className="ofs-waits-head">
-          <GateName name={gate.gate} />
-          <span className="ofs-waits-name">{gate.text}</span>
-        </span>
-        <span className="ofs-waits-about" title={question}>
-          {question !== "" && `${question} · `}
-          <time dateTime={gate.at} title={timeText(gate.at)}>
-            {waitingText(gate.at, now)}
-          </time>
-        </span>
-      </span>
-      <span className="ofs-waits-go">
-        {action}
-        <span className="kit-spoken">: {gate.text}</span>
-      </span>
-    </a>
+    <TitleLink of={gate} className="ofs-waits-one" href={addressOf(gate.to)}>
+      {(title) => (
+        <>
+          <span className="ofs-waits-mark" aria-hidden="true" />
+          <span className="ofs-waits-main">
+            <span className="ofs-waits-head">
+              <GateName name={gate.gate} />
+              <span className="ofs-waits-name">{title}</span>
+            </span>
+            <span className="ofs-waits-about" title={question}>
+              {question !== "" && `${question} · `}
+              <time dateTime={gate.at} title={timeText(gate.at)}>
+                {waitingText(gate.at, now)}
+              </time>
+            </span>
+          </span>
+          <span className="ofs-waits-go">
+            {action}
+            <span className="kit-spoken">: {gate.text}</span>
+          </span>
+        </>
+      )}
+    </TitleLink>
   );
 }
 

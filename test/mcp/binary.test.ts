@@ -66,7 +66,7 @@ describe("ofs mcp (built binary, stdio)", () => {
       const start = CallToolResultSchema.parse(
         await client.callTool({
           name: "start_task",
-          arguments: { request: "x", cwd: home },
+          arguments: { name: "Fix it", request: "x", cwd: home },
         }),
       );
       expect(start.isError).toBe(true);

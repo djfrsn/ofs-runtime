@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { appendError, taskId } from "./fixture.js";
 import { SHOTS } from "../helpers.js";
-import { pathOf, servedShell } from "./shell-support.js";
+import { nameInHeading, pathOf, servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
@@ -460,7 +460,7 @@ describe("over the fixture home", () => {
       path: pathOf(page),
       steps: await steps(page),
       window: await page.title(),
-      heading: await page.locator("main h1").innerText(),
+      heading: await nameInHeading(page),
       gate: await page.locator(".ofs-gate").count(),
     });
     let clicked: Awaited<ReturnType<typeof where>> | undefined;

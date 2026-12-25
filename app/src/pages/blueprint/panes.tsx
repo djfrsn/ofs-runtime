@@ -22,6 +22,7 @@ import {
   WayArrow,
   WayCard,
 } from "../../kit/inspector-parts.tsx";
+import { titledOf, titleLine } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import type { DrawnEdge, DrawnNode } from "./layout/geometry.ts";
 import { stageId } from "./layout/layout.ts";
@@ -69,7 +70,7 @@ function Waiting(props: {
     <Callout
       tone="waiting"
       title={`Waiting here now: ${plural(waiting.length, "task")}`}
-      text={[first.title, ...since].join(" · ")}
+      text={[titleLine(titledOf(first)), ...since].join(" · ")}
       end={
         <CalloutLink href={taskAddress(props.factory, first.id)}>
           Review

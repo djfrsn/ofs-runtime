@@ -24,7 +24,7 @@ import {
 import { Link } from "./link.tsx";
 import { PathList, type PathStep } from "./path-list.tsx";
 import type { Rename } from "./record-name.tsx";
-import { LONG, TASKS, UNBROKEN } from "./samples.ts";
+import { LONG, TASKS, TITLES, UNBROKEN } from "./samples.ts";
 import { Text } from "./text.tsx";
 
 const facts = (
@@ -66,6 +66,7 @@ const renaming = (
   may: true,
   value: "search-index",
   without: "Rebuild the search index",
+  most: 70,
   sending: so.sending === true,
   refused: so.refused,
   save: (_name, saved) => saved(),
@@ -148,9 +149,50 @@ const RECORD_STATES: readonly BenchState[] = [
     draw: () => (
       <Renaming
         rename={renaming({
-          open: UNBROKEN,
-          refused: "a name is at most 100 characters, and this one has 104",
+          open: "Search index, again",
+          refused: "this name has a character that is not shown",
         })}
+      />
+    ),
+  },
+  {
+    name: "head, renaming: too long",
+    draw: () => <Renaming rename={renaming({ open: UNBROKEN })} />,
+  },
+  {
+    name: "head, renaming: no title yet",
+    draw: () => (
+      <RecordHead
+        back={{ text: "Tasks", to: TASKS }}
+        title={TITLES[3].text}
+        standIn
+        rename={renaming({ open: "" })}
+      />
+    ),
+  },
+  {
+    name: "head, with a ticket",
+    draw: () => (
+      <RecordHead
+        back={{ text: "Tasks", to: TASKS }}
+        title={TITLES[2].text}
+        ticket={TITLES[2].ticket}
+        rename={renaming()}
+        marks={<StatusPill state="run" word="Running" bare />}
+        facts="Started by sam in a terminal · 18m ago"
+      />
+    ),
+  },
+  {
+    name: "head, no title yet",
+    draw: () => (
+      <RecordHead
+        back={{ text: "Tasks", to: TASKS }}
+        title={TITLES[3].text}
+        standIn
+        rename={renaming()}
+        marks={<StatusPill state="run" word="Running" bare />}
+        facts="Started by sam in a terminal · 18m ago"
       />
     ),
   },

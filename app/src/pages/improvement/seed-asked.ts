@@ -34,7 +34,8 @@ type Change = NonNullable<ImproveChangeResponse["change"]>;
 
 const CHANGE: Change = {
   id: "t-c7h2ng",
-  title: PROPOSED.title,
+  title: "Tell the implementer to run the tests",
+  name: PROPOSED.title,
   status: "running",
   stage: "implement",
   createdAt: minutesAgo(4),
@@ -79,7 +80,9 @@ function asked(
       {
         eventId: "e-000041",
         taskId: "t-k3m9qa",
-        title: "Show the delivery date in the basket",
+        title: "The basket has to say when an order arrives",
+        name: "Show the delivery date in the basket",
+        ticket: "SHOP-218",
         what: "check failed: tests at implement",
         shows: true,
       },
@@ -87,6 +90,8 @@ function asked(
         eventId: "e-000067",
         taskId: "t-p7wd2c",
         title: "Round prices to the currency's smallest unit",
+        name: "Round prices to the currency's smallest unit",
+        standIn: true,
         what: "check failed: tests at implement",
         shows: true,
       },

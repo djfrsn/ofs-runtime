@@ -9,6 +9,7 @@ import { documentsProblem } from "../documents/attach.js";
 import { listedCriteria } from "../exec/criteria.js";
 import { parseEffort } from "../exec/effort.js";
 import { renderLogText } from "../exec/log.js";
+import { givenTitle, TITLE_ASKED } from "../exec/task-name.js";
 import type { RepoRef } from "../model/types.js";
 import { factoryRepositories } from "../registry/factory-repositories.js";
 import {
@@ -126,11 +127,9 @@ export const schemas = {
         "The acceptance criteria of the request, one statement per entry, when the user gives them or the factory requires them (x-ofs.request.criteria: required): what must be true when the work is done. Best written as outcomes someone can observe (given/when/then), not as instructions, which go in the request. They are recorded with the task as AC1, AC2, ... in this order, given to the implementing stages, and validated one by one by a review.",
       ),
     name: z
-      .string()
-      .min(1)
-      .optional()
+      .string({ error: `name: give the task ${TITLE_ASKED}` })
       .describe(
-        "A friendly label for the task in a few words, one line of at most 100 characters. It is shown wherever the task is; without one, the runtime takes the first sentence of the request, cut to 80 characters.",
+        `The task's title, which people know it by wherever it is shown: ${TITLE_ASKED}. A title the user gave or one of an issue is kept in its words, shortened when it is longer.`,
       ),
     ticket: z
       .string()
@@ -336,7 +335,7 @@ function startOptionsOf(
   const start: StartOptions = { request: args.request, factory, detach: true };
   start.actor = agentActor("mcp");
   if (args.stage !== undefined) start.entryStage = args.stage;
-  if (args.name !== undefined) start.name = args.name;
+  start.name = givenTitle(args.name);
   if (args.ticket !== undefined) start.ticket = args.ticket;
   if (args.onto !== undefined) start.onto = args.onto;
   if (args.effort !== undefined && args.effort.length > 0) {

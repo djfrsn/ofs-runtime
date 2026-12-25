@@ -77,6 +77,12 @@ export function servedShell() {
   };
 }
 
+/** A task's name in the heading of its page, without what is said there of one that has no title yet. */
+export const nameInHeading = (page: Page) =>
+  page
+    .locator(".ofs-record-page-head h1")
+    .evaluate((heading) => heading.firstChild?.textContent ?? "");
+
 /** The path the page is at. */
 export const pathOf = (page: Page) => new URL(page.url()).pathname;
 

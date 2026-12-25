@@ -38,10 +38,12 @@ const LABEL = "Rename the task";
 const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 const pencil = () => screen.getByRole("button", { name: LABEL });
 const field = () =>
-  screen.getByRole<HTMLInputElement>("textbox", { name: LABEL });
-const closed = () => screen.queryByRole("textbox", { name: LABEL }) === null;
+  screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+const closed = () => screen.queryByRole("textbox", { name: "Title" }) === null;
 const write = (value: string) =>
   fireEvent.change(field(), { target: { value } });
+const count = () =>
+  document.querySelector(".ofs-record-name-count")?.textContent;
 const enter = async () => {
   const { form } = field();
   if (form === null) throw new Error("the field is in no form");
@@ -102,6 +104,31 @@ test("a name the server refuses stays in the field with the reason, which is gon
   fireEvent.keyDown(field(), { key: "Escape" });
   fireEvent.click(pencil());
   expect(field().getAttribute("aria-invalid")).toBe("false");
+});
+
+test("the characters are counted while they are typed, and a title over 70 is not sent", async () => {
+  const server = await open("rename");
+  fireEvent.click(pencil());
+  write("Wait for the usage limit to reset");
+  expect(count()).toBe("33/70 characters");
+  // One character of two units counts as the runtime counts it.
+  write("🎁".repeat(70));
+  expect(count()).toBe("70/70 characters");
+  expect(field().maxLength).toBe(140);
+  expect(field().getAttribute("aria-invalid")).toBe("false");
+  // The field stops at 70; what is longer all the same, as a title from before, is not saved.
+  write("x".repeat(72));
+  expect(count()).toBe("72/70 characters");
+  expect(field().getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByRole("main").textContent).toContain(
+    "a title is at most 70 characters: take 2 out",
+  );
+  await enter();
+  expect(server.sent).toEqual([]);
+  write("x".repeat(70));
+  await enter();
+  expect(server.sent).toHaveLength(1);
+  expect(closed()).toBe(true);
 });
 
 test("a session that may not start a task has the command behind the pencil, with the reason", async () => {

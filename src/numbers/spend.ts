@@ -87,6 +87,8 @@ export interface TaskSpend {
   title?: string;
   /** The newest: `ofs run --name`, or `ofs rename` after it. */
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   ticket?: string;
   /** The automation whose poll trigger started the task; absent for a task somebody started. */
   automation?: string;

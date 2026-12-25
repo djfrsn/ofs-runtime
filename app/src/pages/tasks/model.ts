@@ -7,6 +7,7 @@ import { startKey, startWord } from "../../data/start.ts";
 import { moneyText, timeText } from "../../kit/format.ts";
 import type { LongRow } from "../../kit/long-rows.tsx";
 import type { RowMark } from "../../kit/row-mark.tsx";
+import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import { doerOf } from "../../data/who.ts";
 import type { Filters, Finisher, Sort, TabId } from "./filters.ts";
@@ -274,15 +275,12 @@ export interface Listed {
 
 function listed(task: TaskData, data: TasksData, every: boolean): Listed {
   const { id, name, ticket, title, rework, stepIns, factory } = task;
-  // By its name alone, or by the key people report it by, or by the first line of its request.
-  const text = [name, ticket, title, id].find((word) => word) ?? id;
   const said = saidOf(task, data.runtimeAlive);
   const cost = costOf(task.cost, task.status === "running");
   const row: LongRow = {
     id,
     to: { kind: "inside", path: taskAddress(factory.id, id) },
-    text,
-    key: ticket === text ? undefined : ticket,
+    ...titledOf(task),
     ...said,
     start: startWord(task.startedBy),
     pull: shownPull(task.pull, data.now),

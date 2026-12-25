@@ -235,7 +235,7 @@ test.each([
 );
 
 const pointed = row("1", {
-  key: "X-1",
+  standIn: true,
   tip: () => ({
     state: "Running",
     when: "for 12m",
@@ -251,7 +251,7 @@ test("a row that has the focus says more of itself, by the one tooltip of the li
   act(() => first?.focus());
   const tip = await screen.findByRole("tooltip");
   expect(tip.textContent).toBe(
-    "Running for 12m Waits for a check Cost so far ~ $1.00 Estimated X-1",
+    "Running for 12m Waits for a check Cost so far ~ $1.00 Estimated No title yet: this is from its request",
   );
   expect(first?.getAttribute("aria-describedby")).toBe(tip.id);
   expect(second?.hasAttribute("aria-describedby")).toBe(false);

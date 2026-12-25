@@ -1,14 +1,14 @@
 /** What is said of a gate that opens while the page is open: a toast, and where it is on a notice. */
 import { useEffect, useRef } from "react";
 import type { OpenGate } from "../data/reads.ts";
+import { besideTitle, titledOf } from "../data/title.ts";
 import { type ToastMessage, useToast } from "../kit/toast.tsx";
 import { pageAddress, taskAddress } from "./address.ts";
 import { type Notice, noticesKept } from "./notices.ts";
 import { useServices } from "./services.ts";
 
-/** What a person calls a task: its name, else its ticket, else the first line of its request. */
-const nameOf = ({ name, ticket, taskTitle, taskId }: OpenGate) =>
-  name ?? ticket ?? (taskTitle.trim() || taskId);
+const titled = (gate: OpenGate) =>
+  titledOf({ ...gate, id: gate.taskId, title: gate.taskTitle });
 
 /**
  * One toast for the gates that opened together: it names the task of one, and counts several. Theirs
@@ -23,7 +23,8 @@ export function gateNews(
   if (gates.length === 1)
     return {
       state: "warn",
-      title: `A gate is open: ${nameOf(first)}`,
+      title: `A gate is open: ${titled(first).text}`,
+      description: besideTitle(titled(first)),
       link: {
         text: "Open the task",
         to: {
@@ -53,9 +54,15 @@ function noticeOf(
   go: (address: string) => void,
 ): Notice {
   const to = news.link?.to;
+  const [first, ...others] = gates;
+  // Of several the description says where; of one it is what stands beside its task's title.
+  const where =
+    others.length > 0 && news.description
+      ? ""
+      : `In ${first?.factory.name ?? ""}`;
   return {
     title: news.title,
-    body: news.description || `In ${gates[0]?.factory.name ?? ""}`,
+    body: [news.description, where].filter((words) => words).join(" · "),
     tag: `ofs-gates ${gates.map(({ id }) => id).join(" ")}`,
     open: () => {
       if (to?.kind === "inside") go(to.path);

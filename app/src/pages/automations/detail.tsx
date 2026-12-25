@@ -30,6 +30,7 @@ import { Link } from "../../kit/link.tsx";
 import { Notice } from "../../kit/notice.tsx";
 import { Off } from "../../kit/off.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
+import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import { useClockTime } from "../../shell/clock.ts";
 import { placeOf } from "../../shell/places.ts";
@@ -223,9 +224,10 @@ function triggerRows(data: OneData): FactRow[] {
 
 /** The task the last start began. */
 const startOf = (factory: string, run: PollData): PollItem[] =>
-  run.started.map(({ taskId, title, status }) => ({
+  run.started.map(({ taskId, status, ...called }) => ({
     id: taskId,
-    title: title ?? taskId,
+    title: taskId,
+    of: titledOf({ ...called, id: taskId }),
     under:
       status === undefined ? "Its task is not known here" : `Task is ${status}`,
     state: "Task started",
@@ -239,9 +241,10 @@ function itemsOf(factory: string, poll: PollData | undefined): PollItem[] {
   if (poll.ran === "task") return startOf(factory, poll);
   return [
     ...poll.started.map(
-      ({ key, taskId, title, status }): PollItem => ({
+      ({ key, taskId, status, ...called }): PollItem => ({
         id: key,
-        title: title ?? taskId,
+        title: taskId,
+        of: titledOf({ ...called, id: taskId }),
         under:
           status === undefined
             ? "Its task is not known here"

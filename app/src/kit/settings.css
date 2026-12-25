@@ -325,6 +325,17 @@
   overflow-wrap: anywhere;
 }
 
+.ofs-set-list-title {
+  display: block;
+  border-radius: var(--ofs-radius-xs);
+  text-decoration: none;
+}
+
+.ofs-set-list-title:hover .ofs-title-text {
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
 /* What a session can do and what it cannot, side by side. */
 .ofs-set-cards {
   display: flex;

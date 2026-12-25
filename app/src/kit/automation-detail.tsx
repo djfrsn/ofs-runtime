@@ -5,6 +5,7 @@
  */
 import { Fragment, type ReactNode, useState } from "react";
 import { Icon } from "./icon.tsx";
+import { type Titled, TitleLink, TitleWords, WholeTitle } from "./title.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./card.css";
 import "./automation-detail.css";
@@ -137,6 +138,8 @@ export interface PollItem {
   readonly id: string;
   /** Its title, or what stands for one. */
   readonly title: string;
+  /** The title is what a task is called: this, with its ticket under it. */
+  readonly of?: Titled;
   readonly under: string;
   readonly state: string;
   /** `run` is a task that was started. */
@@ -152,9 +155,13 @@ function ItemWords({ item }: { readonly item: PollItem }) {
         {item.id}
       </span>
       <span className="ofs-poll-item-words">
-        <span className="ofs-poll-item-title" title={item.title}>
-          {item.title}
-        </span>
+        {item.of === undefined ? (
+          <span className="ofs-poll-item-title" title={item.title}>
+            {item.title}
+          </span>
+        ) : (
+          <TitleWords of={item.of} />
+        )}
         <span className="ofs-poll-item-under" title={item.under}>
           {item.under}
         </span>
@@ -184,9 +191,11 @@ export const PollItems = (props: {
               <ItemWords item={item} />
             </div>
           ) : (
-            <a className="ofs-poll-item" href={item.to}>
-              <ItemWords item={item} />
-            </a>
+            <WholeTitle of={item.of ?? { text: item.title }}>
+              <a className="ofs-poll-item" href={item.to}>
+                <ItemWords item={item} />
+              </a>
+            </WholeTitle>
           )}
         </li>
       ))}
@@ -273,7 +282,12 @@ export interface PollRow {
   readonly items: number | undefined;
   readonly fresh: number | undefined;
   /** The tasks it started, in words, and where the first of them is. */
-  readonly started?: { readonly text: string; readonly to?: string };
+  readonly started?: {
+    readonly text: string;
+    /** The text is what the one task is called: this, with its ticket under it. */
+    readonly of?: Titled;
+    readonly to?: string;
+  };
   /** What the row says when it is opened in place. */
   readonly more?: ReactNode;
 }
@@ -416,6 +430,13 @@ export function PollTable(props: {
                         <Dash why="No task started" />
                       ) : row.started.to === undefined ? (
                         <span title={row.started.text}>{row.started.text}</span>
+                      ) : row.started.of !== undefined ? (
+                        <TitleLink
+                          of={row.started.of}
+                          className="ofs-poll-started"
+                          href={row.started.to}
+                          onClick={(event) => event.stopPropagation()}
+                        />
                       ) : (
                         <a
                           className="ofs-poll-started"

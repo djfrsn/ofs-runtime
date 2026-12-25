@@ -6,6 +6,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 import type { GroupPlace } from "./measures.ts";
 import { narrow } from "./reads.ts";
 
@@ -41,8 +42,7 @@ const Behind = z.object({
   tasks: z.array(
     z.object({
       task: z.string(),
-      ticket: z.string().optional(),
-      name: z.string().optional(),
+      ...CALLED,
       at: z.string(),
       value: Value,
       why: z.string().optional(),

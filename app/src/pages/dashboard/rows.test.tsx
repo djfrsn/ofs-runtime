@@ -40,7 +40,7 @@ const drawnCard = (other: Partial<FactoryCardView>) => {
 
 const card = () => screen.getByRole("region", { name: "storefront" });
 
-test("a task goes by its name, or its key, or the first line of its request; a failed one without a stage has failed", () => {
+test("a task goes by its title, with its ticket, or by the first line of its request; a failed one without a stage has failed", () => {
   const factory = { id: "storefront-00000001", name: "storefront" };
   const failed = [
     { factory, id: "t-1", title: "Do it", ticket: "X-1", name: "named" },
@@ -50,12 +50,17 @@ test("a task goes by its name, or its key, or the first line of its request; a f
   ];
   const found = needsOf(read(madeUpOverview({ failed })));
   expect(
-    found.map(({ text, title, word, start }) => [text, title, word, start]),
+    found.map(({ text, ticket, standIn, word }) => [
+      text,
+      ticket,
+      standIn,
+      word,
+    ]),
   ).toEqual([
-    ["named", "named · X-1 · t-1", "Failed", undefined],
-    ["X-2", "X-2 · t-2", "Failed at Review", undefined],
-    ["Do it", "Do it · t-3", "Failed", undefined],
-    ["t-4", "t-4", "Failed", undefined],
+    ["named", "X-1", undefined, "Failed"],
+    ["Do it", "X-2", true, "Failed at Review"],
+    ["Do it", undefined, true, "Failed"],
+    ["t-4", undefined, undefined, "Failed"],
   ]);
 });
 

@@ -7,6 +7,7 @@ import type { Hue } from "./diagram.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import { StageTile } from "./inspector.tsx";
 import { type RowMark, RowStateMark } from "./row-mark.tsx";
+import { type Titled, TitleLink } from "./title.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import { WorkerTile } from "./worker-parts.tsx";
 import "./page-head.css";
@@ -222,7 +223,7 @@ export const Figures = (props: { readonly figures: readonly Figure[] }) => (
 export interface WorkerTask {
   readonly id: string;
   readonly to: string;
-  readonly title: string;
+  readonly title: Titled;
   /** The mark the list of tasks has for it. */
   readonly mark: RowMark;
   /** The state in a word, for who does not see the mark. */
@@ -242,9 +243,11 @@ export const WorkerTasks = (props: {
       <li key={task.id} className="kit-worker-task">
         <RowStateMark mark={task.mark} />
         <span className="kit-spoken">{task.word}: </span>
-        <a className="kit-worker-task-name" href={task.to} title={task.title}>
-          {task.title}
-        </a>
+        <TitleLink
+          of={task.title}
+          className="kit-worker-task-name"
+          href={task.to}
+        />
         {task.stage !== undefined && (
           <span className="kit-worker-task-stage" title={task.stage}>
             {stageName(task.stage)}

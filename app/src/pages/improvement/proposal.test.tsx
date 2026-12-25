@@ -140,7 +140,7 @@ test("each signal names its task, what it is and what the log says, and leads to
   await open("proposal-open");
   const signals = card("Signals");
   const link = within(signals).getByRole("link", {
-    name: "Show the delivery date in the cart",
+    name: /^Show the delivery date in the cart/,
   });
   expect(link.getAttribute("href")).toBe(
     `/${FACTORY.id}/tasks/t-k3m9qa/events/e-000041`,
@@ -160,7 +160,7 @@ test("a signal a plugin gave leads to its task, is in the plugin's words, and sh
   const href = (name: string | RegExp) =>
     within(signals).getByRole("link", { name }).getAttribute("href");
   // It is no event of the log, so there is none to open.
-  expect(href("Show the delivery date")).toBe(`/${FACTORY.id}/tasks/t-k3m9qa`);
+  expect(href(/^Show the delivery date/)).toBe(`/${FACTORY.id}/tasks/t-k3m9qa`);
   expect(
     within(signals)
       .getAllByRole("link")

@@ -181,14 +181,16 @@
 }
 
 .ofs-board-card-name {
-  display: -webkit-box;
-  overflow: hidden;
   min-width: 0;
-  -webkit-box-orient: vertical;
-  color: var(--ofs-ink-900);
   font: var(--ofs-text-board-card);
+}
+
+.ofs-board-card-name .ofs-title-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--ofs-lines-board-name);
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .ofs-board-facts {

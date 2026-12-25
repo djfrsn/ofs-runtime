@@ -26,8 +26,8 @@ The Dashboard's Inbox is wider on purpose: everything that waits on a person, ov
   and **Range** (**Last 7 days**, **Last 30 days**, **Last 90 days**, **All time**; 90 days without
   a choice).
 - **Open**: a yellow card for each gate that waits, newest first: a yellow square, the gate's
-  name, the task's name (its ticket key when it has no name, the first line of its request when it
-  has neither), under them what the gate asks (two lines of it at most, all of it as its title) and
+  name, the task's title with its ticket under it (the start of its request, lighter, until it has a
+  title), under them what the gate asks (two lines of it at most, all of it as its title) and
   how long it has waited (`waiting 12m`), and at the far end **Review gate** in black. The whole
   card is one link to the task; the button is a part of that link and does nothing of its own.
   Beside it, and no part of the link, **Answer** shows the form of the gate under the card's line
@@ -38,7 +38,7 @@ The Dashboard's Inbox is wider on purpose: everything that waits on a person, ov
   **Answered** after the task's name
   ([Pull requests in a list](../ui.md#pull-requests-in-a-list)).
 - **Answered**: one card, newest answer first. A row has the mark of a gate, the gate's name, the
-  task's name as a link to the task, and a chip where the task was not started by a person by hand:
+  task's title as a link to the task with the ticket under it, and a chip where the task was not started by a person by hand:
   **Agent session** where the log says an agent created it (with the agent's name after a point
   where the log has more than the word `agent`), or the automation whose poll trigger started it.
   Under them stand the answer (the choice that was taken, with a capital first letter, or

@@ -2,7 +2,7 @@ import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { LinkList, type LinkRow } from "./link-list.tsx";
 import { EACH_PULL, LONG_PULL } from "./pull-samples.ts";
-import { LONG, TASKS, UNBROKEN } from "./samples.ts";
+import { LONG, TASKS, TITLES, UNBROKEN } from "./samples.ts";
 
 const NOW = "2026-01-15T10:42:00.000Z";
 
@@ -11,7 +11,7 @@ const ROWS: readonly LinkRow[] = [
     id: "1",
     to: TASKS,
     text: "checkout-limits",
-    title: "checkout-limits · X-checkout · t-1",
+    ticket: "X-checkout",
     state: "warn",
     word: "Waiting on you",
     detail: "Gate ship: Ship this change?",
@@ -25,7 +25,7 @@ const ROWS: readonly LinkRow[] = [
     id: "2",
     to: TASKS,
     text: "gift-message",
-    title: "gift-message · X-gift · t-2",
+    ticket: "X-gift",
     state: "held",
     word: "Held",
     detail: "the factory's files changed since it started",
@@ -73,6 +73,10 @@ const long = ROWS.map((row) => ({
   of: UNBROKEN,
 }));
 
+const titles = TITLES.flatMap((title, at) =>
+  ROWS.slice(2).map((row) => ({ ...row, ...title, id: `title-${at}` })),
+);
+
 const pulls = ROWS.slice(0, 1).flatMap((row) => [
   ...EACH_PULL.map((pull) => ({ ...row, id: `pull-${pull.number}`, pull })),
   { ...row, id: "long", text: UNBROKEN, of: UNBROKEN, pull: LONG_PULL },
@@ -117,6 +121,8 @@ const LINK_LIST_STATES: readonly BenchState[] = [
   { name: "Empty", draw: listOf([]) },
   { name: "Long text", draw: listOf(long) },
   { name: "States without a form of their own", draw: listOf(others) },
+  { name: "Titles", draw: listOf(titles) },
+  { name: "Titles, narrow", draw: listOf(titles, true) },
   { name: "Pull requests", draw: listOf(pulls) },
   { name: "Pull requests, narrow", draw: listOf(pulls, true) },
 ];

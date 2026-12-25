@@ -24,9 +24,9 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   (`test/ui/waits-on-a-person.test.ts`), so on a machine with failed tasks and no open gate this
   list has rows and the page's **Open** tab has none. A failed task that a person finished by hand
   (`ofs resolve`) waits on nobody and has no row; it stays on the Tasks page as "Failed, resolved". A row begins with the mark of its state: a yellow square for a task that waits
-  on you, a lock on a tile for a held one, a red cross for a failed one. Then it has the task's name
-  alone (its ticket key when it has no name, the first line of its request when it has neither; the
-  name, the key and the id are the title of the name), and its state in words, without a second mark:
+  on you, a lock on a tile for a held one, a red cross for a failed one. Then it has the task's title
+  with its ticket under it (the start of its request, lighter, until it has a title; one that is cut is
+  whole while the row is pointed at or focused), and its state in words, without a second mark:
   **Waiting on you**, **Held**, or **Failed at** with the stage's name (**Failed** alone when the task
   started no stage), with what it waits for as the title. After the state stand the stage of a gate or
   of a held task, and a small chip that says how the task was started: **Manual** for a person,

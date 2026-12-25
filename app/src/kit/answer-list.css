@@ -52,8 +52,12 @@
   gap: var(--ofs-space-2);
 }
 
+/* Over a ticket the parts beside the title stand on its line, not between the two. */
+.ofs-answers-of:has(.ofs-title-ticket) {
+  align-items: baseline;
+}
+
 .ofs-answers-name {
-  overflow: hidden;
   min-width: 0;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-nav);

@@ -116,7 +116,9 @@ describe("ofs run --ticket for a ticket that was here before", () => {
     const body = { factory: s.factory, request: "the slice", ticket: KEY };
     const mcp = await connect({ home: s.home, spawnPid: process.pid });
     try {
-      expect((await mcp.call("start_task", body)).json).toMatchObject({
+      expect(
+        (await mcp.call("start_task", { ...body, name: "Slice" })).json,
+      ).toMatchObject({
         earlier: { task: id, text: expect.stringContaining(says) },
       });
     } finally {

@@ -8,6 +8,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 
 const Factory = z.object({ id: z.string(), name: z.string() });
 
@@ -138,6 +139,7 @@ const Proposal = z.object({
 
 const Task = z.object({
   id: z.string(),
+  ...CALLED,
   title: z.string(),
   stage: z.string().optional(),
   createdAt: z.string(),
@@ -172,6 +174,7 @@ const Asked = z.object({
     z.object({
       eventId: z.string(),
       taskId: z.string(),
+      ...CALLED,
       title: z.string().optional(),
       what: z.string(),
       shows: z.boolean(),
@@ -217,6 +220,7 @@ const Change = z
 const Signal = z.object({
   eventId: z.string(),
   taskId: z.string(),
+  ...CALLED,
   title: z.string().optional(),
   kind: z.string(),
   stage: z.string().optional(),

@@ -8,6 +8,7 @@ import {
   type ChangeProposal,
   type ProposalAnswer,
 } from "../../../improve/change-proposals.js";
+import { labelsOf } from "../../../deliver/state.js";
 import { shownChange } from "../../../improve/hidden-grades.js";
 import { GradeVeil, registeredScorers } from "../../../measure/veil.js";
 import type { TaskRecord } from "../../../exec/store.js";
@@ -36,7 +37,8 @@ function taskView(
   const facts = ctx.index(entry).task(task.id);
   const view: ImproveTaskView = {
     id: task.id,
-    title: facts.name ?? titleOf(task.request),
+    title: titleOf(task.request),
+    ...labelsOf(facts),
     status: task.status,
     createdAt: new Date(task.createdAt).toISOString(),
   };
@@ -86,6 +88,7 @@ function answerView(answer: ProposalAnswer): ImproveAnswerView {
 
 function casesOf(ctx: UiContext, entry: RegisteredFactory, p: ChangeProposal) {
   const store = ctx.home.store(entry);
+  const index = ctx.index(entry);
   const shown = new Set(p.versions.at(-1)?.cases);
   return p.asked.cases.map((one): ImproveCaseView => {
     const view: ImproveCaseView = {
@@ -95,8 +98,9 @@ function casesOf(ctx: UiContext, entry: RegisteredFactory, p: ChangeProposal) {
       shows: shown.has(one.event),
     };
     const request = store.getTask(one.task)?.request;
-    if (request !== undefined) view.title = titleOf(request);
-    return view;
+    return request === undefined
+      ? view
+      : { ...view, title: titleOf(request), ...labelsOf(index.task(one.task)) };
   });
 }
 

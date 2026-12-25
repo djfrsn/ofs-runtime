@@ -103,6 +103,12 @@
   gap: var(--ofs-space-2);
 }
 
+/* The start of the request in the place of a title is not set as one. */
+.ofs-record-page-name h1[data-stand-in] {
+  color: var(--ofs-ink-500);
+  font-weight: var(--ofs-text-body-weight);
+}
+
 /* The act on the whole record: at the end of the line, and under it where the line is full. */
 .ofs-record-page-act {
   display: flex;
@@ -139,6 +145,12 @@
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-single);
+}
+
+.ofs-record-page-ticket {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-note);
+  overflow-wrap: anywhere;
 }
 
 .ofs-record-page-body {

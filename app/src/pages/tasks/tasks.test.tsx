@@ -25,7 +25,9 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(49);
   // It has no style sheet either. The list reads the height of a row it has not drawn from this
   // token: without it every row is no height at all, all of them are in view, and all are drawn.
-  document.documentElement.style.setProperty("--ofs-size-long-row", "48px");
+  const { style } = document.documentElement;
+  style.setProperty("--ofs-size-long-row", "48px");
+  style.setProperty("--ofs-size-long-row-two", "58px");
 });
 
 /** The steps of a case that have not ended yet. */
@@ -71,7 +73,9 @@ const ROW = /^(?!Pull request )/;
 const names = () =>
   within(screen.getByRole("list", { name: "Tasks" }))
     .getAllByRole("link", { name: ROW })
-    .map((row) => row.querySelector(".ofs-long-text")?.firstChild?.textContent);
+    .map(
+      (row) => row.querySelector(".ofs-title-text")?.firstChild?.textContent,
+    );
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
 const filter = (name: RegExp) => screen.getByRole("button", { name });
 const search = () =>
@@ -155,7 +159,7 @@ test("every task is listed newest first, each a link to its own address", async 
   const row = screen.getByRole("link", { name: /checkout-limits/ });
   expect(row.getAttribute("href")).toBe(`/${FACTORY}/tasks/t-gate`);
   expect(row.textContent).toBe(
-    "checkout-limits, Waiting on you  Waiting on you: A gate of this task is open Scoping Manual ≥ $0.38 12m",
+    "checkout-limits, Waiting on you X-checkout  Waiting on you: A gate of this task is open Scoping Manual ≥ $0.38 12m",
   );
   expect(within(row).getByText("≥ $0.38").title).toBe("");
   const resolved = screen.getByRole("link", { name: /coupon-codes/ });

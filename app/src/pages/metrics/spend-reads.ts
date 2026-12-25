@@ -6,6 +6,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { NamedPull } from "../../data/pulls.ts";
 import type { Ask } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 import { narrow } from "./reads.ts";
 
 /**
@@ -55,8 +56,7 @@ const AgentTime = z.object({
 const Expensive = z.object({
   taskId: z.string(),
   title: z.string().optional(),
-  name: z.string().optional(),
-  ticket: z.string().optional(),
+  ...CALLED,
   status: z.string(),
   pullRequest: z
     .object({ number: z.number(), url: z.string().optional() })

@@ -8,6 +8,7 @@ import {
   reworkCount,
   TASK_STATUSES,
 } from "../../../numbers/index.js";
+import { labelsOf } from "../../../deliver/state.js";
 import { factoryState } from "../../../exec/factory-digest.js";
 import { goesOnAt } from "../../../exec/limit-wait.js";
 import { taskWaiting } from "../../../runtime/work-status.js";
@@ -48,8 +49,7 @@ export function taskRow(
     ...blockedInRow(store, task),
     ...pullOf(ctx, index, task.id),
   };
-  if (facts.ticket !== undefined) row.ticket = facts.ticket;
-  if (facts.name !== undefined) row.name = facts.name;
+  Object.assign(row, labelsOf(facts));
   if (facts.stage !== undefined) row.stage = facts.stage;
   if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
   const due = goesOnAt(store, task);

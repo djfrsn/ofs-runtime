@@ -8,6 +8,7 @@ import { z } from "zod";
 import { NamedPull } from "../../data/pulls.ts";
 import { StartedBy } from "../../data/start.ts";
 import type { Ask } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 import type { Filters } from "./filters.ts";
 
 /** What every gate has, open or answered. */
@@ -15,8 +16,7 @@ const Gate = z.object({
   id: z.string(),
   factory: z.object({ id: z.string(), name: z.string() }),
   taskId: z.string(),
-  ticket: z.string().optional(),
-  name: z.string().optional(),
+  ...CALLED,
   /** The first line of the task's request. */
   taskTitle: z.string(),
   stage: z.string(),

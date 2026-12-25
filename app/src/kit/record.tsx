@@ -29,6 +29,12 @@ export const Record = (props: {
   </div>
 );
 
+/** The ticket of a record, an identifier; nothing for one that has none. */
+export const RecordTicket = (props: { readonly ticket: string | undefined }) =>
+  props.ticket !== undefined && (
+    <code className="ofs-record-page-ticket">{props.ticket}</code>
+  );
+
 /**
  * The name of the record under the way back to the list it is of, then its state and how it began
  * (`marks`), and one quiet line of who started it and when (`facts`).
@@ -38,6 +44,10 @@ export function RecordHead(props: {
   readonly title: string;
   /** All the record is known by: the title of its name. */
   readonly known?: string;
+  /** Its ticket, an identifier: after its state, on the line under the name. */
+  readonly ticket?: string | undefined;
+  /** The name is none yet: the start of the request stands in for it. */
+  readonly standIn?: boolean | undefined;
   /** The pencil beside the name, that changes it in its place. */
   readonly rename?: Rename;
   readonly marks?: ReactNode;
@@ -45,16 +55,21 @@ export function RecordHead(props: {
   /** A quiet act on the whole record, at the end of the line of its state. */
   readonly act?: ReactNode;
 }) {
-  const { back, title, known, rename, marks, facts, act } = props;
+  const { back, title, known, standIn, rename, marks, facts, act } = props;
   return (
     <header className="ofs-record-page-head">
       <a className="ofs-record-page-back" href={addressOf(back.to)}>
         <RecordIcon name="back" />
         {back.text}
       </a>
-      <RecordName title={title} known={known ?? title} rename={rename} />
+      <RecordName
+        title={title}
+        known={known ?? title}
+        standIn={standIn}
+        rename={rename}
+      />
       <div className="ofs-record-page-marks">
-        {marks}
+        {marks} <RecordTicket ticket={props.ticket} />{" "}
         {facts !== undefined && (
           <span className="ofs-record-page-facts">{facts}</span>
         )}

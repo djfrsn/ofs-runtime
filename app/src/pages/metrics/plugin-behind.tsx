@@ -7,6 +7,7 @@ import { ButtonLink } from "../../kit/button.tsx";
 import { MetricCard } from "../../kit/metric.tsx";
 import { Table } from "../../kit/table.tsx";
 import type { TableRow } from "../../kit/table-order.ts";
+import { titledOf, titleLine } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import { CLOSED, useChoices, withChoice } from "./choices.ts";
@@ -42,13 +43,14 @@ function taskRows(
     unit,
     tasks.map(({ value }) => value),
   );
-  return tasks.map(({ task, ticket, name, at, value, why }) => ({
+  return tasks.map(({ task, at, value, why, ...called }) => ({
     id: task,
+    of: titledOf({ ...called, id: task }),
     to: { kind: "inside", path: taskAddress(factory, task) },
     cells: {
       task: {
         type: "text",
-        text: [ticket, name ?? task].filter(Boolean).join(" "),
+        text: titleLine(titledOf({ ...called, id: task })),
       },
       value:
         aggregate === "share" && value !== null

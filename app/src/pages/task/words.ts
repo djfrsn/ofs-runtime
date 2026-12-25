@@ -1,5 +1,6 @@
 /** How the page of a task says a duration, a time ago, a cost and who did something. */
 import { viaWords } from "../../data/start.ts";
+import { titledOf } from "../../data/title.ts";
 import { agoText, moneyText } from "../../kit/format.ts";
 import type { CostData, DocumentData, TaskData } from "./reads.ts";
 import { stageName } from "../../kit/stage-words.ts";
@@ -63,13 +64,8 @@ export function startedByWords({
   return `${createdBy.name} ${viaWords(createdBy.via)}`;
 }
 
-/**
- * The task by the name people know it by: its name, or the key people report it by, or the first
- * line of its request, or its id. The request itself is the first thing of the timeline.
- */
-export const nameOf = ({ name, ticket, title, id }: TaskData) =>
-  [name, ticket, title, id].find((word) => word !== undefined && word !== "") ??
-  id;
+/** The task by its title, or by what stands in for one. */
+export const nameOf = (task: TaskData) => titledOf(task).text;
 
 /** All it is known by, for a title. */
 export const knownAs = (task: TaskData) =>

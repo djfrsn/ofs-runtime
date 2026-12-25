@@ -55,15 +55,15 @@ test("several are one item that opens to them, the most alike first, and begins 
   fireEvent.click(button);
   const list = screen.getByRole("list", { name: SIX });
   expect([...list.children].map((row) => row.textContent)).toEqual([
-    "search-index98% on main7c03e9a3d",
-    "gift-message96% on main4d9a1164d",
-    "tax-rounding94% on main1be7c9e5d",
-    "order-export88% on main77fa2106d",
-    "photo-links71% on mainc0a3f4e8d",
-    "cart-memory62% on main5e2b70cyesterday",
+    "search-index X-search-index98% on main7c03e9a3d",
+    "gift-message X-gift-message96% on main4d9a1164d",
+    "tax-rounding X-tax-rounding94% on main1be7c9e5d",
+    "order-export X-order-export88% on main77fa2106d",
+    "photo-links X-photo-links71% on mainc0a3f4e8d",
+    "cart-memory X-cart-memory62% on main5e2b70cyesterday",
   ]);
   expect(hrefOf("Check one by one")).toMatch(/\/tasks\/t-look1$/);
-  expect(hrefOf("cart-memory")).toMatch(/\/tasks\/t-look6$/);
+  expect(hrefOf("cart-memory X-cart-memory")).toMatch(/\/tasks\/t-look6$/);
   fireEvent.click(button);
   expect(screen.queryByRole("list", { name: SIX })).toBeNull();
 });
@@ -79,7 +79,7 @@ test("narrow: one is a card that asks, and the way to its question", async () =>
   await open("looks-finished");
   const card = screen.getByRole("link", { name: /Is it finished\?$/ });
   expect(card.textContent).toBe(
-    "Looks finished: something very like its work was found3dsearch-index7c03e9a on main has 98% of its lines. Is it finished?",
+    "Looks finished: something very like its work was found3dsearch-index X-search-index7c03e9a on main has 98% of its lines. Is it finished?",
   );
   expect(card.getAttribute("href")).toMatch(/\/tasks\/t-look1$/);
 });

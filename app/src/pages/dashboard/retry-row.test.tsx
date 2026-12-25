@@ -34,8 +34,8 @@ const needs = () => screen.getByRole("list", { name: "What waits on you" });
 const RETRY = { name: /^Retry\s?: search-index$/ };
 const retry = () => within(needs()).queryByRole("button", RETRY);
 const names = () =>
-  [...needs().querySelectorAll(".ofs-rows-text")].map(
-    (name) => name.textContent,
+  [...needs().querySelectorAll(".ofs-title-text")].map(
+    (name) => name.firstChild?.textContent,
   );
 
 /** Clicks the retry of the failed row, with the pointer at the list as a click has it. */

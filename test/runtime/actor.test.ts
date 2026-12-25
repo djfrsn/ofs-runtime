@@ -264,6 +264,7 @@ describe("the actor of an MCP tool call", () => {
       const { task } = StartResult.parse(
         (
           await mcp.call("start_task", {
+            name: "Fix the bug",
             request: "Build the field",
             cwd: f.webRepo,
           })

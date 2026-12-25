@@ -52,16 +52,13 @@ const drawnList = (rows: readonly LinkRow[]) => (
   <LinkList label="Tasks" rows={rows} now="2026-01-15T10:42:00Z" empty="None" />
 );
 
-const titleOf = (link: Element | undefined) =>
-  link?.querySelector(".ofs-rows-text")?.getAttribute("title");
-
 test("a row of a list leads to its thing, with the full words and the full time as titles", () => {
   const at = "2026-01-15T10:30:00Z";
   const row = {
     id: "1",
     to: TASKS,
     text: "name",
-    title: "name · X-1 · t-1",
+    ticket: "X-1",
     state: "fail",
     word: "Failed at review",
     detail: "no reason",
@@ -71,13 +68,13 @@ test("a row of a list leads to its thing, with the full words and the full time 
     at,
     action: "Retry",
   } as const;
-  const { title: _title, start: _start, ...plain } = row;
+  const { ticket: _ticket, start: _start, ...plain } = row;
   const rows = [row, { ...plain, id: "2", at: null }];
   const { container, rerender } = render(drawnList(rows));
   const [first, second] = screen.getAllByRole("link");
   expect(first?.getAttribute("href")).toBe(addressOf(TASKS));
   expect(first?.textContent).toBe(
-    "name Failed at review: no reason Review Manual storefront·12m",
+    "name X-1 Failed at review: no reason Review Manual storefront·12m",
   );
   expect(first?.querySelector(".kit-chip")?.getAttribute("title")).toBe(
     "Started by hand",
@@ -90,9 +87,9 @@ test("a row of a list leads to its thing, with the full words and the full time 
   const time = first?.querySelector("time");
   expect(time?.getAttribute("datetime")).toBe(at);
   expect(time?.title).toBe(timeText(at));
-  expect(titleOf(first)).toBe("name · X-1 · t-1");
-  // Without a title of its own the name is its title, and without a start there is no chip.
-  expect(titleOf(second)).toBe("name");
+  // Without a ticket there is no line for one, and without a start there is no chip.
+  expect(first?.querySelector("code")?.textContent).toBe("X-1");
+  expect(second?.querySelector("code")).toBeNull();
   expect(second?.querySelector(".kit-chip")).toBeNull();
   expect(second?.textContent).toContain("not recorded");
   rerender(drawnList([]));

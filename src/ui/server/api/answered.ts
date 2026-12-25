@@ -2,6 +2,7 @@
  * An answered gate as the Inbox and the page of a task show it: what was answered and who answered
  * it. In a file of its own, because both `inbox.ts` and `task.ts` give it.
  */
+import { labelsOf } from "../../../deliver/state.js";
 import { noteActor } from "../../../exec/actor.js";
 import { answererText } from "../../../exec/answerer.js";
 import type { GateRecord, Store } from "../../../exec/store.js";
@@ -37,8 +38,7 @@ export function answeredView(
     expectedOutputs: gate.expectedOutputs,
     openedAt: gate.openedAt,
   };
-  if (gate.ticket !== undefined) view.ticket = gate.ticket;
-  if (gate.name !== undefined) view.name = gate.name;
+  Object.assign(view, labelsOf(gate));
   addAnswer(view, gate, record, fact);
   return view;
 }

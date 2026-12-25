@@ -8,6 +8,7 @@ import { StartedBy } from "../../data/start.ts";
 import { NamedPull } from "../../data/pulls.ts";
 import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 
 const Cost = z.object({
   usd: z.number().nullable(),
@@ -21,8 +22,7 @@ const Cost = z.object({
 const Task = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   id: z.string(),
-  ticket: z.string().optional(),
-  name: z.string().optional(),
+  ...CALLED,
   /** The first line of its request. */
   title: z.string(),
   /** A status this page does not know is shown by its own word. */

@@ -62,9 +62,8 @@
             "type": "array"
           },
           "name": {
-            "description": "A friendly label for the task in a few words, one line of at most 100 characters. It is shown wherever the task is; without one, the runtime takes the first sentence of the request, cut to 80 characters.",
             "type": "string",
-            "minLength": 1
+            "description": "The task's title, which people know it by wherever it is shown: a title of at most 70 characters that starts with a verb and says what is to change, without ids, file names or reasons, such as \"Refuse an expired token at sign-in\". A title the user gave or one of an issue is kept in its words, shortened when it is longer."
           },
           "ticket": {
             "type": "string",
@@ -100,7 +99,8 @@
           }
         },
         "required": [
-          "request"
+          "request",
+          "name"
         ]
       },
       "annotations": {

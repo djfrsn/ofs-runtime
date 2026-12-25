@@ -2,6 +2,7 @@
 import type { LinkRow } from "../../kit/link-list.tsx";
 import { type NamedPullData, shownPull } from "../../data/pulls.ts";
 import { startWord } from "../../data/start.ts";
+import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import type { DashboardData } from "./reads.ts";
 import { stageName } from "../../kit/stage-words.ts";
@@ -16,6 +17,7 @@ export interface NeedRow extends LinkRow {
 interface Named {
   readonly factory: { readonly id: string; readonly name: string };
   readonly name?: string | undefined;
+  readonly standIn?: boolean | undefined;
   readonly ticket?: string | undefined;
   readonly title: string;
   readonly startedBy?: Task["startedBy"];
@@ -34,17 +36,12 @@ function failedFor({ stage, failureReason }: Task): string {
   return stage === undefined ? why : `${why} · stage ${stage}`;
 }
 
-/**
- * What every row has. The task goes by its name alone, or by the key people report it by, or by the
- * first line of its request; the name, the key and the id are all in the title.
- */
+/** What every row has. */
 function taskOf(id: string, task: Named, now: string) {
-  const { factory, name, ticket, title } = task;
-  const text = [name, ticket, title, id].find((word) => word) ?? id;
+  const { factory } = task;
   return {
+    ...titledOf({ ...task, id }),
     to: { kind: "inside", path: taskAddress(factory.id, id) },
-    text,
-    title: [...new Set([text, ticket, id])].filter((word) => word).join(" · "),
     start: startWord(task.startedBy),
     pull: shownPull(task.pull, now),
     of: factory.name,

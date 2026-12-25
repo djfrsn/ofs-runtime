@@ -29,7 +29,8 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   at none come last). [Metrics](metrics.md) links to the list in the last two orders. After it
   **List** and **Board**, how the tasks are shown.
 - **The list**: a row for each task, a link to the task. It begins with the mark of its state, then the
-  task's name (its ticket key when it has no name, the first line of its request when it has neither). At the end of the row stand, where they
+  task's title with its ticket under it (one line for a task that has no ticket). Until a title is written the start of the
+  request stands in its place, lighter and in the regular weight. At the end of the row stand, where they
   apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, **Waiting to run
   again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **No runner** for a task that
   was running when the runner stopped), its stage, the chip that says how it was started, its cost and
@@ -42,7 +43,7 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 - **More of a row, while it is pointed at**: after a third of a second, or at once with the focus of the
   keyboard, a tooltip over the row says its state in the state's colour and since when; what it waits
   for, why it failed (in one line) or how it ended; its stage, how often it was sent back and people
-  stepped in, and its cost so far. The whole name is in it where the row cuts it, and the ticket key.
+  stepped in, and its cost so far. The whole title is in it where the row cuts it, and that there is no title yet where the request stands in.
   There is one for the list, the pointer goes through it, Escape closes it, and a finger does not open
   it. It says only what `/api/tasks` has: not since when a task is at its stage (the time is that of
   its state), not which visit of the stage this is (the count is of the whole task), not which gate is
@@ -105,7 +106,7 @@ browser blocks storage, the choice is kept in the address instead.
 - **A column** has the stage's name (made from its identifier, which is the name's title), how many tasks are in it, and
   one line under it where that is so: **gate** where a task waits for a person's answer, **waits for a
   free slot** under **Not started**. One with no task folds to a narrow strip.
-- **A card** is a link to its task and says what the row says: the mark, the name, the state in words
+- **A card** is a link to its task and says what the row says: the mark, the title and the ticket, the state in words
   (**Running** and **Complete** too), how it was started, how often it was sent back and how long ago
   it was created. One under **Waiting on you** is yellow. A name has four lines at most. What the row
   says while it is pointed at, the card says too; there are the cost and the whole name.
@@ -146,7 +147,7 @@ the same command, and whether a runner is alive; it has no bar and nothing besid
 
 At 1332 pixels wide the tabs are 28 high and 2 apart, and the first begins 2 before the title. The bar
 is 32 high, 12 under the tabs, with a search 300 wide. The rows begin 14 under the bar and reach 12
-past the content at each side; a row is 48 high, with a line of 1 under it.
+past the content at each side; a row is 48 high, or 58 with a ticket, with a line of 1 under it.
 The picture of a factory with no task is 320 wide between its edges, 80 under the tabs.
 
 What the design has there and the control room cannot do yet is drawn where it belongs, switched off,

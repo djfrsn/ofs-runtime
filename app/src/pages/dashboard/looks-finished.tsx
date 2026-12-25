@@ -8,6 +8,7 @@ import {
   mostAlike,
   percentOf,
 } from "../../data/near-match.ts";
+import { titledOf } from "../../data/title.ts";
 import { type MatchItem, MatchRows } from "../../kit/match-rows.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import type { NeedRow } from "./needs.ts";
@@ -22,13 +23,11 @@ type Need = NeedRow | MatchNeed;
 const isMatch = (need: Need): need is MatchNeed => "percent" in need;
 
 const needOf = (task: LooksFinishedData): MatchNeed => {
-  const { factory, id, name, ticket, title, status, match } = task;
-  const text = [name, ticket, title].find((word) => word) ?? id;
+  const { factory, id, status, match } = task;
   return {
     id: `match-${factory.id}-${id}`,
     to: { kind: "inside", path: taskAddress(factory.id, id) },
-    text,
-    title: [...new Set([text, ticket, id])].filter((word) => word).join(" · "),
+    ...titledOf(task),
     code: match.commit.slice(0, 7),
     on: branchOf(match),
     percent: percentOf(match),

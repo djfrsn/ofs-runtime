@@ -8,6 +8,7 @@ import { z } from "zod";
 import { StartedBy } from "../../data/start.ts";
 import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 import { Findings } from "./guarantee-reads.ts";
 
 const Actor = z.object({ kind: z.string(), name: z.string(), via: z.string() });
@@ -180,8 +181,7 @@ const StepIn = z.object({
 const Task = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   id: z.string(),
-  ticket: z.string().optional(),
-  name: z.string().optional(),
+  ...CALLED,
   title: z.string(),
   status: z.enum([
     "queued",

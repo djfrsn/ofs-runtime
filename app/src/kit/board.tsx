@@ -17,6 +17,7 @@ import {
   type RowTipWords,
   useRowTip,
 } from "./row-tip.tsx";
+import { TitleWords } from "./title.tsx";
 
 export interface BoardColumn {
   readonly id: string;
@@ -37,18 +38,18 @@ function Card(props: {
   readonly now: string;
   readonly tip: RowTipOf;
 }) {
-  const { id, to, text, mark, state, pill, back, start, at, key, tip } =
+  const { id, to, text, mark, state, pill, back, start, at, standIn, tip } =
     props.card;
   const name = useRef<HTMLSpanElement>(null);
   const pointed = useMemo(
     () => ({
       mark,
       text,
-      key,
+      standIn,
       words: tip ?? ((): RowTipWords => ({ state, facts: [] })),
       name,
     }),
-    [mark, text, key, tip, state],
+    [mark, text, standIn, tip, state],
   );
   return (
     <RowTipLink
@@ -60,11 +61,17 @@ function Card(props: {
     >
       <span className="ofs-board-card-head">
         <RowStateMark mark={mark} />
-        <span ref={name} className="ofs-board-card-name">
-          {text}
-          {pill !== undefined && pill.word !== state && (
-            <span className="kit-spoken">, {state}</span>
-          )}
+        <span className="ofs-board-card-name">
+          <TitleWords
+            ref={name}
+            of={props.card}
+            spoken={
+              pill !== undefined &&
+              pill.word !== state && (
+                <span className="kit-spoken">, {state}</span>
+              )
+            }
+          />
         </span>
       </span>{" "}
       <span className="ofs-board-facts">

@@ -212,11 +212,11 @@ export function costNote(cost: CostData): string {
     .join(" · ");
 }
 
-/** The line under a scored task's title: the worker or the stage the verdict is of, else the task's id. */
-export function underOf({ target, taskId }: VerdictData) {
+/** The line under a scored task's title: the worker or the stage the verdict is of, where it is of one. */
+export function underOf({ target }: VerdictData) {
   const [kind, ...name] = target.split(" ");
   if (name.length === 0 || (kind !== "worker" && kind !== "stage"))
-    return { text: taskId, mono: true };
+    return undefined;
   const known = name.join(" ");
   return kind === "worker"
     ? { label: "Worker:", text: known, mono: true }

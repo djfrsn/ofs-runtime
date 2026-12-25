@@ -207,7 +207,7 @@ const verdict = (target: string) => ({
   at: "2026-01-01T00:00:00.000Z",
 });
 
-test("under a scored task: the worker or the stage its verdict is of, else the task's id", () => {
+test("under a scored task: the worker or the stage its verdict is of, else nothing", () => {
   expect(underOf(verdict("worker implementer"))).toEqual({
     label: "Worker:",
     text: "implementer",
@@ -219,7 +219,7 @@ test("under a scored task: the worker or the stage its verdict is of, else the t
     known: "review",
     mono: true,
   });
-  expect(underOf(verdict("task"))).toEqual({ text: "t-one", mono: true });
+  expect(underOf(verdict("task"))).toBeUndefined();
 });
 
 test("what a scorer scores and samples, in words", () => {

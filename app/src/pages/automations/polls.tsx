@@ -14,6 +14,7 @@ import { Button } from "../../kit/button.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
 import { RowFact, RowFacts } from "../../kit/rows.tsx";
+import { titledOf, titleLine } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import { MOST_POLLS, type OneData, type PollData } from "./reads.ts";
 import {
@@ -45,12 +46,12 @@ function More(props: { readonly factory: string; readonly poll: PollData }) {
           <RowFact label="Asked for by" value={askerWords(asked)} />
         </RowFacts>
       )}
-      {started.map(({ key, taskId, title, status }) => (
+      {started.map(({ key, taskId, status, ...called }) => (
         <RowFacts key={taskId}>
           <RowFact label="Started for" value={key} mono />
           <Link
             small
-            text={title ?? taskId}
+            text={titleLine(titledOf({ ...called, id: taskId }))}
             to={{ kind: "inside", path: taskAddress(factory, taskId) }}
           />
           {status !== undefined && <RowFact label="now" value={status} />}
@@ -107,7 +108,7 @@ function startedWords(poll: PollData): string | undefined {
   const { started } = poll;
   const [first] = started;
   if (first === undefined) return undefined;
-  if (poll.ran === "task") return first.title ?? first.taskId;
+  if (poll.ran === "task") return titledOf({ ...first, id: first.taskId }).text;
   const keys =
     started.length > 2
       ? `${first.key} and ${started.length - 1} more`
@@ -157,7 +158,13 @@ function pollRow(
       first !== undefined && {
         started:
           poll.started.length === 1
-            ? { text: words, to: taskAddress(factory, first.taskId) }
+            ? {
+                text: words,
+                to: taskAddress(factory, first.taskId),
+                ...(poll.ran === "task" && {
+                  of: titledOf({ ...first, id: first.taskId }),
+                }),
+              }
             : { text: words },
       }),
     ...(saysMore(poll) && { more: <More factory={factory} poll={poll} /> }),

@@ -326,12 +326,12 @@ describe("a new name, from the page", () => {
     const r = await room(s.home);
     const long = await give(r, "rename", {
       task: s.taskId,
-      name: "x".repeat(101),
+      name: "x".repeat(71),
     });
     expect(long.status).toBe(422);
     expect(refusal(long)).toEqual({
-      error: "a name is at most 100 characters, and this one has 101",
-      command: `ofs rename ${s.taskId} ${"x".repeat(101)}`,
+      error: "a title is at most 70 characters, and this one has 71",
+      command: `ofs rename ${s.taskId} ${"x".repeat(71)}`,
     });
     const dash = await give(r, "rename", { task: "t-none", name: "-x y" });
     expect(dash.status).toBe(404);

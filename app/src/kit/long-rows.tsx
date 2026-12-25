@@ -29,15 +29,12 @@ import {
   useRowTip,
 } from "./row-tip.tsx";
 import type { State } from "./state-mark.tsx";
+import { type Titled, TitleWords } from "./title.tsx";
 import { tokenPx } from "./token.ts";
 
-export interface LongRow {
+export interface LongRow extends Titled {
   readonly id: string;
   readonly to: Place;
-  /** Its name, alone. */
-  readonly text: string;
-  /** The key it is known by besides its name: said with the rest while the row is pointed at. */
-  readonly key?: string | undefined;
   readonly mark: RowMark;
   /** The state in a word, for who does not see the mark. */
   readonly state: string;
@@ -135,17 +132,17 @@ function RowLink(props: {
   readonly tip: RowTipOf;
 }) {
   const { id, to, text, mark, state, back, pill, place, start } = props.row;
-  const { cost, at, added, stepIns, key, tip, guarantees } = props.row;
+  const { cost, at, added, stepIns, standIn, tip, guarantees } = props.row;
   const name = useRef<HTMLSpanElement>(null);
   const pointed = useMemo(
     () => ({
       mark,
       text,
-      key,
+      standIn,
       words: tip ?? (() => ({ state, facts: [] })),
       name,
     }),
-    [mark, text, key, tip, state],
+    [mark, text, standIn, tip, state],
   );
   return (
     <RowTipLink
@@ -156,9 +153,12 @@ function RowLink(props: {
       href={addressOf(to)}
     >
       <RowStateMark mark={mark} />
-      <span ref={name} className="ofs-long-text">
-        {text}
-        <span className="kit-spoken">, {state}</span>
+      <span className="ofs-long-text">
+        <TitleWords
+          ref={name}
+          of={props.row}
+          spoken={<span className="kit-spoken">, {state}</span>}
+        />
       </span>{" "}
       <span className="ofs-long-facts">
         {back !== undefined && <SentBack times={back} />}{" "}
@@ -228,6 +228,7 @@ export function LongRows(props: {
   const [sizes] = useState(() => ({
     // With the line under it.
     row: tokenPx("size-long-row") + tokenPx("border-width"),
+    two: tokenPx("size-long-row-two") + tokenPx("border-width"),
   }));
   // What stands over the list may become higher or lower: whatever holds the list, up to what
   // scrolls, is then of another size, and says so.
@@ -252,7 +253,8 @@ export function LongRows(props: {
     count: rows.length,
     getScrollElement: () => scroller,
     getItemKey: (index) => rows[index]?.id ?? index,
-    estimateSize: () => sizes.row,
+    estimateSize: (index) =>
+      rows[index]?.ticket === undefined ? sizes.row : sizes.two,
     scrollMargin: margin,
     overscan: 8,
   });

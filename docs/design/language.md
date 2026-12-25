@@ -18,7 +18,11 @@ colour and always its word. Everything else is neutral.
 - The words of [`direction.md`](direction.md) are used everywhere: task, Blueprint, Metrics,
   Inbox, runner.
 - A sentence says what a thing is and what happens next. No praise, no exclamation marks.
-- An identifier (a stage, a task's name, a model, a command) is set in the monospace face.
+- An identifier (a stage, a task's ticket, a model, a command) is set in the monospace face.
+- A task is called by its title wherever it is listed, with its ticket under it; without a ticket
+  there is no second line. Until it has a title the start of its request stands in, lighter and in
+  the regular weight. A title without room is cut, and whole while it is pointed at or focused
+  (`app/src/kit/title.tsx`).
 - A state always has its word; it is never told by colour or shape alone.
 - An error names what is wrong and what a person can do. An empty view says why it is empty.
 - Text an agent or a plugin wrote is evidence: agents' text is drawn as Markdown with links

@@ -47,6 +47,7 @@ const SavedTools = z.looseObject({
 /** start_task errors: a directory that is neither a factory nor a checkout, an unknown name, an unknown stage. */
 async function expectStartErrors(mcp: Connected): Promise<void> {
   const nowhere = await mcp.call("start_task", {
+    name: "Fix the bug",
     request: "x",
     cwd: temp("plain"),
   });
@@ -57,6 +58,7 @@ async function expectStartErrors(mcp: Connected): Promise<void> {
   expect(nowhere.text).toContain("web-factory");
   expect(nowhere.text).toContain("docs-factory");
   const noMatch = await mcp.call("start_task", {
+    name: "Fix the bug",
     request: "x",
     cwd: makeRepo(
       join(temp("repo"), "other"),
@@ -66,6 +68,7 @@ async function expectStartErrors(mcp: Connected): Promise<void> {
   expect(noMatch.isError).toBe(true);
   expect(noMatch.text).toContain("no registered factory drives");
   const unknown = await mcp.call("start_task", {
+    name: "Fix the bug",
     request: "x",
     factory: "nope-factory",
   });
@@ -75,6 +78,7 @@ async function expectStartErrors(mcp: Connected): Promise<void> {
   );
   expect(unknown.text).toContain("docs-factory");
   const badStage = await mcp.call("start_task", {
+    name: "Fix the bug",
     request: "x",
     factory: "web-factory",
     stage: "nope",
@@ -180,6 +184,7 @@ describe("ofs MCP server: empty OFS_HOME", () => {
         openGates: [],
       });
       const started = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "do something",
         cwd: temp("anywhere"),
       });
@@ -210,9 +215,8 @@ describe("ofs MCP server: choosing the factory", () => {
     });
     try {
       const listed = FactoryList.parse((await mcp.call("list_factories")).json);
-      const byName = Object.fromEntries(
-        listed.factories.map((x) => [x.name, x]),
-      );
+      const { factories } = listed;
+      const byName = Object.fromEntries(factories.map((x) => [x.name, x]));
       expect(byName["web-factory"]?.repositories).toEqual([
         { repository: "acme-test/web", checkout: f.webRepo },
       ]);
@@ -224,15 +228,18 @@ describe("ofs MCP server: choosing the factory", () => {
         openGates: 0,
       });
 
+      const start = async (task: {
+        request: string;
+        [field: string]: string;
+      }) =>
+        StartResult.parse(
+          (await mcp.call("start_task", { name: "Fix the bug", ...task })).json,
+        );
       // By the git remote of the checkout at cwd (docs has no mapped checkout; its remote decides).
-      const viaRemote = StartResult.parse(
-        (
-          await mcp.call("start_task", {
-            request: "fix the docs typo",
-            cwd: join(f.docsRepo),
-          })
-        ).json,
-      );
+      const viaRemote = await start({
+        request: "fix the docs typo",
+        cwd: join(f.docsRepo),
+      });
       expect(viaRemote.factory.name).toBe("docs-factory");
       expect(viaRemote.task).toMatchObject({
         status: "queued",
@@ -242,35 +249,23 @@ describe("ofs MCP server: choosing the factory", () => {
       expect(viaRemote.task.taskId).toMatch(/^t-[a-z0-9]+$/);
 
       // By the checkout of web (and from a subfolder).
-      const viaCheckout = StartResult.parse(
-        (
-          await mcp.call("start_task", {
-            request: "fix the web bug",
-            cwd: f.webRepo,
-          })
-        ).json,
-      );
+      const viaCheckout = await start({
+        request: "fix the web bug",
+        cwd: f.webRepo,
+      });
       expect(viaCheckout.factory.name).toBe("web-factory");
       // Inside the factory folder.
-      const viaFolder = StartResult.parse(
-        (
-          await mcp.call("start_task", {
-            request: "from the factory folder",
-            cwd: join(f.webDir, "workers"),
-          })
-        ).json,
-      );
+      const viaFolder = await start({
+        request: "from the factory folder",
+        cwd: join(f.webDir, "workers"),
+      });
       expect(viaFolder.factory.name).toBe("web-factory");
       // By name, with an entry stage.
-      const byFactory = StartResult.parse(
-        (
-          await mcp.call("start_task", {
-            request: "report only",
-            factory: "docs-factory",
-            stage: "report",
-          })
-        ).json,
-      );
+      const byFactory = await start({
+        request: "report only",
+        factory: "docs-factory",
+        stage: "report",
+      });
       expect(byFactory.factory.name).toBe("docs-factory");
       expect(
         (await mcp.call("get_task", { task: byFactory.task.taskId })).json,
@@ -327,6 +322,7 @@ describe("ofs MCP server: choosing the factory", () => {
     const mcp = await connect({ home: f.home, spawnPid: process.pid });
     try {
       const result = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "x",
         factory: "docs-factory",
       });
@@ -356,6 +352,7 @@ describe("ofs MCP server: the effort a task asks for", () => {
       const started = StartResult.parse(
         (
           await mcp.call("start_task", {
+            name: "Fix the bug",
             request: "fix the bug",
             factory: "web-factory",
             effort: ["high", "reviewer=low"],
@@ -366,6 +363,7 @@ describe("ofs MCP server: the effort a task asks for", () => {
         (await mcp.call("get_task", { task: started.task.taskId })).json,
       ).toMatchObject({ effort: { worker: "high", reviewer: "low" } });
       const refused = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "fix the bug",
         factory: "web-factory",
         effort: ["very high"],
@@ -391,6 +389,7 @@ describe("ofs MCP server: auto-start", () => {
       const first = StartResult.parse(
         (
           await mcp.call("start_task", {
+            name: "Fix the bug",
             request: "one",
             factory: "web-factory",
           })
@@ -413,6 +412,7 @@ describe("ofs MCP server: auto-start", () => {
       const second = StartResult.parse(
         (
           await mcp.call("start_task", {
+            name: "Fix the bug",
             request: "two",
             factory: "web-factory",
           })
@@ -435,6 +435,7 @@ describe("ofs MCP server: auto-start", () => {
       const result = StartResult.parse(
         (
           await mcp.call("start_task", {
+            name: "Fix the bug",
             request: "one",
             factory: "web-factory",
           })
@@ -462,6 +463,7 @@ describe("ofs MCP server: auto-start", () => {
       const result = StartResult.parse(
         (
           await mcp.call("start_task", {
+            name: "Fix the bug",
             request: "one",
             factory: "web-factory",
           })

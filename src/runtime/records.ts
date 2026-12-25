@@ -6,6 +6,7 @@
 import {
   DELIVER_LOG_TYPES,
   LABEL_LOG_TYPES,
+  labelsOf,
   taskArtifacts,
   taskDelivery,
   taskLabels,
@@ -110,6 +111,8 @@ export interface TaskSummary {
   ticket?: string;
   /** The task's friendly name (`ofs run --name`, `start_task`). Absent for a task without one. */
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   /**
    * What keeps the task where it is until a person acts, read from its log: a gate the
    * executor opened again because its row held an answer the log does not (decision 254),
@@ -175,14 +178,11 @@ export interface TaskSummary {
   updatedAt: string;
 }
 
-export interface GateSummary {
+/** A gate, with the ticket key and the name of its task. */
+export interface GateSummary extends TaskLabels {
   factory: FactoryRef;
   id: string;
   taskId: string;
-  /** The ticket key of the gate's task, beside its id; absent when the task carries none. */
-  ticket?: string;
-  /** The friendly name of the gate's task; absent when the task carries none. */
-  name?: string;
   stage: string;
   gate: string;
   /** What the human is asked: the gate's `prompt`, or the worker's question for one asked mid-work. */
@@ -339,8 +339,7 @@ export function gateSummary(
     ageSeconds: Math.max(0, Math.round((now - gate.createdAt) / 1000)),
     answerCommands: answerCommands(gate),
   };
-  if (labels.ticket !== undefined) out.ticket = labels.ticket;
-  if (labels.name !== undefined) out.name = labels.name;
+  Object.assign(out, labelsOf(labels));
   if (gate.answers !== undefined) out.answers = gate.answers;
   if (gate.choice !== undefined) out.choice = gate.choice;
   if (gate.text !== undefined) out.text = gate.text;

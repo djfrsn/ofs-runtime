@@ -4,6 +4,7 @@ import { agoText, moneyText } from "../../kit/format.ts";
 import type { RowMark } from "../../kit/row-mark.tsx";
 import type { WorkerTask } from "../../kit/worker-card.tsx";
 import type { StageChip } from "../../kit/worker-parts.tsx";
+import { titledOf } from "../../data/title.ts";
 import { pageAddress, taskAddress } from "../../shell/address.ts";
 import { lookOfStage } from "./looks.ts";
 import type {
@@ -182,7 +183,7 @@ export function taskRow(
   return {
     id: task.id,
     to: taskAddress(factory, task.id),
-    title: task.name ?? task.title,
+    title: titledOf(task),
     mark,
     word,
     stage: task.stage,

@@ -34,6 +34,33 @@ describe("ofs MCP server: the name of a task", () => {
     }
   });
 
+  it("starts no task without a title of at most 70 characters, and says what one is", async () => {
+    const f = await twoFactories(temp);
+    const mcp = await connect({ home: f.home, spawnPid: process.pid });
+    try {
+      const start = (title: { name?: string }) =>
+        mcp.call("start_task", {
+          request: "fix the bug",
+          factory: "web-factory",
+          ...title,
+        });
+      for (const title of [{}, { name: " " }, { name: "x".repeat(71) }]) {
+        const refused = await start(title);
+        expect(refused.isError).toBe(true);
+        expect(refused.text).toContain(
+          "a title of at most 70 characters that starts with a verb",
+        );
+      }
+      expect((await mcp.call("list_tasks")).json).toMatchObject({ tasks: [] });
+      const longest = "x".repeat(70);
+      expect((await start({ name: longest })).json).toMatchObject({
+        task: { name: longest },
+      });
+    } finally {
+      await mcp.close();
+    }
+  });
+
   it("rename_task changes it by the same rule, and an empty name takes it away", async () => {
     const f = await twoFactories(temp);
     const mcp = await connect({ home: f.home, spawnPid: process.pid });
@@ -41,6 +68,7 @@ describe("ofs MCP server: the name of a task", () => {
       const started = StartResult.parse(
         (
           await mcp.call("start_task", {
+            name: "Fix the bug",
             request: "fix the bug",
             factory: "web-factory",
           })

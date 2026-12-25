@@ -7,6 +7,7 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { LiveKey } from "./stale.ts";
+import { CALLED } from "./title.ts";
 
 /** How the page asks its server. `fetch` in the browser. */
 export type Ask = (path: string) => Promise<Response>;
@@ -17,8 +18,7 @@ const Gate = z.object({
   id: z.string(),
   factory: Factory,
   taskId: z.string(),
-  name: z.string().optional(),
-  ticket: z.string().optional(),
+  ...CALLED,
   taskTitle: z.string(),
 });
 
@@ -126,8 +126,7 @@ const Frame = z.object({
     z.object({
       factory: Factory,
       id: z.string(),
-      name: z.string().optional(),
-      ticket: z.string().optional(),
+      ...CALLED,
       title: z.string(),
       status: z.string(),
       changedAt: z.string(),

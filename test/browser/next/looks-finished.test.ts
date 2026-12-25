@@ -184,7 +184,8 @@ describe("the item in the Inbox, 1440 wide, at the design's sizes", () => {
   it("one: its name over what was found, and the way to its question", async () => {
     await at("dashboard/looks-finished", WIDE, async (page) => {
       const item = await boxOf(page, ".ofs-match-item");
-      expect(item.height).toBe(62);
+      // The name has its ticket under it.
+      expect(round(item.height)).toBe(70);
       const name = await boxOf(page, ".ofs-match-item-words > a");
       const facts = await boxOf(page, ".ofs-match-item-facts");
       expect(facts.x).toBe(name.x);
@@ -225,7 +226,7 @@ describe("the item in the Inbox, 1440 wide, at the design's sizes", () => {
       expect(lines).toHaveLength(6);
       for (const line of lines) {
         expect(line.parts).toEqual(lines[0]?.parts);
-        expect(Math.abs(line.height - 33)).toBeLessThanOrEqual(1);
+        expect(Math.abs(line.height - 56)).toBeLessThanOrEqual(1);
       }
       const bar = await boxOf(
         page,

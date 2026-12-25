@@ -13,6 +13,7 @@ import {
 import { Icon, type IconName } from "./icon.tsx";
 import { Link } from "./link.tsx";
 import "./settings.css";
+import { type Titled, TitleLink } from "./title.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 /** Why a control is off whose work the control room does not have yet. */
@@ -222,17 +223,21 @@ export const SettingList = (props: {
   readonly label: string;
   readonly items: readonly {
     readonly name: string;
+    /** The name is what a task is called: this, with its ticket under it. */
+    readonly of?: Titled;
     /** The address of its page in the control room. */
     readonly to?: string;
     readonly end: ReactNode;
   }[];
 }) => (
   <ul className="ofs-set-list" aria-label={props.label}>
-    {props.items.map(({ name, to, end }) => (
+    {props.items.map(({ name, of, to, end }) => (
       <li key={to ?? name}>
         <span className="ofs-set-list-name">
           {to === undefined ? (
             name
+          ) : of !== undefined ? (
+            <TitleLink of={of} className="ofs-set-list-title" href={to} />
           ) : (
             <Link text={name} to={{ kind: "inside", path: to }} />
           )}

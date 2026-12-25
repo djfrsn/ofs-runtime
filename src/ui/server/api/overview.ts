@@ -6,7 +6,7 @@ import {
   TASK_STATUSES,
   type TaskFacts,
 } from "../../../numbers/index.js";
-import type { TaskLabels } from "../../../deliver/state.js";
+import { labelsOf, type TaskLabels } from "../../../deliver/state.js";
 import { noteActor } from "../../../exec/actor.js";
 import { gateNoteView } from "../../../exec/gate-note.js";
 import type { Store, TaskRecord } from "../../../exec/store.js";
@@ -81,8 +81,7 @@ export function gateView(
     openedAt: gate.openedAt,
     answerCommands: gate.answerCommands,
   };
-  if (labels.ticket !== undefined) view.ticket = labels.ticket;
-  if (labels.name !== undefined) view.name = labels.name;
+  Object.assign(view, labelsOf(labels));
   if (gate.answers !== undefined) view.answers = gate.answers;
   // Who is looking at the gate, when someone said so (`ofs gate note`). The page shows it and
   // cannot write one: only the CLI writes a note.
@@ -110,8 +109,7 @@ function failedTaskView(
     id: t.id,
     title: titleOf(t.request),
   };
-  if (facts.ticket !== undefined) item.ticket = facts.ticket;
-  if (facts.name !== undefined) item.name = facts.name;
+  Object.assign(item, labelsOf(facts));
   if (t.failureReason !== undefined) item.failureReason = t.failureReason;
   if (facts.statusSince !== undefined) item.since = facts.statusSince;
   if (facts.stage !== undefined) item.stage = facts.stage;
@@ -173,7 +171,7 @@ function heldTasks(
     );
     if (hold === undefined) continue;
     const facts = index.task(id);
-    const { ticket, name, stage } = facts;
+    const { stage } = facts;
     const startedBy = startOf(facts);
     const since = began.get(hold.kind);
     const view: HeldTaskView = {
@@ -183,8 +181,7 @@ function heldTasks(
       kind: hold.kind,
       message: hold.message,
     };
-    if (ticket !== undefined) view.ticket = ticket;
-    if (name !== undefined) view.name = name;
+    Object.assign(view, labelsOf(facts));
     if (since !== undefined) view.since = since;
     if (stage !== undefined) view.stage = stage;
     if (startedBy !== undefined) view.startedBy = startedBy;

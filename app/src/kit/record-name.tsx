@@ -16,6 +16,7 @@ import { describedBy, FieldNote } from "./field.tsx";
 import { Popover } from "./overlay.tsx";
 import "./record-name.css";
 import { RecordIcon } from "./record-icon.tsx";
+import { STANDS_IN } from "./title.tsx";
 
 /** What the pencil does, whose accessible name is `label`. */
 export type Rename = { readonly label: string } & (
@@ -34,6 +35,8 @@ export type Rename = { readonly label: string } & (
       readonly value: string;
       /** What the record is called without a name, shown in the empty field. */
       readonly without: string;
+      /** The most characters a name may have: they are counted beside the field's label. */
+      readonly most: number;
       readonly sending: boolean;
       /** Why the last name was not taken. The field stays open under it. */
       readonly refused: string | undefined;
@@ -68,7 +71,7 @@ function EditName(props: {
   readonly rename: Extract<Rename, { may: true }>;
 }) {
   const { title, rename } = props;
-  const { label, value, without, sending, refused, save } = rename;
+  const { label, value, without, most, sending, refused, save } = rename;
   // What is written, while the field is open.
   const [written, write] = useState(rename.open);
   // A refusal is of the name that was sent from this field, not of one from before it was opened.
@@ -76,6 +79,8 @@ function EditName(props: {
   const field = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const note = useId();
+  const input = useId();
+  const counted = useId();
   if (written === undefined)
     return (
       <>
@@ -95,6 +100,10 @@ function EditName(props: {
         />
       </>
     );
+  // Counted as the runtime counts them: a character of two units, as an emoji, is one.
+  const count = [...written].length;
+  // Only a name from before or from elsewhere is over it: the field takes no more than it may have.
+  const over = count - most;
   const close = () => {
     const focused = document.activeElement === field.current;
     flushSync(() => write(undefined));
@@ -104,6 +113,7 @@ function EditName(props: {
     event.preventDefault();
     if (sending) return;
     if (written.trim() === value) return close();
+    if (over > 0) return;
     setSent(true);
     save(written, close);
   };
@@ -116,17 +126,34 @@ function EditName(props: {
   };
   const said = {
     hint: sending ? "Saving…" : "Enter saves, Escape leaves it as it was",
-    error: sent && !sending ? refused : undefined,
+    error:
+      over > 0
+        ? `a title is at most ${most} characters: take ${over} out`
+        : sent && !sending
+          ? refused
+          : undefined,
   };
   return (
     <>
       <span className="kit-spoken">{title}</span>
-      <form className="ofs-record-name-form" onSubmit={submit}>
+      <form className="ofs-record-name-form" noValidate onSubmit={submit}>
+        <span className="ofs-record-name-head">
+          <label htmlFor={input}>Title</label>
+          <span
+            id={counted}
+            className="ofs-record-name-count"
+            data-over={over > 0 || undefined}
+          >
+            {count}/{most}
+            <span className="kit-spoken"> characters</span>
+          </span>
+        </span>
         <input
           ref={field}
+          id={input}
           type="text"
           className="kit-input"
-          aria-label={label}
+          maxLength={most + written.length - count}
           autoComplete="off"
           placeholder={without}
           value={written}
@@ -134,7 +161,7 @@ function EditName(props: {
           aria-busy={sending || undefined}
           onChange={(event) => write(event.target.value)}
           onKeyDown={leave}
-          {...describedBy(note, said)}
+          {...describedBy(note, said, counted)}
         />
         <FieldNote id={note} {...said} />
       </form>
@@ -147,10 +174,20 @@ export function RecordName(props: {
   readonly title: string;
   /** All the record is known by: the title of its name. */
   readonly known: string;
+  /** The name is none yet: the start of the request stands in for it. */
+  readonly standIn?: boolean | undefined;
   readonly rename: Rename | undefined;
 }) {
-  const { title, known, rename } = props;
-  const name = <h1 title={known}>{title}</h1>;
+  const { title, known, standIn = false, rename } = props;
+  const name = (
+    <h1
+      title={standIn ? `${known}\n${STANDS_IN}` : known}
+      data-stand-in={standIn || undefined}
+    >
+      {title}
+      {standIn && <span className="kit-spoken">, no title yet</span>}
+    </h1>
+  );
   if (rename?.may === true)
     return (
       <div className="ofs-record-page-name">

@@ -26,6 +26,7 @@ import {
   factoryAutomations,
   type TriggerView,
 } from "../../../runtime/trigger-view.js";
+import { storedLabels } from "../../../runtime/records.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
@@ -124,9 +125,15 @@ function pollView(
     new: poll.new,
     started: poll.started.map(({ key, taskId }) => {
       const task = store?.getTask(taskId);
-      return task === undefined
+      return store === undefined || task === undefined
         ? { key, taskId }
-        : { key, taskId, title: titleOf(task.request), status: task.status };
+        : {
+            key,
+            taskId,
+            title: titleOf(task.request),
+            ...storedLabels(store, taskId),
+            status: task.status,
+          };
     }),
     held: poll.held,
     refused: poll.refused.map(({ key, reason }) => ({

@@ -15,7 +15,7 @@
 import type { Acted, Acts, TaskAct } from "../../act.js";
 import { UnknownTaskError } from "../../../exec/errors.js";
 import { InterventionError } from "../../../exec/interventions.js";
-import { renameProblem } from "../../../exec/task-name.js";
+import { renameProblem, tooLongTitle } from "../../../exec/task-name.js";
 import { DelegateError } from "../../../runtime/delegate.js";
 import { acceptFactoryChangeAsDelegate } from "../../../runtime/delegate-accept.js";
 import {
@@ -224,7 +224,7 @@ export async function renameFor(
 ): Promise<Acted> {
   const command = commandOf(act);
   if ("reason" in starter) throw new ActRefused(403, starter.reason, command);
-  const problem = renameProblem(act.name);
+  const problem = tooLongTitle(act.name) ?? renameProblem(act.name);
   // Said under the name on the page: without the `name:` a command line puts before it.
   if (problem !== undefined) throw new ActRefused(422, problem, command);
   const runtime = openRuntime({ env, onNotice: () => {} });

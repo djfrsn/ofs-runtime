@@ -9,6 +9,7 @@ import { Icon } from "./icon.tsx";
 import { Chip } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { PullNamed, type ShownPull } from "./pull-mark.tsx";
+import { type Titled, TitleLink } from "./title.tsx";
 
 /** The name of a gate, an identifier, beside the task it is of. */
 export const GateName = ({ name }: { readonly name: string }) => (
@@ -28,14 +29,11 @@ export interface Answerer {
   readonly how: string;
 }
 
-export interface AnswerRow {
+/** With what the task of the gate is called. */
+export interface AnswerRow extends Titled {
   readonly id: string;
   /** The task the gate was of. */
   readonly to: Place;
-  /** The task's name, alone. */
-  readonly text: string;
-  /** All it is known by, as the title of its name; without it, the name. */
-  readonly title?: string | undefined;
   /** The gate's name, an identifier. */
   readonly gate: string;
   /** The answer in the gate's own word; what the gate asked is its title. */
@@ -171,7 +169,7 @@ function Who({ who }: { readonly who: Answerer }) {
 
 function Row(props: { readonly row: AnswerRow; readonly now: string }) {
   const { row, now } = props;
-  const { text, title, gate, answer, sent, question, who, note, start } = row;
+  const { text, gate, answer, sent, question, who, note, start } = row;
   return (
     <li className="ofs-answers-row">
       <div className="ofs-answers-main">
@@ -179,13 +177,11 @@ function Row(props: { readonly row: AnswerRow; readonly now: string }) {
           <Icon name="gate" size="small" />
           <span className="ofs-answers-of">
             <GateName name={gate} />
-            <a
+            <TitleLink
+              of={row}
               className="ofs-answers-name"
               href={addressOf(row.to)}
-              title={title ?? text}
-            >
-              {text}
-            </a>
+            />
             {start !== undefined && (
               <Chip text={start.text} detail={start.detail} />
             )}

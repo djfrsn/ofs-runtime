@@ -41,6 +41,7 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
     const mcp = await connect({ home, spawnPid: process.pid });
     try {
       const result = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Deliver it",
         cwd: repo,
         stage: "deliver",
@@ -58,6 +59,7 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
     const mcp = await connect({ home, spawnPid: process.pid });
     try {
       const result = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Implement it",
         cwd: repo,
         stage: "implement",
@@ -75,6 +77,7 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
     const mcp = await connect({ home, spawnPid: process.pid });
     try {
       const refused = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Add a greeting",
         cwd: repo,
         ticket: "OFS 13/../x",
@@ -85,6 +88,7 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
         "Add a greeting",
       );
       const taken = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Add a greeting",
         cwd: repo,
         ticket: "OFS-13",
@@ -101,6 +105,7 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
     const mcp = await connect({ home, spawnPid: process.pid });
     try {
       const started = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Add a greeting",
         cwd: repo,
         ticket: "0.2.5-2",
@@ -129,6 +134,7 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
     const mcp = await connect({ home: f.home, spawnPid: process.pid });
     try {
       const result = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Report what happened",
         cwd: f.webRepo,
         stage: "report",

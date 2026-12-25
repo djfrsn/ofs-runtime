@@ -72,6 +72,8 @@ export interface WaitingNearMatchView {
   taskId: string;
   ticket?: string;
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   taskTitle: string;
   status: TaskStatus;
   nearMatch: NearMatchView;

@@ -4,7 +4,7 @@
  * change.
  */
 import type { ChangeKind } from "../../../exec/events/improvement.js";
-import type { ImproveProposalRowView } from "../api-types.js";
+import type { ImproveProposalRowView, TaskCalledView } from "../api-types.js";
 
 interface ImproveVersionView {
   at: string;
@@ -15,12 +15,10 @@ interface ImproveVersionView {
   request?: string;
 }
 
-/** One of the problems the agent was given. */
-export interface ImproveCaseView {
+/** One of the problems the agent was given; what its task is called, while the factory's state has it. */
+export interface ImproveCaseView extends Partial<TaskCalledView> {
   eventId: string;
   taskId: string;
-  /** The first line of the task's request, when the task is still in the factory's state. */
-  title?: string;
   /** What went wrong, in the runtime's words. */
   what: string;
   /** Whether the agent says that this case shows what it found. */
@@ -39,9 +37,8 @@ export interface ImproveAnswerView {
 }
 
 /** The task that makes the change, or that proposes it. */
-export interface ImproveTaskView {
+export interface ImproveTaskView extends TaskCalledView {
   id: string;
-  title: string;
   status: string;
   stage?: string;
   createdAt: string;

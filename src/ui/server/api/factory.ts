@@ -16,9 +16,11 @@ import { countByStage, type TaskStatusName } from "../../../numbers/index.js";
 import type {
   FactoryLiveResponse,
   MapTaskPositionView,
+  TaskCalledView,
   MapVisitView,
   TaskStatus,
 } from "../api-types.js";
+import { labelsOf } from "../../../deliver/state.js";
 import { titleOf, type UiContext } from "../context.js";
 import { factoryMap } from "../factory-map.js";
 import { routes as fileRoutes } from "./files.js";
@@ -55,19 +57,17 @@ function factoryLive(
   const store = ctx.home.tryStore(found);
   if (!store) return response;
   const index = ctx.index(found);
-  const titles = new Map<string, { title: string; status: TaskStatus }>();
+  const known = new Map<string, TaskCalledView & { status: TaskStatus }>();
   const positions: MapTaskPositionView[] = [];
   for (const task of store.listTasks()) {
-    titles.set(task.id, {
-      title: titleOf(task.request),
-      status: task.status,
-    });
     const facts = index.task(task.id);
+    const called = { title: titleOf(task.request), ...labelsOf(facts) };
+    known.set(task.id, { ...called, status: task.status });
     if (facts.stage === undefined || !UNFINISHED.includes(task.status))
       continue;
     const position: MapTaskPositionView = {
       id: task.id,
-      title: titleOf(task.request),
+      ...called,
       status: task.status,
       stage: facts.stage,
     };
@@ -91,11 +91,10 @@ function factoryLive(
   if (stage !== null && stage !== "") {
     response.visits = (index.stages.recent[stage] ?? []).map(
       (visit): MapVisitView => {
-        const task = titles.get(visit.taskId);
+        const task = known.get(visit.taskId);
         return {
           taskId: visit.taskId,
-          title: task?.title ?? "",
-          status: task?.status ?? "queued",
+          ...(task ?? { title: "", status: "queued" }),
           visit: visit.visit,
           at: visit.at,
         };

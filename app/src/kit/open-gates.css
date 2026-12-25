@@ -71,12 +71,13 @@
 }
 
 .ofs-waits-name {
-  overflow: hidden;
   min-width: 0;
   font: var(--ofs-text-nav);
-  line-height: var(--ofs-line-single);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+/* Over a ticket the gate's name stands beside the title, not between the two. */
+.ofs-waits-head:has(.ofs-title-ticket) {
+  align-items: baseline;
 }
 
 /* What the gate asks, in two lines at most: all of it is on the page the card leads to. */
@@ -185,11 +186,6 @@
 
   .ofs-waits-main {
     flex: 1 1 calc(100% - var(--ofs-size-waits-mark) - var(--ofs-space-4));
-  }
-
-  .ofs-waits-name {
-    overflow-wrap: anywhere;
-    white-space: normal;
   }
 
   .ofs-waits-go {

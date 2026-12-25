@@ -13,6 +13,7 @@ import { Finding, PanelNote, PickRow, Written } from "../../kit/inspector.tsx";
 import { Step } from "../../kit/inspector-parts.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Markdown } from "../../markdown.tsx";
+import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import type { CheckpointsData } from "./checkpoints.ts";
@@ -171,6 +172,7 @@ export function Positions(props: {
       key={position.id}
       icon="tasks"
       name={position.title}
+      of={titledOf(position)}
       note={noteOf(position, stageName)}
       noteKnown={noteOf(position, String)}
       href={taskAddress(factory, position.id)}
@@ -203,6 +205,7 @@ export function Visits(props: {
       key={`${visit.taskId} ${visit.visit}`}
       icon="tasks"
       name={visit.title}
+      of={titledOf({ ...visit, id: visit.taskId })}
       note={`${statusWord(visit.status)} · visit ${visit.visit}`}
       href={taskAddress(factory, visit.taskId)}
     />

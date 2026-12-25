@@ -57,8 +57,7 @@ const column = (name: string) =>
     .getAllByRole("link", { name: /^(?!Pull request )/ })
     .filter((card) => card.closest(`[role=group][aria-label="${name}"]`))
     .map(
-      (card) =>
-        card.querySelector(".ofs-board-card-name")?.firstChild?.textContent,
+      (card) => card.querySelector(".ofs-title-text")?.firstChild?.textContent,
     );
 const finished = () =>
   screen.getByRole("switch", { name: "Show finished tasks" });
@@ -119,7 +118,7 @@ test("a card leads to its task and says what its row says; an empty stage is a s
   const card = screen.getByRole("link", { name: /^checkout-limits/ });
   expect(card.getAttribute("href")).toBe(`/${FACTORY.id}/tasks/t-gate`);
   expect(card.textContent).toMatch(
-    /^checkout-limits Waiting on you: .* Manual {2}12m$/,
+    /^checkout-limits X-checkout Waiting on you: .* Manual {2}12m$/,
   );
   expect(card.dataset["mark"]).toBe("waiting");
   expect(

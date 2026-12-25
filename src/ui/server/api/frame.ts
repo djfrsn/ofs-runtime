@@ -24,6 +24,7 @@ import type {
   FrameResponse,
   RecentTaskView,
 } from "../api-types.js";
+import { labelsOf } from "../../../deliver/state.js";
 import { titleOf, type UiContext } from "../context.js";
 import { factoryMap } from "../factory-map.js";
 import { HttpError } from "../http.js";
@@ -73,8 +74,7 @@ function recentTasks(ctx: UiContext): RecentTaskView[] {
         status: task.status,
         changedAt: new Date(task.updatedAt).toISOString(),
       };
-      if (facts.ticket !== undefined) view.ticket = facts.ticket;
-      if (facts.name !== undefined) view.name = facts.name;
+      Object.assign(view, labelsOf(facts));
       const { finishedByHand } = stepInRow(
         task,
         index.stepIns.get(task.id),

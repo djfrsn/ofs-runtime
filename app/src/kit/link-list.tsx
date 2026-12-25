@@ -10,14 +10,11 @@ import { Badge, Chip, StatusPill } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { PullNamed, type ShownPull } from "./pull-mark.tsx";
 import { type State, StateMark } from "./state-mark.tsx";
+import { type Titled, TitleLink } from "./title.tsx";
 
-export interface LinkRow {
+export interface LinkRow extends Titled {
   readonly id: string;
   readonly to: Place;
-  /** Its name, alone. */
-  readonly text: string;
-  /** All it is known by, as the title of its name; without it, the name. */
-  readonly title?: string | undefined;
   readonly state: State;
   /** The state's word. */
   readonly word: string;
@@ -52,35 +49,37 @@ function Since(props: { readonly at: string | null; readonly now: string }) {
 }
 
 const RowLink = (props: { readonly row: LinkRow; readonly now: string }) => {
-  const { to, text, title, state, word, detail, place, start } = props.row;
+  const { to, state, word, detail, place, start } = props.row;
   const { of, at } = props.row;
   return (
-    <a className="ofs-rows-link" href={addressOf(to)}>
-      <StateMark state={state} row />
-      <span className="ofs-rows-text" title={title ?? text}>
-        {text}
-      </span>{" "}
-      <span className="ofs-rows-facts">
-        <StatusPill bare state={state} word={word} detail={detail} />{" "}
-        {place !== undefined && <Badge mono {...place} />}{" "}
-        {start !== undefined && (
-          <>
-            <Chip text={start.text} detail={start.detail} />{" "}
-          </>
-        )}
-        <span className="ofs-rows-where">
-          {of !== undefined && (
-            <>
-              <span className="ofs-rows-of" title={of}>
-                {of}
-              </span>
-              <span className="ofs-rows-dot">·</span>
-            </>
-          )}
-          <Since at={at} now={props.now} />
-        </span>
-      </span>
-    </a>
+    <TitleLink of={props.row} className="ofs-rows-link" href={addressOf(to)}>
+      {(title) => (
+        <>
+          <StateMark state={state} row />
+          <span className="ofs-rows-text">{title}</span>{" "}
+          <span className="ofs-rows-facts">
+            <StatusPill bare state={state} word={word} detail={detail} />{" "}
+            {place !== undefined && <Badge mono {...place} />}{" "}
+            {start !== undefined && (
+              <>
+                <Chip text={start.text} detail={start.detail} />{" "}
+              </>
+            )}
+            <span className="ofs-rows-where">
+              {of !== undefined && (
+                <>
+                  <span className="ofs-rows-of" title={of}>
+                    {of}
+                  </span>
+                  <span className="ofs-rows-dot">·</span>
+                </>
+              )}
+              <Since at={at} now={props.now} />
+            </span>
+          </span>
+        </>
+      )}
+    </TitleLink>
   );
 };
 

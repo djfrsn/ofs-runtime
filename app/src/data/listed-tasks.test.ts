@@ -15,13 +15,13 @@ function holding(
 
 const row = { id: "t-1", title: "Fix the login" };
 
-test("a task goes by its name, else its ticket, else the first line of its request", () => {
+test("a task goes by its name, else the first line of its request, and never by its ticket", () => {
   const inTasks = (
     task: Partial<Record<"id" | "ticket" | "name" | "title", string>>,
   ) =>
     listedName(holding(["tasks", 1, { tasks: [{ id: "t-0" }, task] }]), "t-1");
   expect(inTasks({ ...row, ticket: "X-1", name: "login" })).toBe("login");
-  expect(inTasks({ ...row, ticket: "X-1", name: "" })).toBe("X-1");
+  expect(inTasks({ ...row, ticket: "X-1", name: "" })).toBe("Fix the login");
   expect(inTasks(row)).toBe("Fix the login");
   expect(inTasks({ ...row, id: "t-2" })).toBeUndefined();
 });
@@ -32,11 +32,9 @@ test("a gate names its task and not itself, in the pages of a list too", () => {
   expect(listedName(client, "t-1")).toBe("Fix the login");
 });
 
-test("a name goes before a ticket or a request that was read later, and a ticket before a request", () => {
-  const ticketed = { tasks: [{ ...row, ticket: "X-1" }] };
-  const positions = { positions: [row] };
-  const client = holding(["tasks", 1, ticketed], ["blueprint", 2, positions]);
-  expect(listedName(client, "t-1")).toBe("X-1");
+test("a name goes before a request that was read later", () => {
+  const client = holding(["blueprint", 2, { positions: [row] }]);
+  expect(listedName(client, "t-1")).toBe("Fix the login");
   client.setQueryData(
     ["frame"],
     { recent: [{ ...row, name: "login" }] },

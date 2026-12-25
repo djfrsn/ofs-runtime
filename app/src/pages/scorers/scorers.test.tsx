@@ -180,7 +180,7 @@ test("one scorer: its numbers, its validation and the tasks it scored", async ()
   const table = within(main()).getByRole("table", { name: "Scored tasks" });
   expect(within(table).getAllByRole("row")).toHaveLength(11);
   const task = within(table).getAllByRole("link", {
-    name: "Keep the cart when the session ends",
+    name: /^Keep the cart when the session ends/,
   })[0];
   expect(task?.getAttribute("href")).toBe(`/${SHOP.id}/tasks/t-scored0`);
   expect(

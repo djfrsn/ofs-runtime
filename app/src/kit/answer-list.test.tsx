@@ -13,7 +13,7 @@ const row = (more: Partial<AnswerRow> = {}): AnswerRow => ({
   id: "g-1",
   to: { kind: "inside", path: "/storefront/tasks/t-1" },
   text: "gift-message",
-  title: "gift-message · SHOP-7 · t-1",
+  ticket: "SHOP-7",
   gate: "ship",
   answer: "approve",
   question: "Ship this change?",
@@ -31,9 +31,8 @@ const draw = (rows: readonly AnswerRow[]) =>
 test("a row leads to its task, and says the gate, the answer, who gave it and how long ago", () => {
   draw([row()]);
   const item = screen.getByRole("listitem");
-  const link = within(item).getByRole("link", { name: "gift-message" });
+  const link = within(item).getByRole("link", { name: "gift-message SHOP-7" });
   expect(link.getAttribute("href")).toBe("/storefront/tasks/t-1");
-  expect(link.getAttribute("title")).toBe("gift-message · SHOP-7 · t-1");
   expect(item.textContent).toContain("Gate ship");
   expect(item.textContent).toContain("Answer: Approve");
   expect(item.textContent).toContain("alex · in a terminal");

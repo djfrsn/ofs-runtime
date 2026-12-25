@@ -727,7 +727,8 @@ may have the same one, and a command finds a task by its id or its ticket key.
 
 **A task started without `--name`** gets its name from the request at once, by a rule and with no
 model: the request's first statement as plain text. A small model then writes a better one
-([below](#a-title-written-by-a-model)).
+([below](#a-title-written-by-a-model)). Until that, or a rename, the `--json` of `ofs tasks`,
+`ofs show` and `ofs gates` and the control room's API have `standIn: true` beside the name.
 
 - Lines that say nothing in words are passed over: blank ones, blocks of code between fences, HTML
   tags and comments, rules, and lines that hold only addresses, code or pictures. The marks of a
@@ -877,7 +878,9 @@ task t-k3m9qa in web-factory stopped with this error and is queued; its state an
 #### A title written by a model
 
 When a run picks up a task whose name was derived, or that has none, one short turn of a small model
-writes its title: one line of plain text, at most 80 characters.
+writes its title: one line of plain text, at most 70 characters, that begins with a verb where the
+language of the request allows it. Until then the derived name stands in for a title, and the control
+room shows it as one that does.
 
 - **It is beside the task's work.** No run waits for it, it takes no run slot, and a task that
   waits for a slot in `ofs start` gets its title meanwhile. One process has at most two titles

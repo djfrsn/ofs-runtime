@@ -41,12 +41,19 @@ export function textOf(value: unknown): string | undefined {
 
 /**
  * The name of a task as an event says it, on `target`: `task.created` with the one it was started
- * with, or a `task.renamed` after it with the newest. An event without one leaves no name.
+ * with, or a `task.renamed` after it with the newest. An event without one leaves no name. One made
+ * from the request stands in until there is a title.
  */
-export function takeName(target: { name?: string }, payload: unknown): void {
-  const name = textOf(fieldsOf(payload)["name"]);
+export function takeName(
+  target: { name?: string; standIn?: true },
+  payload: unknown,
+): void {
+  const fields = fieldsOf(payload);
+  const name = textOf(fields["name"]);
   if (name === undefined) delete target.name;
   else target.name = name;
+  if (fields["nameFrom"] === "derived") target.standIn = true;
+  else delete target.standIn;
 }
 
 /** `value` when it is a number of any kind (NaN and the infinities included). */

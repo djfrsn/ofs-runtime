@@ -64,7 +64,7 @@ async function axeFinds(page: Page): Promise<string[]> {
 /** The names of the rows that are drawn, without what is said of each for a reader that hears. */
 const names = (page: Page) =>
   page.evaluate<string[]>(
-    "[...document.querySelectorAll('.ofs-long-text')].map((e) => e.firstChild.textContent)",
+    "[...document.querySelectorAll('.ofs-long-text .ofs-title-text')].map((e) => e.firstChild.textContent)",
   );
 
 describe("every state of the Tasks page", () => {
@@ -215,7 +215,7 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
     });
   });
 
-  it("the rows begin 14 under the bar and reach 12 past the page at each side; each is 48 high, with a line of 1 under it", async () => {
+  it("the rows begin 14 under the bar and reach 12 past the page at each side; each is 48 high, or 58 with a ticket, with a line of 1 under it", async () => {
     await at1332("one-of-each", async (find) => {
       const [bar, rows] = await Promise.all([
         firstOf(find(".ofs-list-bar")),
@@ -227,8 +227,8 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
       expect(queued.y - endOf(bar)).toBe(14);
       for (const { x, width } of rows)
         expect([x - bar.x, width]).toEqual([-12, 1019]);
-      // One with no stage is as high as one with: a task that gets a stage moves no row.
-      expect([queued.height, waiting.height]).toEqual([48, 48]);
+      // A task that gets a stage moves no row; a ticket, which the second has, takes a line more.
+      expect(rows.slice(0, 3).map((row) => row.height)).toEqual([48, 58, 48]);
       expect(waiting.y - endOf(queued)).toBe(1);
       expect(running.y - endOf(waiting)).toBe(1);
       // What a row says at its end stands in columns: the cost, and how long ago.

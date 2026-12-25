@@ -439,6 +439,7 @@ describe.concurrent("poll triggers: only ofs start polls", () => {
     });
     try {
       const started = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "A task from an agent.",
         cwd: t.repo,
       });

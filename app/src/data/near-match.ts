@@ -6,6 +6,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { type Ask, type OverviewAnswer, overviewAnswer } from "./reads.ts";
+import { CALLED } from "./title.ts";
 
 /** The commit, and how much of the task's work it holds. */
 export const Match = z.object({
@@ -24,8 +25,7 @@ export type MatchData = z.infer<typeof Match>;
 const LooksFinished = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   id: z.string(),
-  ticket: z.string().optional(),
-  name: z.string().optional(),
+  ...CALLED,
   title: z.string(),
   status: z.string(),
   match: Match,

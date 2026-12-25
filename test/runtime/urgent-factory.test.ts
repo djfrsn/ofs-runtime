@@ -286,6 +286,7 @@ describe("who can make a task go first", () => {
     const mcp = await connect({ home: t.home, spawnPid: process.pid });
     try {
       const asked = await mcp.call("start_task", {
+        name: "Fix the bug",
         request: "Me first.",
         factory: "plain-factory",
         ...CLAIM,

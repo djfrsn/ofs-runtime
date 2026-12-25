@@ -15,6 +15,7 @@ import {
 } from "react";
 import { type RowMark, RowStateMark } from "./row-mark.tsx";
 import "./row-tip.css";
+import { isCut, STANDS_IN } from "./title.tsx";
 import "./tooltip.css";
 
 /** The words of it, as the page that lists the things knows them. */
@@ -38,7 +39,8 @@ interface Pointed {
   readonly mark: RowMark;
   /** The whole name, shown where the row has no room for it. */
   readonly text: string;
-  readonly key: string | undefined;
+  /** The name is none yet: the start of the request stands in for it. */
+  readonly standIn: boolean | undefined;
   readonly words: () => RowTipWords;
   readonly name: RefObject<HTMLElement | null>;
 }
@@ -55,17 +57,12 @@ export type RowTipOf = ReturnType<typeof useRowTip>;
 const REST = 350;
 
 function Words({ of }: { readonly of: Pointed }) {
-  const { mark, text, key, words, name } = of;
+  const { mark, text, standIn, words, name } = of;
   const { state, when, why, facts } = words();
   const [cut, setCut] = useState(false);
   useLayoutEffect(() => {
     const drawn = name.current;
-    // Cut at its side in a row of one line, or at its foot after the last line it may have.
-    setCut(
-      drawn !== null &&
-        (drawn.scrollWidth > drawn.clientWidth ||
-          drawn.scrollHeight > drawn.clientHeight),
-    );
+    setCut(drawn !== null && isCut(drawn));
   }, [name, text]);
   return (
     <>
@@ -95,7 +92,7 @@ function Words({ of }: { readonly of: Pointed }) {
           </span>
         ))}
       </span>
-      {key !== undefined && <span className="ofs-row-tip-key">{key}</span>}
+      {standIn === true && <span className="ofs-row-tip-key">{STANDS_IN}</span>}
     </>
   );
 }

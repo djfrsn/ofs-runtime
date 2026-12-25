@@ -3,6 +3,7 @@
  * control room reads. An automation is a file of the factory; a poll is one record of its poll log
  * (docs/execution.md, "Poll triggers"). No field holds a path of this machine.
  */
+import type { TaskCalledView } from "../api-types.js";
 
 /**
  * What fires the automation. `poll`: it has `x-ofs.poll`, and starts a task for each new item.
@@ -11,13 +12,11 @@
  */
 export type AutomationKind = "poll" | "schedule" | "hook" | "none";
 
-/** A task a poll started, with what the factory's state says of it now. */
-interface AutomationStartedView {
+/** A task a poll started, with what the factory's state says of it now: nothing when it is not in the store. */
+interface AutomationStartedView extends Partial<TaskCalledView> {
   /** The key of the item it was started for, as the source gave it. */
   key: string;
   taskId: string;
-  /** The first line of the task's request; absent when the task is not in the store. */
-  title?: string;
   status?: string;
 }
 

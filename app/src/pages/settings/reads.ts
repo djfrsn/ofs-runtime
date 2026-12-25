@@ -9,6 +9,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 import { StartedBy } from "../../data/start.ts";
 import { servedThemes } from "../../theme/theme.ts";
 
@@ -189,7 +190,7 @@ const Tasks = z.object({
   tasks: z.array(
     z.object({
       id: z.string(),
-      name: z.string().optional(),
+      ...CALLED,
       title: z.string(),
       createdAt: z.string(),
       startedBy: StartedBy,

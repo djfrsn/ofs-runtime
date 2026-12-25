@@ -283,6 +283,8 @@
    * The gap between its facts, and the places of its cost and its age. The line under it is not in it.
    */
   --ofs-size-long-row: 48px;
+  /* With a ticket under its title. */
+  --ofs-size-long-row-two: 58px;
   --ofs-size-long-row-reach: 12px;
   --ofs-size-long-fact-gap: 10px;
   --ofs-size-long-name: 260px;

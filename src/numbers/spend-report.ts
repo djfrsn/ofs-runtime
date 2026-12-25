@@ -77,6 +77,8 @@ interface ExpensiveTask {
   taskId: string;
   title?: string;
   name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
   ticket?: string;
   status: string;
   pullRequest?: { number: number; url?: string };
@@ -402,6 +404,7 @@ function expensiveOf(task: SpendTask, cost: CostSum): ExpensiveTask {
   };
   for (const key of ["title", "name", "ticket"] as const)
     if (spend[key] !== undefined) row[key] = spend[key];
+  if (spend.standIn === true) row.standIn = true;
   if (spend.pullRequest !== undefined) row.pullRequest = spend.pullRequest;
   const top = models[0]?.model;
   if (top !== undefined && top !== null) row.model = top;

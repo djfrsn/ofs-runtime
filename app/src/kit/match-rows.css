@@ -118,15 +118,11 @@
 }
 
 .ofs-match-list a {
-  overflow: hidden;
   min-width: 0;
   flex: 1;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-lead);
-  line-height: var(--ofs-line-single);
   text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* The whole line is the way to its question. */
@@ -149,7 +145,7 @@
   flex: none;
 }
 
-.ofs-match-list code {
+.ofs-match-list > li > code {
   width: var(--ofs-size-match-list-code);
   flex: none;
 }
@@ -179,8 +175,7 @@
   justify-content: space-between;
 }
 
-.ofs-match-card > b {
-  color: var(--ofs-ink-900);
+.ofs-match-card > .ofs-title {
   font: var(--ofs-text-match-card);
 }
 
@@ -213,13 +208,15 @@
 
 /* The name and its time are one line, the rest the next. */
 .ofs-match-rows[data-narrow="true"] .ofs-match-list
-  :is(code, .ofs-match-list-share) {
+  > li
+  > :is(code, .ofs-match-list-share) {
   order: 1;
 }
 
 .ofs-match-rows[data-narrow="true"]
   .ofs-match-list
-  :is(code, .ofs-match-list-share) {
+  > li
+  > :is(code, .ofs-match-list-share) {
   width: auto;
 }
 

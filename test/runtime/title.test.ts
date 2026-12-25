@@ -122,9 +122,13 @@ describe("a task started without a name", () => {
       return titled(`${TITLE}.`);
     });
     const id = s.create();
-    expect(s.nameOf(id)).toBe(DERIVED);
+    const standsIn = () => {
+      const task = s.store.getTask(id);
+      return task && taskSummary(s.entry, task, s.store).standIn;
+    };
+    expect([s.nameOf(id), standsIn()]).toEqual([DERIVED, true]);
     await drain(s.runtime);
-    expect(s.nameOf(id)).toBe(TITLE);
+    expect([s.nameOf(id), standsIn()]).toEqual([TITLE, undefined]);
     expect(s.store.getTask(id)?.status).toBe("waiting_gate");
     const [turn] = s.titleTurns();
     expect(s.titleTurns()).toHaveLength(1);
@@ -240,7 +244,7 @@ describe("a model that is slow, fails or answers badly", () => {
   it.each([
     ["no block", { raw: "Here is a title: Fix login" }, "ofs-result"],
     ["two lines", titled("Fix\nlogin"), "one line"],
-    ["too long", titled("x".repeat(81)), "at most 80 characters"],
+    ["too long", titled("x".repeat(71)), "at most 70 characters"],
     ["cut", titled(TITLE, { stopReason: "max_tokens" }), "max_tokens"],
   ])("is asked once more, then dropped: %s", async (_, bad, why) => {
     const s = await setUp(() => bad);

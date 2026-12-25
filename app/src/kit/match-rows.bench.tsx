@@ -13,7 +13,7 @@ const item = (
   id: text,
   to: { kind: "inside", path: "/workbench" },
   text,
-  title: `${text} · t-1`,
+  ticket: "X-1",
   code: "7c03e9a",
   on: "main",
   percent,

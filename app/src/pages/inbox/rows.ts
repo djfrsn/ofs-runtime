@@ -3,6 +3,7 @@ import type { AnswerRow, Answerer } from "../../kit/answer-list.tsx";
 import type { OpenGate } from "../../kit/open-gates.tsx";
 import { shownPull } from "../../data/pulls.ts";
 import { startKey, startWord } from "../../data/start.ts";
+import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import type {
   AnsweredGateData,
@@ -12,19 +13,12 @@ import type {
 } from "./reads.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
-/**
- * What every row has of its task. It goes by its name alone, or by the key people report it by, or
- * by the first line of its request; the name, the key and the id are all in the title.
- */
+/** What every row has of its task. */
 function taskOf(gate: OpenGateData, now: string) {
-  const { factory, taskId, name, ticket, taskTitle } = gate;
-  const text = [name, ticket, taskTitle, taskId].find((word) => word) ?? taskId;
+  const { factory, taskId, taskTitle } = gate;
   return {
+    ...titledOf({ ...gate, id: taskId, title: taskTitle }),
     to: { kind: "inside", path: taskAddress(factory.id, taskId) },
-    text,
-    title: [...new Set([text, ticket, taskId])]
-      .filter((word) => word)
-      .join(" · "),
     pull: shownPull(gate.pull, now),
   } as const;
 }

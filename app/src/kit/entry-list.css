@@ -46,6 +46,12 @@
   line-height: var(--ofs-size-line-row);
 }
 
+/* The whole of it: nothing in a card of rows is cut. */
+.kit-entry-title .ofs-title-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 a.kit-entry-title:is(:hover, [data-force="hover"] *) {
   text-decoration: underline;
   text-underline-offset: var(--ofs-space-1);

@@ -112,7 +112,7 @@ describe("over a home with real-shaped records", () => {
       const table = page.getByRole("table", { name: "Most expensive tasks" });
       expect((await linesOf(table.getByRole("row"))).slice(1)).toEqual([
         "#8 Bump the tax tables claude-opus-5-5 +1 2.5K in · 250 out ≥ $3.00",
-        "#7 X-gift Add a gift message field to checkout claude-opus-5-5 +2 2.1K in · 205 out $2.45",
+        "#7 Add a gift message field to checkout X-gift claude-opus-5-5 +2 2.1K in · 205 out $2.45",
         "No pull request Migrate the order table claude-opus-5-5 1.5K in · 150 out $2.00",
         "#9 Round totals to the cent claude-haiku-5-5 +1 400 in · 40 out ≥ $0.10",
       ]);

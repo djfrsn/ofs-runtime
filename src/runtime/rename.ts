@@ -50,8 +50,10 @@ export function renameTask(
   if (given !== "") payload.name = given;
   if (interactive !== undefined) payload.interactive = interactive;
   const renamed = store.transaction(() => {
-    const now = taskLabels(store.eventsOf(task.id, LABEL_LOG_TYPES)).name;
-    if (now === payload.name) return false;
+    const now = taskLabels(store.eventsOf(task.id, LABEL_LOG_TYPES));
+    // The same words given as a name are one: what was made from the request only stood in for it.
+    const stoodIn = now.standIn === true && payload.name !== undefined;
+    if (now.name === payload.name && !stoodIn) return false;
     store.append(task.id, [newEvent("task.renamed", payload)], {
       runId: rootRunId(task.id),
     });

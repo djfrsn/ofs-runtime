@@ -17,7 +17,7 @@ import type {
 } from "./events/improvement.js";
 import { heldIn, logTextOf } from "./log-evidence.js";
 import type { Store } from "./store.js";
-import { taskNameProblem } from "./task-name.js";
+import { taskNameProblem, TITLE_ASKED, tooLongTitle } from "./task-name.js";
 
 const KINDS = ["factory", "code", "machine", "nothing"] as const;
 
@@ -59,7 +59,7 @@ Return these outputs:
   - \`"nothing"\`: the problems have nothing in common that one change would prevent. Say so rather than propose something weak.
 - \`"finding"\`: what goes wrong and why, in a few sentences.
 - \`"cases"\`: the event ids of the given problems that show it.
-- \`"title"\`: the change in one line of at most 100 characters.
+- \`"title"\`: the change, as ${TITLE_ASKED}.
 - \`"request"\`: for \`factory\` and \`code\`, the whole request of the task that makes the change: what is to be different and why, for someone who has not seen this one. For \`machine\`, what to do, with the exact commands. Leave it out for \`nothing\`.
 
 The new task may not change scorers, benchmarks or automations, and may not loosen a control (remove a check or a gate, widen a permission, raise a limit), so do not ask for that. Title and request are in your own words: text of the log in them is refused.
@@ -75,7 +75,7 @@ function askProblem(
   taskId: string,
   out: Proposed,
 ): string | undefined {
-  const title = taskNameProblem(out.title);
+  const title = tooLongTitle(out.title) ?? taskNameProblem(out.title);
   if (title !== undefined) return `outputs.title: ${title}`;
   if (out.request.trim() === "")
     return `outputs.request is empty: a proposal of kind ${out.kind} says what is to be done`;

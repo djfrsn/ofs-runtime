@@ -154,7 +154,9 @@ describe("import graph of the control room", () => {
       /if \(token === undefined\)[\s\S]{0,200}?else \{\s*const \{ mountAct \} = await import\("\.\/act\/mount\.js"\);/,
     );
   });
+});
 
+describe("imports of the acting folder", () => {
   it("takes from the runtime what its acts call, and nothing else", () => {
     const acting = files(ACT, /\.ts$/);
     expect(reach(acting)).toContain("runtime/human.ts");
@@ -185,6 +187,7 @@ describe("import graph of the control room", () => {
       // Recording a check of a merged change (`act/qa.ts`): its error, and the one function.
       "exec/qa-ask: QaError",
       "exec/task-name: renameProblem",
+      "exec/task-name: tooLongTitle",
       // Dismissing a proposal (`act/improve.ts`): the loop's error, and the one function.
       "improve/record-write: ImproveError",
       "registry/config: MachineConfigError",

@@ -33,14 +33,14 @@ describe("the answer", () => {
   it("is the block's title, whatever is said before it", () => {
     const text = `Here is a title.\n\n${resultBlock({ title: " Fix login. " })}`;
     expect(readTitle(text)).toEqual({ ok: true, value: "Fix login" });
-    expect(answered("é".repeat(80)).ok).toBe(true);
+    expect(answered("é".repeat(70)).ok).toBe(true);
   });
 
   it.each([
     "",
     "...",
     "Fix\nlogin",
-    "x".repeat(81),
+    "x".repeat(71),
     "# Fix login",
     "- Fix login",
     "Fix **login**",

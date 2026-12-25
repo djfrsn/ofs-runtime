@@ -52,11 +52,8 @@
   overflow: hidden;
   min-width: 0;
   flex: 1;
-  color: var(--ofs-ink-900);
   font: var(--ofs-text-body);
   font-variant-numeric: var(--ofs-numeric-in-place);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ofs-rows-facts {
@@ -161,13 +158,7 @@
     flex: 1 1 100%;
   }
 
-  .ofs-rows-text {
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
-
-  .ofs-rows-one > .ofs-rows-link + *,
-  .ofs-rows-one > .ofs-pull-both + * {
+  .ofs-rows-one > :not(.ofs-rows-link, .kit-tooltip-place) {
     margin-inline-start: calc(var(--ofs-size-mark-place) + var(--ofs-space-3));
   }
 

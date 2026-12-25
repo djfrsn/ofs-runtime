@@ -6,6 +6,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { CALLED } from "../../data/title.ts";
 
 const Verdict = z.object({
   taskId: z.string(),
@@ -14,7 +15,8 @@ const Verdict = z.object({
   passed: z.boolean(),
   reason: z.string(),
   at: z.string(),
-  // The first line of the task's request, where the server looked the task up.
+  // What the task is called, where the server looked the task up.
+  ...CALLED,
   title: z.string().optional(),
 });
 

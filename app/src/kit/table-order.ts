@@ -1,6 +1,7 @@
 /** The order of a table's rows by one column. */
 import type { Size } from "./layout.tsx";
 import type { Place } from "./place.ts";
+import type { Titled } from "./title.tsx";
 import { type Value, wordsOf } from "./value.tsx";
 
 export interface Column {
@@ -16,6 +17,8 @@ export interface TableRow {
   readonly id: string;
   /** By the column's id. A cell that is not there is drawn as not recorded. */
   readonly cells: Readonly<Record<string, Value>>;
+  /** What the row's task is called: the cell that carries the link shows this, not its value. */
+  readonly of?: Titled;
   /** Makes the row a link: its first cell that is not a link itself carries it. */
   readonly to?: Place;
 }

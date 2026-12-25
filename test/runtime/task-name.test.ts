@@ -307,6 +307,8 @@ describe("a task started without --name", () => {
       nameFrom: "derived",
     });
     expect(await nameIn(s, id)).toEqual([DERIVED, DERIVED]);
+    for (const read of [["tasks"], ["show", id], ["gates"]])
+      expect(await out(s, ...read, "--json")).toContain('"standIn": true');
     expect(await out(s, "tasks")).toContain(
       `${id}  ${DERIVED} (${KEY})  waiting_gate`,
     );
@@ -323,9 +325,16 @@ describe("a task started without --name", () => {
         DERIVED,
       ]);
       const tasks = await json<TasksResponse>(server.port, "/api/tasks");
-      expect(tasks.tasks.map((t) => t.name)).toEqual([DERIVED]);
+      expect(tasks.tasks).toEqual([
+        expect.objectContaining({ name: DERIVED, ticket: KEY, standIn: true }),
+      ]);
       const page = await json<TaskResponse>(server.port, `/api/task/${id}`);
-      expect(page.task.name).toBe(DERIVED);
+      expect(page.task).toMatchObject({ name: DERIVED, standIn: true });
+      // The same words, given by a person, are a title.
+      await out(s, "rename", id, DERIVED);
+      const after = await json<TasksResponse>(server.port, "/api/tasks");
+      expect(after.tasks[0]).toMatchObject({ name: DERIVED, ticket: KEY });
+      expect(after.tasks[0]).not.toHaveProperty("standIn");
     } finally {
       await server.close();
       home.close();

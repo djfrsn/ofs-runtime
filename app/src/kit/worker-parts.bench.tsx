@@ -147,7 +147,11 @@ const STATES: readonly BenchState[] = [
           {
             id: "1",
             cells: [
-              <PlainLink key="t" to={HERE} text="Add a gift message" />,
+              <PlainLink
+                key="t"
+                to={HERE}
+                of={{ text: "Add a gift message", ticket: "X-gift" }}
+              />,
               <PlainMono key="s" text="implement" />,
               <PlainOff key="a" about="Attempts" />,
               "$1.84",
@@ -157,7 +161,7 @@ const STATES: readonly BenchState[] = [
           {
             id: "2",
             cells: [
-              <PlainLink key="t" to={HERE} text={LONG} />,
+              <PlainLink key="t" to={HERE} of={{ text: LONG }} />,
               <PlainMono key="s" text={UNBROKEN} />,
               <PlainOff key="a" about="Attempts" />,
               "–",
@@ -263,7 +267,10 @@ const STATES: readonly BenchState[] = [
           {
             id: "1",
             to: HERE,
-            title: "Add a gift message to the order",
+            title: {
+              text: "Add a gift message to the order",
+              ticket: "X-gift",
+            },
             mark: "waiting",
             word: "Waiting for you",
             stage: "implement",
@@ -273,7 +280,7 @@ const STATES: readonly BenchState[] = [
           {
             id: "2",
             to: HERE,
-            title: "Round prices the same way",
+            title: { text: "Round prices the same way" },
             mark: "running",
             word: "Running",
             stage: "fix",
@@ -283,7 +290,7 @@ const STATES: readonly BenchState[] = [
           {
             id: "3",
             to: HERE,
-            title: LONG,
+            title: { text: LONG, ticket: UNBROKEN },
             mark: "failed",
             word: "Failed",
             stage: "tests",
@@ -293,7 +300,7 @@ const STATES: readonly BenchState[] = [
           {
             id: "4",
             to: HERE,
-            title: "Translate the receipt",
+            title: { text: "Translate the receipt", standIn: true },
             mark: "done",
             word: "Completed",
             cost: "$0.77",

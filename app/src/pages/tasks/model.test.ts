@@ -150,7 +150,7 @@ test("a row is named by the task's name, links to the task and says how it was s
     id: "t-gate",
     to: { kind: "inside", path: `/${FACTORY}/tasks/t-gate` },
     text: "checkout-limits",
-    key: "X-checkout",
+    ticket: "X-checkout",
     mark: "waiting",
     state: "Waiting on you",
     pill: { state: "warn", word: "Waiting on you" },
@@ -167,15 +167,28 @@ test("a row is named by the task's name, links to the task and says how it was s
   expect(rowOf("t-run").back).toBeUndefined();
 });
 
-test("a row without a name has the key, then the first line of the request, then the id", () => {
+test("a row without a title has the first line of the request in its place, then the id, and its ticket beside either", () => {
   const names = (other: Partial<TaskData>) =>
     listOf({ ...EACH, tasks: [task(other)] })[0]?.row;
-  expect(names({ ticket: "X-key" })).toMatchObject({ text: "X-key" });
-  // The key is said once: as the name, or beside it.
-  expect(names({ ticket: "X-key" })?.key).toBeUndefined();
-  expect(names({ ticket: "X-key", name: "one" })?.key).toBe("X-key");
-  expect(names({})).toMatchObject({ text: "Made up" });
-  expect(names({ title: "" })).toMatchObject({ text: "t-1" });
+  const called = (other: Partial<TaskData>) => {
+    const { text, ticket, standIn } = names(other) ?? {};
+    return [text, ticket, standIn];
+  };
+  expect(called({ ticket: "X-key" })).toEqual(["Made up", "X-key", true]);
+  expect(called({ ticket: "X-key", name: "one" })).toEqual([
+    "one",
+    "X-key",
+    undefined,
+  ]);
+  expect(called({ name: "made up", standIn: true })).toEqual([
+    "made up",
+    undefined,
+    true,
+  ]);
+  // A task named after its ticket says it once.
+  expect(called({ ticket: "X-key", name: "X-key" })[1]).toBeUndefined();
+  expect(called({})).toEqual(["Made up", undefined, true]);
+  expect(called({ title: "" })).toEqual(["t-1", undefined, undefined]);
 });
 
 test("each state has its mark and its words", () => {
@@ -385,6 +398,21 @@ test("the search finds a task by words of its name in any order, and by its stat
     expect(names(q), q).toEqual(["X-stuck-review"]);
   expect(names("failed deliver")).toEqual(["one"]);
   expect(names("waiting on you")).toEqual(["four"]);
+});
+
+test("the search finds a task by its title and by its ticket", () => {
+  const titled = listOf({
+    ...EACH,
+    tasks: [
+      task({ id: "t-1", name: "Round prices the same way", ticket: "SHOP-7" }),
+      task({ id: "t-2", name: "Add a gift message", ticket: "SHOP-8" }),
+    ],
+  });
+  const ids = (q: string) =>
+    rowsFor(titled, { ...NO_FILTERS, q }).map(({ id }) => id);
+  expect(ids("round prices")).toEqual(["t-1"]);
+  expect(ids("shop-8")).toEqual(["t-2"]);
+  expect(ids("SHOP").toSorted()).toEqual(["t-1", "t-2"]);
 });
 
 test("the list is ordered by when a task started, when it finished, or what it cost", () => {

@@ -7,6 +7,7 @@ import { addressOf, type Place } from "./place.ts";
 import { PullNamed, type ShownPull } from "./pull-mark.tsx";
 import { Sparkline } from "./sparkline.tsx";
 import { ShellText } from "./syntax-text.tsx";
+import { type Titled, TitleLink } from "./title.tsx";
 import "./metric.css";
 
 /** What stands in a cell: words, a number that may lead somewhere, or the parts of a whole. */
@@ -40,6 +41,8 @@ export type FigureCell =
       /** A name as it is written in a file or a log: in the fixed-width face. */
       readonly mono?: boolean;
     }
+  /** What a task is called, as the way to it. */
+  | { readonly kind: "title"; readonly of: Titled; readonly to: Place }
   /** A line the size of a word: how the number of the row went. */
   | {
       readonly kind: "trend";
@@ -102,6 +105,14 @@ function CellView({ cell }: { readonly cell: FigureCell }) {
     return <ShareBar label={cell.label} parts={cell.parts} size="small" />;
   if (cell.kind === "trend") return <Sparkline values={cell.values} />;
   if (cell.kind === "line") return <LineView {...cell} />;
+  if (cell.kind === "title")
+    return (
+      <TitleLink
+        of={cell.of}
+        className="ofs-figure-title"
+        href={addressOf(cell.to)}
+      />
+    );
   if (cell.kind === "pull") return <PullNamed pull={cell.pull} />;
   if (cell.kind === "mono")
     return (

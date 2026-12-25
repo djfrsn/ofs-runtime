@@ -554,6 +554,22 @@ span.ofs-figure:hover {
   line-height: inherit;
 }
 
+.ofs-figure-title {
+  display: block;
+  border-radius: var(--ofs-radius-xs);
+  text-decoration: none;
+}
+
+.ofs-figure-title:is(:hover, [data-force="hover"] *) .ofs-title-text {
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
+.ofs-figure-title:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
 /* A key or a word beside the line: it keeps its place, and at most half the cell. */
 .ofs-figure-lead {
   overflow: hidden;

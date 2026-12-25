@@ -1,0 +1,39 @@
+@import "./kit.css";
+
+/* As wide as it is given: the title is cut, and its ticket goes on to a second line of its own. */
+.ofs-title {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-title-text {
+  /* What is said for a reader that hears the page is cut with it, and widens nothing. */
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The start of the request in the place of a title is not set as one. */
+.ofs-title-text[data-stand-in] {
+  color: var(--ofs-ink-500);
+  font-weight: var(--ofs-text-body-weight);
+}
+
+.ofs-title-ticket {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-note);
+  overflow-wrap: anywhere;
+}
+
+/* A finger cannot point: the title takes the lines it needs, where the list does not bound it. */
+@container style(--ofs-phone: 1) {
+  .ofs-title-text {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

@@ -11,6 +11,7 @@ import {
   sorted,
   type TableRow,
 } from "./table-order.ts";
+import { TitleLink } from "./title.tsx";
 import { ValueView, wordsOf } from "./value.tsx";
 import "./table.css";
 
@@ -56,6 +57,16 @@ function BodyRow(props: {
       {columns.map(({ id, type }) => {
         const value = row.cells[id];
         const shown = <ValueView value={value} />;
+        if (address !== undefined && id === carrier && row.of !== undefined)
+          return (
+            <td key={id} data-type={type}>
+              <TitleLink
+                of={row.of}
+                className="ofs-table-link"
+                href={address}
+              />
+            </td>
+          );
         return (
           <td
             key={id}

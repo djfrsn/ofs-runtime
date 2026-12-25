@@ -1,6 +1,7 @@
 /** Agents: which are set up and with what credential, the roles, messages, and agent sessions. */
 import { useQuery } from "@tanstack/react-query";
 import { startKey, startWord } from "../../data/start.ts";
+import { titledOf } from "../../data/title.ts";
 import { AgentBox } from "../../kit/agent-mark.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Link } from "../../kit/link.tsx";
@@ -196,7 +197,8 @@ function StartedByAgents({ factory }: Pick<Shown, "factory">) {
       <SettingList
         label="Recent tasks started by agent sessions"
         items={started.slice(0, MOST_STARTED).map((task) => ({
-          name: task.name ?? (task.title.trim() || task.id),
+          name: titledOf(task).text,
+          of: titledOf(task),
           to: placeOf(factory, "tasks", task.id),
           end: (
             <SettingValue

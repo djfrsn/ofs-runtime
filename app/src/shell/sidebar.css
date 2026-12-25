@@ -296,17 +296,24 @@
   flex-direction: column;
 }
 
-.shell-recent-name,
+/* A title is on up to two lines, in the weight of the sidebar's other names. */
+.shell-recent-name {
+  font: var(--ofs-text-nav-group);
+}
+
+.shell-recent-name .ofs-title-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: var(--ofs-text-nav-group-weight-plain);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .shell-recent-detail {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.shell-recent-name {
-  color: var(--ofs-ink-700);
-  font: var(--ofs-text-nav-group);
-  font-weight: var(--ofs-text-nav-group-weight-plain);
 }
 
 .shell-recent-detail {

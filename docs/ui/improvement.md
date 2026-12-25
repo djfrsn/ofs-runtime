@@ -45,15 +45,16 @@ somebody; the top bar names the page and the proposal, and the page begins with 
 Under its title are its state, its kind, who started it and how and when, and what it is made from. A button
 leads to the task that proposes. In the wide column:
 
-- **Its task**, once an approval started one: the task that makes the change, its stage, and whether it waits
-  at a gate.
+- **Its task**, once an approval started one: the task that makes the change, by its title with its ticket
+  under it, its stage, and whether it waits at a gate.
 - **What it found**, in the agent's words.
 - **Request**: what is asked of the task, as proposed; once approved, as approved, with the proposed one
   under it when the person changed it. For something to do on this machine the card is **What to do**, and
   says that the factory cannot check it.
 - **Tasks with this problem**: the problems the agent was given, each a link to its event in the timeline of
-  its task, with a mark on those it says do not show the finding. The grades of a scorer that is not
-  validated now are left out, and the foot says how many ([`improve.md`](../improve.md#judges)).
+  its task, by the task's title with its ticket under it, with a mark on those it says do not show the
+  finding. The grades of a scorer that is not validated now are left out, and the foot says how many
+  ([`improve.md`](../improve.md#judges)).
 
 Beside them:
 

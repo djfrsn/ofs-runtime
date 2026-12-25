@@ -7,6 +7,7 @@ import { Stale } from "./data-state.tsx";
 import type { Hue } from "./diagram.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import { tokenPx } from "./token.ts";
+import { type Titled, TitleWords, WholeTitle } from "./title.tsx";
 import { StatusPill } from "./pill.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./inspector.css";
@@ -157,11 +158,27 @@ export const FoldLater = (props: { readonly title: string }) => (
   </div>
 );
 
+/** What a row is called: by a name with its identifier as the title, or as a task is. */
+const PickName = (props: {
+  readonly name: string;
+  readonly of: Titled | undefined;
+  readonly known: string | undefined;
+}) =>
+  props.of === undefined ? (
+    <span className="kit-pick-name" title={props.known ?? props.name}>
+      {props.name}
+    </span>
+  ) : (
+    <TitleWords of={props.of} />
+  );
+
 /** One row of such a list: a thing of the drawing, which choosing shows in the panel. */
 export function PickRow(props: {
   readonly icon: IconName;
   readonly hue?: Hue;
   readonly name: string;
+  /** The name is what a task is called: this, with its ticket under it. */
+  readonly of?: Titled | undefined;
   /** Its identifier, where that is not its name: the title of it. */
   readonly known?: string | undefined;
   /** How deep it is nested: it is set in by as much. */
@@ -185,7 +202,7 @@ export function PickRow(props: {
   /** A place in the control room it leads to: the row is then a link. */
   readonly href?: string | undefined;
 }) {
-  const { name, note, tag, depth = 0, onPick, href } = props;
+  const { name, of, note, tag, depth = 0, onPick, href } = props;
   const inside = (
     <>
       {props.hue === undefined ? (
@@ -196,9 +213,7 @@ export function PickRow(props: {
         <StageTile icon={props.icon} hue={props.hue} small />
       )}
       <span className="kit-pick-words">
-        <span className="kit-pick-name" title={props.known ?? name}>
-          {name}
-        </span>
+        <PickName name={name} of={of} known={props.known} />
         {note !== undefined && note !== "" && (
           <span className="kit-pick-note" title={props.noteKnown ?? note}>
             {note}
@@ -220,12 +235,14 @@ export function PickRow(props: {
       )}
     </>
   );
-  if (href !== undefined)
-    return (
+  if (href !== undefined) {
+    const row = (
       <a className="kit-pick" data-depth={Math.min(depth, 3)} href={href}>
         {inside}
       </a>
     );
+    return of === undefined ? row : <WholeTitle of={of}>{row}</WholeTitle>;
+  }
   if (onPick === undefined)
     return (
       <div className="kit-pick" data-depth={Math.min(depth, 3)}>

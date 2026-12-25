@@ -30,7 +30,7 @@ import {
 } from "../../kit/match.tsx";
 import { MatchSides } from "../../kit/match-lines.tsx";
 import { Badge } from "../../kit/pill.tsx";
-import { FactCode, type FactRow } from "../../kit/record.tsx";
+import { FactCode, type FactRow, RecordTicket } from "../../kit/record.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
@@ -54,6 +54,7 @@ import type { NearMatchData, NearMatchStepData, TaskData } from "./reads.ts";
 import type { Source } from "./rows.ts";
 import { EndPills } from "./state.tsx";
 import { shortCommit } from "./stepped-in.tsx";
+import { titledOf } from "../../data/title.ts";
 import { ago, nameOf, sentence } from "./words.ts";
 import { StageName } from "../../kit/stage-name.tsx";
 
@@ -310,7 +311,12 @@ function Alone(props: {
     const stopped = task.status === "cancelled" ? "was cancelled" : "failed";
     return (
       <MatchAlone
-        marks={<EndPills task={task} />}
+        marks={
+          <>
+            <EndPills task={task} />{" "}
+            <RecordTicket ticket={titledOf(task).ticket} />
+          </>
+        }
         steps={steps}
         title={nameOf(task)}
         text={
