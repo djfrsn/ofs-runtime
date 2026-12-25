@@ -8,7 +8,7 @@
  * a workspace do in a run; each has a session key of its own. A test whose agent dies, or whose
  * driver is closed so that the next one loads the session, has a driver of its own.
  */
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   afterAll,
@@ -340,13 +340,14 @@ describe("reportedReasoning", () => {
 });
 
 /**
- * Waits until the agent has changed its level between turns and the driver has read that: the
+ * Has the agent change its level between turns, and waits until the driver has read that: the
  * change went out before the agent wrote the file, and so before its answer to a later prompt.
  */
 async function levelChanged(
   driver: AcpAgentDriver,
   stateDir: string,
 ): Promise<void> {
+  writeFileSync(join(stateDir, "effort-go"), "");
   const file = join(stateDir, "effort-sent");
   for (let i = 0; i < 200 && !existsSync(file); i += 1)
     await new Promise((r) => setTimeout(r, 10));

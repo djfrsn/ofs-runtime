@@ -210,7 +210,9 @@ describe("records.read", BESIDE, () => {
     ],
     [
       "comes with too many others",
-      `for (let n = 0; n < 50; n += 1) void read({}); await once(() => false);`,
+      // One write: sent one by one, each could be answered before the next arrives.
+      `const ask = (_, n) => JSON.stringify({ jsonrpc: "2.0", id: "many-" + n, method: "records.read", params: {} }) + "\\n";
+       process.stdout.write(Array.from({ length: 50 }, ask).join("")); await once(() => false);`,
       "asked for more than 16 answers at once",
       undefined,
     ],
