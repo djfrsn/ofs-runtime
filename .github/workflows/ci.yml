@@ -176,7 +176,7 @@ jobs:
       - name: Root tests
         run: npx vitest run --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=blob --reporter=json --outputFile.json=vitest-report.json
         timeout-minutes: 4
-      # For `linux-report`, which holds the three against the pins as one suite.
+      # For `linux-report`, which makes one report of the three.
       - name: Keep the shard's report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -197,7 +197,7 @@ jobs:
           overwrite: true
           retention-days: 1
 
-  # The root suite on Linux as one: the time of its files against the pins, the coverage floor, and the report
+  # The root suite on Linux as one: the time of its files, the coverage floor, and the report
   # of the whole run. It runs whatever became of the shards.
   linux-report:
     needs: [landed, linux-tests]
@@ -212,7 +212,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: false
-      # The time check reads the pins with the root's packages; nothing is built for it.
+      # The time report needs the root's packages; nothing is built for it.
       - run: npm ci --ignore-scripts
       - name: Fetch the reports of the shards
         env:
@@ -221,10 +221,10 @@ jobs:
       - name: The reports as one
         if: always()
         run: node quality/time.ts merge vitest-report.json shard-reports/*/vitest-report.json
-      - name: Test time against its pins
+      - name: Test time
         if: always()
         run: node quality/time.ts check gate-linux vitest-report.json
-      # Kept for lowering the pins and for the weights. A failed upload does not fail the job.
+      # Kept for the weights. A failed upload does not fail the job.
       - name: Keep the test report
         if: always()
         continue-on-error: true
@@ -385,8 +385,8 @@ jobs:
         run: npm --prefix app run test:coverage -- --merge-reports --reporter=default
 
   # The root tests on six runners, their files dealt by the time each took on CI
-  # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` holds the six
-  # against the time pins as one suite.
+  # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` makes one
+  # report of the six.
   windows-tests:
     needs: landed
     if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
@@ -425,7 +425,7 @@ jobs:
       - name: Summarize unit test results
         if: always()
         run: node .github/windows-summary.mjs vitest-report.json "Unit tests on Windows (${{ matrix.shard }}/${{ strategy.job-total }})"
-      # For `windows-report`, which holds the six against the pins as one suite.
+      # For `windows-report`, which makes one report of the six.
       - name: Keep the shard's report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -436,7 +436,7 @@ jobs:
           overwrite: true
           retention-days: 14
 
-  # The root suite on Windows as one: the time of its files against the pins and the report
+  # The root suite on Windows as one: the time of its files and the report
   # of the whole run. It runs whatever became of the shards.
   windows-report:
     needs: [landed, windows-tests]
@@ -451,7 +451,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: false
-      # The time check reads the pins with the root's packages; nothing is built for it.
+      # The time report needs the root's packages; nothing is built for it.
       - run: npm ci --ignore-scripts
       - name: Fetch the reports of the shards
         env:
@@ -460,10 +460,10 @@ jobs:
       - name: The reports as one
         if: always()
         run: node quality/time.ts merge vitest-report.json shard-reports/*/vitest-report.json
-      - name: Test time against its pins
+      - name: Test time
         if: always()
         run: node quality/time.ts check gate-windows vitest-report.json
-      # Kept for lowering the pins and for the weights. A failed upload does not fail the job.
+      # Kept for the weights. A failed upload does not fail the job.
       - name: Keep the test report
         if: always()
         continue-on-error: true

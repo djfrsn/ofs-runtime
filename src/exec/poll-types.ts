@@ -82,7 +82,7 @@ export interface PollRecord {
    * the trigger has no claim or no claimed task needed anything.
    */
   claims?: PollClaims;
-  /** The tail of the command's output, for a failed poll. */
+  /** The tail of the command's output: of a failed poll, and of one that listed nothing and said why. */
   output?: string;
 }
 

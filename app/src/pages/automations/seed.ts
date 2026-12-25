@@ -60,7 +60,10 @@ const POLLS: readonly AutomationPollView[] = [
     skipped: [{ key: "#86", by: "robin/r-1c2d", since: minutesAgo(90) }],
     claims: { renewed: 1, ended: 1, lost: 0, problems: [] },
   }),
-  poll(12, { items: 2 }),
+  poll(12, {
+    items: 0,
+    output: "No issue is labelled for the factory, of 14 that are open.",
+  }),
   FAILED,
   poll(22, { items: 2 }),
   poll(27, {

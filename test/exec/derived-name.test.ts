@@ -9,7 +9,6 @@ import { derivedName } from "../../src/exec/derived-name.js";
 import { decide } from "../../quality/browser-issue.ts";
 import { FIX_LABEL } from "../../quality/fix-issue.ts";
 import { guaranteeIssue } from "../../quality/guarantee-issue.ts";
-import { fixIssue, suiteIssue } from "../../quality/time-issue.ts";
 
 const LONG =
   "Every task has a title: one short statement of what it is about, so a person can tell tasks apart.";
@@ -129,18 +128,6 @@ describe("the name derived from a request", () => {
 
 describe("the names of this repository's own issues", () => {
   const RUN = "https://example.test/runs/1";
-  const PIN = {
-    job: "tests",
-    margin: 0.25,
-    fileSeconds: 32,
-    totalSeconds: 100,
-  };
-  const took = {
-    median: 40,
-    lowest: 39,
-    highest: 41,
-    runs: [{ url: RUN, started: "2026-01-01T00:00:00Z", seconds: 40 }],
-  };
   const run = {
     id: 5,
     event: "push",
@@ -172,19 +159,7 @@ describe("the names of this repository's own issues", () => {
     RUN,
   );
 
-  it.each([
-    [
-      fixIssue(
-        "gate-linux",
-        { name: "test/exec/slow.test.ts", took },
-        PIN,
-        RUN,
-      ),
-    ],
-    [suiteIssue("gate-linux", took, { slow: [], worked: [] }, PIN, RUN)],
-    [guarantee],
-    [browser],
-  ])(
+  it.each([[guarantee], [browser]])(
     "are their titles, and their requests give the same without one (%#)",
     (issue) => {
       if (issue === undefined) throw new Error("the writer made no issue");

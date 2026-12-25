@@ -266,6 +266,16 @@ test("a poll that has more to say opens in place: the task it started leads to t
   expect(output.querySelector("b")).toBe(null);
 });
 
+test("a poll that listed nothing and said why opens to its words, and one that said nothing does not open", async () => {
+  await open("one");
+  fireEvent.click(screen.getByRole("button", { name: /^Open .*:30$/ }));
+  await pass();
+  expect(
+    screen.getByLabelText("The end of the command's output").textContent,
+  ).toBe("No issue is labelled for the factory, of 14 that are open.");
+  expect(screen.queryByRole("button", { name: /^Open .*:20$/ })).toBe(null);
+});
+
 test("the items of the last poll are those it started, refused or held, each by its key", async () => {
   await open("one");
   const items = within(main()).getByRole("region", {

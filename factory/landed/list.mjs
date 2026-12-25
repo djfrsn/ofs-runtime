@@ -13,7 +13,7 @@
 //   so a look or a runner that is stopped before the tasks were started loses nothing. The key of
 //   an item starts one task, ever, so none is started twice;
 // - `unsaid`: what could not be measured, until a poll's record holds it. The runtime keeps the
-//   words of a poll only when it failed, and starts nothing from one that did. So such a look says
+//   words of a poll only when it failed or listed nothing, and starts nothing from one that failed. So such a look says
 //   it and exits 1, and the next one lists what is broken and measures nothing.
 import { execFileSync, spawnSync } from "node:child_process";
 import {

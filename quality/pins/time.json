@@ -53,25 +53,5 @@
     "job-times": {
       "minutes": 2
     }
-  },
-  "suites": {
-    "gate-linux": {
-      "job": "linux-tests",
-      "margin": 0.25,
-      "fileSeconds": 32,
-      "totalSeconds": 1206
-    },
-    "gate-windows": {
-      "job": "windows-tests",
-      "margin": 0.5,
-      "fileSeconds": 179,
-      "totalSeconds": 3262
-    },
-    "browser": {
-      "job": "browser-tests",
-      "margin": 0.25,
-      "fileSeconds": 196,
-      "totalSeconds": 1602
-    }
   }
 }

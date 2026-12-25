@@ -1905,6 +1905,10 @@ due time. No item of a failed poll is marked seen. Its record still counts what 
 valid items it printed (also those after a line that is not one; the reason names the first
 such line) and how many of them were new.
 
+**A poll that lists nothing can say why.** What its command wrote to standard error is kept in the
+poll's record as `output`, its last 4,000 characters, and shown in the control room's history of the
+polls. What a poll wrote there that listed an item is not kept: the item says what it is about.
+
 **What a poll starts.** The items whose key no task of the automation carries yet are new. Each
 new one is started as `ofs run --detach` starts a task: created `queued` at the blueprint's
 start (or at the automation's `stage`), through the same checks, and picked up by `ofs start`
@@ -1938,7 +1942,7 @@ trigger started records `trigger: { automation, key }` on its `task.created`
 goes into the factory's **poll log**, a table of the state store beside the event log
 (`trigger_polls`; a record is never changed), with its automation, its start time, `result`
 (`ok` or `failed`), the `reason` of a failed one, its `exitCode`, how many `items` it listed, how
-many were `new`, the tasks it `started` with their keys, the keys it `held`, the items it
+many were `new`, the tasks it `started` with their keys, the keys it `held`, the `output` of a poll that listed nothing (below), the items it
 `refused` with their reasons, and for a trigger with a claim the items it `skipped` because
 another runtime holds them and what it did for the `claims` of its own tasks
 ([below](#work-sources-and-the-claim)). The poll log holds no state of a task and nothing is rebuilt from

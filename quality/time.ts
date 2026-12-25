@@ -1,50 +1,39 @@
 /**
- * The command of the time budget (see time-budget.ts and docs/quality.md, "Time is pinned").
+ * What the tests of a run of CI took (see time-budget.ts and docs/quality.md, "Time is pinned").
  *
  *   node quality/time.ts report <report.json>              what the files took; fails nothing on time
- *   node quality/time.ts check <suite> <report.json>       warns of a suite or a file over its pin; fails on no report
- *   node quality/time.ts ask <suite> <report.json>         asks for a fix of what is over its pin in the median of ten runs of main (time-ask.ts)
- *   node quality/time.ts lower <suite> <report.json>...    lowers the suite's pins; never raises
+ *   node quality/time.ts check <suite> <report.json>       the same for a suite, also in the job's summary; fails on no report, or another suite's
  *   node quality/time.ts merge <out.json> <report.json>... the reports of a run's shards as one
  *   node quality/time.ts weights <report.json>             what deals the report's suite to runners
  *   node quality/time.ts jobs                              warns of the jobs of this run that came close to their ceiling (time-jobs.ts)
  *
  * A report is what Vitest's JSON reporter writes. The suites are gate-linux, gate-windows and
- * browser; their pins are measurements of CI's runners, so only CI checks them. The page's tests
- * have weights and no pins.
+ * browser. No time of a test fails anything or asks for a fix: only a job's ceiling ends a run.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { plain } from "./fix-issue.ts";
-import { askForTime } from "./time-ask.ts";
 import {
   type FileSpan,
   fileSpans,
   isSuite,
-  LOWER_NEEDS,
-  lowerPin,
   measure,
   mergeReports,
-  type OverBudget,
-  overBudget,
   parsePins,
   parseReport,
   type Report,
   SUITE_NAMES,
   type Suite,
-  type SuitePin,
+  slowestLines,
   type TimePins,
   wrongSuite,
   wrongSystem,
 } from "./time-budget.ts";
-import { lastRuns, reason } from "./time-history.ts";
-import { slowestLines } from "./time-issue.ts";
 import { CLOSE, closeToCeiling, jobsOfThisRun } from "./time-jobs.ts";
-import { RUNS_NEEDED } from "./time-median.ts";
 
 const PIN_FILE = join("quality", "pins", "time.json");
-/** The page's tests on each system: dealt to runners by weights, and held to no pin. */
+/** The page's tests on each system: dealt to runners by weights, and in no report of a whole suite. */
 type PageSuite = "app-linux" | "app-windows";
 /** Where the weights of each suite are: the times its files took on that suite's runners. */
 const WEIGHT_FILES = {
@@ -55,7 +44,7 @@ const WEIGHT_FILES = {
   "app-windows": join("test", "weights", "app-windows.json"),
 } satisfies Record<Suite | PageSuite, string>;
 const USAGE =
-  "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | ask <suite> <report.json> | lower <suite> <report.json>... | merge <out.json> <report.json>... | weights <report.json> | jobs";
+  "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | merge <out.json> <report.json>... | weights <report.json> | jobs";
 
 function readReport(path: string): Report {
   let text: string;
@@ -94,30 +83,18 @@ function suiteOf(name: string | undefined): Suite {
   return name;
 }
 
-function pinned(seconds: number | undefined): string {
-  return seconds === undefined ? "" : `, pinned ${seconds} s`;
-}
-
-function describe(spans: readonly FileSpan[], pin?: SuitePin): string[] {
-  const { files, fileSeconds, totalSeconds } = measure(spans);
+function describe(spans: readonly FileSpan[]): string[] {
+  const { files, longest, total } = measure(spans);
   return [
     `Files that ran a test: ${files}`,
-    `Longest file: ${fileSeconds.toFixed(1)} s${pinned(pin?.fileSeconds)}`,
-    `All files added up: ${totalSeconds.toFixed(1)} s${pinned(pin?.totalSeconds)}`,
+    `Longest file: ${longest.toFixed(1)} s`,
+    `All files added up: ${total.toFixed(1)} s`,
   ];
 }
 
-function fileLine({ name, seconds }: FileSpan, pin: SuitePin): string {
-  return `${plain(name)}: ${seconds.toFixed(1)} s, one file is pinned at ${pin.fileSeconds} s`;
-}
-
-function print(
-  title: string,
-  spans: readonly FileSpan[],
-  pin?: SuitePin,
-): void {
+function print(title: string, spans: readonly FileSpan[]): void {
   console.log(title);
-  for (const line of describe(spans, pin)) console.log(`  ${line}`);
+  for (const line of describe(spans)) console.log(`  ${line}`);
   console.log("  Slowest files, first test start to last test end:");
   for (const line of slowestLines(spans)) console.log(`  ${line}`);
 }
@@ -129,21 +106,11 @@ function writeSummary(lines: readonly string[]): void {
   appendFileSync(path, `${lines.join("\n")}\n`);
 }
 
-function summarize(
-  title: string,
-  spans: readonly FileSpan[],
-  pin: SuitePin,
-  over: OverBudget,
-): void {
+function summarize(title: string, spans: readonly FileSpan[]): void {
   writeSummary([
     `## ${title}`,
     "",
-    over.total === undefined
-      ? "Inside the time budget."
-      : "**Over the time budget.**",
-    ...over.files.map((file) => `- ${fileLine(file, pin)}`),
-    "",
-    ...describe(spans, pin).map((line) => `- ${line}`),
+    ...describe(spans).map((line) => `- ${line}`),
     "",
     "Slowest files, first test start to last test end:",
     "",
@@ -172,80 +139,10 @@ function suiteReport(suite: Suite, path: string): Report {
 function check(name: string | undefined, path: string | undefined): number {
   const suite = suiteOf(name);
   if (path === undefined) throw new Error(USAGE);
-  const pin = readPins().suites[suite];
   const spans = spansOf(suiteReport(suite, path));
-  const over = overBudget(spans, pin);
   const title = `Test time, ${suite}`;
-  print(title, spans, pin);
-  summarize(title, spans, pin, over);
-  // Time stops no change: on main, `ask` opens the issue for what is over in the median of ten.
-  const alone = `One run opens no issue, only the median of ${RUNS_NEEDED} runs of main does`;
-  for (const file of over.files) {
-    console.log(`::warning title=${title}::${fileLine(file, pin)}. ${alone}`);
-  }
-  if (over.total !== undefined) {
-    console.log(
-      `::warning title=${title}::the suite is over its time budget: ${over.total}. ${alone} (docs/quality.md, "Time is pinned")`,
-    );
-  }
-  return 0;
-}
-
-/** What cannot be read, or written on the forge, is named and fails nothing: a later run asks again. */
-async function ask(
-  name: string | undefined,
-  path: string | undefined,
-): Promise<number> {
-  const suite = suiteOf(name);
-  if (path === undefined) throw new Error(USAGE);
-  const pin = readPins().suites[suite];
-  const read = (file: string) => spansOf(suiteReport(suite, file));
-  const title = `Asking for test time, ${suite}`;
-  try {
-    const began = performance.now();
-    const { runs, leftOut } = await lastRuns(suite, read(path), read);
-    const seconds = ((performance.now() - began) / 1000).toFixed(1);
-    const lines = [
-      `Read the reports of ${runs.length} runs of main in ${seconds} s`,
-      ...leftOut.map((what) => `Left out: ${what}`),
-    ];
-    for (const line of lines) console.log(line);
-    writeSummary([`## ${title}`, "", ...lines.map((line) => `- ${line}`), ""]);
-    askForTime(suite, runs, pin);
-  } catch (error) {
-    const stopped = `stopped: ${reason(error)}`;
-    console.log(`::warning title=${title}::${stopped}`);
-    writeSummary([`- ${title}, ${stopped}`, ""]);
-  }
-  return 0;
-}
-
-function lower(name: string | undefined, paths: readonly string[]): number {
-  const suite = suiteOf(name);
-  if (paths.length < LOWER_NEEDS) {
-    throw new Error(
-      `lower needs the reports of at least ${LOWER_NEEDS} runs of ${suite} on CI, and got ${paths.length}: one fast run would pin what the next cannot meet`,
-    );
-  }
-  const pins = readPins();
-  const before = pins.suites[suite];
-  const runs = paths.map((path) => {
-    const read = suiteReport(suite, path);
-    const wrong = wrongSystem(suite, read);
-    if (wrong !== undefined) {
-      throw new Error(`${path} cannot lower the pins of ${suite}: ${wrong}`);
-    }
-    return measure(spansOf(read));
-  });
-  const after = lowerPin(before, runs);
-  const next: TimePins = {
-    ...pins,
-    suites: { ...pins.suites, [suite]: after },
-  };
-  writeFileSync(PIN_FILE, `${JSON.stringify(next, null, 2)}\n`);
-  console.log(
-    `${suite}: one file ${before.fileSeconds} s -> ${after.fileSeconds} s, all files ${before.totalSeconds} s -> ${after.totalSeconds} s`,
-  );
+  print(title, spans);
+  summarize(title, spans);
   return 0;
 }
 
@@ -314,6 +211,12 @@ function weights(path: string | undefined): number {
   return 0;
 }
 
+/** The first line of what went wrong. */
+function reason(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return plain(text.split("\n", 1)[0] ?? "").slice(0, 200);
+}
+
 /** What came close to its ceiling is a warning of the run and a line of the job's summary. */
 function jobs(): number {
   const title = "Jobs close to their ceiling";
@@ -333,13 +236,11 @@ function jobs(): number {
   return 0;
 }
 
-async function main(args: readonly string[]): Promise<number> {
+function main(args: readonly string[]): number {
   const [command, first, ...rest] = args;
   try {
     if (command === "report") return report(first);
     if (command === "check") return check(first, rest[0]);
-    if (command === "ask") return await ask(first, rest[0]);
-    if (command === "lower") return lower(first, rest);
     if (command === "merge") return merge(first, rest);
     if (command === "weights") return weights(first);
     if (command === "jobs") return jobs();
@@ -351,4 +252,4 @@ async function main(args: readonly string[]): Promise<number> {
   }
 }
 
-process.exitCode = await main(process.argv.slice(2));
+process.exitCode = main(process.argv.slice(2));

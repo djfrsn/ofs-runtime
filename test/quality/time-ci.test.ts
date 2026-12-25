@@ -1,10 +1,10 @@
 /**
  * The ceilings and the time steps of .github/workflows/ci.yml (the gate) and browser.yml (the
  * browser suite) are what quality/pins/time.json says. The workflows cannot be read by the script
- * that checks the budget, so this test holds them together: a ceiling raised in a workflow alone
+ * that reads the pins, so this test holds them together: a ceiling raised in a workflow alone
  * fails here, and so does a job without one,
- * a test step that writes no report, and a suite whose time is no longer checked. Every suite is
- * spread over runners, and a second job holds the reports of all of them against the pins, once.
+ * a test step that writes no report, and a suite whose time is no longer printed. Every suite is
+ * spread over runners, and a second job prints the time of all of them as one.
  * The two required checks, `test` and `test-windows`, only gather: each fails unless every job it
  * needs succeeded. What `npm run check` chains is what the Linux jobs run, part by part, and what
  * the page's own check chains is what the page's jobs run on each system. A run on main warns of
@@ -23,7 +23,13 @@ import {
 } from "../../quality/time-budget.ts";
 
 const REPORT = "vitest-report.json";
-/** The job that holds each suite's shards against the pins as one. */
+/** The job that runs each suite's tests. */
+const TESTS = {
+  "gate-linux": "linux-tests",
+  "gate-windows": "windows-tests",
+  browser: "browser-tests",
+} satisfies Record<Suite, string>;
+/** The job that makes one report of each suite's shards and prints its time. */
 const REPORTS = {
   "gate-linux": "linux-report",
   "gate-windows": "windows-report",
@@ -135,7 +141,7 @@ describe("the two workflows", () => {
       workflow_dispatch: null,
     });
     // A failed required check runs again only when its whole run has ended: nothing else is in it.
-    const suite = [pins.suites.browser.job, REPORTS.browser];
+    const suite = [TESTS.browser, REPORTS.browser];
     expect(Object.keys(browser.jobs)).toEqual(suite);
     expect(Object.keys(ci.jobs).toSorted()).toEqual(
       [LANDED, ...GATES, ...GATES.flatMap(needsOf), TIMES].toSorted(),
@@ -195,13 +201,13 @@ describe("the jobs close to their ceiling", () => {
 });
 
 describe("the time step of each suite", () => {
-  it("every suite has pins and a job", () => {
+  it("every suite has a job of its own with a ceiling", () => {
     expect(suites).toEqual(SUITE_NAMES);
     for (const suite of suites) {
-      const job = pins.suites[suite].job;
+      const job = TESTS[suite];
       expect(pins.jobs[job]?.testsMinutes, suite).toBeDefined();
     }
-    const jobs = suites.map((suite) => pins.suites[suite].job);
+    const jobs = suites.map((suite) => TESTS[suite]);
     expect(new Set(jobs).size).toBe(jobs.length);
   });
 
@@ -209,7 +215,7 @@ describe("the time step of each suite", () => {
     "of %s is in the job that gathers its runners: every shard keeps its report, and the reports are checked as one",
     (suite) => {
       const job = REPORTS[suite];
-      const tests = pins.suites[suite].job;
+      const tests = TESTS[suite];
       const shards = workflow.jobs[tests]?.strategy?.matrix.shard ?? [];
       expect(shards.length).toBeGreaterThan(1);
       // Each runner takes its share of the files, writes a report and keeps it, passed or not.
@@ -224,7 +230,7 @@ describe("the time step of each suite", () => {
       expect(kept?.if).toBe("always()");
       expect(kept?.with?.["name"]).toBe(`vitest-report-${suite}-${SHARD}`);
       // The job that gathers them runs whatever became of the shards, and its three steps are in
-      // this order: fetch every shard's report, make one of them, hold that one against the pins.
+      // this order: fetch every shard's report, make one of them, print the time of that one.
       expect(needsOf(job)).toEqual([tests]);
       expect(workflow.jobs[job]?.if).toBe(
         suite === "browser" ? "always()" : ALWAYS,
@@ -251,8 +257,6 @@ describe("the time step of each suite", () => {
       expect(
         steps.filter((text) => text.includes("time.ts check")),
       ).toHaveLength(1);
-      // Time asks for no fix by itself: no run opens an issue about it.
-      expect(steps.filter((text) => text.includes("time.ts ask"))).toEqual([]);
     },
   );
 
@@ -264,16 +268,6 @@ describe("the time step of each suite", () => {
       runs.indexOf(`node quality/time.ts check browser ${REPORT}`),
     );
     expect(steps[required]?.if).toBe("always()");
-  });
-
-  it("a suite's whole budget fits under the ceilings of the runners that share its files, each running its own one by one", () => {
-    // A runner of the browser suite runs one file at a time, so its files added up are time
-    // waited: the budget must say no before the ceilings do, and name the files.
-    const { totalSeconds, job } = pins.suites.browser;
-    const shards = workflow.jobs[job]?.strategy?.matrix.shard.length ?? 1;
-    expect(totalSeconds).toBeLessThan(
-      (pins.jobs[job]?.testsMinutes ?? 0) * 60 * shards,
-    );
   });
 });
 
@@ -309,19 +303,19 @@ describe("the required checks", () => {
     },
   );
 
-  it("gather the other checks, a suite's tests and the job that holds them against the pins", () => {
+  it("gather the other checks, a suite's tests and the job that makes them one", () => {
     expect(needsOf("test")).toEqual([
       "linux-checks",
       "linux-app-tests",
       "linux-app",
-      pins.suites["gate-linux"].job,
+      TESTS["gate-linux"],
       REPORTS["gate-linux"],
     ]);
     expect(needsOf("test-windows")).toEqual([
       "windows-checks",
       "windows-app-tests",
       "windows-app",
-      pins.suites["gate-windows"].job,
+      TESTS["gate-windows"],
       REPORTS["gate-windows"],
     ]);
   });
@@ -366,7 +360,7 @@ describe("the parts of npm run check", () => {
     );
     // A runner alone covers part of the source and is held to no floor; the report job merges
     // the shards' coverage with the floor of vitest.config.ts in force.
-    const tests = stepsOf(pins.suites["gate-linux"].job).find(writesReport);
+    const tests = stepsOf(TESTS["gate-linux"]).find(writesReport);
     expect(tests?.run).toMatch(/^npx vitest run --coverage /);
     expect(tests?.run).toContain(" --reporter=blob ");
     const floor = stepsOf(REPORTS["gate-linux"]).map((step) => step.run);

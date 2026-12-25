@@ -399,7 +399,7 @@ measures nothing, and calls no model.
 
 **A commit that cannot be measured** starts no task that says it broke something. The poll fails
 with the commit, the guarantee and the reason in its record (`ofs triggers after-landing --json`),
-because the runtime keeps what a command said only of a poll that failed. A failed poll starts
+because the runtime keeps what a command said only of a poll that failed or listed nothing. A failed poll starts
 nothing, so another guarantee that is broken at that commit is listed by the poll after the record
 was written. The commit is not measured again; the next one that lands is.
 

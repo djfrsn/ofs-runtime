@@ -26,13 +26,13 @@ another (decisions 570 to 575).
 | `linux-app-tests` | The page's tests with coverage | Two Linux runners |
 | `linux-app` | The rest of the app package's check, `check:app`, and the two runners' coverage as one against the page's floor | One Linux runner |
 | `linux-tests` | The root tests with coverage | Three Linux runners |
-| `linux-report` | The three runners' reports as one against the time pins, and their coverage as one against the floor | One Linux runner |
+| `linux-report` | The time of the three runners' tests as one, and their coverage as one against the floor | One Linux runner |
 | **`test`** | Nothing itself: it fails unless the five above succeeded | Required check |
 | `windows-checks` | Types, format, pins, the floor and the build | One Windows runner |
 | `windows-app-tests` | The page's tests with coverage | Two Windows runners |
 | `windows-app` | The rest of the app package's check, `check:app`, and the two runners' coverage as one against the page's floor | One Windows runner |
 | `windows-tests` | The root tests | Six Windows runners |
-| `windows-report` | The six runners' reports as one against the time pins | One Linux runner |
+| `windows-report` | The time of the six runners' tests as one | One Linux runner |
 | **`test-windows`** | Nothing itself: it fails unless the five above succeeded | Required check |
 | `job-times` | On main only, after the rest: warns of the jobs close to their ceiling ([below](#time-is-pinned)) | One Linux runner |
 
@@ -146,7 +146,7 @@ node quality/time.ts weights reports/<run>/vitest-report.json
 ```
 
 `test-browser` runs after the four, whatever became of them: it makes one report of theirs
-(`node quality/time.ts merge`), holds it against the time pins as one suite, keeps it as
+(`node quality/time.ts merge`), prints its time as one suite, keeps it as
 `vitest-report-browser`, fails when a runner failed or was ended at its ceiling, and opens,
 comments on or closes the issue. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
 --shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
@@ -306,7 +306,7 @@ the pins of another:
 | `quality/pins/tests.json` | `test/` except `test/ui/` and `test/browser/` |
 | `quality/pins/ui.json` | `src/ui/`, `test/ui/`, `test/browser/` |
 
-Two more files there pin other numbers: `time.json` ([Time is pinned](#time-is-pinned)) and
+Two more files there pin other numbers: `time.json`, the ceilings of CI's jobs ([Time is pinned](#time-is-pinned)), and
 `launches.json` ([Launches are pinned](#launches-are-pinned)).
 
 The checks behind the pins, each of which can be run alone (`node quality/ratchet.ts check lint`):
@@ -322,112 +322,37 @@ The checks behind the pins, each of which can be run alone (`node quality/ratche
 
 ## Time is pinned
 
-How long the checks take is pinned like the findings are, and for the same reason: nobody decided
-that the browser suite should take 22 minutes, it got there in two days, one page at a time. The
-numbers are in one file, [`quality/pins/time.json`](../quality/pins/time.json). **A time pin rises
-only by the owner's decision.** No command raises one, and the file is under `quality/`, which
-this repository's factory rates as high risk and puts to a person.
+**Each CI job has a ceiling** (`timeout-minutes` in `.github/workflows/ci.yml` and `browser.yml`), and
+so has the step that runs its tests. The numbers are in
+[`quality/pins/time.json`](../quality/pins/time.json), and `test/quality/time-ci.test.ts` fails when the
+workflows and that file differ. **A ceiling rises only by the owner's decision**; it is lowered by
+hand, in both places. A job at its ceiling ends and is not a success. The step's ceiling is lower and
+ends the step as a failure, so the steps after it still run, the time report among them.
 
-Two things are pinned, because one run's wall time on a shared runner says too little to fail a
-change on:
+**A run on main warns before that.** `node quality/time.ts jobs` asks the forge what each job of the run
+took, and a job that used more than 80% of its ceiling is a warning of the run with its name, its time
+and its ceiling. The same lines are in the summary of the job that asks: `job-times` in `ci.yml`, after
+every other job, and `test-browser` in `browser.yml`. It fails nothing, and says so when the forge does
+not answer. Those two jobs still run when they ask, so they are not measured (D-page-shards-2).
 
-- **A ceiling for each CI job** (`timeout-minutes` in `.github/workflows/ci.yml` and `browser.yml`), and one for the
-  step that runs its tests. A job at its ceiling ends and is not a success. The step's ceiling is
-  lower and ends the step as a failure, so the steps after it still run, the time report among them. `test/quality/time-ci.test.ts` fails when the workflows and the
-  pin file differ, so a ceiling is not raised by editing a workflow alone.
-  **A run on main warns before that.** `node quality/time.ts jobs` asks the forge what each job of
-  the run took, and a job that used more than 80% of its ceiling is a warning of the run with its
-  name, its time and its ceiling. The same lines are in the summary of the job that asks:
-  `job-times` in `ci.yml`, after every other job, and `test-browser` in `browser.yml`. It fails
-  nothing, and says so when the forge does not answer. Those two jobs still run when they ask, so
-  they are not measured (D-page-shards-2).
-- **A budget for each suite's test files**, read from Vitest's JSON report. The spans of all files
-  added up (a file's first test's start to its last test's end) have a budget, `totalSeconds`, and
-  each file has a cap, `fileSeconds`. **Neither stops a change.** What is over is a warning on the
-  run. **CI opens no issue for it and no task starts from it** (D-suite-time-6): a weekly look at what
-  checking costs takes that place and is not built yet. `node quality/time.ts ask` still opens the
-  issue when a person runs it, as follows: when the median of ten runs is over (below), one
-  issue a run for the slowest file and one for the suite, and none while one is open for the same.
-  A file has one issue however many suites it is slow in: while it is open, another suite that
-  finds the file over writes one comment there, with its numbers. A suite over its budget gets no
-  issue when it would be inside it with the files that have an open issue at their cap; when it
-  would not, its issue names those files as worked on elsewhere. CI finds a file's issue by a line
-  it writes into the text, which the forge does not show
-  (`<!-- over its time limit: <file> (<suite>) -->`), or by the exact title it gave. So the title
-  may be changed as long as that line stays; when both are gone, CI opens another issue. A suite's
-  issue is found by its title only.
-  A file is named by its path in the repository, also when the report was written on another
-  system or in another checkout; one that cannot be placed there is shown by its whole path.
-  The three suites are `gate-linux` (the root suite
-  on Linux, with coverage), `gate-windows` (the root suite on Windows) and `browser`. Each is
-  spread over runners and held against its pins once, as the reports of all its runners made one,
-  so its total is the whole suite's whichever runner a file went to. The tests of `app/`
-  are inside the job ceilings only.
+**The time of the tests has no limit and raises no alarm.** Tests grow with the project, so their time
+rises, and that is no fault. Each run prints what its tests took: the job that gathers a suite's runners
+(`linux-report`, `windows-report`, `test-browser`) runs
+`node quality/time.ts check <suite> vitest-report.json` whether the tests passed or not, which writes the
+sum of all files and the ten slowest to the log and the job summary. A file's time is from its first
+test's start to its last test's end. The report is kept as an artifact (`vitest-report-<suite>`) for 14
+days. One that is missing, malformed or another suite's fails the step. No run opens an issue about time
+and no task starts from one. What checking costs is looked at once a week instead
+([below](#what-checking-costs)).
 
-The job that gathers a suite's runners (`linux-report`, `windows-report`, `test-browser`) runs
-`node quality/time.ts check <suite> vitest-report.json` whether the tests passed or not,
-prints the ten slowest files to the log and the job summary on every run, and
-keeps the report as an artifact (`vitest-report-<suite>`) for 14 days. A report that is missing,
-malformed or another suite's fails the step, so that dropping the reporter does not switch the
-budget off.
+**How a ceiling is set.** From the last ten successful runs on main (five, where a job is new): the
+highest of them plus a quarter, rounded up to a minute, and on Windows plus a half. The runs behind the
+numbers are in [the history](history/quality-2026-12.md#the-time-pins-2026-12-24). Some are loose and can
+fall once enough runs are read: those of `test`, `windows-tests` and `browser-tests` are from before the
+suites were spread over runners, and `linux-app-tests`, `linux-app`, `windows-app-tests` and
+`windows-app` have the ceilings of the jobs they were cut out of (D-page-shards-1).
 
-**Ten runs ask for a fix, not one.** An issue starts a paid task, and one run says as much of its
-runners as of the tests ([the runs that showed it](history/quality-2026-12.md#why-ten-runs-ask-for-a-fix-and-not-one)).
-So `ask` decides like this, for a suite's total and
-for each file alike (`quality/time-median.ts`, 1158):
-
-- **The median of ten runs of main** is held against the pin: the present run and the nine newest
-  finished ones whose report can be read, among the last 30 runs.
-- **Only runs younger than the last closed issue of the same subject count**, so that a fix is not
-  judged by the runs before it. The subject is this suite's total, or this file in any suite, and a
-  run is as old as its creation on the forge. With fewer than ten that count no issue is opened,
-  and the step says how many there are: for the suite always, for a file when it is over its cap
-  in the present run. A closed issue of a file does not take runs from the suite's total. But a
-  suite gets no issue when it would be inside its budget with that file at its cap in the runs
-  from before the issue was closed.
-- **The issue** says the median, the lowest and the highest beside the pin, lists the ten runs with
-  their addresses, and for a suite its slowest files by their median.
-- **What cannot be read is left out and named**, in the log and the job summary, and an older run
-  takes its place: an artifact that is gone, a report that is malformed. When the runs or the
-  issues cannot be listed, nothing is opened and the next run on main asks again. The step
-  succeeds either way.
-
-The earlier reports are the artifacts of those runs, fetched at the same time; the summary of each run
-on main says how long that took.
-Reading them is given up after 45 seconds, because the job has a ceiling of two minutes.
-
-The price: a suite that really grows gets its issue about five runs later than before, and
-after its issue is closed the same suite, or the same file, is not asked for again until ten more
-runs are in. The warning on each run is there from the first.
-
-**How a pin is set.** From the last ten successful runs on main (five, where a job is new). A ceiling
-is the highest of them plus a quarter, rounded up to a minute, and on Windows plus a half; a suite's
-`fileSeconds` and `totalSeconds` are the highest plus the same margin. The margin is what the
-runners' spread asks for, not a round number: the same file can take four seconds in one Windows run
-and 45 in the next, which is why a suite has one cap for any file and not a pin per file. So the
-budget does not catch a suite that grows by a tenth. It catches one that grows by half, names the
-files, and the ceiling stops the rest. The runs behind the numbers are in
-[the history](history/quality-2026-12.md#the-time-pins-2026-12-24).
-
-**Not measured yet:** `linux-app-tests` and `windows-app-tests` have the ceilings of the jobs they were
-cut out of, `linux-app` and `windows-app`, which kept theirs and now do far less. All four can fall once
-five runs on main are read (D-page-shards-1).
-
-**Loose today:** the ceilings of `test`, `windows-tests` and `browser-tests` are those of the days before the
-suites were spread over runners. They fall once five runs on main (ten for `browser-tests`) are read.
-**The Linux total has no room**: when its median is over the pin, the answer is a faster file, not the
-pin.
-
-**Reading a warning.** The step prints each file over `fileSeconds`, slowest first, and the total
-when it is over `totalSeconds`. A file over its cap is that file's work. A total that is over with
-no file over is the suite: look at the ten slowest and at what the change added. A job that ended
-at its ceiling without a report was stopped while the tests ran: read the last file the log names.
-A runner slower than the ones measured can put a suite over with no fault in any change, which is
-why one run opens no issue: on main, the step after it prints the median.
-
-**A new test should fit.** A change that puts a suite over still lands. The task that follows, once
-the median of ten runs is over, makes something faster or moves what it covers down a level; it does
-not raise the pin.
+**Where a new test belongs:**
 
 - A permutation of formatting or of a view's state belongs in a component test of `app/`,
   not in a browser test: see the
@@ -439,22 +364,7 @@ not raise the pin.
   starts its own server can share one with its neighbours. A state that is only read is read in
   light and in dark on one visit (`inEachScheme`, `test/browser/next/support.ts`).
 
-**Lowering.** After work that made a suite faster, download the reports of at least five CI runs
-of that suite and lower its pins to the highest of them plus the suite's margin:
-
-```sh
-gh run download <run> -n vitest-report-browser -D reports/<run>     # five times, or more
-node quality/time.ts lower browser reports/*/vitest-report.json
-```
-
-It never raises a pin, it refuses fewer than five reports, and it refuses a report of another
-suite or of the other operating system. It cannot tell a CI runner from another machine, so use
-reports from CI only: the pins are measurements of CI's runners, and a report from a
-faster machine would lower them to what CI cannot meet. A pin that is higher than what a run
-measured is not a failure, unlike a pin on a count of findings: time is not the same twice.
-A ceiling is lowered by hand, in the pin file and the workflow together.
-
-**Locally nothing is gated on time**, because machines differ. To see where a run's time went:
+To see where a local run's time went:
 
 ```sh
 OFS_TEST_REPORT=vitest-report.json npm test
@@ -462,7 +372,49 @@ node quality/time.ts report vitest-report.json
 ```
 
 For the browser suite, add `--reporter=default --reporter=json --outputFile.json=vitest-report.json`
-to the Vitest command. `report` prints the totals and the ten slowest files and fails nothing.
+to the Vitest command.
+
+## What checking costs
+
+```sh
+node factory/checking/cost.mjs
+```
+
+It reads the runs of the workflow `ci` from the forge, by the signed-in `gh`, and prints the last seven days
+beside the seven before and beside the week of the last improvement: machine minutes of a run (the median,
+by system and by job), runs for each landed change, machine minutes for each landed change (by system),
+how long a person waits for a result, and how many source and test files there were. It starts nothing.
+
+- **Machine minutes for each landed change** are those of all runs that ended, failed ones, cancelled ones and
+  attempts too, divided by the pull requests merged into main. The medians are of the runs that tested
+  something and passed at the first attempt.
+- **The wait** is from the creation of such a run to the end of its last job, without `job-times`.
+- **The browser suite is not in it**: that is a workflow of its own and no required check. A task that
+  changes the page does wait for its run ([delivery.md](delivery.md#the-browser-suite-beside-the-review)),
+  and that wait is not measured here.
+- **A job that only runs from forks have** is in the row `other`: its name is text of a stranger, and the
+  table goes into a task's request.
+- **With too few runs** in a week, under 20 that passed at the first attempt or under 10 landed changes, it says
+  so and compares that week with nothing.
+
+**The loop** [`checking-cost`](../factory/automations/checking-cost/automation.md) makes the same
+measurement on Mondays and starts at most one task, with the whole measurement in its request. It is
+switched off until a person turns it on. A task starts when machine minutes for each landed change, or the
+wait, are 25% or more over the week of the last improvement (`--over` in the loop's file). That week is
+the seven days from the landing of the last task with the ticket `X-cheaper-checks`, or from the day
+`--since` in the file while no task created after that day has landed. Nothing starts while
+
+- a task with that ticket is open;
+- the last improvement is less than a week old, or one of the weeks it needs has too few runs;
+- **the last task saved under 10%**, or its record names no commit on main: neither one it was resolved
+  with (`ofs resolve`, or the runtime that found its work there) nor one of a stage that merged it. Each measurement says what the
+  last task cost, and what it saved: the week before it landed against the week after, in the numbers
+  it was started for. Whether another one is worth its price is then for a person to say: start one with
+  `ofs run --ticket X-cheaper-checks`, which the loop measures like its own, or write a later day after
+  `--since`.
+
+When nothing starts, the poll's record keeps the measurement and the reason: on the loop's page of the
+control room, in the history of its polls, and in `ofs triggers checking-cost --json`.
 
 ## When a test starts a process
 

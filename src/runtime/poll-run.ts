@@ -31,7 +31,12 @@ import { tendClaims } from "./claim-tend.js";
 import { proposesFor } from "./entry-stage.js";
 import { openTasks, refuseTwice } from "./loop-tasks.js";
 import { type PollItem, pollItems } from "./poll-items.js";
-import { commandFailure, MAX_STDOUT_CHARS, pollLine } from "./poll-lines.js";
+import {
+  commandFailure,
+  keptOutput,
+  MAX_STDOUT_CHARS,
+  pollLine,
+} from "./poll-lines.js";
 import type { Runtime } from "./runtime.js";
 import {
   claimAnswer,
@@ -43,9 +48,6 @@ import {
   sourceEnv,
 } from "./work-source.js";
 import { askRefusal } from "./task-starts.js";
-
-/** Characters of a failed poll's output kept in its record. */
-const OUTPUT_TAIL_CHARS = 2000;
 
 /** A poll to run, and the request it is run for; without one its schedule was due. */
 export interface Asked {
@@ -108,8 +110,8 @@ interface Listing {
   exitCode: number | null;
   /** Why nothing of it starts. */
   failure?: string;
-  /** The end of what a command that failed printed. */
-  output?: string;
+  /** The end of what a command printed that failed, or that listed nothing and said why. */
+  output?: string | undefined;
   /** Of a `watch` that failed: the groups the poll before it held. */
   waiting?: PollRecord["waiting"];
 }
@@ -234,8 +236,8 @@ export class PollRunner {
       // Nothing of a failed poll starts, and none of its items is marked seen.
       record.result = "failed";
       record.reason = listing.failure;
-      if (listing.output !== undefined) record.output = listing.output;
     }
+    if (listing.output !== undefined) record.output = listing.output;
     if (listing.waiting !== undefined) record.waiting = listing.waiting;
     const keep = POLL_KEEP;
     // The request is done with once its poll is recorded: a runner that dies before polls again.
@@ -294,11 +296,9 @@ export class PollRunner {
     });
     const { items, problem } = pollItems(result.stdout?.text ?? "");
     const failure = commandFailure(result, trigger.timeoutMs) ?? problem;
-    const listing: Listing = { items, exitCode: result.exitCode };
-    if (failure !== undefined) {
-      listing.failure = failure;
-      listing.output = result.output.slice(-OUTPUT_TAIL_CHARS);
-    }
+    const output = keptOutput(result, failure !== undefined, items.length);
+    const listing: Listing = { items, exitCode: result.exitCode, output };
+    if (failure !== undefined) listing.failure = failure;
     return listing;
   }
 

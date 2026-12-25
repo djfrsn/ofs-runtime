@@ -91,7 +91,7 @@ and it says so where more are kept), and the polls that failed in the last 24 ho
   of a command.
 - **Poll history**: a row for each poll with its time, its result, the items it saw, the new ones
   and the tasks it started. A row with more to say opens in place: why it failed, the end of the
-  command's output, each task it started (a link to the task), each item it refused, held or found
+  command's output (of a poll that failed, or that listed nothing and said why), each task it started (a link to the task), each item it refused, held or found
   claimed. **Show older polls** asks for forty more, up to 200.
 - **Items in the last poll**: what the last poll started, refused or held, by key.
 - **Limits**: what the file sets (`maxItems`, `maxOpen`, `timeoutSeconds`, `claim.leaseSeconds`); parallel

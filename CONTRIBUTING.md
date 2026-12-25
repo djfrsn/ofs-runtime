@@ -35,8 +35,8 @@ Work reaches it in two ways:
 
 - **An issue with the label `factory`.** The factory polls the open issues every ten minutes and
   starts one task for each labelled issue, once, with the ticket `I-<number>`. Only an issue
-  written by an owner, member or collaborator of the repository, or by its own CI workflow (a test
-  file or a suite over its time limit, a broken guarantee, a red browser suite), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
+  written by an owner, member or collaborator of the repository, or by its own CI workflow (a
+  broken guarantee, a red browser suite), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
   `Acceptance criteria` a numbered list of given/when/then sentences: the review judges the change
   against exactly those. Each states an outcome someone can observe from outside the code;
   instructions (a test to write, a file to change, a command to run, a way to measure) go in the
@@ -48,9 +48,7 @@ Work reaches it in two ways:
   with it. That is at the first landing, also when the issue asks for more than one change. To
   keep it open, write `Keep this issue open` on a line of its own in the issue before the task
   starts, or open the issue again afterwards. An issue that is opened again starts no second
-  task; for the rest of the work, file a new issue. While an issue about a slow test file or suite
-  is open, CI files no other for that file, in any suite, or for that suite, so close it when it
-  is done ([`docs/quality.md`](docs/quality.md#time-is-pinned) says how CI finds it).
+  task; for the rest of the work, file a new issue.
 - **`ofs run`** on the machine that runs the factory, with `--ticket` and `--criteria`
   ([`docs/cli.md`](docs/cli.md)).
 

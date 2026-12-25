@@ -1,13 +1,14 @@
 /**
- * The time budget of the test suites (docs/quality.md, "Time is pinned"): what a Vitest JSON
- * report says each file took, held against a pin that may only fall. Everything here is a pure
- * function over a parsed report and the parsed pins; quality/time.ts reads the files.
+ * The time of the test suites (docs/quality.md, "Time is pinned"): what a Vitest JSON report says
+ * each file took, and the ceilings of CI's jobs. Everything here is a pure function over a parsed
+ * report or the parsed pins; quality/time.ts reads the files.
  *
  * A file's span is the time from its first test's start to its last test's end, as the JSON
  * reporter gives it. Setup before the first test is outside it, and spans of files that ran
  * side by side overlap, so the sum is work done, not time waited.
  */
 import { z } from "zod";
+import { plain } from "./fix-issue.ts";
 
 export type Suite = "gate-linux" | "gate-windows" | "browser";
 
@@ -16,7 +17,7 @@ interface ReportKind {
   readonly windows: boolean;
 }
 
-/** The suites that have a budget, and what a report of each must look like. */
+/** The suites whose time each run prints, and what a report of each must look like. */
 export const SUITES = {
   "gate-linux": { browser: false, windows: false },
   "gate-windows": { browser: false, windows: true },
@@ -29,26 +30,9 @@ export function isSuite(name: string): name is Suite {
   return Object.hasOwn(SUITES, name);
 }
 
-/** How many reports `lower` needs: one run on a fast runner would pin what the next cannot meet. */
-export const LOWER_NEEDS = 5;
-
 const SLOWEST_SHOWN = 10;
 
 const Minutes = z.number().int().positive();
-const Seconds = z.number().int().positive();
-
-const SuitePin = z.strictObject({
-  /** The job of .github/workflows that runs this suite: in ci.yml, or browser.yml for `browser`. */
-  job: z.string(),
-  /** How far over the highest measurement a lowered pin is set: 0.25 is a quarter more. */
-  margin: z.number().min(0).max(1),
-  /** No single file's span may be longer. */
-  fileSeconds: Seconds,
-  /** The spans of all files, added up, may not be more. */
-  totalSeconds: Seconds,
-});
-
-export type SuitePin = z.infer<typeof SuitePin>;
 
 const TimePins = z.strictObject({
   /** `timeout-minutes` of each job, and of the step that runs its tests where it has one. */
@@ -56,16 +40,11 @@ const TimePins = z.strictObject({
     z.string(),
     z.strictObject({ minutes: Minutes, testsMinutes: Minutes.optional() }),
   ),
-  suites: z.strictObject({
-    "gate-linux": SuitePin,
-    "gate-windows": SuitePin,
-    browser: SuitePin,
-  }),
 });
 
 export type TimePins = z.infer<typeof TimePins>;
 
-/** What the budget reads of one file of a report. */
+/** What is read of one file of a report. */
 const ReportFile = z.object({
   name: z.string(),
   startTime: z.number().optional(),
@@ -92,9 +71,9 @@ export interface FileSpan {
 export interface Measured {
   readonly files: number;
   /** The longest span of one file; zero when no file ran. */
-  readonly fileSeconds: number;
+  readonly longest: number;
   /** The spans of all files, added up. */
-  readonly totalSeconds: number;
+  readonly total: number;
 }
 
 /** The text as JSON of the given shape, or an error that says which of the two it is not. */
@@ -123,9 +102,9 @@ export function parseReport(text: string): Report {
 
 /**
  * The reports of the shards of one run as one report: every file of every shard, as the reporter
- * wrote it. A suite that CI spreads over several runners is held against its pins once, whole
+ * wrote it. The time of a suite that CI spreads over several runners is printed once, whole
  * (docs/quality.md, "Time is pinned"). A file that is in two of them is refused: the same shard
- * given twice would count its time twice, and its lowering would pin too much. One report may
+ * given twice would count its time twice. One report may
  * hold a file twice: the root suite's two projects both run the server tests, on one runner.
  */
 export function mergeReports(texts: readonly string[]): string {
@@ -250,13 +229,13 @@ export function fileSpans(
 }
 
 export function measure(spans: readonly FileSpan[]): Measured {
-  let fileSeconds = 0;
-  let totalSeconds = 0;
+  let longest = 0;
+  let total = 0;
   for (const { seconds } of spans) {
-    fileSeconds = Math.max(fileSeconds, seconds);
-    totalSeconds += seconds;
+    longest = Math.max(longest, seconds);
+    total += seconds;
   }
-  return { files: spans.length, fileSeconds, totalSeconds };
+  return { files: spans.length, longest, total };
 }
 
 /** The slowest files first; files of the same span by name, so that the list is the same twice. */
@@ -269,9 +248,17 @@ export function slowest(
     .slice(0, count);
 }
 
+/** The slowest files, one line each. */
+export function slowestLines(spans: readonly FileSpan[]): string[] {
+  return slowest(spans).map(
+    ({ name, seconds }) =>
+      `${seconds.toFixed(1).padStart(7)} s  ${plain(name)}`,
+  );
+}
+
 /**
- * Why this report cannot be the named suite's, or undefined when it can. A report of another
- * suite held against these pins would pass for the wrong reason.
+ * Why this report cannot be the named suite's, or undefined when it can: the time of another suite
+ * is not to be printed as this one's.
  */
 export function wrongSuite(suite: Suite, report: Report): string | undefined {
   const names = report.testResults.map(({ name }) => name);
@@ -289,9 +276,8 @@ export function wrongSuite(suite: Suite, report: Report): string | undefined {
 }
 
 /**
- * Why this report was not written on the suite's system, or undefined when it was. Asked only
- * before lowering: a Linux report would cut the Windows pins to what Windows cannot meet. It
- * cannot tell a CI runner from another machine of the same system.
+ * Why this report was not written on the suite's system, or undefined when it was. It cannot tell
+ * a CI runner from another machine of the same system.
  */
 export function wrongSystem(suite: Suite, report: Report): string | undefined {
   const windows = report.testResults.some(({ name }) =>
@@ -300,60 +286,4 @@ export function wrongSystem(suite: Suite, report: Report): string | undefined {
   if (SUITES[suite].windows && !windows) return "it was not written on Windows";
   if (!SUITES[suite].windows && windows) return "it was written on Windows";
   return undefined;
-}
-
-/** What is over its pin. The two are kept apart: each is asked for in an issue of its own. */
-export interface OverBudget {
-  /** The files over the cap for one file, the slowest first. */
-  files: FileSpan[];
-  /** The line that says the whole suite is over; absent when it is not. */
-  total?: string;
-}
-
-export function overBudget(
-  spans: readonly FileSpan[],
-  pin: SuitePin,
-): OverBudget {
-  const over: OverBudget = {
-    files: slowest(spans, spans.length).filter(
-      ({ seconds }) => seconds > pin.fileSeconds,
-    ),
-  };
-  const { files, totalSeconds } = measure(spans);
-  if (totalSeconds > pin.totalSeconds) {
-    over.total = `${totalSeconds.toFixed(1)} s over ${files} files, pinned ${pin.totalSeconds} s`;
-  }
-  return over;
-}
-
-/** The spans as they would be with each named file at the limit for one file, where it is over it. */
-export function atLimit(
-  spans: readonly FileSpan[],
-  names: ReadonlySet<string>,
-  pin: SuitePin,
-): FileSpan[] {
-  return spans.map(({ name, seconds }) => ({
-    name,
-    seconds: names.has(name) ? Math.min(seconds, pin.fileSeconds) : seconds,
-  }));
-}
-
-function lowered(pinned: number, highest: number, margin: number): number {
-  if (highest <= 0) return pinned;
-  return Math.min(pinned, Math.ceil(highest * (1 + margin)));
-}
-
-/**
- * The pin after lowering: the highest measurement of the runs given, plus the suite's margin,
- * where that is under the pin. It never raises a pin, and it never pins a bare measurement:
- * the next run on a slower runner would fail it.
- */
-export function lowerPin(pin: SuitePin, runs: readonly Measured[]): SuitePin {
-  const file = Math.max(0, ...runs.map(({ fileSeconds }) => fileSeconds));
-  const total = Math.max(0, ...runs.map(({ totalSeconds }) => totalSeconds));
-  return {
-    ...pin,
-    fileSeconds: lowered(pin.fileSeconds, file, pin.margin),
-    totalSeconds: lowered(pin.totalSeconds, total, pin.margin),
-  };
 }

@@ -52,8 +52,8 @@ const shared = {
 };
 
 /**
- * Where to write Vitest's JSON report as well, when a path is given: the report the time budget
- * reads (quality/time.ts). `npm run check` cannot pass a flag through to the test run, so CI sets
+ * Where to write Vitest's JSON report as well, when a path is given: the report
+ * `node quality/time.ts` reads. `npm run check` cannot pass a flag through to the test run, so CI sets
  * this instead. The other reporters are the ones a run has without it.
  */
 const REPORT = process.env["OFS_TEST_REPORT"];

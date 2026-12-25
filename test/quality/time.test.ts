@@ -1,22 +1,17 @@
 /**
- * The time budget (quality/time-budget.ts): what a Vitest JSON report says the files took, held
- * against pins that may only fall. Each rule the budget rests on is a case: under passes, a file
- * over its cap fails, a suite over its total fails, lowering never raises and never pins a bare
- * measurement, and a report that is malformed, empty or another suite's is refused.
+ * The time of a suite (quality/time-budget.ts): what a Vitest JSON report says the files took. A
+ * report that is malformed, empty or another suite's is refused, and so is a pin file that holds
+ * anything but the ceilings of the jobs.
  */
 import { describe, expect, it } from "vitest";
 import {
   fileSpans,
   isSuite,
-  LOWER_NEEDS,
-  lowerPin,
   measure,
   mergeReports,
-  overBudget,
   parsePins,
   parseReport,
   type Report,
-  type SuitePin,
   slowest,
   wrongSuite,
   wrongSystem,
@@ -56,13 +51,6 @@ function gate(seconds: readonly number[]): Report {
   );
 }
 
-const PIN: SuitePin = {
-  job: "test",
-  margin: 0.25,
-  fileSeconds: 30,
-  totalSeconds: 100,
-};
-
 describe("a file's span", () => {
   it("is the time from its first test's start to its last test's end, by path from the root", () => {
     const spans = fileSpans(gate([12.5, 3]), ROOT);
@@ -72,8 +60,8 @@ describe("a file's span", () => {
     ]);
     expect(measure(spans)).toEqual({
       files: 2,
-      fileSeconds: 12.5,
-      totalSeconds: 15.5,
+      longest: 12.5,
+      total: 15.5,
     });
   });
 
@@ -151,8 +139,8 @@ describe("a file's span", () => {
     );
     expect(measure(spans)).toEqual({
       files: 2,
-      fileSeconds: 6,
-      totalSeconds: 10,
+      longest: 6,
+      total: 10,
     });
   });
 
@@ -177,78 +165,6 @@ describe("a file's span", () => {
       "test/exec/file-3.test.ts",
     ]);
     expect(slowest(fileSpans(gate(Array(14).fill(1)), ROOT))).toHaveLength(10);
-  });
-});
-
-describe("the budget", () => {
-  it("passes a suite that is under both pins, and one that is exactly on them", () => {
-    expect(overBudget(fileSpans(gate([10, 20, 29]), ROOT), PIN)).toEqual({
-      files: [],
-    });
-    expect(overBudget(fileSpans(gate([30, 30, 30, 10]), ROOT), PIN)).toEqual({
-      files: [],
-    });
-  });
-
-  it("names each file over the cap for one file, the slowest first, apart from the total", () => {
-    const over = overBudget(fileSpans(gate([31, 5, 40.25]), ROOT), PIN);
-    expect(over).toEqual({
-      files: [
-        { name: "test/exec/file-2.test.ts", seconds: 40.25 },
-        { name: "test/exec/file-0.test.ts", seconds: 31 },
-      ],
-    });
-  });
-
-  it("fails a suite whose files add up to more than its total, though no file is over", () => {
-    const over = overBudget(fileSpans(gate([25, 25, 25, 25, 1]), ROOT), PIN);
-    expect(over).toEqual({
-      files: [],
-      total: "101.0 s over 5 files, pinned 100 s",
-    });
-  });
-
-  it("says both when both are over", () => {
-    const over = overBudget(fileSpans(gate([60, 50]), ROOT), PIN);
-    expect(over.files).toHaveLength(2);
-    expect(over.total).toMatch(/^110\.0 s/);
-  });
-});
-
-describe("lowering", () => {
-  it("lowers each pin to the highest of the runs plus the margin", () => {
-    const runs = [gate([10, 20]), gate([16, 8]), gate([12, 12, 12])].map(
-      (run) => measure(fileSpans(run, ROOT)),
-    );
-    expect(lowerPin(PIN, runs)).toEqual({
-      job: "test",
-      margin: 0.25,
-      // 20 s and 36 s were the highest; a quarter more is 25 and 45.
-      fileSeconds: 25,
-      totalSeconds: 45,
-    });
-  });
-
-  it("never raises a pin, whatever was measured", () => {
-    const slow = [measure(fileSpans(gate([200, 300]), ROOT))];
-    expect(lowerPin(PIN, slow)).toEqual(PIN);
-  });
-
-  it("lowers one pin and leaves the other when only one fell", () => {
-    const runs = [measure(fileSpans(gate([28, 8]), ROOT))];
-    // 28 s plus a quarter is 35, over the pin of 30: the file pin stays.
-    expect(lowerPin(PIN, runs)).toEqual({ ...PIN, totalSeconds: 45 });
-  });
-
-  it("rounds up to a whole second and changes nothing when no run measured anything", () => {
-    const runs = [measure(fileSpans(gate([10.1]), ROOT))];
-    expect(lowerPin(PIN, runs).fileSeconds).toBe(13);
-    expect(lowerPin(PIN, [])).toEqual(PIN);
-    expect(lowerPin(PIN, [measure([])])).toEqual(PIN);
-  });
-
-  it("asks for several runs", () => {
-    expect(LOWER_NEEDS).toBeGreaterThanOrEqual(5);
   });
 });
 
@@ -282,8 +198,8 @@ describe("the reports of a run's shards", () => {
     );
     expect(measure(fileSpans(merged, ROOT))).toEqual({
       files: 3,
-      fileSeconds: 40,
-      totalSeconds: 65,
+      longest: 40,
+      total: 65,
     });
     expect(wrongSuite("browser", merged)).toBeUndefined();
   });
@@ -327,8 +243,8 @@ describe("the reports of a run's shards", () => {
     const merged = parseReport(mergeReports([twice, other]));
     expect(measure(fileSpans(merged, ROOT))).toEqual({
       files: 3,
-      fileSeconds: 9,
-      totalSeconds: 20,
+      longest: 9,
+      total: 20,
     });
     // The same runner's report given twice is still refused.
     expect(() => mergeReports([twice, other, twice])).toThrow(
@@ -352,7 +268,7 @@ describe("a report of the wrong suite", () => {
     expect(wrongSuite("browser", browser)).toBeUndefined();
   });
 
-  it("refuses another suite's, so that it does not pass against these pins", () => {
+  it("refuses another suite's, so that its time is not printed as this one's", () => {
     expect(wrongSuite("browser", gate([1]))).toBe(
       "it holds files outside test/browser",
     );
@@ -364,7 +280,7 @@ describe("a report of the wrong suite", () => {
     );
   });
 
-  it("before lowering, refuses a report written on the other system", () => {
+  it("tells a report that was written on the other system", () => {
     expect(wrongSystem("gate-linux", gate([1]))).toBeUndefined();
     expect(wrongSystem("browser", browser)).toBeUndefined();
     expect(wrongSystem("gate-windows", windows)).toBeUndefined();
@@ -402,30 +318,24 @@ describe("a report of the wrong suite", () => {
 });
 
 describe("the pin file", () => {
-  const pins = {
-    jobs: { test: { minutes: 11, testsMinutes: 10 }, last: { minutes: 1 } },
-    suites: { "gate-linux": PIN, "gate-windows": PIN, browser: PIN },
+  const jobs = {
+    test: { minutes: 11, testsMinutes: 10 },
+    last: { minutes: 1 },
   };
 
-  it("is read when every suite has its pins", () => {
-    expect(parsePins(JSON.stringify(pins)).suites.browser).toEqual(PIN);
+  it("is read as the ceilings of the jobs", () => {
+    expect(parsePins(JSON.stringify({ jobs })).jobs).toEqual(jobs);
   });
 
-  it("is refused with a key it does not know, a pin that is not a whole second, or a suite missing", () => {
-    const refused = [
-      { ...pins, extra: 1 },
-      { ...pins, suites: { ...pins.suites, browser: { ...PIN, margin: 2 } } },
-      {
-        ...pins,
-        suites: { ...pins.suites, browser: { ...PIN, fileSeconds: 1.5 } },
-      },
-      { ...pins, suites: { "gate-linux": PIN, browser: PIN } },
-    ];
-    for (const file of refused) {
+  it("is refused with a key it does not know, as a pin on the time of tests, or a ceiling that is no whole minute", () => {
+    for (const file of [
+      { jobs, suites: {} },
+      { jobs: { test: { minutes: 1.5 } } },
+      {},
+    ])
       expect(() => parsePins(JSON.stringify(file))).toThrow(
         "the time pin file is malformed",
       );
-    }
     expect(() => parsePins("not json")).toThrow(
       "the time pin file is not JSON",
     );

@@ -50,7 +50,7 @@ jobs:
         timeout-minutes: 28
         env:
           OFS_UI_BROWSER: chromium
-      # For `test-browser`, which holds the four against the pins as one suite.
+      # For `test-browser`, which makes one report of the four.
       - name: Keep the shard's report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -61,7 +61,7 @@ jobs:
           overwrite: true
           retention-days: 14
 
-  # The browser suite as one: the time of its files against the pins, the report of the whole
+  # The browser suite as one: the time of its files, the report of the whole
   # run, and one issue when it is red on main, however many of its runners failed.
   test-browser:
     needs: browser-tests
@@ -78,7 +78,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: false
-      # The time check reads the pins with the root's packages; nothing is built for it.
+      # The time report needs the root's packages; nothing is built for it.
       - run: npm ci --ignore-scripts
       - name: Fetch the reports of the shards
         env:
@@ -87,7 +87,7 @@ jobs:
       - name: The reports as one
         if: always()
         run: node quality/time.ts merge vitest-report.json shard-reports/*/vitest-report.json
-      - name: Test time against its pins
+      - name: Test time
         if: always()
         run: node quality/time.ts check browser vitest-report.json
       # `browser-tests` alone: this job has not ended yet. It fails nothing.
@@ -97,7 +97,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node quality/time.ts jobs
-      # Kept for lowering the pins. A failed upload does not fail the job.
+      # Kept for the weights. A failed upload does not fail the job.
       - name: Keep the test report
         if: always()
         continue-on-error: true

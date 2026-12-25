@@ -9,6 +9,11 @@ import { claimsText, skippedText } from "./work-source.js";
 /** Most characters of standard output a poll may print. */
 export const MAX_STDOUT_CHARS = 1_000_000;
 
+/** Characters of a failed poll's output kept in its record. */
+const OUTPUT_TAIL_CHARS = 2000;
+/** And of what a poll said that listed nothing: as many as the control room shows. */
+const WORDS_TAIL_CHARS = 4000;
+
 /** Why a poll's command failed, or undefined when it ended with 0. */
 export function commandFailure(
   result: CommandResult,
@@ -22,6 +27,18 @@ export function commandFailure(
   if (result.stdout?.overflow === true)
     return `the command printed more than ${MAX_STDOUT_CHARS} characters`;
   return undefined;
+}
+
+/** The end of what a poll's command printed, when its record keeps it. */
+export function keptOutput(
+  { output }: CommandResult,
+  failed: boolean,
+  items: number,
+): string | undefined {
+  if (failed) return output.slice(-OUTPUT_TAIL_CHARS);
+  // Without an item, all that it printed is what it said on standard error.
+  const words = items === 0 ? output.trim() : "";
+  return words === "" ? undefined : words.slice(-WORDS_TAIL_CHARS);
 }
 
 export const describePoll = (entry: RegisteredFactory, trigger: PollTrigger) =>

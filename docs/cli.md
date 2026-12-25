@@ -1208,7 +1208,7 @@ the automation has in all). A poll is its row of the poll log
 ([`execution.md`](execution.md#poll-triggers)): `automation`, `at` (when it started), `result`
 (`ok` or `failed`), `reason` (a failed poll's), `exitCode` (null when it was stopped), `items`,
 `new`, `started[]` (`key`, `taskId`), `held[]` (keys), `refused[]` (`key`, `reason`) and
-`output` (the tail of a failed poll's output). The start of an automation's one task has `ran: "task"`
+`output` (the tail of the output of a failed poll, or of one that listed nothing and said why). The start of an automation's one task has `ran: "task"`
 and no counts; a run somebody asked for has `asked` (`kind`, `name`, `via`).
 
 ### `ofs triggers run <automation> [--factory F] [--json]`

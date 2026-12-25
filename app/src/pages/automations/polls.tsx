@@ -99,6 +99,7 @@ function More(props: { readonly factory: string; readonly poll: PollData }) {
 
 const saysMore = (poll: PollData) =>
   poll.result === "failed" ||
+  poll.output !== undefined ||
   poll.asked !== undefined ||
   poll.started.length + poll.refused.length > 0 ||
   poll.held.length + poll.skipped.length > 0 ||

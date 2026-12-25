@@ -53,7 +53,7 @@ export interface AutomationPollView {
     lost: number;
     problems: Array<{ key: string; reason: string }>;
   };
-  /** The end of the command's output, for a failed poll. */
+  /** The end of the command's output: of a failed poll, and of one that listed nothing and said why. */
   output?: string;
 }
 
