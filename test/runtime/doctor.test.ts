@@ -117,7 +117,7 @@ describe("ofs doctor: where the state lives", () => {
     const db = join(home, "factories", id, "state.db");
     tamper(db, ["UPDATE schema_version SET version = 1000000"]);
 
-    const text = await cli(["doctor", "--no-sessions"], { home });
+    const text = await cli(["doctor", "--offline"], { home });
     expect(text.code).toBe(1);
     expect(text.err).toBe("");
     expect(text.out).toContain("is newer than this runtime");
@@ -254,12 +254,15 @@ describe("ofs doctor: the sign-in check", () => {
     expect(run.out).toContain("all checks passed");
   });
 
-  it("skips it with --no-sessions and opens no session at all", async () => {
+  it("skips it with the old spelling --no-sessions, which says what to write", async () => {
     const stateDir = temp("state");
     const home = machine({ stateDir });
     await registerFactory(home, "mock-signed-out");
     const run = await cli(["doctor", "--no-sessions", "--json"], { home });
     expect(run.code).toBe(0);
+    expect(run.err).toBe(
+      "note: `ofs doctor --no-sessions` is an old spelling, gone in the next version; write `ofs doctor --offline`\n",
+    );
     const report = parseJson(reportSchema, run.out);
     expect(report.sessions).toEqual([]);
     expect(report.checks.find((c) => c.check === "sign-in")?.["detail"]).toBe(

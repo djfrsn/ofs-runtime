@@ -225,7 +225,7 @@ runs: the identity is needed by the delivery and by nothing else (decision 326).
 
 `ofs doctor` names each identity a registered factory uses, the kind of source this machine
 declares for it and whether that source answers, and prints no token
-([`cli.md`](cli.md#ofs-doctor---no-sessions---offline---json)).
+([`cli.md`](cli.md#ofs-doctor---offline---json)).
 
 ## The push
 

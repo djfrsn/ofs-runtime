@@ -347,7 +347,7 @@ waiting at a gate, tasks waiting to run a command again
 ([`execution.md`](execution.md#running-a-command-again-later)) or for a usage limit of their agent
 ([`execution.md`](execution.md#an-agent-at-its-usage-limit)), and open gates.
 
-### `ofs doctor [--no-sessions] [--offline] [--json]`
+### `ofs doctor [--offline] [--json]`
 
 Its first line is the folder this machine's state is in and how that was chosen: the `OFS_HOME`
 variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it checks the Node
@@ -440,8 +440,8 @@ does not stop the others; an adapter whose program was not found is left out, be
 above it already says so. When the adapter that fails is the harness the runtime chose with no
 variable of yours naming it (the default, or a `defaultHarness` line in the config) and another
 agent's program is installed here, the line adds that one signed-in agent is enough and the line
-that makes that agent the one used: `OFS_DEFAULT_HARNESS=<agent>` in `$OFS_HOME/.env`. `--no-sessions` skips the whole check, for a machine with no network.
-`--offline` skips it too, and with it every other check that leaves this machine (the table
+that makes that agent the one used: `OFS_DEFAULT_HARNESS=<agent>` in `$OFS_HOME/.env`. `--offline`, for a machine with no network,
+skips the whole check, and with it every other check that leaves this machine (the table
 above).
 
 After the checks, the line `scratch folders` says how many tasks have a scratch folder on this home
@@ -469,7 +469,7 @@ all checks passed
 
 With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, error?, used }],
 checks: [{ status, check, detail }], scratch: { tasks, bytes, unread }, commandEnv: [name] }`. `sessions` is empty with
-`--no-sessions` and with `--offline`.
+`--offline`.
 
 A line **`default branch checks`** says whether CI is green on the default branch, one line for
 each repository of a registered factory that has a checkout here with a remote on a forge. The
@@ -991,7 +991,7 @@ The server runs in a process of its own, which the runner starts and watches
 runner and its tasks go on, and the runner starts the server again on the same port: after 1
 second, then 2, 4, 8, 16, and every 30 seconds from then on, for as long as the runner lives. A
 server that has served for 30 seconds starts the waits over. Each stop is a line of the runner's
-output, and [`ofs doctor`](#ofs-doctor---no-sessions---offline---json) says how often the server
+output, and [`ofs doctor`](#ofs-doctor---offline---json) says how often the server
 was started again and why it last stopped. The server's process ends when the runner stops, and
 by itself when the runner is gone (killed, for one): it does not stay
 behind holding the port.

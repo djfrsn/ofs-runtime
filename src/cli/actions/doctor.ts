@@ -13,11 +13,13 @@ import { sizeText, taskScratch } from "../../runtime/scratch.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { printCommandEnv } from "../format.js";
+import { oldSpelling } from "../old-spelling.js";
 import { json, withRuntime } from "../shared.js";
 
 /** The flags of `ofs doctor`, as commander hands them over. */
 export interface DoctorFlags {
   json?: boolean;
+  /** False with the old spelling `--no-sessions`. */
   sessions: boolean;
   offline?: boolean;
 }
@@ -113,6 +115,8 @@ export function doctorAction(
   context: CliContext,
   opts: DoctorFlags,
 ): Promise<void> {
+  if (!opts.sessions)
+    oldSpelling(context.io, "ofs doctor --no-sessions", "ofs doctor --offline");
   return withRuntime(context, async (runtime) => {
     const offline = opts.offline === true;
     const host = runtimeHost(runtime, offline);

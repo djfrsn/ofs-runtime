@@ -70,7 +70,7 @@ export interface DoctorHost extends MachineHost {
 
 /** Which checks are run. */
 export interface DoctorScope {
-  /** Open a session with each agent. */
+  /** Open a session with each agent; the old spelling `--no-sessions` says no. */
   sessions: boolean;
   /** Reach nothing outside this machine, and so open no session either. */
   offline: boolean;

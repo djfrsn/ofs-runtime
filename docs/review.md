@@ -778,7 +778,7 @@ refuses for that reason anyway, the comment form is sent **once** and the event 
 with the least permissions this step needs — `pull_requests: write`, and nothing else — and for the
 one repository. It reaches that one `gh` process and nothing else, and appears in no event, no log
 and no error text. `ofs doctor` names each identity a posting review stage uses, as it does for a
-delivery ([`cli.md`](cli.md#ofs-doctor---no-sessions---offline---json)).
+delivery ([`cli.md`](cli.md#ofs-doctor---offline---json)).
 
 **The record.** Two events, in the review stage's run ([`events.md`](events.md)):
 
