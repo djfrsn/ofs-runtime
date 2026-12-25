@@ -2418,7 +2418,7 @@ export class Executor {
         );
       }
     }
-    const judged = this.acceptOutputs(rs, settings, reply.outputs);
+    const judged = await this.acceptOutputs(rs, settings, reply.outputs);
     if (judged.reject !== undefined) return reject(judged.reject);
     const { outputs } = judged;
     // Proof: agent-supplied evidence is logged as ignored; a plan stage's plan must be valid.
@@ -4458,6 +4458,7 @@ export class Executor {
       outputs,
       events: () => this.store.events(rs.task.id),
       request: rs.task.request,
+      workspace: rs.workspace,
     });
   }
 

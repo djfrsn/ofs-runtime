@@ -38,6 +38,7 @@ import {
   type LooseEvent,
 } from "./evidence.js";
 import { criterionIds, judgeReview } from "./judge.js";
+import { repositoryFiles } from "./place-files.js";
 import { reviewPrompt, type ReviewPromptInput } from "./prompt.js";
 import { previousReviewHead, repairDiff } from "./repair.js";
 import { earlierReviews } from "./rounds.js";
@@ -271,17 +272,23 @@ function reviewerLevel(ask: ReviewerLevelAsk): string | undefined {
  * verdict, or the reason to ask again; for any other stage the outputs as they came. Here and not
  * in `judge.ts`, which commands that review nothing load for the result shape: this reads the log.
  */
-export function acceptReviewOutputs(input: {
+export async function acceptReviewOutputs(input: {
   review: boolean;
   outputs: JsonObject;
   events: () => readonly LooseEvent[];
   request: string;
-}): { outputs: JsonObject; reject?: undefined } | { reject: string } {
+  /** Where the task's repositories are: a review names files of them. */
+  workspace: PreparedWorkspace;
+}): Promise<{ outputs: JsonObject; reject?: undefined } | { reject: string }> {
   if (!input.review) return { outputs: input.outputs };
   const expected = criterionIds(
     readReviewContext(input.events(), input.request),
   );
-  const judged = judgeReview(input.outputs, expected);
+  const judged = judgeReview(
+    input.outputs,
+    expected,
+    await repositoryFiles(input.workspace),
+  );
   return judged.ok
     ? { outputs: judged.value.outputs }
     : { reject: judged.error };

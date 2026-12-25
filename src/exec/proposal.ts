@@ -12,7 +12,7 @@ import { z } from "zod";
 import { isObject } from "../load/json.js";
 import type { EffectiveFactory, Gate, Json, Stage } from "../model/types.js";
 import { CRITERIA_EVENTS, criteriaProposal } from "./answerer.js";
-import { criteriaAfter, criteriaLimit, criteriaOf } from "./criteria.js";
+import { criteriaAfter, criteriaLimit, criteriaOfEntries } from "./criteria.js";
 import { newEvent, type EventContext, type NewEvent } from "./events.js";
 import type { ProposalPayloadMap } from "./proposal-types.js";
 import { proposalSettings } from "../load/xofs-read-only.js";
@@ -79,7 +79,7 @@ export function proposalProblem(
   const texts = strings(list);
   if (!Texts.safeParse(list).success)
     return `outputs.${KEY} must be a list of strings, one acceptance criterion each`;
-  const { problem, criteria = [] } = criteriaOf(texts);
+  const { problem, criteria = [] } = criteriaOfEntries(texts);
   if (problem !== undefined) return `outputs.${KEY}: the list ${problem}`;
   const max = criteriaLimit(factory.ext);
   if (criteria.length > max)
@@ -124,7 +124,7 @@ export function proposalRecorded(
     problem === undefined && isObject(outputs) ? strings(outputs[KEY]) : [];
   const after = criteriaAfter(
     at.store.eventsOf(at.taskId, CRITERIA_EVENTS),
-    criteriaOf(texts).criteria ?? [],
+    criteriaOfEntries(texts).criteria ?? [],
   );
   const payload: ProposalPayloadMap["criteria.proposed"] = {
     visit: at.visit,

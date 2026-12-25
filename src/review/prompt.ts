@@ -17,6 +17,7 @@ import {
   type FindingCategory,
 } from "./judge.js";
 import type { RenderedDiff } from "./diff.js";
+import type { CriterionProof } from "./places.js";
 import type { RepairDiff } from "./repair.js";
 import { standingSection, type ReviewStanding } from "./rounds.js";
 
@@ -36,7 +37,9 @@ interface ReviewFinding {
 export interface ReviewResult {
   /** As the runtime derived it from the answers below (`judge.ts`). */
   verdict: "approved" | "changes_requested";
-  criteria: Array<{ id: string; met: boolean; evidence: string }>;
+  criteria: Array<
+    { id: string; met: boolean; evidence: string } & CriterionProof
+  >;
   findings: ReviewFinding[];
 }
 

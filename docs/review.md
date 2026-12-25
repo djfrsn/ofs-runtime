@@ -201,7 +201,10 @@ worker must have a role. The runtime then:
 
   ```json
   { "verdict": "approved" | "changes_requested",
-    "criteria": [ { "id": "AC1", "met": true, "evidence": "src/a.js:12" } ],
+    "criteria": [ { "id": "AC1", "met": true,
+                    "evidence": "A name is greeted, and a test calls it with one.",
+                    "places": [ { "file": "test/a.test.js", "line": 8 },
+                                { "file": "src/a.js", "line": 12 } ] } ],
     "findings": [ { "file": "src/a.js", "line": 12, "severity": "high" | "medium" | "low",
                     "description": "...",
                     "blocks": "criterion" | "security" | "data-loss" | "regression" | "harm"
@@ -209,6 +212,8 @@ worker must have a role. The runtime then:
                     "category": "tests" } ] }
   ```
 
+  `places`, and `shown` on a criterion that is not met, may be left out
+  ([The proof of each criterion](#the-proof-of-each-criterion)).
   `line` is a line of the new version of the file. `category` says what kind of problem a finding
   is and may be left out ([The kind of each finding](#the-kind-of-each-finding)). The runtime then checks that the answers are
   consistent and **derives the verdict** from them
@@ -262,6 +267,16 @@ x-ofs:
 A list with a text that does not match is refused like any
 [list that cannot be taken](#criteria-the-factory-proposes). Criteria a person gives are not held to
 the pattern.
+
+### A list in one entry
+
+Each criterion is reviewed and shown by itself, so a list sent as one entry is taken apart when the
+task starts. It holds for the `criteria` of `start_task` and of a poll's item, and for the list a
+stage proposes: an entry that is itself a list of two or more, with marks or numbered, becomes its
+items, read as [`ofs run --criteria`](cli.md) reads a file. An entry that is one statement, has
+paragraphs, or has text before its first numbered item stays one, as it was sent. The limits of a
+list hold for what comes out. Criteria given in an answer at a gate are not taken apart, and neither
+are those of a task that already exists (D-criteria-items-1).
 
 ## Criteria the factory proposes
 
@@ -319,7 +334,8 @@ blueprint:
   [How a criterion is written](#how-a-criterion-is-written) as the default, and says that where the
   stage's own prompt asks for another form or another rule, the prompt is followed. So a factory
   overrides the default by what its prompt says.
-- **What is accepted.** A list of strings, at least one and at most the factory's
+- **What is accepted.** A list of strings, where an entry that is itself a list becomes its items
+  ([A list in one entry](#a-list-in-one-entry)); of what comes out, at least one and at most the factory's
   `x-ofs.request.maxCriteria` (else the runtime's 50), each of at most 4000 characters. The
   wording is checked only where the stage's `x-ofs.outputSchema` has a pattern for it. Each gets its id (`AC1`, ...) by the rule of a
   list a person gives: the number after the highest the task's log has used, so a second
@@ -363,8 +379,8 @@ can check; measure it with a benchmark suite whose target is the proposing stage
 A review validates the acceptance criteria. It is not a search for everything that could be
 wrong with a change. The brief says, and the runtime holds every review to it:
 
-- **Each criterion is met or not met**, with the evidence: the file and line that make it true,
-  or the check that shows it. A criterion not met is a blocking finding (`blocks: "criterion"`).
+- **Each criterion is met or not met**, with the evidence: one sentence that says what was found,
+  with the file and line that make it true, or the check that shows it. A criterion not met is a blocking finding (`blocks: "criterion"`).
 - **Beyond the criteria, a finding blocks only when it is one of five kinds**: a security hole
   (`security`: a control weakened, a credential exposed), lost or corrupted data (`data-loss`),
   or a regression (`regression`: behaviour that worked before the change and no longer does, where someone who
@@ -404,6 +420,26 @@ schema, with the reason: a criterion of the task left out, named twice, or not o
 a criterion not met without a finding that blocks as `criterion` (the finding says what is
 missing, and is what the implementer and the pull request are shown); a finding that blocks as
 `criterion` while every criterion is answered as met.
+
+### The proof of each criterion
+
+Beside its sentence (`evidence`) an answer can carry two fields:
+
+| Field | What it says |
+| --- | --- |
+| `places` | The files and lines that show it, `{ file, line }` each, the test first and then the code. `file` is the path from the repository's root |
+| `shown` | `false` on a criterion that is not met because nothing shows it either way. Absent on one that fails |
+
+**They decide nothing**, and a review is never asked again for them (D-criteria-items-2). A place
+that names no file git tracks in the task's repositories, or a path that leads out of them, is left
+out of the record; so is one without a line, and a `shown` that is not `false` or stands on a
+criterion that is met. In a workspace without git a place counts when the file is in its folder. A
+criterion with `shown: false` is not met and sends the change back like any other.
+
+`GET /api/task/<id>/evidence` gives both under the `review` of each criterion. `ofs show` prints
+them in one line under the criterion, at most three places and how many more there are
+(`review: met: test/a.test.js:8, src/a.js:12`). A review that has neither, as every one made before
+these fields existed, is read and shown without them.
 
 ### The kind of each finding
 

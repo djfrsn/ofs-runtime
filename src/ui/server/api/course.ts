@@ -19,6 +19,7 @@ import {
   textOf,
   type PayloadFields,
 } from "../../../numbers/payload.js";
+import { criterionProof } from "../../../review/places.js";
 import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import type { Route } from "../routes.js";
@@ -234,7 +235,16 @@ export function criterionAnswers(
     const id = textOf(answer["id"]);
     const met = flagOf(answer["met"]);
     if (id === undefined || met === undefined) continue;
-    out.push({ id, met, evidence: textOf(answer["evidence"]) ?? "" });
+    out.push({
+      id,
+      met,
+      evidence: textOf(answer["evidence"]) ?? "",
+      ...criterionProof({
+        met,
+        places: answer["places"],
+        shown: answer["shown"],
+      }),
+    });
   }
   return out;
 }

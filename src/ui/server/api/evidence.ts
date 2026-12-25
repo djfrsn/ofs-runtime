@@ -309,6 +309,8 @@ export function evidenceOf(
         met: answer.met,
         evidence: answer.evidence,
       };
+      setIf(answered, "places", answer.places);
+      setIf(answered, "shown", answer.shown);
       view.review = answered;
     }
     const proven = summary.criteria.find((one) => one.id === criterion.id);

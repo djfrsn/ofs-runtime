@@ -8,8 +8,12 @@
 /** What the last review of the task answered for one criterion (docs/review.md). */
 export interface CriterionReviewView {
   met: boolean;
-  /** The file and line that make it true, or the check that shows it; "" when it gave none. */
+  /** What the review found, in a sentence; "" when it gave none. */
   evidence: string;
+  /** The files and lines that show it, as the review lists them; absent when it named none. */
+  places?: { file: string; line: number }[];
+  /** On a criterion that is not met: nothing shows it either way. Absent on one that fails. */
+  shown?: false;
 }
 
 /** One command the runtime ran for a proof. */

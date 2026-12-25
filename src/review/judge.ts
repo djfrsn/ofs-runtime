@@ -14,6 +14,7 @@ import { z } from "zod";
 import { isObject } from "../load/json.js";
 import type { Json, JsonObject } from "../model/types.js";
 import type { ReviewContext } from "./evidence.js";
+import { criterionProof, type IsFile } from "./places.js";
 
 /** What a finding blocks as; `none` is a note, listed and never blocking. */
 const BLOCK_KINDS = [
@@ -59,8 +60,9 @@ export const REVIEW_BRIEF = [
   "You review this change against its acceptance criteria. You are not asked to find everything that could be wrong with it.",
   "",
   '**The first review of a change** (no earlier review is listed under "Where this review stands"):',
-  "- For each acceptance criterion decide: met or not met. Give the evidence: the file and line that make it true,",
-  "  or the check that shows it. A criterion you cannot give evidence for is not met.",
+  "- For each acceptance criterion decide: met or not met. Give the evidence: one sentence that says what you found,",
+  "  with the file and line that make it true in `places`, or the check that shows it. A criterion you cannot give",
+  "  evidence for is not met.",
   '- A criterion that is not met is a blocking finding (`blocks: "criterion"`): say what is missing.',
   "- Judge a criterion by the case it describes: its given, its when and its then, with the inputs a person would",
   "  ordinarily give. It is met when that case holds. Do not extend it to inputs it does not name: unusual characters,",
@@ -132,6 +134,9 @@ export const REVIEW_RESULT_SCHEMA: JsonObject = {
           id: { type: "string", minLength: 1 },
           met: { type: "boolean" },
           evidence: { type: "string" },
+          // Neither is required nor held to a form: a review is never asked again for them.
+          places: { description: "List of { file, line }" },
+          shown: { description: "false, or left out" },
         },
       },
     },
@@ -156,7 +161,8 @@ export const REVIEW_RESULT_SCHEMA: JsonObject = {
 
 /** The lines of the prompt's "Your result" section, before the result protocol. */
 export const REVIEW_RESULT_LINES: readonly string[] = [
-  '`outputs` is `{ "verdict": "approved" | "changes_requested", "criteria": [ { "id", "met": true | false, "evidence" } ], "findings": [ { "file", "line", "severity", "description", "blocks", "category" } ] }`.',
+  '`outputs` is `{ "verdict": "approved" | "changes_requested", "criteria": [ { "id", "met": true | false, "evidence", "places", "shown" } ], "findings": [ { "file", "line", "severity", "description", "blocks", "category" } ] }`.',
+  '`evidence` is one sentence. `places` lists the `{ "file", "line" }` that show it, the test first and then the code. Add `"shown": false` to a criterion not met only when nothing shows it either way, not when it fails.',
   "List every acceptance criterion once, by its id. `blocks` is one of `criterion`, `security`, `data-loss`, `regression`, `harm`, `false-statement` or `none` (a note).",
   `\`category\` is one of ${CATEGORY_LIST}. For a finding that blocks it is the same as \`blocks\`.`,
   'With a criterion not met, list a finding with `blocks: "criterion"` that says what is missing.',
@@ -187,7 +193,13 @@ export function criterionIds(context: ReviewContext): string[] {
 const Result = z.object({
   verdict: z.enum(["approved", "changes_requested"]),
   criteria: z.array(
-    z.object({ id: z.string(), met: z.boolean(), evidence: z.string() }),
+    z.object({
+      id: z.string(),
+      met: z.boolean(),
+      evidence: z.string(),
+      places: z.unknown().optional(),
+      shown: z.unknown().optional(),
+    }),
   ),
   findings: z.array(
     z.looseObject({
@@ -252,6 +264,26 @@ function withCategories(
   });
 }
 
+/** The answers per criterion as the reviewer wrote them, each with the places and `shown` that count. */
+function withProofs(
+  written: Json | undefined,
+  read: z.infer<typeof Result>["criteria"],
+  isFile: IsFile | undefined,
+): Json[] {
+  return (Array.isArray(written) ? written : []).map((answer, i) => {
+    const as = read[i];
+    if (as === undefined || !isObject(answer)) return answer;
+    const recorded: JsonObject = { ...answer };
+    delete recorded["places"];
+    delete recorded["shown"];
+    const { places, shown } = criterionProof(as, isFile);
+    if (places !== undefined)
+      recorded["places"] = places.map(({ file, line }) => ({ file, line }));
+    if (shown !== undefined) recorded["shown"] = shown;
+    return recorded;
+  });
+}
+
 /**
  * Reads a review's outputs, checks that they are consistent and derives the verdict:
  * `changes_requested` exactly when a criterion is not met or a finding has `blocks` other than
@@ -261,11 +293,13 @@ function withCategories(
  * Inconsistent (asked again, like a result that breaks the schema): a criterion left out, named
  * twice or unknown; a criterion not met without a finding that blocks as `criterion`; such a
  * finding while every criterion is met. A category is never a reason to ask again:
- * `withCategories` says which one is recorded.
+ * `withCategories` says which one is recorded. Nor is a place or `shown`: a place `isFile` does
+ * not know is left out.
  */
 export function judgeReview(
   outputs: Json,
   expected: readonly string[],
+  isFile?: IsFile,
 ): { ok: true; value: JudgedReview } | { ok: false; error: string } {
   const parsed = Result.safeParse(outputs);
   if (!parsed.success || !isObject(outputs))
@@ -300,6 +334,7 @@ export function judgeReview(
   const derived: JsonObject = {
     ...outputs,
     verdict,
+    criteria: withProofs(outputs["criteria"], criteria, isFile),
     findings: withCategories(outputs["findings"], findings),
   };
   if (corrected) {

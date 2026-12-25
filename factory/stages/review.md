@@ -2,8 +2,8 @@ Use the runtime's check results: the change passed the checkpoint and the whole 
 reached you. Review the diff without rerunning the gate. After approval the delivery runs a quick check with main taken in, and the landing the whole gate. Check results from earlier visits are historical.
 
 When there is no diff, the task's branch holds what main holds: the work may have been done
-already. Then judge each criterion on the files as they are, and name the file or the test that
-shows it. Approve only when every criterion holds: the approval completes the task without a pull
+already. Then judge each criterion on the files as they are, and name in `places` the test or the
+file that shows it. Approve only when every criterion holds: the approval completes the task without a pull
 request. When one does not hold, request changes and say what is missing.
 
 This repository is a runtime that keeps people in control of coding agents. For the kinds
@@ -23,7 +23,8 @@ of finding that block beyond the criteria, this is where they are found here:
   change, that the code contradicts; an event or a count this change writes that says something
   that did not happen.
 
-A behaviour the criteria name that has no test is a criterion not met: nothing shows it holds.
+A behaviour the criteria name that has no test is a criterion not met: nothing shows it holds
+(`shown: false`, unless you saw it fail).
 A test that cannot fail does not count as one. A test for behaviour no criterion names is a note
 when the implementer gave no reason for it.
 

@@ -91,7 +91,14 @@ export interface CourseReviewView {
   verdict?: "approved" | "changes_requested";
   /** The runtime derived another verdict than the reviewer wrote. */
   corrected?: boolean;
-  criteria: { id: string; met: boolean; evidence: string }[];
+  /** `places` and `shown` as in `CriterionReviewView` (`evidence-types.ts`). */
+  criteria: {
+    id: string;
+    met: boolean;
+    evidence: string;
+    places?: { file: string; line: number }[];
+    shown?: false;
+  }[];
   findings: CourseFindingView[];
   /** The review as it was posted on the pull request. */
   posted?: { url: string; event: string; comments: number; inBody: number };

@@ -2,11 +2,7 @@
 import { assessmentText, voteText } from "../../autonomy/text.js";
 import { nothingText } from "../../deliver/state.js";
 import { actorText } from "../../exec/actor.js";
-import {
-  approvalText,
-  criteriaChangeText,
-  doneByText,
-} from "../../exec/answerer.js";
+import { approvalText, doneByText } from "../../exec/answerer.js";
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
@@ -41,6 +37,7 @@ import {
   withRuntime,
 } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
+import { criteriaLines, reviewLines } from "./show-criteria.js";
 import { originLines } from "./show-origin.js";
 import { renderTaskTimes, type TimesTextOptions } from "./show-times.js";
 
@@ -163,7 +160,12 @@ function printTimes(
 }
 
 /** A task and its recorded decisions as text; `decisions.ts` is loaded only for a task that has any. */
-type Shown = TaskDetail & folders.WithScratch & { decisionsText: string };
+type Shown = TaskDetail &
+  folders.WithScratch & {
+    decisionsText: string;
+    /** What the last review said of each criterion, by its id (`show-criteria.ts`). */
+    reviewed: Map<string, string>;
+  };
 
 async function shown(
   runtime: Parameters<typeof getTask>[0],
@@ -171,16 +173,26 @@ async function shown(
   home: string,
 ): Promise<Shown> {
   const task = await withTaskDecisions(runtime, getTask(runtime, named));
-  folders.noteScratch(task, locateTask(runtime, task.id).store);
+  const { store } = locateTask(runtime, task.id);
+  folders.noteScratch(task, store);
   // A running task may wait for the machine's work pool; read only for one that runs.
   if (task.status === "running" && task.waiting === undefined) {
     const { poolWaits } = await import("../../runtime/work-status.js");
     const waiting = poolWaits(home).get(task.id);
     if (waiting !== undefined) task.waiting = waiting;
   }
-  if (task.decisions === undefined) return { ...task, decisionsText: "" };
+  const reviewed =
+    task.criteria === undefined
+      ? new Map<string, string>()
+      : await reviewLines(store, task.id);
+  if (task.decisions === undefined)
+    return { ...task, reviewed, decisionsText: "" };
   const { shownDecisions } = await import("../../exec/decisions.js");
-  return { ...task, decisionsText: shownDecisions(task.decisions) };
+  return {
+    ...task,
+    reviewed,
+    decisionsText: shownDecisions(task.decisions),
+  };
 }
 
 export function showAction(
@@ -220,58 +232,6 @@ function reportedEffortLines(t: TaskDetail): string {
   if (turns.length === 0) return "";
   const each = turns.map((turn) => `    ${turnEffortLine(turn)}\n`).join("");
   return `  reported effort: ${turnEffortsText(turns)}\n${each}`;
-}
-
-/** The acceptance criteria in force, one per line under their id, and the answer that changed them. */
-function criteriaLines(t: TaskDetail): string {
-  const criteria = t.criteria ?? [];
-  if (criteria.length === 0) return proposalLines(t);
-  const each = criteria.map(
-    (c) => `    ${c.id}: ${c.text.split("\n").join("\n      ")}\n`,
-  );
-  const changed =
-    t.criteriaChange === undefined
-      ? ""
-      : ` (${criteriaChangeText(t.criteriaChange)})`;
-  return `  acceptance criteria${changed}:\n${each.join("")}${criteriaChanges(t)}`;
-}
-
-/** The criteria a worker proposed that wait at their gate, or that it could not propose. */
-function proposalLines(t: TaskDetail): string {
-  const offer = t.criteriaProposal;
-  if (offer?.waiting !== true) return "";
-  const each = offer.criteria.map((c) => `    ${c.id}: ${firstLine(c.text)}\n`);
-  const none =
-    offer.problem === undefined
-      ? ""
-      : `    none: ${firstLine(offer.problem)}\n`;
-  return `  proposed criteria (by ${offer.by}, not in force until gate ${offer.gate} is answered):\n${each.join("")}${none}${criteriaChanges(t)}`;
-}
-
-/** What proposals and answers at gates did to single criteria, oldest first: one line per change. */
-function criteriaChanges(t: TaskDetail): string {
-  const lines = (t.criteriaHistory ?? []).flatMap((c) =>
-    c.steps
-      .filter((step) => step.by !== undefined)
-      .map((step) => {
-        const at = step.at === undefined ? "" : ` at ${step.at}`;
-        const was = step.what === "removed" ? `: ${firstLine(c.text)}` : "";
-        const gate = step.gate === undefined ? "" : ` at gate ${step.gate}`;
-        return {
-          at: step.at ?? "",
-          line: `    ${c.id} ${step.what}${gate} by ${step.by}${at}${was}\n`,
-        };
-      }),
-  );
-  if (lines.length === 0) return "";
-  // Steps are oldest first within a criterion; the list is by time across them, stably.
-  lines.sort((a, b) => a.at.localeCompare(b.at));
-  return `  criteria changes:\n${lines.map((l) => l.line).join("")}`;
-}
-
-/** The first line of a text, for a line that names it. */
-function firstLine(text: string): string {
-  return text.split("\n")[0] ?? "";
 }
 
 /** The name and the ticket a person gave the task (`ofs run --name`, `--ticket`), when they did. */
@@ -407,7 +367,7 @@ const unchangedText = (t: TaskDetail): string =>
 
 /** The task as `ofs show` prints it. */
 function printTask(io: CliIO, record: Shown, asJson: boolean): number {
-  const { decisionsText, ...task } = record;
+  const { decisionsText, reviewed, ...task } = record;
   if (asJson) {
     json(io, task);
     return EXIT.ok;
@@ -417,7 +377,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(labelLines(t));
   io.stdout(originLines(t));
   io.stdout(`  request: ${t.request}\n`);
-  io.stdout(criteriaLines(t));
+  io.stdout(criteriaLines(t, reviewed));
   io.stdout(t.decisionsText);
   io.stdout(
     `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}${unchangedText(t)}\n`,

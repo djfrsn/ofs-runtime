@@ -35,6 +35,10 @@ async function requiring(): Promise<{ home: string; repo: string }> {
   return { home, repo };
 }
 
+/** A numbered list of `count` criteria, a line each. */
+const numbered = (count: number) =>
+  Array.from({ length: count }, (_, i) => `${i + 1}. Step ${i + 1} holds.`);
+
 describe("ofs MCP server: acceptance criteria", () => {
   it("refuses start_task without criteria in a factory that requires them, and creates no task", async () => {
     const { home, repo } = await requiring();
@@ -95,6 +99,44 @@ describe("ofs MCP server: acceptance criteria", () => {
         { id: "AC1", text: "Given the change, then change.txt exists." },
         { id: "AC2", text: "change.txt says ready." },
       ]);
+    } finally {
+      await mcp.close();
+    }
+  });
+
+  it("takes a list of ten in one entry apart, keeps paragraphs whole, and refuses one of too many", async () => {
+    const { home, repo } = await requiring();
+    const mcp = await connect({ home, spawnPid: process.pid });
+    const start = (criteria: string[]) =>
+      mcp.call("start_task", {
+        request: "Make the change",
+        cwd: repo,
+        criteria,
+      });
+    const recorded = async (criteria: string[]) => {
+      const started = await start(criteria);
+      expect(started.isError, started.text).toBe(false);
+      const { task } = StartResult.parse(started.json);
+      const detail = await mcp.call("get_task", { task: task.taskId });
+      return Detail.parse(detail.json).criteria;
+    };
+    try {
+      expect(await recorded([numbered(10).join("\n")])).toEqual(
+        numbered(10).map((_, i) => ({
+          id: `AC${i + 1}`,
+          text: `Step ${i + 1} holds.`,
+        })),
+      );
+      const paragraphs =
+        "Given a change.\n\nWhen it runs.\n\nThen it is ready.";
+      expect(await recorded([paragraphs])).toEqual([
+        { id: "AC1", text: paragraphs },
+      ]);
+      const refused = await start([numbered(51).join("\n")]);
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toContain(
+        "criteria: the list holds 51 criteria, and a task carries at most 50",
+      );
     } finally {
       await mcp.close();
     }

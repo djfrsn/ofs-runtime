@@ -256,13 +256,21 @@ describe.concurrent("poll triggers: what one poll starts", () => {
     t.items(item("a", { ticket: "../up" }), item("b"));
     expect(await t.poll()).toContain('refused a: ticket "../up" is not');
     // Listed with criteria, it starts.
-    t.items(item("a", { criteria: ["a is done"] }), item("b"));
+    t.items(item("a", { criteria: ["1. a is done\n2. a is said"] }), item("b"));
     const last = await t.poll();
     expect(last).toContain("2 items, 1 new; started t-");
     expect(t.read((s) => s.polls())[3]?.started.map((s) => s.key)).toEqual([
       "a",
     ]);
     expect(t.read((s) => s.listTasks())).toHaveLength(2);
+    // The list in one entry became its items.
+    const id = present(t.read((s) => s.polls())[3]?.started[0]?.taskId, "task");
+    expect(
+      t.read((s) => s.eventsOf(id, ["task.created"]))[0]?.payload.criteria,
+    ).toEqual([
+      { id: "AC1", text: "a is done" },
+      { id: "AC2", text: "a is said" },
+    ]);
   });
 
   it("queues the tasks it starts, so the limit of tasks at once holds", async () => {

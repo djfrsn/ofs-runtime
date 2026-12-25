@@ -54,17 +54,31 @@ const HEADING = /^\s*#/;
  * numbered item of a numbered list is refused, because it would belong to no criterion.
  */
 function criteriaTexts(text: string): string[] | { problem: string } {
-  const lines = text
+  const lines = linesOf(text);
+  return (
+    itemTexts(lines) ??
+    lines
+      .join("\n")
+      .split(/\n\s*\n/)
+      .map((block) => block.trim())
+  );
+}
+
+/** The lines of a text that count: no heading, and no white space at the end. */
+function linesOf(text: string): string[] {
+  return text
     .split(/\r?\n/)
     .filter((line) => !HEADING.test(line))
     .map((line) => line.trimEnd());
+}
+
+/** The items of the two forms that are a list, with marks or numbered; undefined for paragraphs. */
+function itemTexts(
+  lines: readonly string[],
+): string[] | { problem: string } | undefined {
   const mark = MARKED.exec(lines.find((line) => line.trim() !== "") ?? "");
   if (mark !== null) return markedTexts(lines, mark[1]?.length ?? 0);
-  if (!lines.some((line) => NUMBERED.test(line)))
-    return lines
-      .join("\n")
-      .split(/\n\s*\n/)
-      .map((block) => block.trim());
+  if (!lines.some((line) => NUMBERED.test(line))) return undefined;
   const items: string[][] = [];
   for (const line of lines) {
     const first = NUMBERED.exec(line)?.[1];
@@ -91,8 +105,7 @@ function markedTexts(lines: readonly string[], indent: number): string[] {
 }
 
 /**
- * The criteria of a list of texts, in order, with the ids `AC1`, `AC2`, ...: what `start_task`'s
- * `criteria` gives, and what a file is turned into. Empty texts are dropped; none left, too many,
+ * The criteria of a list of texts, one each, in order, with the ids `AC1`, `AC2`, .... Empty texts are dropped; none left, too many,
  * or one that is too long is the problem returned.
  */
 export function criteriaOf(texts: readonly string[]): ParsedCriteria {
@@ -108,6 +121,27 @@ export function criteriaOf(texts: readonly string[]): ParsedCriteria {
       problem: `criterion ${long + 1} has ${kept[long]?.length} characters, and a criterion has at most ${MAX_CRITERION_CHARS}`,
     };
   return { criteria: kept.map((text, i) => ({ id: `AC${i + 1}`, text })) };
+}
+
+/**
+ * What one entry of a list of texts gives: its items when it is itself a list of two or more,
+ * read as a criteria file is; else the entry as it was sent (one statement, paragraphs, or text
+ * before a first numbered item).
+ */
+function entryTexts(entry: string): string[] {
+  const items = itemTexts(linesOf(entry));
+  if (!Array.isArray(items)) return [entry];
+  const filled = items.filter((item) => item !== "");
+  return filled.length > 1 ? filled : [entry];
+}
+
+/**
+ * The criteria of the list of texts a new task is given (`start_task`, a poll's item, a proposing
+ * stage): as `criteriaOf`, with an entry that holds a list taken apart, so that each criterion is
+ * an item of its own. The limits hold for what comes out.
+ */
+export function criteriaOfEntries(entries: readonly string[]): ParsedCriteria {
+  return criteriaOf(entries.flatMap(entryTexts));
 }
 
 /** The criteria a criteria file holds (the format is above), or the problem that refuses it. */
@@ -323,7 +357,7 @@ export function listedCriteria(
   texts: readonly string[] | undefined,
 ): TaskCriterion[] | undefined {
   if (texts === undefined || texts.length === 0) return undefined;
-  const parsed = criteriaOf(texts);
+  const parsed = criteriaOfEntries(texts);
   if (parsed.criteria === undefined)
     throw new Error(`criteria: the list ${parsed.problem}`);
   return parsed.criteria;

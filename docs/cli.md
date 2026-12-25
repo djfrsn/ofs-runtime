@@ -610,8 +610,9 @@ The file is plain text in one of three forms:
 A line that starts with `#` is a heading and is left out. The numbers in the file are not kept:
 the criteria are recorded on `task.created` as `{ id, text }` with the ids `AC1`, `AC2`, ... in
 the order of the file (decision 418). `ofs show` lists them (field `criteria` with
-`--json`). Every implementing stage's prompt carries them as a section after the request, so the
-implementer builds and tests against the list, and a review answers each one by its id
+`--json`), and its text has under each the places the last review named for it
+([`review.md`](review.md#the-proof-of-each-criterion)). Every implementing stage's prompt carries
+them as a section after the request, so the implementer builds and tests against the list, and a review answers each one by its id
 ([`review.md`](review.md#the-review-stage)). A file that is missing, holds no criterion, holds
 more than 50, holds one longer than 4000 characters, or has text before the first item of a
 numbered list is a usage error (exit 2) before the task exists.
