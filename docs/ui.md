@@ -250,8 +250,8 @@ page](design/language.md#adding-a-page) how a page is added to it.
 The page is [`app/`](../app), built into `dist/app/page`, and its server is `src/app/server/`. The
 server mounts the API handlers of `src/ui/server/api/` and keeps every rule of the [security model](#security-model)
 below; besides, it serves the page's fonts (`.woff2`) and answers any address of the page, however
-deep, with the page. For those who build it there are the workbench (`/workbench`) and the page that
-uses each library once (`/workbench/proof`). What the libraries needed to run under the policy, and what the server costs in memory, is in
+deep, with the page. For those who build it there is the workbench (`/workbench`).
+What the libraries needed to run under the policy, and what the server costs in memory, is in
 [Results of the proof](design/proof-results.md). `npm run ui-memory` measures the memory again.
 
 ## The numbers

@@ -36,10 +36,6 @@ async function pageAt(path: string): Promise<ReactNode> {
     const { SeededSetup } = await import("./setup/seeded.tsx");
     return <SeededSetup state={asked.get("state") ?? ""} />;
   }
-  if (path === "/workbench/proof") {
-    const { App } = await import("./app.tsx");
-    return <App openStream={openStream} />;
-  }
   const { browserAddresses } = await import("./shell/services.ts");
   const { browserSend } = await import("./data/acts.ts");
   const { browserNotices } = await import("./shell/notices.ts");
