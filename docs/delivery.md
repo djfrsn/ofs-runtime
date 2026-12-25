@@ -1185,7 +1185,7 @@ would still come back after the gate, which is what the option is there to preve
    The stage waits for nothing. Its turn writes a few words that `deliver` replaces.
    When the branch holds nothing `main` lacks there is nothing to check, and the task goes to
    `review` without the next stage ([Nothing to deliver](#nothing-to-deliver)).
-2. `early_started` writes one output, which the second edge of `review` reads. It is how the
+2. `early_started` writes the output `checks`, which the second edge of `review` reads. It is how the
    review's edges know that there are checks to wait for.
 3. The review runs. Whatever its verdict, the task goes to `early_result`, a command stage that
    reads the **required** checks (those the rules of `main` on the forge name) of the reviewed
@@ -1202,6 +1202,9 @@ would still come back after the gate, which is what the option is there to preve
 | have not ended `EARLY_LIMIT_SECONDS` (1800) after the review, or twice that when failed jobs run again | where the review says, and `reason` says that the checks were not waited for | `unused` |
 | never start, because the pull request conflicts with `main` (the forge then runs none), or `main` requires no check | where the review says | `unused` |
 | are not read, because the task's branch was cut before `factory/land/early.mjs` was on `main` | where the review says, and `reason` says it | `unused` |
+
+A change of the page has one more result to wait for
+([below](#the-browser-suite-beside-the-review)).
 
 **A failed job runs again once** (D-early-rerun-1). A job that the forge cut off at its ceiling, or
 a test that fails once on a slow machine, says nothing about the change, and a round of the
@@ -1264,11 +1267,76 @@ run of its failed jobs.
 - Switched off while a task is open that had an early round, that task's next review is still
   followed by `early_result`; its commit was not pushed, so the review decides after the limit.
 
+### The browser suite beside the review
+
+The browser suite is not a required check and runs on `main` after the merge
+([quality.md](quality.md#the-browser-suite-runs-after-the-merge)). So that a broken page goes back to
+its implementer and not to `main`, this repository's factory also runs it on the branch of a task that
+changes what the page is built from: `app/`, `src/ui/` or `test/browser/`, by
+`git diff "$OFS_TASK_BASE" HEAD` (D-browser-beside-1). The script is
+[`factory/land/browser.mjs`](../factory/land/browser.mjs).
+
+1. **`early_started`** asks the forge to run the workflow `browser` on the task's branch
+   (`gh workflow run browser.yml --ref <branch>`), unless a run of the commit is listed already. Its
+   output `browser` is `started`, `none` (the change touches none of the three folders: the forge is
+   asked nothing) or `failed`, and `reason` says why. The task goes on to the review in each case.
+2. **`early_result`** reads the newest browser run of the reviewed commit beside the required checks,
+   and puts what it found under `browser` in its outputs:
+
+| The browser run of the reviewed commit | Where the task goes | `browser.state` |
+| --- | --- | --- |
+| passed | where the review and the required checks say | `green` |
+| failed for the first time, and nothing else sends the task back | its failed jobs run again once, as those of a required check do, and the second result decides | |
+| failed after that, or the rerun was refused, or something else sends the task back too | `implement`. `tests` has up to ten of the failed tests, by file and name, each with the start of its error; a runner that was cut off or left no report is named with the end of its output | `red` |
+| failed, and this commit was sent back before: the implementer changed nothing | where the review says, and `reason` says it | `red` |
+| failed, and every test that failed is red on `main` too, at the commit the branch stands on | where the review and the required checks say, and `reason` names the tests and the commit. Nothing runs again. When only some are red on `main`, the task goes back for the others | `main` |
+| has not ended, or the forge does not answer | it waits, and looks again every 30 seconds | |
+| has not ended `EARLY_LIMIT_SECONDS` (1800) after the review, or twice that when failed jobs run again; or none is listed two minutes after the review | where the review and the required checks say, and `reason` says what is missing | `missing` |
+
+**What it is compared with** is the browser run of `main` at the task's base (D-browser-beside-3).
+When `main` has none there, it is the newest commit before the base that has one, and `reason` names
+it. While that run goes on, it is waited for. When no run is known, nothing is compared, and
+`reason` says so.
+
+**Nobody waits for it without need** (D-browser-beside-2). A task that the review or a required check
+sends back does not wait for its browser run: the next commit has one of its own, which ends the
+older one (`concurrency` in `browser.yml`; runs of `main` are never ended by another).
+
+**The person at the `ship` gate** reads in the note when the state is not `green`
+(`factory/stages/ship.md`). The gate stays closed for a change that touches only the files it lets
+through; for such a task the outputs of `early_result` are the record.
+
+**The landing** starts and reads no browser run, and neither does the delivery. What comes only from
+the change together with a newer `main` is still found by the run on `main` after the landing. Only a
+run on `main` opens, comments on or closes the issue about a red suite. A factory that lands through
+`queue.mjs` reads every check of the pull request's newest commit, required or not, so there a red
+browser run on that commit would fail the landing; this repository lands with `LAND_BY: direct`.
+
+**What it costs**, worked out on 2026-12-25 from the logs of three tasks that changed a page before
+this was built, and from the browser run of each one's commit on `main`. It is no measurement of the
+new stages. "Added" is what is left of the browser run when the review and the required checks have
+ended, in the round that went on to the ship gate:
+
+| Task | Review and required checks | Browser run | Added |
+| --- | --- | --- | --- |
+| `X-task-search` | 5.8 min | 14.0 min | 8.1 min |
+| `X-drafts`, its last round | 5.2 min | 14.8 min | 9.6 min |
+| `X-task-rename`, its last round | 11.0 min | 14.3 min | 3.2 min |
+
+The first round of `X-drafts` would have added nothing, because its review took longer (18.3 minutes)
+than the run, and that of `X-task-rename` nothing, because its review asked for changes. A red run of
+an approved commit adds one more run of its failed jobs. A task that changes no page adds a
+`git diff` in each of the two stages.
+
 **A restart.** `early_result` decides each run from the forge, where it also reads whether the
 failed jobs ran again, so a run after a crash repeats safely (`rerun: true`); the early delivery has
 [the crash rule](#the-crash-rule) of every delivery. It has run against a fake forge only: the words
 of `gh run view --job <id> --log-failed`, `gh pr ready`, the read of who made a pull request a
-draft, the request for the rerun and the words of its refusal are not verified against GitHub.
+draft, the request for the rerun and the words of its refusal are not verified against GitHub. Nor are the
+start of the browser workflow and its run on a branch; the names of its jobs and the shape of its
+report were read from a real run on `main`. A stop of `early_started` right after it asked for the
+run can start a second one before the forge lists the first. The workflow then ends the older of the
+two, and the newest is the one that is read.
 
 ## The walkthrough of a page
 

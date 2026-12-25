@@ -307,19 +307,33 @@ blueprint:
           when: The draft pull request is open.
 
     # What the edges of `review` read: this stage has outputs only when the early checks are on.
+    # The forge starts the required checks by itself. For a change of what the page is built from
+    # this stage also asks it for the browser suite on the task's branch (docs/delivery.md, "The
+    # browser suite beside the review"); to turn that off, leave only the `printf` line.
     early_started:
       description: >-
         Notes that the forge's checks were started for this round, so that their result is
-        waited for after the review.
+        waited for after the review. Starts the browser suite too when the change touches the page.
       worker: reporter
-      prompt: The runtime notes that the forge's checks were started for this round.
-      outputs: '{ "checks": "started" }'
+      prompt: >-
+        The runtime notes that the forge's checks were started for this round, and has the forge
+        run the browser suite when the change touches what the page is built from.
+      outputs: >-
+        { "checks": "started", "browser": "started" | "none" | "failed", "reason": "..." }.
       x-ofs:
         run:
           shell: sh
-          command: printf '{"checks":"%s"}' "$CHECKS" > "$OFS_OUTPUTS_FILE"
-          timeoutSeconds: 60
+          # A branch cut before the script was on main has none.
+          command: |
+            if [ -f factory/land/browser.mjs ]; then
+              node factory/land/browser.mjs start
+            else
+              printf '{"checks":"%s"}' "$CHECKS" > "$OFS_OUTPUTS_FILE"
+            fi
+          # More than its two calls to the forge and its git commands together, a minute each at most.
+          timeoutSeconds: 300
           weight: 0
+          # A second run starts nothing when the forge lists a run of the commit.
           rerun: true
           env:
             CHECKS: started
@@ -391,12 +405,13 @@ blueprint:
     # have ended or its limit has passed. When the review approved, failed jobs run again once
     # before they count. Failed checks send the task back whatever the review said, with the failed
     # jobs and the end of their output beside the review's findings; in every other case the
-    # review's verdict decides.
+    # review's verdict decides. An approved change of the page waits for its browser run as well,
+    # and goes back for a browser test that fails on it and not on main.
     early_result:
       description: >-
         Waits for the forge's checks of the reviewed commit. Failed jobs of an approved commit
         run again once. Checks that stay red go back to the implementer together with the
-        review's findings.
+        review's findings, and so do browser tests that fail on a change of the page.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it waits for the forge's checks of
@@ -404,8 +419,10 @@ blueprint:
       outputs: >-
         { "result": "implement" | "deliver", "review": { "verdict": "...", "findings": [...] },
         "checks": "green" | "red" | "unused", "commit": "...", "reason": "...",
-        "failedJobs": [...], "logs": [...], "rerun": [...] }. `rerun` is there when failed jobs
-        ran again, and says how each ended before that.
+        "failedJobs": [...], "logs": [...], "rerun": [...], "browser": { "state": "green" | "red" |
+        "main" | "missing", "reason": "...", "run": "...", "tests": [...] } }. `rerun` is there when
+        failed jobs ran again, and says how each ended before that. `browser` is there when the
+        change touches the page.
       x-ofs:
         run:
           shell: sh
@@ -423,7 +440,7 @@ blueprint:
                 > "$OFS_OUTPUTS_FILE"
             fi
           # More than its calls to the forge together: each is given a minute at most.
-          timeoutSeconds: 900
+          timeoutSeconds: 2700
           # Calls to the forge only: it does not wait for the work pool behind a suite run.
           weight: 0
           # Safe to run again after a stop: the one thing it asks for, a rerun of the failed jobs,

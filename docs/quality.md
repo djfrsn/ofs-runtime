@@ -89,7 +89,10 @@ that starts a task ([below](#a-red-browser-suite-starts-a-task)). The owner deci
 minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
 queue in a day, each time with every change behind them. What it gives up: a change that breaks a
 page in the browser can reach main and is found after, so whoever changes a page runs that page's
-browser files before the pull request. One part of it is held before the merge: the suite's lists
+browser files before the pull request.
+This repository's factory also starts the suite on the branch of a task that changes the page, beside
+its review ([delivery.md](delivery.md#the-browser-suite-beside-the-review)); the suite stays no
+required check, and the landing does not wait for it. One part of it is held before the merge: the suite's lists
 of what the workbench must draw (`test/browser/next/sections-*.ts`) name the same sections and
 states as the workbench, in order, or `app/src/workbench/browser-lists.test.ts` in the page's gate
 fails and names the section, the state and the file. It compares names and draws nothing. Each runner of the job installs both packages, builds
