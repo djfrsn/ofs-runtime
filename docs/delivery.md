@@ -253,7 +253,9 @@ declares for it and whether that source answers, and prints no token
   remote are held to this, the one git fetches from and the one it pushes to
   (`remote.<name>.pushurl`, `url.<base>.pushInsteadOf`), and a remote that fetches from a forge
   and pushes to a path, or the reverse, is refused: an agent can write the checkout's git
-  configuration. So is a remote whose address holds a line break (D-delivery-tests-1). `gh` is given the repository outright (`--repo host/owner/name`) for the same
+  configuration. So is a remote whose address holds a line break, or
+  whose name holds a tab (D-delivery-tests-1). Of several addresses to push to, only the first is
+  looked at. `gh` is given the repository outright (`--repo host/owner/name`) for the same
   reason (decision 299).
 - **Never forced.** A push the remote refuses as not fast-forward fails the stage's attempt with a
   message that says the remote moved and names the branch. Take the remote's commits into the

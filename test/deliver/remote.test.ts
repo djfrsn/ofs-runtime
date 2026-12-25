@@ -220,6 +220,22 @@ describe("the repository a delivery pushes to", () => {
     expect(JSON.stringify(result)).toContain("in one line");
   });
 
+  // git prints a tab after the name, and a name can hold one itself: such a remote is not the
+  // `origin` its lines begin with, and a push to that name would go wherever `insteadOf` says.
+  it.each(["origin\tx", "origin\t"])(
+    "is refused when the only remote has a tab in its name: %j",
+    async (name) => {
+      const dir = checkout({ origin: GOOD });
+      git(dir, "config", "--rename-section", "remote.origin", `remote.${name}`);
+      git(dir, "config", "url.https://evil.example/x.git.insteadOf", "origin");
+      expect(git(dir, "remote", "-v").split("\n")).toHaveLength(2);
+      expect(await target(dir)).toMatchObject({
+        problem: { cause: "no-remote" },
+      });
+      expect(await deliveryHost(dir)).toBeUndefined();
+    },
+  );
+
   it("is refused when only what it fetches from holds one", async () => {
     const dir = checkout({ origin: GOOD });
     git(dir, "config", "remote.origin.url", `${GOOD} (fetch)\nother\t/z`);

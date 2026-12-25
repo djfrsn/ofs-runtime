@@ -202,12 +202,18 @@ type AskGit = (
   args: readonly string[],
 ) => Promise<Pick<ProgramResult, "code" | "stdout">>;
 
-/** A line of `git remote -v`: a name, an address and which of the two it is. */
-const ADDRESS = /^([^\t]*)\t(.*) \((fetch|push)\)(?: \[[^\]]*\])?$/;
+/**
+ * A line of `git remote -v`: a name, an address and which of the two it is. It has one tab: with
+ * another, in the name or in the address, it does not say where the name ends.
+ */
+const ADDRESS = /^([^\t]*)\t([^\t]*) \((fetch|push)\)(?: \[[^\]]*\])?$/;
 
 /** The remotes of a checkout, as one look at them found them. */
 export interface KnownRemotes {
-  /** Their names; one that an address with a line break only seems to name can be among them. */
+  /**
+   * Their names, as the lines begin. A line break in an address or a tab in a name can put one
+   * there that no remote has: `address` finds none for it.
+   */
   names: string[];
   /**
    * The address git fetches from, or pushes to, for one of them, as `git remote get-url` prints
@@ -221,7 +227,7 @@ export interface KnownRemotes {
 
 /**
  * The remotes of a checkout, from one `git remote -v`. Of a checkout with one remote that has one
- * address of each kind, its two lines are the whole answer. Any more lines can be a second remote
+ * address of each kind, its two lines are the whole answer. More lines can be a second remote
  * or address, or one address with a line break in it, which an agent can write: the lines do not
  * tell, so git is then asked for each address by itself.
  */
