@@ -105,6 +105,9 @@ const PAGE: DrawnSection = {
     "A proposal whose change is longer than is shown",
     "A proposal whose change cannot be read",
     "A proposal on a server without its detail",
+    "Signals that plugins gave",
+    "A proposal made from a plugin's signals",
+    "Signals of plugins that cannot be read",
   ],
 };
 

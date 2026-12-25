@@ -50,6 +50,9 @@ const STATES: [state: string, words: RegExp][] = [
   ["change-cut", /Only its first lines are shown\./],
   ["change-gone", /its commit is not in the repository any more/],
   ["no-detail", /Task t-k3m9qa/],
+  ["plugin-signals", /3 given by plugins/],
+  ["proposal-of-plugin", /From the plugin example\.pull-requests/],
+  ["plugins-unreadable", /The signals of plugins cannot be read/],
 ];
 
 /** What axe finds wrong in the page as it is. */

@@ -107,7 +107,8 @@ function printReport(io: CliIO, r: FactoryImproveReport): void {
   io.stdout(
     `judges: ${judges}; ${r.includeUnvalidated ? "unvalidated scores included and labelled" : "only validated scores count (--include-unvalidated to include the others, labelled)"}\n`,
   );
-  if (r.problem !== undefined) io.stdout(`note: ${r.problem}\n`);
+  for (const problem of [r.problem, r.pluginProblem])
+    if (problem !== undefined) io.stdout(`note: ${problem}\n`);
   const candidates = r.patterns.filter((p) => p.candidate);
   const others = r.patterns.filter((p) => !p.candidate);
   printCandidates(io, r, candidates);

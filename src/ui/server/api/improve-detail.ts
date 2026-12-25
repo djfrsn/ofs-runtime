@@ -11,6 +11,7 @@
  */
 import { statSync } from "node:fs";
 import { z } from "zod";
+import { addressOf, type Place } from "../../../app/place.js";
 import { compareFiles } from "../../../improve/bench-commands.js";
 import { parseDiff, proposalDiff } from "../../../improve/diff.js";
 import { proposalFolder } from "../../../improve/read.js";
@@ -50,6 +51,8 @@ const Detail = lenientObject(
               worker: optionalText,
               detail: optionalText,
               excerpt: optionalText,
+              target: optionalText,
+              plugin: optionalText,
               unvalidated: flag,
             }),
           ),
@@ -113,6 +116,17 @@ function compareOf(folder: string, suites: string[]): ImproveCompareView[] {
   });
 }
 
+/**
+ * The evidence a plugin gave with a signal. The record keeps its address alone; a plugin's is of the
+ * web or a path in the control room. One that is not followed is not sent, as on a task's timeline.
+ */
+function evidenceLink(target: string): Place | undefined {
+  const link: Place = /^https?:\/\//.test(target)
+    ? { kind: "outside", url: target }
+    : { kind: "inside", path: target };
+  return addressOf(link) === undefined ? undefined : link;
+}
+
 export async function improveDetail(
   ctx: UiContext,
   entry: RegisteredFactory,
@@ -137,6 +151,12 @@ export async function improveDetail(
       if (signal.excerpt !== undefined)
         view.excerpt = scrubPaths(signal.excerpt);
       if (signal.unvalidated) view.unvalidated = true;
+      // The target of a signal of the log is what was denied, which can name a folder of this
+      // machine: only a plugin's is an address.
+      if (signal.plugin !== undefined && signal.target !== undefined) {
+        const link = evidenceLink(signal.target);
+        if (link !== undefined) view.link = link;
+      }
       return view;
     });
   return {

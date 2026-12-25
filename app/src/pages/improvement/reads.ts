@@ -75,6 +75,7 @@ const Improvement = z.object({
   patterns: z.array(Pattern),
   proposals: z.array(Row),
   problem: z.string().optional(),
+  pluginProblem: z.string().optional(),
   unreadable: z.object({ message: z.string() }).optional(),
 });
 
@@ -153,6 +154,13 @@ const Signal = z.object({
   time: z.string(),
   excerpt: z.string().optional(),
   unvalidated: z.boolean().optional(),
+  link: z
+    .discriminatedUnion("kind", [
+      z.object({ kind: z.literal("outside"), url: z.string() }),
+      z.object({ kind: z.literal("inside"), path: z.string() }),
+    ])
+    .optional()
+    .catch(undefined),
 });
 
 /** What the record and the repository hold beyond the proposal itself (`/detail`). */

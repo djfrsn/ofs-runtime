@@ -6,7 +6,8 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 The page of one factory at `/<factory>/improvement`, built to the owner's boards: what waits for an
 answer, what is done, and what repeats in the factory's log. It reads `GET /api/improve` and, for one proposal, `GET /api/improve/proposal/<id>`, and one
 route more for a proposal's own page. It changes one thing: a person can dismiss a proposal. The page draws its own head: its title, what the loop does today, and under that a line
-of what is so of it (a person starts each proposal; how many signals were counted). Beside the
+of what is so of it (a person starts each proposal; how many signals were counted in the log, and
+how many plugins gave). Beside the
 title are **Settings**, which is off, and **Run now**, which opens a dialog: the patterns that are
 candidates without a proposal, a checkbox for `--include-unvalidated`, a field for one task
 (`--task`), and the command that starts a proposal as chosen
@@ -28,8 +29,9 @@ Beside them:
 - **Next proposals**: each pattern of the log with where it was seen, its kind, a bar of its
   signals against the threshold, the tasks against theirs, and what follows from it (a candidate
   that Run now starts; nothing to start because a proposal waits; under the threshold). Over the
-  rows is the rule that makes a pattern a candidate, under them what was not counted and why. Five
-  are shown, and a button shows all.
+  rows is the rule that makes a pattern a candidate, under them what was not counted and why,
+  also when the signals of plugins cannot be read. A pattern of a plugin's signals names the plugin
+  where another names its stage. Five are shown, and a button shows all.
 - **What the loop costs**: the costs the records of this factory's proposals report, added up; a
   record without a cost makes the sum a lower bound, and the row says so. Reading the log costs
   nothing. The cost of benchmarks is recorded nowhere, and its row is off.
@@ -59,7 +61,10 @@ and what it is made from. In the wide column:
   runtime keeps a change only when both passed, so a kept change says so. **Merges cleanly** is off.
 - **Signals**: each event with the title of its task, when, its kind, stage and worker, what the
   event says, and the excerpt of the log the record kept; a judge that is not validated is marked.
-  Each leads to its event in the timeline of its task. A hundred are shown.
+  Each leads to its event in the timeline of its task. A signal a plugin gave
+  ([`improve.md`](../improve.md#signals-of-plugins)) is no event: it leads to its task, its words are
+  marked as from the plugin, by the plugin's id, and the link it gave as evidence stands under them.
+  A hundred are shown.
 - **Compare on the benchmark**: the command `ofs improve compare`, which is the reader's to
   start, and, once it was run, when each side of each suite was last compared (the times of the
   two reports beside the record). **Open the comparison** is off.

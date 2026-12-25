@@ -1155,9 +1155,10 @@ review instead and wait for both (D-early-checks-1). Like the landing this is no
 runtime: it is three stages of [`factory/`](../factory/factory.yaml) and the script
 [`factory/land/early.mjs`](../factory/land/early.mjs), and a factory without them is as before.
 
-**The option** is one line of `factory/factory.yaml`, the stage `implement` goes to:
+**The option** is the last edge of `implement` in `factory/factory.yaml`, and the last edge of `mended`
+for a task that [mends a budget](guarantees.md#this-repositorys-own-factory):
 
-| `to:` of `implement` | Value | What happens |
+| The stage it names | Value | What happens |
 | --- | --- | --- |
 | `review` | off, the default of the option | Nothing is pushed and no pull request is opened before the delivery. The three stages are never entered |
 | `early_checks` | wait | The checks start before the review, and the task waits for the review and the checks. This repository's own factory is set to this, because its runners cost nothing |

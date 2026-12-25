@@ -36,7 +36,7 @@ Work reaches it in two ways:
 - **An issue with the label `factory`.** The factory polls the open issues every ten minutes and
   starts one task for each labelled issue, once, with the ticket `I-<number>`. Only an issue
   written by an owner, member or collaborator of the repository, or by its own CI workflow (a test
-  file or a suite over its time limit), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
+  file or a suite over its time limit, a broken guarantee, a red browser suite), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
   `Acceptance criteria` a numbered list of given/when/then sentences: the review judges the change
   against exactly those. `ofs triggers issues` shows each poll and what it started.
 
@@ -56,37 +56,49 @@ task itself.
 
 ## Where things are
 
+By name; the row of a new folder goes in its place, not at the end.
+
 | Folder | What |
 | --- | --- |
-| `src/load`, `src/resolve` | Reading a factory folder, validation, `extends` |
-| `src/exec` | The executor, the state store and event log, gates, the fake agent |
-| `src/harness` | The ACP client, adapters, the agent environment, the permission policy |
-| `src/deliver`, `src/identity` | The push and the pull request, and the GitHub identity a delivery acts as |
-| `src/registry`, `src/runtime` | The machine config, factory selection, the runtime assembly |
-| `src/cli`, `src/mcp` | The `ofs` command and the MCP server |
-| `src/doctor` | The checks of `ofs doctor`, for the command and the control room |
-| `src/measure` | Scorers and benchmarks |
-| `src/autonomy` | The policy of a gate, which changes need no person: recorded only ([`docs/autonomy.md`](docs/autonomy.md)) |
-| `src/documents` | Documents attached to a task: the rules, the events, the prompt section, HTML to text |
-| `src/plugins` | The host of runtime plugins, and the SDK a plugin imports ([`docs/plugins.md`](docs/plugins.md)) |
-| `src/published` | The published events: what a plugin may see of a task ([`docs/published-events.md`](docs/published-events.md)) |
-| `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
-| `plugin/` | The Claude Code integration and its eval suite |
-| `src/app`, `app/` | The control room (`ofs ui`): its server and its page's package |
-| `src/ui` | The control room's reading API (`src/ui/server`), and the fixture home its tests read (`src/ui/fixture`) |
 | `bombadil/` | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |
 | `guarantees/`, `guarantees.yaml`, `stress/` | The checker of an application's guarantees, this repository's own, and the scenarios that test them under load, run once a day ([`docs/stress.md`](docs/stress.md)) |
+| `plugin/` | The Claude Code integration and its eval suite |
 | `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |
+| `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
+| `src/app`, `app/` | The control room (`ofs ui`): its server and its page's package |
+| `src/autonomy` | The policy of a gate, which changes need no person: recorded only ([`docs/autonomy.md`](docs/autonomy.md)) |
+| `src/cli`, `src/mcp` | The `ofs` command and the MCP server |
+| `src/deliver`, `src/identity` | The push and the pull request, and the GitHub identity a delivery acts as |
+| `src/doctor` | The checks of `ofs doctor`, for the command and the control room |
+| `src/documents` | Documents attached to a task: the rules, the events, the prompt section, HTML to text |
+| `src/exec` | The executor, the state store and event log, gates, the fake agent |
+| `src/harness` | The ACP client, adapters, the agent environment, the permission policy |
+| `src/load`, `src/resolve` | Reading a factory folder, validation, `extends` |
+| `src/measure` | Scorers and benchmarks |
+| `src/plugins` | The host of runtime plugins, and the SDK a plugin imports ([`docs/plugins.md`](docs/plugins.md)) |
+| `src/published` | The published events: what a plugin may see of a task ([`docs/published-events.md`](docs/published-events.md)) |
+| `src/registry`, `src/runtime` | The machine config, factory selection, the runtime assembly |
+| `src/ui` | The control room's reading API (`src/ui/server`), and the fixture home its tests read (`src/ui/fixture`) |
 
 [`docs/architecture.md`](docs/architecture.md) explains how the layers fit.
 
 ### Adding an event
 
-The payload of a new event goes in the module of its area: `src/exec/events/<area>.ts` (`task`,
-`runner`, `graph`, `turn`, `command`, `gate`, `measure`, `review`, `proof`, `message`), or the
+The payload of a new event goes in the module of its area, one of the files
+`src/exec/events/<area>.ts`, or the
 module that already holds the payloads of its feature, such as `src/deliver/types.ts`. Never write
 one in `src/exec/events.ts`, which only joins the modules; a new area is a new module that exports
 one `…PayloadMap`, and its name in that join.
+
+What belongs to the event goes beside the others of its area too, so that changes to different areas
+merge without meeting:
+
+- its words on the page of a task: an entry in `app/src/pages/task/event-words-flow.ts` or
+  `event-words-work.ts`, next to the area's other entries;
+- the test of those words: `app/src/pages/task/event-words-<area>.test.ts`, a new file when the area
+  has none. Do not add the event to the made-up visit of `seed-visit-events.ts` for that: the tests
+  of the page read its rows;
+- its row in [`docs/events.md`](docs/events.md): in the section that names the area's module.
 
 ### Adding a test that holds the whole repository to a rule
 
@@ -155,7 +167,8 @@ fail when a page is registered by a line in a shared file.
   ([`docs/plugins.md`](docs/plugins.md#credentials)).
 - **Say what was run.** `docs/status.md` and the adapter table in the README list real results
   only. Mark anything not run as not run.
-- Every new CLI command needs a section in `docs/cli.md` (a test checks this).
+- Every new CLI command needs a section in `docs/cli.md` (a test checks this), beside the command it
+  is closest to. Not at the end of the document: there two new commands would meet.
 - **The gate is a control.** Never raise a pin, add a comment that switches a check off, or
   loosen a configuration file of the gate to get a change through. Fix the code, then run
   `npm run pins:lower` when your change removed a pinned finding.

@@ -6,10 +6,14 @@
  * test runs them from the build as it ships, the others from its quick form (`built-cli.ts`). Nothing
  * waits for a time: each test waits for a file the agent writes, a line a process prints, a process
  * to exit, or what the read says.
+ *
+ * Most of a test is waiting for a process to come up. So on the forge the tests run beside each
+ * other, and everywhere the runners that a terminal started come up ahead, during the first test:
+ * each has a home, a task and an agent of its own, and only one test ever uses it.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   RUNNER_ACT_PATH,
   RunnerActed,
@@ -17,24 +21,32 @@ import {
 } from "../../src/app/act.js";
 import { fileWritten } from "../harness/fixtures/mock-until.js";
 import { alive } from "../harness/helpers.js";
+import { BESIDE } from "../helpers/beside.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
-import { AGENT, declare, PERSON, refusal, room } from "./act-helpers.js";
 import {
   endBeforeRemoval,
   exited,
+  heldRunner,
   heldTask,
+  PERSON,
+  refusal,
+  room,
   runnerOn,
   runnerSays,
+  send,
   Terminal,
-} from "./act-runner-helpers.js";
+} from "./act-runner-beside.js";
 import { ACT_TOKEN_HEADER, Session, SESSION_PATH } from "../../src/app/act.js";
 import { startAppServer } from "../../src/app/server/server.js";
+import { updateConfig } from "../../src/registry/config.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { closeBeforeRemoval, personEnv } from "../runtime/helpers.js";
 import { http, PAGE_ROOT } from "../ui/helpers.js";
-import { send } from "./act-helpers.js";
 
 const { entry: main, modules: shipped } = useBuiltCli("quick");
+
+/** A coding agent's shell that names the delegate it acts as. */
+const AGENT = { CLAUDECODE: "1", OFS_ACTOR: "foreman-bot" };
 
 const pathOf = (act: RunnerAct) => `${RUNNER_ACT_PATH}/${act}`;
 const acted = (body: string) => RunnerActed.parse(JSON.parse(body));
@@ -42,7 +54,31 @@ const acted = (body: string) => RunnerActed.parse(JSON.parse(body));
 const personRoom = (home: string, entry = main()) =>
   room(home, PERSON, { runner: { entry } });
 
-describe("the runner, started from the page", () => {
+/** The runners a terminal started, one for each test that needs one. */
+const comeUp = () => ({
+  drained: heldRunner(main()),
+  stopped: heldRunner(main()),
+  serving: heldRunner(main(), ["--serve", "--port", "0"]),
+  commanded: heldRunner(main(), [], (home) =>
+    updateConfig(personEnv({ OFS_HOME: home }), (config) => {
+      config.delegates = {
+        "foreman-bot": {
+          gates: [
+            { factory: "page-factory", gate: "ship", answers: ["approve"] },
+          ],
+        },
+      };
+    }),
+  ),
+});
+let ahead: ReturnType<typeof comeUp>;
+beforeAll(() => {
+  ahead = comeUp();
+  // One that does not come up fails the test that awaits it, and no other.
+  for (const runner of Object.values(ahead)) runner.catch(() => undefined);
+});
+
+describe("the runner, started from the page", BESIDE, () => {
   it("is a process of its own that takes up the queued task, outlives the page's request, and is stopped from a terminal", async () => {
     const held = await heldTask();
     const r = await personRoom(held.home, shipped());
@@ -185,10 +221,9 @@ describe("the runner, started from the page", () => {
   });
 });
 
-describe("a terminal's runner, from the page", () => {
+describe("a terminal's runner, from the page", BESIDE, () => {
   it("drain: it starts no new step, the page's answer does not wait, the read says it is stopping, and it exits after its step", async () => {
-    const held = await heldTask();
-    const start = new Terminal(main(), held.home, ["start"]);
+    const { held, start } = await ahead.drained;
     await fileWritten(`${held.go}.asked`);
     const r = await personRoom(held.home);
 
@@ -231,8 +266,7 @@ describe("a terminal's runner, from the page", () => {
   });
 
   it("stop: it quits at once, without its turn, and a stop overtakes a drain", async () => {
-    const held = await heldTask();
-    const start = new Terminal(main(), held.home, ["start"]);
+    const { held, start } = await ahead.stopped;
     await fileWritten(`${held.go}.asked`);
     const r = await personRoom(held.home);
     expect(acted((await r.act(pathOf("drain"), {})).body).outcome).toBe(
@@ -250,13 +284,7 @@ describe("a terminal's runner, from the page", () => {
   });
 
   it("that serves the control room says so in the read, and takes the page with it when the page drains it", async () => {
-    const held = await heldTask();
-    const start = new Terminal(main(), held.home, [
-      "start",
-      "--serve",
-      "--port",
-      "0",
-    ]);
+    const { held, start } = await ahead.serving;
     const port = Number(
       (await start.said(/control room: http:\/\/127\.0\.0\.1:(\d+)\//))[1],
     );
@@ -300,17 +328,9 @@ describe("a terminal's runner, from the page", () => {
   });
 });
 
-describe("who may command the runner", () => {
+describe("who may command the runner", BESIDE, () => {
   it("a delegate and a session that only reads get the command, and nothing is started or asked", async () => {
-    const held = await heldTask();
-    declare(held.home, {
-      "foreman-bot": {
-        gates: [
-          { factory: "page-factory", gate: "ship", answers: ["approve"] },
-        ],
-      },
-    });
-    const start = new Terminal(main(), held.home, ["start"]);
+    const { held, start } = await ahead.commanded;
     await fileWritten(`${held.go}.asked`);
     const delegate = await room(held.home, AGENT, {
       runner: { entry: main() },

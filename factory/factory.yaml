@@ -9,7 +9,8 @@ description: >-
   main's newest commit and pushes it: the task is completed when its change is on main. Changes that touch only the
   control room and the documents skip the human question and are landed the same way
   (see docs/dogfood.md). A task whose work is on main already is reviewed as it is and completed
-  without a pull request.
+  without a pull request. After each landing the automation `after-landing` measures the budgets
+  of guarantees.yaml on main and starts a task for each one that is broken there.
 
 codeForges:
   - github
@@ -178,16 +179,102 @@ blueprint:
             # Never by itself when the stage is done.
             openIf: requested
       # The early checks (docs/delivery.md, "The forge's checks beside the review"): the forge's
-      # checks run while the review does. The next line is the whole setting:
-      #   to: review         off, the default of the option: nothing is pushed before `deliver`,
-      #                      and the three stages `early_*` are never entered.
-      #   to: early_checks   wait: the branch is pushed and a draft pull request opened before the
-      #                      review, and the task waits for the review and for the checks.
+      # checks run while the review does. The last edge here is the setting, and the last edge of
+      # `mended` is the same one for the tasks that come through there:
+      #   stage: review         off, the default of the option: nothing is pushed before `deliver`,
+      #                         and the three stages `early_*` are never entered.
+      #   stage: early_checks   wait: the branch is pushed and a draft pull request opened before
+      #                         the review, and the task waits for the review and for the checks.
       # The trade-off: each implement round that changes something starts one more run of the
       # checks, which costs money on a forge that bills its runners, and one short turn of the
       # reporter. In exchange a fault that shows on another system only comes back with the
       # review, not after the ship gate. This repository's runners cost nothing, so: wait.
-      to: early_checks
+      to:
+        # Only a task that came through `broken` has this output, and only the automation
+        # `after-landing` starts one there: no other task is measured.
+        - stage: mended
+          when: The task is to mend a budget that is broken on main.
+          x-ofs:
+            when: { output: mend, of: broken, equals: true }
+        - stage: early_checks
+          when: Any other task.
+
+    # Where a task of the automation `after-landing` starts, and no other task comes
+    # (docs/guarantees.md, "This repository's own factory"). No agent turn.
+    broken:
+      description: >-
+        Runs when a landing broke a budget of guarantees.yaml. It reads which one from the item
+        that started the task.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it reads from the key of the task's
+        item which budget is broken on main.
+      outputs: '{ "mend": true, "guarantee": "its id" }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/landed/broken.mjs
+          timeoutSeconds: 60
+          weight: 0
+          rerun: true
+      gates:
+        # The runtime starts no task at a stage from which a delivery is reached with neither a
+        # review nor a gate in between (src/deliver/entry.ts), and `early_checks` delivers a draft
+        # before the review. This gate is what lets a task start here, as the one of `mend` does
+        # there. It opens only in the case it names, so most of these tasks pass it unasked: their
+        # draft is pushed before the review, as that of every task that starts at `implement`.
+        gone:
+          prompt: >-
+            guarantees.yaml has no budget with the id this task is to mend any more, or cannot be
+            read, so the stage `mended` can measure nothing. Answer 'stop' to end the task, or 'go-on' to have the
+            request worked on all the same, without that measure.
+          outputs: "'go-on' or 'stop'."
+          x-ofs:
+            answers: [go-on, stop]
+            cancel: [stop]
+            openIf:
+              run: node factory/landed/broken.mjs gone
+      to: implement
+
+    # After each visit of `implement`, for such a task only. The build has a weight of its own and
+    # ends before the measure asks for the whole pool. Both waits count in `timeoutSeconds`, because
+    # `ofs exec` waits inside this command.
+    mended:
+      description: >-
+        Runs for a task that mends a broken budget. It measures that budget with the change, with
+        the whole work pool to itself.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it builds the change and measures the
+        budget the task is to mend, with nothing else of the work pool beside it.
+      outputs: '{ "exit": the exit code of the checker, "answer": its findings }'
+      x-ofs:
+        run:
+          shell: sh
+          env:
+            GUARANTEE: "{{outputs.broken.guarantee}}"
+          # Only the checker's answer is on standard output: the runtime reads it as findings. A
+          # checker that gave none leaves an outputs file that is not JSON, and the task fails
+          # instead of going on unmeasured.
+          command: |
+            ofs exec --weight 3 -- npm run build >&2 || exit 1
+            answer=$(ofs exec --weight all -- node guarantees/check.mjs --json --kind budget --only "$GUARANTEE")
+            code=$?
+            printf '%s\n' "$answer"
+            printf '{"exit":%s,"answer":%s}' "$code" "$answer" > "$OFS_OUTPUTS_FILE"
+          findings: true
+          rerun: true
+          timeoutSeconds: 7200
+          weight: 0
+      to:
+        - stage: implement
+          when: The budget is still broken.
+          x-ofs:
+            when: { output: exit, equals: 1 }
+        - stage: early_checks
+          when: It is mended, or it could not be measured or nothing was run.
+          x-ofs:
+            when: { output: exit, in: [0, 2] }
 
     # The delivery as it is, only earlier and as a draft: it runs no check and waits for nothing.
     # Its words stand until `deliver` writes the real ones.

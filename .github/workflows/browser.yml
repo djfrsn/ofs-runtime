@@ -121,17 +121,18 @@ jobs:
         env:
           BROWSER_RESULT: ${{ needs.browser-tests.result }}
         run: test "$BROWSER_RESULT" = success
-      - name: Say so in an issue when the suite is red on main
+      # One issue for a red stretch, with the label the factory polls: it starts a task. A later red
+      # run comments on it, and a green one closes it. The script reads the report from the file:
+      # the text of a failure is outside text and never part of a command here (docs/security.md).
+      - name: Ask for a fix when the suite is red on main
         if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: The browser suite is red on main
-        run: |
-          line="Red at ${GITHUB_SHA} (${GITHUB_EVENT_NAME}): ${RUN_URL}"
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
-          if [ -n "$open" ]; then
-            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$line"
-          else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$line"
-          fi
+        run: node quality/browser-red.ts red vitest-report.json
+      # A forge that does not answer does not make a green suite red: the next green run closes it.
+      - name: Close the issue when the suite is green on main
+        if: success() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node quality/browser-red.ts green

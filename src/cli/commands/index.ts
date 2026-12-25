@@ -21,6 +21,7 @@ import { gatesCommand } from "./gates.js";
 import { answerCommand } from "./answer.js";
 import { gateCommand } from "./gate.js";
 import { tasksCommand } from "./tasks.js";
+import { meetsCommand } from "./meets.js";
 import { showCommand } from "./show.js";
 import { documentCommand } from "./document.js";
 import { eventsCommand, logCommand } from "./log.js";
@@ -61,6 +62,7 @@ export const commands: readonly CliCommand[] = [
   answerCommand,
   gateCommand,
   tasksCommand,
+  meetsCommand,
   showCommand,
   documentCommand,
   logCommand,

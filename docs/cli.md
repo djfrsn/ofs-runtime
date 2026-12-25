@@ -1269,6 +1269,59 @@ t-k3m9qa  0.2.5-2       completed     web-factory  2026-03-08T10:00:00.000Z  Sho
 t-p7w2dn  0.2.5-2       waiting_gate  web-factory  2026-03-09T09:12:00.000Z  Rework of 0.2.5-2: …
 ```
 
+### `ofs meets [<commit>] [--factory F] [--json]`
+
+Which open tasks would conflict, found by merging them and not by comparing lists of files. It
+takes every task of the factory that has not ended and has a git worktree, and says for each:
+
+- whether it merges with its target branch, with the files when it does not. Nothing is fetched: the
+  target is the newest commit of the branch that the checkout has, from its own ref or from the last
+  target sync of one of these tasks. Run `git fetch` in the checkout first when the remote has moved;
+- which other open tasks it would conflict with once one of the two has landed, with the files. A
+  file in which a task conflicts with the target already is named there, and not again for a task.
+
+```console
+$ ofs meets --factory web-factory
+t-k3m9qa  0.2.5-2  running
+  merges with main (1f2e3d4c5b6a); uncommitted work counted
+  conflicts with t-p7w2dn (0.2.5-3) once one of them has landed: src/cart.ts
+t-p7w2dn  0.2.5-3  waiting_gate
+  merges with main (1f2e3d4c5b6a)
+  conflicts with t-k3m9qa (0.2.5-2) once one of them has landed: src/cart.ts
+t-a1b2c3  0.2.5-4  running
+  has changed nothing yet
+```
+
+**`ofs meets <commit>`**, with a branch or a commit, says instead which open tasks would conflict
+once that has landed: what to ask before landing something by hand. The tasks that conflict with the
+target already are named as such. A commit that itself conflicts with the target is compared with no
+task. `HEAD` is that of the current directory when it is in the tasks' repository, else of the main
+checkout. A name that is no commit there is a usage error (exit 2).
+
+- **Landing** is played as one new commit on the target with the tree of the merge, as a squash
+  merge and the runtime's own landing make it. So a task started on top of another one can conflict
+  with its parent.
+- **Work that is not committed counts**, new files included and ignored ones not, and the line says so.
+- **Two tasks that both conflict with the target** are not compared with each other, and the lines
+  say so: neither can land as it is.
+- **A task that cannot be read** has a line `not compared: ...` with the reason, and the others are
+  answered: its workspace is gone or broken, or git is at work in it (a lock, or a merge, a rebase,
+  a cherry-pick or a revert that is not finished). A busy one is looked at for about a second first.
+- **Tasks with different target branches**, or in different clones of a repository, are not compared
+  with each other. A task with several repositories is compared in each.
+
+It only reads. It writes nothing into a workspace, its index or its branches, nor an object into the
+repository, starts no task and holds nothing up, so it can run while agents work (D-meets-2). An agent
+may run it. The exit code is 0 whatever is found; a script reads `--json`, where each of a task's
+`repositories` has `state` (`merges`, `conflicts`, `nothing` or `unavailable`), `reason`,
+`uncommitted`, `conflicts` (files, with the target), `meets` (`task` and `files`), `notCompared` and
+`onceLanded` (files, once the commit has landed), and `landing` says what became of the commit.
+
+Ten open tasks of this repository (3,030 files, half of the tasks with uncommitted work) took 1.1 to
+1.4 seconds in five runs on a machine with 30 processors that was busy with other tasks, and 1.2 to
+1.4 seconds with a commit (2026-12-24, without the start of `ofs` itself). It starts about ten git
+processes for each task; each pair is merged twice, in both orders, inside one of them.
+
 ### Naming a task by its ticket key
 
 Wherever a command takes a task (`ofs show`, `ofs log`, `ofs cancel`, `ofs retry`, `ofs resume`,
@@ -2117,7 +2170,8 @@ Each record is one line: its time, the plugin's id, the task's id, the kind, the
 and, when it has one, the link. A [view](plugins.md#what-a-plugin-may-answer) a plugin supplied is a
 line too: its time, the plugin's id, the task's id or `-`, then `view <id> on a <attach>` and its
 title. So is the value of a [measure](plugins.md#measures): `measure <id>` and the value, or
-`not known yet:` and why. In a terminal the text is cut to what the width leaves it, but never
+`not known yet:` and why. A [signal](plugins.md#signals) is `signal <kind>`, its reason, its text and
+its link. In a terminal the text is cut to what the width leaves it, but never
 to less than 20 cells (a wide character takes two); the link is not cut. When the output is not a terminal nothing is cut.
 Text, kind and link are the plugin's words: white space in the text becomes single spaces, and every
 other control or format character is shown as `�`, so none reaches the terminal.
@@ -2143,7 +2197,8 @@ $ ofs plugin records --factory work --limit 1
 The improve report of a factory ([`improve.md`](improve.md)): the signals in its event log
 (people sending work back, retries and cancels, failed checks, refused outputs, rework,
 denied permissions, failures, and failing scores of validated scorers that declare
-`x-improve: true`), grouped into patterns with a stable id, a count, the number of tasks and
+`x-improve: true`) and those the enabled plugins gave
+([`plugins.md`](plugins.md#signals)), grouped into patterns with a stable id, a count, the number of tasks and
 the task ids, and which patterns are candidates for a proposal (`x-ofs.improve.minSignals`
 signals from `minTasks` tasks, default 3 from 2). `--task` makes every pattern of one task a
 candidate; `--since` takes an ISO date or time or `90m`, `12h`, `7d`, `2w`;
