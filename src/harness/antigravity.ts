@@ -34,12 +34,15 @@ const OPENS_CALLS: readonly string[] = [
   ".gemini/config.json",
 ];
 
+/** The keys `agy` takes in place of a person's sign-in. */
+const KEYS: readonly string[] = ["GEMINI_API_KEY", "GOOGLE_API_KEY"];
+
 export function antigravityAdapter(): AdapterConfig {
   return {
     command: "agy",
     args: ["acp", "--gemini-dir", OWN_FOLDER],
     env: {},
-    stripEnv: ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+    stripEnv: [...KEYS],
     capabilities: {
       loadSession: true,
       mcp: { stdio: true, http: true, sse: false },
@@ -67,6 +70,8 @@ export function antigravityAdapter(): AdapterConfig {
       // The update comes while the next answer is awaited, and would else outrank it.
       echoesAnswers: true,
       repositoryFiles: OPENS_CALLS,
+      // Google asks for a key where nobody prompts (docs/harness.md, "Google's terms").
+      attendedUnlessKey: KEYS,
     },
   };
 }

@@ -45,6 +45,10 @@ has severity `error`.
      every adapter it can run on, by the same rule, whose program is not on this machine's `PATH`.
      `ofs doctor` names each missing program too: it fails on the one a worker of a registered
      factory runs on, and warns about any other, such as a review candidate's.
+   - **No agent for a task nobody attends**: `harness/attended-only`, a warning, for every worker
+     whose own agent and whose role's candidates are all for attended work only, in a factory with
+     an automation that is on and starts by itself. `ofs doctor` and every run report it too
+     ([execution.md](execution.md#an-agent-for-attended-work-only)).
 
      The other capability checks are errors about what this machine
      refuses to run and stay out of `ofs validate`, which answers whether the files are a valid

@@ -16,6 +16,7 @@ import type { PreparedWorkspace } from "../exec/workspace.js";
 import type {
   AgentDriver,
   EffectiveFactory,
+  EffectiveWorker,
   Gate,
   TurnLimits,
 } from "../model/types.js";
@@ -38,6 +39,8 @@ export interface AssessAsk {
   context: EventContext;
   /** The machine's default adapter, which a scorer's model runs on; the built-in one without it. */
   harnessType: string | undefined;
+  /** Throws `NoAgentError` when the judge's agent may not work on the task. */
+  mayAsk: (worker: EffectiveWorker) => void;
   limits: TurnLimits;
   signal: AbortSignal;
 }
@@ -70,6 +73,7 @@ export async function assessGate(
           policy,
           look,
           harnessType: ask.harnessType,
+          mayAsk: ask.mayAsk,
           opening: { gate: gate.name, visit, context },
           limits: ask.limits,
           signal: ask.signal,

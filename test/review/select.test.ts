@@ -22,6 +22,18 @@ const author = (roles: Roles) => {
   };
 };
 
+/** The models to choose from where Antigravity may not review. */
+const modelsWithoutAntigravity = (
+  mapping: RoleMapping,
+  tier: "medium" | "high",
+) =>
+  reviewerCandidates(
+    mapping,
+    { type: "x", model: "x" },
+    tier,
+    (adapter) => adapter !== "antigravity",
+  ).map(({ model }) => model);
+
 describe("the most independent reviewer available", () => {
   it("anthropic-only: a different model of the same family", () => {
     const choice = chooseReviewer(
@@ -262,6 +274,28 @@ describe("the most independent reviewer available", () => {
       candidate: { model: "opus", escalated: true },
       independence: "same-model-new-session",
     });
+  });
+
+  it("leaves out an agent that may not review, as an entry's own and as its escalation", () => {
+    const mapping: RoleMapping = {
+      adapter: "antigravity",
+      model: "gemini-4-neon",
+      escalation: { adapter: "codex", model: "gpt-6.1-sol" },
+      candidates: [
+        {
+          adapter: "claude-code",
+          model: "sonnet",
+          escalation: { adapter: "antigravity", model: "gemini-4-carbon" },
+        },
+      ],
+    };
+    const models = modelsWithoutAntigravity;
+    expect(models(mapping, "medium")).toEqual(["sonnet"]);
+    expect(models(mapping, "high")).toEqual(["gpt-6.1-sol"]);
+    // No escalation is left: the entries that may review do, on their standard models.
+    const { escalation: _, ...standard } = mapping;
+    expect(models(standard, "high")).toEqual(["sonnet"]);
+    expect(models({ ...standard, candidates: [] }, "medium")).toEqual([]);
   });
 
   it("without a mapping, the review worker reviews with its own harness", () => {

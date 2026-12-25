@@ -85,8 +85,10 @@ export interface TaskHold {
    * `gate-reopened`: a gate's row held an answer the log does not (decision 254), or its answer
    * cancelled the task, which was then retried (1020).
    * `factory-changed`: the factory's files changed since the task started (decision 257).
+   * `no-agent`: nobody attends the task, and no agent is named that may do its next turn
+   * (`attended.ts`).
    */
-  kind: "gate-reopened" | "factory-changed";
+  kind: "gate-reopened" | "factory-changed" | "no-agent";
   /** What happened and what a person runs. */
   message: string;
   /** The gate, for `gate-reopened`. */
@@ -96,8 +98,25 @@ export interface TaskHold {
   to?: string;
 }
 
+/**
+ * Agents whose sign-in is for attended work only were passed over for a worker's turns, because
+ * nobody attends the task (docs/execution.md, "An agent for attended work only"). The event's
+ * `worker` names the worker.
+ */
+interface AgentPassedOverPayload {
+  /** The worker's role; absent for one that declares none. */
+  role?: string;
+  /** The agents passed over, in the order the role names them. */
+  passed: { harness: string; model: string }[];
+  /** The agent that does the work; absent when none may: the task then waits. */
+  takes?: { harness: string; model: string };
+  /** Why, in a sentence; without `takes`, also what a person adds to the config. */
+  reason: string;
+}
+
 /** The payloads of the events of this module, by type (part of `PayloadMap`). */
 export interface HoldPayloadMap {
+  "agent.passed_over": AgentPassedOverPayload;
   "gate.reopened": GateReopenedPayload;
   "factory.digest_recorded": FactoryDigestRecordedPayload;
   "factory.changed": FactoryChangedPayload;

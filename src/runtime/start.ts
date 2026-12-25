@@ -26,6 +26,7 @@ import type { StopHow } from "./machine.js";
 import { RecentMap } from "./recent-map.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
+import { runOnBuild } from "./run-on-build.js";
 import { SettledEnds } from "./settled-ends.js";
 import { sleep } from "./sleep.js";
 import { SlotAsker, slotRequestOf, type WaitedSlot } from "./slots.js";
@@ -233,6 +234,7 @@ function outcomeText(outcome: RunOutcome): string {
     return "stopped in its command, which may have had effects: the next start fails the task, and ofs retry runs the command again";
   if (outcome.cut !== undefined)
     return `stopped during ${outcome.cut}; the next start runs that step again`;
+  if (outcome.held !== undefined) return `is held: ${outcome.held}`;
   const gate = outcome.openGates[0];
   // Only a stop ends a run whose task could go on.
   const status =
@@ -386,22 +388,16 @@ export async function runStartLoop(
     log(`running ${describeTask(entry, task)} (${task.status})`);
     const run = (async () => {
       try {
-        // A build of the files as they are now; a task still running on an older one keeps it.
-        // Read from the task's own source: a branch task stays on its commit (415).
-        const use = await runtime.use(entry, task.id);
-        let outcome: RunOutcome;
-        try {
-          outcome = await use.build.executor.run(task.id, {
-            ...watch,
-            actor: RUNTIME_ACTOR,
-            slotWaitedMs: slot.waitedMs,
-          });
-        } finally {
-          await use.done();
-        }
+        const outcome = await runOnBuild(runtime, entry, task.id, {
+          ...watch,
+          actor: RUNTIME_ACTOR,
+          slotWaitedMs: slot.waitedMs,
+        });
         // A finished task was run for the steps its end owed: once per process is enough.
         if (TERMINAL_STATUSES.includes(task.status))
           blockedUntil.set(key, Number.POSITIVE_INFINITY);
+        // It waits for an edit of the machine config: looked at again after the delay.
+        if (outcome.held !== undefined) block(key);
         log(`${describeTask(entry, task)} ${outcomeText(outcome)}`);
       } catch (error) {
         reportFailure(failures, { entry, task, key }, error);

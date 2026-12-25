@@ -18,6 +18,8 @@ const actorSchema = z.object({
   name: z.string(),
   /** The way in: a command, the MCP server, the control room, a poll, or the runner itself. */
   via: z.enum(["cli", "mcp", "control-room", "poll", "runtime"]),
+  /** The runtime started it for a task, an agent or a command: no person asked for what it does. */
+  ofTask: z.literal(true).optional(),
 });
 
 export type Actor = z.output<typeof actorSchema>;

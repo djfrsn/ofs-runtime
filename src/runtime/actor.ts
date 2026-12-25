@@ -4,9 +4,8 @@
  */
 import { userInfo } from "node:os";
 import { actorNameProblem, type Actor } from "../exec/actor.js";
-import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import { MachineConfigError } from "../registry/config.js";
-import { agentMarker } from "./agent-marker.js";
+import { agentActor, sessionMarker, startedForTask } from "./agent-marker.js";
 import type { Runtime } from "./runtime.js";
 
 /** Gives the person's name in place of the machine config's and the operating system's. */
@@ -130,11 +129,14 @@ export function delegateActor(
 
 /**
  * Who runs a command that is not a person's alone (`ofs run`, `resume`, `stop`, `score`): an agent
- * when its environment carries an agent's marker, else a person. The markers name no role.
+ * when its environment carries an agent's marker, else a person. The markers name no role. A command
+ * of a task runs under the person's name, and is marked as the task's.
  */
 export function commandActor(machine: Machine): Actor {
-  const inSession = (process.env[AGENT_SESSION_MARKER] ?? "") !== "";
-  if (inSession || agentMarker(machine.env) !== undefined)
-    return { kind: "agent", name: "agent", via: "cli" };
-  return { kind: "person", name: personName(machine), via: "cli" };
+  if (sessionMarker(machine.env) !== undefined)
+    return agentActor("cli", machine.env);
+  const name = personName(machine);
+  const actor: Actor = { kind: "person", name, via: "cli" };
+  if (startedForTask(machine.env)) actor.ofTask = true;
+  return actor;
 }

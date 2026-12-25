@@ -1008,8 +1008,11 @@ through the interfaces it supports, this protocol among them, and forbid using i
 software. The runtime does the first: it starts `agy` as it is and never touches its sign-in. That
 covers your own use, where you ask for the work. For a run that a schedule or a webhook starts with
 nobody prompting, Google's maintainers ask for a Gemini API key instead of the personal sign-in
-([issue 2301](https://github.com/google-antigravity/antigravity-cli/issues/2301)). The runtime does
-not tell the two apart: which roles and automations use this agent is up to you.
+([issue 2301](https://github.com/google-antigravity/antigravity-cli/issues/2301)). So the runtime
+does not use this agent on a task that nobody attends, unless a key reaches it: the next agent the
+role names under `candidates` does the work, and with none named the task waits. Only a person who
+answers one of the task's gates changes that, and no delegate
+([execution.md](execution.md#an-agent-for-attended-work-only)).
 
 A key needs two things. The preset removes `GEMINI_API_KEY` and `GOOGLE_API_KEY`, so that a key left
 in your shell bills nothing; a machine that means to use one keeps it:
@@ -1044,6 +1047,7 @@ adapters this machine's role mapping reaches besides the one in the worker's har
 | `harness/auth-secret-unsupported` | `harness.auth.source: secret`: the runtime never handles credential values. |
 | `harness/permissions-not-enforced` (warning) | The worker can run on an adapter that does not send permission requests, so the runtime's permission policy cannot apply to it. One per worker, naming the adapters: its own `harness.type` and, through `alsoRunsOn`, the adapters its role's escalation and candidates name. The `codex` preset declares this. |
 | `harness/program-missing` (warning, `ofs validate` only) | The program of an adapter the worker can run on is not on this machine. A run and `ofs doctor` report it in their own way. |
+| `harness/attended-only` (warning) | An automation of the factory starts tasks by itself, and the worker has no agent for them: its own and its role's `candidates` are all for attended work only ([execution.md](execution.md#an-agent-for-attended-work-only)). One per worker, naming the automations and what to add. |
 
 The same step checks one thing that is not about an adapter: `checkRunShells` (`src/exec/shells.ts`)
 reports `commands/shell-missing` for every command stage whose `x-ofs.run.shell` is not on this
@@ -1051,9 +1055,10 @@ machine's `PATH`, naming the stage and the shell. A missing shell fails every vi
 stage and there is nobody to ask again, so the factory is refused before a task starts, and
 `ofs doctor` shows it for a registered factory.
 
-All but the last runs before a run, in `ofs doctor` and in the control room's map. `ofs validate` runs
-the two warnings of this table — `harness/permissions-not-enforced` (`permissionDiagnostics`) and
-`harness/program-missing` (`programDiagnostics`) — and none of the errors, which say what this machine refuses to run rather than what is wrong with
+All but `harness/program-missing` run before a run, in `ofs doctor` and in the control room's map. `ofs validate` runs
+the three warnings of this table — `harness/permissions-not-enforced` (`permissionDiagnostics`),
+`harness/program-missing` (`programDiagnostics`) and `harness/attended-only`
+(`attendedDiagnostics`, `src/review/attended.ts`) — and none of the errors, which say what this machine refuses to run rather than what is wrong with
 the files (step 6 of [validation.md](validation.md), 289).
 
 At session start the declared `loadSession` and HTTP/SSE MCP support are compared with

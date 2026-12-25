@@ -27,6 +27,14 @@ import { documentsForTurn } from "../documents/copies.js";
 import { withDocuments } from "../documents/prompt.js";
 import { collectStageDocuments } from "../documents/stage.js";
 import { noteActor, type Actor } from "./actor.js";
+import {
+  assertMayRun,
+  attendedHolds,
+  isUnattended,
+  NoAgentError,
+  passedOverNews,
+  recordHeld,
+} from "./attended.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
 import {
   commandCwd,
@@ -394,6 +402,8 @@ export interface RunOutcome {
   failureReason?: string;
   /** The phase whose work `RunSignals.quit` stopped, when it stopped some. */
   cut?: Phase["kind"];
+  /** Set while no agent is named that may do the task's next turn: what a person adds (`attended.ts`). */
+  held?: string;
   /** Open gates of the task (when `status` is `waiting_gate`). */
   openGates: GateRecord[];
 }
@@ -776,6 +786,7 @@ export class Executor {
         review: options.review ?? new ReviewPolicy(),
       },
       options.roles,
+      (taskId) => isUnattended(this.store, taskId),
     );
     this.digest = options.factoryDigest ?? factoryDigest(options.factory);
     this.freshDigest = options.freshDigest;
@@ -1318,6 +1329,9 @@ export class Executor {
     };
     if (task.failureReason !== undefined)
       outcome.failureReason = task.failureReason;
+    if (TERMINAL_STATUSES.includes(task.status)) return outcome;
+    const [hold] = attendedHolds(this.store, taskId);
+    if (hold !== undefined) outcome.held = hold.message;
     return outcome;
   }
 
@@ -1564,8 +1578,8 @@ export class Executor {
 
   /**
    * Computes the next step from a committed position. Returns undefined while a gate is open,
-   * while a command stage waits for the time its next run is due, and while the agent of the
-   * next turn is at its usage limit.
+   * while a command stage waits for the time its next run is due, while the agent of the next
+   * turn is at its usage limit, and while no agent is named that may do that turn.
    */
   private async step(rs: RunState, pos: Position): Promise<Commit | undefined> {
     const limit = limitStep(this.store, rs.task);
@@ -1599,15 +1613,27 @@ export class Executor {
           );
       }
     } catch (error) {
-      if (error instanceof ConfigError)
-        return this.fail(pos, pos, error.message, []);
-      if (error instanceof AgentLimitError) {
-        const stage = "stage" in pos.phase ? pos.phase.stage : undefined;
-        const wait = beginWait(error, this.scopeContext(pos, stage));
-        return { ...wait, position: pos };
-      }
-      throw error;
+      return this.stepStopped(rs, pos, error);
     }
+  }
+
+  /** What a step that threw comes to: a failure, a wait, or a hold; any other error goes on. */
+  private stepStopped(
+    rs: RunState,
+    pos: Position,
+    error: unknown,
+  ): Commit | undefined {
+    if (error instanceof ConfigError)
+      return this.fail(pos, pos, error.message, []);
+    const stage = "stage" in pos.phase ? pos.phase.stage : undefined;
+    if (error instanceof AgentLimitError) {
+      const wait = beginWait(error, this.scopeContext(pos, stage));
+      return { ...wait, position: pos };
+    }
+    if (!(error instanceof NoAgentError)) throw error;
+    const run = { taskId: rs.task.id, owner: rs.runner };
+    recordHeld(this.store, run, error, stage);
+    return undefined;
   }
 
   private async stepEdges(
@@ -3860,6 +3886,8 @@ export class Executor {
       factory: this.factory,
       store: this.store,
       driver: this.driver,
+      mayAsk: (judge) =>
+        assertMayRun(this.roles.unattendedOf(rs.task.id), judge),
       workspace: rs.workspace,
       task: rs.task,
       gate,
@@ -4127,12 +4155,24 @@ export class Executor {
   }
 
   /**
-   * Throws when the run was stopped or the turn's agent is at a usage limit. Before anything of
-   * the turn is written: one that is not asked leaves no trace of having begun.
+   * Throws when the run was stopped, the turn's agent may not work on the task, or it is at a
+   * usage limit. Before anything of the turn is written: one that is not asked leaves no trace of
+   * having begun.
    */
   private mayAsk(rs: RunState, request: TurnRequest): void {
     if (rs.signal.aborted) throw rs.signal.reason;
+    const rule = this.roles.unattendedOf(rs.task.id);
+    assertMayRun(rule, request.worker, rule?.passing[request.worker.id]);
     if (this.driver instanceof LimitedDriver) this.driver.admit(request);
+  }
+
+  /** Says once who was passed over for the turn's worker; a reviewer's is said where it is chosen. */
+  private sayPassedOver(rs: RunState, { worker, review, context }: TurnAsk) {
+    const { id } = rs.task;
+    const passing = this.roles.unattendedOf(id)?.passing[worker.id];
+    if (passing === undefined || review === true) return;
+    const news = passedOverNews(this.store, id, passing, context);
+    this.store.append(id, news, context);
   }
 
   private async turn(rs: RunState, asking: TurnAsk): Promise<AskedTurn> {
@@ -4164,6 +4204,7 @@ export class Executor {
       visit: meta.visit,
     };
     const trees = await guardBefore(guard, guarded);
+    this.sayPassedOver(rs, ask);
     // Written before the step ends, in a transaction of its own: without it a turn of
     // twenty minutes leaves no trace until it returns (docs/events.md).
     const started: PayloadMap["turn.started"] = defined({

@@ -146,9 +146,23 @@ describe("the actor of a command", () => {
   it("is an agent when the shell carries a coding agent's marker", async () => {
     const { run } = await scratch();
     const id = taskIdFrom(await start(run, { CLAUDECODE: "1" }));
-    expect(await payloads(run, id, "task.created")).toMatchObject([
-      { actor: { kind: "agent", name: "agent", via: "cli" } },
-    ]);
+    const actor = { kind: "agent", name: "agent", via: "cli" };
+    const [created] = await payloads(run, id, "task.created");
+    expect(created?.["actor"]).toEqual(actor);
+
+    // The runtime's own marker: an agent it runs for a task.
+    const env = { CLAUDECODE: "1", OFS_AGENT_SESSION: "1" };
+    const other = taskIdFrom(await start(run, env));
+    const [followUp] = await payloads(run, other, "task.created");
+    expect(followUp?.["actor"]).toEqual({ ...actor, ofTask: true });
+  });
+
+  it("is the person, marked as the task's, for a command the runtime runs for a task", async () => {
+    const { run } = await scratch();
+    const env = { OFS_ACTOR: "alex", OFS_TASK_ID: "t-other" };
+    const id = taskIdFrom(await start(run, env));
+    const [created] = await payloads(run, id, "task.created");
+    expect(created?.["actor"]).toEqual({ ...person("alex"), ofTask: true });
   });
 
   it("is on the events of resume, resolve, a gate's note and its answer", async () => {

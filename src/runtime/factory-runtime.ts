@@ -114,6 +114,8 @@ export class FactoryRuntime {
   readonly driver: AgentDriver;
   /** Warnings from validation and the capability check. */
   readonly warnings: Diagnostic[];
+  /** The workers under the machine's roles as they are now, for a turn beside a task's own. */
+  readonly roles: (() => MachineRoles) | undefined;
   /** The digest new tasks record and running tasks are checked against (decision 256). */
   readonly digest: string;
 
@@ -124,6 +126,7 @@ export class FactoryRuntime {
     this.store = store;
     this.driver = driver;
     this.warnings = warnings;
+    this.roles = options.roles;
     this.digest = options.digest;
     const executorOptions: ExecutorOptions = {
       factory: effective,

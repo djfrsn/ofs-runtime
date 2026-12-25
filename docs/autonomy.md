@@ -111,7 +111,9 @@ Each vote is a turn in a new conversation and in an empty scratch folder, on the
 the machine's default adapter, under the factory's turn limits. The votes are asked one after
 another. The first that is not a valid `no-person` decides `person`, and the rest are not asked.
 An answer that is not valid, a failed turn, and a turn that was cut or did not end by itself are
-no valid vote; the judge is not asked to correct one.
+no valid vote; the judge is not asked to correct one. Where the adapter may not work on the task
+([execution.md](execution.md#an-agent-for-attended-work-only)), no judge is asked, and that decides
+`person` too.
 
 ## What is recorded
 

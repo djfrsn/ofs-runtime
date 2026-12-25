@@ -6,7 +6,6 @@
 import { z } from "zod";
 import { taskTicket } from "../deliver/state.js";
 import { documentsProblem } from "../documents/attach.js";
-import { MCP_ACTOR } from "../exec/actor.js";
 import { listedCriteria } from "../exec/criteria.js";
 import { parseEffort } from "../exec/effort.js";
 import { renderLogText } from "../exec/log.js";
@@ -17,6 +16,7 @@ import {
   selectFactory,
   type SelectOptions,
 } from "../registry/registry.js";
+import { agentActor } from "../runtime/agent-marker.js";
 import {
   listFactories,
   listOpenGates,
@@ -334,7 +334,7 @@ function startOptionsOf(
   factory: string,
 ): StartOptions {
   const start: StartOptions = { request: args.request, factory, detach: true };
-  start.actor = MCP_ACTOR;
+  start.actor = agentActor("mcp");
   if (args.stage !== undefined) start.entryStage = args.stage;
   if (args.name !== undefined) start.name = args.name;
   if (args.ticket !== undefined) start.ticket = args.ticket;

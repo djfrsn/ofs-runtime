@@ -125,6 +125,7 @@ function failedTaskView(
 const HOLD_EVENTS = new Map([
   ["gate.reopened", "gate-reopened"],
   ["factory.changed", "factory-changed"],
+  ["agent.passed_over", "no-agent"],
 ]);
 
 /** The tasks of a log that something held at some time, and when each kind of hold last began. */

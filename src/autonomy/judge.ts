@@ -7,6 +7,7 @@
  */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { NoAgentError } from "../exec/attended.js";
 import { isSimulatedCrash } from "../exec/errors.js";
 import {
   newEvent,
@@ -28,7 +29,12 @@ import {
 import { judgeWorker, type EffectiveScorer } from "../measure/scorers.js";
 import { agentLimitOf } from "../model/agent-limit.js";
 import { turnCutOf } from "../model/turn-cut.js";
-import type { AgentDriver, TurnLimits, TurnResult } from "../model/types.js";
+import type {
+  AgentDriver,
+  EffectiveWorker,
+  TurnLimits,
+  TurnResult,
+} from "../model/types.js";
 import { DEFAULT_HARNESS_TYPE } from "../resolve/effective.js";
 import { autonomyEvidence } from "./evidence.js";
 import type { Policy } from "./policy.js";
@@ -51,6 +57,8 @@ interface VoteAsk {
   look: Undecided;
   /** The machine's default adapter (a scorer names a model and no adapter); the built-in one without it. */
   harnessType: string | undefined;
+  /** Throws `NoAgentError` when the judge's agent may not work on the task; absent when every one may. */
+  mayAsk?: ((worker: EffectiveWorker) => void) | undefined;
   /** The gate and its stage's visit when it is opening now; absent when a past one is replayed. */
   opening?: { gate: string; visit: number; context: EventContext };
   limits?: TurnLimits | undefined;
@@ -106,6 +114,8 @@ function givenVotes(ask: JudgeSetup): AutonomyVote[] {
 
 /** Why a turn that threw gave no vote, in one line. */
 function turnFailure(error: unknown): string {
+  if (error instanceof NoAgentError)
+    return `no judge was asked: ${error.message}`;
   const cut = error instanceof Error ? turnCutOf(error) : undefined;
   return cut === undefined
     ? `the judge's turn failed: ${describeError(error)}`
@@ -177,6 +187,15 @@ const endsTheStep = ({ opening }: JudgeSetup, error: unknown): boolean =>
   isSimulatedCrash(error) ||
   (opening !== undefined && agentLimitOf(error) !== undefined);
 
+/** Runs the judge if it may work on the task; one that is not asked leaves no `turn.started`. */
+async function runAllowed(
+  { mayAsk }: JudgeSetup,
+  request: JudgeRequest,
+): ReturnType<typeof runJudge> {
+  mayAsk?.(request.worker);
+  return runJudge(request);
+}
+
 /** One judge turn; an abort and what ends the step go on as they are, any other failure is an answer without a label. */
 async function askJudge(
   ask: JudgeSetup,
@@ -184,7 +203,7 @@ async function askJudge(
 ): Promise<Answer> {
   let outcome: Awaited<ReturnType<typeof runJudge>>;
   try {
-    outcome = await runJudge(request);
+    outcome = await runAllowed(ask, request);
   } catch (error) {
     if (ask.signal?.aborted === true) throw ask.signal.reason;
     if (endsTheStep(ask, error)) throw error;

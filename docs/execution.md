@@ -2301,6 +2301,41 @@ sign-in to find out, so two accounts used one after the other in one folder coun
 limit of one model counts for the agent: its other models wait with it. Antigravity has two
 quotas, so its Gemini models and its Claude and GPT models wait apart.
 
+### An agent for attended work only
+
+The sign-in of some agents is for work a person asks for. Of the presets that is Antigravity's
+([harness.md](harness.md#googles-terms-and-when-to-use-an-api-key)). It is a fact of the preset and
+no key of any config. It does not hold where one of the agent's API keys reaches it (for
+Antigravity `GEMINI_API_KEY` or `GOOGLE_API_KEY`, kept with `stripEnv: false` or written in
+`$OFS_HOME/.env`): then the person pays by key.
+
+**Which tasks nobody attends.** The `actor` of `task.created` says it
+([events.md](events.md#who-caused-an-event)): the runtime itself, for a schedule or a poll, or an
+agent or a command that the runtime runs for another task. A schedule that a person runs now starts a task of that
+person; the tasks of a poll have the poll as their actor also when a person asked for it. A task
+that a person, or an agent session of theirs, started is attended to its end. Any other is
+attended from the moment a person answers one of its gates. An answer by a delegate, which can be an
+agent with nobody there, one by the gate's own policy, a retry and a message do not count. An answer
+in a log from before the `actor` was recorded counts as a person's.
+
+**Another agent does the work.** On a task nobody attends the role's `candidates` in the machine
+config are tried in their order, and the first that may do the work gets the turns of that worker.
+A reviewer is the most independent of the entries that are left
+([review.md](review.md#the-most-independent-reviewer)). The log says who was passed over, why, and
+who works instead, with `agent.passed_over` ([events.md](events.md#agent-turns)). The task's title
+is written by another agent of the factory, or not at all.
+
+**No other agent is named.** The turn does not start, and no attempt is used. The task keeps its
+status and is held: `ofs show`, the runner's output and the task's page say which worker has no
+agent and what to add to the config. The roles are read again each time the runner looks at the
+task, which it does about once a minute, so the task goes on by itself once the config names an
+agent. `ofs start --drain` ends while tasks are only held. `ofs doctor` and `ofs validate` warn of
+it before any task, when an automation of the factory is on (`harness/attended-only`).
+
+A gate's judge on such an agent is not asked, which decides for a person ([autonomy.md](autonomy.md)).
+On a machine where no worker, no role and not the default harness reaches such an agent, none of
+this applies.
+
 ### Git locks
 
 A `git` that is killed leaves its lock file behind (`index.lock`, `HEAD.lock`, a

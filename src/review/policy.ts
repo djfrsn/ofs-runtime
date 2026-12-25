@@ -15,6 +15,7 @@ import type {
   RiskTier,
 } from "../exec/events.js";
 import { newEvent } from "../exec/events.js";
+import { passedOverEvent, type AttendedRule } from "../exec/attended.js";
 import { askedAnswers } from "../exec/edge-gate.js";
 import { effortLevel, taskEffort, type TaskEffort } from "../exec/effort.js";
 import type { Store } from "../exec/store.js";
@@ -31,6 +32,7 @@ import type {
 } from "../model/types.js";
 import type { AdapterConfig } from "../harness/adapters.js";
 import { diffStats, renderDiff, taskDiff } from "./diff.js";
+import { eligibleReviewers } from "./eligible.js";
 import {
   readReviewContext,
   withAnswers,
@@ -46,7 +48,6 @@ import { computeRisk, riskConfig, type ModelTier } from "./risk.js";
 import { deriveFamily, workerRole, type RoleMapping } from "./roles.js";
 import {
   chooseReviewer,
-  reviewerCandidates,
   type AuthorModel,
   type ReviewerCandidate,
 } from "./select.js";
@@ -68,6 +69,8 @@ export interface ReviewPolicyOptions {
   roles?: Readonly<Record<string, RoleMapping>>;
   /** The level a worker declares in the factory files (above). Without it there is no fallback. */
   declaredLevel?: DeclaredLevel;
+  /** For the tasks nobody attends: which agents may review them. Without it every agent may. */
+  attended?: AttendedRule | undefined;
 }
 
 /**
@@ -80,9 +83,11 @@ export function reviewPolicyFor(
   roles: Readonly<Record<string, RoleMapping>>,
   factory: Pick<EffectiveFactory, "workers">,
   adapters: Readonly<Record<string, AdapterConfig>>,
+  attended?: AttendedRule,
 ): ReviewPolicy {
   return new ReviewPolicy({
     roles,
+    attended,
     declaredLevel: (workerId, adapter) => {
       const level = factory.workers[workerId]?.harness.reasoningLevel;
       const selectable =
@@ -297,10 +302,12 @@ export async function acceptReviewOutputs(input: {
 export class ReviewPolicy {
   private readonly roles: Readonly<Record<string, RoleMapping>>;
   private readonly declaredLevel: DeclaredLevel | undefined;
+  private readonly attended: AttendedRule | undefined;
 
   constructor(options: ReviewPolicyOptions = {}) {
     this.roles = options.roles ?? {};
     this.declaredLevel = options.declaredLevel;
+    this.attended = options.attended;
   }
 
   private mappingOf(
@@ -316,12 +323,11 @@ export class ReviewPolicy {
       return { adapter: "unknown", model: "unknown", family: "unknown" };
     const { type: adapter, model } = worker.harness;
     const mapping = this.mappingOf(worker);
-    const family =
-      mapping?.family !== undefined &&
-      mapping.adapter === adapter &&
-      mapping.model === model
-        ? mapping.family
-        : deriveFamily(adapter, model);
+    // A candidate of the role may have done the work (`src/exec/attended.ts`).
+    const ran = [mapping, ...(mapping?.candidates ?? [])].find(
+      (entry) => entry?.adapter === adapter && entry.model === model,
+    );
+    const family = ran?.family ?? deriveFamily(adapter, model);
     return { adapter, model, family };
   }
 
@@ -373,15 +379,23 @@ export class ReviewPolicy {
     const author = findAuthor(events, factory, settings);
     const authorModel = this.authorModel(asItRan(events, author, factory));
     const tier: RiskTier = risk.tier;
-    const choice = chooseReviewer(
-      reviewerCandidates(
-        this.mappingOf(reviewWorker),
-        reviewWorker.harness,
-        tier,
-      ),
-      authorModel,
+    const { candidates, passing } = eligibleReviewers(
+      reviewWorker,
+      this.mappingOf(reviewWorker),
+      tier,
+      this.attended,
     );
+    const choice = chooseReviewer(candidates, authorModel);
     const c = choice.candidate;
+    const reviewerContext: EventContext = {
+      ...input.context,
+      adapter: c.adapter,
+      model: c.model,
+    };
+    if (passing !== undefined) {
+      passing.takes = { harness: c.adapter, model: c.model };
+      out.push(passedOverEvent(store, taskId, passing, reviewerContext));
+    }
     const role = workerRole(reviewWorker);
     const assigned: ReviewAssignment = {
       visit,
@@ -403,13 +417,7 @@ export class ReviewPolicy {
       declared: this.declaredLevel,
     });
     if (level !== undefined) assigned.reasoningLevel = level;
-    out.push(
-      newEvent("review.assigned", assigned, {
-        ...input.context,
-        adapter: c.adapter,
-        model: c.model,
-      }),
-    );
+    out.push(newEvent("review.assigned", assigned, reviewerContext));
 
     const earlier = earlierReviews(events, stage.name, visit);
     const ask: ReviewPromptInput = {

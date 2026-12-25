@@ -465,13 +465,13 @@ export class Runtime {
       roles: assembly.rolesReader({
         validated,
         adapters,
+        env: this.env,
         built: config,
         config: () => this.config(),
         check: checkUnder,
         unusable: (why) => this.configFile.problem(entry.id, why),
       }),
-      // The commands the runtime runs for this factory see the fixed list and the names this
-      // machine passes through, and nothing else of the runtime's environment (docs/config.md).
+      // Its commands see the fixed list and the names this machine passes through (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },
       ...assembly.ofMachine(config, this.env, this.forge, this.options.timing),
       changeLimits: assembly.changeLimitsOf(entry, config, this.env),

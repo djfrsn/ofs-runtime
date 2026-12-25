@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RUNTIME_ACTOR } from "../exec/actor.js";
+import { isUnattended } from "../exec/attended.js";
 import {
   newEvent,
   type EventContext,
@@ -230,6 +231,21 @@ async function writeOne(writing: Writing): Promise<void> {
   }
 }
 
+/** The workers whose agents may write the task's title: of a task nobody attends, not every one (`attended.ts`). */
+function workersFor(
+  { store, effective, roles }: FactoryRuntime,
+  taskId: string,
+): Record<string, EffectiveWorker> {
+  const unattended = roles?.().unattended;
+  if (unattended === undefined || !isUnattended(store, taskId))
+    return effective.workers;
+  return Object.fromEntries(
+    Object.entries(unattended.workers).filter(([, { harness }]) =>
+      unattended.mayRun(harness.type),
+    ),
+  );
+}
+
 /** The process that wrote the claim, while it lives. */
 function claimedBy(file: string): number | undefined {
   try {
@@ -358,14 +374,15 @@ export class Titles {
   }
 
   private async inFolder(
-    { store, effective, createDriver }: FactoryRuntime,
+    prepared: FactoryRuntime,
     taskId: string,
     cwd: string,
   ): Promise<void> {
+    const { store, effective, createDriver } = prepared;
     const { signal } = this.stopped;
     const task = store.getTask(taskId);
     const agent = titleAgent(
-      effective,
+      { foreman: effective.foreman, workers: workersFor(prepared, taskId) },
       this.runtime.config(),
       this.runtime.env,
     );

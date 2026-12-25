@@ -517,6 +517,10 @@ At high risk the choice is made among the entries that have an `escalation` mode
 model (see [Risk tiers](#risk-tiers)); when none has one, among all entries on their standard
 models.
 
+On a task nobody attends, an entry whose agent is for attended work only is left out before the
+choice, and so is an escalation to such an agent
+([execution.md](execution.md#an-agent-for-attended-work-only)).
+
 Because any entry may be the one a task uses, the checks look at every adapter a mapping names,
 not only the role's own: a role whose escalation or whose `candidates` name an adapter that does
 not ask for permission (the `codex` preset) makes `ofs validate` and `ofs doctor` warn with

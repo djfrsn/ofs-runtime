@@ -7,6 +7,7 @@ import type { MachineRoles } from "../exec/task-roles.js";
 import type { AdapterConfig } from "../harness/adapters.js";
 import type { Diagnostic, EffectiveFactory } from "../model/types.js";
 import type { MachineConfig, RoleMapping } from "../registry/config.js";
+import { unattendedWorkers } from "../review/attended.js";
 import { reviewPolicyFor } from "../review/policy.js";
 import { applyRoles, machineRoles } from "../review/roles.js";
 
@@ -17,6 +18,8 @@ interface RolesReaderOptions {
   validated: EffectiveFactory;
   /** The adapters this build's driver knows. */
   adapters: Record<string, AdapterConfig>;
+  /** The environment the agents are started from: whether one is given an API key. */
+  env: NodeJS.ProcessEnv;
   /** The machine config the build was made with; its roles were checked. */
   built: MachineConfig;
   /** The machine config as it is now, or the last valid one. */
@@ -28,15 +31,31 @@ interface RolesReaderOptions {
 }
 
 export function rolesReader(options: RolesReaderOptions): () => MachineRoles {
-  const { validated, adapters } = options;
-  const under = (roles: Roles, effective: EffectiveFactory): MachineRoles => ({
-    workers: effective.workers,
-    review: reviewPolicyFor(roles, validated, adapters),
-  });
-  const first = machineRoles(options.built, validated);
-  let last = under(first, applyRoles(validated, first, adapters).effective);
+  const { validated, adapters, env } = options;
+  const under = (
+    roles: Roles,
+    { workers }: EffectiveFactory,
+    { defaultHarness }: MachineConfig,
+  ): MachineRoles => {
+    const review = reviewPolicyFor(roles, validated, adapters);
+    const all: MachineRoles = { workers, review };
+    const ask = { validated, roles, adapters, env };
+    // The judge of a gate's policy runs on the default harness, whatever the workers run on.
+    const rule = unattendedWorkers(ask, { workers }, defaultHarness);
+    if (rule !== undefined)
+      all.unattended = {
+        ...rule,
+        review: reviewPolicyFor(roles, validated, adapters, rule),
+      };
+    return all;
+  };
+  const { built } = options;
+  const first = machineRoles(built, validated);
+  const start = applyRoles(validated, first, adapters).effective;
+  let last = under(first, start, built);
   return () => {
-    const roles = machineRoles(options.config(), validated);
+    const config = options.config();
+    const roles = machineRoles(config, validated);
     const applied = applyRoles(validated, roles, adapters);
     const errors = [
       ...applied.diagnostics,
@@ -47,7 +66,7 @@ export function rolesReader(options: RolesReaderOptions): () => MachineRoles {
       return last;
     }
     options.unusable(undefined);
-    last = under(roles, applied.effective);
+    last = under(roles, applied.effective, config);
     return last;
   };
 }

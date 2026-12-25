@@ -92,14 +92,16 @@ function toCandidate(entry: Listed, tier: RiskTier): ReviewerCandidate {
 
 /**
  * The reviewers a review stage may use, in order. Without a mapping (no machine config, as in
- * the executor's own tests) the only candidate is the review worker's own harness.
+ * the executor's own tests) the only candidate is the review worker's own harness. An adapter that
+ * `mayRun` refuses is left out, as an entry's own and as an escalation's; none may be left.
  */
 export function reviewerCandidates(
   mapping: RoleMapping | undefined,
   fallback: EffectiveHarness,
   tier: RiskTier,
+  mayRun: (adapter: string) => boolean = () => true,
 ): ReviewerCandidate[] {
-  const listed: Listed[] = mapping
+  const named: Listed[] = mapping
     ? [mapping, ...(mapping.candidates ?? [])]
     : [
         {
@@ -108,14 +110,22 @@ export function reviewerCandidates(
           reasoningLevel: fallback.reasoningLevel,
         },
       ];
+  const listed = named.map((entry) =>
+    entry.escalation === undefined ||
+    mayRun(entry.escalation.adapter ?? entry.adapter)
+      ? entry
+      : { ...entry, escalation: undefined },
+  );
   // High risk: an escalation model reviews when the mapping names one anywhere.
   const escalating =
     tier === "high"
       ? listed.filter((entry) => entry.escalation !== undefined)
       : [];
-  return (escalating.length > 0 ? escalating : listed).map((entry) =>
-    toCandidate(entry, tier),
-  );
+  const eligible =
+    escalating.length > 0
+      ? escalating
+      : listed.filter(({ adapter }) => mayRun(adapter));
+  return eligible.map((entry) => toCandidate(entry, tier));
 }
 
 export function independence(

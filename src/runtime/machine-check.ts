@@ -10,6 +10,7 @@ import { checkCapabilities } from "../harness/capabilities.js";
 import { factoryPermissionPolicy } from "../harness/factory-policy.js";
 import type { Diagnostic, EffectiveFactory } from "../model/types.js";
 import type { MachineConfig } from "../registry/config.js";
+import { attendedDiagnostics } from "../review/attended.js";
 import {
   applyRoles,
   machineRoles,
@@ -49,6 +50,10 @@ export function checkOnMachine(
     // ask again: the factory is refused before a task starts (docs/execution.md).
     ...checkRunShells(roles.effective, env),
     ...policyDiagnostics,
+    ...attendedDiagnostics(
+      { validated, roles: mappings, adapters, env },
+      roles.effective,
+    ),
   ];
   return {
     adapters,

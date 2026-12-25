@@ -1,9 +1,10 @@
 /**
  * The checks against this machine's config: the roles, for `ofs validate`, `ofs register`,
  * `ofs doctor` and the check before a run (the last two go through the runtime assembly), and
- * `ofs validate`'s two checks of the agents (`validateOnMachine`).
+ * `ofs validate`'s three checks of the agents (`validateOnMachine`).
  */
 import { existsSync } from "node:fs";
+import { withEnvFile } from "../exec/home.js";
 import { resolveAdapters } from "../harness/adapters.js";
 import {
   permissionDiagnostics,
@@ -16,6 +17,7 @@ import {
   readConfig,
   type MachineConfig,
 } from "../registry/config.js";
+import { attendedDiagnostics } from "./attended.js";
 import { applyRoles, machineRoles, workerRoleAdapters } from "./roles.js";
 
 /** `roles/unmapped` and `roles/unknown-adapter` errors of a factory on a machine. */
@@ -43,8 +45,10 @@ export function roleDiagnostics(
  *
  * - `harness/program-missing` for every worker that can run on an adapter whose program is not on
  *   this machine, by the same rule. A warning, as the one before.
+ * - `harness/attended-only` for every worker with no agent for the tasks that the factory's
+ *   automations start by themselves (`attended.ts`). A warning too.
  *
- * Only these two checks of the agents run here. The others are errors about what the runtime refuses
+ * Only these three checks of the agents run here. The others are errors about what the runtime refuses
  * to run, and `ofs validate` answers "are these files a valid factory" — an error that depends on
  * the machine would make the same files valid here and invalid there (289).
  */
@@ -66,5 +70,9 @@ export function validateOnMachine(
       : []),
     ...permissionDiagnostics(mapped.effective, adapters, { alsoRunsOn }),
     ...programDiagnostics(mapped.effective, adapters, env, alsoRunsOn),
+    ...attendedDiagnostics(
+      { validated: effective, roles, adapters, env: withEnvFile(env) },
+      mapped.effective,
+    ),
   ];
 }

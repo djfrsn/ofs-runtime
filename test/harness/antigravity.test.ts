@@ -8,6 +8,7 @@ import {
   locateAdapter,
   resolveAdapters,
 } from "../../src/harness/adapters.js";
+import { attendedOnly } from "../../src/harness/attended.js";
 import { AcpAgentDriver } from "../../src/harness/driver.js";
 import { MemorySessionTable } from "../../src/harness/session-table.js";
 import { stripFor } from "../../src/harness/env.js";
@@ -61,6 +62,18 @@ describe("the antigravity preset", () => {
       "GEMINI_API_KEY",
       "GOOGLE_API_KEY",
     ]);
+  });
+
+  it("is for attended work only, unless a key reaches it", () => {
+    const key = { GOOGLE_API_KEY: "x" };
+    expect(attendedOnly(preset, {})).toBe(true);
+    expect(attendedOnly(preset, key)).toBe(true);
+    expect(attendedOnly(set(false), {})).toBe(true);
+    expect(attendedOnly(set(false), { GEMINI_API_KEY: " " })).toBe(true);
+    expect(attendedOnly(set(false), key)).toBe(false);
+    expect(attendedOnly({ ...preset, env: key }, {})).toBe(false);
+    for (const [name, adapter] of Object.entries(builtinAdapters()))
+      expect(attendedOnly(adapter, {}), name).toBe(name === "antigravity");
   });
 
   it("keeps what the machine config cannot say when an entry overrides a field", () => {

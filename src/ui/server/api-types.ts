@@ -333,6 +333,7 @@ export interface TaskHoldView {
    * `gate-reopened`: a gate's row held an answer the log does not (decision 254), or its answer
    * cancelled the task, which was then retried (1020).
    * `factory-changed`: the factory's files changed since the task started (decision 257).
+   * `no-agent`: nobody attends the task, and no agent is named that may do its next turn.
    */
   kind: string;
   /** What happened and what a person runs. */

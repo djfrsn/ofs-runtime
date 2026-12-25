@@ -18,6 +18,12 @@ import {
 } from "./event-parts.ts";
 import { stageLook } from "./stage-look.ts";
 
+/** An agent as an event names it: its harness and its model. */
+const named = (agent: unknown) =>
+  [str(obj(agent)["harness"]), str(obj(agent)["model"])]
+    .filter(Boolean)
+    .join(" / ");
+
 const HOW = new Map([
   ["code", "by a rule"],
   ["output", "by an output"],
@@ -296,6 +302,20 @@ export const SAYS_FLOW = {
       { code: str(p["gate"]) ?? "" },
       " answered; the task continues",
     ),
+  "agent.passed_over": (p, event) => {
+    const worker = event.worker ?? "the worker";
+    const waits = p["takes"] === undefined;
+    return plain(
+      waits ? "clock" : "info",
+      waits
+        ? `Waiting: no agent may do the work of ${worker}`
+        : `${worker} runs on ${named(p["takes"])}`,
+      ...quiet(
+        `passed over ${list(p["passed"]).map(named).join(", ")}`,
+        str(p["reason"]),
+      ),
+    );
+  },
   "gate.noted": (p) =>
     plain(
       "hand",

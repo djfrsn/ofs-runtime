@@ -3,6 +3,7 @@ import type { JsonObject } from "../model/types.js";
 import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { actorSuffix } from "./actor.js";
 import { doneByText } from "./answerer.js";
+import { describePassedOver } from "./attended.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import {
   describeEdgeChoice,
@@ -414,6 +415,7 @@ const DESCRIBERS = [
   describeMessageEvent,
   describeSlotEvent,
   describeLimitedEvent,
+  describePassedOver,
 ];
 
 function lastLine(text: string): string {

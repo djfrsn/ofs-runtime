@@ -19,6 +19,11 @@ export interface AgentWays {
    * asking the runtime. A turn does not run beside one (`repository-guard.ts`).
    */
   repositoryFiles?: readonly string[];
+  /**
+   * The agent's own sign-in is for work a person asked for, so it does none of a task nobody
+   * attends (`attended.ts`), unless one of these keys reaches it: then the person pays by key.
+   */
+  attendedUnlessKey?: readonly string[];
 }
 
 /** The part of `_meta` that brings a worker's system prompt to the agent. */

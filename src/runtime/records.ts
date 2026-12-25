@@ -20,6 +20,7 @@ import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
 import type { TaskDelivery } from "../deliver/types.js";
 import type { Actor } from "../exec/actor.js";
 import { answererText } from "../exec/answerer.js";
+import { attendedHolds } from "../exec/attended.js";
 import { taskEffort, type TaskEffort } from "../exec/effort.js";
 import {
   factoryHolds,
@@ -299,6 +300,7 @@ export function taskHolds(
   return [
     ...gateHolds(store, task.id),
     ...factoryHolds(state ?? factoryState(store, task.id)),
+    ...attendedHolds(store, task.id),
   ];
 }
 

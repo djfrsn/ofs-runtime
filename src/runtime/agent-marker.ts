@@ -2,6 +2,7 @@
  * How a command knows that an agent runs it. Apart from `human.ts`, which refuses agents: a
  * command an agent may run too records who ran it (`actor.ts`) and must not load that module.
  */
+import type { Actor } from "../exec/actor.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 
 /**
@@ -57,4 +58,23 @@ export function sessionMarker(env: NodeJS.ProcessEnv): string | undefined {
   return own !== undefined && own !== ""
     ? AGENT_SESSION_MARKER
     : agentMarker(env);
+}
+
+/**
+ * Whether the runtime started this process for a task: as the shell of an agent's turn, or as a
+ * command of the task (a command stage, a check, a step after its end), which is given the task's
+ * id and not the marker of a session.
+ */
+export const startedForTask = (env: NodeJS.ProcessEnv): boolean =>
+  sessionMarker(env) === AGENT_SESSION_MARKER ||
+  (env["OFS_TASK_ID"] ?? "") !== "";
+
+/** An agent as the actor of what it does here, marked when the runtime started it for a task. */
+export function agentActor(
+  via: Actor["via"],
+  env: NodeJS.ProcessEnv = process.env,
+): Actor {
+  const actor: Actor = { kind: "agent", name: "agent", via };
+  if (startedForTask(env)) actor.ofTask = true;
+  return actor;
 }
