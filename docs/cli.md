@@ -1946,7 +1946,7 @@ the state and the log of each task are kept (ofs show, ofs log)
 ### `ofs mcp`
 
 The MCP server over stdio, for the user's own coding agent (see [`mcp.md`](mcp.md)). Its tools
-start tasks and read factories, tasks, gates and logs; none answers a gate, cancels or retries a
+start tasks, rename them, and read factories, tasks, gates and logs; none answers a gate, cancels or retries a
 task, registers a factory or changes this config. Stdout carries protocol messages only; logs go
 to stderr. It exits when the client closes its stdin.
 

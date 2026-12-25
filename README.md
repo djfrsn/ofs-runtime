@@ -243,7 +243,7 @@ find the factory that drives that repository. Full reference: [`docs/cli.md`](do
 ## Use it from Claude Code (the integration)
 
 The Claude Code integration lets the Claude Code session you are working in hand work to your factory and check
-on it. It can start tasks and read tasks, gates and logs. It has no tool to answer a gate, cancel, retry,
+on it. It can start tasks, rename them, and read tasks, gates and logs. It has no tool to answer a gate, cancel, retry,
 resolve or write to a running task: you do those on the command line, or a delegate you gave them to.
 
 ```sh

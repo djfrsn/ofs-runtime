@@ -9,7 +9,7 @@ import {
 } from "../model/agent-time.js";
 import { turnTimeOf } from "./agent-time.js";
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
-import { fieldsOf, numberOf, textOf } from "./payload.js";
+import { fieldsOf, numberOf, takeName, textOf } from "./payload.js";
 import {
   emptySendBacks,
   foldSendBack,
@@ -166,8 +166,7 @@ function foldTaskCreated(facts: TaskFacts, event: NumbersEvent): void {
   const payload = fieldsOf(event.payload);
   const ticket = textOf(payload["ticket"]);
   if (ticket !== undefined) facts.ticket = ticket;
-  const name = textOf(payload["name"]);
-  if (name !== undefined) facts.name = name;
+  takeName(facts, payload);
   const trigger = fieldsOf(payload["trigger"]);
   const automation = textOf(trigger["automation"]);
   if (automation !== undefined)
@@ -179,13 +178,6 @@ function foldTaskCreated(facts: TaskFacts, event: NumbersEvent): void {
   if (kind !== undefined && who !== undefined && via !== undefined)
     facts.startedBy = { kind, name: who, via };
   setStatus(facts, "queued", event.time);
-}
-
-/** `task.renamed`: the name from then on, or none. */
-function foldTaskRenamed(facts: TaskFacts, event: NumbersEvent): void {
-  const name = textOf(fieldsOf(event.payload)["name"]);
-  if (name === undefined) delete facts.name;
-  else facts.name = name;
 }
 
 /** `visit.counted`: the highest visit number of the stage. */
@@ -231,7 +223,7 @@ export function foldTaskFacts(
       foldTaskCreated(facts, event);
       break;
     case "task.renamed":
-      foldTaskRenamed(facts, event);
+      takeName(facts, event.payload);
       break;
     case "step.committed": {
       const status = fieldsOf(event.payload)["status"];

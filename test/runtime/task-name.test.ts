@@ -16,7 +16,15 @@ import type {
 import { startAppServer } from "../../src/app/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import { logOf } from "../review/helpers.js";
-import { cli, parseJson, personEnv, taskIdFrom, useTemp } from "./helpers.js";
+import { FakeAgent, scriptTable } from "../../src/exec/fake-agent.js";
+import {
+  cli,
+  parseJson,
+  personEnv,
+  sampleRules,
+  taskIdFrom,
+  useTemp,
+} from "./helpers.js";
 import {
   KEY,
   scratchHome,
@@ -165,12 +173,17 @@ describe("ofs rename", () => {
       const id = await startNamed(s, "--ticket", KEY);
       if (status === "cancelled") await out(s, "cancel", id);
       const before = await logOf(s.home, id);
-      const branch = async () =>
-        parseJson(
-          z.looseObject({ ticket: z.string(), status: z.string() }),
+      const kept = async () => ({
+        ...parseJson(
+          z.object({ ticket: z.string(), status: z.string() }),
           await out(s, "show", id, "--json"),
-        );
-      expect((await branch()).status).toBe(status);
+        ),
+        ...z
+          .object({ branch: z.string() })
+          .parse((await logOf(s.home, id))[0]?.payload),
+      });
+      const asStarted = { ticket: KEY, status, branch: `ofs/${KEY}-${id}` };
+      expect(await kept()).toEqual(asStarted);
 
       expect(await out(s, "rename", id, " Fix the sign-in ")).toBe(
         `task ${id} "Fix the sign-in" (ticket ${KEY}) in ${s.factory} has its new name\n`,
@@ -183,8 +196,8 @@ describe("ofs rename", () => {
       expect(await out(s, "log", id)).toContain(
         'task renamed "Fix the sign-in" by',
       );
-      // The ticket, which names the branch, and the status stay as they are.
-      expect(await branch()).toMatchObject({ ticket: KEY, status });
+      // The ticket, the branch it names and the status stay as they are.
+      expect(await kept()).toEqual(asStarted);
 
       // Given twice, it writes nothing more.
       expect(await out(s, "rename", id, "Fix the sign-in")).toContain(
@@ -210,6 +223,37 @@ describe("ofs rename", () => {
       expect(await logOf(s.home, id)).toHaveLength(before.length + 2);
     },
   );
+
+  it("changes the name of a task while an agent works on it, and the run goes on", async () => {
+    const s = await scratchHome(temp, "rename-running");
+    const script = scriptTable(sampleRules());
+    const Shown = z.looseObject({ name: z.string(), status: z.string() });
+    const during: z.infer<typeof Shown>[] = [];
+    const run = await cli(
+      ["run", "the login fails", "--factory", s.factory, "--name", NAME],
+      {
+        home: s.home,
+        cwd: s.home,
+        driverFactory: () =>
+          new FakeAgent(async (turn) => {
+            if (turn.meta.stage === "implement") {
+              const id = turn.sessionKey.split(":")[0] ?? "";
+              await out(s, "rename", id, "While it runs");
+              const shown = await out(s, "show", id, "--json");
+              during.push(parseJson(Shown, shown));
+            }
+            return script(turn);
+          }),
+      },
+    );
+    expect(run.code, run.err).toBe(0);
+    expect(during).toEqual([
+      expect.objectContaining({ name: "While it runs", status: "running" }),
+    ]);
+    const id = taskIdFrom(run.out);
+    expect(await nameIn(s, id)).toEqual(["While it runs", "While it runs"]);
+    expect(await renames(s, id)).toHaveLength(1);
+  });
 
   it("is an agent's too, with no rule in the config, and refuses what --name refuses", async () => {
     const s = await scratchHome(temp, "rename-agent");
