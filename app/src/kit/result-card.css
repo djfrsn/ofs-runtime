@@ -1,0 +1,203 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/result-card.css";
+
+.ofs-result {
+  display: flex;
+  flex-wrap: wrap;
+  padding: var(--ofs-space-6);
+  gap: var(--ofs-space-6);
+}
+
+.ofs-result-main {
+  display: grid;
+  min-width: 0;
+  flex: 5 1 var(--ofs-size-result-main);
+  align-content: start;
+  gap: var(--ofs-space-4);
+}
+
+.ofs-result p {
+  margin: 0;
+}
+
+.ofs-result-label {
+  display: block;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-result-lead > .ofs-result-label {
+  font: var(--ofs-text-nav-count);
+}
+
+.ofs-result-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  margin: var(--ofs-space-3) 0;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-result-name {
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-result-words);
+  overflow-wrap: anywhere;
+}
+
+.ofs-result-name[data-mono] {
+  font: var(--ofs-text-result-name);
+}
+
+.ofs-result-value {
+  display: grid;
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  justify-items: end;
+}
+
+.ofs-result-value > strong {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-result-value);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-result-text {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+}
+
+/* From one better through the same to the other better, and on it where the difference likely is. */
+.ofs-lead-scale {
+  position: relative;
+  height: var(--ofs-size-result-lead);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-lead-scale::after {
+  position: absolute;
+  top: calc(-1 * var(--ofs-space-1));
+  bottom: calc(-1 * var(--ofs-space-1));
+  left: 50%;
+  width: var(--ofs-border-tab);
+  background: var(--ofs-ink-900);
+  content: "";
+  transform: translateX(-50%);
+}
+
+.ofs-lead-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-chart-purple);
+}
+
+.ofs-lead-words {
+  display: grid;
+  margin-top: var(--ofs-space-2);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.ofs-lead-words > :last-child {
+  text-align: end;
+}
+
+.ofs-result-facts {
+  display: grid;
+  padding-top: var(--ofs-space-4);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  margin: 0;
+  gap: var(--ofs-space-4) var(--ofs-space-6);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ofs-result-facts :is(dt, dd) {
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  overflow-wrap: anywhere;
+}
+
+.ofs-result-facts dd:not([data-at]) {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-result-side {
+  min-width: 0;
+  flex: 3 1 var(--ofs-size-result-side);
+}
+
+.ofs-result-title {
+  margin: 0 0 var(--ofs-space-3);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+}
+
+.ofs-result-pick {
+  padding: var(--ofs-space-3) 0;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  overflow-wrap: anywhere;
+}
+
+.ofs-result-pick:last-child {
+  padding-bottom: 0;
+}
+
+.ofs-result-named {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-result-named > span {
+  min-width: 0;
+}
+
+.ofs-result-named > strong {
+  flex: none;
+  font: var(--ofs-text-strong-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-result-pick > ul {
+  padding: 0;
+  margin: var(--ofs-space-1) 0 0;
+  list-style: none;
+}
+
+/* On a phone the facts stand two abreast. */
+@container style(--ofs-phone: 1) {
+  .ofs-result {
+    padding: var(--ofs-space-4);
+  }
+
+  .ofs-result-line {
+    flex-wrap: wrap;
+  }
+
+  .ofs-result-value {
+    justify-items: start;
+  }
+
+  .ofs-result-facts {
+    gap: var(--ofs-space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

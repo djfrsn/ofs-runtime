@@ -7,6 +7,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { Verdict } from "./verdict-reads.ts";
 
 const Factory = z.object({ id: z.string() });
 
@@ -98,6 +99,13 @@ const Run = z.object({
   endedAt: z.string().optional(),
   trialsPerTask: z.number(),
   judgeModel: z.string().optional(),
+  // What the factory's files stood at, who started the run and what a trial may take at most.
+  commit: z.string().optional(),
+  branch: z.string().optional(),
+  startedBy: z.string().optional(),
+  limitSeconds: z.number().optional(),
+  // Absent for a run of a version that worked out none.
+  verdict: Verdict.optional(),
   configurations: z.array(Configuration),
   tasks: z.array(z.object({ slug: z.string(), title: z.string() })),
   cells: z.array(

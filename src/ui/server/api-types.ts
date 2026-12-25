@@ -10,6 +10,7 @@ import type { TaskAuthor, TaskState } from "../../measure/task-state-types.js";
 import type { AgentTime } from "../../model/agent-time.js";
 import type { ScorerCost, ScorerFacts } from "../../measure/scorer-facts.js";
 import type { BenchRunStatus } from "../../exec/events/benchmark.js";
+import type { BenchVerdict } from "../../measure/verdict-types.js";
 import type { HighRisk, WorkerTurns } from "../../numbers/index.js";
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
 import type {
@@ -1595,6 +1596,15 @@ export interface BenchRunView {
     /** Configurations not drawn, with the reason (a cost nobody reported is never a zero). */
     omitted: Array<{ configuration: string; reason: string }>;
   };
+  /** The commit the factory was read from, and the branch whose head it was; of a queued run. */
+  commit?: string;
+  branch?: string;
+  /** Who queued it, by their name in the log. */
+  startedBy?: string;
+  /** How long the agent of a trial may work. */
+  limitSeconds?: number;
+  /** What follows from the run, as its report has it. Absent in a report of an earlier version. */
+  verdict?: BenchVerdict;
 }
 
 export interface MeasureResponse {

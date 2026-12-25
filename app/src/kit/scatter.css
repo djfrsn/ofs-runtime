@@ -82,6 +82,15 @@
   height: 0;
 }
 
+/* Under every dot and name, so that none is crossed by the line of another. */
+.ofs-scatter-likely {
+  position: absolute;
+  width: var(--ofs-border-tab);
+  background: var(--series);
+  opacity: var(--ofs-fade-scatter-likely);
+  transform: translateX(-50%);
+}
+
 .ofs-scatter-dot {
   position: absolute;
   width: var(--ofs-size-chart-mark);

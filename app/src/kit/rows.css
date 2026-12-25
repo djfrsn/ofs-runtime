@@ -169,6 +169,21 @@
   font-size: var(--ofs-size-row-pill-type);
 }
 
+.ofs-rows[data-whole]:not([data-look="wide"]) :is(th, td):first-child {
+  padding-left: var(--ofs-space-4);
+}
+
+.ofs-rows[data-whole]:not([data-look="wide"]) td:not(.ofs-rows-toggle) {
+  padding-top: var(--ofs-space-3);
+  padding-bottom: var(--ofs-space-3);
+  vertical-align: top;
+}
+
+.ofs-rows[data-whole] .ofs-rows-under {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .ofs-rows-none {
   color: var(--ofs-ink-quiet);
 }

@@ -9,6 +9,8 @@ import "./panel.css";
 
 export function Panel(props: {
   readonly title: string;
+  /** Beside the title: how what it holds is read. */
+  readonly note?: string;
   /** A quiet line under the title. */
   readonly under?: ReactNode;
   /** At the end of the head, level with the title. */
@@ -35,9 +37,14 @@ export function Panel(props: {
     >
       <div className="ofs-panel-head">
         <div className="ofs-panel-words">
-          <h2 id={id} className="ofs-panel-title">
-            {title}
-          </h2>
+          <div className="ofs-panel-line">
+            <h2 id={id} className="ofs-panel-title">
+              {title}
+            </h2>
+            {props.note !== undefined && (
+              <span className="ofs-panel-under">{props.note}</span>
+            )}
+          </div>
           {under !== undefined && <p className="ofs-panel-under">{under}</p>}
         </div>
         {action !== undefined && (

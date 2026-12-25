@@ -7,6 +7,41 @@ import type { ReactNode } from "react";
 import { Icon } from "./icon.tsx";
 import "./thing-head.css";
 
+interface Step {
+  /** What it leads to, as it is read out: `The run before: <id>`. */
+  readonly label: string;
+  /** Undefined where there is none: it is drawn off. */
+  readonly to: string | undefined;
+}
+
+const StepLink = (props: Step & { readonly icon: "previous" | "next" }) =>
+  props.to === undefined ? (
+    <span className="ofs-thing-step" data-off title={props.label}>
+      <Icon name={props.icon} size="small" />
+      <span className="kit-spoken">{props.label}</span>
+    </span>
+  ) : (
+    <a
+      className="ofs-thing-step"
+      href={props.to}
+      aria-label={props.label}
+      title={props.label}
+    >
+      <Icon name={props.icon} size="small" />
+    </a>
+  );
+
+/** Beside the title of one of several: the ways to the one before it and the one after. */
+export const ThingSteps = (props: {
+  readonly before: Step;
+  readonly after: Step;
+}) => (
+  <span className="ofs-thing-steps">
+    <StepLink {...props.before} icon="previous" />
+    <StepLink {...props.after} icon="next" />
+  </span>
+);
+
 export function ThingHead(props: {
   /** Where the page is a place of: the way back to it, over the title. */
   readonly back?: { readonly text: string; readonly to: string };

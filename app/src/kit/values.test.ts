@@ -61,6 +61,7 @@ const MEASURED = new Set([
   "metric-money.tsx",
   "metric-table.tsx",
   "progress.tsx",
+  "result-card.tsx",
   "rows.tsx",
   "scatter.tsx",
   "table.tsx",

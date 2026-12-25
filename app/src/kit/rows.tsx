@@ -127,6 +127,8 @@ export function Rows(props: {
   readonly rows: readonly RowsRow[];
   /** `wide` is a card by itself, with more room at the sides of a cell. */
   readonly look?: "wide";
+  /** The line under a text is a sentence: whole, and each row begins at its top. */
+  readonly whole?: boolean;
   /** The rows that are open from the start. */
   readonly firstOpen?: readonly string[];
   /** Why there may be no row. */
@@ -142,7 +144,12 @@ export function Rows(props: {
   };
   const [first] = columns;
   const table = (
-    <table className="ofs-rows" aria-label={label} data-look={look}>
+    <table
+      className="ofs-rows"
+      aria-label={label}
+      data-look={look}
+      data-whole={props.whole || undefined}
+    >
       <colgroup>
         {opens && <col className="ofs-rows-opens" />}
         {columns.map(({ id, share }) => (

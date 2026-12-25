@@ -4,6 +4,8 @@ import { leftOutLines } from "./left-out.js";
 import { cell, closingLines } from "./report-notes.js";
 import type { TrialFacts } from "./trial-facts.js";
 import type { FinalRepoState } from "./trial-workspace.js";
+import { verdictLines } from "./verdict-markdown.js";
+import type { BenchVerdict } from "./verdict-types.js";
 
 /** Benchmark reports: the record of every trial and a comparison of the configurations. */
 
@@ -96,6 +98,8 @@ export interface TrialRecord extends TrialFacts {
   runStatus?: string;
   checks: CheckResult[];
   judge: JudgeResult;
+  /** What the run's `quality` scorer gave it, from 0 to 1; absent when it gave none. */
+  grade?: number;
   /** The agent run only (not the setup, the checks or the judge). */
   durationMs?: number;
   /** Agent turns (judge turns excluded). */
@@ -174,6 +178,13 @@ export interface BenchReport {
   summary: ConfigurationSummary[];
   /** The queued run this is the report of. Absent when a caller ran the suite in its own process. */
   run?: BenchRunFacts;
+  /**
+   * The scorer the trials' `grade` is of, there only when it is validated. No run writes one yet: a
+   * benchmark's one judge is built in and is never validated.
+   */
+  quality?: { scorer: string; adapter: string; model: string };
+  /** What follows from the numbers (`verdict.ts`). Absent in a report of an earlier version. */
+  verdict?: BenchVerdict;
 }
 
 export function summarize(
@@ -442,6 +453,7 @@ export function renderMarkdown(report: BenchReport): string {
     "",
     `Run \`${report.runId}\` of suite \`${report.suite.slug}\` (factory ${report.factory}), target ${targetText(report.suite.target)}, ${report.trialsPerTask} trial(s) per task, ${report.startedAt} to ${report.endedAt}.`,
     ...runLines(report),
+    ...verdictLines(report.verdict),
     "",
     "Outcomes come from the code checks of each task (exit codes). An LLM judge also grades each trial against",
     `the task's success criteria${report.judgeModel ? ` (model ${report.judgeModel})` : ""}; it is not validated, so its grades are not shown.`,

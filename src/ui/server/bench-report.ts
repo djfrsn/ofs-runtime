@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import type { Json } from "../../model/types.js";
+import { benchVerdict } from "./bench-verdict.js";
 import {
   flag,
   lenientList,
@@ -45,6 +46,7 @@ const trial = lenientObject(
     usage,
     judge,
     checks: lenientList(lenientObject(z.object({ timedOut: flag }))),
+    limits: lenientObject(z.object({ agentSeconds: measure })),
   }),
 );
 
@@ -81,6 +83,12 @@ const benchReport = z.object({
   startedAt: text,
   endedAt: text,
   judgeModel: text,
+  run: lenientObject(
+    z.object({
+      factory: lenientObject(z.object({ commit: text, branch: text })),
+    }),
+  ),
+  verdict: benchVerdict.optional().catch(undefined),
 });
 
 export type BenchReport = z.infer<typeof benchReport>;

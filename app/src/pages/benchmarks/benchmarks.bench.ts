@@ -24,6 +24,14 @@ import {
   SEVEN,
   SHOP,
 } from "./seed.ts";
+import {
+  VERDICT_LONG,
+  VERDICT_NO_QUALITY,
+  VERDICT_NO_WINNER,
+  VERDICT_TRY_OUT,
+  VERDICT_UNKNOWN_COST,
+  VERDICT_WINNER,
+} from "./verdict-seed.ts";
 
 /** A state of the list, or with `run` of the result of that run. */
 const state = (
@@ -96,6 +104,35 @@ export const BENCH: PageBench = new Map([
   [
     "result-elsewhere",
     state("A run of another factory", ONE_OF_ANOTHER_FACTORY, "b-elsewhere"),
+  ],
+  [
+    "verdict-winner",
+    state("A run with a clear winner", VERDICT_WINNER, "b-winner"),
+  ],
+  [
+    "verdict-no-winner",
+    state("A run with no clear winner", VERDICT_NO_WINNER, "b-close"),
+  ],
+  [
+    "verdict-no-quality",
+    state(
+      "A run with a winner and no quality score",
+      VERDICT_NO_QUALITY,
+      "b-noquality",
+    ),
+  ],
+  ["verdict-try-out", state("A try-out", VERDICT_TRY_OUT, "b-tryout")],
+  [
+    "verdict-unknown-cost",
+    state(
+      "A run with a cost not known for all trials",
+      VERDICT_UNKNOWN_COST,
+      "b-unknown",
+    ),
+  ],
+  [
+    "verdict-long-names",
+    state("A run with a verdict and long names", VERDICT_LONG, "b-long"),
   ],
   ["new-run", plan("A new run, with what earlier trials took", LIST, EARLIER)],
   [

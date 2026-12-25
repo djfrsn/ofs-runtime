@@ -229,7 +229,7 @@ test("the result of a run: its facts, each configuration and each task under it"
   expect(words()).toContain("Target evaluatedworker implementer");
   const configurations = rowsOf("Configurations");
   expect(configurations[0]).toBe(
-    "high-quality0.9212 graded–Not built yet$0.31",
+    "high-quality0.9212 graded–The report is of a version that did not work out which configuration is best$0.31",
   );
   // The first configuration is open: its trials, and how many ran into a time limit.
   expect(configurations[1]).toContain("Trials 12 / 12");
@@ -273,10 +273,10 @@ test("a configuration the suite's file no longer has as it ran has no mark", asy
   expect(marks().map(([, mark]) => mark)).toEqual([undefined, "claude", "oc"]);
 });
 
-/** What the board has and the runtime does not work out, by the name of its number. */
+/** What a report without a verdict has no answer to, by the name of its number. */
 const NOT_WORKED_OUT = ["Overall recommendation", "Overall"];
 
-test("what no run works out is drawn off where the board has it", async () => {
+test("a report of a version without a verdict opens as before, with a dash where the verdict would be", async () => {
   await open("result");
   for (const name of NOT_WORKED_OUT)
     expect(
@@ -285,8 +285,9 @@ test("what no run works out is drawn off where the board has it", async () => {
   expect(words()).toContain("Started by–");
   expect(words()).toContain("Factory commit–");
   expect(words()).toContain("Most efficient–");
-  for (const off of screen.getAllByRole("button", { name: /Open trials/ }))
-    expect(off.getAttribute("aria-disabled")).toBe("true");
+  expect(words()).toContain(
+    "The report is of a version that did not work out which configuration is best",
+  );
   expect(words()).not.toMatch(/Highest quality/);
 });
 

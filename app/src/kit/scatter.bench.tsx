@@ -66,6 +66,13 @@ const SCATTER_STATES: readonly BenchState[] = [
     ]),
   },
   { name: "More than six", draw: drawn(EIGHT) },
+  {
+    name: "With their likely ranges",
+    draw: drawn([
+      { label: "careful", x: 0.31, y: 0.87, likely: { low: 0.73, high: 0.97 } },
+      { label: "fast", x: 0.05, y: 0.4, likely: { low: 0.22, high: 0.6 } },
+    ]),
+  },
   { name: "Loading", draw: without("loading") },
   { name: "Empty", draw: without("ready") },
   { name: "Error", draw: without("error") },

@@ -24,6 +24,7 @@ import {
   type BenchConfiguration,
   type BenchSuite,
 } from "./suite.js";
+import { verdictOf } from "./verdict.js";
 import {
   cutTrial,
   runTrial,
@@ -359,6 +360,7 @@ export class BenchWork {
       const { cancelled, ...facts } = run;
       report.run = { ...facts, state: stateOf(report, cancelled) };
     }
+    report.verdict = verdictOf(report);
     if (options.write === false) return { report };
     return { report, files: writeReport(options.store.paths, report) };
   }

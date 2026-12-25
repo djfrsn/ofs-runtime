@@ -40,6 +40,33 @@ const HEATMAP_STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "Words, a sign and a line under the head",
+    draw: () => (
+      <Heatmap
+        title="Task correctness"
+        note="Trials passed"
+        axis="Task"
+        as="decimal"
+        named="title"
+        columns={["careful", "fast"]}
+        under={{ label: "Judge", values: ["Same model", undefined] }}
+        rows={[
+          {
+            label: "Write a hello page",
+            values: [1, 0.67],
+            words: ["3 of 3", "2 of 3"],
+          },
+          {
+            label: "Export the order list as a file",
+            warn: "Check this task",
+            values: [0, null],
+            words: ["0 of 3", "0 of 0"],
+          },
+        ]}
+      />
+    ),
+  },
+  {
     name: "Loading",
     draw: () => (
       <Heatmap

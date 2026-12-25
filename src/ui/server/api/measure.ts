@@ -118,6 +118,26 @@ function configurationView(
   return view;
 }
 
+type RunFacts = Pick<
+  BenchRunView,
+  "commit" | "branch" | "startedBy" | "limitSeconds" | "verdict"
+>;
+
+/** How the run was started, and the verdict, as they are recorded: what is not is left out. */
+function factsOf({ queued, report = EMPTY_REPORT }: RunFile): RunFacts {
+  const facts: RunFacts = {};
+  const { commit, branch } = report.run.factory;
+  const limits = report.trials.flatMap(
+    ({ limits: of }) => of.agentSeconds ?? [],
+  );
+  if (commit !== undefined) facts.commit = commit;
+  if (branch !== undefined) facts.branch = branch;
+  if (queued?.queuedBy !== undefined) facts.startedBy = queued.queuedBy.name;
+  if (limits.length > 0) facts.limitSeconds = Math.max(...limits);
+  if (report.verdict !== undefined) facts.verdict = report.verdict;
+  return facts;
+}
+
 function runDetail(run: RunFile): BenchRunView {
   const report = run.report ?? EMPTY_REPORT;
   const suite = report.suite;
@@ -178,7 +198,7 @@ function runDetail(run: RunFile): BenchRunView {
   if (startedAt !== undefined) view.startedAt = startedAt;
   if (endedAt !== undefined) view.endedAt = endedAt;
   if (judgeModel !== undefined) view.judgeModel = judgeModel;
-  return view;
+  return { ...view, ...factsOf(run) };
 }
 
 // ---------------------------------------------------------------------------

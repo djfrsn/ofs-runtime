@@ -6,13 +6,20 @@
 import { type DataState, InPlace, READY } from "./data-state.tsx";
 import { numberText } from "./format.ts";
 import "./heatmap.css";
+import { Icon } from "./icon.tsx";
 
 export interface HeatRow {
   readonly label: string;
+  /** What tells the row from another of the same label. */
+  readonly id?: string;
   /** One for each column, from 0 to 1; `null` where nothing was measured. */
   readonly values: readonly (number | null)[];
   /** One for each column: true where the number has a mark (`*`) that the legend explains. */
   readonly marked?: readonly boolean[];
+  /** One for each column: what the cell says in place of the number, `3 of 3`; the fill stays. */
+  readonly words?: readonly string[];
+  /** Something is wrong with the row: a sign before its label, and this, which is read out. */
+  readonly warn?: string | undefined;
 }
 
 /** The ramp has five steps, each a fifth of the whole; the last takes the whole too. */
@@ -36,8 +43,9 @@ function Cell(props: {
   readonly share: number | null;
   readonly as: "percent" | "decimal";
   readonly marked: boolean;
+  readonly words: string | undefined;
 }) {
-  const { share, marked } = props;
+  const { share, marked, words } = props;
   if (share === null)
     return (
       <td className="ofs-heat-cell">
@@ -50,7 +58,7 @@ function Cell(props: {
       className="ofs-heat-cell"
       data-step={props.as === "decimal" ? scoreStepOf(share) : stepOf(share)}
     >
-      {props.as === "decimal" ? decimal(share) : percent(share)}
+      {words ?? (props.as === "decimal" ? decimal(share) : percent(share))}
       {marked && (
         <>
           <span aria-hidden="true">*</span>
@@ -61,12 +69,36 @@ function Cell(props: {
   );
 }
 
+/** The name of a row, with a sign before it where something is wrong with it. */
+const RowName = ({ label, warn }: HeatRow) => (
+  <th scope="row" title={label}>
+    <span className="ofs-heat-name">
+      {warn !== undefined && (
+        <span className="ofs-heat-warn">
+          <Icon name="warning" size="small" />
+          <span className="kit-spoken">{warn}: </span>
+        </span>
+      )}
+      {label}
+    </span>
+  </th>
+);
+
 export function Heatmap(props: {
   /** What the numbers are: its caption. */
   readonly title: string;
+  /** Beside the title: `Trials passed`. */
+  readonly note?: string;
   /** What the rows are, the heading of their column: `Task`. */
   readonly axis: string;
   readonly columns: readonly string[];
+  /** The rows are named by titles and not by identifiers: their column is wider. */
+  readonly named?: "title";
+  /** A line under the names of the columns, with something of each. */
+  readonly under?: {
+    readonly label: string;
+    readonly values: readonly (string | undefined)[];
+  };
   readonly rows: readonly HeatRow[];
   readonly state?: DataState;
   /** Why there may be nothing to draw. */
@@ -77,18 +109,28 @@ export function Heatmap(props: {
    */
   readonly as?: "percent" | "decimal";
 }) {
-  const { title, axis, columns, rows, state = READY, as = "percent" } = props;
+  const { title, note, axis, columns, rows, under } = props;
+  const { state = READY, as = "percent" } = props;
   const ready = state.kind === "ready" && rows.length > 0 && columns.length > 0;
   return (
-    <div className="ofs-heat" aria-busy={state.kind === "loading"}>
+    <div
+      className="ofs-heat"
+      data-named={props.named}
+      aria-busy={state.kind === "loading"}
+    >
       <table>
-        <caption>{title}</caption>
+        <caption>
+          {title}
+          {note !== undefined && <span className="ofs-heat-note"> {note}</span>}
+        </caption>
         {ready && (
           <>
             <thead>
               <tr>
                 <th scope="col" className="ofs-heat-axis">
-                  <span className="kit-spoken">{axis}</span>
+                  <span className={props.named ? undefined : "kit-spoken"}>
+                    {axis}
+                  </span>
                 </th>
                 {columns.map((column) => (
                   <th key={column} scope="col" title={column}>
@@ -96,19 +138,26 @@ export function Heatmap(props: {
                   </th>
                 ))}
               </tr>
+              {under !== undefined && (
+                <tr className="ofs-heat-under">
+                  <th scope="row">{under.label}</th>
+                  {columns.map((column, at) => (
+                    <td key={column}>{under.values[at] ?? "–"}</td>
+                  ))}
+                </tr>
+              )}
             </thead>
             <tbody>
-              {rows.map(({ label, values, marked = [] }) => (
-                <tr key={label}>
-                  <th scope="row" title={label}>
-                    <span className="ofs-heat-name">{label}</span>
-                  </th>
+              {rows.map((row) => (
+                <tr key={row.id ?? row.label}>
+                  <RowName {...row} />
                   {columns.map((column, at) => (
                     <Cell
                       key={column}
-                      share={values[at] ?? null}
+                      share={row.values[at] ?? null}
                       as={as}
-                      marked={marked[at] === true}
+                      marked={row.marked?.[at] === true}
+                      words={row.words?.[at]}
                     />
                   ))}
                 </tr>

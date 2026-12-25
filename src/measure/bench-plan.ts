@@ -8,7 +8,7 @@ import { taskStates, whyLeftOut } from "./task-state.js";
 /** How large a benchmark run has to be, and which tasks it takes, for every way in that starts one. */
 
 /** Fewer tasks or trials than these cannot tell a better configuration from chance. */
-const LEAST_TASKS = 20;
+export const LEAST_TASKS = 20;
 export const LEAST_TRIALS = 3;
 
 const counted = (count: number, one: string): string =>

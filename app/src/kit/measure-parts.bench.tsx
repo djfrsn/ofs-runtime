@@ -16,11 +16,19 @@ import { MarkPill } from "./mark-pill.tsx";
 import { FootCard, Notice } from "./notice.tsx";
 import { Group, Panel, PanelLines, Panels } from "./panel.tsx";
 import { RowFact, RowFacts, Rows } from "./rows.tsx";
+import {
+  LeadRange,
+  ResultCard,
+  ResultFacts,
+  ResultLead,
+  ResultPick,
+} from "./result-card.tsx";
 import { RunCard } from "./run-card.tsx";
 import { UNBROKEN } from "./samples.ts";
 import { Sparkline } from "./sparkline.tsx";
 import { StatusPill } from "./pill.tsx";
-import { ThingHead } from "./thing-head.tsx";
+import { AgentBox, AgentMark } from "./agent-mark.tsx";
+import { ThingHead, ThingSteps } from "./thing-head.tsx";
 import { Trend } from "./trend.tsx";
 
 const WEEKS = ["Sep 29", "Oct 6", "Oct 13", "Oct 20", "Oct 27", "Nov 3"];
@@ -37,6 +45,19 @@ const head = (title: string) => () => (
     beside={<StatusPill state="ok" word="Validated" />}
     about="Checks that a change does what its request asks, and nothing more."
     action={<Button look="secondary">Open in editor</Button>}
+  />
+);
+
+const oneOfSeveral = () => (
+  <ThingHead
+    title="b-k3m9qa"
+    mono
+    beside={
+      <ThingSteps
+        before={{ label: "Run before this one: b-p7wd2c", to: "#" }}
+        after={{ label: "No run after this one", to: undefined }}
+      />
+    }
   />
 );
 
@@ -195,6 +216,59 @@ const run = (name: string | undefined) => () => (
   />
 );
 
+/** Of two things: the first is named, or with `close` neither is. */
+const comparison = (name: string, close: boolean) => (surface: Surface) => (
+  <ResultCard
+    sideTitle={`Beside ${close ? "neither" : name} on ${surface}`}
+    side={
+      <>
+        <ResultPick
+          label="Most efficient"
+          before={<AgentMark adapter="codex" />}
+          name={name}
+          value="0.89 · $5.20"
+          text="Every other configuration was shown to be worse."
+          lines={["fast: 19 points lower, for 46% of the cost"]}
+        />
+        <ResultPick
+          label="Lowest cost option"
+          text="No configuration got at least half of its trials right."
+        />
+      </>
+    }
+  >
+    {close ? (
+      <>
+        <ResultLead
+          label="Highest quality"
+          name="No clear winner"
+          text={`${name} could still be up to 18 points better, or fast up to 10 points.`}
+        />
+        <LeadRange left="fast" right={name} low={-0.1} high={0.18} />
+      </>
+    ) : (
+      <ResultLead
+        label="Highest quality"
+        before={<AgentBox adapter="codex" />}
+        name={name}
+        mono
+        value={{ text: "0.89", label: "Overall" }}
+        text="52 of 60 trials passed, likely between 73% and 97%."
+      />
+    )}
+    <ResultFacts
+      facts={[
+        {
+          label: "Counted trials",
+          value: "58 of 60",
+          under: "2 never started",
+        },
+        { label: "Started by", value: undefined },
+      ]}
+    />
+  </ResultCard>
+);
+
 const panels = (surface: Surface) => (
   <Group title={`By scorer on ${surface}`} note="Mean of 3 trials">
     <Panels split="lead">
@@ -236,6 +310,7 @@ const file = (name: string, text: string) => (surface: Surface) => (
 const MEASURE_PARTS_STATES: readonly BenchState[] = [
   { name: "The head of a thing", draw: head("pr-quality") },
   { name: "The head of a thing, long name", draw: head(UNBROKEN) },
+  { name: "The head of one of several", draw: oneOfSeveral },
   { name: "Numbers", draw: numbers },
   { name: "A card that is a link", draw: card("pr-quality", "78%") },
   {
@@ -252,6 +327,21 @@ const MEASURE_PARTS_STATES: readonly BenchState[] = [
   { name: "The card of a run", draw: run("high-quality") },
   { name: "The card of a run, nothing recommended", draw: run(undefined) },
   { name: "Panels, a notice and lines", draw: panels },
+  { name: "The card of a comparison", draw: comparison("careful", false) },
+  {
+    name: "The card of a comparison, too close to call",
+    draw: comparison("careful", true),
+  },
+  {
+    name: "The card of a comparison, long names",
+    draw: comparison(UNBROKEN, false),
+  },
+  {
+    name: "A notice that warns",
+    draw: () => (
+      <Notice warn="Check this task" text="It failed in every configuration." />
+    ),
+  },
   {
     name: "A foot card",
     draw: () => (

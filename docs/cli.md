@@ -2248,7 +2248,7 @@ the run `failed`.
 | --- | --- |
 | `ofs bench list [--json] [--factory F]` | The factory's queued runs, newest first, each with its state |
 | `ofs bench show <run-id> [--json] [--factory F]` | One run: its plan, its state, what it cost so far and an estimate of what is left. A configuration that never ran is named and "comes on top" |
-| `ofs bench report <run-id> [--json] [--out <file.md>] [--factory F]` | The report of a run that ended |
+| `ofs bench report <run-id> [--json] [--out <file.md>] [--factory F]` | The report of a run that ended, with [its verdict](measure.md#the-verdict) first |
 | `ofs bench now <run-id>` | Starts the run's trials before the tasks that wait. Human only |
 | `ofs bench cancel <run-id>` | Running trials finish, no other starts, and the results stay, marked incomplete. Human only |
 | `ofs bench candidate <task> <suite> [--factory F]` | Writes a finished task whose change landed into the suite, as [a benchmark task](measure.md#a-task-from-finished-work) |

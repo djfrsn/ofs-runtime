@@ -85,6 +85,28 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ["benchmarks", "result-elsewhere", /No benchmark run of this factory/],
   [
     "benchmarks",
+    "verdict-winner",
+    /Highest quality\s+high-quality[\s\S]*balanced: 24 points lower, for 46% of the cost/,
+  ],
+  [
+    "benchmarks",
+    "verdict-no-winner",
+    /No clear winner[\s\S]*balanced better\s+Same\s+high-quality better/,
+  ],
+  [
+    "benchmarks",
+    "verdict-no-quality",
+    /Overall is correctness alone: the judge that graded the trials is not validated/,
+  ],
+  ["benchmarks", "verdict-try-out", /No recommendation\s+This is a try-out/],
+  [
+    "benchmarks",
+    "verdict-unknown-cost",
+    /Not said: what balanced costs is not known for all of its trials/,
+  ],
+  ["benchmarks", "verdict-long-names", /No clear winner/],
+  [
+    "benchmarks",
     "new-run",
     /≥ \$2\.52 local estimate[\s\S]*ofs bench checkout/,
   ],

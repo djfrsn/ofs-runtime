@@ -1,10 +1,9 @@
 /**
- * What one benchmark run found, as the design's board has it: the recommendation and the facts of
- * the run, each configuration by what a trial cost and how often it was right, and each task under
- * each configuration. What the runtime does not work out (a recommendation, an overall score, a
- * summary) is drawn where the board has it, off.
+ * What one benchmark run found. A run whose report has a verdict is drawn by `verdict.tsx`. One of a
+ * version that worked out none opens as it did: the facts of the run, each configuration by what a
+ * trial cost and how often it was right, and each task under each configuration, with a dash where
+ * the verdict would be.
  */
-import { AgentMark, ModelMark } from "../../kit/agent-mark.tsx";
 import { Button } from "../../kit/button.tsx";
 import { Card } from "../../kit/card.tsx";
 import { Empty, ErrorNotice } from "../../kit/data-state.tsx";
@@ -24,8 +23,7 @@ import {
 import { RunCard, type RunFact } from "../../kit/run-card.tsx";
 import { Scatter } from "../../kit/scatter.tsx";
 import { Hint, Text } from "../../kit/text.tsx";
-import { ThingHead } from "../../kit/thing-head.tsx";
-import { Off } from "../../kit/off.tsx";
+import { ThingHead, ThingSteps } from "../../kit/thing-head.tsx";
 import { placeOf, useNarrow } from "../../shell/places.ts";
 import {
   atLeastWords,
@@ -50,7 +48,9 @@ import type {
   RunRowData,
   SuiteData,
 } from "./reads.ts";
+import { markOf, seriesOf } from "./marks.tsx";
 import { goesOn, standingOf } from "./run-state.ts";
+import { VerdictResult } from "./verdict.tsx";
 
 /** Hands the reader a file made in the page: no request is sent for it. */
 function download(name: string, content: string): void {
@@ -95,18 +95,19 @@ function trialsWords(run: RunData): string {
     .join(" · ");
 }
 
-const NOT_BUILT = "Not built yet";
+const NO_VERDICT =
+  "The report is of a version that did not work out which configuration is best";
 
 /** The nine facts of a run, three abreast, in the order of the board. */
 const factsOf = (run: RunData): RunFact[] => [
   { label: "Target evaluated", value: run.target, mono: true },
-  { label: "Started by", value: undefined, why: NOT_BUILT },
+  { label: "Started by", value: run.startedBy },
   {
     label: "Started",
     value: run.startedAt === undefined ? undefined : dateWords(run.startedAt),
   },
   { label: "Completed", value: completedWords(run) },
-  { label: "Factory commit", value: undefined, why: NOT_BUILT },
+  { label: "Factory commit", value: run.commit?.slice(0, 7), mono: true },
   { label: "Completed trials", value: trialsWords(run) },
   {
     label: "Total cost",
@@ -121,8 +122,8 @@ const Words = () => (
   <Panels split="lead" narrow={useNarrow()}>
     <Panel title="Summary" look="snug">
       <Hint
-        text={NOT_BUILT}
-        detail="No summary of a run is written. Its report is the numbers on this page."
+        text="No summary"
+        detail={`${NO_VERDICT}. Its numbers are on this page.`}
       />
     </Panel>
     <Panel title="Additional recommendations" look="snug">
@@ -132,13 +133,13 @@ const Words = () => (
             label: "Most efficient",
             name: undefined,
             value: undefined,
-            why: NOT_BUILT,
+            why: NO_VERDICT,
           },
           {
             label: "Lowest cost option",
             name: undefined,
             value: undefined,
-            why: NOT_BUILT,
+            why: NO_VERDICT,
           },
         ]}
       />
@@ -148,12 +149,6 @@ const Words = () => (
 
 const countWords = (count: number, one: string) =>
   `${count} ${count === 1 ? one : `${one}s`}`;
-
-/** The colour of a configuration by its place in the run: as the board has the first three. */
-const SERIES = [1, 3, 4, 2, 5, 6];
-
-const seriesOf = (run: RunData, name: string) =>
-  SERIES[run.configurations.findIndex((one) => one.name === name)] ?? 6;
 
 const CONFIGURATIONS: readonly RowsColumn[] = [
   { id: "name", label: "Configuration" },
@@ -165,29 +160,6 @@ const CONFIGURATIONS: readonly RowsColumn[] = [
 
 const score = (value: number | null, why: string) =>
   value === null ? { text: undefined, why } : { text: scoreWords(value) };
-
-/** The one thing all of them are; undefined when there is none, or more than one. */
-const only = (names: readonly string[]) =>
-  new Set(names).size === 1 ? names[0] : undefined;
-
-/**
- * The mark of the agent a configuration ran, or where it names only a model, of the model. A report
- * has the overrides as one line of words, so their parts are those of the suite's own file, and
- * only while it says the same as the report. A configuration that names neither, or several, has none.
- */
-function markOf(one: ConfigurationData, suite: SuiteData | undefined) {
-  const parts =
-    suite?.configurations.find(
-      ({ name, overrides }) => name === one.name && overrides === one.overrides,
-    )?.parts ?? [];
-  const harnesses = parts.flatMap(({ harness }) => harness ?? []);
-  const harness = only(harnesses);
-  if (harness !== undefined) return <AgentMark adapter={harness} />;
-  const model = only(parts.flatMap((part) => part.model ?? []));
-  return harnesses.length > 0 || model === undefined ? undefined : (
-    <ModelMark model={model} />
-  );
-}
 
 function configurationRow(
   run: RunData,
@@ -213,7 +185,7 @@ function configurationRow(
           ? { text: undefined, why: "The judge graded no trial" }
           : { text: `${graded} graded` },
       // No overall score is worked out.
-      overall: { text: undefined, why: NOT_BUILT },
+      overall: { text: undefined, why: NO_VERDICT },
       cost:
         cost === null
           ? { text: undefined, why: "No trial reported a cost" }
@@ -232,11 +204,6 @@ function configurationRow(
         {one.notRunReason !== undefined && (
           <RowFact label="Did not run:" value={one.notRunReason} />
         )}
-        <Off
-          text="Open trials"
-          about="opens the tasks of this configuration's trials"
-          look="ghost"
-        />
       </RowFacts>
     ),
   };
@@ -361,12 +328,6 @@ const Actions = ({ run }: { readonly run: RunData | undefined }) => (
       <Icon name="outside" />
       Export CSV
     </Button>
-    <Off
-      text="Open trials"
-      about="opens the tasks of the trials"
-      size="full"
-      icon="outside"
-    />
     <RunPopover word="Re-run" suite={run?.suite.slug ?? "<suite>"} />
   </>
 );
@@ -377,12 +338,12 @@ const Result = ({ run, suite }: RunProps) => (
       <RunCard
         lead="Overall recommendation"
         name={undefined}
-        why="No configuration is recommended yet: the numbers below are what was measured"
+        why={`${NO_VERDICT}: the numbers below are what was measured`}
         facts={factsOf(run)}
         overall={{
           label: "Overall",
           value: undefined,
-          note: "No overall score is worked out yet",
+          note: "Not worked out in this report",
         }}
       />
       <Words />
@@ -425,6 +386,30 @@ function NoResult(props: {
   );
 }
 
+/** The runs of the same suite before and after this one, by when they started. */
+function Steps(props: {
+  readonly factory: string;
+  readonly suite: string;
+  readonly asked: string;
+  readonly runs: readonly RunRowData[];
+}) {
+  const { factory, suite, asked, runs } = props;
+  // Newest first, as the list has them.
+  const same = runs.filter((row) => row.suiteSlug === suite);
+  const at = same.findIndex(({ runId }) => runId === asked);
+  if (at === -1) return null;
+  const step = (row: RunRowData | undefined, which: string) => ({
+    label: row === undefined ? `No run ${which}` : `Run ${which}: ${row.runId}`,
+    to: row && placeOf(factory, "benchmarks", suite, row.runId),
+  });
+  return (
+    <ThingSteps
+      before={step(same[at + 1], "before this one")}
+      after={step(same[at - 1], "after this one")}
+    />
+  );
+}
+
 export function RunResult(props: {
   readonly factory: string;
   /** The suite the address names: where the way back leads. */
@@ -436,6 +421,7 @@ export function RunResult(props: {
   const { run, runProblem } = data;
   const row = data.runs.find(({ runId }) => runId === asked);
   const standing = standingOf(row ?? {});
+  const declared = data.suites?.find(({ slug }) => slug === run?.suite.slug);
   return (
     <Stack gap="large">
       <ThingHead
@@ -445,6 +431,14 @@ export function RunResult(props: {
         }}
         title={run?.runId ?? asked}
         mono
+        beside={
+          <Steps
+            factory={factory}
+            suite={run?.suite.slug ?? suite}
+            asked={asked}
+            runs={data.runs}
+          />
+        }
         actionAt="top"
         action={<Actions run={run} />}
       >
@@ -467,11 +461,10 @@ export function RunResult(props: {
       </ThingHead>
       {run === undefined ? (
         <NoResult asked={asked} row={row} problem={runProblem} />
+      ) : run.verdict === undefined ? (
+        <Result run={run} suite={declared} />
       ) : (
-        <Result
-          run={run}
-          suite={data.suites?.find(({ slug }) => slug === run.suite.slug)}
-        />
+        <VerdictResult run={run} verdict={run.verdict} suite={declared} />
       )}
     </Stack>
   );

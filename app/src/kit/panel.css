@@ -21,6 +21,14 @@
   gap: var(--ofs-size-fact-close);
 }
 
+.ofs-panel-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--ofs-space-2);
+}
+
 .ofs-panel-title {
   margin: 0;
   color: var(--ofs-ink-900);

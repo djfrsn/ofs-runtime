@@ -2,6 +2,7 @@
 :root {
   --ofs-text-thing-title: 600 1.375rem / 1.25 var(--ofs-font-mono); /* 22px */
   --ofs-size-over-control: 24px;
+  --ofs-size-thing-step: 28px;
   --ofs-line-thing-about: 16px;
   --ofs-size-thing-words: 320px;
   --ofs-size-thing-about: 600px;

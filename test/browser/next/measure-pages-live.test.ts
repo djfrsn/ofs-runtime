@@ -243,13 +243,9 @@ describe("over the fixture home", () => {
         .toBe(`/${docs}/benchmarks/smoke/${id}`);
       await page.getByRole("table", { name: "Configurations" }).waitFor();
       const text = await mainText(page);
-      expect(text).toMatch(/Completed trials\s+5 \/ 6/);
-      // A configuration's row opens to its trials, and closes again.
-      const opens = page
-        .getByRole("button", { name: /^Open (?!trials)/ })
-        .first();
-      await opens.click();
-      await expect.poll(() => mainText(page)).toMatch(/Trials\s+\d+ \/ \d+/);
+      // Its run of two tasks says nothing about which is better, and says why.
+      expect(text).toMatch(/No recommendation\s+The run has 2 tasks/);
+      expect(text).toMatch(/Counted trials\s+\d of 6/);
       expect(text).toMatch(/Not drawn: fast/);
       // What a provider said is text: the fixture's markup in it is not run.
       expect(await page.locator("main script, main img").count()).toBe(0);

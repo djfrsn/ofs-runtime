@@ -39,6 +39,9 @@ marked **Choice**.
 | `trial-judge-again.ts` | The verdict a judge at its usage limit could not give |
 | `no-work.ts` | A trial or a configuration that measured nothing because the provider refused |
 | `report.ts`, `report-notes.ts`, `report-files.ts`, `report-grades.ts` | The report (JSON and Markdown); what it says after the tables; its two files; reading one of an earlier version without its judge's grades |
+| `verdict.ts`, `verdict-types.ts` | [The verdict](#the-verdict) of a run, from its report; what it holds |
+| `verdict-cells.ts`, `verdict-draws.ts` | Which trials count, and what became of the others; the drawn tasks and the ranges |
+| `verdict-recommend.ts`, `verdict-words.ts`, `verdict-markdown.ts` | Which configuration is named for what; how a number is written; the verdict in `report.md` |
 | `paths.ts` | Where measurements live |
 | `deps.ts` | `MeasureDeps`, the seam between the CLI commands and the runtime assembly |
 
@@ -808,6 +811,7 @@ Written to `$OFS_HOME/factories/<id>/bench/runs/<run-id>/report.json` and `repor
 the run ends. `ofs bench report <run-id>` prints it. The one of a queued run names the run and the
 commit of the factory, and says whether it is a try-out or incomplete.
 
+- First [the verdict](#the-verdict), under `## Result`.
 - Per configuration: the code pass rate (`pass / (pass + fail)`, with the denominator; trials
   without code checks are left out), how many trials the judge graded, the mean
   duration of the runs, tokens in / out and cost (summed over the trials that reported them;
@@ -822,9 +826,53 @@ commit of the factory, and says whether it is a try-out or incomplete.
 - The judge's own usage is one line under the tables, never in the configuration figures.
 - The tasks a comparison left out, with the reasons, and the trials whose cost is not known.
 
-The control room reads the same `report.json` and shows a run as a table of configuration by task,
-with a chart of cost against pass rate ([ui/benchmarks.md](ui/benchmarks.md)). Its server writes
-down that a person starts or cancels a run ([ui.md](ui.md)), and never runs a trial.
+The control room reads the same `report.json` and shows the same verdict, with a chart of
+correctness against cost ([ui/benchmarks.md](ui/benchmarks.md)). Its server writes down that a person
+starts or cancels a run ([ui.md](ui.md)), and never runs a trial.
+
+### The verdict
+
+What follows from a run: which configuration is best, which is most efficient and which costs least,
+or that the run cannot tell. It is worked out by rule when the report is written (`verdictOf` in
+`verdict.ts`) and stored in it as `verdict`, sentences included, so `report.json`, `report.md`,
+`ofs bench report`, the server and the page all say the same. No model writes a word of it. A report
+of an earlier version has none and reads as before.
+
+**The scores** of a configuration, each from 0 to 1:
+
+- **Correctness**: the share of its trials whose checks passed. A trial that ran out of time, or
+  stopped at a gate nobody answered, counts as 0. One that never started, broke off with an error or
+  has no check is left out, and the report says how many count ("178 of 180") and why the others do
+  not. The code pass rate in the tables leaves out a trial that stopped at a gate, so it can be
+  higher.
+- **Quality**: the mean grade of a scorer, only when the scorer is validated and graded trials of
+  every configuration. No run has one yet: the built-in judge is never validated.
+- **Overall**: the plain mean of the two. Without quality it is correctness alone, and the report
+  says so.
+
+**The range** of a score, "likely between", is where 95% of 50,000 draws are. A draw takes as many
+tasks as the run has, with replacement, each with all its trials, and the same draws serve every
+configuration and the difference of two. The seed is fixed, so a report gives the same range each time.
+
+**What is named:**
+
+- **Highest quality**: the best Overall, when the range of its lead over every other configuration
+  stays above 0. Otherwise there is **no clear winner**, and the report says how much better each of
+  the two could still be.
+- **Most efficient**: the cheapest configuration that was not shown to be worse than the best. With a
+  clear winner that is the winner, and each cheaper one says what it gives up: "19 points lower, for
+  46% of the cost".
+- **Lowest cost option**: the cheapest with at least half of its trials right, or none.
+- A cost that some trials did not report is a lower bound. Where the true cost could change which
+  one is cheapest, none is named and the report says why.
+
+**A task that failed in every configuration** is marked "Check this task": the fault may be in the
+task. It counts as failed all the same.
+
+**Nothing is named** for a try-out, a cancelled run, a run in which a configuration measured nothing,
+a run of fewer than 20 tasks or 3 trials, a run of one configuration, or where the trials of a
+configuration that count are of fewer than 20 tasks. The report says which it is, and shows what was
+measured.
 
 ## The fixture
 

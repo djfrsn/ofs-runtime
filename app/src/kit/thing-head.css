@@ -65,6 +65,38 @@
   letter-spacing: 0;
 }
 
+.ofs-thing-steps {
+  display: inline-flex;
+  flex: none;
+  gap: var(--ofs-space-1);
+}
+
+.ofs-thing-step {
+  display: inline-flex;
+  width: var(--ofs-size-thing-step);
+  height: var(--ofs-size-thing-step);
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-thing-step[href]:hover {
+  background: var(--ofs-surface-row);
+}
+
+.ofs-thing-step[href]:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-thing-step[data-off] {
+  color: var(--ofs-ink-disabled);
+}
+
 .ofs-thing-subject {
   font: var(--ofs-text-thing-title);
   font-weight: inherit;

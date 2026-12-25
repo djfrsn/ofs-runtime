@@ -25,6 +25,15 @@
   color: var(--ofs-ink-500);
 }
 
+.ofs-notice[data-tone="warn"] {
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-notice[data-tone="warn"] > .kit-icon {
+  color: inherit;
+}
+
 .ofs-foot-card {
   display: flex;
   flex-wrap: wrap;

@@ -155,7 +155,7 @@ const runOf = (
   };
 };
 
-const rowOf = (
+export const rowOf = (
   run: BenchRunView,
   other: Partial<BenchRunRowView> = {},
 ): BenchRunRowView => ({
@@ -174,7 +174,7 @@ const rowOf = (
   ...other,
 });
 
-const SUITE: BenchSuiteView = {
+export const SUITE: BenchSuiteView = {
   slug: "checkout",
   name: "Checkout changes",
   description:
@@ -313,7 +313,9 @@ const ELSEWHERE = rowOf(runOf("b-elsewhere", PLAN, { factory: DOCS }));
 
 const ROWS = [rowOf(RUN), rowOf(RUN_WITH_GAPS), BROKEN, ELSEWHERE];
 
-const answer = (other: Partial<MeasureResponse> = {}): MeasureResponse => ({
+export const answer = (
+  other: Partial<MeasureResponse> = {},
+): MeasureResponse => ({
   now: minutesAgo(0),
   factories: [SHOP, DOCS],
   scorers: [],

@@ -64,6 +64,57 @@
   white-space: nowrap;
 }
 
+.ofs-heat-note {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+/* Rows named by titles, as many as a suite has tasks: lower, and the names of the columns whole. */
+.ofs-heat[data-named="title"] .ofs-heat-axis {
+  width: var(--ofs-size-heat-titles);
+}
+
+.ofs-heat[data-named="title"] tbody th {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-heat[data-named="title"] thead th[scope="col"]:not(.ofs-heat-axis) {
+  font: var(--ofs-text-mono-micro);
+  vertical-align: bottom;
+}
+
+.ofs-heat[data-named="title"] thead .ofs-heat-name {
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.ofs-heat[data-named="title"] .ofs-heat-cell {
+  height: var(--ofs-size-heat-low);
+}
+
+.ofs-heat .ofs-heat-under.ofs-heat-under > :is(th, td) {
+  height: var(--ofs-size-heat-head);
+  padding: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-tick);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.ofs-heat .ofs-heat-under.ofs-heat-under > th {
+  text-align: start;
+}
+
+.ofs-heat-warn {
+  margin-right: var(--ofs-space-1);
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-heat-warn > .kit-icon {
+  vertical-align: middle;
+}
+
 .ofs-heat-cell {
   height: var(--ofs-size-heat-cell);
   box-sizing: border-box;

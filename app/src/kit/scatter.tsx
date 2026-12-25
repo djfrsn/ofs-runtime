@@ -13,12 +13,18 @@ export interface ScatterPoint {
   readonly y: number;
   /** Its colour, by its place among the things of the page; without it, by its place here. */
   readonly series?: number;
+  /** Where the number that goes up likely is: a line through the dot, from one to the other. */
+  readonly likely?: { readonly low: number; readonly high: number } | undefined;
 }
 
 /** One of the two numbers: what it is, and how it is written. */
 export interface ScatterAxis {
   readonly label: string;
   readonly write: (value: number) => string;
+  /** How the scale writes it, where that is another way: `75%`. */
+  readonly tick?: (value: number) => string;
+  /** Where up begins; without it, a little under the least. */
+  readonly from?: number;
 }
 
 const MOST = 6;
@@ -48,8 +54,14 @@ export function upOf(least: number, top: number): number[] {
 const share = (value: number, from: number, to: number) =>
   `${Math.min(100, Math.max(0, ((value - from) / (to - from)) * 100))}%`;
 
+/** `, likely between 0.73 and 0.97`; nothing where there is no range. */
+const likelyWords = ({ likely }: ScatterPoint, { write }: ScatterAxis) =>
+  likely === undefined
+    ? ""
+    : `, likely between ${write(likely.low)} and ${write(likely.high)}`;
+
 const wordsOf = (point: ScatterPoint, x: ScatterAxis, y: ScatterAxis) =>
-  `${point.label}: ${y.label.toLowerCase()} ${y.write(point.y)}, ${x.label.toLowerCase()} ${x.write(point.x)}`;
+  `${point.label}: ${y.label.toLowerCase()} ${y.write(point.y)}${likelyWords(point, y)}, ${x.label.toLowerCase()} ${x.write(point.x)}`;
 
 function Drawing(props: {
   readonly name: string;
@@ -65,7 +77,9 @@ function Drawing(props: {
     Number((at * step).toPrecision(12)),
   );
   const xEnd = step * PARTS;
-  const up = upOf(Math.min(...drawn.map((point) => point.y)), top);
+  const least =
+    y.from ?? Math.min(...drawn.map((point) => point.likely?.low ?? point.y));
+  const up = upOf(least, top);
   const floor = up.at(-1) ?? 0;
   return (
     <div className="ofs-scatter">
@@ -75,7 +89,7 @@ function Drawing(props: {
       <div className="ofs-scatter-ticks" data-axis="y" aria-hidden="true">
         {up.map((tick) => (
           <span key={tick} style={{ top: share(top - tick, 0, top - floor) }}>
-            {y.write(tick)}
+            {(y.tick ?? y.write)(tick)}
           </span>
         ))}
       </div>
@@ -100,6 +114,22 @@ function Drawing(props: {
             />
           ))}
         </svg>
+        {drawn.map(
+          ({ label, series, likely, x: at }, index) =>
+            likely !== undefined && (
+              <span
+                key={`${label} likely`}
+                className="ofs-scatter-likely"
+                data-series={series ?? index + 1}
+                aria-hidden="true"
+                style={{
+                  left: share(at, 0, xEnd),
+                  top: share(top - likely.high, 0, top - floor),
+                  bottom: share(likely.low - floor, 0, top - floor),
+                }}
+              />
+            ),
+        )}
         {drawn.map((point, index) => {
           const before = point.x > xEnd / 2;
           return (
@@ -161,7 +191,10 @@ const Numbers = (props: {
         {props.points.map((point) => (
           <tr key={point.label}>
             <th scope="row">{point.label}</th>
-            <td>{props.y.write(point.y)}</td>
+            <td>
+              {props.y.write(point.y)}
+              {likelyWords(point, props.y)}
+            </td>
             <td>{props.x.write(point.x)}</td>
           </tr>
         ))}

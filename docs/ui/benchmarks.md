@@ -20,25 +20,35 @@ tab begins with a line that says where what it lists comes from.
 `/<factory>/benchmarks/<suite>/<run>` is what a run found (`-` stands for a suite that is not
 known), and the path in the top bar ends with the suite and the run. From top to bottom:
 
-- The head: the way back to the suite, the run, its status and its counts; **Export CSV**,
-  **Open trials** (off) and **Re-run**, which shows the command.
-- A card with the **Overall recommendation** and at its end the **Overall** score (both a dash: the
-  runtime works out neither), and nine facts of the run, of which **Started by** and **Factory
-  commit** are a dash. **Completed trials** says how many ran, how many ran into a time limit and
-  how many did not run.
-- **Summary** and **Additional recommendations** (not built: a dash for each line).
-- **Task correctness vs average cost**: a point for each configuration with its name and its two
-  numbers beside it, on a grid whose scales come from the numbers. At most six are drawn; the rest
-  are named under it, and all are in a table that is not drawn.
+- The head: the way back to the suite, the run with the ways to the run of the suite before it and the
+  one after, its status and its counts; **Export CSV** and **Re-run**, which shows the command.
+- A card with the [verdict](../measure.md#the-verdict) of the run. **Highest quality** names the best
+  configuration with its Overall and the range of its lead. When the run cannot tell, it says **No
+  clear winner** over a line from one configuration better through **Same** to the other better, with
+  the likely range on it. When the run compares nothing, it says **No recommendation** and why. Under
+  it six facts: counted trials and what became of the others, total cost, run time, time limit,
+  factory commit and who started the run. Beside it **Additional recommendations**: the most
+  efficient configuration, what each cheaper one gives up, the lowest cost option, a cost that is
+  not known, and the summary.
 - **Configurations**: each with the [mark](workers.md#marks) of the agent it ran, or of the model
-  where it names no agent; the share of trials the checks passed, how many the judge graded, the overall
-  score (a dash) and the average cost of a trial. A row opens to its trials, how many timed out and
-  what it overrides; **Open trials** in it is off. The first is open.
-- **By scorer**: a heatmap of task by configuration for the checks; a cell with `*` had a trial
-  whose check ran into its time limit. Under it the five steps of the scale, what `*` means, and how
-  many trials the judge graded. The judge is not validated, so the server does not send its grades
-  ([`measure.md`](../measure.md#hidden-until-validated)) and the board's heatmap of them is not
-  there.
+  where it names no agent, and what it overrides; its scores with their ranges, the best Overall
+  first, and what a trial cost and took. The line beside the title says what Overall is made of.
+  There is a column **Quality** only when a validated scorer graded the trials.
+- **Correctness and cost**: a point for each configuration, with a line for the likely range. At most
+  six are drawn, and all are in a table that is not drawn. One whose cost is not known for all its
+  trials is named under it.
+- **By task**: a table of task by configuration with the trials passed ("3 of 3"). A task that failed
+  in every configuration has a sign, and a line over the table asks to check it. With a validated
+  scorer its grades stand beside it, with the judge's name and how close the judge is to each
+  configuration: same model, same company or other company. The grades of a judge that is not
+  validated are not sent ([`measure.md`](../measure.md#hidden-until-validated)).
+
+The page works out none of this: the numbers of the verdict and its sentences are the report's.
+
+A report of a version before the verdict opens with the facts of the run, a dash where the
+recommendation, the Overall score and the summary would be, **Task correctness vs average cost**,
+the configurations (a row opens to its trials, how many timed out and what it overrides) and **By
+scorer**, where a cell with `*` had a trial whose check ran into its time limit.
 
 **Export CSV** hands out the trials of the run as a file made in the browser (`<run>.csv`), with a
 column `timed_out`; a cell of text that starts with `=`, `+`, `-` or `@` and is no number is written
@@ -79,18 +89,15 @@ Where the page differs from its boards:
 - A run's report has what a configuration overrides as one line of words. Its mark comes from the
   suite's file, and only while the file says the same as the report: a configuration that was
   changed since, that overrides nothing, or that names several agents has no mark.
-- The marks beside a recommended configuration are not drawn, since none is recommended.
+- **Open trials**, **Open its trials** and **Label tasks** are not there: they would open nothing yet.
 - The suite's place in the path has its folder until the answer has come, and its name from then on.
-- The table of configurations is sorted by **Correctness**, since **Overall** is not worked out.
-- The mark "Highest quality" beside a configuration is not drawn: nothing is recommended.
-- Two heatmaps, not three: a run has its checks and one judge. A third is drawn when a run has
-  another scorer, which none has yet.
+- A scorer that is not validated has no strip at the foot of the page; the line beside
+  **Configurations** says that its grades are not shown.
 - The list of runs has every run, with no pager, and a line under it that says what Succeeded,
   Failed and Cancelled mean.
 - The description under a suite's name is 13.5 px, where the board has 14, and "View all" 12 px for 13.
 - The colours of the heatmap's steps run the other way in the dark theme.
-- A trial "timed out" when one of its checks ran into its time limit: the runtime has no time limit
-  for a trial as a whole, so the board's "counts as 0 for that trial" is not said.
+- In a report without a verdict a trial "timed out" when one of its checks ran into its time limit.
 
 Both pages write a share as `81%`, money as `$2.40` (a lower bound as `≥ $41.20`), a time as
 `Dec 18, 09:12` and a length of time as `2h 14m`, as their boards do
@@ -103,5 +110,6 @@ follow, so the page is read again when a task of the factory changes, and on ret
 `GET /api/measure` has, all optional: per scorer `weekly` (each week with `tasks`) and, with
 `?factory=<id>`, `config`, with the relative name of the scorer's `file` and its `rubric`, the text
 of that file; per verdict `title`; `tasksScored` by week; per run row `endedAt`, `costUsd`,
-`suiteSlug`, and for a queued run `state` and `reason`; per trial `judgePassed` and `timedOut`; and with `?factory=<id>` `suites`, each with
+`suiteSlug`, and for a queued run `state` and `reason`; for the run that is opened `verdict`,
+`commit`, `branch`, `startedBy` and `limitSeconds`; per trial `judgePassed` and `timedOut`; and with `?factory=<id>` `suites`, each with
 its tasks and its configurations, whose `parts` give each override apart.
