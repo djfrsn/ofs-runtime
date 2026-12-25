@@ -484,7 +484,9 @@ export function finishedCount(tasks: Iterable<TaskNumbers>): number {
 }
 
 /** When the task finished, in ms, or undefined when it has not: the time of its last terminal event. */
-export function terminalAt(t: TaskNumbers): number | undefined {
+export function terminalAt(
+  t: Pick<TaskNumbers, "status" | "statusSince">,
+): number | undefined {
   if (!isTerminalStatus(t.status) || t.statusSince === undefined)
     return undefined;
   const ms = Date.parse(t.statusSince);

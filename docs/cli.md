@@ -2443,6 +2443,75 @@ branch was cut from, read with git in the repository the record names, or the pa
 proposal whose factory is not in git. The proposal is found as `compare` finds it. Read-only;
 anyone may run it. Exit 2 when there is no such proposal or it kept no change (a refused one).
 
+### `ofs reviews [--factory F] [--since <time>] [--json]`
+
+How well, how fast and at what cost the reviews of a factory ([`review.md`](review.md)) work, read
+from the log that is already there: for all of them first, then for each reviewer model, then for
+each risk tier. It starts nothing and writes nothing (it opens `$OFS_HOME` read-only); anyone may
+run it. `--since` takes an ISO date or time or `90m`, `12h`, `7d`, `2w`, as `ofs improve` does, and
+the table below says by which time each number counts. With no review in the range it says so.
+
+```console
+$ ofs reviews
+reviews of web-factory
+
+Times are mean/median/slowest tenth, rounds and costs mean/median, counts
+"times (tasks)"; – is no value. What each means: ofs reviews --help
+
+reviews          reviews (tasks)  rounds a task  approved in the first
+all reviews      4 (2)            2/2            1
+claude-opus-5-5  3 (2)            1.5/1.5        1
+gpt-5.6-luna     1 (1)            1/1            0
+risk medium      3 (2)            1.5/1.5        1
+risk high        1 (1)            1/1            0
+
+time of one review  first              later
+all reviews         10.0m/10.0m/12.0m  5.0m/5.0m/6.0m
+claude-opus-5-5     10.0m/10.0m/12.0m  4.0m/4.0m/4.0m
+gpt-5.6-luna        –                  6.0m/6.0m/6.0m
+risk medium         10.0m/10.0m/12.0m  4.0m/4.0m/4.0m
+risk high           –                  6.0m/6.0m/6.0m
+
+time per task    its reviews        of its time  to next review
+all reviews      15.0m/15.0m/22.0m  31%/31%/40%  30.0m/30.0m/30.0m
+claude-opus-5-5  12.0m/12.0m/16.0m  28%/28%/40%  30.0m/30.0m/30.0m
+gpt-5.6-luna     6.0m/6.0m/6.0m     6%/6%/6%     –
+risk medium      12.0m/12.0m/16.0m  28%/28%/40%  30.0m/30.0m/30.0m
+risk high        6.0m/6.0m/6.0m     6%/6%/6%     –
+...
+```
+
+After these come the costs, what was sent back, and the findings by severity and by category.
+
+These numbers cannot tell a wrong finding from a right one, nor see what a review missed: that needs the record of a check after the merge.
+
+| Number | Definition |
+| --- | --- |
+| Reviews | A review is one visit of a stage for which the log names a reviewer (review.assigned) and that gave a verdict; it counts by the time of its verdict. A visit skipped for low risk, or one that ended without a verdict, is none. |
+| Rounds a task, first and later reviews | The reviews of a task that count in the range, over the tasks with at least one: the mean, and the middle one. The first review of a task is the first it ever had, by any review stage; every other one is a later one. |
+| Approved in the first | Tasks whose first review counts in the range and approved. |
+| Time of one review | From the start of the review's stage to its end, everything between counted (a check, a wait at a gate its agent asked for, a stopped runner). A review whose end the log does not hold is left out. |
+| Time per task: its reviews | The time of all reviews of a task together, for the reviewed tasks that finished (completed, failed or cancelled) in the range, reviews before the range included. A task with a review of unknown length is left out. |
+| …of its time | That time divided by the time from the task's creation to its last end. |
+| …to the next review | From the end of a review that asked for changes to the start of the task's next review: what a round costs beside the review itself. It counts by the start of the next review, for the model and the tier of the one that asked. |
+| Slowest tenth | Of each time, the 90th percentile by nearest rank: nine in ten took no longer. |
+| Cost | What the agent turns of a review reported, for a first review, a later one and all reviews of a finished task; mean and middle one of those that reported any. What the runtime estimated for turns that reported no cost stands apart, marked ~, and is never added. A turn with neither is not counted as zero. |
+| Sent back by the reviewer | How often a task went back to a stage before the review after the review had asked for changes, and in how many tasks. It counts by the time the task went back, once for a review. One that a person's answer let go on instead is not counted. |
+| Sent back after approval | The same after a review that had approved: by an answer at a gate that sent the work back, or by anything else (a delivery, a check, another stage's result). It counts for the model and the tier of the review that approved. |
+| Findings | The findings of the reviews, by severity and by category, and how many of them blocked. The category is the finding's own, else what it blocked as, else “no category”. A finding of an older log that does not say whether it blocked is counted, and is in no number of blocking ones; where no other is known to have blocked, that number has no value. |
+| Found late | Findings that blocked, in a later review of a task, and that no earlier review of the task listed with the same file, line and severity (all the log holds of a finding's identity). One that may be such a finding, because the log does not say whether it blocked or in which file it is, is left out; where no other was found late, the number has no value. |
+| Models and tiers | Every number is given for all reviews, for each reviewer (the adapter and the model its turns ran on, else the one assigned) and for each risk tier. A task reviewed by two models counts its reviews with the model that ran each. |
+
+A review written by an older version has no `criteria`, and its findings no `blocks` or `category`.
+It is read, and left out only of the numbers that need what it lacks.
+
+**`--json`** prints every number, times in milliseconds and shares from 0 to 1, each with the ids of
+the tasks behind it: `total`, `models` and `tiers` with the same fields, and `definitions`, the texts
+above. A mean or a median over nothing is null, never 0. How many findings blocked, and how many
+were found late, stand with their own tasks and with `notRecorded`, the findings of which the log
+does not say it; the count is null, not 0, when it is known of none and there are such. `GET /api/factory/<id>/reviews` of the
+control room answers the same object, and takes `?since=` in the same forms.
+
 ## Who can answer a gate
 
 A gate is answered by **a person**, or by **a delegate of a person**: an agent that answers for

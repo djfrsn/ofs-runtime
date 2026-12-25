@@ -1,7 +1,7 @@
 /** The work of `ofs improve`; `src/cli/commands/improve.ts` declares the command. */
 import { TASK_ID_PATTERN } from "../../exec/ids.js";
 import type { Store } from "../../exec/store.js";
-import { parseSince, type Pattern } from "../../improve/patterns.js";
+import type { Pattern } from "../../improve/patterns.js";
 import { findProposal } from "../../improve/find.js";
 import {
   improveReport,
@@ -10,14 +10,13 @@ import {
   type ReportRequest,
 } from "../../improve/read.js";
 import type { ProposalRecord, ProposalView } from "../../improve/records.js";
-import { selectFactory, type SelectOptions } from "../../registry/registry.js";
-import { openReadHome } from "../../runtime/read.js";
 import { noTaskNamed, taskNamed } from "../../runtime/records.js";
 import { dismissImprovement, improveFactory } from "../../runtime/human.js";
 import { ImproveError } from "../../runtime/improve.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { humanTerminal } from "../human-terminal.js";
+import { sinceTime, withReadHome } from "../read-home.js";
 import { json, withRuntime } from "../shared.js";
 
 /** What `improveFactory` takes: the factory, the pattern and the signals to count. */
@@ -193,41 +192,13 @@ function listLine(p: ProposalView): string {
   return `${p.id}  ${p.current.padEnd(9)}  ${p.createdAt}  ${p.pattern.label}${where ? `  (${where})` : ""}\n`;
 }
 
-/** The report and `list`: read-only, on the read-only home (no `Runtime`, so nothing is created or migrated). */
-async function readOnly(
-  context: CliContext,
-  factory: string | undefined,
-  fn: (
-    entry: Awaited<ReturnType<typeof selectFactory>>,
-    home: ReturnType<typeof openReadHome>,
-    env: NodeJS.ProcessEnv,
-  ) => Promise<number>,
-): Promise<void> {
-  const env = context.options.env ?? process.env;
-  const home = openReadHome({ env });
-  try {
-    const select: SelectOptions = {
-      cwd: context.options.cwd ?? process.cwd(),
-      env,
-    };
-    if (factory !== undefined) select.factory = factory;
-    const entry = await selectFactory(select);
-    context.setExitCode(await fn(entry, home, env));
-  } catch (error) {
-    const { reportError } = await import("../report-error.js");
-    context.setExitCode(reportError(context.io, error));
-  } finally {
-    home.close();
-  }
-}
-
 /** `ofs improve --report`: reads the signals and patterns, changes nothing. */
 async function printImproveReport(
   context: CliContext,
   opts: ImproveFlags,
 ): Promise<void> {
-  await readOnly(context, opts.factory, async (entry, home, env) => {
-    const s = since(opts.since);
+  await withReadHome(context, opts.factory, async (entry, home, env) => {
+    const s = sinceTime(opts.since);
     const t = task(
       () => home.storeOrNone(entry),
       `${entry.name} (${entry.id})`,
@@ -242,16 +213,6 @@ async function printImproveReport(
     else printReport(context.io, report);
     return EXIT.ok;
   });
-}
-
-function since(text: string | undefined): number | undefined {
-  if (text === undefined) return undefined;
-  const t = parseSince(text, Date.now());
-  if (t === undefined)
-    throw new ImproveError(
-      `--since must be an ISO date or time (2026-12-01, 2026-12-01T09:00Z) or a duration (90m, 12h, 7d, 2w), got ${JSON.stringify(text)}`,
-    );
-  return t;
 }
 
 /**
@@ -288,7 +249,7 @@ export async function improveAction(
       runtime,
       "propose a factory change",
     );
-    const s = since(opts.since);
+    const s = sinceTime(opts.since);
     // A proposal chooses its factory inside `runImprove`, which resolves a ticket key there.
     const t = opts.task;
     const request: ImproveRequest = {};
@@ -322,7 +283,7 @@ export function improveListAction(
   opts: ImproveListFlags,
 ): Promise<void> {
   const { io } = context;
-  return readOnly(context, opts.factory, async (entry, _home, env) => {
+  return withReadHome(context, opts.factory, async (entry, _home, env) => {
     const proposals = listProposals(entry, env);
     if (opts.json) json(io, proposals);
     else if (proposals.length === 0)

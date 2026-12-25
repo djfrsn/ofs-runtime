@@ -28,6 +28,7 @@ import { routes as evidenceRoutes } from "./api/evidence.js";
 import { routes as courseRoutes } from "./api/course.js";
 import { routes as commitRoutes } from "./api/commits.js";
 import { routes as pullRequestRoutes } from "./api/pull-requests.js";
+import { routes as reviewsRoutes } from "./api/reviews.js";
 import { routes as visitRoutes } from "./api/visit.js";
 import { routes as activityRoutes } from "./api/visit-activity.js";
 import { routes as contributionRoutes } from "./api/contributions.js";
@@ -85,6 +86,7 @@ const ROUTES: readonly Route[] = [
   ...evidenceRoutes,
   ...courseRoutes,
   ...pullRequestRoutes,
+  ...reviewsRoutes,
   ...visitRoutes,
   ...activityRoutes,
   ...contributionRoutes,

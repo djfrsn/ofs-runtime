@@ -226,6 +226,7 @@ describe("no answer names a folder of this machine", () => {
         ),
         `/api/factory/${id}/automations`,
         `/api/factory/${id}/landing`,
+        `/api/factory/${id}/reviews`,
       );
     });
     found.push(...ofFactories, ...(await pathsOfMeasureForms()));
