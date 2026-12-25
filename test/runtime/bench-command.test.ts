@@ -2,12 +2,13 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BESIDE } from "../helpers/beside.js";
 import { benchHome } from "./bench-kit.js";
 import { useTemp } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
-describe("the size of a run", () => {
+describe("the size of a run", BESIDE, () => {
   it.each([
     ["10 tasks", 10, [], "10 tasks and 3 trials"],
     ["2 trials", 20, ["--trials", "2"], "20 tasks and 2 trials"],
@@ -56,7 +57,7 @@ describe("the size of a run", () => {
   });
 });
 
-describe("the command of a run", () => {
+describe("the command of a run", BESIDE, () => {
   it("refuses a name the suite does not have, and prints a stored report as text, as JSON and to a file", async () => {
     const bench = await benchHome(temp, { tasks: 1 });
     const unknown = await bench.cli([
@@ -161,7 +162,7 @@ describe("the command of a run", () => {
   });
 });
 
-describe("who starts a run", () => {
+describe("who starts a run", BESIDE, () => {
   it.each([
     ["an agent's session", { CLAUDECODE: "1" }],
     ["an agent of a factory", { OFS_AGENT_SESSION: "t-abcdef" }],
@@ -189,7 +190,7 @@ describe("who starts a run", () => {
   );
 });
 
-describe("the estimate of a run", () => {
+describe("the estimate of a run", BESIDE, () => {
   it("counts what the configuration's trials cost before, and names one that never ran as coming on top", async () => {
     const bench = await benchHome(temp, { places: 8 });
     bench.auto.on = true;

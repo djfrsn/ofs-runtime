@@ -9,13 +9,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { factoryPaths } from "../../src/exec/home.js";
 import { Store } from "../../src/exec/store.js";
+import { BESIDE } from "../helpers/beside.js";
 import { item, setup } from "./triggers-helpers.js";
 
 /** An automation that starts one task at three; `first` is the head of its frontmatter. */
 const scheduled = (first: string) =>
   `---\n${first}stage: report\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      cron: "0 3 * * *"\n---\nTidy up.\n`;
 
-describe("ofs triggers: the list", () => {
+describe("ofs triggers: the list", BESIDE, () => {
   it("names the automation, its schedule, its last poll with counts and its next due time (AC1)", async () => {
     const t = await setup();
     t.items(item("a"), item("b"), item("c"));
@@ -150,89 +151,95 @@ describe("ofs triggers: the list", () => {
   });
 });
 
-describe("ofs triggers: one line per trigger (X-triggers-oneline)", () => {
-  it("prints exactly one line for each of three triggers, with schedule, last poll, counts and due time (AC1)", async () => {
-    const names = ["fixes", "inbox", "reviews"];
-    const t = await setup({ automations: names });
-    t.items(item("a"));
-    await t.poll();
-    const start =
-      "^trigger-factory\\/\\w+ {2}schedule \\*\\/5 \\* \\* \\* \\* {2}\\(run: node list\\.mjs; maxItems 2\\) {2}last poll: 2026-03-04T10:05:30\\.000Z {2}ok; 1 item, [01] new, [01] started, 0 held, 0 refused {2}next due: ";
+describe(
+  "ofs triggers: one line per trigger (X-triggers-oneline)",
+  BESIDE,
+  () => {
+    it("prints exactly one line for each of three triggers, with schedule, last poll, counts and due time (AC1)", async () => {
+      const names = ["fixes", "inbox", "reviews"];
+      const t = await setup({ automations: names });
+      t.items(item("a"));
+      await t.poll();
+      const start =
+        "^trigger-factory\\/\\w+ {2}schedule \\*\\/5 \\* \\* \\* \\* {2}\\(run: node list\\.mjs; maxItems 2\\) {2}last poll: 2026-03-04T10:05:30\\.000Z {2}ok; 1 item, [01] new, [01] started, 0 held, 0 refused {2}next due: ";
 
-    // No ofs start runs: still one line per trigger on standard output, each saying it is not polled.
-    const stopped = await t.triggers();
-    expect(stopped.code, stopped.err).toBe(0);
-    const idle = stopped.out.trimEnd().split("\n");
-    expect(idle).toHaveLength(3);
-    for (const line of idle)
-      expect(line).toMatch(
-        new RegExp(`${start}not polled \\(no ofs start process is running\\)$`),
+      // No ofs start runs: still one line per trigger on standard output, each saying it is not polled.
+      const stopped = await t.triggers();
+      expect(stopped.code, stopped.err).toBe(0);
+      const idle = stopped.out.trimEnd().split("\n");
+      expect(idle).toHaveLength(3);
+      for (const line of idle)
+        expect(line).toMatch(
+          new RegExp(
+            `${start}not polled \\(no ofs start process is running\\)$`,
+          ),
+        );
+      expect(stopped.err).toContain("no trigger fires");
+
+      t.running();
+      const r = await t.triggers();
+      expect(r.code, r.err).toBe(0);
+      expect(r.err).toBe("");
+      const lines = r.out.trimEnd().split("\n");
+      expect(lines).toHaveLength(3);
+      expect(lines.map((l) => l.split("  ")[0]).toSorted()).toEqual(
+        names.map((n) => `trigger-factory/${n}`),
       );
-    expect(stopped.err).toContain("no trigger fires");
-
-    t.running();
-    const r = await t.triggers();
-    expect(r.code, r.err).toBe(0);
-    expect(r.err).toBe("");
-    const lines = r.out.trimEnd().split("\n");
-    expect(lines).toHaveLength(3);
-    expect(lines.map((l) => l.split("  ")[0]).toSorted()).toEqual(
-      names.map((n) => `trigger-factory/${n}`),
-    );
-    for (const line of lines)
-      expect(line).toMatch(new RegExp(`${start}2026-03-04T10:10:00\\.000Z$`));
-  });
-
-  it("puts a long failure reason on the trigger's line cut with a mark, and keeps it whole in --json and the polls (AC2, AC3)", async () => {
-    const t = await setup();
-    t.items(JSON.stringify({ key: "k".repeat(300), request: "Do it." }));
-    await t.poll();
-    t.running();
-    const whole =
-      "line 1 is not a valid item: `key` is longer than 256 characters";
-
-    const r = await t.triggers();
-    expect(r.code, r.err).toBe(0);
-    expect(r.out).toBe(
-      `trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: 2026-03-04T10:05:30.000Z  failed: ${whole.slice(0, 59)}…; 0 items, 0 new, 0 started, 0 held, 0 refused  failed at least 1 poll in a row  next due: 2026-03-04T10:10:00.000Z\n`,
-    );
-    expect(r.out).not.toContain(whole);
-
-    const j = JSON.parse((await t.triggers("--json")).out);
-    expect(j.factories[0].triggers[0].lastPoll).toMatchObject({
-      result: "failed",
-      reason: whole,
+      for (const line of lines)
+        expect(line).toMatch(new RegExp(`${start}2026-03-04T10:10:00\\.000Z$`));
     });
 
-    // `ofs triggers <automation>` prints as before: a head, the due time, and each poll whole.
-    const polls = await t.triggers("inbox");
-    expect(polls.code, polls.err).toBe(0);
-    expect(polls.out).toBe(
-      [
-        "trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs)",
-        "next due: 2026-03-04T10:10:00.000Z",
-        "last 1 of 1 poll, newest first:",
-        `  2026-03-04T10:05:30.000Z  failed: ${whole}; 0 items, 0 new, 0 started, 0 held, 0 refused`,
-        "",
-      ].join("\n"),
-    );
-    const pj = JSON.parse((await t.triggers("inbox", "--json")).out);
-    expect(pj.polls[0]).toMatchObject({ result: "failed", reason: whole });
-  });
+    it("puts a long failure reason on the trigger's line cut with a mark, and keeps it whole in --json and the polls (AC2, AC3)", async () => {
+      const t = await setup();
+      t.items(JSON.stringify({ key: "k".repeat(300), request: "Do it." }));
+      await t.poll();
+      t.running();
+      const whole =
+        "line 1 is not a valid item: `key` is longer than 256 characters";
 
-  it("says on the one line that a trigger never polled (AC4)", async () => {
-    const t = await setup();
-    const r = await t.triggers();
-    expect(r.out).toBe(
-      "trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: never  next due: not polled (no ofs start process is running)\n",
-    );
-    expect(r.err).toBe(
-      "no ofs start process is running: no trigger fires (start one with: ofs start)\n",
-    );
-  });
-});
+      const r = await t.triggers();
+      expect(r.code, r.err).toBe(0);
+      expect(r.out).toBe(
+        `trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: 2026-03-04T10:05:30.000Z  failed: ${whole.slice(0, 59)}…; 0 items, 0 new, 0 started, 0 held, 0 refused  failed at least 1 poll in a row  next due: 2026-03-04T10:10:00.000Z\n`,
+      );
+      expect(r.out).not.toContain(whole);
 
-describe("ofs triggers <automation>: the polls", () => {
+      const j = JSON.parse((await t.triggers("--json")).out);
+      expect(j.factories[0].triggers[0].lastPoll).toMatchObject({
+        result: "failed",
+        reason: whole,
+      });
+
+      // `ofs triggers <automation>` prints as before: a head, the due time, and each poll whole.
+      const polls = await t.triggers("inbox");
+      expect(polls.code, polls.err).toBe(0);
+      expect(polls.out).toBe(
+        [
+          "trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs)",
+          "next due: 2026-03-04T10:10:00.000Z",
+          "last 1 of 1 poll, newest first:",
+          `  2026-03-04T10:05:30.000Z  failed: ${whole}; 0 items, 0 new, 0 started, 0 held, 0 refused`,
+          "",
+        ].join("\n"),
+      );
+      const pj = JSON.parse((await t.triggers("inbox", "--json")).out);
+      expect(pj.polls[0]).toMatchObject({ result: "failed", reason: whole });
+    });
+
+    it("says on the one line that a trigger never polled (AC4)", async () => {
+      const t = await setup();
+      const r = await t.triggers();
+      expect(r.out).toBe(
+        "trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: never  next due: not polled (no ofs start process is running)\n",
+      );
+      expect(r.err).toBe(
+        "no ofs start process is running: no trigger fires (start one with: ofs start)\n",
+      );
+    });
+  },
+);
+
+describe("ofs triggers <automation>: the polls", BESIDE, () => {
   it("lists the polls newest first up to the limit, with started, held and refused keys and a failure's reason (AC3)", async () => {
     const t = await setup();
     // 10:05 ok: a and b start, c is held.
@@ -304,7 +311,7 @@ describe("ofs triggers <automation>: the polls", () => {
   });
 });
 
-describe("ofs triggers: reads only (AC5)", () => {
+describe("ofs triggers: reads only (AC5)", BESIDE, () => {
   it("runs no poll, starts no task and does not write the store, also when a poll is long overdue", async () => {
     const t = await setup();
     t.items(item("a"));

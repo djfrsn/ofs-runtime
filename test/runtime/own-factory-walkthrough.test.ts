@@ -15,9 +15,8 @@ import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import type { Json } from "../../src/model/types.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
-import { makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
+import { makeDeliveryRepos, mapRoles, setupGh } from "../helpers/delivery.js";
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
-import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   FACTORY,
   factoryCopy,
@@ -96,7 +95,7 @@ async function task(
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupShellGh(
+  const gh = setupGh(
     temp("gh"),
     home,
     landingGh([...noPrThen(42, PR_URL), createsPr(PR_URL)]),

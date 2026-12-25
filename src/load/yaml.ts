@@ -84,8 +84,24 @@ function reportDocumentProblems(
   return failed;
 }
 
+/** How many texts are remembered: a factory has some tens of files. */
+const REMEMBERED = 256;
+
 /**
- * Parses YAML text that must hold exactly one mapping. Never throws for malformed input.
+ * The mappings of the texts parsed last, by text, for a factory is read again and again and mostly
+ * as it was. Only a text without an error or a warning is here: those name the file.
+ */
+const parsed = new Map<string, JsonObject>();
+
+function remember(text: string, value: JsonObject): void {
+  const [oldest] = parsed.keys();
+  if (parsed.size >= REMEMBERED && oldest !== undefined) parsed.delete(oldest);
+  parsed.set(text, structuredClone(value));
+}
+
+/**
+ * Parses YAML text that must hold exactly one mapping. Never throws for malformed input. The
+ * mapping is the caller's own: to change it changes no other one of the same text.
  */
 export function parseYamlMapping(
   text: string,
@@ -94,6 +110,8 @@ export function parseYamlMapping(
 ): JsonObject | undefined {
   const { file, emptyIsObject } = options;
   const lineOffset = options.lineOffset ?? 0;
+  const known = parsed.get(text);
+  if (known !== undefined) return structuredClone(known);
   const docs = parseAllDocuments(text, {
     uniqueKeys: true,
     prettyErrors: true,
@@ -153,5 +171,6 @@ export function parseYamlMapping(
     );
     return undefined;
   }
+  if (doc.warnings.length === 0) remember(text, value);
   return value;
 }

@@ -168,8 +168,11 @@ export async function benchHome(
     return runtime;
   };
 
-  const start = (options: RunnerOptions = {}) =>
-    startRunner(open(), { ...options, endAll });
+  const start = ({
+    runtime = open(),
+    ...options
+  }: RunnerOptions & { runtime?: Runtime } = {}) =>
+    startRunner(runtime, { ...options, endAll });
 
   const run = (args: string[], extra: NodeJS.ProcessEnv = {}) =>
     cli(args, { home, cwd: factory, driverFactory, env: extra });

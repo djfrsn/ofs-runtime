@@ -6,8 +6,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import { lastRuns } from "../../quality/time-history.ts";
-import type { GhReply } from "../helpers/fake-gh.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
+import { type GhReply, fakeGh } from "../helpers/fake-gh.js";
 import { useTemp } from "../runtime/helpers.js";
 
 const temp = useTemp();
@@ -58,7 +57,7 @@ function read(path: string) {
 }
 
 async function runsWith(replies: readonly GhReply[], limit?: number) {
-  const gh = shellGh(temp("gh"), replies);
+  const gh = fakeGh(temp("gh"), replies);
   for (const [name, value] of Object.entries(gh.env)) vi.stubEnv(name, value);
   vi.stubEnv("GITHUB_RUN_ID", String(PRESENT));
   const { runs, leftOut } = await lastRuns("gate-linux", SPANS, read, limit);

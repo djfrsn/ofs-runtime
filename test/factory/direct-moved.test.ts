@@ -10,7 +10,7 @@ import { describe, expect } from "vitest";
 import { z } from "zod";
 import { BESIDE } from "../helpers/beside.js";
 import { commitAgain, refOf } from "../helpers/repo-again.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
+import { fakeGh } from "../helpers/fake-gh.js";
 import { CHECK, git, it, type Landing } from "./direct-repos.js";
 import { PR_URL } from "./queue-forge.js";
 
@@ -127,7 +127,7 @@ describe(
         baseRefName: "main",
         mergeCommit: null,
       };
-      const gh = shellGh(at.dir, [
+      const gh = fakeGh(at.dir, [
         { match: ["pr", "view", PR_URL], stdout: JSON.stringify(pull) },
         { match: ["pr", "close", PR_URL] },
       ]);

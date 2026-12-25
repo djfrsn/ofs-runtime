@@ -8,8 +8,7 @@ import { describe, expect, it } from "vitest";
 import { rulesPath } from "../../factory/poll/main.mjs";
 import { pollItems } from "../../src/runtime/poll-items.js";
 import { BESIDE } from "../helpers/beside.js";
-import type { GhReply } from "../helpers/fake-gh.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
+import { type GhReply, fakeGh } from "../helpers/fake-gh.js";
 import { useTemp } from "../runtime/helpers.js";
 import {
   type Landed,
@@ -28,7 +27,7 @@ const HEAD = "a".repeat(40);
 const temp = useTemp("file");
 
 async function poll(replies: GhReply[], found = true) {
-  const gh = shellGh(temp("main-poll"), replies, { found });
+  const gh = fakeGh(temp("main-poll"), replies, { found });
   const ran = await new Promise<{ code: unknown; out: string; err: string }>(
     (done) => {
       const child = execFile(

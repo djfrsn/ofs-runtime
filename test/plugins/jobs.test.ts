@@ -12,6 +12,7 @@ import {
   DELIVERY_RULE,
   readRecords,
 } from "../../src/plugins/extension-store.js";
+import { BESIDE } from "../helpers/beside.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import { gone, pidWritten } from "../helpers/pid-file.js";
 import { cli, parseJson, personEnv, useTemp } from "../runtime/helpers.js";
@@ -36,7 +37,7 @@ import {
   written,
 } from "./jobs-helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const built = useBuiltCli("modules");
 
 /** Counts its runs in its checkpoint, and says the count in its one record. */
@@ -82,7 +83,7 @@ async function listed(at: Home) {
 
 const newTask = (at: Home) => at.ofs(["run", "some work", "--detach"]);
 
-describe("the schedule", () => {
+describe("the schedule", BESIDE, () => {
   it("runs a job once when its plugin is enabled, then an interval after its last start, with its last checkpoint", async () => {
     const { at, asked } = await homeWithJob(temp, { run: COUNTS });
     const clock = new Clock();
@@ -149,7 +150,7 @@ describe("the schedule", () => {
   });
 });
 
-describe("a job that fails", () => {
+describe("a job that fails", BESIDE, () => {
   it.each([
     [
       "a record that is refused",
@@ -287,7 +288,7 @@ describe("a job that fails", () => {
   });
 });
 
-describe("a job and a delivery of one plugin", () => {
+describe("a job and a delivery of one plugin", BESIDE, () => {
   it("take turns, neither is lost, and another plugin is delivered to meanwhile", async () => {
     const files = temp("files");
     const delivering = join(files, "delivering");
@@ -357,7 +358,7 @@ describe("a job and a delivery of one plugin", () => {
   });
 });
 
-describe("what runs no job", () => {
+describe("what runs no job", BESIDE, () => {
   it("a plugin without the permission jobs:sync", async () => {
     // It declares one all the same, when it is started for an event.
     const { at, words } = await homeWithJob(temp, {
@@ -423,7 +424,7 @@ describe("what runs no job", () => {
   });
 });
 
-describe("what list and doctor say of a job", () => {
+describe("what list and doctor say of a job", BESIDE, () => {
   it("when it last ran, how it ended and when it is due", async () => {
     const { at } = await homeWithJob(temp, { run: COUNTS });
     const clock = new Clock();

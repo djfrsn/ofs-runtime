@@ -17,9 +17,9 @@ import {
   makeDeliveryRepos,
   mapRoles,
   refsOf,
+  setupGh,
 } from "../helpers/delivery.js";
 import { createsPr, NO_OPEN_PR } from "../helpers/fake-gh.js";
-import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   cli,
   fakeDrivers,
@@ -102,7 +102,7 @@ async function setup() {
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupShellGh(temp("gh"), home, [
+  const gh = setupGh(temp("gh"), home, [
     NO_OPEN_PR,
     createsPr(PR_URL),
     // The example publishes its reviews on the pull request (docs/delivery.md).

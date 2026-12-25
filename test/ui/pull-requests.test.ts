@@ -6,6 +6,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BESIDE } from "../helpers/beside.js";
 import { http } from "./helpers.js";
 import {
   ASKING_MS,
@@ -31,7 +32,7 @@ const MINUTE = 60_000;
 const rows = (reading?: { checks: { name: string; state: string }[] }) =>
   reading?.checks.map(({ name, state }) => `${name} ${state}`);
 
-describe("what is read of a pull request", () => {
+describe("what is read of a pull request", BESIDE, () => {
   it("is its title, its words, its state, its commit and each check, in one call", async () => {
     const home = await pullHome([
       forge({
@@ -137,7 +138,7 @@ describe("what is read of a pull request", () => {
   });
 });
 
-describe("what a pull request changes", () => {
+describe("what a pull request changes", BESIDE, () => {
   it("says what it changes: how many files, their lines, and each file the answer holds", async () => {
     const home = await pullHome([
       forge({
@@ -198,7 +199,7 @@ describe("what a pull request changes", () => {
   });
 });
 
-describe("the commit the checks are of", () => {
+describe("the commit the checks are of", BESIDE, () => {
   it("is named as an older one, without its checks, when the task pushed again", async () => {
     const home = await pullHome(
       [forge({ checks: [job("test")] })],
@@ -241,7 +242,7 @@ const OF_PUSH = {
   checkSuite: { workflowRun: { event: "push", workflow: { name: "CI" } } },
 };
 
-describe("a change that the runtime landed itself", () => {
+describe("a change that the runtime landed itself", BESIDE, () => {
   it("is said to have landed though the forge closed its pull request", async () => {
     const home = await pullHome(
       [forge({ state: "CLOSED", checks: [job("test")] })],
@@ -306,7 +307,7 @@ describe("a change that the runtime landed itself", () => {
   });
 });
 
-describe("when it is read again", () => {
+describe("when it is read again", BESIDE, () => {
   const wait = async (said: Parameters<typeof forge>[0], later = 0) => {
     const home = await pullHome([forge(said)]);
     home.later(later);
@@ -343,7 +344,7 @@ describe("when it is read again", () => {
   });
 });
 
-describe("an answer that does not wait for the forge", () => {
+describe("an answer that does not wait for the forge", BESIDE, () => {
   it("has what the task's log knows before the forge was ever heard", async () => {
     const home = await pullHome([forge()], [...OPENED, landed(SECOND)]);
     const { pulls, againMs } = await home.look();
@@ -372,7 +373,7 @@ describe("an answer that does not wait for the forge", () => {
   });
 });
 
-describe("a pull request that is over", () => {
+describe("a pull request that is over", BESIDE, () => {
   it.each(["MERGED", "CLOSED"] as const)(
     "is asked for once when it is %s and its checks have ended",
     async (state) => {
@@ -409,47 +410,51 @@ describe("a pull request that is over", () => {
   });
 });
 
-describe("how often a page that is left open has the forge asked", () => {
-  /** The calls of its first minute; the forge answers in no time, which is when it is asked most. */
-  const inMinute = async (said: Parameters<typeof forge>[0]) => {
-    const home = await pullHome([forge(said)]);
-    for (let left = MINUTE; left > 0; ) {
-      const { againMs = MINUTE } = await home.ask();
-      home.later(againMs);
-      left -= againMs;
-    }
-    return home.gh.calls().length;
-  };
+describe(
+  "how often a page that is left open has the forge asked",
+  BESIDE,
+  () => {
+    /** The calls of its first minute; the forge answers in no time, which is when it is asked most. */
+    const inMinute = async (said: Parameters<typeof forge>[0]) => {
+      const home = await pullHome([forge(said)]);
+      for (let left = MINUTE; left > 0; ) {
+        const { againMs = MINUTE } = await home.ask();
+        home.later(againMs);
+        left -= againMs;
+      }
+      return home.gh.calls().length;
+    };
 
-  it("is five times a minute at most while a check is under way", async () => {
-    expect(await inMinute({ checks: [job("a", RUNNING)] })).toBe(5);
-  });
+    it("is five times a minute at most while a check is under way", async () => {
+      expect(await inMinute({ checks: [job("a", RUNNING)] })).toBe(5);
+    });
 
-  it.each([
-    ["answered", forge({ checks: [job("a")] }), 60_000],
-    ["failed", refused("error connecting to api.github.com"), 12_000],
-  ])(
-    "waits its time after a read that %s later than an answer is kept",
-    async (_, reply, wait) => {
-      const home = await pullHome([]);
-      const until = join(home.dir, "answer-now");
-      home.gh.script([{ ...reply, until }]);
-      expect((await home.look()).againMs).toBe(ASKING_MS);
-      home.later(15_000);
-      writeFileSync(until, "");
-      expect((await home.ask()).againMs).toBe(wait);
-      home.later(8_000);
-      expect((await home.look()).againMs).toBe(wait);
-      expect(home.gh.calls()).toHaveLength(1);
-    },
-  );
+    it.each([
+      ["answered", forge({ checks: [job("a")] }), 60_000],
+      ["failed", refused("error connecting to api.github.com"), 12_000],
+    ])(
+      "waits its time after a read that %s later than an answer is kept",
+      async (_, reply, wait) => {
+        const home = await pullHome([]);
+        const until = join(home.dir, "answer-now");
+        home.gh.script([{ ...reply, until }]);
+        expect((await home.look()).againMs).toBe(ASKING_MS);
+        home.later(15_000);
+        writeFileSync(until, "");
+        expect((await home.ask()).againMs).toBe(wait);
+        home.later(8_000);
+        expect((await home.look()).againMs).toBe(wait);
+        expect(home.gh.calls()).toHaveLength(1);
+      },
+    );
 
-  it("is once a minute when every check of an open one has ended", async () => {
-    expect(await inMinute({ checks: [job("a")] })).toBe(1);
-  });
-});
+    it("is once a minute when every check of an open one has ended", async () => {
+      expect(await inMinute({ checks: [job("a")] })).toBe(1);
+    });
+  },
+);
 
-describe("one call of the forge", () => {
+describe("one call of the forge", BESIDE, () => {
   it("serves the tabs that ask together, and those that ask a moment later", async () => {
     const home = await pullHome([forge({ checks: [job("a", RUNNING)] })]);
     await Promise.all([home.ask(), home.ask(), home.ask()]);

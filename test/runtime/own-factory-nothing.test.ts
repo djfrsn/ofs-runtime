@@ -16,9 +16,13 @@ import {
   numbersReport,
   taskNumbers,
 } from "../../src/numbers/index.js";
-import { git, makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
+import {
+  git,
+  makeDeliveryRepos,
+  mapRoles,
+  setupGh,
+} from "../helpers/delivery.js";
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
-import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   factoryCopy,
   ownCriteriaFile,
@@ -70,7 +74,7 @@ async function run(input: {
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupShellGh(temp("gh"), home, [
+  const gh = setupGh(temp("gh"), home, [
     ...noPrThen(42, PR_URL, true),
     createsPr(PR_URL),
   ]);

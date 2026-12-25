@@ -8,9 +8,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BESIDE } from "../helpers/beside.js";
-import { git, makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
+import {
+  git,
+  makeDeliveryRepos,
+  mapRoles,
+  setupGh,
+} from "../helpers/delivery.js";
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
-import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import { ownCriteriaFile, ownFactoryRules } from "./own-factory-yaml.js";
 import { cli, fakeDrivers, gateIdFrom } from "./helpers.js";
 import {
@@ -108,7 +112,7 @@ describe(
         ],
         { home },
       );
-      const gh = setupShellGh(temp("gh"), home, [
+      const gh = setupGh(temp("gh"), home, [
         ...noPrThen(42, PR_URL),
         createsPr(PR_URL),
       ]);

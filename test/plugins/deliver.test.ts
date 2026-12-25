@@ -14,6 +14,7 @@ import { readRecords } from "../../src/plugins/extension-store.js";
 import { DeliveryPump } from "../../src/plugins/pump.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
+import { BESIDE } from "../helpers/beside.js";
 import { gone, pidWritten } from "../helpers/pid-file.js";
 import {
   cli,
@@ -36,10 +37,10 @@ import {
 } from "./deliver-helpers.js";
 import { writePlugin } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const newHome = () => homeIn(temp);
 
-describe("the example plugin", () => {
+describe("the example plugin", BESIDE, () => {
   it("is delivered the events it subscribed to, and its observation is kept", async () => {
     const at = await newHome();
     const folder = await builtExample(temp, "hello");
@@ -125,7 +126,7 @@ describe("the example plugin", () => {
   });
 });
 
-describe("deliveries", () => {
+describe("deliveries", BESIDE, () => {
   it("catch a plugin up that was not there, in the order of the log, a batch at a time, each event once", async () => {
     const at = await newHome();
     const file = join(temp("seen"), "deliveries");
@@ -250,6 +251,7 @@ describe("deliveries", () => {
   });
 });
 
+// It counts the signal handlers of the process, so no other test runs beside it.
 describe("a runner that is stopped", () => {
   it("ends a plugin that has not answered, counts nothing against it and leaves the events due", async () => {
     const at = await newHome();

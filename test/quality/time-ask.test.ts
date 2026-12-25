@@ -10,7 +10,7 @@ import { askForTime } from "../../quality/time-ask.ts";
 import type { Suite } from "../../quality/time-budget.ts";
 import type { MainRun } from "../../quality/time-median.ts";
 import { useTemp } from "../runtime/helpers.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
+import { fakeGh } from "../helpers/fake-gh.js";
 
 const temp = useTemp();
 const CI = "github-actions[bot]";
@@ -93,7 +93,7 @@ function forge() {
       body,
       url: at,
     }));
-    const gh = shellGh(temp("gh"), [
+    const gh = fakeGh(temp("gh"), [
       { match: ["issue", "list"], stdout: `${JSON.stringify(listed)}\n` },
       { match: ["issue", "create"], stdout: `${url}\n` },
       { match: ["issue", "comment"], stdout: `${url}#issuecomment-1\n` },

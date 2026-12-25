@@ -14,6 +14,7 @@ import { runtimeMeasureDeps } from "../../src/runtime/measure.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
 import { wholeRepositories } from "../../src/runtime/trial-apart.js";
+import { BESIDE } from "../helpers/beside.js";
 import { mockAdapterSetting, turn, worker } from "../harness/helpers.js";
 import {
   cli,
@@ -24,7 +25,7 @@ import {
 } from "../runtime/helpers.js";
 import { pastSuite, runPast, usePastTask, works } from "./trial-setup.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const problem = sandboxProblem(process.env);
 
 function put(file: string, text: string): string {
@@ -118,7 +119,7 @@ async function readBy(
   }
 }
 
-describe("an agent of a trial that asks nobody", () => {
+describe("an agent of a trial that asks nobody", BESIDE, () => {
   it.runIf(problem === undefined)(
     "reads its copy and its scratch folder, and nothing of the exam, the later history or other trials",
     async () => {
@@ -158,66 +159,70 @@ describe("an agent of a trial that asks nobody", () => {
   );
 });
 
-describe("the conversations agent programs keep in the person's home", () => {
-  it.runIf(problem === undefined)(
-    "are not there for a trial graded by hidden files, which still finds its own again",
-    async () => {
-      const person = temp("person");
-      const earlier = [
-        put(join(person, ".claude/projects/-work-shop/a.jsonl"), "SECRET"),
-        put(join(person, ".codex/sessions/2026/01/b.jsonl"), "SECRET"),
-        put(join(person, ".codex/archived_sessions/c.jsonl"), "SECRET"),
-      ];
-      const signIn = put(join(person, ".codex/auth.json"), "signed in");
-      const m = await machine({
-        HOME: person,
-        CLAUDE_CONFIG_DIR: join(person, ".claude"),
-        CODEX_HOME: join(person, ".codex"),
-      });
-      try {
-        // Where each program looks for the conversations of this working folder.
-        const claude = m.cwd.replace(/[^a-zA-Z0-9]/g, "-");
-        const codexHome = join(m.cwd, "../../codex");
-        const own = [
-          join(person, ".claude/projects", claude, "own.jsonl"),
-          join(codexHome, "sessions/own.jsonl"),
+describe(
+  "the conversations agent programs keep in the person's home",
+  BESIDE,
+  () => {
+    it.runIf(problem === undefined)(
+      "are not there for a trial graded by hidden files, which still finds its own again",
+      async () => {
+        const person = temp("person");
+        const earlier = [
+          put(join(person, ".claude/projects/-work-shop/a.jsonl"), "SECRET"),
+          put(join(person, ".codex/sessions/2026/01/b.jsonl"), "SECRET"),
+          put(join(person, ".codex/archived_sessions/c.jsonl"), "SECRET"),
         ];
-        const saved = own
-          .map((file) => `@write ${relative(m.cwd, file)} its own`)
-          .join("\n");
-        const ask = async (prompt: string): Promise<string[]> => {
-          // Each driver starts a program of its own, as a resumed conversation has one.
-          const driver = m.factory.createDriver({
-            kind: "trial",
-            configuration: "a",
-            hiddenFiles: true,
-          });
-          try {
-            const { text } = await driver.runTurn(turn(m.cwd, prompt));
-            return JSON.parse(text);
-          } finally {
-            await driver.close();
-          }
-        };
-        const found = await ask(`${saved}\n@read ${earlier.join(" ")}`);
-        expect(found).toHaveLength(3);
-        for (const [i, text] of found.entries())
-          expect(text, earlier[i]).toMatch(/^no: E/);
-        const again = [...own, join(codexHome, "auth.json")];
-        expect(await ask(`@read ${again.join(" ")}`)).toEqual([
-          "its own",
-          "its own",
-          "signed in",
-        ]);
-        expect(readFileSync(signIn, "utf8")).toBe("signed in");
-        for (const file of earlier)
-          expect(readFileSync(file, "utf8")).toBe("SECRET");
-      } finally {
-        await m.factory.close();
-      }
-    },
-  );
-});
+        const signIn = put(join(person, ".codex/auth.json"), "signed in");
+        const m = await machine({
+          HOME: person,
+          CLAUDE_CONFIG_DIR: join(person, ".claude"),
+          CODEX_HOME: join(person, ".codex"),
+        });
+        try {
+          // Where each program looks for the conversations of this working folder.
+          const claude = m.cwd.replace(/[^a-zA-Z0-9]/g, "-");
+          const codexHome = join(m.cwd, "../../codex");
+          const own = [
+            join(person, ".claude/projects", claude, "own.jsonl"),
+            join(codexHome, "sessions/own.jsonl"),
+          ];
+          const saved = own
+            .map((file) => `@write ${relative(m.cwd, file)} its own`)
+            .join("\n");
+          const ask = async (prompt: string): Promise<string[]> => {
+            // Each driver starts a program of its own, as a resumed conversation has one.
+            const driver = m.factory.createDriver({
+              kind: "trial",
+              configuration: "a",
+              hiddenFiles: true,
+            });
+            try {
+              const { text } = await driver.runTurn(turn(m.cwd, prompt));
+              return JSON.parse(text);
+            } finally {
+              await driver.close();
+            }
+          };
+          const found = await ask(`${saved}\n@read ${earlier.join(" ")}`);
+          expect(found).toHaveLength(3);
+          for (const [i, text] of found.entries())
+            expect(text, earlier[i]).toMatch(/^no: E/);
+          const again = [...own, join(codexHome, "auth.json")];
+          expect(await ask(`@read ${again.join(" ")}`)).toEqual([
+            "its own",
+            "its own",
+            "signed in",
+          ]);
+          expect(readFileSync(signIn, "utf8")).toBe("signed in");
+          for (const file of earlier)
+            expect(readFileSync(file, "utf8")).toBe("SECRET");
+        } finally {
+          await m.factory.close();
+        }
+      },
+    );
+  },
+);
 
 interface Report {
   runId: string;
@@ -276,7 +281,7 @@ async function benchOpen(suite: string) {
   return { trial, reply: talk.turns[0].reply };
 }
 
-describe("a run of one open task", () => {
+describe("a run of one open task", BESIDE, () => {
   it.runIf(problem === undefined)(
     "cannot read the hidden files of another task of its suite",
     async () => {
@@ -296,25 +301,29 @@ describe("a run of one open task", () => {
   });
 });
 
-describe("a trial whose agent cannot be started apart from the rest", () => {
-  it.runIf(problem === undefined)(
-    "did not run, and its run fails",
-    async () => {
-      // Claude Code would shorten the name of the conversations' folder of so deep a copy.
-      const home = join(temp("home"), "d".repeat(100), "d".repeat(100));
-      mkdirSync(home, { recursive: true });
-      const m = await machine({}, home);
-      await m.factory.close();
-      const env = { CLAUDE_CONFIG_DIR: temp("claude") };
-      const { ran, report } = await tryOut(m.home, "core", "hidden", env);
-      expect(ran.code, ran.err).toBe(1);
-      expect(report.run.state).toBe("failed");
-      const trial = report.trials.find((t) => t.task === "hidden");
-      expect(trial).toMatchObject({ outcome: "error", ran: false });
-      expect(trial?.reason).toContain("use a shorter OFS_HOME");
-    },
-  );
-});
+describe(
+  "a trial whose agent cannot be started apart from the rest",
+  BESIDE,
+  () => {
+    it.runIf(problem === undefined)(
+      "did not run, and its run fails",
+      async () => {
+        // Claude Code would shorten the name of the conversations' folder of so deep a copy.
+        const home = join(temp("home"), "d".repeat(100), "d".repeat(100));
+        mkdirSync(home, { recursive: true });
+        const m = await machine({}, home);
+        await m.factory.close();
+        const env = { CLAUDE_CONFIG_DIR: temp("claude") };
+        const { ran, report } = await tryOut(m.home, "core", "hidden", env);
+        expect(ran.code, ran.err).toBe(1);
+        expect(report.run.state).toBe("failed");
+        const trial = report.trials.find((t) => t.task === "hidden");
+        expect(trial).toMatchObject({ outcome: "error", ran: false });
+        expect(trial?.reason).toContain("use a shorter OFS_HOME");
+      },
+    );
+  },
+);
 
 describe("a suite without hidden files", () => {
   it("keeps a worker's server that runs from the factory's folder", async () => {
@@ -424,7 +433,7 @@ describe("a caller that does not say how its agents are confined", () => {
   });
 });
 
-describe("the command that confines an agent", () => {
+describe("the command that confines an agent", BESIDE, () => {
   it("is a profile on macOS whose last rules give back the agent's own folders, and none on Windows", () => {
     const secret = temp("secret");
     const own = join(secret, "trials", "own");

@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { factoryPaths } from "../../src/exec/home.js";
+import { BESIDE } from "../helpers/beside.js";
 import { logOf } from "./deliver-sync-setup.js";
 import { cli, useTemp } from "./helpers.js";
 import {
@@ -21,11 +22,11 @@ import {
 } from "./target-round-setup.js";
 import { tamper } from "./verify-helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 const ROUND = ["implement 2", "review 2", "deliver 2", "verify 1"];
 
-describe("a stage that asks at its limit", () => {
+describe("a stage that asks at its limit", BESIDE, () => {
   it("opens the gate with the failed check, and no answer accepts", async () => {
     const s = await conflicting(temp, [], {
       limits: { ...ONCE, implement: `{ maxVisits: 1, ${GATE} }` },
@@ -54,7 +55,7 @@ describe("a stage that asks at its limit", () => {
   });
 });
 
-describe("a stage that does not", () => {
+describe("a stage that does not", BESIDE, () => {
   const limits = { ...ONCE, implement: "{ maxVisits: 1 }" };
 
   it("fails the task with the reason it always gave; one retry is one whole round, and a second is stopped", async () => {

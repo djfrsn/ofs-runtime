@@ -34,7 +34,8 @@ import {
 } from "../runtime/helpers.js";
 import { PAGE_ROOT } from "../ui/helpers.js";
 
-const temp = useTemp();
+// A file's tests may run beside each other, so what they made is kept to its end.
+const temp = useTemp("file");
 
 /** The person these tests are: a fixture names no user of the machine it runs on. */
 export const PERSON = { OFS_ACTOR: "sam" };

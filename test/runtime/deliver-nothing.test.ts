@@ -10,13 +10,14 @@ import { describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { z } from "zod";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
+import { BESIDE } from "../helpers/beside.js";
 import {
   git,
   makeDeliveryRepos,
   writeDeliverFactory,
+  setupGh,
 } from "../helpers/delivery.js";
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
-import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import { logOf } from "../review/helpers.js";
 import * as sync from "./deliver-sync-setup.js";
 import { cli, fakeDrivers, parseJson, taskIdFrom, useTemp } from "./helpers.js";
@@ -25,7 +26,7 @@ import {
   type FactoryYamlDocument,
 } from "./own-factory-yaml.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const PR_URL = "https://github.com/example/demo-app/pull/11";
 
 type Stages = FactoryYamlDocument["blueprint"]["stages"];
@@ -69,7 +70,7 @@ async function run(input: {
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupShellGh(temp("gh"), home, [
+  const gh = setupGh(temp("gh"), home, [
     ...noPrThen(11, PR_URL),
     createsPr(PR_URL),
   ]);
@@ -142,7 +143,7 @@ function needsPullRequest(marker: string) {
   };
 }
 
-describe("a delivery with nothing to deliver", () => {
+describe("a delivery with nothing to deliver", BESIDE, () => {
   it("records the base's commit, asks neither the forge nor the agent again, and goes on along the ordinary edge", async () => {
     const t = await run({});
     expect(t.ran.code, t.ran.out + t.ran.err).toBe(0);
@@ -224,7 +225,7 @@ describe("a delivery with nothing to deliver", () => {
   });
 });
 
-describe("a delivery that syncs and has nothing to deliver", () => {
+describe("a delivery that syncs and has nothing to deliver", BESIDE, () => {
   it("leaves a later delivery that does not sync to look for itself", async () => {
     const words = {
       title: "Add the greeting",

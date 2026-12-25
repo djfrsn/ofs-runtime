@@ -87,6 +87,37 @@ describe("YAML documents (§3)", () => {
       ),
     ).toEqual({ a: "yes", b: "2024-01-01" });
   });
+
+  it("gives a text that is read again as it is written, whatever was done to the first mapping", () => {
+    for (let i = 0; i < 3; i++) {
+      const value = parseYamlMapping(
+        "again: {list: [1]}\n",
+        { file: "f.yaml", emptyIsObject: false },
+        [],
+      );
+      expect(value).toEqual({ again: { list: [1] } });
+      Object.assign(value ?? {}, { again: "changed" });
+    }
+  });
+
+  it("names the file and the line of a finding each time the text is read", () => {
+    for (const text of ["a: 1\na: 2\n", "a: !odd 1\n"]) {
+      const found = ["one.yaml", "two.yaml"].map((file, i) => {
+        const d: Diagnostic[] = [];
+        parseYamlMapping(
+          text,
+          { file, emptyIsObject: false, lineOffset: i },
+          d,
+        );
+        return d.map((x) => [x.file, / \(line \d+/.exec(x.message)?.[0]]);
+      });
+      const line = text.split("\n").length - 1;
+      expect(found).toEqual([
+        [["one.yaml", ` (line ${line}`]],
+        [["two.yaml", ` (line ${line + 1}`]],
+      ]);
+    }
+  });
 });
 
 describe("loadFactory", () => {

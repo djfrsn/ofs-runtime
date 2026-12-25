@@ -8,7 +8,6 @@ import { openBenchStore } from "../../src/measure/paths.js";
 import { AgentLimit } from "../../src/model/agent-limit.js";
 import { updateConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
-import { Runtime } from "../../src/runtime/runtime.js";
 import { benchHome } from "./bench-kit.js";
 import { passChecks, put, writeSuite } from "./bench-suite-kit.js";
 import { gitIn, useTemp, writeFactory } from "./helpers.js";
@@ -31,16 +30,25 @@ const running = (bench: Bench, runId: string) =>
 const benchStore = ({ entry, env }: Bench) =>
   openBenchStore({ name: entry.name, root: entry.path }, { env });
 
-/** The runner takes a second to read the factory for a run, as on a busy machine. */
-function readSlowly({ entry }: Bench): void {
-  const { source } = Runtime.prototype;
-  const read = vi.spyOn(Runtime.prototype, "source");
-  onTestFinished(() => read.mockRestore());
-  read.mockImplementation(async function (this: Runtime, ...asked) {
-    if (asked[0].id === entry.id && asked[2]?.at !== undefined)
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
-    return source.apply(this, asked);
+/** A runner that gets no answer when it reads the factory for a run, until the test calls `release`. */
+function startHeld(bench: Bench) {
+  const runtime = bench.open();
+  const { source } = runtime;
+  /** The factories that were read for a run, also those whose answer is held. */
+  const read: string[] = [];
+  let answer: (() => void) | undefined;
+  const released = new Promise<void>((resolve) => {
+    answer = resolve;
   });
+  const release = () => answer?.();
+  onTestFinished(release);
+  vi.spyOn(runtime, "source").mockImplementation(async (...asked) => {
+    const forRun = asked[2]?.at !== undefined;
+    if (forRun) read.push(asked[0].name);
+    if (forRun && asked[0].id === bench.entry.id) await released;
+    return source.apply(runtime, asked);
+  });
+  return { ...bench.start({ runtime }), read, release };
 }
 
 /** Queues a real task, which the runner starts. */
@@ -164,8 +172,7 @@ describe("the places trials take", () => {
   it("are the first free ones for a run that a person starts now, and no running task is stopped", async () => {
     const bench = await benchHome(temp, { places: 1 });
     // The place gets free while the run is still being read.
-    readSlowly(bench);
-    const runner = bench.start();
+    const runner = startHeld(bench);
     await realTask(bench);
     await soon(() => expect(bench.asked).toEqual(["task/implement"]));
     await realTask(bench);
@@ -176,10 +183,14 @@ describe("the places trials take", () => {
     await looks();
     expect(bench.asked).toEqual(["task/implement"]);
     bench.turns[0]?.end();
+    await soon(() => expect(runner.lines.join("\n")).toContain("waiting_gate"));
+    await looks();
+    expect(bench.asked).toEqual(["task/implement"]);
+    expect(runner.read).toEqual(["benched"]);
+    runner.release();
     await soon(() => expect(bench.asked).toHaveLength(2));
     // The first task went on to its gate, and the second still waits.
     expect(bench.asked[1]).toBe("small/t01");
-    expect(runner.lines.join("\n")).toContain("waiting_gate");
   });
 
   it("are asked for at once with --now", async () => {
@@ -410,8 +421,11 @@ describe("a run behind one that waits for places", () => {
     await bench.queue();
     await bench.queue("--factory", "other");
     // The second leaves the first its place all the same.
-    readSlowly(bench);
-    const runner = bench.start();
+    const runner = startHeld(bench);
+    await soon(() => expect(runner.read).toEqual(["benched"]));
+    await looks();
+    expect(bench.turns).toEqual([]);
+    runner.release();
     await soon(() => expect(bench.turns).toHaveLength(3));
     const names = bench.turns.map(({ name }) => name).toSorted();
     expect(names).toEqual(["large/t01", "large/t01", "small/t01"]);

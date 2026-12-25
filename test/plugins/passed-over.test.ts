@@ -18,6 +18,7 @@ import {
   readRecords,
 } from "../../src/plugins/extension-store.js";
 import { PUBLISHED_TYPES } from "../../src/published/events.js";
+import { BESIDE } from "../helpers/beside.js";
 import { present, useTemp } from "../runtime/helpers.js";
 import { tamper } from "../runtime/verify-helpers.js";
 import {
@@ -29,7 +30,7 @@ import {
   type Home,
 } from "./deliver-helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 const ID = "example.revisions";
 
@@ -115,7 +116,7 @@ function said(at: Home, sources: readonly string[]) {
 const skippedOf = (at: Home) =>
   readDelivery(at.factory.id, ID, at.env)?.skipped;
 
-describe("events after one that a delivery passed over", () => {
+describe("events after one that a delivery passed over", BESIDE, () => {
   // The first delivery, which also names the ones after it, and a later one.
   it.each([0, 1])(
     "have the revision they would have without the skip, with delivery %i skipped",
@@ -158,7 +159,7 @@ describe("events after one that a delivery passed over", () => {
   });
 });
 
-describe("what waits to be delivered", () => {
+describe("what waits to be delivered", BESIDE, () => {
   it("counts the events that can be delivered and not those that will be skipped", async () => {
     const { at } = await withDeliveries();
     const all = published(at).length;
@@ -188,7 +189,7 @@ describe("what waits to be delivered", () => {
   });
 });
 
-describe("a long run of events to skip", () => {
+describe("a long run of events to skip", BESIDE, () => {
   it("lets other work of the process run before it is through, and stops when the runner ends", async () => {
     const { at } = await withDeliveries();
     const all = published(at).length;

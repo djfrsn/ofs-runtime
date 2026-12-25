@@ -14,6 +14,7 @@ import { ReadHome } from "../../src/runtime/read.js";
 import type { DriverFactory } from "../../src/runtime/runtime.js";
 import type { EventsPageResponse } from "../../src/ui/server/api-types.js";
 import { startAppServer } from "../../src/app/server/server.js";
+import { BESIDE } from "../helpers/beside.js";
 import { connect } from "../mcp/helpers.js";
 import { json as httpJson, PAGE_ROOT } from "../ui/helpers.js";
 import {
@@ -30,7 +31,7 @@ import {
   type CliRun,
 } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const FACTORY = "take-factory";
 const REPO = "acme-test/take";
 const Event = z.looseObject({ type: z.string(), payload: z.looseObject({}) });
@@ -148,7 +149,7 @@ const shown = async (s: Scratch) => {
 
 const alex = { kind: "person", name: "alex", via: "cli" };
 
-describe("ofs take", () => {
+describe("ofs take", BESIDE, () => {
   it("records the last commit of a failed task and the branch, and changes nothing else", async () => {
     const s = await failed();
     const before = await shown(s);
@@ -240,7 +241,7 @@ describe("ofs take", () => {
   });
 });
 
-describe("a task a worker is running", () => {
+describe("a task a worker is running", BESIDE, () => {
   it("refuses a take and says why, records a note, and goes on as it would have", async () => {
     const during: CliRun[] = [];
     const s = await gated(async (run) => {
@@ -264,7 +265,7 @@ describe("a task a worker is running", () => {
   });
 });
 
-describe("ofs note", () => {
+describe("ofs note", BESIDE, () => {
   const WORDS = "reran the Windows check by hand";
 
   it("records the words and the actor, for a task at a gate and one that ended", async () => {
@@ -313,7 +314,7 @@ const commands = (id: string) => [
   ["note", id, "looked at it"],
 ];
 
-describe("who may record", () => {
+describe("who may record", BESIDE, () => {
   it("an agent in its own shell or in a turn of a task, recorded as an agent, and a script", async () => {
     const s = await gated();
     const agent = {
@@ -373,7 +374,7 @@ describe("who may record", () => {
   });
 });
 
-describe("the readers of an intervention", () => {
+describe("the readers of an intervention", BESIDE, () => {
   it("ofs show, ofs log, the MCP server and the control room's API give it", async () => {
     const s = await failed();
     const text = "finished there\nby hand";

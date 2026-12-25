@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { parseDocument } from "yaml";
 import type { AutonomyRecord } from "../../src/autonomy/record.js";
 import { reply } from "../../src/exec/fake-agent.js";
+import { BESIDE } from "../helpers/beside.js";
 import { cli, useTemp } from "../runtime/helpers.js";
 import {
   agents,
@@ -23,7 +24,7 @@ import {
   type Setup,
 } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 async function records(setup: Setup): Promise<AutonomyRecord> {
   const out = await cli(
@@ -56,7 +57,7 @@ async function answered(
   return { taskId, by };
 }
 
-describe("labels and the record (AC7, AC8)", () => {
+describe("labels and the record (AC7, AC8)", BESIDE, () => {
   it("counts agreement and misses apart, and a miss is a no-person where the person asked for changes", async () => {
     const setup = await setUp(temp);
     await answered(setup, "no-person", "ship");
@@ -181,7 +182,7 @@ describe("labels and the record (AC7, AC8)", () => {
   });
 });
 
-describe("a run that stops between two votes", () => {
+describe("a run that stops between two votes", BESIDE, () => {
   it("goes on after the votes the log holds", async () => {
     const setup = await setUp(temp);
     const dying = agents({

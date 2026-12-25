@@ -23,6 +23,7 @@ import {
   type PermissionQuery,
 } from "../../src/harness/permissions.js";
 import { decideTurnPermission } from "../../src/harness/permissions-turn.js";
+import { BESIDE } from "../helpers/beside.js";
 import { logOf } from "../review/helpers.js";
 import { ANTHROPIC_ONLY, MIXED } from "../review/machines.js";
 import {
@@ -49,7 +50,7 @@ import {
   writeScorer,
 } from "./judge-setup.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 /** The folder the copies are made in: beside the store of the one factory. */
 function judgeFolder(home: string): string {
@@ -66,7 +67,7 @@ const stateOf = (repo: string) =>
     ["ls-files", "--stage"],
   ].map((args) => gitIn(repo, ...args));
 
-describe("what the judge of a scorer is given", () => {
+describe("what the judge of a scorer is given", BESIDE, () => {
   it("is the change, the criteria and the files at the task's last commit, and no word of the review, the gate, an earlier score or how it ended", async () => {
     const task = await finished(temp, MIXED);
     let seen = "";
@@ -124,126 +125,140 @@ describe("what the judge of a scorer is given", () => {
   });
 });
 
-describe("what the judge of a scorer of the review or the report is given", () => {
-  it.each([
-    ["stages", "stages: [review, report]"],
-    ["workers", "workers: [reviewer, foreman]"],
-  ])(
-    "is the change and no word of either, by its %s, and another company's model than the change's judges",
-    async (_by, target) => {
-      const task = await finished(temp, MIXED, { target });
-      const done = await runScore(task, () => VERDICT);
-      expect(done.code, done.err).toBe(0);
-      expect(done.calls).toHaveLength(2);
-      for (const { prompt, worker } of done.calls) {
-        expect(prompt).toContain(`+${GREET}`);
-        expect(prompt).toContain("CRITERION: greet throws");
-        expect(prompt).not.toMatch(/REVIEW-WORDS|SHIP-QUESTION|REPORT-SHIPPED/);
-        expect(prompt).not.toMatch(/approve|shipp|verdict/i);
-        expect(worker.harness.type).toBe("codex");
-      }
-    },
-  );
-});
-
-describe("what the judge of a task without a repository is given", () => {
-  it("is what was said before the gate that shipped it, and not the report after it", async () => {
-    const home = temp("home");
-    const factory = writeFactory(temp("factory"), {
-      name: "plain",
-      repositories: [],
-    });
-    writeScorer(factory);
-    const { factory: driverFactory } = fakeDrivers(sampleRules());
-    const run = (args: string[]) =>
-      cli(args, { home, cwd: factory, driverFactory });
-    await run(["register", factory]);
-    const { out } = await run(["run", "Write it."]);
-    const answered = await run(["answer", gateIdFrom(out), "approve"]);
-    expect(answered.code, answered.err).toBe(0);
-    const taskId = taskIdFrom(out);
-    const { judge, recorded } = await score({ home, repo: factory, taskId });
-    expect(judge.prompt).toContain("wrote change.txt");
-    expect(judge.prompt).not.toMatch(/approve|shipp|Ship the change/i);
-    expect(recorded.payload["code"]).toEqual({
-      given: false,
-      reason: "the task has no repository",
-    });
-  });
-});
-
-describe("what the judge of a task with two repositories is given", () => {
-  it("is both changes and both repositories side by side, and nothing said after the gate of the stage that made them", async () => {
-    const home = temp("home");
-    const names = ["one", "two"];
-    const factory = writeFactory(temp("factory"), {
-      name: "pair",
-      repositories: names.map((name) => ({ owner: "example-test", name })),
-    });
-    writeScorer(factory);
-    const repos = names.map((name) =>
-      makeRepo(
-        join(temp(name), name),
-        `git@github.com:example-test/${name}.git`,
-      ),
-    );
-    const files = {
-      "change.txt": "x\n",
-      "one/a.txt": "FIRST\n",
-      "two/b.txt": "SECOND\n",
-    };
-    const drivers = fakeDrivers(
-      sampleRules([
-        {
-          kind: "stage",
-          stage: "implement",
-          reply: reply.done({ summary: CLAIM }, { files }),
-        },
-        {
-          kind: "stage",
-          stage: "report",
-          reply: reply.done({ report: "REPORT-SHIPPED" }),
-        },
-      ]),
-    );
-    const run = (args: string[]) =>
-      cli(args, { home, cwd: factory, driverFactory: drivers.factory });
-    const registered = await run([
-      "register",
-      factory,
-      ...repos.flatMap((repo, i) => [
-        "--checkout",
-        `example-test/${names[i]}=${repo}`,
-      ]),
-    ]);
-    expect(registered.code, registered.err).toBe(0);
-    const { out } = await run(["run", "Change both."]);
-    const answered = await run(["answer", gateIdFrom(out), "approve"]);
-    expect(answered.code, answered.err).toBe(0);
-    const taskId = taskIdFrom(out);
-    const { judge, recorded } = await score(
-      { home, repo: factory, taskId },
-      (turn) => {
-        expect(readFileSync(join(turn.cwd, "one/a.txt"), "utf8")).toBe(
-          "FIRST\n",
-        );
-        expect(readFileSync(join(turn.cwd, "two/b.txt"), "utf8")).toBe(
-          "SECOND\n",
-        );
+describe(
+  "what the judge of a scorer of the review or the report is given",
+  BESIDE,
+  () => {
+    it.each([
+      ["stages", "stages: [review, report]"],
+      ["workers", "workers: [reviewer, foreman]"],
+    ])(
+      "is the change and no word of either, by its %s, and another company's model than the change's judges",
+      async (_by, target) => {
+        const task = await finished(temp, MIXED, { target });
+        const done = await runScore(task, () => VERDICT);
+        expect(done.code, done.err).toBe(0);
+        expect(done.calls).toHaveLength(2);
+        for (const { prompt, worker } of done.calls) {
+          expect(prompt).toContain(`+${GREET}`);
+          expect(prompt).toContain("CRITERION: greet throws");
+          expect(prompt).not.toMatch(
+            /REVIEW-WORDS|SHIP-QUESTION|REPORT-SHIPPED/,
+          );
+          expect(prompt).not.toMatch(/approve|shipp|verdict/i);
+          expect(worker.harness.type).toBe("codex");
+        }
       },
     );
-    expect(judge.prompt).toContain("+FIRST");
-    expect(judge.prompt).toContain("+SECOND");
-    expect(judge.prompt).toContain(CLAIM);
-    expect(judge.prompt).not.toMatch(/approve|shipp|Ship the change/i);
-    expect(recorded.payload["code"]).toMatchObject({
-      given: true,
-      commits: [expect.any(String), expect.any(String)],
-    });
-  });
-});
+  },
+);
 
-describe("the copy a judge works in", () => {
+describe(
+  "what the judge of a task without a repository is given",
+  BESIDE,
+  () => {
+    it("is what was said before the gate that shipped it, and not the report after it", async () => {
+      const home = temp("home");
+      const factory = writeFactory(temp("factory"), {
+        name: "plain",
+        repositories: [],
+      });
+      writeScorer(factory);
+      const { factory: driverFactory } = fakeDrivers(sampleRules());
+      const run = (args: string[]) =>
+        cli(args, { home, cwd: factory, driverFactory });
+      await run(["register", factory]);
+      const { out } = await run(["run", "Write it."]);
+      const answered = await run(["answer", gateIdFrom(out), "approve"]);
+      expect(answered.code, answered.err).toBe(0);
+      const taskId = taskIdFrom(out);
+      const { judge, recorded } = await score({ home, repo: factory, taskId });
+      expect(judge.prompt).toContain("wrote change.txt");
+      expect(judge.prompt).not.toMatch(/approve|shipp|Ship the change/i);
+      expect(recorded.payload["code"]).toEqual({
+        given: false,
+        reason: "the task has no repository",
+      });
+    });
+  },
+);
+
+describe(
+  "what the judge of a task with two repositories is given",
+  BESIDE,
+  () => {
+    it("is both changes and both repositories side by side, and nothing said after the gate of the stage that made them", async () => {
+      const home = temp("home");
+      const names = ["one", "two"];
+      const factory = writeFactory(temp("factory"), {
+        name: "pair",
+        repositories: names.map((name) => ({ owner: "example-test", name })),
+      });
+      writeScorer(factory);
+      const repos = names.map((name) =>
+        makeRepo(
+          join(temp(name), name),
+          `git@github.com:example-test/${name}.git`,
+        ),
+      );
+      const files = {
+        "change.txt": "x\n",
+        "one/a.txt": "FIRST\n",
+        "two/b.txt": "SECOND\n",
+      };
+      const drivers = fakeDrivers(
+        sampleRules([
+          {
+            kind: "stage",
+            stage: "implement",
+            reply: reply.done({ summary: CLAIM }, { files }),
+          },
+          {
+            kind: "stage",
+            stage: "report",
+            reply: reply.done({ report: "REPORT-SHIPPED" }),
+          },
+        ]),
+      );
+      const run = (args: string[]) =>
+        cli(args, { home, cwd: factory, driverFactory: drivers.factory });
+      const registered = await run([
+        "register",
+        factory,
+        ...repos.flatMap((repo, i) => [
+          "--checkout",
+          `example-test/${names[i]}=${repo}`,
+        ]),
+      ]);
+      expect(registered.code, registered.err).toBe(0);
+      const { out } = await run(["run", "Change both."]);
+      const answered = await run(["answer", gateIdFrom(out), "approve"]);
+      expect(answered.code, answered.err).toBe(0);
+      const taskId = taskIdFrom(out);
+      const { judge, recorded } = await score(
+        { home, repo: factory, taskId },
+        (turn) => {
+          expect(readFileSync(join(turn.cwd, "one/a.txt"), "utf8")).toBe(
+            "FIRST\n",
+          );
+          expect(readFileSync(join(turn.cwd, "two/b.txt"), "utf8")).toBe(
+            "SECOND\n",
+          );
+        },
+      );
+      expect(judge.prompt).toContain("+FIRST");
+      expect(judge.prompt).toContain("+SECOND");
+      expect(judge.prompt).toContain(CLAIM);
+      expect(judge.prompt).not.toMatch(/approve|shipp|Ship the change/i);
+      expect(recorded.payload["code"]).toMatchObject({
+        given: true,
+        commits: [expect.any(String), expect.any(String)],
+      });
+    });
+  },
+);
+
+describe("the copy a judge works in", BESIDE, () => {
   it("can be read and not changed, lets nothing else be reached, and is gone afterwards with the repository as before", async () => {
     const task = await finished(temp, MIXED);
     const before = stateOf(task.repo);
@@ -296,7 +311,7 @@ describe("the copy a judge works in", () => {
   });
 });
 
-describe("a task whose worktree or commits are gone", () => {
+describe("a task whose worktree or commits are gone", BESIDE, () => {
   it("is scored with the code from the checkout, and without it once the commits are gone, which the score says", async () => {
     const task = await finished(temp, MIXED);
     const cleaned = await cli(["clean", "--finished"], { home: task.home });
@@ -319,7 +334,7 @@ describe("a task whose worktree or commits are gone", () => {
   });
 });
 
-describe("which model judges", () => {
+describe("which model judges", BESIDE, () => {
   it("is another company's than the one that did the work, and the score and the command say so", async () => {
     const task = await finished(temp, MIXED);
     const { judge, recorded, out } = await score(task);

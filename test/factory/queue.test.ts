@@ -10,8 +10,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { REASON_LIMIT } from "../../factory/land/queue.mjs";
-import type { GhReply } from "../helpers/fake-gh.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
+import { type GhReply, fakeGh } from "../helpers/fake-gh.js";
 import {
   added,
   adds,
@@ -55,7 +54,7 @@ function run(
   replies: readonly GhReply[],
   options: { env?: NodeJS.ProcessEnv; found?: boolean; times?: number } = {},
 ) {
-  const gh = shellGh(dir, replies, { found: options.found !== false });
+  const gh = fakeGh(dir, replies, { found: options.found !== false });
   const file = join(dir, "outputs.json");
   const ran = Array.from({ length: options.times ?? 1 }, () => {
     writeFileSync(file, "");

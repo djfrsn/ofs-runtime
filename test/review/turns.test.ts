@@ -8,6 +8,7 @@ import type { TurnRequest } from "../../src/model/types.js";
 import { AgentLimit } from "../../src/model/agent-limit.js";
 import { HarnessError } from "../../src/harness/errors.js";
 import { reply } from "../../src/exec/fake-agent.js";
+import { BESIDE } from "../helpers/beside.js";
 import {
   APPROVED,
   logOf,
@@ -19,7 +20,7 @@ import {
 import { cli, fakeDrivers, taskIdFrom, useTemp } from "../runtime/helpers.js";
 import type { Roles } from "./machines.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
@@ -150,7 +151,7 @@ async function factoryWith(roles: Roles, spec: ReviewFactorySpec = {}) {
   };
 }
 
-describe("reviewers that are equally independent", () => {
+describe("reviewers that are equally independent", BESIDE, () => {
   it("take turns, the one whose last review is longest ago first (AC1)", async () => {
     const f = await factoryWith(rolesOf(SOL, GLM));
     const ids: string[] = [];
@@ -227,7 +228,7 @@ describe("reviewers that are equally independent", () => {
   });
 });
 
-describe("a reviewer whose agent is at its usage limit", () => {
+describe("a reviewer whose agent is at its usage limit", BESIDE, () => {
   it("is passed over for another one, and the record says why (AC3)", async () => {
     const f = await factoryWith(rolesOf(SOL, GLM));
     f.limit("codex", f.clock.now + 5 * HOUR);

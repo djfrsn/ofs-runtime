@@ -13,6 +13,7 @@ import { stringify } from "yaml";
 import { reply } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
+import { BESIDE } from "../helpers/beside.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import {
   git,
@@ -214,6 +215,7 @@ async function machine({ installs }: { installs: boolean }) {
 // `mended` and `early_started` name the shell `sh`, which Windows has not.
 describe.skipIf(process.platform === "win32")(
   "factory/ after a landing",
+  BESIDE,
   () => {
     it("starts one task for a broken budget, measures it after each visit, and no task of a person", async () => {
       const m = await machine({ installs: true });

@@ -1,10 +1,10 @@
 /**
- * The fake `gh` of `fake-gh.ts` as a shell script. On Windows, where a script cannot be started as a
- * program, `shellGh` gives that one instead.
+ * The fake `gh` as a shell script: what `fakeGh` (`fake-gh.ts`) gives a test wherever a script can
+ * be started as a program, which is everywhere but on Windows.
  * A start of `node` takes some 40 ms, one of `sh` a few, and the tests call `gh` for many hundreds
  * of answers. The program is the same for every test; what it answers is a second script, written
  * from the test's replies, that it reads. It starts no program of its own, but for a download and a
- * call that never answers.
+ * call that waits or never answers.
  */
 import {
   existsSync,
@@ -17,8 +17,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { passFakeGh } from "./delivery.js";
-import { fakeGh, type FakeGh, type GhCall, type GhReply } from "./fake-gh.js";
+import type { FakeGh, GhCall, GhReply } from "./fake-gh.js";
 
 /** Ends a field and a record of the log: neither stands in an argument of a `gh` call. */
 const FIELD = "\u001f";
@@ -57,8 +56,12 @@ function download({ name, text }: { name: string; text: string }): string {
 }
 
 function answer(reply: GhReply, index: number): string {
+  const wait =
+    reply.until === undefined
+      ? ""
+      : `  while [ ! -e ${quoted(reply.until)} ]; do sleep 0.01; done\n`;
   return `${index})
-${reply.hangs ? "  exec sleep 1000000\n" : ""}${
+${reply.hangs ? "  exec sleep 1000000\n" : ""}${wait}${
   reply.download ? download(reply.download) : ""
 }${print(reply.stdout)}${print(reply.stderr, " >&2")}  exit ${reply.exitCode ?? 0} ;;
 `;
@@ -149,14 +152,8 @@ function writeAnswers(file: string, replies: readonly GhReply[]): void {
   renameSync(next, file);
 }
 
-/** `fakeGh`, with a program that starts several times faster than `node`. */
-export function shellGh(
-  dir: string,
-  replies: readonly GhReply[],
-  options: { found?: boolean } = {},
-): FakeGh {
-  if (process.platform === "win32" || options.found === false)
-    return fakeGh(dir, replies, options);
+/** The fake `gh` of one test, whose answers and log are in `dir`. */
+export function shellGh(dir: string, replies: readonly GhReply[]): FakeGh {
   const bin = sharedBin();
   const log = join(dir, "fake-gh.log");
   const script = join(dir, "fake-gh.sh");
@@ -175,15 +172,4 @@ export function shellGh(
     calls: () => callsIn(readFileSync(log, "utf8")),
     script: (next) => writeAnswers(script, next),
   };
-}
-
-/** `setupGh` of `delivery.ts` with `shellGh`. */
-export function setupShellGh(
-  dir: string,
-  home: string,
-  replies: readonly GhReply[],
-): FakeGh {
-  const gh = shellGh(dir, replies);
-  passFakeGh(home, gh);
-  return gh;
 }

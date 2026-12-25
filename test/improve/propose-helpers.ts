@@ -27,8 +27,11 @@ import {
   type useTemp,
 } from "../runtime/helpers.js";
 
-/** The benchmark's check, written for every machine's shell: `compare.test.ts` runs it everywhere. */
-const FILE_EXISTS = nodeCheck("require('fs').existsSync('change.txt')");
+/** The benchmark's check. It runs once a trial, so only Windows, which has no `test`, starts Node for it. */
+const FILE_EXISTS =
+  process.platform === "win32"
+    ? nodeCheck("require('fs').existsSync('change.txt')")
+    : "test -f change.txt";
 
 export const NAME = "imp-factory";
 const MARKER = "ZEBRA-MARKER-7f3k";

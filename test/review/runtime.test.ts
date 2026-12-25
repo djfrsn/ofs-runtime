@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import type { TurnRequest } from "../../src/model/types.js";
 import { reply } from "../../src/exec/fake-agent.js";
+import { BESIDE } from "../helpers/beside.js";
 import {
   cli,
   fakeDrivers,
@@ -28,13 +29,13 @@ import {
 } from "./helpers.js";
 import { ANTHROPIC_ONLY, MIXED, OPENAI_ONLY } from "./machines.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 function reviewTurns(calls: TurnRequest[]): TurnRequest[] {
   return calls.filter((c) => c.kind === "stage" && c.meta.stage === "review");
 }
 
-describe("review stages on three machine configurations", () => {
+describe("review stages on three machine configurations", BESIDE, () => {
   const machines = [
     {
       name: "anthropic-only",
@@ -179,7 +180,7 @@ describe("review stages on three machine configurations", () => {
   }
 });
 
-describe("review stages on three machine configurations", () => {
+describe("review stages on three machine configurations", BESIDE, () => {
   it("a review stage always gets a new session, even when it says session: worker, and on every visit", async () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY, {
       reviewXofs: { review: true, session: "worker" },
@@ -300,7 +301,7 @@ describe("review stages on three machine configurations", () => {
   });
 });
 
-describe("risk tiers", () => {
+describe("risk tiers", BESIDE, () => {
   it("low risk: no reviewer turn, review.skipped and a synthetic result", async () => {
     const { home, repo } = await registered(temp, MIXED, {
       risk: { default: "low" },
@@ -400,7 +401,7 @@ describe("risk tiers", () => {
   });
 });
 
-describe("an answer that sends the task to a review", () => {
+describe("an answer that sends the task to a review", BESIDE, () => {
   it("has its text at the end of the review's prompt, with who gave it", async () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY, {
       reviewXofs: {
@@ -428,7 +429,7 @@ describe("an answer that sends the task to a review", () => {
   });
 });
 
-describe("risk tiers", () => {
+describe("risk tiers", BESIDE, () => {
   it("refuses a --risk that is not a tier", async () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY);
     const run = await cli(["run", "x", "--risk", "critical"], {

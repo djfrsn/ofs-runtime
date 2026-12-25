@@ -19,14 +19,13 @@ import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { z } from "zod";
 import { landingPaths } from "../../factory/land/direct.mjs";
-import type { FakeGh } from "../helpers/fake-gh.js";
+import { type FakeGh, fakeGh } from "../helpers/fake-gh.js";
 import {
   commitAgain,
   pushAgain,
   refOf,
   worktreeAgain,
 } from "../helpers/repo-again.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
 import { git, type Landing, makeLanding } from "./direct-repos.js";
 import { CHECK_NAME, commitAt, redAgain } from "./mend-forge.js";
 
@@ -137,7 +136,7 @@ export interface Mending {
 function makeMending(): Mending {
   const dir = mkdtempSync(join(tmpdir(), "ofs-test-mending-"));
   const at = makeLanding(dir);
-  const gh = shellGh(dir, []);
+  const gh = fakeGh(dir, []);
   const tree = join(dir, "task");
   worktreeAgain(at.work, tree, "task");
   const green = at.tip();

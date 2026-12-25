@@ -12,6 +12,7 @@ import { parseConfig } from "../../src/registry/config.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import type { TaskResponse } from "../../src/ui/server/api-types.js";
 import { startAppServer } from "../../src/app/server/server.js";
+import { BESIDE } from "../helpers/beside.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import {
   EDITED,
@@ -33,9 +34,9 @@ import {
 } from "./helpers.js";
 import { readValue, tamper } from "./verify-helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
-describe("a factory read from a branch", () => {
+describe("a factory read from a branch", BESIDE, () => {
   it("ignores an uncommitted edit and another branch checked out, and leaves the checkout alone", async () => {
     const repo = factoryRepo(temp("branch-repo"), "from-branch");
     const main = gitIn(repo, "rev-parse", "main");
@@ -127,7 +128,7 @@ describe("a factory read from a branch", () => {
   });
 });
 
-describe("a factory read from a remote-tracking branch", () => {
+describe("a factory read from a remote-tracking branch", BESIDE, () => {
   it("fetches it, and uses the commit it has when the fetch fails, saying so without the remote's address", async () => {
     const upstream = factoryRepo(temp("fetch-upstream"), "fetched");
     const local = join(temp("fetch-local"), "clone");
@@ -167,7 +168,7 @@ describe("a factory read from a remote-tracking branch", () => {
   });
 });
 
-describe("a source that cannot be read", () => {
+describe("a source that cannot be read", BESIDE, () => {
   it("refuses a branch that does not exist, a folder outside git, and a commit id, naming the setting", async () => {
     const repo = factoryRepo(temp("missing-repo"), "missing");
     const m = machine(temp, "missing", "missing");
@@ -214,7 +215,7 @@ describe("a source that cannot be read", () => {
   });
 });
 
-describe("a factory read from the working tree", () => {
+describe("a factory read from the working tree", BESIDE, () => {
   it("records the branch checked out, how far behind its upstream it is, and uncommitted changes", async () => {
     const upstream = factoryRepo(temp("tree-upstream"), "tree");
     const local = join(temp("tree-local"), "clone");
@@ -299,7 +300,7 @@ describe("a factory read from the working tree", () => {
   });
 });
 
-describe("a task created before the source was recorded", () => {
+describe("a task created before the source was recorded", BESIDE, () => {
   it("reads as not recorded, verifies clean, and runs on the working tree", async () => {
     const repo = factoryRepo(temp("older-repo"), "older");
     const m = machine(temp, "older", "older");

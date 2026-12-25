@@ -14,7 +14,12 @@ import type { Json, TurnRequest } from "../../src/model/types.js";
 import { readConfig } from "../../src/registry/config.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { commitAt, requires } from "../factory/mend-forge.js";
-import { git, makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
+import {
+  git,
+  makeDeliveryRepos,
+  mapRoles,
+  setupGh,
+} from "../helpers/delivery.js";
 import {
   createsPr,
   editsPr,
@@ -22,7 +27,6 @@ import {
   openPr,
   type GhReply,
 } from "../helpers/fake-gh.js";
-import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   FACTORY,
   factoryCopy,
@@ -150,7 +154,7 @@ export async function setup(
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupShellGh(temp("gh"), home, [
+  const gh = setupGh(temp("gh"), home, [
     ...noPrThen(42, PR_URL, true),
     createsPr(PR_URL),
     editsPr(PR_URL),

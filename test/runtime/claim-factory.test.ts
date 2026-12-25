@@ -18,7 +18,7 @@ import {
 } from "../../examples/claim-factory/source/github.mjs";
 import { apiOf, Issue, orders, Turns } from "./claim-factory-fake.js";
 import { cli, useTemp } from "./helpers.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
+import { fakeGh } from "../helpers/fake-gh.js";
 
 const temp = useTemp();
 const EXAMPLE = fileURLToPath(
@@ -190,7 +190,7 @@ describe("the claim on an issue", () => {
       author_association: "MEMBER",
       login: "octo",
     };
-    const gh = shellGh(temp("gh"), [
+    const gh = fakeGh(temp("gh"), [
       { match: ["api"], stdout: "", once: true },
       { match: ["api"], stdout: "{}\n", once: true },
       { match: ["api"], stdout: `${JSON.stringify([own])}\n`, once: true },

@@ -16,6 +16,7 @@ import { ReadHome } from "../../src/runtime/read.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import type { FactoryMapResponse } from "../../src/ui/server/api-types.js";
 import { startAppServer } from "../../src/app/server/server.js";
+import { BESIDE } from "../helpers/beside.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import {
   EDITED,
@@ -39,7 +40,7 @@ import {
   writeFactory,
 } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 /** The `repositories` line of a factory that drives `example-org/web`. */
 const DECLARES_WEB = "repositories:\n  - owner: example-org\n    name: web";
@@ -51,7 +52,7 @@ function editYaml(repo: string, from: string, to: string, message: string) {
   gitIn(repo, "commit", "-q", "-am", message);
 }
 
-describe("what a branch's commit may hold", () => {
+describe("what a branch's commit may hold", BESIDE, () => {
   it("refuses a symbolic link and two names one case-insensitive file system takes for one", async () => {
     const repo = factoryRepo(temp("odd-repo"), "odd");
     gitIn(repo, "checkout", "-q", "-b", "links");
@@ -91,7 +92,7 @@ describe("what a branch's commit may hold", () => {
   });
 });
 
-describe("a branch name and the fetch", () => {
+describe("a branch name and the fetch", BESIDE, () => {
   it("reads a local branch before a remote-tracking one, and the fetch writes only its own ref", async () => {
     const upstream = factoryRepo(temp("names-upstream"), "names");
     const local = join(temp("names-local"), "clone");
@@ -131,7 +132,7 @@ describe("a branch name and the fetch", () => {
   });
 });
 
-describe("the registry", () => {
+describe("the registry", BESIDE, () => {
   it("refuses a change of the source that would rename the factory", async () => {
     const repo = factoryRepo(temp("rename-repo"), "kept");
     gitIn(repo, "checkout", "-q", "-b", "renamed");
@@ -204,7 +205,7 @@ describe("the registry", () => {
   });
 });
 
-describe("commands that must not reach a remote", () => {
+describe("commands that must not reach a remote", BESIDE, () => {
   it("ofs doctor --offline reads a remote-tracking branch as last fetched", async () => {
     const upstream = factoryRepo(temp("offline-upstream"), "offline");
     const local = join(temp("offline-local"), "clone");
@@ -219,7 +220,7 @@ describe("commands that must not reach a remote", () => {
   });
 });
 
-describe("ofs accept --all", () => {
+describe("ofs accept --all", BESIDE, () => {
   it("accepts nothing when the source of one of the tasks cannot be read", async () => {
     const repo = factoryRepo(temp("accept-repo"), "accepts");
     const m = machine(temp, "accept", "accepts");
@@ -249,7 +250,7 @@ describe("ofs accept --all", () => {
   });
 });
 
-describe("the control room with a factory on a branch", () => {
+describe("the control room with a factory on a branch", BESIDE, () => {
   it("maps and lists the factory from its branch, and writes no copy of a commit", async () => {
     const repo = factoryRepo(temp("map-repo"), "mapped");
     gitIn(repo, "checkout", "-q", "-b", "with-repo");
@@ -296,35 +297,39 @@ describe("the control room with a factory on a branch", () => {
   });
 });
 
-describe("what a factory's files look like when copied from a commit", () => {
-  it("copies large, binary and empty files byte for byte, from a folder whose name starts with a space", async () => {
-    const repo = temp("bytes-repo");
-    gitIn(repo, "init", "-q", "-b", "main");
-    const folder = join(repo, " spaced");
-    writeFactory(folder, { name: "bytes", repositories: [] });
-    // Larger than one chunk of git's output, with every byte value and line ends in it.
-    const large = Buffer.alloc(300_000);
-    for (let i = 0; i < large.length; i += 1) large[i] = (i * 31) % 256;
-    writeFileSync(join(folder, "large.bin"), large);
-    writeFileSync(join(folder, "empty.txt"), "");
-    gitIn(repo, "add", ".");
-    gitIn(repo, "commit", "-q", "-m", "the factory");
-    const m = machine(temp, "bytes", "bytes");
-    const registered = await m.run(["register", folder, "--branch", "main"]);
-    expect(registered.code, registered.err).toBe(0);
+describe(
+  "what a factory's files look like when copied from a commit",
+  BESIDE,
+  () => {
+    it("copies large, binary and empty files byte for byte, from a folder whose name starts with a space", async () => {
+      const repo = temp("bytes-repo");
+      gitIn(repo, "init", "-q", "-b", "main");
+      const folder = join(repo, " spaced");
+      writeFactory(folder, { name: "bytes", repositories: [] });
+      // Larger than one chunk of git's output, with every byte value and line ends in it.
+      const large = Buffer.alloc(300_000);
+      for (let i = 0; i < large.length; i += 1) large[i] = (i * 31) % 256;
+      writeFileSync(join(folder, "large.bin"), large);
+      writeFileSync(join(folder, "empty.txt"), "");
+      gitIn(repo, "add", ".");
+      gitIn(repo, "commit", "-q", "-m", "the factory");
+      const m = machine(temp, "bytes", "bytes");
+      const registered = await m.run(["register", folder, "--branch", "main"]);
+      expect(registered.code, registered.err).toBe(0);
 
-    const env = personEnv({ OFS_HOME: m.home });
-    const entry = present(readConfig(env).factories[0], "the factory");
-    // The copy keeps the repository's layout: the factory's folder is ` spaced` in it.
-    const copy = join(
-      factorySnapshotPath(entry.path, gitIn(repo, "rev-parse", "main"), env),
-      "tree",
-      " spaced",
-    );
-    expect(readFileSync(join(copy, "large.bin")).equals(large)).toBe(true);
-    expect(readFileSync(join(copy, "empty.txt"))).toHaveLength(0);
-    expect(readFileSync(join(copy, "factory.yaml"), "utf8")).toBe(
-      readFileSync(join(folder, "factory.yaml"), "utf8"),
-    );
-  });
-});
+      const env = personEnv({ OFS_HOME: m.home });
+      const entry = present(readConfig(env).factories[0], "the factory");
+      // The copy keeps the repository's layout: the factory's folder is ` spaced` in it.
+      const copy = join(
+        factorySnapshotPath(entry.path, gitIn(repo, "rev-parse", "main"), env),
+        "tree",
+        " spaced",
+      );
+      expect(readFileSync(join(copy, "large.bin")).equals(large)).toBe(true);
+      expect(readFileSync(join(copy, "empty.txt"))).toHaveLength(0);
+      expect(readFileSync(join(copy, "factory.yaml"), "utf8")).toBe(
+        readFileSync(join(folder, "factory.yaml"), "utf8"),
+      );
+    });
+  },
+);

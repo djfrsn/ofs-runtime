@@ -753,7 +753,13 @@ export class Executor {
   private readonly freshDigest: (() => Promise<string>) | undefined;
   private readonly runnerId = randomUUID();
   private readonly validators = new Map<string, ValidateFunction>();
-  private readonly ajv = new Ajv({ allErrors: true, strict: false });
+  /** The schemas of a factory were held to the meta-schema when it was loaded (`checkJsonSchema`). */
+  private readonly ajv = new Ajv({
+    allErrors: true,
+    strict: false,
+    validateSchema: false,
+    code: { optimize: false },
+  });
   private runs = 0;
   private steps = 0;
 

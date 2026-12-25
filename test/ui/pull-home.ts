@@ -6,7 +6,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterEach, expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import type { AppServerOptions } from "../../src/app/server/server.js";
 import type { NewEvent } from "../../src/exec/events.js";
 import { factoryPaths, taskWorkspacePath } from "../../src/exec/home.js";
@@ -272,11 +272,11 @@ export interface PullHome {
   one: () => Promise<TaskPullRequestView>;
 }
 
-/** Sets up the homes of one test file; each is taken away after its test. */
+/** Sets up the homes of one test file, whose tests may run beside each other; all go at its end. */
 export function usePullHome() {
-  const temp = useTemp();
+  const temp = useTemp("file");
   const stops: (() => Promise<void>)[] = [];
-  afterEach(async () => {
+  afterAll(async () => {
     for (const stop of stops.splice(0)) await stop();
   });
   return async (

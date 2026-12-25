@@ -18,8 +18,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startCall } from "../../factory/land/browser.mjs";
 import { git } from "../helpers/delivery.js";
-import type { GhReply } from "../helpers/fake-gh.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
+import { type GhReply, fakeGh } from "../helpers/fake-gh.js";
 import { refOf } from "../helpers/repo-again.js";
 import { copyGitFixture } from "../helpers/repo-template.js";
 import {
@@ -77,7 +76,7 @@ function ran(
   replies: readonly GhReply[],
   { visit = 1, env = {} }: { visit?: number; env?: NodeJS.ProcessEnv } = {},
 ) {
-  const gh = shellGh(dir, [...replies, requires()]);
+  const gh = fakeGh(dir, [...replies, requires()]);
   const file = join(dir, `stage-${visit}.json`);
   writeFileSync(file, "");
   const run = spawnSync(process.execPath, args, {

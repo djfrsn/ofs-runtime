@@ -14,11 +14,15 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
-import { git, makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
+import {
+  git,
+  makeDeliveryRepos,
+  mapRoles,
+  setupGh,
+} from "../helpers/delivery.js";
 import { createsPr, editsPr, noPrThen } from "../helpers/fake-gh.js";
 import { commitAgain, putOn, refOf } from "../helpers/repo-again.js";
 import { copyCheckout } from "../helpers/repo-template.js";
-import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import { commitAt, mainIs, redAgain } from "../factory/mend-forge.js";
 import {
   FACTORY,
@@ -284,7 +288,7 @@ export async function mended(
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
   const forge = forgeOf(green, red, tip, proven === "land");
-  const gh = setupShellGh(temp("gh"), home, forge);
+  const gh = setupGh(temp("gh"), home, forge);
   const drivers = fakeDrivers(mendingRules());
   let now = Date.parse("2026-12-23T10:01:00Z");
   const opts = {

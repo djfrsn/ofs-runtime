@@ -19,9 +19,8 @@ import { isObject } from "../../src/load/json.js";
 import type { JsonObject, TurnRequest } from "../../src/model/types.js";
 import { cli, fakeDrivers } from "../runtime/helpers.js";
 import type { useTemp } from "../runtime/helpers.js";
-import { makeDeliveryRepos } from "./delivery.js";
+import { makeDeliveryRepos, setupGh } from "./delivery.js";
 import { createsPr, editsPr, noPrThen, type GhReply } from "./fake-gh.js";
-import { setupShellGh } from "./fake-gh-shell.js";
 
 export const EXAMPLE = fileURLToPath(
   new URL("../../examples/review-loop-factory", import.meta.url),
@@ -247,7 +246,7 @@ export interface LoopSetup {
   factory: string;
   remote: string;
   checkout: string;
-  gh: ReturnType<typeof setupShellGh>;
+  gh: ReturnType<typeof setupGh>;
   clock: ReturnType<typeof movingClock>;
   /** Every turn the scripted agents were asked, in order. */
   turns: () => TurnRequest[];
@@ -293,7 +292,7 @@ export async function setupLoop(
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupShellGh(
+  const gh = setupGh(
     temp("gh"),
     home,
     options.replies ?? changesThenApproved(),

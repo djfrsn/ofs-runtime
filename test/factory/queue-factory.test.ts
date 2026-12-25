@@ -22,7 +22,7 @@ import {
   QUEUE_SCRIPT,
   removed,
 } from "./queue-forge.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
+import { fakeGh } from "../helpers/fake-gh.js";
 
 const ctx = useTempHome();
 const MINUTE = 60_000;
@@ -87,7 +87,7 @@ function landingFactory(run: JsonObject) {
 /** The factory with `run` as its command stage, a clock moved by hand and a fake `gh`. */
 function setup(run: JsonObject) {
   const clock = { now: Date.parse("2026-12-21T12:00:00Z") };
-  const gh = shellGh(ctx.home, []);
+  const gh = fakeGh(ctx.home, []);
   const effective = landingFactory(run);
   const store = Store.open(effective, { now: () => clock.now });
   const agent = new FakeAgent(

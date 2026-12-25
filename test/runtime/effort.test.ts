@@ -13,12 +13,13 @@ import {
 } from "../../src/exec/effort.js";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { EffectiveWorker } from "../../src/model/types.js";
+import { BESIDE } from "../helpers/beside.js";
 import { logOf, registered, reviewRules } from "../review/helpers.js";
 import { ANTHROPIC_ONLY, type Roles } from "../review/machines.js";
 import { effortRunner, levels, turnsOf, withLevels } from "./effort-helpers.js";
 import { cli, fakeDrivers, parseJson, taskIdFrom, useTemp } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const runTask = effortRunner(temp);
 
 /**
@@ -81,7 +82,7 @@ function roleWorker(role: string): EffectiveWorker {
   };
 }
 
-describe("ofs run --effort", () => {
+describe("ofs run --effort", BESIDE, () => {
   it("the plain form reaches the implementer only; the reviewer and the roleless foreman keep theirs", async () => {
     const { home, taskId, calls } = await runTask(
       withLevels({ reviewer: "low" }),
@@ -141,7 +142,7 @@ describe("ofs run --effort", () => {
   });
 });
 
-describe("a level the person gave wrongly", () => {
+describe("a level the person gave wrongly", BESIDE, () => {
   it("is refused by `ofs run`, before the task exists", async () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY);
     const drivers = fakeDrivers(reviewRules());
@@ -228,7 +229,7 @@ describe("a level the person gave wrongly", () => {
   });
 });
 
-describe("the level holds past one run", () => {
+describe("the level holds past one run", BESIDE, () => {
   it("through a resumed task and a retried one", async () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY);
     // The implementer's first visit answers with no result block: the stage is re-asked until
@@ -294,7 +295,7 @@ describe("the level holds past one run", () => {
   });
 });
 
-describe("a task that names an effort for the reviewer", () => {
+describe("a task that names an effort for the reviewer", BESIDE, () => {
   it("wins over the escalation model's level at high risk", async () => {
     const roles = {
       ...ANTHROPIC_ONLY,

@@ -14,6 +14,7 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readConfig, updateConfig } from "../../src/registry/config.js";
 import type { DelegateMapping } from "../../src/registry/delegates.js";
 import { registerFactory } from "../../src/registry/registry.js";
+import { BESIDE } from "../helpers/beside.js";
 import {
   cli,
   fakeDrivers,
@@ -27,7 +28,7 @@ import {
   type CliRun,
 } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const FACTORY = "night-factory";
 
 /** An agent's shell: a coding agent's marker set, no terminal, and `OFS_ACTOR` its own name. */
@@ -148,7 +149,7 @@ const COMMANDS: [Command, string[]][] = [
   ["say", ["Keep the old flag."]],
 ];
 
-describe("a command given --as a delegate", () => {
+describe("a command given --as a delegate", BESIDE, () => {
   it.each(["name", "id"])(
     "retries the task from an agent's shell, for a factory declared by its %s",
     async (by) => {
@@ -261,7 +262,7 @@ describe("a command given --as a delegate", () => {
   });
 });
 
-describe("a command that is refused", () => {
+describe("a command that is refused", BESIDE, () => {
   it.each(COMMANDS)(
     "%s: without a rule, for another factory, under an undeclared name, and for a worker",
     async (command, rest) => {
@@ -338,7 +339,7 @@ describe("a command that is refused", () => {
   });
 });
 
-describe("`commands` in the machine config", () => {
+describe("`commands` in the machine config", BESIDE, () => {
   const read = (rule: string) => {
     const home = temp("night-config");
     writeFileSync(
@@ -404,7 +405,7 @@ blueprint:
       to: end
 `;
 
-describe("a `gates` rule", () => {
+describe("a `gates` rule", BESIDE, () => {
   it("that names visit-limit lets the delegate answer the runtime's own gate", async () => {
     const s = await scratch({
       yaml: LOOP,

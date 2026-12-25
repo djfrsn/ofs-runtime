@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BESIDE } from "../helpers/beside.js";
 import {
   browserRed,
   errorOf,
@@ -57,6 +58,7 @@ const green =
 // `early_started` and `early_result` name the shell `sh`, which Windows has not.
 describe.skipIf(process.platform === "win32")(
   "factory/ with a change of the page",
+  BESIDE,
   () => {
     it("gives the implementer the failed browser test and its error before the ship gate, and lands without another run", async () => {
       const at = { main: "" };

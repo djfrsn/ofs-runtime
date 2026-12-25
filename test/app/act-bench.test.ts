@@ -13,6 +13,7 @@ import {
 } from "../../src/app/act-bench.js";
 import type { BenchRunResponse } from "../../src/ui/server/api/bench-run-types.js";
 import type { MeasureResponse } from "../../src/ui/server/api-types.js";
+import { BESIDE } from "../helpers/beside.js";
 import { benchHome } from "../runtime/bench-kit.js";
 import { put } from "../runtime/bench-suite-kit.js";
 import { areaTask, taskHome } from "../runtime/bench-task-kit.js";
@@ -27,7 +28,7 @@ import {
   type Sent,
 } from "./act-helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 const acted = (sent: Sent) => {
   expect(sent.status, sent.body).toBe(200);
@@ -46,7 +47,7 @@ async function rows(r: Room, factory: string) {
   return runs;
 }
 
-describe("a benchmark run started from the page", () => {
+describe("a benchmark run started from the page", BESIDE, () => {
   it("is queued as the person of the page, and the server runs no trial of it", async () => {
     const bench = await benchHome(temp);
     const r = await room(bench.home);
@@ -158,7 +159,7 @@ describe("a benchmark run started from the page", () => {
   });
 });
 
-describe("the reads of a queued run", () => {
+describe("the reads of a queued run", BESIDE, () => {
   it("give each trial's state, the cost so far and what is left, and no run that goes on or was cancelled is a problem", async () => {
     const bench = await benchHome(temp, { places: 2 });
     const r = await room(bench.home);

@@ -1,11 +1,11 @@
 /**
  * A registered factory with poll triggers for the tests of `ofs triggers`. The polls are made by
  * `ofs start --drain` on the runtime's clock, fixed and moved by hand. Importing this module
- * registers a scratch folder per test and an `afterEach` that releases the `ofs start` locks.
+ * registers a scratch folder per test and an `afterAll` that releases the `ofs start` locks.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import { registerFactory } from "../../src/registry/registry.js";
 import { MachineState } from "../../src/runtime/machine.js";
 import { homeEnv } from "../mcp/helpers.js";
@@ -17,7 +17,8 @@ import {
   writeFactory,
 } from "../runtime/helpers.js";
 
-const temp = useTemp();
+// A file's tests may run beside each other, so what they made is kept to its end.
+const temp = useTemp("file");
 
 /** Prints `items.jsonl`, notes each run in `polled.txt`, and exits with `exit.txt` when there is one. */
 const LIST = `import { appendFileSync, existsSync, readFileSync } from "node:fs";
@@ -37,7 +38,7 @@ export const failing = (dir: string, fail: boolean) =>
   writeFileSync(join(dir, "exit.txt"), fail ? "3" : "0");
 
 const releases: Array<() => void> = [];
-afterEach(() => {
+afterAll(() => {
   for (const release of releases.splice(0)) release();
 });
 

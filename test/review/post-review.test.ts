@@ -7,6 +7,7 @@
  * The identities a posting acts as are in `post-review-identity.test.ts`.
  */
 import { describe, expect, it } from "vitest";
+import { BESIDE } from "../helpers/beside.js";
 import {
   apiCalls,
   createsReview,
@@ -27,7 +28,7 @@ import {
 } from "../runtime/helpers.js";
 import { reviewResult } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 /**
  * A review that asks for changes: one finding on a line the diff holds, one on a line of the same
@@ -56,7 +57,7 @@ const CHANGES = reviewResult([
 
 const APPROVED = reviewResult();
 
-describe("a review stage that posts its review", () => {
+describe("a review stage that posts its review", BESIDE, () => {
   it("sends one request with the commit, the event and one comment per finding in the diff", async () => {
     const s = await setupPostReview(temp, {
       name: "post-changes",
@@ -204,7 +205,7 @@ describe("a review stage that posts its review", () => {
   });
 });
 
-describe("what a posted review leaves behind", () => {
+describe("what a posted review leaves behind", BESIDE, () => {
   it("records a request that failed and leaves the task, the verdict and the edge alone", async () => {
     const s = await setupPostReview(temp, {
       name: "post-failed",
@@ -280,7 +281,7 @@ describe("what a posted review leaves behind", () => {
   });
 });
 
-describe("a factory that declares no posting", () => {
+describe("a factory that declares no posting", BESIDE, () => {
   it("posts nothing and makes no call of its own", async () => {
     const s = await setupPostReview(temp, {
       name: "post-none",

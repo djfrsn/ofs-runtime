@@ -13,8 +13,7 @@ import { ownChangeBase } from "../../src/exec/task-base.js";
 import { diffStats, renderDiff, taskDiff } from "../../src/review/diff.js";
 import { computeRisk } from "../../src/review/risk.js";
 import { git } from "../helpers/delivery.js";
-import { viewsPr } from "../helpers/fake-gh.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
+import { viewsPr, fakeGh } from "../helpers/fake-gh.js";
 import { useTemp } from "../runtime/helpers.js";
 import {
   created,
@@ -121,7 +120,7 @@ describe("a task on top of another task", () => {
     git(work, "commit", "-q", "-m", "the parent's change");
     git(work, "push", "-q", "origin", PARENT_BRANCH);
     const parentHead = git(work, "rev-parse", "HEAD");
-    const gh = shellGh(temp("gh"), [viewsPr(state)]);
+    const gh = fakeGh(temp("gh"), [viewsPr(state)]);
     const { base: _declared, ...spec } = SPEC;
     const [, ...rest] = s.ask.events;
     const ask = {

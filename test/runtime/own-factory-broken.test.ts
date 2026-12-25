@@ -15,10 +15,10 @@ import {
   makeDeliveryRepos,
   mapRoles,
   otherClone,
+  setupGh,
 } from "../helpers/delivery.js";
 import { createsPr, editsPr, noPrThen } from "../helpers/fake-gh.js";
 import { putOn } from "../helpers/repo-again.js";
-import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   factoryCopy,
   LANDING_SEED,
@@ -90,7 +90,7 @@ it("starts an implement visit with the reason when a landing is broken, and land
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupShellGh(temp("gh"), home, [
+  const gh = setupGh(temp("gh"), home, [
     ...noPrThen(42, PR_URL),
     createsPr(PR_URL),
     editsPr(PR_URL),

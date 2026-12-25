@@ -13,9 +13,8 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import { BESIDE } from "../helpers/beside.js";
-import { makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
+import { makeDeliveryRepos, mapRoles, setupGh } from "../helpers/delivery.js";
 import { createsPr, NO_OPEN_PR } from "../helpers/fake-gh.js";
-import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import { reviewResult } from "../review/helpers.js";
 import {
   cli,
@@ -72,7 +71,7 @@ async function start(rounds: Rounds) {
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupShellGh(temp("gh"), home, [
+  const gh = setupGh(temp("gh"), home, [
     NO_OPEN_PR,
     createsPr("https://github.com/example/demo-app/pull/7"),
     { match: ["api"], stdout: "HTTP/2.0 201 Created\r\n\r\n{}\n" },

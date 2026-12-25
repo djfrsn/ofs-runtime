@@ -1,8 +1,12 @@
 /**
- * A fake `gh` for the delivery tests: a node script that records every call and answers with
+ * A fake `gh` for the delivery tests: a program that records every call and answers with
  * what the test scripted. No test ever calls the real GitHub CLI or reaches the network.
  *
- * The program on `PATH` is this process's own `node`, copied under the name the
+ * It is a shell script (`fake-gh-shell.ts`), which starts several times faster than `node`. On
+ * Windows it is what the rest of this file makes, a node script, and `fake-gh-shell.test.ts` holds both to
+ * the same answers and records.
+ *
+ * There the program on `PATH` is this process's own `node`, copied under the name the
  * runtime looks up, and the script runs as a preload (`NODE_OPTIONS=--require`), so the same
  * mechanism works on Windows, where a file without `.exe` cannot be started and a `.cmd` cannot
  * be spawned without a shell. The preload runs before node looks at its entry point, records the
@@ -30,6 +34,7 @@ import {
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { shellGh } from "./fake-gh-shell.js";
 
 /** One recorded call of the fake `gh`: its arguments, in order. */
 export interface GhCall {
@@ -242,6 +247,7 @@ export function fakeGh(
   options: { found?: boolean } = {},
 ): FakeGh {
   const found = options.found !== false;
+  if (found && process.platform !== "win32") return shellGh(dir, replies);
   // With a `gh`: the shared folder. Without one: an empty folder of the test's own.
   const bin = found ? sharedGhBin() : join(dir, "bin");
   mkdirSync(bin, { recursive: true });

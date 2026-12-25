@@ -4,12 +4,13 @@
  */
 import { spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";
+import { BESIDE } from "../helpers/beside.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import { cli, personEnv, useTemp, writeFactory } from "../runtime/helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
-describe("ofs whose reader has gone", () => {
+describe("ofs whose reader has gone", BESIDE, () => {
   const { entry } = useBuiltCli("modules");
 
   /** Runs `ofs` with one of its outputs closed before it writes; what the other one got is returned. */

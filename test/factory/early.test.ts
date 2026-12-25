@@ -10,10 +10,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { git } from "../helpers/delivery.js";
-import type { GhReply } from "../helpers/fake-gh.js";
+import { type GhReply, fakeGh } from "../helpers/fake-gh.js";
 import { refOf } from "../helpers/repo-again.js";
 import { copyGitFixture } from "../helpers/repo-template.js";
-import { shellGh } from "../helpers/fake-gh-shell.js";
 import {
   type Ended,
   FAILED_JOB,
@@ -66,7 +65,7 @@ function look(
   options: { visit?: number; env?: NodeJS.ProcessEnv; rules?: GhReply } = {},
 ) {
   // `replies` first: a forge that is down answers the rules with an error too.
-  const gh = shellGh(dir, [...replies, options.rules ?? requires()]);
+  const gh = fakeGh(dir, [...replies, options.rules ?? requires()]);
   const file = join(dir, `early_result-${options.visit ?? 1}.json`);
   writeFileSync(file, "");
   const ran = spawnSync(process.execPath, [SCRIPT], {

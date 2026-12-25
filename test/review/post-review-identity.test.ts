@@ -5,6 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { BESIDE } from "../helpers/beside.js";
 import {
   apiCalls,
   createsReview,
@@ -19,7 +20,7 @@ import { holding } from "../helpers/identity.js";
 import { cli, present, taskIdFrom, useTemp } from "../runtime/helpers.js";
 import { reviewResult } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 const CHANGES = reviewResult([
   {
@@ -35,102 +36,106 @@ const APPROVED = reviewResult();
 
 const ROUNDS = [CHANGES, APPROVED];
 
-describe("a posting that acts as the identity the delivery acted as", () => {
-  it("sends a comment review whose first line says what the verdict was and why", async () => {
-    const s = await setupPostReview(temp, {
-      name: "post-one-identity",
-      deliverAs: "pr-bot",
-      post: { as: "pr-bot" },
-      reviews: ROUNDS,
-      identities: { "pr-bot": "the-only-token" },
+describe(
+  "a posting that acts as the identity the delivery acted as",
+  BESIDE,
+  () => {
+    it("sends a comment review whose first line says what the verdict was and why", async () => {
+      const s = await setupPostReview(temp, {
+        name: "post-one-identity",
+        deliverAs: "pr-bot",
+        post: { as: "pr-bot" },
+        reviews: ROUNDS,
+        identities: { "pr-bot": "the-only-token" },
+      });
+      const run = await cli(["run", "Add a greeting."], s.opts);
+      expect(run.err).toBe("");
+      const taskId = taskIdFrom(run.out);
+      const request = requestOf(
+        present(apiCalls(s.gh.calls())[0], "the gh api call"),
+      );
+      // The two names decided it, before the request: GitHub was never asked and never refused.
+      expect(request.event).toBe("COMMENT");
+      const body = request.body;
+      expect(body.split("\n\n")[0]).toContain(
+        "**The verdict of this review is changes requested.**",
+      );
+      expect(body).toContain(
+        "posted as pr-bot and the pull request was opened as pr-bot",
+      );
+      // The comment on the line that is in the diff still goes up with it.
+      expect(request.comments).toHaveLength(1);
+      const posted = present(
+        logOf(s.home, "post-one-identity", s.factory, taskId).find(
+          (e) => e.type === "review.posted",
+        ),
+        "review.posted",
+      );
+      expect(posted.type === "review.posted" && posted.payload).toMatchObject({
+        event: "COMMENT",
+        verdict: "changes_requested",
+        commentOnly: "same-identity",
+        identity: "pr-bot",
+      });
+      const log = await cli(["log", taskId], s.opts);
+      expect(log.out).toContain(
+        "(a comment: the posting identity opened the pull request)",
+      );
     });
-    const run = await cli(["run", "Add a greeting."], s.opts);
-    expect(run.err).toBe("");
-    const taskId = taskIdFrom(run.out);
-    const request = requestOf(
-      present(apiCalls(s.gh.calls())[0], "the gh api call"),
-    );
-    // The two names decided it, before the request: GitHub was never asked and never refused.
-    expect(request.event).toBe("COMMENT");
-    const body = request.body;
-    expect(body.split("\n\n")[0]).toContain(
-      "**The verdict of this review is changes requested.**",
-    );
-    expect(body).toContain(
-      "posted as pr-bot and the pull request was opened as pr-bot",
-    );
-    // The comment on the line that is in the diff still goes up with it.
-    expect(request.comments).toHaveLength(1);
-    const posted = present(
-      logOf(s.home, "post-one-identity", s.factory, taskId).find(
-        (e) => e.type === "review.posted",
-      ),
-      "review.posted",
-    );
-    expect(posted.type === "review.posted" && posted.payload).toMatchObject({
-      event: "COMMENT",
-      verdict: "changes_requested",
-      commentOnly: "same-identity",
-      identity: "pr-bot",
-    });
-    const log = await cli(["log", taskId], s.opts);
-    expect(log.out).toContain(
-      "(a comment: the posting identity opened the pull request)",
-    );
-  });
 
-  it("sends the comment form once when GitHub refuses the verdict's event anyway", async () => {
-    const s = await setupPostReview(temp, {
-      name: "post-refused",
-      deliverAs: "pr-bot",
-      post: { as: "review-bot" },
-      reviews: ROUNDS,
-      replies: postReplies([
-        {
-          match: ["api"],
-          once: true,
-          stderr:
-            "gh: Unprocessable Entity (HTTP 422)\nCan not request changes on your own pull request\n",
-          exitCode: 1,
-        },
-        { ...createsReview(9100), once: true },
-        createsReview(9200),
-      ]),
+    it("sends the comment form once when GitHub refuses the verdict's event anyway", async () => {
+      const s = await setupPostReview(temp, {
+        name: "post-refused",
+        deliverAs: "pr-bot",
+        post: { as: "review-bot" },
+        reviews: ROUNDS,
+        replies: postReplies([
+          {
+            match: ["api"],
+            once: true,
+            stderr:
+              "gh: Unprocessable Entity (HTTP 422)\nCan not request changes on your own pull request\n",
+            exitCode: 1,
+          },
+          { ...createsReview(9100), once: true },
+          createsReview(9200),
+        ]),
+      });
+      const run = await cli(["run", "Add a greeting."], s.opts);
+      expect(run.err).toBe("");
+      const taskId = taskIdFrom(run.out);
+      // The refusal is answered once, with the comment form; the second round is its own call.
+      const calls = apiCalls(s.gh.calls());
+      expect(calls).toHaveLength(3);
+      expect(requestOf(present(calls[0], "the first call")).event).toBe(
+        "REQUEST_CHANGES",
+      );
+      expect(requestOf(present(calls[1], "the second call")).event).toBe(
+        "COMMENT",
+      );
+      expect(requestOf(present(calls[2], "the third call")).event).toBe(
+        "APPROVE",
+      );
+      const posted = present(
+        logOf(s.home, "post-refused", s.factory, taskId).find(
+          (e) => e.type === "review.posted",
+        ),
+        "review.posted",
+      );
+      expect(posted.type === "review.posted" && posted.payload).toMatchObject({
+        reviewId: 9100,
+        event: "COMMENT",
+        commentOnly: "refused",
+      });
+      const log = await cli(["log", taskId], s.opts);
+      expect(log.out).toContain(
+        "(a comment: GitHub refused the verdict's own event)",
+      );
     });
-    const run = await cli(["run", "Add a greeting."], s.opts);
-    expect(run.err).toBe("");
-    const taskId = taskIdFrom(run.out);
-    // The refusal is answered once, with the comment form; the second round is its own call.
-    const calls = apiCalls(s.gh.calls());
-    expect(calls).toHaveLength(3);
-    expect(requestOf(present(calls[0], "the first call")).event).toBe(
-      "REQUEST_CHANGES",
-    );
-    expect(requestOf(present(calls[1], "the second call")).event).toBe(
-      "COMMENT",
-    );
-    expect(requestOf(present(calls[2], "the third call")).event).toBe(
-      "APPROVE",
-    );
-    const posted = present(
-      logOf(s.home, "post-refused", s.factory, taskId).find(
-        (e) => e.type === "review.posted",
-      ),
-      "review.posted",
-    );
-    expect(posted.type === "review.posted" && posted.payload).toMatchObject({
-      reviewId: 9100,
-      event: "COMMENT",
-      commentOnly: "refused",
-    });
-    const log = await cli(["log", taskId], s.opts);
-    expect(log.out).toContain(
-      "(a comment: GitHub refused the verdict's own event)",
-    );
-  });
-});
+  },
+);
 
-describe("the token of the identity a posting acts as", () => {
+describe("the token of the identity a posting acts as", BESIDE, () => {
   it("is removed from a message gh itself printed it in", async () => {
     const token = TWO_IDENTITIES["review-bot"];
     const s = await setupPostReview(temp, {

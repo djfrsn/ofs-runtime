@@ -1,14 +1,13 @@
 /**
- * `shellGh`, which the mending and landing tests are built on, says and records exactly what a test
+ * `fakeGh`, which the tests of a delivery and of a landing are built on, says and records exactly what a test
  * scripted, on every system: it is a shell script on most and a copy of `node` on Windows.
  */
-import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { useTemp } from "../runtime/helpers.js";
-import type { FakeGh } from "./fake-gh.js";
-import { shellGh } from "./fake-gh-shell.js";
+import { fakeGh, type FakeGh } from "./fake-gh.js";
 
 const temp = useTemp();
 
@@ -28,7 +27,7 @@ function call(gh: FakeGh, args: string[], cwd = temp("cwd"), env = {}) {
 const ODD = 'it\'s "$HOME" `id` \\n %s *\n\ttwo é\n';
 
 it("answers word for word and records the call: its arguments, folder and identity", () => {
-  const gh = shellGh(temp("gh"), [
+  const gh = fakeGh(temp("gh"), [
     { match: ["api", ODD], stdout: ODD, stderr: `${ODD}!`, exitCode: 3 },
     { match: ["api"], stdout: "any\n" },
   ]);
@@ -60,7 +59,7 @@ it("gives a one-shot reply once, and again after the test scripted anew", () => 
     { match: ["pr", "list"], stdout: "none", once: true },
     { match: ["pr"], stdout: "one" },
   ];
-  const gh = shellGh(temp("gh"), replies);
+  const gh = fakeGh(temp("gh"), replies);
   const said = () => call(gh, ["pr", "list"]).out;
   expect([said(), said(), said()]).toEqual(["none", "one", "one"]);
   gh.script(replies);
@@ -70,7 +69,7 @@ it("gives a one-shot reply once, and again after the test scripted anew", () => 
 });
 
 it("writes a download into the folder the call names", () => {
-  const gh = shellGh(temp("gh"), [
+  const gh = fakeGh(temp("gh"), [
     { match: ["run", "download", "8"], download: { name: "b", text: "" } },
     { match: ["run", "download"], download: { name: "a.json", text: ODD } },
   ]);
@@ -85,4 +84,22 @@ it("writes a download into the folder the call names", () => {
     0,
   );
   expect(readFileSync(join(cwd, "there", "b"), "utf8")).toBe("");
+});
+
+it("answers a call that waits for a file once the test writes it", async () => {
+  const until = join(temp("until"), "it's there");
+  const gh = fakeGh(temp("gh"), [{ match: ["api"], stdout: "now", until }]);
+  const child = spawn("gh", ["api"], { env: { ...process.env, ...gh.env } });
+  let out = "";
+  child.stdout.on("data", (text: Buffer) => (out += text.toString()));
+  const ended = new Promise((resolve) => child.on("close", resolve));
+  // The call is recorded when it is made, and answered later.
+  await vi.waitFor(() => expect(gh.calls()).toHaveLength(1), {
+    timeout: 20_000,
+    interval: 5,
+  });
+  expect(out).toBe("");
+  writeFileSync(until, "");
+  expect(await ended).toBe(0);
+  expect(out).toBe("now");
 });
