@@ -12,6 +12,7 @@ import {
   runAgain,
 } from "../../quality/guarantee-issue.ts";
 import { lastWords } from "../../stress/lib/report.mjs";
+import { expectOutcomes } from "./outcomes.ts";
 
 const RUN = "https://example.test/runs/1";
 const SETTINGS = { OFS_STRESS_SEED: 77, OFS_STRESS_TASKS: 60 };
@@ -58,15 +59,20 @@ describe("the issue for a broken guarantee", () => {
       "t-1 ran  twice",
       "ran for 26.4 s; it may take 240 s",
       "OFS_STRESS_SEED=77 OFS_STRESS_TASKS=60 node guarantees/check.mjs --only many-tasks",
+      // The method, which no criterion holds.
+      "Run the command three times with the change",
+      "a test that fails without the change",
+      "gh workflow run guarantees.yml --ref <branch> -f only=many-tasks -f seed=77\n",
     ])
       expect(item?.request).toContain(part);
-    expect(item?.criteria).toHaveLength(4);
+    expect(item?.criteria).toHaveLength(2);
+    expectOutcomes(item?.criteria);
   });
 
   it("gives the number and the limit of a budget, which has no seed", () => {
-    expect(guaranteeIssue(BUDGET, RUN).body).toContain(
-      "Measured: 300 ms. The limit: 250 ms.",
-    );
+    const { body } = guaranteeIssue(BUDGET, RUN);
+    expect(body).toContain("Measured: 300 ms. The limit: 250 ms.");
+    expect(body).toContain("--ref <branch> -f only=start-time\n");
     expect(runAgain(BUDGET)).toBe(
       "node guarantees/check.mjs --only start-time",
     );

@@ -185,7 +185,13 @@ ${chanceLine(stretch)}
 gh run list --workflow browser.yml --branch main --status completed --limit 5 --json conclusion,headSha,url
 \`\`\`
 
-If it is green, say so, name the run and change nothing: the task is done. If it is red, find the cause and mend it.
+If it is green, say so, name the run and change nothing: the task is done. If it is red, find the cause and mend it: remove, skip or weaken no test. Run the test files that failed with the change, and say in the summary what the cause was, and which commit brought it where one did.
+
+A pull request does not run the browser suite. Once the branch is on the forge, this runs it there:
+
+\`\`\`sh
+gh workflow run browser.yml --ref <branch>
+\`\`\`
 
 ${failureList(failures)}
 
@@ -195,9 +201,9 @@ Keep this issue open
 
 ## Acceptance criteria
 
-1. Given that main's newest finished browser run is green when the task starts, then the summary names that run and no file is changed. The criteria below then ask for nothing.
-2. Given that it is red, when the test files that failed in it are run with the change, then every test in them passes, with none skipped or removed and no assertion weakened.
-3. Given that it is red, when the change is described, then it names the cause, and the commit that brought it where one did.
+1. Given a task that starts while main's newest finished browser run is green, when it ends, then no file is changed. The criteria below then ask for nothing.
+2. Given that it is red, when the browser suite runs on the change, then every case that failed on main passes.
+3. Given that it is red, when the browser suite runs on the change, then every case it held before still runs and checks what it checked, with none skipped.
 `,
   };
 }

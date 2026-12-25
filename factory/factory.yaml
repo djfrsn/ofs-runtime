@@ -101,7 +101,7 @@ blueprint:
       worker: foreman
       prompt:
         file: stages/criteria.md
-      outputs: The acceptance criteria, as a list of given/when/then sentences.
+      outputs: The acceptance criteria, as a list of outcomes.
       x-ofs:
         proposeCriteria:
           gate: criteria

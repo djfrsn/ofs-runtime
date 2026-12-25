@@ -21,6 +21,7 @@ import {
   type Failure,
   failuresOf,
 } from "../../quality/browser-issue.ts";
+import { expectOutcomes } from "./outcomes.ts";
 import { FIX_LABEL } from "../../quality/fix-issue.ts";
 import { fakeGh } from "../helpers/fake-gh.js";
 import { useTemp } from "../runtime/helpers.js";
@@ -224,6 +225,11 @@ describe("the text of the issue", () => {
     expect(item?.request).toContain("name the run and change nothing");
     expect(item?.criteria).toHaveLength(3);
     expect(item?.criteria?.[0]).toContain("no file is changed");
+    expectOutcomes(item?.criteria);
+    expect(item?.request).toContain("Run the test files that failed");
+    expect(item?.request).toContain(
+      "gh workflow run browser.yml --ref <branch>",
+    );
     expect(item?.request).not.toContain("Fixes #9");
   });
 
