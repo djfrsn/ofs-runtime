@@ -9,22 +9,26 @@ import { RecordIcon } from "./record-icon.tsx";
 
 export interface CheckpointRow {
   readonly name: string;
-  /** Where it stands: "after spec-review · before implement". */
+  /** Where it stands: "after Scoping · before Spec". */
   readonly place: string;
+  /** The same by identifiers, as the factory's file has them: the title of it. */
+  readonly placeKnown: string;
   /** How many tasks stopped at it: "2 tasks". */
   readonly count: string;
 }
 
 export interface GateRule {
+  readonly id: string;
   readonly gate: string;
-  readonly rule: "no" | "yes" | "never";
+  /** Where it opens: "after Scoping". Two stages may have a gate of one name. */
+  readonly place: string;
+  readonly rule: "no" | "yes";
   readonly why: string;
 }
 
 const RULES = {
   no: { text: "No", icon: undefined },
   yes: { text: "Yes", icon: "link" },
-  never: { text: "Never", icon: "lock" },
 } as const;
 
 const USES = [
@@ -36,20 +40,21 @@ const USES = [
 export const CheckpointsPane = (props: {
   readonly checkpoints: readonly CheckpointRow[];
   readonly gates: readonly GateRule[];
-  /** The file that declares them, and its lines as written. */
-  readonly file: string;
-  readonly text: string;
+  /** The file that declares them, and its lines as written; absent where they cannot be told. */
+  readonly source?:
+    | { readonly file: string; readonly text: string }
+    | undefined;
 }) => (
   <>
     <Fold title="Checkpoints" count={props.checkpoints.length} open>
-      {props.checkpoints.map(({ name, place, count }) => (
+      {props.checkpoints.map(({ name, place, placeKnown, count }) => (
         <div key={name} className="ofs-checkpoint-pick">
           <span className="ofs-run-step-mark" data-kind="checkpoint">
             <RecordIcon name="flag" />
           </span>
           <span className="ofs-checkpoint-pick-words">
             <code title={name}>{name}</code>
-            <span title={place}>{place}</span>
+            <span title={placeKnown}>{place}</span>
           </span>
           <span className="ofs-checkpoint-pick-count">{count}</span>
         </div>
@@ -65,12 +70,13 @@ export const CheckpointsPane = (props: {
           </tr>
         </thead>
         <tbody>
-          {props.gates.map(({ gate, rule, why }) => {
+          {props.gates.map(({ id, gate, place, rule, why }) => {
             const { text, icon } = RULES[rule];
             return (
-              <tr key={gate}>
+              <tr key={id}>
                 <td>
                   <code title={gate}>{gate}</code>
+                  <span>{place}</span>
                 </td>
                 <td>
                   <span className="ofs-checkpoint-rule" data-rule={rule}>
@@ -95,11 +101,13 @@ export const CheckpointsPane = (props: {
         ))}
       </ol>
     </Fold>
-    <Fold title={`In ${props.file}`} open>
-      {/* What scrolls is reached by keyboard. */}
-      <pre className="ofs-checkpoint-source" tabIndex={0}>
-        {props.text}
-      </pre>
-    </Fold>
+    {props.source !== undefined && (
+      <Fold title={`In ${props.source.file}`} open>
+        {/* What scrolls is reached by keyboard. */}
+        <pre className="ofs-checkpoint-source" tabIndex={0}>
+          {props.source.text}
+        </pre>
+      </Fold>
+    )}
   </>
 );

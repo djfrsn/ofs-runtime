@@ -32,6 +32,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["end", /A task that arrives here is complete\./],
   ["chosen-icons", /Stage · worker /],
   ["unknown-icon", /Problems\s*1/],
+  ["checkpoints", /Checkpoints\s*5[\s\S]*Pre-approvable/i],
   ["three-stages", /3 stages · 4 transitions/],
   ["twenty-stages", /20 stages/],
   ["long-names", /A scope with a name that is far longer/],

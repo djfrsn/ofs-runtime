@@ -1,24 +1,16 @@
-/** What the pages will make of the reads for checkpoints, over the made-up answers the workbench draws. */
+/** What the page of a task makes of the reads for checkpoints, over the made-up answers the workbench draws. */
 import { expect, test } from "vitest";
-import { minutesAgo } from "../../data/made-up.ts";
+import { madeUpCost, minutesAgo } from "../../data/made-up.ts";
 import {
-  paneOf,
   passedOf,
-  pathNotesOf,
-  preApprovedOf,
-  readBlueprintCheckpoints,
+  pathMarksOf,
   readRunUntil,
   NO_TARGET,
   readTaskCheckpoints,
   runUntilOf,
   stopOf,
 } from "./checkpoint-read.ts";
-import {
-  BLUEPRINT_CHECKPOINTS,
-  NOTHING_PASSED,
-  RUN_UNTIL,
-  STOPPED,
-} from "./seed-checkpoint.ts";
+import { RUN_UNTIL, STOPPED } from "./seed-checkpoint.ts";
 
 const NOW = minutesAgo(0);
 
@@ -30,8 +22,10 @@ function read<T>(data: T | undefined): T {
 test("an answer that is none is read as nothing, and one part of a task's answer that cannot be read as an empty list", () => {
   expect(readRunUntil({ gate: "scoping" })).toBeUndefined();
   expect(readRunUntil(undefined)).toBeUndefined();
-  expect(readBlueprintCheckpoints("no")).toBeUndefined();
-  expect(readTaskCheckpoints({ preApproved: "none", reached: 3 })).toEqual({
+  expect(
+    readTaskCheckpoints({ preApproved: "none", reached: 3, stop: "no" }),
+  ).toEqual({
+    checkpoints: [],
     preApproved: [],
     reached: [],
   });
@@ -192,29 +186,28 @@ test("a way that forks says that the task decides it, and a gate no approval ans
   );
 });
 
-test("a task's lines: the gate answered ahead names the answer it follows, and only a checkpoint it went past is one it passed", () => {
+test("a checkpoint the task went past says which answer carried it on, and one it stopped at is not one it passed", () => {
   const task = read(readTaskCheckpoints(STOPPED));
-  expect(preApprovedOf(task)).toEqual([
-    {
-      name: "spec-review",
-      at: "scoping",
-      to: "ready-for-review",
-      when: expect.any(String),
-    },
-  ]);
   expect(passedOf(task).map(({ name, words }) => [name, words])).toEqual([
-    ["spec-done", "kept going: your answer runs to ready-for-review"],
+    [
+      "spec-done",
+      "kept going: the answer at scoping sent it to ready-for-review",
+    ],
   ]);
-  expect(pathNotesOf(task)).toEqual({
-    preApproved: new Set(["spec-review"]),
-    stoppedAt: "ready-for-review",
-  });
+  const marks = pathMarksOf(task);
+  expect([...marks.preApproved]).toEqual(["g-review1"]);
+  expect(marks.checkpoints).toEqual([
+    { name: "spec-done", stage: "spec", did: "passed" },
+    { name: "ready-for-review", stage: "security-check", did: "stopped" },
+  ]);
 });
 
-test("the card of a task at a checkpoint counts what it did and says which gate still stops", () => {
-  const stop = read(stopOf(read(readTaskCheckpoints(STOPPED)), NOW));
+test("the card of a task at a checkpoint says what ran, what it came to, and what is ahead", () => {
+  const stop = stopOf(STOPPED.stop, NOW);
   expect(stop.name).toBe("ready-for-review");
   expect(stop.stopped).toBe("Stopped 4m ago");
+  expect(stop.ran).toBe("Spec, Implement and Security check ran.");
+  expect(stop.ranKnown).toBe("spec, implement and security-check ran.");
   expect(stop.stats).toEqual([
     { label: "Stages run", value: "3" },
     { label: "Files changed", value: "5" },
@@ -222,56 +215,27 @@ test("the card of a task at a checkpoint counts what it did and says which gate 
     { label: "Cost since scoping", value: "≥ $1.76" },
   ]);
   expect(stop.ahead.map(({ name, words }) => [name, words])).toEqual([
-    ["review", "runs when you continue"],
-    ["ship", "always stops for you · guards the push"],
-    ["pull-request", "the PR opens after ship"],
+    ["review", "can run after you continue"],
+    ["ship", "stops for you"],
+    ["docs", "can run after you continue"],
+    ["docs-review", "stops for you, unless your answer runs past it"],
   ]);
-  expect(stop.stillStops).toBe("ship");
-  expect(stop.iterate).toBe("implement");
-  expect(
-    stopOf(read(readTaskCheckpoints(NOTHING_PASSED)), NOW),
-  ).toBeUndefined();
 });
 
-test("a cost no turn reported and a stop where no check ran say so", () => {
-  const task = read(
-    readTaskCheckpoints({
-      ...STOPPED,
-      stop: {
-        ...STOPPED.stop,
-        cost: { usd: null },
-        checks: { passed: 0, total: 0 },
-      },
-    }),
+test("a cost no turn reported, a stop where no check ran and one where no stage ended say so", () => {
+  const stop = stopOf(
+    {
+      ...STOPPED.stop,
+      sinceGate: "run-to",
+      stagesRun: [],
+      cost: madeUpCost(null),
+      checks: { passed: 0, total: 0 },
+    },
+    NOW,
   );
-  const values = read(stopOf(task, NOW)).stats.map(({ value }) => value);
-  expect(values.slice(2)).toEqual(["None ran", "Not reported"]);
-});
-
-test("a blueprint's checkpoints say where each stands and how many tasks stopped at it", () => {
-  const pane = paneOf(read(readBlueprintCheckpoints(BLUEPRINT_CHECKPOINTS)));
-  expect(pane.checkpoints).toEqual([
-    {
-      name: "spec-done",
-      place: "after spec-review · before implement",
-      count: "2 tasks",
-    },
-    {
-      name: "ready-for-review",
-      place: "after security-check · before review",
-      count: "5 tasks",
-    },
-    {
-      name: "pull-request",
-      place: "after ship · once the PR is open",
-      count: "1 task",
-    },
+  expect(stop.ran).toBe("No stage has ended since.");
+  expect(stop.stats.slice(2)).toEqual([
+    { label: "Checks", value: "None ran" },
+    { label: "Cost since the last stop", value: "Not reported" },
   ]);
-  expect(pane.gates.map(({ gate, rule }) => [gate, rule])).toEqual([
-    ["scoping", "no"],
-    ["spec-review", "yes"],
-    ["ship", "never"],
-  ]);
-  expect(pane.file).toBe("factory.yaml");
-  expect(pane.text).toContain("ready-for-review: { after: security-check }");
 });

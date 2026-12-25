@@ -40,6 +40,8 @@ import { routes as poolRoutes } from "./api/pool.js";
 import { routes as runnerRoutes } from "./api/runner.js";
 import { routes as reviewPageRoutes } from "./api/review-page.js";
 import { routes as editorRoutes } from "./api/editor.js";
+import { routes as taskCheckpointRoutes } from "./api/task-checkpoints.js";
+import { routes as factoryCheckpointRoutes } from "./api/factory-checkpoints.js";
 
 interface RouteRequest {
   ctx: UiContext;
@@ -101,6 +103,8 @@ const ROUTES: readonly Route[] = [
   ...commitRoutes,
   ...reviewPageRoutes,
   ...editorRoutes,
+  ...taskCheckpointRoutes,
+  ...factoryCheckpointRoutes,
 ];
 
 export function matchRoute(

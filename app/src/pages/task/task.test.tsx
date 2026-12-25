@@ -95,11 +95,14 @@ test("a stage the task has not started is in the overview and not among what hap
 test.each([...BENCH.keys()])("%s says task and never run", async (state) => {
   await open(state);
   // A stage runs, and a task is never called a run. The choice of how far an answer sends its
-  // task says what runs, in the verb, and is read in its own tests (`run-until.test.tsx`).
+  // task says what runs, in the verb, and is read in its own tests (`run-until.test.tsx`); so
+  // does the card of a checkpoint (`checkpoints.test.tsx`).
   const page = screen.getByRole("main").cloneNode(true);
   if (!(page instanceof HTMLElement)) throw new Error("no page");
-  for (const choice of page.querySelectorAll('[aria-label="Then run until"]'))
-    choice.remove();
+  for (const said of page.querySelectorAll(
+    '[aria-label="Then run until"], [aria-label^="Reached checkpoint"]',
+  ))
+    said.remove();
   expect(page.textContent).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
 });
 

@@ -1,10 +1,8 @@
 /**
- * Checkpoints as the pages read them (the shapes are `src/ui/server/api/checkpoint-types.ts`), and
- * what each part of `kit/checkpoint.tsx`, `kit/checkpoint-pane.tsx` and `kit/gate-lines.tsx` is
- * given of them. How far an answer can send its task is served (`run-until.tsx` asks for it); the
- * reads of a task's and a blueprint's checkpoints are not, and the workbench draws their parts
- * from made-up answers (`seed-checkpoint.ts`) read here, so the day those routes exist the pages
- * need a query each and nothing else.
+ * Checkpoints as the page of a task reads them (the shapes are
+ * `src/ui/server/api/checkpoint-types.ts`), and what each part of `kit/checkpoint.tsx` and
+ * `kit/gate-lines.tsx` is given of them: how far an answer can send its task (`run-until.tsx` asks
+ * for it), and what the task went past and where it stopped (`checkpoints.tsx` does).
  */
 import { z } from "zod";
 import type {
@@ -13,10 +11,9 @@ import type {
   RunTarget,
   StepDoes,
 } from "../../kit/checkpoint.tsx";
-import type { CheckpointRow, GateRule } from "../../kit/checkpoint-pane.tsx";
-import { moneyText } from "../../kit/format.ts";
+import { Cost } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
-import { ago } from "./words.ts";
+import { ago, costText } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
 const Kind = z.enum(["stage", "gate", "checkpoint"]);
@@ -56,87 +53,66 @@ const RunUntil = z.object({
   answers: z.array(Answer),
 });
 
-const TaskCheckpoints = z.object({
-  runTo: z.string().optional(),
-  preApproved: z
-    .array(
-      z.object({
-        gate: z.string(),
-        stage: z.string().optional(),
-        byGate: z.string(),
-        byGateId: z.string(),
-        to: z.string(),
-        at: z.string(),
-      }),
-    )
-    .catch([]),
-  reached: z
-    .array(
-      z.object({
-        checkpoint: z.string(),
-        stopped: z.boolean(),
-        to: z.string(),
-        sinceGate: z.string(),
-        at: z.string(),
-      }),
-    )
-    .catch([]),
-  stop: z
-    .object({
-      checkpoint: z.string(),
-      sinceGate: z.string(),
-      stoppedAt: z.string(),
-      stagesRun: z.number(),
-      filesChanged: z.number(),
-      checks: z.object({ passed: z.number(), total: z.number() }),
-      cost: z.object({
-        usd: z.number().nullable(),
-        atLeast: z.boolean().optional(),
-      }),
-      iterate: z.object({ stage: z.string(), worker: z.string() }).optional(),
-      ahead: z.array(
-        z.object({
-          name: z.string(),
-          kind: Kind,
-          alwaysStops: z.boolean().optional(),
-          why: z.string().optional(),
-        }),
-      ),
-    })
-    .optional(),
+const PreApproved = z.object({
+  gateId: z.string(),
+  gate: z.string(),
+  byGate: z.string(),
+  answerEvent: z.string().optional(),
+  to: z.string(),
+  at: z.string(),
 });
 
-const BlueprintCheckpoints = z.object({
-  checkpoints: z.array(
+const Reached = z.object({
+  checkpoint: z.string(),
+  stopped: z.boolean(),
+  to: z.string(),
+  sinceGate: z.string(),
+  at: z.string(),
+});
+
+const Stop = z.object({
+  gateId: z.string(),
+  checkpoint: z.string(),
+  stage: z.string(),
+  sinceGate: z.string(),
+  stoppedAt: z.string(),
+  stagesRun: z.array(z.string()),
+  filesChanged: z.number(),
+  checks: z.object({ passed: z.number(), total: z.number() }),
+  cost: Cost,
+  targets: z.array(z.string()),
+  ahead: z.array(
     z.object({
       name: z.string(),
-      after: z.string(),
-      before: z.string().optional(),
-      when: z.string().optional(),
-      tasks: z.number(),
+      kind: Kind,
+      preApprovable: z.boolean().optional(),
     }),
   ),
-  gates: z.array(
-    z.object({
-      gate: z.string(),
-      preApprovable: z.enum(["no", "yes", "never"]),
-      why: z.string(),
-    }),
-  ),
-  source: z.object({ file: z.string(), text: z.string() }),
+});
+
+const TaskCheckpoints = z.object({
+  checkpoints: z
+    .array(z.object({ name: z.string(), stage: z.string() }))
+    .catch([]),
+  runTo: z
+    .object({ to: z.string(), gate: z.string() })
+    .optional()
+    .catch(undefined),
+  preApproved: z.array(PreApproved).catch([]),
+  reached: z.array(Reached).catch([]),
+  // One that cannot be read leaves the gate its plain card, which answers it too.
+  stop: Stop.optional().catch(undefined),
 });
 
 export type RunUntilData = z.infer<typeof RunUntil>;
 export type TaskCheckpointsData = z.infer<typeof TaskCheckpoints>;
-export type BlueprintCheckpointsData = z.infer<typeof BlueprintCheckpoints>;
+export type StopData = z.infer<typeof Stop>;
 
 /** Each answer as read, or nothing where it is not one this version can read. */
 export const readRunUntil = (answer: unknown) =>
   RunUntil.safeParse(answer).data;
 export const readTaskCheckpoints = (answer: unknown) =>
   TaskCheckpoints.safeParse(answer).data;
-export const readBlueprintCheckpoints = (answer: unknown) =>
-  BlueprintCheckpoints.safeParse(answer).data;
 
 const WORDS = { stage: "stage", gate: "gate", checkpoint: "checkpoint" };
 
@@ -326,112 +302,115 @@ export function runUntilOf(
   };
 }
 
-/** The gates of a task that an earlier approval answered ahead, for `PreApprovedLine`. */
-export const preApprovedOf = (data: TaskCheckpointsData) =>
-  data.preApproved.map(({ gate, byGate, to, at }) => ({
-    name: gate,
-    at: byGate,
-    to,
-    when: at,
-  }));
+/** Whether a target is one of the two that are no checkpoint. */
+export const isPlainTarget = (to: string) =>
+  to === "next" || to === "pull-request";
+
+/** A target in the middle of a sentence. */
+export function targetWords(to: string): string {
+  if (to === "next") return "the next stage";
+  return to === "pull-request" ? "the pull request" : to;
+}
+
+/** Whether an answer was given where the task last stopped, at the gate the runtime opens there. */
+export const isLastStop = (gate: string) => gate === "run-to";
+
+/** The gate an answer was given at, in the middle of a sentence. */
+export const gateWords = (gate: string) =>
+  isLastStop(gate) ? "the last stop" : gate;
 
 /** The checkpoints a task went past, for `CheckpointLine`. */
 export const passedOf = (data: TaskCheckpointsData) =>
   data.reached
     .filter(({ stopped }) => !stopped)
-    .map(({ checkpoint, to, at }) => ({
+    .map(({ checkpoint, to, sinceGate, at }) => ({
       name: checkpoint,
-      words: `kept going: your answer runs to ${to}`,
-      when: at,
+      words: `kept going: the answer at ${gateWords(sinceGate)} sent it to ${targetWords(to)}`,
+      at,
     }));
 
-function aheadWords(
-  step: NonNullable<TaskCheckpointsData["stop"]>["ahead"][number],
-): string {
-  if (step.kind === "stage") return "runs when you continue";
-  if (step.kind === "gate")
-    return [
-      step.alwaysStops === true ? "always stops for you" : "stops for you",
-      ...(step.why === undefined ? [] : [step.why]),
-    ].join(" · ");
-  return step.why ?? "a checkpoint further on";
+function aheadWords({
+  kind,
+  preApprovable,
+}: StopData["ahead"][number]): string {
+  if (kind === "stage") return "can run after you continue";
+  if (kind === "checkpoint") return "a checkpoint further on";
+  return preApprovable === true
+    ? "stops for you, unless your answer runs past it"
+    : "stops for you";
 }
 
-/** The card of a task that waits at a checkpoint; nothing while it does not. */
-export function stopOf(data: TaskCheckpointsData, now: string) {
-  const { stop } = data;
-  if (stop === undefined) return undefined;
-  const { cost, checks } = stop;
-  const gate = stop.ahead.find(({ alwaysStops }) => alwaysStops === true);
-  const stats: { label: string; value: string }[] = [
-    { label: "Stages run", value: String(stop.stagesRun) },
-    { label: "Files changed", value: String(stop.filesChanged) },
-    {
-      label: "Checks",
-      value:
-        checks.total === 0
-          ? "None ran"
-          : `${checks.passed} of ${checks.total} passed`,
-    },
-    {
-      label: `Cost since ${stop.sinceGate}`,
-      value:
-        cost.usd === null
-          ? "Not reported"
-          : `${cost.atLeast === true ? "≥ " : ""}${moneyText(cost.usd)}`,
-    },
-  ];
+/** "Spec, Implement and Security check ran." */
+function ranWords(stages: readonly string[], naming: Naming): string {
+  const names = stages.map(naming);
+  const last = names.at(-1);
+  if (last === undefined) return "No stage has ended since.";
+  return names.length === 1
+    ? `${last} ran.`
+    : `${names.slice(0, -1).join(", ")} and ${last} ran.`;
+}
+
+/** What the card of a task that waits at a checkpoint is given. */
+export function stopOf(stop: StopData, now: string) {
+  const { checks } = stop;
   return {
     name: stop.checkpoint,
     stopped: `Stopped ${ago(stop.stoppedAt, now)}`,
-    sinceGate: stop.sinceGate,
-    stats,
+    ran: ranWords(stop.stagesRun, stageName),
+    ranKnown: ranWords(stop.stagesRun, asKnown),
+    stats: [
+      { label: "Stages run", value: String(stop.stagesRun.length) },
+      { label: "Files changed", value: String(stop.filesChanged) },
+      {
+        label: "Checks",
+        value:
+          checks.total === 0
+            ? "None ran"
+            : `${checks.passed} of ${checks.total} passed`,
+      },
+      {
+        label: `Cost since ${gateWords(stop.sinceGate)}`,
+        value: costText(stop.cost) ?? "Not reported",
+      },
+    ],
     ahead: stop.ahead.map(
       (step): AheadStep => ({
         name: step.name,
         kind: step.kind,
         hue: step.kind === "stage" ? stageLook(step.name).hue : undefined,
         words: aheadWords(step),
-        locked: step.alwaysStops === true ? true : undefined,
       }),
     ),
-    stillStops: gate?.name,
-    iterate: stop.iterate?.stage,
   };
 }
 
-/** The path's notes for a task with checkpoints: a gate answered ahead, and where it stopped. */
-export function pathNotesOf(data: TaskCheckpointsData) {
-  return {
-    preApproved: new Set(data.preApproved.map(({ gate }) => gate)),
-    stoppedAt: data.stop?.checkpoint,
-  };
+/** What the path marks for a task with checkpoints. */
+export interface PathMarks {
+  /** The ids of the gates an answer approved ahead. */
+  readonly preApproved: ReadonlySet<string>;
+  /** Each checkpoint, the stage it stands after, and what the task did there. */
+  readonly checkpoints: readonly {
+    readonly name: string;
+    readonly stage: string;
+    /** Absent where nothing said how far the task runs when it came there. */
+    readonly did?: "stopped" | "passed" | undefined;
+  }[];
 }
 
-/** A blueprint's checkpoints, for the panel beside its drawing. */
-export function paneOf(data: BlueprintCheckpointsData) {
+/** `stopped` is where the task waits now: one it stopped at and went on from is passed. */
+export function pathMarksOf(data: TaskCheckpointsData): PathMarks {
+  const reached = new Set(data.reached.map(({ checkpoint }) => checkpoint));
   return {
-    checkpoints: data.checkpoints.map(
-      (checkpoint): CheckpointRow => ({
-        name: checkpoint.name,
-        place: [
-          `after ${checkpoint.after}`,
-          ...(checkpoint.before === undefined
-            ? []
-            : [`before ${checkpoint.before}`]),
-          ...(checkpoint.when === undefined ? [] : [checkpoint.when]),
-        ].join(" · "),
-        count: `${checkpoint.tasks} ${checkpoint.tasks === 1 ? "task" : "tasks"}`,
-      }),
-    ),
-    gates: data.gates.map(
-      ({ gate, preApprovable, why }): GateRule => ({
-        gate,
-        rule: preApprovable,
-        why,
-      }),
-    ),
-    file: data.source.file,
-    text: data.source.text,
+    preApproved: new Set(data.preApproved.map(({ gateId }) => gateId)),
+    checkpoints: data.checkpoints.map(({ name, stage }) => ({
+      name,
+      stage,
+      did:
+        data.stop?.checkpoint === name
+          ? "stopped"
+          : reached.has(name)
+            ? "passed"
+            : undefined,
+    })),
   };
 }

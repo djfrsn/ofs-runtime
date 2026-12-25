@@ -3,12 +3,11 @@
  * `src/ui/server/api/checkpoint-types.ts`), for the workbench and the tests. Every name is made up.
  */
 import type {
-  BlueprintCheckpointsResponse,
   RunUntilResponse,
   RunUntilStepView,
   TaskCheckpointsResponse,
 } from "../../../../src/ui/server/api/checkpoint-types.ts";
-import { minutesAgo } from "../../data/made-up.ts";
+import { madeUpCost, minutesAgo } from "../../data/made-up.ts";
 
 type Does = RunUntilStepView["does"];
 type Named = readonly [string, RunUntilStepView["kind"], string?];
@@ -129,15 +128,24 @@ export const RUN_UNTIL_NONE: RunUntilResponse = {
   answers: [],
 };
 
-/** The task was sent to `ready-for-review` and stopped there. */
-export const STOPPED: TaskCheckpointsResponse = {
-  runTo: "ready-for-review",
+/**
+ * The task was sent to `ready-for-review` and stopped there: a gate approved ahead and a checkpoint
+ * passed on the way.
+ */
+export const STOPPED = {
+  checkpoints: [
+    { name: "spec-done", stage: "spec" },
+    { name: "ready-for-review", stage: "security-check" },
+  ],
+  runTo: { to: "ready-for-review", gate: "scoping" },
   preApproved: [
     {
+      gateId: "g-review1",
       gate: "spec-review",
       stage: "spec",
       byGate: "scoping",
       byGateId: "g-scope1",
+      answerEvent: "e-answer1",
       to: "ready-for-review",
       at: minutesAgo(24),
     },
@@ -145,6 +153,7 @@ export const STOPPED: TaskCheckpointsResponse = {
   reached: [
     {
       checkpoint: "spec-done",
+      stage: "spec",
       stopped: false,
       to: "ready-for-review",
       sinceGate: "scoping",
@@ -152,6 +161,7 @@ export const STOPPED: TaskCheckpointsResponse = {
     },
     {
       checkpoint: "ready-for-review",
+      stage: "security-check",
       stopped: true,
       to: "ready-for-review",
       sinceGate: "scoping",
@@ -159,76 +169,21 @@ export const STOPPED: TaskCheckpointsResponse = {
     },
   ],
   stop: {
+    gateId: "g-stop1",
     checkpoint: "ready-for-review",
+    stage: "security-check",
     sinceGate: "scoping",
     stoppedAt: minutesAgo(4),
-    stagesRun: 3,
+    stagesRun: ["spec", "implement", "security-check"],
     filesChanged: 5,
     checks: { passed: 12, total: 12 },
-    cost: { usd: 1.76, atLeast: true },
-    iterate: { stage: "implement", worker: "lifecycle-worker" },
+    cost: madeUpCost(1.76, { notReported: 1 }),
+    targets: ["next", "pull-request"],
     ahead: [
       { name: "review", kind: "stage" },
-      { name: "ship", kind: "gate", alwaysStops: true, why: "guards the push" },
-      {
-        name: "pull-request",
-        kind: "checkpoint",
-        why: "the PR opens after ship",
-      },
+      { name: "ship", kind: "gate" },
+      { name: "docs", kind: "stage" },
+      { name: "docs-review", kind: "gate", preApprovable: true },
     ],
   },
-};
-
-/** A task that went past nothing yet. */
-export const NOTHING_PASSED: TaskCheckpointsResponse = {
-  preApproved: [],
-  reached: [],
-};
-
-export const BLUEPRINT_CHECKPOINTS: BlueprintCheckpointsResponse = {
-  checkpoints: [
-    { name: "spec-done", after: "spec-review", before: "implement", tasks: 2 },
-    {
-      name: "ready-for-review",
-      after: "security-check",
-      before: "review",
-      tasks: 5,
-    },
-    {
-      name: "pull-request",
-      after: "ship",
-      when: "once the PR is open",
-      tasks: 1,
-    },
-  ],
-  gates: [
-    {
-      gate: "scoping",
-      preApprovable: "no",
-      why: "The first decision. Its answer sets how far the task goes.",
-    },
-    {
-      gate: "spec-review",
-      preApprovable: "yes",
-      why: "An approval that runs past it answers it. Logged as pre-approved, linked to that answer.",
-    },
-    {
-      gate: "ship",
-      preApprovable: "never",
-      why: "Guards the push and any force push. It always stops for a person.",
-    },
-  ],
-  source: {
-    file: "factory.yaml",
-    text: [
-      "x-ofs:",
-      "  checkpoints:",
-      "    spec-done: { after: spec-review }",
-      "    ready-for-review: { after: security-check }",
-      "    pull-request: { after: ship }",
-      "  gates:",
-      "    spec-review: { preApprovable: true }",
-      "    ship: { preApprovable: never }",
-    ].join("\n"),
-  },
-};
+} satisfies TaskCheckpointsResponse;

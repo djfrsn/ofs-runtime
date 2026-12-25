@@ -10,6 +10,8 @@ import type {
 import { STAGE_ICONS, STAGE_TINTS } from "../../../../src/app/stage-looks.ts";
 import { madeUpCard, madeUpOverview, minutesAgo } from "../../data/made-up.ts";
 import type { PageState } from "../bench.ts";
+import type { BlueprintCheckpointsResponse } from "../../../../src/ui/server/api/checkpoint-types.ts";
+import { BLUEPRINT_CHECKPOINTS } from "./seed-checkpoints.ts";
 import {
   madeUpBlueprint,
   madeUpGate,
@@ -159,16 +161,20 @@ function state(
     readonly at?: string;
     readonly map?: Partial<FactoryMapResponse>;
     readonly live?: FactoryLiveResponse | "absent";
+    readonly checkpoints?: BlueprintCheckpointsResponse;
   } = {},
 ): PageState {
   const map = madeUpMap(blueprint, other.map);
   const live =
     other.live === "absent" ? undefined : (other.live ?? madeUpLive(blueprint));
+  const answers = new Map(answersOf(map, live));
+  if (other.checkpoints !== undefined)
+    answers.set(`/api/factory/${FACTORY}/checkpoints`, other.checkpoints);
   return {
     name,
     at: other.at === undefined ? "blueprint" : `blueprint?at=${other.at}`,
     overview: OVERVIEW,
-    answers: answersOf(map, live),
+    answers,
   };
 }
 
@@ -311,6 +317,12 @@ export const STATES: readonly (readonly [string, PageState])[] = [
     "unknown-icon",
     state("An icon the control room does not have", UNKNOWN, {
       map: { diagnostics: [UNKNOWN_ICON] },
+    }),
+  ],
+  [
+    "checkpoints",
+    state("A blueprint with checkpoints", NESTED, {
+      checkpoints: BLUEPRINT_CHECKPOINTS,
     }),
   ],
   ["three-stages", state("Three stages", THREE)],

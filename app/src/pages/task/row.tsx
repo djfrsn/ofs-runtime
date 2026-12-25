@@ -1,0 +1,125 @@
+/** One row of what happened to a task, drawn by its kind (`entry.ts`). */
+import { ClosedGateLine } from "../../kit/gate-lines.tsx";
+import {
+  EventLine,
+  GateLine,
+  StageCard,
+  StageRow,
+} from "../../kit/stage-list.tsx";
+import { SentMessage } from "../../kit/thread.tsx";
+import { AheadLine } from "./checkpoints.tsx";
+import { closedHow } from "./closed-gates.tsx";
+import { CourseBody } from "./course.tsx";
+import { CriteriaEntry } from "./criteria.tsx";
+import type { Entry } from "./entry.ts";
+import { Hold } from "./gate.tsx";
+import { GuaranteesEntry } from "./guarantees.tsx";
+import { NearMatchRow } from "./looks-finished.tsx";
+import type { TaskData } from "./reads.ts";
+import { stageLook } from "./stage-look.ts";
+import { Worked, Workers } from "./stage-open.tsx";
+import { SettledRow, StepIn } from "./stepped-in.tsx";
+import { WaitingGate } from "./stopped.tsx";
+
+/** An entry that is one line, or a message: all of it is in the entry. */
+function Line(props: {
+  readonly entry: Extract<
+    Entry,
+    { kind: "answered" | "message" | "closed" | "event" }
+  >;
+}) {
+  const { entry } = props;
+  switch (entry.kind) {
+    case "answered":
+      return (
+        <GateLine
+          name={entry.name}
+          answer={entry.answer}
+          by={entry.by}
+          detail={entry.detail}
+        />
+      );
+    case "message":
+      return (
+        <SentMessage
+          text={entry.text}
+          delivered={entry.delivered}
+          note={entry.note}
+        />
+      );
+    case "closed":
+      return (
+        <ClosedGateLine
+          name={entry.gate.gate}
+          after={entry.gate.stage}
+          how={closedHow(entry.gate)}
+        />
+      );
+    case "event":
+      return (
+        <EventLine
+          icon={entry.icon}
+          text={entry.text}
+          fail={entry.fail}
+          from={entry.from}
+        />
+      );
+  }
+}
+
+export function Row(props: {
+  readonly entry: Entry;
+  readonly task: TaskData;
+  readonly now: string;
+}) {
+  const { entry, task, now } = props;
+  switch (entry.kind) {
+    case "worked":
+      return <Worked entry={entry} task={task} />;
+    case "stage":
+      return (
+        <StageRow
+          name={entry.name}
+          words={entry.words}
+          end={entry.end}
+          look={stageLook(entry.name)}
+        />
+      );
+    case "workers":
+      return <Workers entry={entry} task={task} />;
+    case "criteria":
+      return <CriteriaEntry entry={entry} task={task} now={now} />;
+    case "course":
+      return <CourseBody visit={entry.visit} task={task} now={now} />;
+    case "guarantees":
+      return <GuaranteesEntry run={entry.run} task={task} now={now} />;
+    case "resolved":
+      return <SettledRow task={task} resolved={entry.resolved} now={now} />;
+    case "near-match":
+      return <NearMatchRow step={entry.step} now={now} />;
+    case "step-in":
+      return <StepIn step={entry.step} now={now} />;
+    case "gate":
+      return (
+        <StageCard>
+          <WaitingGate
+            key={entry.gate.id}
+            gate={entry.gate}
+            task={task}
+            now={now}
+          />
+        </StageCard>
+      );
+    case "hold":
+      return (
+        <StageCard>
+          <Hold hold={entry.hold} task={task} />
+        </StageCard>
+      );
+    case "approved-ahead":
+    case "passed":
+      return <AheadLine entry={entry} task={task} />;
+    default:
+      return <Line entry={entry} />;
+  }
+}

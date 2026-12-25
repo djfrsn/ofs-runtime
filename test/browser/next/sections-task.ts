@@ -226,6 +226,12 @@ const TASK_SECTION: DrawnSection = {
     "Looks finished: long text",
     "Failed, and confirmed",
     "Failed, and not finished",
+    "Stopped at a checkpoint",
+    "Stopped at a checkpoint: read only",
+    "Stopped at a checkpoint: as a delegate",
+    "Stopped at a checkpoint: a delegate is at it",
+    "Stopped at a checkpoint: an answer the server refuses",
+    "Running to a checkpoint",
   ],
 };
 

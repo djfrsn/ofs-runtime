@@ -278,7 +278,7 @@
 }
 
 .ofs-run-step-words[data-long] {
-  flex: 1 1 0;
+  flex: 1 1 50%;
   font-size: var(--ofs-text-note-size);
   overflow-wrap: anywhere;
   white-space: normal;
@@ -459,8 +459,7 @@
   line-height: var(--ofs-line-checkpoint-text);
 }
 
-.ofs-checkpoint-text code,
-.ofs-checkpoint-note code {
+.ofs-checkpoint-text code {
   font-family: var(--ofs-font-mono);
   font-size: var(--ofs-text-secondary-size);
 }
@@ -500,24 +499,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   padding-block-start: var(--ofs-space-3);
   border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
   gap: var(--ofs-space-2);
 }
 
-.ofs-checkpoint-note {
-  display: flex;
-  flex: 1 1 var(--ofs-size-run-note-basis);
-  align-items: center;
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-  gap: var(--ofs-size-count-gap);
-}
-
-.ofs-checkpoint-note > .kit-icon {
-  width: var(--ofs-size-run-note-icon);
-  height: var(--ofs-size-run-note-icon);
-  flex: none;
+/* On a line of its own: beside three buttons it would push the main one under the others. */
+.ofs-checkpoint-beside {
+  flex: 1 0 100%;
 }
 
 /* A blueprint's checkpoints, in the panel beside its drawing. */

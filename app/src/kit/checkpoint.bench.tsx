@@ -1,16 +1,14 @@
 /**
- * The parts for checkpoints, each through the page's own reading of an answer
- * (`pages/task/checkpoint-read.ts`): what the workbench shows is what a page shows of a real
- * answer. The answers are made up (`pages/task/seed-checkpoint.ts`): the one of a gate's ways has
- * the shape the server gives, the others are of reads that are not served yet, whose controls
- * `live` draws as they will be and the last state of each draws off, as a page may show them today.
+ * The parts for checkpoints, each through the pages' own reading of an answer
+ * (`pages/task/checkpoint-read.ts`, `pages/blueprint/checkpoints.ts`): what the workbench shows is
+ * what a page shows of a real answer. The answers are made up (`pages/task/seed-checkpoint.ts`,
+ * `pages/blueprint/seed-checkpoints.ts`).
  */
 import { minutesAgo } from "../data/made-up.ts";
+import { paneOf, readCheckpoints } from "../pages/blueprint/checkpoints.ts";
+import { BLUEPRINT_CHECKPOINTS } from "../pages/blueprint/seed-checkpoints.ts";
 import {
-  paneOf,
   passedOf,
-  preApprovedOf,
-  readBlueprintCheckpoints,
   readRunUntil,
   readTaskCheckpoints,
   NO_TARGET,
@@ -18,47 +16,78 @@ import {
   stopOf,
 } from "../pages/task/checkpoint-read.ts";
 import {
-  BLUEPRINT_CHECKPOINTS,
   RUN_UNTIL,
   RUN_UNTIL_NONE,
   STOPPED,
 } from "../pages/task/seed-checkpoint.ts";
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
 import { CheckpointCard, RunUntil, RunUntilNone } from "./checkpoint.tsx";
 import { CheckpointsPane } from "./checkpoint-pane.tsx";
+import { Command } from "./command.tsx";
+import { GateText, LockedNote, OffButton } from "./gate-card.tsx";
 import { CheckpointLine, PreApprovedLine } from "./gate-lines.tsx";
+import { RecordIcon } from "./record-icon.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { StageList } from "./stage-list.tsx";
 
-function read<T>(data: T | undefined): T {
-  if (data === undefined) throw new Error("a made-up answer cannot be read");
+function read<T>(data: T | null | undefined): T {
+  if (data === undefined || data === null)
+    throw new Error("a made-up answer cannot be read");
   return data;
 }
 
 const until = read(readRunUntil(RUN_UNTIL));
 const task = read(readTaskCheckpoints(STOPPED));
-const pane = paneOf(read(readBlueprintCheckpoints(BLUEPRINT_CHECKPOINTS)));
-const stop = read(stopOf(task, minutesAgo(0)));
+const pane = paneOf(read(readCheckpoints(BLUEPRINT_CHECKPOINTS)));
+const stop = stopOf(read(task.stop), minutesAgo(0));
 
-const Card = (props: { readonly live?: boolean }) => (
+const ITERATE = "Iterate at Security check…";
+const NEXT = "Continue to next stage";
+const END = "Continue to the pull request";
+
+const LiveActions = () => (
+  <>
+    <Button look="ghost">
+      <RecordIcon name="back" />
+      {ITERATE}
+    </Button>
+    <Button look="secondary">{NEXT}</Button>
+    <Button look="primary">{END}</Button>
+  </>
+);
+
+const WHY = "This control room cannot answer this gate";
+
+/** The card is a landmark, whose name is its own on the page: each has its surface in it. */
+const Card = (props: { readonly on: string; readonly off?: boolean }) => (
   <CheckpointCard
-    name={stop.name}
+    name={`${stop.name}-${props.on}`}
     stopped={stop.stopped}
     stats={stop.stats}
     ahead={stop.ahead}
-    iterate={stop.iterate}
-    note={
-      stop.stillStops !== undefined && (
+    beside={<Button look="link">Every answer and target</Button>}
+    actions={
+      props.off === true ? (
         <>
-          <code>{stop.stillStops}</code> will still stop for you.
+          <OffButton text={ITERATE} why={WHY} />
+          <OffButton look="secondary" text={NEXT} why={WHY} />
+          <OffButton look="primary" text={END} why={WHY} />
+        </>
+      ) : (
+        <LiveActions />
+      )
+    }
+    under={
+      props.off === true && (
+        <>
+          <Command look="quiet" command="ofs answer g-stop1 continue" />
+          <LockedNote text="This control room was started with --read-only: it changes nothing." />
         </>
       )
     }
-    live={props.live}
   >
-    The task went as far as you asked at <code>{stop.sinceGate}</code>. The
-    change is implemented and <code>security-check</code> is clean. Continue it
-    to review, or send {stop.iterate} back with a note.
+    The task went as far as the answer at <code>scoping</code> said. {stop.ran}
   </CheckpointCard>
 );
 
@@ -129,40 +158,46 @@ const CHECKPOINT_STATES: readonly BenchState[] = [
     name: "A task stopped at a checkpoint",
     draw: (surface) => (
       <StageList label={`Stopped, on ${surface}`}>
-        {preApprovedOf(task).map(({ name, at, to }) => (
-          <PreApprovedLine key={name} name={name} at={at} to={to} />
+        {task.preApproved.map(({ gateId, gate, byGate, to }) => (
+          <PreApprovedLine
+            key={gateId}
+            name={gate}
+            at={<code>{byGate}</code>}
+            to={<code>{to}</code>}
+            answer={{ kind: "inside", path: "workbench" }}
+          />
         ))}
         {passedOf(task).map(({ name, words }) => (
           <CheckpointLine key={name} name={name} words={words} />
         ))}
         <li>
-          <Card live />
+          <Card on={surface} />
         </li>
       </StageList>
     ),
   },
   {
     name: "Long text",
-    draw: () => (
+    draw: (surface) => (
       <CheckpointCard
-        name={UNBROKEN}
+        name={`${UNBROKEN}-${surface}`}
         stopped="Stopped 4m ago"
+        note={<GateText label={LONG} text={UNBROKEN} />}
         stats={[
           { label: LONG, value: UNBROKEN },
           { label: "Checks", value: "None ran" },
         ]}
         ahead={[{ name: UNBROKEN, kind: "gate", words: LONG }]}
-        iterate={UNBROKEN}
-        note={LONG}
-        live
+        beside={<Button look="link">Every answer and target</Button>}
+        actions={<LiveActions />}
       >
         {LONG}
       </CheckpointCard>
     ),
   },
   {
-    name: "Not built yet: every control off",
-    draw: () => <Card />,
+    name: "Read only: every control off",
+    draw: (surface) => <Card on={`off-${surface}`} off />,
   },
 ];
 
@@ -172,13 +207,33 @@ const PANE_STATES: readonly BenchState[] = [
     draw: () => <CheckpointsPane {...pane} />,
   },
   {
+    name: "A gate that asks a person, and no lines of a file",
+    draw: () => (
+      <CheckpointsPane
+        checkpoints={pane.checkpoints.slice(0, 1)}
+        gates={[
+          {
+            id: "a",
+            gate: "scoping",
+            place: "after Triage",
+            rule: "no",
+            why: "The file names no answer for it: it asks a person.",
+          },
+        ]}
+      />
+    ),
+  },
+  {
     name: "Long text",
     draw: () => (
       <CheckpointsPane
-        checkpoints={[{ name: UNBROKEN, place: LONG, count: "12 tasks" }]}
-        gates={[{ gate: UNBROKEN, rule: "yes", why: LONG }]}
-        file="factory.yaml"
-        text={`${UNBROKEN}: ${LONG}`}
+        checkpoints={[
+          { name: UNBROKEN, place: LONG, placeKnown: LONG, count: "12 tasks" },
+        ]}
+        gates={[
+          { id: "a", gate: UNBROKEN, place: LONG, rule: "yes", why: LONG },
+        ]}
+        source={{ file: "factory.yaml", text: `${UNBROKEN}: ${LONG}` }}
       />
     ),
   },

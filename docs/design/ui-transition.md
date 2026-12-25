@@ -700,7 +700,7 @@ not the constraint; review rounds are.
 | 17a | **Draft and publish factory files** (11.10): new scorer first, then automation and worker | 15 |
 | 17 | **Acting elsewhere.** Label walk, queue a benchmark run, answer a proposal, register a factory, fix readiness | 15; proposal answers want SI-8 |
 | 18 | **Metrics, Efficiency.** Spend by week and model, scorer spend, most expensive runs; "per merged pull request" once merges are recorded | 10; 11.6 |
-| 19 | **Checkpoints** on the gate form, the run and the blueprint | 0.3-a, 15 |
+| 19 | **Checkpoints** on the gate form, the run and the blueprint. Built ([`ui/task.md`](../ui/task.md), [`ui/blueprint.md`](../ui/blueprint.md)) | 0.3-a, 15 |
 | 20 | **Reply, blocked, interrupt, reopen** | 0.2.10, 0.2.11, 15 |
 | 21 | **Autonomy:** the assessment on a gate, the policy and its record | 0.2.12, 0.2.13 |
 | 22 | **Automations** | 0.2.7 for polls; schedules and Run now are built, hooks are unplanned |

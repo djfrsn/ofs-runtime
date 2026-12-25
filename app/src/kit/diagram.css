@@ -175,6 +175,22 @@
   stroke-width: var(--ofs-border-tab);
 }
 
+.kit-diagram-checkpoint > rect {
+  fill: var(--ofs-status-checkpoint-bg);
+  stroke: var(--ofs-status-checkpoint-line);
+  stroke-width: var(--ofs-border-width);
+}
+
+.kit-diagram-checkpoint > text {
+  fill: var(--ofs-status-checkpoint);
+  font: var(--ofs-text-micro);
+  font-size: var(--ofs-text-overline-size);
+}
+
+.kit-diagram-drawing .kit-diagram-checkpoint .kit-icon {
+  color: var(--ofs-status-checkpoint);
+}
+
 .kit-diagram-tag {
   fill: var(--ofs-surface-card);
   stroke: var(--ofs-line-node);

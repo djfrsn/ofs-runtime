@@ -177,11 +177,13 @@ function wayOf(
   return { nodes, lines };
 }
 
+/** `checkpoints` has the names of those at each box or card, by its id (`checkpoints.ts`). */
 export function diagramOf(
   blueprint: BlueprintData,
   drawing: Drawing,
   live: LiveData | undefined,
   selected: string | undefined,
+  checkpoints?: ReadonlyMap<string, readonly string[]>,
 ): DiagramParts {
   const chosen =
     drawing.nodes.find((n) => n.id === selected) ??
@@ -191,18 +193,22 @@ export function diagramOf(
   const drawn = drawing.nodes;
   const cards = drawn
     .filter((node) => node.kind === "scope")
-    .map((node) =>
-      cardOf(
+    .map((node) => ({
+      ...cardOf(
         node,
         blueprint,
         node.id === selected || around.has(node.stage ?? ""),
         way,
       ),
-    );
+      checkpoints: checkpoints?.get(node.id),
+    }));
   // The keyboard goes from box to box as a task does: from the top down, and in a row from the left.
   const nodes = drawn
     .filter((node) => node.kind !== "scope")
-    .map((node) => boxOf(node, blueprint, live, way))
+    .map((node) => ({
+      ...boxOf(node, blueprint, live, way),
+      checkpoints: checkpoints?.get(node.id),
+    }))
     .toSorted((a, b) => a.y - b.y || a.x - b.x);
   return {
     cards,

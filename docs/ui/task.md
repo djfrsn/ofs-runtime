@@ -155,10 +155,38 @@ target (`ofs answer <gate> <answer> --to <target>`). A gate whose ways the serve
 opened by an older version, or a task whose copy of the factory is gone) has the title with the
 reason and no cards.
 
-Where the task stops, the runtime opens its gate `run-to`, which is an ordinary gate on the page:
-its question says how far the task ran and because of which answer, and its form has the same
-choice. The page does not yet say on the row of an answered gate which target went with it, and a
-gate that the approval answered on the way is drawn as any answered gate.
+Where the task stops, the runtime opens its gate `run-to`. Where no checkpoint of the factory
+stood when the task stopped (after the next stage, at the pull request; one that a person accepted
+into the factory later does not count), it is an ordinary gate on the page: its question says how far the task ran and because of
+which answer, and its form has the same choice. The page does not say on the row of an answered gate
+which target went with it.
+
+**At a checkpoint** of the factory the page has a card of its own in place of that gate's
+(`GET /api/task/<id>/checkpoints`): **Reached checkpoint** and its name, since when, which stages
+ended since the answer that sent the task there, the files changed, the checks and the cost since
+then, who is looking at the gate and what they say, and **Still ahead**: the stages, gates and
+checkpoints the task can come to. Its buttons are the gate's
+two answers:
+
+| Button | What it does |
+| --- | --- |
+| **Iterate at** the stage | Asks for a note, which is required, then `ofs answer <gate> iterate --text '<note>'`: the stage runs again and the task stops here again |
+| **Continue to next stage** | `ofs answer <gate> continue --to next`, while a stage is ahead |
+| **Continue to the pull request** | `--to pull-request`. In a factory that delivers nothing the button is **Continue**, without a target: the task goes on to the next gate that opens |
+| **Every answer and target** | Opens the gate's own form in place of the card, for any other target |
+
+A delegate names no target, so it has **Continue** alone, and an answer its rule does not allow is
+off. A session that may not answer has the buttons off, with the commands and the server's reason
+under them.
+
+**On the way there** the timeline has a line for a gate the answer approved ahead, marked
+**Pre-approved**, with the gate whose answer it was and **Show the answer**, which opens that answer
+in the task's events; such a gate has no row of an answer, because nobody answered it. A checkpoint
+the task went past has the line **Passed checkpoint**. Beside the task, Metadata has **Run to** (how
+far the task runs, and at which gate that was said) and **Checkpoints** (those it came to), and the
+path has each checkpoint after its stage and marks a gate that was approved ahead. All of it is
+only there for a factory that declares checkpoints, except the mark and the line of a gate approved
+ahead, which `--to next` and `--to pull-request` can cause in any factory.
 
 From the click until the page has read the task again, **Answer** shows the mark of something
 under way and takes no second click. The page never shows the gate as answered on a guess: it reads
@@ -761,13 +789,11 @@ server's reason. A server without the read is one that takes no message.
 
 ## Parts the runtime cannot fill yet
 
-The card of a task stopped at a checkpoint and a blueprint's checkpoints (the choice of how far an
-answer sends its task is built, above), the rest of a thread with a worker (taking a message back,
-an interrupt, a blocked worker, reopening)
+The rest of a thread with a worker (taking a message back, an interrupt, a blocked worker, reopening)
 and a policy's assessment of a gate are drawn in the workbench only, from made-up answers of the
 reads they will have. Each read's shape stands beside where its handler will be, marked as not
-served (`src/ui/server/api/checkpoint-types.ts`, `thread-types.ts`, `autonomy-types.ts`); the page's
-reading of it (`checkpoint-read.ts`, `thread-read.ts`, and `autonomy-read.ts` under Factory settings)
+served (`src/ui/server/api/thread-types.ts`, `autonomy-types.ts`); the page's
+reading of it (`thread-read.ts`, and `autonomy-read.ts` under Factory settings)
 is tested over those answers, and the workbench draws each part through that reading. Every control
 of these parts is off and says "Not built yet" unless the workbench sets `live` to show the designed
 look. What the runtime must record for each is in

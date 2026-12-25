@@ -24,6 +24,15 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   among the panel's **Problems**. The tint says nothing by itself. Long names are cut, with the
   whole name as the title. Under the canvas at its lower left a line says that the page changes
   nothing.
+- **Checkpoints** (`GET /api/factory/<id>/checkpoints`), in a factory whose file declares some
+  (`x-ofs.checkpoints`): each is a tag with a flag and its name in the drawing, on the lower edge of
+  its stage's last gate, of the stage where it has no gate, or of a scope's card. Of several at one
+  place the first is named, with how many more. The panel of the whole blueprint then has four
+  lists: **Checkpoints** (after which stage and gate each stands, before which stage, and how many
+  tasks stopped at it, by the factory's files each ran under when it stopped), **Gates** (whether an approval that runs past the gate answers it, with
+  which answer, from `x-ofs.preApprovable`), **How a task uses them**, and the lines of the file
+  that declare them, where the factory's own file has them. The board's "Recommended", "always
+  stops" and "never pre-approvable" are not drawn: a factory's file has no word for them.
 - **Where the tasks are** is asked for after the drawing is there (`/api/factory/<id>/live`): each
   stage then says how many tasks entered it ("12 tasks": a task that came back counts once; the
   read gives it as `tasks` beside `entries`, which counts every visit), and has a mark at its corner
@@ -84,7 +93,8 @@ with the tooltip "Not built yet":
 | **Map** | Over the canvas, upper left | A small map of a large drawing |
 | **Code** | The switch over the canvas | The factory's files as text |
 | **Autonomy** | Under the list of human gates | How far gates answer themselves |
-| **Checkpoints**, **Permissions**, **Reviewers**, **Gate owners**, **Components** | The panel of the whole blueprint (Permissions and Reviewers also of a stage) | Where a task's work is saved, what the factory may do, who reviews, who may answer gates, what it is built from |
+| **Checkpoints** | The panel of the whole blueprint, in a factory whose file declares none | Where a task can be told to stop: the lists above, once the file names a checkpoint |
+| **Permissions**, **Reviewers**, **Gate owners**, **Components** | The panel of the whole blueprint (Permissions and Reviewers also of a stage) | What the factory may do, who reviews, who may answer gates, what it is built from |
 | **Median time**, **Sent back** | The Overview of a stage | How long the stage takes, and how often it sends a task back |
 | **Entry conditions**, **Exit conditions** | The panel of a stage | What a blueprint cannot declare yet |
 | **Change** | The Icon of a stage, under Config | Choosing the icon and the tint from the page: it comes with editing a factory's files. Until then they are set in the file |
@@ -98,7 +108,7 @@ opens at its first box and scrolls in its place.
 Not there, because nothing says it: the line of the file a transition or a problem is at (a problem
 has its file and the place in it as a pointer), and so the lines of the file under a problem; a
 condition written on a line of the drawing (the rule is in the panel); the title and the line of an
-answer of a gate, and whether a gate can be approved beforehand; a worker's description and its
+answer of a gate; a worker's description and its
 tools; the panel as a sheet in a narrow window. The tour of the Blueprint is opened from the frame
 in the design, so the canvas has no button for it. For this page the read of where the tasks are
 gained one optional number: `tasks` for each stage.

@@ -96,22 +96,23 @@
   overflow-wrap: anywhere;
 }
 
-/* The way to the answer it follows, at the end of the row; not built yet. */
+/* The way to the answer it follows, at the end of the row. */
 .ofs-gate-line-more {
   display: inline-flex;
   min-height: var(--ofs-size-hit);
   align-items: center;
   margin: var(--ofs-space-gate-line-hit) 0;
   margin-inline-start: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ofs-ink-disabled);
-  cursor: default;
+  color: var(--ofs-accent);
   font: var(--ofs-text-note);
   font-weight: var(--ofs-text-label-weight);
   gap: var(--ofs-space-1);
   line-height: var(--ofs-line-single);
+  text-decoration: none;
+}
+
+.ofs-gate-line-more:hover {
+  text-decoration: underline;
 }
 
 .ofs-gate-line-more > .kit-icon {

@@ -10,7 +10,6 @@ import { flushSync } from "react-dom";
 import { Command } from "../../kit/command.tsx";
 import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { ClosedGateLine } from "../../kit/gate-lines.tsx";
 import { Link } from "../../kit/link.tsx";
 import {
   NothingYet,
@@ -21,33 +20,30 @@ import {
   SideCard,
   Strip,
 } from "../../kit/record.tsx";
-import {
-  EventLine,
-  GateLine,
-  StageCard,
-  StageList,
-  StageRow,
-  StageStrip,
-} from "../../kit/stage-list.tsx";
+import { StageList, StageStrip } from "../../kit/stage-list.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Text } from "../../kit/text.tsx";
-import { SentMessage } from "../../kit/thread.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { StartRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
+import type { TaskCheckpointsData } from "./checkpoint-read.ts";
+import {
+  answeredRows,
+  checkpointRows,
+  checkpointsQuery,
+  useCheckpoints,
+} from "./checkpoints.tsx";
 import {
   closedGateRows,
   closedGatesQuery,
-  closedHow,
   useClosedGates,
 } from "./closed-gates.tsx";
-import { CourseBody, courseRows } from "./course.tsx";
-import { CriteriaEntry, criteriaRows } from "./criteria.tsx";
+import { courseRows } from "./course.tsx";
+import { criteriaRows } from "./criteria.tsx";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
-import { Hold, OpenGate } from "./gate.tsx";
-import { GuaranteesEntry, guaranteeRows } from "./guarantees.tsx";
+import { guaranteeRows } from "./guarantees.tsx";
 import {
   messageRows,
   type MessagesData,
@@ -64,10 +60,9 @@ import {
 } from "./reads.ts";
 import { TaskHead } from "./rename.tsx";
 import { Reply } from "./reply.tsx";
+import { Row } from "./row.tsx";
 import {
-  type Entry,
   entriesOf,
-  gateRows,
   observationRows,
   type Source,
   tookWords,
@@ -75,132 +70,32 @@ import {
 } from "./rows.ts";
 import { Side } from "./side.tsx";
 import { DetailSlot, SummarySlot, taskViews } from "./slots.tsx";
-import { stageLook } from "./stage-look.ts";
 import { StartedChip, startedWords } from "./started.tsx";
 import { Starting } from "./starting.tsx";
 import { Markdown } from "../../markdown.tsx";
-import { Worked, Workers } from "./stage-open.tsx";
 import { EndPills } from "./state.tsx";
-import { LooksFinishedFirst, NearMatchRow } from "./looks-finished.tsx";
-import { SettledRow, StepIn } from "./stepped-in.tsx";
+import { LooksFinishedFirst } from "./looks-finished.tsx";
 import { useViews } from "./views.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
 import { durationText, nameOf } from "./words.ts";
 
-/** An entry that is one line, or a message: all of it is in the entry. */
-function Line(props: {
-  readonly entry: Extract<
-    Entry,
-    { kind: "answered" | "message" | "closed" | "event" }
-  >;
-}) {
-  const { entry } = props;
-  switch (entry.kind) {
-    case "answered":
-      return (
-        <GateLine
-          name={entry.name}
-          answer={entry.answer}
-          by={entry.by}
-          detail={entry.detail}
-        />
-      );
-    case "message":
-      return (
-        <SentMessage
-          text={entry.text}
-          delivered={entry.delivered}
-          note={entry.note}
-        />
-      );
-    case "closed":
-      return (
-        <ClosedGateLine
-          name={entry.gate.gate}
-          after={entry.gate.stage}
-          how={closedHow(entry.gate)}
-        />
-      );
-    case "event":
-      return (
-        <EventLine
-          icon={entry.icon}
-          text={entry.text}
-          fail={entry.fail}
-          from={entry.from}
-        />
-      );
-  }
-}
-
-function Row(props: {
-  readonly entry: Entry;
-  readonly task: TaskData;
-  readonly now: string;
-}) {
-  const { entry, task, now } = props;
-  switch (entry.kind) {
-    case "worked":
-      return <Worked entry={entry} task={task} />;
-    case "stage":
-      return (
-        <StageRow
-          name={entry.name}
-          words={entry.words}
-          end={entry.end}
-          look={stageLook(entry.name)}
-        />
-      );
-    case "workers":
-      return <Workers entry={entry} task={task} />;
-    case "criteria":
-      return <CriteriaEntry entry={entry} task={task} now={now} />;
-    case "course":
-      return <CourseBody visit={entry.visit} task={task} now={now} />;
-    case "guarantees":
-      return <GuaranteesEntry run={entry.run} task={task} now={now} />;
-    case "resolved":
-      return <SettledRow task={task} resolved={entry.resolved} now={now} />;
-    case "near-match":
-      return <NearMatchRow step={entry.step} now={now} />;
-    case "step-in":
-      return <StepIn step={entry.step} now={now} />;
-    case "gate":
-      return (
-        <StageCard>
-          <OpenGate
-            key={entry.gate.id}
-            gate={entry.gate}
-            task={task}
-            now={now}
-          />
-        </StageCard>
-      );
-    case "hold":
-      return (
-        <StageCard>
-          <Hold hold={entry.hold} task={task} />
-        </StageCard>
-      );
-    default:
-      return <Line entry={entry} />;
-  }
-}
-
 /**
  * The sources of what happened: the task's own log, what its visits did beyond their one line
- * (each right after its visit, as it has the visit's time), then each plugin's observations.
+ * (each right after its visit, as it has the visit's time), then each plugin's observations. What
+ * an answer let the task go past comes first: a stage that began in the same moment came after it.
  */
 const sourcesOf = (
   course: CourseData,
   evidence: EvidenceData | null,
   messages: MessagesData,
+  checkpoints: TaskCheckpointsData,
 ): readonly Source[] => [
+  checkpointRows(checkpoints),
   visitRows,
   courseRows(course),
   guaranteeRows,
   criteriaRows(evidence),
-  gateRows,
+  answeredRows(checkpoints),
   messageRows(messages),
   observationRows([]),
 ];
@@ -235,13 +130,14 @@ function Happened(props: {
   const { task, blueprint, course, evidence, messages, now } = props;
   const starting = isStarting(task);
   const closed = useClosedGates(task);
+  const checkpoints = useCheckpoints(task);
   const entries = useMemo(
     () =>
       entriesOf(task, now, [
-        ...sourcesOf(course, evidence, messages),
+        ...sourcesOf(course, evidence, messages, checkpoints),
         closedGateRows(closed),
       ]),
-    [task, course, evidence, messages, now, closed],
+    [task, course, evidence, messages, now, closed, checkpoints],
   );
   if (task.status === "queued" && entries.length === 0)
     return (
@@ -414,10 +310,11 @@ function useReads(factory: string, id: string) {
   const map = useQuery(blueprintQuery(ask, factory));
   const course = useQuery(courseQuery(ask, factory, id));
   const evidence = useQuery(evidenceQuery(ask, factory, id));
-  // Its read never fails: a server without the route is one that names no closed gate.
+  // These two never fail: a server without the route is one that names none.
   const closed = useQuery(closedGatesQuery(ask, factory, id));
+  const checkpoints = useQuery(checkpointsQuery(ask, factory, id));
   const messages = useQuery(messagesQuery(ask, factory, id));
-  const late = [course, evidence, closed, messages].some(
+  const late = [course, evidence, closed, checkpoints, messages].some(
     (read) => read.data === undefined && !read.isError,
   );
   const waiting =

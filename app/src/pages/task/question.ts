@@ -19,13 +19,18 @@ const firstOf = ({ openGates, holds = [], finishedAt }: TaskData) =>
         (a, b) => Date.parse(a.openedAt) - Date.parse(b.openedAt),
       )[0];
 
-/** Brings the gate's card into view, with the focus on the chosen answer, or on the note without one. */
-function goTo(gate: OpenGateData) {
+/**
+ * Brings the gate's card into view, with the focus on the chosen answer, on the note without one,
+ * or, on a card that has neither (`stopped.tsx`), on the way to every answer: never on a button that
+ * gives one, which the next key would press.
+ */
+export function goTo(gate: OpenGateData) {
   const card = document.getElementById(questionId(gate));
   card?.scrollIntoView({ block: "start" });
-  card
-    ?.querySelector<HTMLElement>("fieldset input:checked, textarea")
-    ?.focus({ focusVisible: true });
+  const field =
+    card?.querySelector<HTMLElement>("fieldset input:checked, textarea") ??
+    card?.querySelector<HTMLElement>('[data-look="link"]');
+  field?.focus({ focusVisible: true });
 }
 
 /**

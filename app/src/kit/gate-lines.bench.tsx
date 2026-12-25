@@ -4,8 +4,12 @@ import {
   ClosedGateLine,
   PreApprovedLine,
 } from "./gate-lines.tsx";
+import type { Place } from "./place.ts";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { GateLine, StageList } from "./stage-list.tsx";
+
+/** Where a made-up answer is. */
+const ANSWER: Place = { kind: "inside", path: "workbench" };
 
 const GATE_LINE_STATES: readonly BenchState[] = [
   {
@@ -47,8 +51,14 @@ const GATE_LINE_STATES: readonly BenchState[] = [
         />
         <PreApprovedLine
           name="spec-review"
-          at="scoping"
-          to="ready-for-review"
+          at={<code>scoping</code>}
+          to={<code>ready-for-review</code>}
+          answer={ANSWER}
+        />
+        <PreApprovedLine
+          name="docs-review"
+          at="the last stop"
+          to="the pull request"
         />
       </StageList>
     ),
@@ -59,7 +69,7 @@ const GATE_LINE_STATES: readonly BenchState[] = [
       <StageList label={`Passed, on ${surface}`}>
         <CheckpointLine
           name="spec-done"
-          words="kept going: your answer runs to ready-for-review"
+          words="kept going: the answer at scoping sent it to ready-for-review"
         />
       </StageList>
     ),
@@ -69,7 +79,12 @@ const GATE_LINE_STATES: readonly BenchState[] = [
     draw: (surface) => (
       <StageList label={`Long, on ${surface}`}>
         <ClosedGateLine name={UNBROKEN} after={UNBROKEN} how={LONG} />
-        <PreApprovedLine name={UNBROKEN} at={UNBROKEN} to={UNBROKEN} />
+        <PreApprovedLine
+          name={UNBROKEN}
+          at={<code>{UNBROKEN}</code>}
+          to={<code>{UNBROKEN}</code>}
+          answer={ANSWER}
+        />
         <CheckpointLine name={UNBROKEN} words={LONG} />
       </StageList>
     ),

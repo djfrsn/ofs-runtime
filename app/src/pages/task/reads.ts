@@ -12,7 +12,7 @@ import { Findings } from "./guarantee-reads.ts";
 
 const Actor = z.object({ kind: z.string(), name: z.string(), via: z.string() });
 
-const Cost = z.object({
+export const Cost = z.object({
   usd: z.number().nullable(),
   estimatedUsd: z.number().nullable(),
   reported: z.number(),

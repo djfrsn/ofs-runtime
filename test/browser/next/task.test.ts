@@ -38,6 +38,12 @@ const STATES: [state: string, words: RegExp][] = [
   ["answer-too-late", /Your answer/],
   ["answer-taken", /Your answer/],
   ["answer-no-runner", /Your answer/],
+  ["at-checkpoint", /Reached checkpoint\s+reviewed/],
+  ["at-checkpoint-read-only", /ofs answer g-stop1 continue --to pull-request/],
+  ["at-checkpoint-delegate", /Reached checkpoint\s+reviewed/],
+  ["at-checkpoint-looked-at", /foreman-bot is looking at it/],
+  ["at-checkpoint-refused", /Reached checkpoint\s+reviewed/],
+  ["running-to-checkpoint", /Run to\s+reviewed/],
   ["running", /Visit 2 · Running for 8m/],
   ["queued", /Queued/],
   ["held", /The factory changed after this task started/],
@@ -115,10 +121,11 @@ describe("every state of a task's page", () => {
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
           // Nothing says "run" for a task; a stage runs. The choice of how far an answer sends
-          // its task says which stages run, in the verb: its words are left out here and read
-          // in its own tests (`act-run-to.test.ts`).
+          // its task says which stages run, in the verb, and so does the card of a checkpoint:
+          // their words are left out here and read in their own tests (`act-run-to.test.ts`,
+          // `checkpoints.test.ts`).
           const said = await page.evaluate<string>(
-            "[...document.querySelectorAll('main [aria-label=\"Then run until\"]')].reduce((text, part) => text.replace(part.innerText, ''), document.querySelector('main').innerText)",
+            "[...document.querySelectorAll('main [aria-label=\"Then run until\"], main [aria-label^=\"Reached checkpoint\"]')].reduce((text, part) => text.replace(part.innerText, ''), document.querySelector('main').innerText)",
           );
           expect(said).not.toContain("Then run until");
           expect(said).not.toMatch(/\b(?<!has )runs?\b(?! again)/);

@@ -38,12 +38,16 @@ export const SECTIONS: DrawnSection[] = [
     states: [
       "A task stopped at a checkpoint",
       "Long text",
-      "Not built yet: every control off",
+      "Read only: every control off",
     ],
   },
   {
     id: "checkpoints-pane",
     surfaces: PAPER,
-    states: ["A blueprint with checkpoints", "Long text"],
+    states: [
+      "A blueprint with checkpoints",
+      "A gate that asks a person, and no lines of a file",
+      "Long text",
+    ],
   },
 ];

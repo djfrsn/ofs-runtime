@@ -1,4 +1,5 @@
 /** One row of what happened to a task, of whichever source (`rows.ts`). */
+import type { TaskCheckpointsData } from "./checkpoint-read.ts";
 import type { ClosedGateData } from "./closed-gates.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
@@ -105,6 +106,19 @@ export type Entry =
       readonly kind: "closed";
       readonly id: string;
       readonly gate: ClosedGateData;
+    }
+  /** A gate an earlier answer approved ahead (`checkpoints.tsx`). */
+  | {
+      readonly kind: "approved-ahead";
+      readonly id: string;
+      readonly gate: TaskCheckpointsData["preApproved"][number];
+    }
+  /** A checkpoint the task went past, and why it did not stop there. */
+  | {
+      readonly kind: "passed";
+      readonly id: string;
+      readonly name: string;
+      readonly words: string;
     }
   | {
       readonly kind: "event";

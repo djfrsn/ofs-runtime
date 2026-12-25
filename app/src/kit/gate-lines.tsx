@@ -5,9 +5,9 @@
  */
 import type { ReactNode } from "react";
 import "./gate-lines.css";
+import { addressOf, type Place } from "./place.ts";
 import { RecordIcon } from "./record-icon.tsx";
 import { StageName } from "./stage-name.tsx";
-import { Tooltip } from "./tooltip.tsx";
 
 /** A gate that was evaluated and stayed closed: its name, the stage it follows, and what decided. */
 export const ClosedGateLine = (props: {
@@ -37,10 +37,12 @@ export const ClosedGateLine = (props: {
 /** A gate that a person's answer at an earlier gate answered ahead, linked to that answer. */
 export const PreApprovedLine = (props: {
   readonly name: string;
-  /** The gate whose answer ran past this one. */
-  readonly at: string;
-  /** How far that answer sends the record. */
-  readonly to: string;
+  /** The gate whose answer ran past this one: its name in `<code>`, or words. */
+  readonly at: ReactNode;
+  /** How far that answer sends the record: a checkpoint in `<code>`, or words. */
+  readonly to: ReactNode;
+  /** The way to that answer, where it is known. */
+  readonly answer?: Place | undefined;
 }) => (
   <li className="ofs-gate-line" data-kind="preapproved">
     <span className="ofs-gate-line-tile">
@@ -54,22 +56,22 @@ export const PreApprovedLine = (props: {
       Pre-approved
     </span>
     <span className="ofs-gate-line-how">
-      by your answer at <code>{props.at}</code> · task to{" "}
-      <code>{props.to}</code>
+      by the answer at {props.at} · task to {props.to}
     </span>
-    <Tooltip text="Not built yet">
-      <button type="button" className="ofs-gate-line-more" aria-disabled="true">
+    {props.answer !== undefined && (
+      <a className="ofs-gate-line-more" href={addressOf(props.answer)}>
         <RecordIcon name="send" />
         Show the answer
-      </button>
-    </Tooltip>
+        <span className="kit-spoken"> that approved {props.name}</span>
+      </a>
+    )}
   </li>
 );
 
 /** A checkpoint the record went past without stopping, and why it did not stop. */
 export const CheckpointLine = (props: {
   readonly name: string;
-  /** Why it went on: "kept going: your answer runs to ready-for-review". */
+  /** Why it went on: "kept going: the answer at scoping sent it to ready-for-review". */
   readonly words: ReactNode;
 }) => (
   <li className="ofs-checkpoint-line">

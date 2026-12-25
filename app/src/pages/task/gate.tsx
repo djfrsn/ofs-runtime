@@ -22,6 +22,21 @@ import { short } from "./state.tsx";
 import { ago, between, durationText } from "./words.ts";
 import { StageName } from "../../kit/stage-name.tsx";
 
+/** Who is looking at the gate, and what they say (`ofs gate note`); nothing without a note. */
+export const GateNote = ({
+  gate: { note },
+  now,
+}: {
+  readonly gate: OpenGateData;
+  readonly now: string;
+}) =>
+  note !== undefined && (
+    <GateText
+      label={`${note.delegate ?? note.by} is looking at it · ${ago(note.at, now)}${note.stale ? " · stale" : ""}`}
+      text={note.text}
+    />
+  );
+
 /**
  * A gate that waits: what it asks, what its stage gave, and the form that answers it. What a worker
  * asked in the middle of its work stands on a card of its own over it, and is not said twice.
@@ -52,12 +67,7 @@ export function OpenGate(props: {
             <Markdown text={gate.presented} />
           </GateOutput>
         )}
-        {gate.note !== undefined && (
-          <GateText
-            label={`${gate.note.delegate ?? gate.note.by} is looking at it · ${ago(gate.note.at, now)}${gate.note.stale ? " · stale" : ""}`}
-            text={gate.note.text}
-          />
-        )}
+        <GateNote gate={gate} now={now} />
         <AnswerForm gate={gate} task={task} worker={worker} />
       </GateCard>
     </div>

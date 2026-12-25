@@ -3,6 +3,8 @@
  * on a tile, its name and how many tasks; a gate as a pill; a start or an end as a narrower box.
  */
 import {
+  CheckpointTag,
+  checkpointWords,
   type DiagramNode,
   fitted,
   MONO,
@@ -96,7 +98,14 @@ export function Node(props: {
   const room = pill ? w - 33 - 78 : w - 39 - 10 - (counted ? count.w + 9 : 0);
   const called =
     node.what === node.name ? node.name : `${node.what} ${node.name}`;
-  const spoken = [called, node.where, node.note, node.count, node.markWords]
+  const spoken = [
+    called,
+    node.where,
+    node.note,
+    node.count,
+    node.markWords,
+    checkpointWords(node.checkpoints),
+  ]
     .filter((part) => part !== undefined && part !== "")
     .join(", ");
   const select = () => onSelect(node.id);
@@ -176,6 +185,14 @@ export function Node(props: {
           <title>{node.markWords}</title>
         </rect>
       )}
+      <CheckpointTag
+        names={node.checkpoints}
+        x={x + 8}
+        room={w - 16}
+        // A little under the edge, clear of the words in a low pill.
+        y={y + h + 5}
+        at="middle"
+      />
     </g>
   );
 }

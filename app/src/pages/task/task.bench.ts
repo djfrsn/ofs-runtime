@@ -15,6 +15,7 @@ import { MATCH_STATES } from "./seed-match.ts";
 import { MESSAGE_STATES } from "./seed-messages.ts";
 import { PULL_STATES } from "./seed-pulls.ts";
 import { STEP_IN_STATES } from "./seed-stepin.ts";
+import { STOPPED_STATES } from "./seed-stopped.ts";
 import { VISIT_STATES } from "./seed-visit.ts";
 
 export const BENCH: PageBench = new Map([
@@ -220,4 +221,5 @@ export const BENCH: PageBench = new Map([
   ...VISIT_STATES,
   ...STEP_IN_STATES,
   ...MATCH_STATES,
+  ...STOPPED_STATES,
 ]);

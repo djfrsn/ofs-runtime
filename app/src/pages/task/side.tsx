@@ -12,6 +12,12 @@ import {
 } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
 import { looksFinishedFacts } from "./looks-finished.tsx";
+import { pathMarksOf } from "./checkpoint-read.ts";
+import {
+  checkpointFacts,
+  gatesAnswered,
+  useCheckpoints,
+} from "./checkpoints.tsx";
 import { closedKeys, useClosedGates } from "./closed-gates.tsx";
 import { useCourseFacts } from "./course-facts.tsx";
 import { guaranteeFacts } from "./guarantees.tsx";
@@ -97,8 +103,10 @@ function queueFacts(task: TaskData): FactRow[] {
 }
 
 /** The gates a person answered, while the task still goes on. */
-function gateFacts(task: TaskData): FactRow[] {
-  const gates = task.answeredGates ?? [];
+function gateFacts(
+  task: TaskData,
+  gates: NonNullable<TaskData["answeredGates"]>,
+): FactRow[] {
   const held = (task.holds?.length ?? 0) > 0;
   if (task.status !== "running" || held || gates.length === 0) return [];
   return [
@@ -267,7 +275,10 @@ function factsOf(
   task: TaskData,
   blueprint: BlueprintData | null,
   now: string,
-  course: readonly FactRow[],
+  /** What other reads than the task's own say of it. */
+  read: Readonly<
+    Record<"course" | "checkpoints" | "answers", readonly FactRow[]>
+  >,
 ): FactRow[] {
   const who = startedByWords(task);
   return [
@@ -278,12 +289,13 @@ function factsOf(
     ...(who === undefined ? [] : [{ label: "Started by", value: who }]),
     ...queueFacts(task),
     ...placeFacts(task, blueprint),
+    ...read.checkpoints,
     ...guaranteeFacts(task),
     ...workFacts(task, blueprint),
-    ...course,
+    ...read.course,
     ...costFacts(task),
     ...steppedInFacts(task),
-    ...gateFacts(task),
+    ...read.answers,
     ...timeFacts(task, now),
     ...settledFacts(task, now),
     ...looksFinishedFacts(task),
@@ -300,6 +312,7 @@ export function Side(props: {
   const [place, go] = useTaskPlace(task.factory.id, task.id);
   const course = useCourseFacts(task, now);
   const closed = useClosedGates(task);
+  const checkpoints = useCheckpoints(task);
   return (
     <>
       <SideCard>
@@ -320,7 +333,13 @@ export function Side(props: {
               id: "metadata",
               label: "Metadata",
               content: (
-                <FactRows rows={factsOf(task, blueprint, now, course)} />
+                <FactRows
+                  rows={factsOf(task, blueprint, now, {
+                    course,
+                    checkpoints: checkpointFacts(checkpoints),
+                    answers: gateFacts(task, gatesAnswered(checkpoints, task)),
+                  })}
+                />
               ),
             },
           ]}
@@ -333,7 +352,14 @@ export function Side(props: {
             text="Not available: the factory's files cannot be read, or do not validate."
           />
         ) : (
-          <PathList steps={pathOf(task, blueprint, closedKeys(closed))} />
+          <PathList
+            steps={pathOf(
+              task,
+              blueprint,
+              closedKeys(closed),
+              pathMarksOf(checkpoints),
+            )}
+          />
         )}
       </SideCard>
       {task.status === "completed" && (

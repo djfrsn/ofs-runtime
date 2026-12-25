@@ -1,7 +1,16 @@
 /** The path of a task through its factory's blueprint: each stage and gate, and where the task is. */
 import type { PathState, PathStep } from "../../kit/record.tsx";
 import { stageName } from "../../kit/stage-words.ts";
+import type { PathMarks } from "./checkpoint-read.ts";
 import type { BlueprintData, TaskData } from "./reads.ts";
+
+const NO_MARKS: PathMarks = { preApproved: new Set(), checkpoints: [] };
+
+/** What stands after a gate that stopped nobody. */
+const GATE_NOTES = new Map<PathState, string>([
+  ["closed", "not opened"],
+  ["preapproved", "pre-approved"],
+]);
 
 const ENDED = new Set(["completed", "failed", "cancelled"]);
 
@@ -50,13 +59,19 @@ export function pathOf(
   blueprint: BlueprintData,
   /** The gates that were evaluated and did not open, as `stage/gate`. */
   closed: ReadonlySet<string> = new Set(),
+  /** The gates approved ahead, and the factory's checkpoints with what the task did at each. */
+  marks: PathMarks = NO_MARKS,
 ): PathStep[] {
   const stages = new Map(blueprint.stages.map((stage) => [stage.name, stage]));
   const scopes = new Map(blueprint.scopes.map((scope) => [scope.name, scope]));
   const visited = new Set(task.stageVisits.map(({ stage }) => stage));
   const open = new Set(task.openGates.map((g) => `${g.stage}/${g.gate}`));
-  const answered = new Set(
-    (task.answeredGates ?? []).map((g) => `${g.stage}/${g.gate}`),
+  // A gate that was asked again is what its last answer made of it.
+  const answered = new Map(
+    (task.answeredGates ?? []).map((g): [string, PathState] => [
+      `${g.stage}/${g.gate}`,
+      marks.preApproved.has(g.id) ? "preapproved" : "done",
+    ]),
   );
   // A task that has ended well is at no stage, and neither is one of which none has begun.
   const before =
@@ -86,6 +101,22 @@ export function pathOf(
     return visited.has(name) || entered(name) ? "done" : "ahead";
   }
 
+  const gateState = (key: string): PathState =>
+    open.has(key)
+      ? "wait"
+      : (answered.get(key) ?? (closed.has(key) ? "closed" : "ahead"));
+
+  /** Where nothing said how far the task runs, a checkpoint is behind it once its stage is. */
+  function checkpointState({
+    stage,
+    did,
+  }: PathMarks["checkpoints"][number]): Pick<PathStep, "state" | "note"> {
+    if (did === "stopped") return { state: "stopped", note: "stopped here" };
+    const behind =
+      did === "passed" || (stage !== at && stageState(stage) === "done");
+    return { state: behind ? "done" : "ahead", note: "checkpoint" };
+  }
+
   function walk(scope: string, depth: number): void {
     for (const name of scopes.get(scope)?.stages ?? []) {
       if (seen.has(name)) continue;
@@ -102,21 +133,23 @@ export function pathOf(
       for (const gate of stage?.gates ?? []) {
         if (gate.name === name) continue;
         const key = `${name}/${gate.name}`;
-        const state = open.has(key)
-          ? "wait"
-          : answered.has(key)
-            ? "done"
-            : closed.has(key)
-              ? "closed"
-              : "ahead";
+        const state = gateState(key);
         steps.push({
           id: `gate/${key}`,
           name: gate.name,
           depth,
           state,
-          note: state === "closed" ? "not opened" : undefined,
+          note: GATE_NOTES.get(state),
         });
       }
+      for (const mark of marks.checkpoints)
+        if (mark.stage === name)
+          steps.push({
+            id: `checkpoint/${mark.name}`,
+            name: mark.name,
+            depth,
+            ...checkpointState(mark),
+          });
     }
   }
   walk("root", 0);

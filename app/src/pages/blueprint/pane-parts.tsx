@@ -15,6 +15,7 @@ import { Tabs } from "../../kit/tabs.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
+import type { CheckpointsData } from "./checkpoints.ts";
 import type { Drawing, DrawnEdge } from "./layout/geometry.ts";
 import { transitionKnown, transitionName } from "./model.ts";
 import {
@@ -34,6 +35,8 @@ export interface PaneProps {
   /** Absent until it is read, and when it cannot be. */
   readonly live: LiveData | undefined;
   readonly liveFailed: boolean;
+  /** What the factory's file says of checkpoints; nothing where it names none. */
+  readonly checkpoints: CheckpointsData | null | undefined;
   readonly selected: string | undefined;
   readonly onSelect: (id: string | undefined) => void;
   readonly onClose: () => void;

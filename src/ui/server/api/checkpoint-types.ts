@@ -4,11 +4,13 @@
  * `GET /api/gate/<id>/run-until` is served (`run-until.ts`): what each answer of an open gate can
  * do, with and without a target of `ofs answer --to`, read from the blueprint the task runs under.
  *
- * NOT SERVED YET: `GET /api/task/<id>/checkpoints` (what the task passed, what was answered
- * ahead, and where it stopped) and `GET /api/factory/<id>/checkpoints`. No handler answers either
- * path. The page's parts for them are drawn in the workbench only, from made-up answers of these
- * shapes (`app/src/pages/task/seed-checkpoint.ts`).
+ * `GET /api/task/<id>/checkpoints` (`task-checkpoints.ts`): what the task went past, what an answer
+ * approved ahead, how far it runs, and where it stopped, derived from its log: the log has no event
+ * of its own for any of them. `GET /api/factory/<id>/checkpoints` (`factory-checkpoints.ts`): what
+ * the factory's file declares.
  */
+
+import type { CostView } from "../api-types.js";
 
 /** One thing on a way from a gate, in the order the task can come to it. */
 export interface RunUntilStepView {
@@ -78,22 +80,27 @@ export interface RunUntilResponse {
   answers: RunUntilAnswerView[];
 }
 
-/** A gate the task went past on a person's earlier approval (`gate.preapproved`). */
+/** A gate an earlier answer approved ahead: it opened and did not stop the task. */
 export interface PreApprovedGateView {
+  gateId: string;
   gate: string;
   stage?: string;
-  /** The gate whose answer ran past it, and the id of that answer's gate. */
+  /** The gate whose answer ran past it, and the id of that gate. */
   byGate: string;
   byGateId: string;
-  /** How far that answer sent the task. */
+  /** The event of that answer in the task's log; absent when the log does not name it. */
+  answerEvent?: string;
+  /** How far that answer sent the task: `next`, a checkpoint or `pull-request`. */
   to: string;
   at: string;
 }
 
-/** A checkpoint the task reached (`checkpoint.reached`). */
+/** A checkpoint the task came to while an answer said how far it runs. */
 export interface CheckpointReachedView {
   checkpoint: string;
-  /** The task went on (`false`), or stopped here and waits for a person (`true`). */
+  /** The stage it stands after. */
+  stage: string;
+  /** The task went on (`false`), or stopped here (`true`). */
   stopped: boolean;
   /** Where the answer that carried the task here sent it. */
   to: string;
@@ -102,32 +109,43 @@ export interface CheckpointReachedView {
   at: string;
 }
 
+/** What is ahead of a task that stopped, in the order it can come to it. */
+export interface CheckpointAheadView {
+  name: string;
+  kind: "stage" | "gate" | "checkpoint";
+  /** Of a gate: the factory's file lets an answer with a target approve it ahead. */
+  preApprovable?: true;
+}
+
 /** What the task did between the answer and the checkpoint it stopped at. */
 export interface CheckpointStopView {
+  /** The runtime's gate that is open there. */
+  gateId: string;
   checkpoint: string;
+  /** The stage that ended there: `iterate` runs it again. */
+  stage: string;
   sinceGate: string;
   stoppedAt: string;
-  stagesRun: number;
+  /** The stages that ended since the answer, each once, in the order they first did. */
+  stagesRun: string[];
+  /** The files the task's commits changed since the answer, each once. */
   filesChanged: number;
+  /** The checks that ran since the answer, by their last result. */
   checks: { passed: number; total: number };
-  /** As a task's cost is served: an amount, or a lower bound where a turn did not report one. */
-  cost: { usd: number | null; atLeast?: boolean };
-  /** The stage a person can send back with a note, and its worker. */
-  iterate?: { stage: string; worker: string };
-  /** What is still ahead, in the order of the path. */
-  ahead: Array<{
-    name: string;
-    kind: "stage" | "gate" | "checkpoint";
-    /** Of a gate: it stops for a person whatever is chosen. */
-    alwaysStops?: boolean;
-    why?: string;
-  }>;
+  /** The cost of the turns since the answer, as a task's cost is served. */
+  cost: CostView;
+  /** What `continue` can name with `--to`. */
+  targets: string[];
+  /** Empty where nothing is, and where the runtime cannot tell. */
+  ahead: CheckpointAheadView[];
 }
 
 /** `GET /api/task/<id>/checkpoints`. */
 export interface TaskCheckpointsResponse {
-  /** Where the last answer sent the task, while that still holds. */
-  runTo?: string;
+  /** The checkpoints of the blueprint the task runs under; empty without any. */
+  checkpoints: Array<{ name: string; stage: string }>;
+  /** Where the last answer sent the task, while that still holds, and the gate it was given at. */
+  runTo?: { to: string; gate: string };
   preApproved: PreApprovedGateView[];
   reached: CheckpointReachedView[];
   /** Set while the task waits at a checkpoint. */
@@ -137,26 +155,31 @@ export interface TaskCheckpointsResponse {
 /** A checkpoint of a blueprint, as its file declares it. */
 export interface BlueprintCheckpointView {
   name: string;
+  /** The stage it stands after. */
   after: string;
-  /** The stage it stands before, where one follows it. */
+  /** The last gate of that stage, which is answered before the checkpoint is reached. */
+  gate?: string;
+  /** The stage it stands before, where exactly one follows. */
   before?: string;
-  /** What the file says of when it is reached, where no stage follows ("once the PR is open"). */
-  when?: string;
-  /** How many tasks of the window stopped at it. */
+  /** How many tasks of this factory stopped at it, each counted once. */
   tasks: number;
 }
 
 /** Whether an approval that runs past a gate answers it. */
 export interface BlueprintGateRuleView {
   gate: string;
-  preApprovable: "no" | "yes" | "never";
-  why: string;
+  stage: string;
+  /** The answer an approval gives there (`x-ofs.preApprovable`); absent where it gives none. */
+  answer?: string;
 }
 
 /** `GET /api/factory/<id>/checkpoints`. */
 export interface BlueprintCheckpointsResponse {
   checkpoints: BlueprintCheckpointView[];
   gates: BlueprintGateRuleView[];
-  /** The lines of the factory's file that declare them, as written. */
-  source: { file: string; text: string };
+  /**
+   * The lines of the factory's file that declare the checkpoints, as written; absent when they are
+   * written in another place, as in a factory this one extends.
+   */
+  source?: { file: string; text: string };
 }

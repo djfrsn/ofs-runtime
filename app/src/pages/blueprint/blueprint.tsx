@@ -19,6 +19,7 @@ import { CanvasPaper, Filled, Workspace } from "../../kit/inspector.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
+import { checkpointsQuery, marksOf } from "./checkpoints.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
 import { diagramOf, plural } from "./model.ts";
 import { ToFix, toFixCount } from "./pane-parts.tsx";
@@ -122,13 +123,15 @@ function Drawn(props: {
   const { factory, map, blueprint } = props;
   const { ask, addresses } = useServices();
   const live = useQuery(liveQuery(ask, factory));
+  const { data: checkpoints } = useQuery(checkpointsQuery(ask, factory));
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const selected = chosenIn(address);
   const [open, setOpen] = useState(true);
   const drawing = useMemo(() => layoutBlueprint(blueprint), [blueprint]);
   const parts = useMemo(
-    () => diagramOf(blueprint, drawing, live.data, selected),
-    [blueprint, drawing, live.data, selected],
+    () =>
+      diagramOf(blueprint, drawing, live.data, selected, marksOf(checkpoints)),
+    [blueprint, drawing, live.data, selected, checkpoints],
   );
   const select = (id: string | undefined) => {
     if (id !== undefined) setOpen(true);
@@ -174,6 +177,7 @@ function Drawn(props: {
           drawing={drawing}
           live={live.data}
           liveFailed={live.isError}
+          checkpoints={checkpoints}
           selected={selected}
           onSelect={select}
           onClose={() => setOpen(false)}

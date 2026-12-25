@@ -81,6 +81,7 @@ test("every state of the workbench is one the page can open", () => {
     "end",
     "chosen-icons",
     "unknown-icon",
+    "checkpoints",
     "three-stages",
     "twenty-stages",
     "long-names",

@@ -57,6 +57,8 @@ export interface DiagramNode extends Placed {
   readonly faded?: boolean;
   /** Said after its name where two boxes have one name: "in work". */
   readonly where?: string | undefined;
+  /** The checkpoints a task comes to when it leaves here, by name. */
+  readonly checkpoints?: readonly string[] | undefined;
 }
 
 /** A card around the boxes of a scope, with its name on its upper edge and a line on its lower. */
@@ -73,6 +75,8 @@ export interface DiagramCard extends Placed {
   /** The selection is this card or in it. */
   readonly active: boolean;
   readonly faded?: boolean;
+  /** The checkpoints a task comes to when the scope has ended, by name. */
+  readonly checkpoints?: readonly string[] | undefined;
 }
 
 export interface DiagramLine {
@@ -149,6 +153,48 @@ export const Small = (props: {
   </g>
 );
 
+/** The checkpoints in words, for the name of what they are at; nothing without any. */
+export const checkpointWords = (names: readonly string[] = []) =>
+  names.length === 0
+    ? undefined
+    : `${names.length === 1 ? "checkpoint" : "checkpoints"} ${names.join(", ")}`;
+
+/** Before the name on the tag of a checkpoint: its flag, with the space on both sides. */
+const FLAG = 20;
+
+/**
+ * The mark of a checkpoint: a small tag with a flag and its name on the lower edge of what a task
+ * leaves by there. What it is at says it too (`checkpointWords`), so it is not read by itself.
+ */
+export function CheckpointTag(props: {
+  readonly names: readonly string[] | undefined;
+  /** The space it may take on the edge: where that begins, and how wide it is. */
+  readonly x: number;
+  readonly room: number;
+  /** The edge. */
+  readonly y: number;
+  /** In the middle of its space, or at the start of it. */
+  readonly at: "middle" | "start";
+}) {
+  const { names = [], x, room, y, at } = props;
+  const [first, ...others] = names;
+  if (first === undefined) return null;
+  const more = others.length === 0 ? "" : ` +${others.length}`;
+  const name = fitted(first, room - FLAG - 12 - more.length * SANS, SANS);
+  const width = FLAG + (name.length + more.length) * SANS + 12;
+  const from = at === "middle" ? x + (room - width) / 2 : x;
+  return (
+    <g className="kit-diagram-checkpoint">
+      <title>{checkpointWords(names)}</title>
+      <rect x={from} y={y - 8} width={width} height={16} rx={8} />
+      <Small name="flag" x={from + 7} y={y - 5} size={10} />
+      <text aria-hidden="true" x={from + FLAG} y={y}>
+        {name + more}
+      </text>
+    </g>
+  );
+}
+
 export function Card(props: {
   readonly card: DiagramCard;
   readonly selected: boolean;
@@ -165,6 +211,13 @@ export function Card(props: {
   const headW = 30 + nameW + 6 + note.length * SANS + 24;
   const foot = fitted(card.foot, w - 28 - 42, SANS);
   const footW = 28 + foot.length * SANS + 10;
+  // Clear of the point in the middle of the edge, where the line that goes on begins.
+  const besideFoot = Math.max(foot === "" ? 14 : footW + 22, w / 2 + 10);
+  const spoken = [
+    `${card.what} ${card.name}`,
+    card.note.replace(/^· /, ""),
+    checkpointWords(card.checkpoints),
+  ].filter((part) => part !== undefined);
   return (
     // A press on the words is a press on the button under them; the keys are the button's own.
     <g
@@ -182,7 +235,7 @@ export function Card(props: {
         className="kit-diagram-press"
         role="button"
         tabIndex={0}
-        aria-label={`${card.what} ${card.name}, ${card.note.replace(/^· /, "")}`}
+        aria-label={spoken.join(", ")}
         aria-pressed={selected}
         data-id={card.id}
         onKeyDown={(event) => pressed(event, select)}
@@ -244,6 +297,13 @@ export function Card(props: {
           </text>
         </>
       )}
+      <CheckpointTag
+        names={card.checkpoints}
+        x={x + besideFoot}
+        room={w - besideFoot - 14}
+        y={y + h}
+        at="start"
+      />
     </g>
   );
 }

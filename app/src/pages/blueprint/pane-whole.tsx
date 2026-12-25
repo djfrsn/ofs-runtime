@@ -1,4 +1,5 @@
 /** The panel with nothing chosen: the whole blueprint, its lists, and the factory's tasks. */
+import { CheckpointsPane } from "../../kit/checkpoint-pane.tsx";
 import {
   Fold,
   FoldLater,
@@ -7,6 +8,7 @@ import {
   StageTile,
 } from "../../kit/inspector.tsx";
 import { InfoNote, RowEnd } from "../../kit/inspector-parts.tsx";
+import { paneOf } from "./checkpoints.ts";
 import {
   type GateRow,
   gatesOf,
@@ -52,7 +54,8 @@ export function GateRows(props: {
 }
 
 export function Whole(props: PaneProps) {
-  const { map, blueprint, drawing, live, onSelect, selected } = props;
+  const { map, blueprint, drawing, live, onSelect, selected, checkpoints } =
+    props;
   const rows = listed(blueprint, drawing, live);
   const gates = gatesOf(blueprint, live);
   const transitions = transitionsOf(drawing);
@@ -122,7 +125,11 @@ export function Whole(props: PaneProps) {
                   <ToFix map={map} />
                 </Fold>
               )}
-              <FoldLater title="Checkpoints" />
+              {checkpoints ? (
+                <CheckpointsPane {...paneOf(checkpoints)} />
+              ) : (
+                <FoldLater title="Checkpoints" />
+              )}
               <FoldLater title="Permissions" />
               <FoldLater title="Reviewers" />
               <FoldLater title="Gate owners" />

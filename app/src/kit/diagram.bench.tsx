@@ -165,6 +165,13 @@ function Drawn(props: {
 const WAY = new Set(["triage", "scoping", "implement"]);
 const WAY_LINES = new Set(["c", "d"]);
 
+/** The checkpoints of the state that has some: one, several, and one whose name is cut. */
+const AT = new Map([
+  ["triage", [UNBROKEN]],
+  ["scoping", ["scoped"]],
+  ["implement", ["ready-for-review", "checked"]],
+]);
+
 const DIAGRAM_STATES: readonly BenchState[] = [
   ...touched("drawing", () => <Drawn />),
   { name: "a stage chosen", draw: () => <Drawn chosen="triage" /> },
@@ -200,6 +207,18 @@ const DIAGRAM_STATES: readonly BenchState[] = [
           count: undefined,
           mark: undefined,
         }))}
+      />
+    ),
+  },
+  {
+    name: "checkpoints at a gate, at a stage and at a scope",
+    draw: () => (
+      <Drawn
+        nodes={NODES.map((node) => ({
+          ...node,
+          checkpoints: AT.get(node.id),
+        }))}
+        card={{ ...CARD, checkpoints: ["change-made"] }}
       />
     ),
   },
