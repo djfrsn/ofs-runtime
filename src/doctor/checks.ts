@@ -5,7 +5,7 @@
  * the control room, which may reach nothing that runs a task, only reads it.
  */
 import { existsSync } from "node:fs";
-import { formatDiagnostic } from "../cli/format.js";
+import { withDiagnostics } from "../cli/format.js";
 import {
   checkGhDelivery,
   checkGhStack,
@@ -27,7 +27,6 @@ import { DEFAULT_IDENTITY } from "../identity/config.js";
 import { machineIdentities } from "../identity/machine.js";
 import type { IdentityScope } from "../identity/tokens.js";
 import { identitiesUsed } from "../identity/uses.js";
-import type { Diagnostic } from "../model/types.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { git, workTreeRoot } from "../registry/git.js";
 import { findCheckout } from "../registry/registry.js";
@@ -232,16 +231,6 @@ async function checkFactoryIdentities(
     add(check.status, `${at.name} identity ${check.name}`, check.detail);
 }
 
-/** A line and, under it, one line for each diagnostic. */
-function withDiagnostics(
-  line: string,
-  diagnostics: readonly Diagnostic[],
-): string {
-  return [line, ...diagnostics.map((d) => `  ${formatDiagnostic(d)}`)].join(
-    "\n",
-  );
-}
-
 /** One registered factory: its folder, whether it is valid, and its repositories. Notes the harness types its workers use. */
 async function checkFactory(
   host: DoctorHost,
@@ -256,6 +245,12 @@ async function checkFactory(
     add("fail", name, `the factory folder is gone: ${entry.path}`);
     return;
   }
+  // Said also of a factory that cannot run here, which its old files may be the reason of.
+  const { behindText, sourceBehind } = await import(
+    "../registry/source-behind.js"
+  );
+  const behind = await sourceBehind(entry);
+  if (behind !== undefined) add("warn", `${name} files`, behindText(behind));
   try {
     const prepared = await host.factory(entry);
     if ("problem" in prepared) {

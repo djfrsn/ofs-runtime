@@ -201,6 +201,14 @@ const ERROR: DiagnosticView = {
   pointer: "/stages/review/worker",
 };
 
+/** As `behindText` of `src/registry/source-behind.ts` writes it. */
+const BEHIND: DiagnosticView = {
+  code: "factory/behind",
+  severity: "warning",
+  message:
+    "the factory's files are old: behind origin/main since 2026-01-12 09:10 UTC by 4 commits that change the factory, 100 with those that do not (origin/main as last fetched 2026-01-15 08:30 UTC); new tasks run on the older files",
+};
+
 const LONG_NAMES: readonly (readonly [string, FactoryFileKind])[] = [
   ["factory.yaml", "factory"],
   [`workers/${LONG}/worker.md`, "worker"],
@@ -220,6 +228,9 @@ export const DEFINITION_STATES = {
     },
   ),
   warning: state("A warning", files(), { diagnostics: [WARNING] }),
+  behind: state("Files that are behind the remote branch", files(), {
+    diagnostics: [BEHIND],
+  }),
   errors: state("An error and a warning", files(), {
     diagnostics: [ERROR, WARNING],
   }),

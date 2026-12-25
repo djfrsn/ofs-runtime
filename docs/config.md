@@ -476,6 +476,38 @@ rule of [`execution.md`](execution.md#the-factory-a-task-runs-under). Every task
 its factory was read from (`ofs show`, `--json`, the MCP task record and the control room's
 `/api/task/<id>`).
 
+### When the checkout is behind
+
+A factory read from the working tree, or from a local branch, is as old as that branch: nothing
+moves it. When the branch lacks commits of its own remote branch and one of them changes the factory,
+these say so, with how many such commits there are and when the oldest of them was made:
+
+- `ofs list`, on a line `behind:` of the factory (field `behind` with `--json`: `upstream`, `commits`,
+  `missing`, `since`, `fetchedAt`);
+- `ofs doctor`, on a line `<factory> files`, which is a warning and leaves the exit code alone;
+- the Factory definition page of the control room, as a warning under its diagnostics.
+
+```
+the factory's files are old: behind origin/main since 2026-12-21 03:04 UTC by 4 commits that change
+the factory, 100 with those that do not (origin/main as last fetched 2026-12-25 01:10 UTC); new tasks
+run on the older files
+```
+
+- **What counts as the factory** is its folder and the folders beside it that `x-ofs.sources` names
+  by a relative `path`. For a factory at the top of its repository every commit counts. Commits that
+  change nothing of it alone are not spoken of.
+- **Nothing is fetched** (D-missing-run-3). The remote branch is compared as it was last fetched,
+  and the sentence says when that was: the last `git fetch` that found the branch as it is, or the
+  last time the branch moved here. A fetch that found nothing new and wrote no `FETCH_HEAD` leaves no
+  trace, so the true time can be later. After a fresh clone git may not know it, and the sentence says so.
+- **Nothing is said** where there is nothing to compare: outside git, on a detached HEAD, on a branch
+  without a remote one, when git cannot read it, and for a source such as `origin/main`, which is
+  fetched for every new task.
+
+Nothing moves the checkout for you. What a task ran on is in `ofs show`.
+
+### Which factory a new task gets
+
 When the factory of a new task is chosen by the checkout `ofs run` (or the MCP `start_task`) is
 run in, a remote-tracking source is fetched first and its `factory.yaml` is read there, so a
 repository newly declared upstream chooses its factory; the task is created from the registry

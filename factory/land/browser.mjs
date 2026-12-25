@@ -205,8 +205,8 @@ function redOf(short, { own, theirs, main, refused }) {
 /**
  * One look at the browser run of the reviewed commit: `{ waiting }`, or `{ state, reason }` with
  * the address of the run and what ran again. `state` is `green`, `red` (with the `tests` that
- * failed), `main` (what failed is red on main where the branch stands, too) or `missing`. `again`
- * is whether the failed jobs of a red run may run again.
+ * failed), `main` (what failed is red on main where the branch stands, too) or `missing`, with
+ * `ran: false` when no run was ever started. `again` is whether the failed jobs of a red run may run again.
  */
 export function browserOf(at, commit, base, again) {
   const short = commit.slice(0, 12);
@@ -214,7 +214,7 @@ export function browserOf(at, commit, base, again) {
   if (run === undefined) {
     if (Date.now() < at.started + LISTED_WITHIN_MS)
       return { waiting: `early checks: the forge lists no browser run of ${short} yet` };
-    return { state: "missing", reason: `the forge has no browser run of ${short}` };
+    return { state: "missing", ran: false, reason: `the forge has no browser run of ${short}` };
   }
   const goesOn = { waiting: `early checks: the browser run of ${short} has not ended` };
   const rerun = ranAgain([run]);

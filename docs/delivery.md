@@ -646,7 +646,7 @@ before its command starts, with that sentence in its reason.
 criteria on the files as they are. An approval completes the task by way of `nothing_to_land`, with
 no visit to `ship` or `land`; a review that asks for changes goes to `implement` with its findings.
 `deliver` has no such edge: when it is the one that finds nothing (somebody merged the early pull
-request meanwhile, or the early checks are off), the task goes on to `ship`, and the landing, which
+request meanwhile, or the early checks are off), the task goes on to `ship_note` and `ship`, and the landing, which
 needs the pull request, fails once and says why (930).
 
 `ofs show` then says `status: completed: nothing to change; the work is on main as <commit>`, and
@@ -1318,7 +1318,8 @@ changes what the page is built from: `app/`, `src/ui/` or `test/browser/`, by
 | failed, and this commit was sent back before: the implementer changed nothing | where the review says, and `reason` says it | `red` |
 | failed, and every test that failed is red on `main` too, at the commit the branch stands on | where the review and the required checks say, and `reason` names the tests and the commit. Nothing runs again. When only some are red on `main`, the task goes back for the others | `main` |
 | has not ended, or the forge does not answer | it waits, and looks again every 30 seconds | |
-| has not ended `EARLY_LIMIT_SECONDS` (1800) after the review, or twice that when failed jobs run again; or none is listed two minutes after the review | where the review and the required checks say, and `reason` says what is missing | `missing` |
+| has not ended `EARLY_LIMIT_SECONDS` (1800) after the review, or twice that when failed jobs run again | where the review and the required checks say, and `reason` says what is missing | `missing` |
+| was never started: none is listed two minutes after the review | the same | `missing`, with `ran: false` beside it |
 
 **What it is compared with** is the browser run of `main` at the task's base (554).
 When `main` has none there, it is the newest commit before the base that has one, and `reason` names
@@ -1329,9 +1330,24 @@ it. While that run goes on, it is waited for. When no run is known, nothing is c
 sends back does not wait for its browser run: the next commit has one of its own, which ends the
 older one (`concurrency` in `browser.yml`; runs of `main` are never ended by another).
 
-**The person at the `ship` gate** reads in the note when the state is not `green`
-(`factory/stages/ship.md`). The gate stays closed for a change that touches only the files it lets
-through; for such a task the outputs of `early_result` are the record.
+**The person at the `ship` gate** reads in the note when the state is not `green`. For `main` and
+`red` the reporter writes it (`factory/stages/ship.md`). A **missing** result is not left to the
+reporter (D-missing-run-1): the note is written in the stage `ship_note`, and the command of the stage
+`ship`, which has the gate, puts one sentence in front of it, right after the address of the pull
+request. It makes no agent turn, and the gate opens as without it.
+
+| What the last round of the early checks said | The sentence |
+| --- | --- |
+| no run was ever started | `The browser tests did not run on this change, and the landing does not run them: <why>.` |
+| a run did not give a result in time, or the forge or git could not say | `The browser tests of this change gave no result, and the landing does not run them: <why>.` |
+| they passed, or the change touches no page | none; the note is as the reporter wrote it |
+
+`<why>` is the `reason` of `early_started` when it could not start the run, that
+`early_started` did not ask for one when its outputs do not speak of it (as with factory files from
+before it did), and else the `reason` of `early_result`.
+
+The gate stays closed for a change that touches only the files it lets through; for such a task the
+outputs of `ship` and `early_result` are the record.
 
 **The landing** starts and reads no browser run, and neither does the delivery. What comes only from
 the change together with a newer `main` is still found by the run on `main` after the landing. Only a
@@ -1589,8 +1605,8 @@ conflict goes through `rework` to the implementer, then through the factory's
 review and the delivery (which writes its words again: the commit changed) and back to the
 landing. The person who answered `ship` is not asked again on this path; a factory that wants
 that leaves the first edge of `deliver` out. In this repository's factory that edge holds only when a
-person did answer `ship`: a change its gate let through unasked goes through the stage `ship` once
-more, where the gate may open (884).
+person did answer `ship`: a change its gate let through unasked goes through the stages `ship_note`
+and `ship` once more, where the gate may open (884).
 
 **When the pull request's own checks fail.** The first failure of the checks of a commit is
 followed by one more run of them, because a check fails for a slow machine or a flaky test more
@@ -1868,8 +1884,14 @@ the commit is on the base, and there is no check of the forge to run again.
 | `LAND_RECHECK` is set, and less than 15 minutes ago this same commit of the branch met this same tip of the base and the tip failed the check too | exit 75; nothing is run | `landing: <base> at <commit> fails the check too, without this change; trying again later` |
 | the remote refuses the push and the base has moved | keeps the slot and goes round again from the read of the pull request, on the new tip ([below](#when-the-base-moves-during-a-landing)). The base is never forced; the pull request's branch is put back first | |
 | the same, and the stage's limit has no room for the next check at its bound and 300 seconds more | exit 75; the next run starts with the full check | `landing: <base> moved while the change was checked, landing again` |
-| the remote refuses the push and the base has not moved | `{ "result": "failed", "reason" }`: the remote's rules do not allow a direct landing, what to change, and the remote's own words when it sent any (never git's, which can quote the remote's address) | |
+| the remote refuses the push and the base has not moved | `{ "result": "failed", "reason" }`: the remote's rules do not allow a direct landing, what to change, and the remote's own words, or git's where it sent none | |
 | the remote takes the push | when there is a pull request and `gh` reads it: waits a few seconds for the forge to show it as merged and adds a comment naming the commit, the checks that ran, the tip each ran on and how often the base moved; one that is still open is closed with that comment, and one that `gh` does not close because it has merged by then gets the comment only. `{ "result": "merged", "commit", "checked" }`. A pull request that could not be told or closed is a `note` in the outputs, never a failed landing. After a `LAND_CHECK` the `note` also holds the end of what the check printed, cut as for a failed one | |
+
+**When a git command fails** and the landing cannot go on, the task fails with a sentence that names
+the step, and behind it what git said: `git could not read the task's branch; run ofs retry; git said:
+fatal: ...`. That is the first line of git's error that starts with `fatal:` or `error:`, else its first
+line: at most 200 characters, without control characters and without the user and password of an
+address (D-missing-run-4). The scripts of a [mend task](#when-the-target-branch-is-red) do the same.
 
 When a check ran or the base moved, every outcome but a wait also carries `ran`, each check of this run
 with the tip it ran on and how it ended (`LAND_CHECK on main at <commit> passed; ...`, the end of
@@ -2341,7 +2363,7 @@ condition asks `mend.mjs unasked main`, which asks the forge about the commit on
 When the landing of a revert nobody was asked about ends `behind` or `broken`, the task comes back
 with another change. This factory's `deliver` therefore goes straight to `land` only when a person
 answered `ship` in the last visit of that stage (`{ gate: ship, of: ship, equals: ship }`). Any other
-delivery goes through `ship`, where the gate decides about the change as it is now (884).
+delivery goes through `ship_note` and `ship`, where the gate decides about the change as it is now (884).
 
 **No task decides this for itself.** `mend.mjs` is a file of the task's own worktree. So the line in
 `factory.yaml` that asks it, at the delivery's check and at the gate, first compares every file under

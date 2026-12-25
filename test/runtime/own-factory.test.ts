@@ -265,7 +265,7 @@ describe.concurrent("a task of factory/", () => {
 
     // implement, review, deliver, ship — and the gate is open, so the task is not finished.
     const first = logOf(s, taskId);
-    expect(stagesOf(first)).toEqual([...ROUND, "ship"]);
+    expect(stagesOf(first)).toEqual([...ROUND, "ship_note", "ship"]);
 
     expectBaseCameFromTheLog(s, first);
 
@@ -295,7 +295,14 @@ describe.concurrent("a task of factory/", () => {
     });
     expect(reworked.err).toBe("");
     const again = logOf(s, taskId);
-    expect(stagesOf(again)).toEqual([...ROUND, "ship", ...ROUND, "ship"]);
+    expect(stagesOf(again)).toEqual([
+      ...ROUND,
+      "ship_note",
+      "ship",
+      ...ROUND,
+      "ship_note",
+      "ship",
+    ]);
     expect(prCalls(s.gh.calls())).toEqual([
       "pr list",
       "pr create",
@@ -371,7 +378,7 @@ describe.concurrent("factory verification", () => {
     });
     const run = await s.run("Fix it.");
     const events = logOf(s, taskIdFrom(run.out));
-    expect(stagesOf(events)).toEqual([...ROUND, ...ROUND, "ship"]);
+    expect(stagesOf(events)).toEqual([...ROUND, ...ROUND, "ship_note", "ship"]);
     expect(
       s.drivers
         .calls()

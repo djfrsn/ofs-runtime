@@ -182,7 +182,7 @@ describe("factory/", () => {
     expect(land?.to).toMatchObject([
       { stage: "deliver", "x-ofs": { when: { equals: "behind" } } },
       { stage: "implement", "x-ofs": { when: { equals: "broken" } } },
-      { stage: "ship", "x-ofs": { when: { equals: "failed" } } },
+      { stage: "ship_note", "x-ofs": { when: { equals: "failed" } } },
       { stage: "end", "x-ofs": { when: { in: ["merged", "delivered"] } } },
     ]);
     // Nobody is asked at the gate again for a change that a person accepted before, and only then:
@@ -192,7 +192,7 @@ describe("factory/", () => {
         stage: "land",
         "x-ofs": { when: { gate: "ship", of: "ship", equals: "ship" } },
       },
-      { stage: "ship" },
+      { stage: "ship_note" },
     ]);
   });
 

@@ -23,7 +23,8 @@
 //       red      it failed: `implement`, whatever the verdict, with the failed `tests` and their
 //                errors. This counts as the one time a commit is sent back, as above
 //       main     what failed is red on main where the branch stands, too: the verdict decides
-//       missing  there is no result to use: the verdict decides, and its `reason` says why
+//       missing  there is no result to use: the verdict decides, and its `reason` says why. With
+//                `ran: false` no run was ever started. The stage `ship` puts it before the note
 //   75  the checks or the browser run have not ended, or their failed jobs run again:
 //       { "waiting": "early checks: ..." }; run again later
 //   1   a setting is missing or wrong, with one sentence on standard error.

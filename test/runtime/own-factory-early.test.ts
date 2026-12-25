@@ -53,6 +53,7 @@ describe.concurrent("factory/ with the early checks", () => {
       ...ROUND,
       "pages_changed",
       "deliver",
+      "ship_note",
       "ship",
     ]);
 
@@ -122,6 +123,7 @@ describe.concurrent("factory/ with the early checks", () => {
       ...ROUND,
       "pages_changed",
       "deliver",
+      "ship_note",
       "ship",
     ]);
   });
@@ -137,6 +139,7 @@ describe.concurrent("factory/ with the early checks", () => {
       ...ROUND,
       "pages_changed",
       "deliver",
+      "ship_note",
       "ship",
     ]);
     expect(results(events)).toMatchObject([

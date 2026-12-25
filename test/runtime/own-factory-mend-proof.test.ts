@@ -37,6 +37,7 @@ describe(
       expect(task.stages(), task.why()).toEqual([
         "mend",
         "deliver",
+        "ship_note",
         "ship",
         "land",
       ]);
@@ -69,9 +70,11 @@ describe(
         expect(task.stages(), task.why()).toEqual([
           "mend",
           "deliver",
+          "ship_note",
           "ship",
           "land",
           ...again,
+          "ship_note",
           "ship",
         ]);
         expect(task.gates()).toEqual(["ship"]);
@@ -86,7 +89,12 @@ describe(
         proven: "land",
         breaks: "factory/land/new.mjs",
       });
-      expect(task.stages(), task.why()).toEqual(["mend", "deliver", "ship"]);
+      expect(task.stages(), task.why()).toEqual([
+        "mend",
+        "deliver",
+        "ship_note",
+        "ship",
+      ]);
       expect(task.gates()).toEqual(["ship"]);
       expect(task.checksRun()).toBe(1);
     });
@@ -135,7 +143,12 @@ describe(
         proven: "land",
         buried: true,
       });
-      expect(task.stages(), task.why()).toEqual(["mend", "deliver", "ship"]);
+      expect(task.stages(), task.why()).toEqual([
+        "mend",
+        "deliver",
+        "ship_note",
+        "ship",
+      ]);
       expect(task.gates()).toEqual(["ship"]);
       await task.answer("ship");
       expect(task.completed(), task.why()).toBe(true);

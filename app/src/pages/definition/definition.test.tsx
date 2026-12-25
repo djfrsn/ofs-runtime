@@ -112,6 +112,19 @@ test("a file in a folder that is closed at first is shown with its folder open",
   ).toBe("benchmarks/checkout/tasks/rounding.yaml");
 });
 
+test("files that are behind the remote branch are a warning: how many commits and since when", async () => {
+  await open("behind");
+  expect(main().querySelector(".kit-file-facts")?.textContent).toContain(
+    "1 warning",
+  );
+  const finding = within(
+    screen.getByRole("list", { name: "Findings" }),
+  ).getByRole("listitem");
+  expect(finding.textContent).toContain(
+    "Warning: the factory's files are old: behind origin/main since 2026-01-12 09:10 UTC by 4 commits",
+  );
+});
+
 test("errors are counted in place of Valid, and each is a finding", async () => {
   await open("errors");
   expect(main().querySelector(".kit-file-facts")?.textContent).toContain(

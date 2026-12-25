@@ -185,10 +185,27 @@ export function git(args, options = {}) {
   };
 }
 
-/** What a git command printed, or an error that names the step, never git's own words. */
+/** Most characters of git's own words in a sentence. */
+const SAID_LIMIT = 200;
+
+/**
+ * What stands behind a sentence about a git command that failed: the first line of git's error, or
+ * nothing when it printed none. A line that only warns or hints is passed over when there is
+ * another. The sign-in of an address is left out.
+ */
+export function gitSaid({ err }) {
+  const lines = err
+    .split(/[\r\n]+/)
+    .map((line) => plain(line.replace(/(:\/\/)[^\s/@]+@/g, "$1"), SAID_LIMIT))
+    .filter(Boolean);
+  const said = lines.find((line) => /^(?:fatal|error):/.test(line)) ?? lines[0];
+  return said === undefined ? "" : `; git said: ${said}`;
+}
+
+/** What a git command printed, or an error that names the step, with git's own words behind it. */
 function must(args, what) {
   const run = git(args);
-  if (!run.ok) throw new Error(`git could not ${what}; run ofs retry`);
+  if (!run.ok) throw new Error(`git could not ${what}; run ofs retry${gitSaid(run)}`);
   return run.out;
 }
 
@@ -923,8 +940,9 @@ async function runCheck(at, name, { command, bound, tree, log, options }) {
 }
 
 function makeTree(tree, commit) {
-  if (!git(["worktree", "add", "--detach", tree, commit]).ok)
-    throw new Error("git could not make the temporary worktree; run ofs retry");
+  const made = git(["worktree", "add", "--detach", tree, commit]);
+  if (!made.ok)
+    throw new Error(`git could not make the temporary worktree; run ofs retry${gitSaid(made)}`);
 }
 
 /**
@@ -996,7 +1014,8 @@ function changedPaths(from, to, specs = []) {
     ["diff-tree", "-r", "--name-only", "--no-renames", "-z", from, to, "--", ...specs],
     { cwd: top },
   );
-  if (!run.ok) throw new Error("git could not list the files that changed; run ofs retry");
+  if (!run.ok)
+    throw new Error(`git could not list the files that changed; run ofs retry${gitSaid(run)}`);
   return run.out.split("\0").filter(Boolean);
 }
 
@@ -1291,15 +1310,11 @@ function push(at, group, receipt) {
   dropKept();
   if (moves.map((move) => putBack(dir, move)).includes(false)) return { refused: notBack(remote) };
   if (now !== tip) return { refused: MOVED };
-  // The remote's own words, when it sent any: they name the rule. Never git's, which can
-  // quote the remote's address.
-  const said = pushed.err
-    .split("\n")
-    .filter((line) => line.startsWith("remote:"))
-    .map((line) => line.slice(7))
-    .join(" ");
+  // The remote's own words, when it sent any: they name the rule. Without them git's.
+  const remotes = pushed.err.split("\n").filter((line) => line.startsWith("remote:"));
+  const said = plain(remotes.map((line) => line.slice(7)).join(" "), 400);
   const reason = plain(
-    `${remote} refused the push to ${base}, which had not moved: ${RULES}. Allow the factory's sign-in to push to ${base}, or set LAND_BY to queue, merge or person.${said ? ` The remote said: ${plain(said, 400)}` : ""}`,
+    `${remote} refused the push to ${base}, which had not moved: ${RULES}. Allow the factory's sign-in to push to ${base}, or set LAND_BY to queue, merge or person.${said ? ` The remote said: ${said}` : gitSaid(pushed).replace("; git", " Git")}`,
     REASON_LIMIT,
   );
   return { refused: { result: "failed", reason } };
@@ -1312,7 +1327,7 @@ function squash({ env, pull, tip, head, tree, parent }) {
   });
   if (!commit.ok)
     throw new Error(
-      "git could not write the commit (is user.name and user.email set for this checkout?); run ofs retry",
+      `git could not write the commit (is user.name and user.email set for this checkout?); run ofs retry${gitSaid(commit)}`,
     );
   return commit.out;
 }
@@ -1494,7 +1509,7 @@ async function round(env, landing, vouch) {
     };
   if (!merged.ok)
     throw new Error(
-      `git could not merge ${base} and the task's branch (git 2.38 or newer is needed, and the two must share history); run ofs retry`,
+      `git could not merge ${base} and the task's branch (git 2.38 or newer is needed, and the two must share history); run ofs retry${gitSaid(merged)}`,
     );
   const tree = merged.out.split("\n")[0];
   if (tree === must(["rev-parse", `${tip}^{tree}`], "read the base"))

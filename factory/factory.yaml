@@ -490,9 +490,9 @@ blueprint:
         { "result": "implement" | "deliver", "review": { "verdict": "...", "findings": [...] },
         "checks": "green" | "red" | "unused", "commit": "...", "reason": "...",
         "failedJobs": [...], "logs": [...], "rerun": [...], "browser": { "state": "green" | "red" |
-        "main" | "missing", "reason": "...", "run": "...", "tests": [...] } }. `rerun` is there when
+        "main" | "missing", "reason": "...", "run": "...", "tests": [...], "ran": false } }. `rerun` is there when
         failed jobs ran again, and says how each ended before that. `browser` is there when the
-        change touches the page.
+        change touches the page, and its `ran` is there when no run was ever started.
       x-ofs:
         run:
           shell: sh
@@ -684,20 +684,19 @@ blueprint:
         # to the gate, also after a conflict the implementer resolved and the review approved
         # (833). The same holds for a landing that found the change broken: it was fixed and
         # reviewed since, and nobody is asked again (828). A landing that failed goes
-        # through `ship` again, which starts without an answer. The condition is the answer and
+        # through `ship_note` and `ship` again, which starts without an answer. The condition is the answer and
         # not the landing's result: a change nobody was asked about, a proven revert for one, may
         # be another one after its landing, so `ship` decides about it anew (884).
         - stage: land
           when: The ship gate was answered 'ship' for this change and the landing sent it back.
           x-ofs:
             when: { gate: ship, of: ship, equals: ship }
-        - stage: ship
+        - stage: ship_note
           when: Any other delivery.
 
-    ship:
+    ship_note:
       description: >-
-        Writes the note for the person who decides whether the change is merged. Changes to the
-        control room and the documents alone pass without asking.
+        Writes the note for the person who decides whether the change is merged.
       worker: reporter
       prompt:
         file: stages/ship.md
@@ -731,6 +730,55 @@ blueprint:
             timeoutSeconds: 120
             # It only reads the log.
             weight: 0
+      to: ship
+
+    # The gate, on the note as the reporter wrote it. No agent turn: the command puts one sentence in
+    # front of it when the browser tests of a changed page gave no result, so that this does not hang
+    # on what the reporter writes. It reads what `early_started` and `early_result` said in their last
+    # visits from their outputs files, which the runtime keeps beside its own. It stops nothing: with
+    # nothing to read, the note stays as it is. It stands here and not in a script, which would be the
+    # task's own.
+    ship:
+      description: >-
+        Asks a person whether the change is merged. Changes to the control room and the documents
+        alone pass without asking.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it takes the note and says first when
+        the browser tests of a changed page gave no result, and why.
+      outputs: The note for the person who decides whether this change is merged.
+      x-ofs:
+        outputSchema:
+          type: object
+          required: [note]
+          properties:
+            note: { type: string }
+        run:
+          shell: sh
+          command: >-
+            node -e '
+            const fs=require("node:fs"),path=require("node:path"),file=process.env.OFS_OUTPUTS_FILE,dir=path.dirname(file);
+            const last=stage=>{
+            const visits=fs.readdirSync(dir).filter(f=>f.startsWith(stage+"-")).map(f=>parseInt(f.slice(stage.length+1),10)).filter(n=>n>0);
+            try{return JSON.parse(fs.readFileSync(path.join(dir,stage+"-"+Math.max(...visits)+".json"),"utf8"))}catch{return {}}};
+            const asked=last("early-started"),seen=last("early-result").browser;
+            const never=seen?seen.ran===false:asked.browser==="failed";
+            const missing=seen?seen.state==="missing":never;
+            const why=()=>never&&asked.browser==="failed"?"they could not be started: "+asked.reason:
+            never&&asked.browser===undefined?"the stage early_started did not ask the forge for them":seen.reason;
+            const lines=process.env.NOTE.split("\n");
+            const said=!missing?[]:[(never?"The browser tests did not run on this change":"The browser tests of this change gave no result")
+            +", and the landing does not run them: "+why().replace(/\.$/,"")+"."];
+            const url=missing&&/^https?:\/\/\S+$/.test(lines[0].trim())?[lines.shift().trim()]:[];
+            const note=missing?[...url,...said,lines.join("\n").trim()].join("\n\n"):process.env.NOTE;
+            fs.writeFileSync(file,JSON.stringify({note}))'
+          timeoutSeconds: 60
+          # It only reads two small files.
+          weight: 0
+          # It writes nothing but its outputs: safe to run again after a stop.
+          rerun: true
+          env:
+            NOTE: "{{outputs.ship_note.note}}"
       gates:
         ship:
           prompt: >-
@@ -890,7 +938,7 @@ blueprint:
             when: { output: result, equals: broken }
         # What no agent can mend: the rules of main refused the push, a check could not be started,
         # or the settings do not fit. A person decides, with the reason in the note.
-        - stage: ship
+        - stage: ship_note
           when: Main did not take the push, or the check could not be run.
           x-ofs:
             when: { output: result, equals: failed }

@@ -81,6 +81,7 @@ import {
   DRIVERS,
   fetchTip,
   git,
+  gitSaid,
   killTree,
   main as landDirect,
   landingPaths,
@@ -133,10 +134,10 @@ function count(env, name, fallback) {
   return value;
 }
 
-/** What a git command printed, or an error that says what could not be done. */
+/** What a git command printed, or an error that says what could not be done and what git said. */
 function must(args, what, options) {
   const run = git(args, options);
-  if (!run.ok) throw new Error(`git could not ${what}; run ofs retry`);
+  if (!run.ok) throw new Error(`git could not ${what}; run ofs retry${gitSaid(run)}`);
   return run.out;
 }
 

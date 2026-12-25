@@ -132,10 +132,10 @@ describe("the steps ahead in this repository's factory", () => {
     const way = [...EARLY, "early_result", "pages_changed", "deliver"];
     const outputs = { ...started };
     expect(ahead(own, way, { outputs })).toEqual({
-      steps: ["ship", "land"],
+      steps: ["ship_note", "ship", "land"],
       ends: end,
     });
-    expect(ahead(own, [...way, "ship"], { outputs })).toEqual({
+    expect(ahead(own, [...way, "ship_note", "ship"], { outputs })).toEqual({
       steps: ["land"],
       ends: end,
     });

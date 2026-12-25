@@ -30,6 +30,7 @@ const PAGE: DrawnSection = {
     "A worker's file open",
     "A file in a folder that is closed at first",
     "A warning",
+    "Files that are behind the remote branch",
     "An error and a warning",
     "A file the server does not show",
     "An address that names a file that is not listed",

@@ -33,3 +33,13 @@ export function printCommandEnv(io: CliIO, names: readonly string[]): void {
     "      a proof command also gets its own OFS_* variables (docs/proof.md) and never the agents' model credentials.\n",
   );
 }
+
+/** A line and, under it, one line for each diagnostic. */
+export function withDiagnostics(
+  line: string,
+  diagnostics: readonly Diagnostic[],
+): string {
+  return [line, ...diagnostics.map((d) => `  ${formatDiagnostic(d)}`)].join(
+    "\n",
+  );
+}

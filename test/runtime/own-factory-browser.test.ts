@@ -4,9 +4,8 @@
  * result that is missing goes to the person at the ship gate (docs/delivery.md, "The browser suite
  * beside the review"). What the scripts decide by themselves is in `test/factory/browser.test.ts`.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { BESIDE } from "../helpers/beside.js";
 import {
   browserRed,
@@ -27,7 +26,7 @@ import {
   setup,
   stagesOf,
 } from "./own-factory-early-setup.js";
-import { FACTORY, LANDING_SEED, ownFactoryStages } from "./own-factory-yaml.js";
+import { LANDING_SEED, ownFactoryStages } from "./own-factory-yaml.js";
 
 const temp = useTemp("file");
 const TITLE = "a long name";
@@ -38,16 +37,26 @@ const NONE_YET: GhReply[] = [
 ];
 
 /** The factory with an implementer that changes a page, and the calls that started the suite. */
-async function withPage(rounds: Round[]) {
+async function withPage(rounds: Round[], also = NONE_YET) {
   const s = await setup(temp, rounds, {
     seed: { ...SEED, ...LANDING_SEED },
     files: (visit) => ({
       "app/src/page.ts": `export const visit = ${visit};\n`,
     }),
-    also: NONE_YET,
+    also,
   });
+  /** The note a person reads at the open `ship` gate. */
+  const noteOf = (id: string) => {
+    const opened = s
+      .events(id)
+      .flatMap((e) => (e.type === "gate.opened" ? [e.payload] : []))
+      .at(-1);
+    const { gate, presented } = present(opened, "an open gate");
+    expect(gate).toBe("ship");
+    return z.object({ note: z.string() }).parse(JSON.parse(presented)).note;
+  };
   const starts = () => s.gh.calls().filter(({ args }) => isStart(args));
-  return { ...s, starts };
+  return { ...s, starts, noteOf };
 }
 
 /** What the forge says when the required checks passed and the browser run said `replies`. */
@@ -90,6 +99,7 @@ describe.skipIf(process.platform === "win32")(
         { result: "implement", checks: "green", browser: { state: "red" } },
         { result: "deliver", checks: "green", browser: { state: "green" } },
       ]);
+      expect(s.noteOf(task.id)).not.toContain("browser tests");
       // One run for each round, on the task's branch.
       const branch = `ofs/${task.id}`;
       expect(
@@ -124,14 +134,34 @@ describe.skipIf(process.platform === "win32")(
           },
         },
       ]);
-      // The one who writes the note has it, and is told to say it.
-      const note = present(s.promptOf("ship"), "the prompt of the note");
-      expect(note).toContain(reason);
-      expect(note).toContain(
-        readFileSync(join(FACTORY, "stages/ship.md"), "utf8")
-          .split("\n")
-          .find((line) => line.includes("`early_result`")),
+      // Said by the runtime and not by the one who writes the note; the gate is open all the same.
+      const [address, first, ...rest] = s.noteOf(task.id).split("\n\n");
+      expect(address).toMatch(/^https:/);
+      expect(first).toMatch(
+        /^The browser tests of this change gave no result, /,
       );
+      expect(first).toContain(reason);
+      expect(rest).toEqual(["One function and its test."]);
+    });
+
+    it("says first at the ship gate that the browser tests did not run, and why, when they could not be started", async () => {
+      const refusal = "HTTP 403: the workflow is disabled";
+      const s = await withPage(
+        [{ forge: green((commit) => [listed(commit)]) }],
+        [
+          { match: ["workflow", "run"], stderr: refusal, exitCode: 1 },
+          { match: ["api"], stdout: '{"workflow_runs":[]}' },
+        ],
+      );
+      // More than the time a run may be missing from the forge's list.
+      s.clock.ahead = -180_000;
+      const task = await s.run();
+      expect(task.status, task.why).toBe("waiting_gate");
+      const [address, first] = s.noteOf(task.id).split("\n\n");
+      expect(address).toMatch(/^https:/);
+      expect(first).toMatch(/^The browser tests did not run on this change, /);
+      expect(first).toContain(refusal);
+      expect(s.turnsOf("ship_note")).toBe(1);
     });
 
     it("lets a change go on whose browser test is red on main too, and records why", async () => {

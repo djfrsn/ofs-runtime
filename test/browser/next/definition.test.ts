@@ -28,6 +28,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["a-worker", /this is text, never markup/],
   ["in-a-closed-folder", /rounding\.yaml/],
   ["warning", /the role reviewer is not mapped on this machine/],
+  ["behind", /behind origin\/main since 2026-01-12/],
   ["errors", /names a worker the factory does not have/],
   ["file-gone", /This file is not among the factory's files/],
   ["not-listed", /This file is not among the factory's files/],

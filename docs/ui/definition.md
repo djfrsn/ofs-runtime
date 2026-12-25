@@ -23,7 +23,9 @@ Then the files beside the text of one:
   ever markup. A long line scrolls in the box. The open file is named in the address
   (`?file=<name>`), so it can be sent to somebody; without one it is the factory file.
 - **Diagnostics**: each finding of the factory's map with the file and the place in it that it
-  names, and its code; then what was counted without a finding (workers, stage prompts). **Go to
+  names, and its code. One of them, `factory/behind`, says that the files are older than the ones on
+  the remote branch: by how many commits and since when
+  ([`config.md`](../config.md#when-the-checkout-is-behind)). Then what was counted without a finding (workers, stage prompts). **Go to
   line** is off: a finding names a place in a file as a pointer, not as a line.
 
 A file the server refuses (too large, not text, no longer listed) says why in place of its text.

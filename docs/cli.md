@@ -340,7 +340,9 @@ example-org/web -> /path/to/src/web2
 
 Registered factories with their path, where new tasks read the factory from (`source: the
 working tree`, or `source: branch origin/main, …`; field `source` with `--json`, present for a
-branch; [`config.md`](config.md#where-a-factory-is-read-from)), running and queued tasks, tasks
+branch; [`config.md`](config.md#where-a-factory-is-read-from)), a line `behind:` when those files are
+older than the ones on the remote branch, with by how many commits and since when (field `behind`;
+[`config.md`](config.md#when-the-checkout-is-behind)), running and queued tasks, tasks
 waiting at a gate, tasks waiting to run a command again
 ([`execution.md`](execution.md#running-a-command-again-later)) or for a usage limit of their agent
 ([`execution.md`](execution.md#an-agent-at-its-usage-limit)), and open gates.
@@ -364,6 +366,10 @@ itself uses), with the `gh auth login` command when it is not
 started with `ofs run --onto` gets a line `<factory> stacks` as well: whether the `gh stack`
 extension a stacked delivery needs is installed, with the `gh extension install github/gh-stack`
 command when it is not ([`delivery.md`](delivery.md#the-stack)).
+A factory whose files are older than the ones on the remote branch of their checkout gets a warning
+`<factory> files`, also with `--offline`: by how many commits that change the factory, since when, and
+when that branch was last fetched. The doctor does not fetch it
+([`config.md`](config.md#when-the-checkout-is-behind)).
 A factory without the built-in scorer gets a line `<factory> quality scorer`: the command that copies
 its file into the factory ([`measure.md`](measure.md#the-built-in-scorer-quality)). It is no problem,
 and the doctor writes nothing.

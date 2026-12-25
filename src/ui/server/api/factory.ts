@@ -8,7 +8,7 @@
  *                                (`?stage=<name>` adds that stage's recent entries)
  *   GET /api/factory/<id>/files and /file        the factory's own files (`files.ts`)
  *
- * The map comes from the factory's files (`factory-map.ts`); the live layer comes from the event
+ * The map comes from the factory's files (`factory-map.ts`, `map-behind.ts`); the live layer comes from the event
  * log through the per-factory index, so a new event moves it without a reload.
  */
 import type { RegisteredFactory } from "../../../registry/config.js";
@@ -22,9 +22,9 @@ import type {
 } from "../api-types.js";
 import { labelsOf } from "../../../deliver/state.js";
 import { titleOf, type UiContext } from "../context.js";
-import { factoryMap } from "../factory-map.js";
 import { routes as fileRoutes } from "./files.js";
 import { HttpError } from "../http.js";
+import { currentMap } from "../map-behind.js";
 import type { Route } from "../routes.js";
 
 /** Statuses of a task that has not finished: it is somewhere in the blueprint right now. */
@@ -108,7 +108,7 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/factory\/(?<id>[^/]+)$/,
     handle: ({ ctx, params }) =>
-      factoryMap(ctx, entry(ctx, params["id"] ?? "")),
+      currentMap(ctx, entry(ctx, params["id"] ?? "")),
   },
   {
     pattern: /^\/api\/factory\/(?<id>[^/]+)\/live$/,

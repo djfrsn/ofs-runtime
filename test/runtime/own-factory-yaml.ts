@@ -166,8 +166,8 @@ export function factoryCopy(
   // The check of the note asks `ofs`, which only a built runner puts on the path of a command. It is
   // tested in `own-factory-note.test.ts`.
   const ship = present(
-    doc.blueprint.stages["ship"]?.["x-ofs"],
-    "x-ofs of ship",
+    doc.blueprint.stages["ship_note"]?.["x-ofs"],
+    "x-ofs of ship_note",
   );
   expect(ship.checks).toMatchObject([{ name: "note" }]);
   ship.checks = [];
@@ -233,7 +233,7 @@ export function ownFactoryRules(
     },
     {
       kind: "stage",
-      stage: "ship",
+      stage: "ship_note",
       // The note names the pull request, which the stage reads from the outputs of `deliver`.
       reply: (turn) =>
         reply.done({

@@ -28,7 +28,12 @@ describe("factory/ when main is red", BESIDE, () => {
 
   it("delivers a revert to the ship gate, without a turn of the implementer", async () => {
     const task = await mended("strategy.revert-first.mjs");
-    expect(task.stages(), task.why()).toEqual(["mend", "deliver", "ship"]);
+    expect(task.stages(), task.why()).toEqual([
+      "mend",
+      "deliver",
+      "ship_note",
+      "ship",
+    ]);
     expect(task.gates()).toEqual(["ship"]);
     const pushed = task.pushed();
     expect(pushed("%s")).toBe('Revert "Greet louder"');
@@ -47,6 +52,7 @@ describe("factory/ when main is red", BESIDE, () => {
       "review",
       "pages_changed",
       "deliver",
+      "ship_note",
       "ship",
     ]);
     // One commit concludes the merge the implementer was told to make, with the fix in it.
@@ -72,6 +78,7 @@ describe("factory/ when main is red", BESIDE, () => {
       "mend",
       "mend_revert",
       "deliver",
+      "ship_note",
       "ship",
     ]);
     expect(reverted.pushed()("%s")).toBe('Revert "Greet louder"');

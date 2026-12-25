@@ -290,6 +290,14 @@ function sourceFolders(text: string, prefix: string): string[] {
   return [...folders];
 }
 
+/** The folders of the factory's files (`prefix/`), by its `factory.yaml`; none: all of the repository. */
+export function factoryFolders(text: string, prefix: string): string[] {
+  const folders = sourceFolders(text, prefix);
+  return prefix === "" || folders.includes(".")
+    ? []
+    : [prefix, ...folders.map((folder) => `${folder}/`)];
+}
+
 /** A folder standing for the top of the repository, to resolve a path as the loader does. */
 const TOP = resolve(sep, "repository-top");
 
@@ -382,12 +390,7 @@ export async function treeOf(
     throw new FactorySourceError(
       `factory ${name}: commit ${commit} has no factory.yaml in ${where}`,
     );
-  const folders = sourceFolders(text, prefix);
-  // A source at the top of the repository (`..` from a folder one down) takes all of it.
-  const paths =
-    prefix === "" || folders.includes(".")
-      ? []
-      : [prefix, ...folders.map((f) => `${f}/`)];
+  const paths = factoryFolders(text, prefix);
   const listed = await treeFiles(at, commit, paths);
   const files = links ? listed.files.filter((f) => !isLink(f)) : listed.files;
   links?.push(...listed.files.filter(isLink));

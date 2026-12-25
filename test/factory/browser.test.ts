@@ -346,6 +346,7 @@ describe("factory/land/early.mjs, for a browser run without a result", () => {
       result: "deliver",
       browser: {
         state: "missing",
+        ran: false,
         reason: expect.stringContaining("no browser run"),
       },
     });

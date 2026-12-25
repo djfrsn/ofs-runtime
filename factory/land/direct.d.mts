@@ -1,6 +1,9 @@
 /** The longest reason written to the outputs, in characters. */
 export const REASON_LIMIT: number;
 
+/** What stands behind the sentence of a git command that failed: `; git said: ...`, or nothing. */
+export function gitSaid(run: { err: string }): string;
+
 /** The folder under the git common directory that holds the landing slot. */
 export const SLOT_DIR: string;
 
