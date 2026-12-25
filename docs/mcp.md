@@ -113,6 +113,8 @@ guarantees as the last run found them, and `runs`, how many runs there were.
 **Acceptance criteria** (`start_task`): `criteria` is a list of statements, one per entry, of what
 must be true when the work is done — the same thing `ofs run --criteria` reads from a file
 ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)).
+Best written as outcomes someone can observe, not as instructions
+([`review.md`](review.md#how-a-criterion-is-written)); any wording is taken.
 They are recorded with the task as `AC1`, `AC2`, ... in the order given, are on the record
 `get_task` returns (`criteria`), reach the implementing stages' prompt, and are answered one by
 one by a review. After an answer at a gate changed them (`ofs answer --criteria` or its single

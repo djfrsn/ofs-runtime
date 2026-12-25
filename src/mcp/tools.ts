@@ -123,7 +123,7 @@ export const schemas = {
       .array(z.string().min(1))
       .optional()
       .describe(
-        "The acceptance criteria of the request, one statement per entry, when the user gives them or the factory requires them (x-ofs.request.criteria: required): what must be true when the work is done, best written as given/when/then. They are recorded with the task as AC1, AC2, ... in this order, given to the implementing stages, and validated one by one by a review.",
+        "The acceptance criteria of the request, one statement per entry, when the user gives them or the factory requires them (x-ofs.request.criteria: required): what must be true when the work is done. Best written as outcomes someone can observe (given/when/then), not as instructions, which go in the request. They are recorded with the task as AC1, AC2, ... in this order, given to the implementing stages, and validated one by one by a review.",
       ),
     name: z
       .string()

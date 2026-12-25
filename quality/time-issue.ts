@@ -46,6 +46,18 @@ export function issuesFor<Issue extends FixIssue>(
   );
 }
 
+/** Where the forge says what a suite took on a change: a pull request runs all but the browser suite. */
+function reportOf(suite: Suite): string {
+  const summary = `The forge reports the time under "Test time, ${suite}" in the summary of the run`;
+  return suite === "browser"
+    ? `${summary} of the workflow \`browser\`. A pull request does not start that workflow; once the branch is on the forge, \`gh workflow run browser.yml --ref <branch>\` does.`
+    : `${summary} of the workflow \`ci\`, which each push to the pull request starts.`;
+}
+
+/** What every one of these issues says of measuring while the work goes on. */
+const WHILE_WORKING =
+  "While working, compare on one machine: run a file alone as it was and as it is now";
+
 /** A test file, and what it took in the runs that count. */
 export interface SlowFile {
   readonly name: string;
@@ -89,13 +101,15 @@ The runs:
 
 ${runList(took)}
 
-Find what the time goes to and remove it: setup that is repeated, programs started more often than the cases need, waiting. Where the cases need the time, split the file.
+Find what the time goes to and remove it: setup that is repeated, programs started more often than the cases need, waiting. Where the cases need the time, split the file. The cases stay in that file or in one split from it. Raise no number in \`quality/pins/time.json\`.
+
+${WHILE_WORKING}. Aim for at most three quarters of the old time for the longest file that holds its cases, so that a slow runner does not put it over the limit again. ${reportOf(suite)}
 
 ## Acceptance criteria
 
-1. Given every case that was in \`${name}\` before the change, when the tests run, then each still runs and passes, in that file or in one split from it, with none skipped and no assertion weakened.
-2. Given one machine, when the file as it was and each file that now holds its cases are run alone, then the longest of them takes at most three quarters of the time the old file took.
-3. Given \`quality/pins/time.json\`, then no number in it is higher than before.
+1. Given the change, when the forge reports the time of the suite, then no file that holds these cases takes longer than the ${pin.fileSeconds} s one file may take.
+2. Given every case the slow file held before, when the suite runs on the change, then each still runs, passes and checks what it checked, with none skipped.
+3. Given the time limits of this project, when the change lands, then none is higher than before.
 `,
   };
 }
@@ -160,13 +174,15 @@ The slowest files by their median over these runs, from the first test's start t
 ${slow.join("\n")}
 \`\`\`
 ${notHere(worked)}
-Find what the time of the slowest files goes to and remove it: setup that is repeated, programs started more often than the cases need, waiting. Where a lower level can hold a case, move it there. Splitting a file does not help here: the sum stays as it is.
+Find what the time of the slowest files goes to and remove it: setup that is repeated, programs started more often than the cases need, waiting. Where a lower level can hold a case, move it there. Splitting a file does not help here: the sum stays as it is. Raise no number in \`quality/pins/time.json\`.
+
+${WHILE_WORKING}, for each file you change. Aim to save at least a tenth of the budget together, because the forge's runs of the same files differ. ${reportOf(suite)}
 
 ## Acceptance criteria
 
-1. Given every case that was in a changed test file before the change, when the tests run, then what it checked is still checked, in that file or at a lower level, with none skipped and no assertion weakened.
-2. Given one machine, when each changed file is run alone before and after the change, then together they save at least a tenth of the suite's budget of ${pin.totalSeconds} s.
-3. Given \`quality/pins/time.json\`, then no number in it is higher than before.
+1. Given the change, when the forge reports the time of the suite, then its files added up take no longer than the budget of ${pin.totalSeconds} s.
+2. Given everything the suite checked before, when the forge checks the change, then all of it is still checked, in this suite or at a lower level, and passes with nothing skipped.
+3. Given the time limits of this project, when the change lands, then none is higher than before.
 `,
   };
 }
