@@ -6,19 +6,19 @@ import {
   OutsideText,
   RunnerLine,
 } from "./automation-card.tsx";
-import { Off } from "./off.tsx";
+import { Button } from "./button.tsx";
+import { Icon } from "./icon.tsx";
+import { PlainPill } from "./record.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
 const end = (on: boolean) => (
   <>
-    <Off
-      text="Run now"
-      about="runs the automation once"
-      look="ghost"
-      icon="play"
-    />
+    <Button look="ghost" size="small">
+      <Icon name="play" />
+      Run now
+    </Button>
     <EndRule />
-    <OffSwitch label="Active on this machine" checked={on} />
+    <PlainPill text={on ? "On in its file" : "Off in its file"} />
   </>
 );
 
@@ -72,7 +72,7 @@ const CARDS: readonly BenchState[] = [
     ),
   },
   {
-    name: "One that nothing fires",
+    name: "One that is off, asked for",
     draw: () => (
       <AutomationCard
         tile="sun"
@@ -80,8 +80,13 @@ const CARDS: readonly BenchState[] = [
         fires="Schedule · 0 23 * * *"
         about="Score a sample of the day's tasks."
         facts={[
-          { label: "Last poll", value: "Never" },
-          { label: "Next", value: "Not built yet", tone: "warn" },
+          { label: "Last start", value: "Never" },
+          { label: "Next", value: "Switched off in its file", tone: "warn" },
+          {
+            label: "Asked for",
+            value: "10:41 by sam · nothing starts until a runner is on",
+            tone: "warn",
+          },
         ]}
         file="automations/nightly/automation.md"
         quiet
@@ -132,7 +137,7 @@ const LINES: readonly BenchState[] = [
       <RunnerLine
         on
         title="Runner online"
-        text="2 of 5 polled on this machine"
+        text="3 of 5 fire by themselves"
         note="Automations fire only while the runner is running."
       />
     ),
@@ -143,7 +148,7 @@ const LINES: readonly BenchState[] = [
       <RunnerLine
         on={false}
         title="Runner offline"
-        text="nothing is polled"
+        text="none of 5 fires until it runs"
         note="Automations fire only while the runner is running."
       />
     ),
@@ -152,8 +157,8 @@ const LINES: readonly BenchState[] = [
     name: "A switch that is off, on and off",
     draw: () => (
       <>
-        <OffSwitch label="Active on this machine" checked />
-        <OffSwitch label="Active on this machine" checked={false} />
+        <OffSwitch label="Activate on this machine" checked />
+        <OffSwitch label="Activate on this machine" checked={false} />
       </>
     ),
   },

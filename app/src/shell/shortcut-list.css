@@ -1,0 +1,18 @@
+/* The keys take the room they need, and what they open has the rest. */
+.shell-shortcuts {
+  display: grid;
+  align-items: baseline;
+  margin: 0;
+  gap: var(--ofs-space-3) var(--ofs-space-6);
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.shell-shortcuts dt {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+}
+
+.shell-shortcuts dd {
+  margin: 0;
+  color: var(--ofs-ink-900);
+}

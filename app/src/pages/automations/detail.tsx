@@ -1,12 +1,12 @@
 /**
- * One automation, as the design's board of a poll's history has it: when it polled last and polls
- * next, what its file says of its trigger, its polls with the tasks each started, the items of the
- * last poll, and its limits.
+ * One automation, as the design's board of a poll's history has it: when it last ran and runs
+ * next, what its file says of its trigger, its runs with the tasks each started, what the last one
+ * came to, and its limits. The board is a poll's; one that starts a task by itself has the same
+ * parts in its own words (`WORDS`).
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  BoxedSwitch,
   DetailActions,
   DetailCard,
   DetailColumns,
@@ -29,12 +29,14 @@ import { Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Notice } from "../../kit/notice.tsx";
 import { Off } from "../../kit/off.tsx";
+import { PlainPill } from "../../kit/record.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { useClockTime } from "../../shell/clock.ts";
 import { placeOf } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
 import { History } from "./polls.tsx";
+import { RunNow } from "./run-now.tsx";
 import {
   type AutomationData,
   automationQuery,
@@ -45,6 +47,7 @@ import {
 } from "./reads.ts";
 import {
   agoWords,
+  clockWords,
   everyWords,
   firesWords,
   nameOf,
@@ -52,6 +55,9 @@ import {
   pollsWords,
   secondsWords,
   spanWords,
+  startsWords,
+  switchWords,
+  waitingWords,
 } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
@@ -62,6 +68,48 @@ const UNFINISHED = new Set([
   "waiting_gate",
   "waiting_retry",
 ]);
+
+/** What a run is called on the page: a poll, or the start of the automation's one task. */
+const WORDS = {
+  poll: {
+    one: "poll",
+    never: "It never polled",
+    many: pollsWords,
+    last: "Items in the last poll",
+    none: "It has not polled yet",
+    about:
+      "An item that has been seen never starts a second task. A poll records the items it started, refused or held, not those it had seen before.",
+  },
+  task: {
+    one: "start",
+    never: "It never started a task",
+    many: startsWords,
+    last: "The last start",
+    none: "It has not started a task yet",
+    about:
+      "Each time of its schedule starts one task, and so does each request to run it now.",
+  },
+} as const;
+
+const wordsOf = ({ kind }: AutomationData) =>
+  WORDS[kind === "poll" ? "poll" : "task"];
+
+/** What the page says over the numbers where the runner does not fire it by itself. */
+const NOTICE = {
+  poll: undefined,
+  schedule: undefined,
+  hook: "Nothing fires this automation by itself: a hook is not built yet. It runs when somebody asks.",
+  none: "Its file names no trigger: it runs only when somebody asks.",
+} as const;
+
+/** What the runner's absence means for it, by what fires it. */
+const MISSED = {
+  poll: "Polls missed while it is off are not made up. The first poll after it starts sees anything new.",
+  schedule:
+    "Times missed while it is off are not made up one by one: when it runs again, one late task starts.",
+  hook: "What is asked for while it is off waits for it.",
+  none: "What is asked for while it is off waits for it.",
+} as const;
 
 function Numbers({ data }: { readonly data: OneData }) {
   const { automation, polls, day, polling } = data;
@@ -74,10 +122,11 @@ function Numbers({ data }: { readonly data: OneData }) {
   ).length;
   const next = nextWords(automation, polling, now);
   const due = polling ? automation.nextDue : undefined;
+  const { one, never, many } = wordsOf(automation);
   return (
     <PollNumbers>
       <PollNumber
-        label="Last poll"
+        label={`Last ${one}`}
         value={lastPoll === undefined ? null : agoWords(lastPoll.at, now, true)}
         {...(lastPoll !== undefined && {
           chip:
@@ -86,30 +135,33 @@ function Numbers({ data }: { readonly data: OneData }) {
               : { text: "failed", tone: "fail" },
         })}
         {...(lastPoll === undefined
-          ? { note: "It never polled" }
-          : lastPoll.result !== "ok" && {
-              note: `failed: ${lastPoll.reason ?? "no reason recorded"}`,
+          ? { note: never }
+          : {
+              note:
+                lastPoll.result === "ok"
+                  ? `At ${clockWords(lastPoll.at, now)}`
+                  : `failed: ${lastPoll.reason ?? "no reason recorded"}`,
             })}
       />
       <PollNumber
-        label="Next poll in"
+        label={`Next ${one} in`}
         value={
           due === undefined
             ? null
             : spanWords(Date.parse(due) - Date.parse(now), true)
         }
-        {...(due === undefined && { note: next.value })}
+        note={due === undefined ? next.value : `At ${clockWords(due, now)}`}
       />
       <PollNumber
         label="Tasks started"
         value={String(started.length)}
         unit={`· ${active} active`}
         {...(data.total > polls.length && {
-          note: `In the ${pollsWords(polls.length)} shown`,
+          note: `In the ${many(polls.length)} shown`,
         })}
       />
       <PollNumber
-        label="Failed polls, last 24h"
+        label={`Failed ${one}s, last 24h`}
         value={String(day.failed)}
         unit={`of ${day.polls}`}
         {...(failedInRow > 0 && {
@@ -133,7 +185,16 @@ function triggerRows(data: OneData): FactRow[] {
         .join("; "),
     });
   for (const hook of hooks) rows.push({ label: "On", mono: hook });
-  if (kind !== "poll") return rows;
+  const at = {
+    label: "Starts",
+    mono: stage === undefined ? "the first stage" : stageName(stage),
+    known: stage,
+  };
+  if (kind !== "poll")
+    return [
+      ...rows,
+      { ...at, text: "one task, with the automation's text as its request" },
+    ];
   if (run !== undefined) rows.push({ label: "Command", code: run });
   rows.push(
     {
@@ -143,9 +204,7 @@ function triggerRows(data: OneData): FactRow[] {
     },
     { label: "Runs in", text: "The factory's folder" },
     {
-      label: "Starts",
-      mono: stage === undefined ? "the first stage" : stageName(stage),
-      known: stage,
+      ...at,
       text: "the automation's text and the item become the task's request",
     },
   );
@@ -163,9 +222,22 @@ function triggerRows(data: OneData): FactRow[] {
   return rows;
 }
 
+/** The task the last start began. */
+const startOf = (factory: string, run: PollData): PollItem[] =>
+  run.started.map(({ taskId, title, status }) => ({
+    id: taskId,
+    title: title ?? taskId,
+    under:
+      status === undefined ? "Its task is not known here" : `Task is ${status}`,
+    state: "Task started",
+    tone: "run",
+    to: taskAddress(factory, taskId),
+  }));
+
 /** What the last poll did with each item it names. A poll records no title: the task's stands for it. */
 function itemsOf(factory: string, poll: PollData | undefined): PollItem[] {
   if (poll === undefined) return [];
+  if (poll.ran === "task") return startOf(factory, poll);
   return [
     ...poll.started.map(
       ({ key, taskId, title, status }): PollItem => ({
@@ -256,7 +328,11 @@ function Shown(props: {
 }) {
   const { factory, data } = props;
   const { automation } = data;
-  const { lastPoll, kind, polled, name } = automation;
+  const { lastPoll, kind, name } = automation;
+  const said = wordsOf(automation);
+  const now = useClockTime(data.now);
+  const waiting = waitingWords(automation, data.polling, now);
+  const notice = NOTICE[kind];
   const items = itemsOf(factory, lastPoll);
   const chip = limitChip(automation);
   const rows = triggerRows(data);
@@ -269,12 +345,12 @@ function Shown(props: {
         actionAt="beside"
         action={
           <DetailActions>
-            <BoxedSwitch label="Active on this machine" checked={polled} />
-            <Off
-              text="Poll now"
-              about={`polls ${name} once`}
-              icon="clock"
-              size="full"
+            <PlainPill text={switchWords(automation)} />
+            <RunNow
+              factory={factory}
+              name={name}
+              title={nameOf(automation)}
+              text={kind === "poll" ? "Poll now" : "Run now"}
             />
             <Off
               text="Open in editor"
@@ -285,11 +361,9 @@ function Shown(props: {
           </DetailActions>
         }
       />
-      {kind === "poll" ? (
-        <Numbers data={data} />
-      ) : (
-        <Notice text="Nothing fires this automation: the runner fires only a poll (x-ofs.poll in its file). A schedule that starts a task by itself and a hook are not built yet." />
-      )}
+      {waiting !== undefined && <Notice text={`Asked for ${waiting.value}.`} />}
+      {notice !== undefined && <Notice text={notice} />}
+      <Numbers data={data} />
       <DetailColumns
         main={
           <>
@@ -314,19 +388,28 @@ function Shown(props: {
         side={
           <>
             <DetailCard
-              title="Items in the last poll"
+              title={said.last}
               tight
-              {...(lastPoll !== undefined && { end: String(lastPoll.items) })}
+              {...(lastPoll !== undefined &&
+                kind === "poll" && { end: String(lastPoll.items) })}
             >
               <PollItems
                 items={items}
                 empty={
                   lastPoll === undefined
-                    ? "It has not polled yet"
-                    : "The last poll started, refused and held nothing"
+                    ? said.none
+                    : kind === "poll"
+                      ? "The last poll started, refused and held nothing"
+                      : `Nothing started: ${lastPoll.reason ?? "no reason recorded"}`
                 }
               />
-              <DetailNote text="An item that has been seen never starts a second task. A poll records the items it started, refused or held, not those it had seen before." />
+              <DetailNote
+                text={
+                  kind === "hook" || kind === "none"
+                    ? "Each request to run it now starts one task."
+                    : said.about
+                }
+              />
             </DetailCard>
             <DetailCard
               title="Limits"
@@ -337,7 +420,7 @@ function Shown(props: {
             <RunnerNote
               on={data.polling}
               title="Fires only while the runner runs."
-              text="Polls missed while it is off are not made up. The first poll after it starts sees anything new."
+              text={MISSED[kind]}
             />
           </>
         }

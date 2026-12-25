@@ -239,7 +239,8 @@ export function criterionAnswers(
   return out;
 }
 
-function findings(outputs: PayloadFields): CourseFindingView[] {
+/** The findings of a review stage's accepted outputs, as every reader of them takes them. */
+export function reviewFindings(outputs: PayloadFields): CourseFindingView[] {
   const out: CourseFindingView[] = [];
   for (const item of listOf(outputs["findings"])) {
     const fields = mappingOf(item);
@@ -303,7 +304,7 @@ const REVIEW = new Map<string, Fold<CourseReviewView>>([
       if (outputs["verdictCorrected"] === true) review.corrected = true;
       else delete review.corrected;
       review.criteria = criterionAnswers(outputs);
-      review.findings = findings(outputs);
+      review.findings = reviewFindings(outputs);
     },
   ],
   [

@@ -16,6 +16,9 @@ export interface Addresses {
   readonly go: (address: string) => void;
   /** Goes there and leaves no way back to here: for an address that only led on. */
   readonly replace: (address: string) => void;
+  /** One entry of the history back, or forward; nothing where there is none. */
+  readonly back: () => void;
+  readonly forward: () => void;
   /** Loads an address that is outside the frame. */
   readonly leave: (address: string) => void;
   /** Calls `listener` at every change until the function it returns is called. */
@@ -79,6 +82,8 @@ export function browserAddresses(page: Window): Addresses {
       page.history.replaceState(page.history.state, "", address);
       changed();
     },
+    back: () => page.history.back(),
+    forward: () => page.history.forward(),
     leave: (address) => page.location.replace(address),
     follow: (listener) => {
       listeners.add(listener);
@@ -101,6 +106,11 @@ export function useServices(): Services {
 /** Outside the frame, although it is on this server. */
 const OUTSIDE = /^\/(?:workbench|api|setup)(?:[/?#]|$)/;
 
+/** Goes to another page of the control room, as a link to it does: to where the reader is, nowhere. */
+export function goInside(address: string, addresses: Addresses): void {
+  if (address !== addresses.current()) addresses.go(address);
+}
+
 /**
  * Follows a link to another page of the control room without loading the page again. A link that
  * opens elsewhere, or is asked to (a key held, another button), is left to the browser.
@@ -114,5 +124,5 @@ export function followInside(event: MouseEvent, addresses: Addresses): void {
   if (link?.target !== "" || !/^\/(?!\/)/.test(address)) return;
   if (OUTSIDE.test(address)) return;
   event.preventDefault();
-  if (address !== addresses.current()) addresses.go(address);
+  goInside(address, addresses);
 }

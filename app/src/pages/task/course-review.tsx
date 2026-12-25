@@ -10,6 +10,8 @@ import {
 import { Markdown } from "../../markdown.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { ReviewData } from "./depth-reads.ts";
+import { TaskFile } from "./editor.tsx";
+import type { TaskData } from "./reads.ts";
 
 const plural = (count: number, one: string) =>
   `${count} ${one}${count === 1 ? "" : "s"}`;
@@ -51,6 +53,7 @@ const SEEN = (
 interface ReviewProps {
   readonly visit: CoursePart;
   readonly review: ReviewData;
+  readonly task: TaskData;
 }
 
 /** The risk the change was put at, and how far the reviewer is from the one who wrote it. */
@@ -79,7 +82,7 @@ const blocksWords = (blocks: string | undefined) =>
   blocks === undefined || blocks === "none" ? undefined : `blocks ${blocks}`;
 
 /** The card of a review that was made: its verdict, its findings, its criteria. */
-function Made({ review }: { readonly review: ReviewData }) {
+function Made({ review, task }: Omit<ReviewProps, "visit">) {
   const by = reviewerWords(review);
   const met = review.criteria.filter((one) => one.met).length;
   return (
@@ -107,7 +110,7 @@ function Made({ review }: { readonly review: ReviewData }) {
         <ReviewFinding
           key={`${finding.file}:${finding.line}:${finding.description}`}
           by={by}
-          at={`${finding.file}:${finding.line}`}
+          at={<TaskFile task={task} file={finding.file} line={finding.line} />}
           severity={finding.severity}
           blocks={blocksWords(finding.blocks)}
           text={<Markdown text={finding.description} inCard />}
@@ -126,7 +129,7 @@ function Made({ review }: { readonly review: ReviewData }) {
   );
 }
 
-export function ReviewBody({ visit, review }: ReviewProps) {
+export function ReviewBody({ visit, review, task }: ReviewProps) {
   if (review.skipped !== undefined)
     return (
       <ReviewCard
@@ -142,7 +145,7 @@ export function ReviewBody({ visit, review }: ReviewProps) {
     return visit.resolution ? SEEN : null;
   return (
     <>
-      <Made review={review} />
+      <Made review={review} task={task} />
       {visit.resolution && SEEN}
     </>
   );

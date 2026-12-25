@@ -14,6 +14,14 @@ import { Icon, type IconName } from "./icon.tsx";
 import "./nav.css";
 import { Tooltip } from "./tooltip.tsx";
 
+/** The keys that lead where a link does. */
+export interface LinkKeys {
+  /** As a person reads them: `⌘B`. */
+  readonly shown: string;
+  /** As `aria-keyshortcuts` has them. */
+  readonly aria: string;
+}
+
 interface NavFace {
   /** An icon of the kit, or a mark of the caller's own in its place. */
   readonly icon: IconName | ReactElement;
@@ -55,14 +63,26 @@ interface NavLinkProps extends NavFace {
   readonly current?: boolean;
   /** Something waits there. The rail marks the icon, since it has no room for the count. */
   readonly waiting?: boolean;
+  /** Said by its tooltip after the words. */
+  readonly keys?: LinkKeys | undefined;
 }
 
+/** The words of a tooltip, with the keys that do the same. */
+const withKeys = (words: string, keys: LinkKeys | undefined) =>
+  keys === undefined ? words : `${words} (${keys.shown})`;
+
 export function NavLink(props: NavLinkProps) {
-  const { href, current = false, waiting = false, ...face } = props;
+  const { href, current = false, waiting = false, keys, ...face } = props;
   const { label, rail = false, tip = label } = face;
   return (
-    <Tooltip text={tip} side="right" disabled={!rail}>
-      <a href={href} {...row(face)} aria-current={current ? "page" : undefined}>
+    <Tooltip text={withKeys(tip, keys)} side="right" disabled={!rail}>
+      <a
+        href={href}
+        {...row(face)}
+        title={rail ? undefined : withKeys(label, keys)}
+        aria-current={current ? "page" : undefined}
+        aria-keyshortcuts={keys?.aria}
+      >
         <Face {...face} marked={rail && waiting} />
       </a>
     </Tooltip>

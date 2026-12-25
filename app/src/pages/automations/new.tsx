@@ -67,7 +67,7 @@ export function NewAutomation({ factory }: { readonly factory: string }) {
                   />
                   <OffSelect label="Time zone" example="This machine" />
                 </FormFields>
-                <FormHint text="Only a poll is fired by the runner today." />
+                <FormHint text="The runner fires a schedule and a poll, and reads a schedule in UTC. A git hook is not built yet." />
               </FormGroup>
               <FormGroup label="What it starts">
                 <StartCards label="What it starts" cards={STARTS} />
@@ -107,7 +107,7 @@ export function NewAutomation({ factory }: { readonly factory: string }) {
             >
               The file is drawn here once the control room can write it.
             </FilePreview>
-            <FormNote text="Until then, write the file in your editor and commit it: the runner polls it once the factory validates. ofs triggers lists what it polls." />
+            <FormNote text="Until then, write the file in your editor and commit it: the runner fires it once the factory validates. ofs triggers lists what it fires." />
           </>
         }
       />

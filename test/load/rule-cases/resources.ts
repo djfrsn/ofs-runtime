@@ -170,11 +170,11 @@ export const RESOURCE_CASES: Case[] = [
     expect: [],
   },
   {
-    name: "an automation without x-ofs.poll keeps a cron no poll could read",
+    name: "an automation without x-ofs.poll is warned of a cron no schedule fires by",
     base: "full",
     mutate: (f) =>
       f.set(NIGHTLY, ["triggers", 1, "schedule", "cron"], "@every 1h"),
-    expect: [],
+    expect: [["automations/schedule-cron-unreadable", NIGHTLY]],
   },
 
   // ----- §5.6 webhooks -----------------------------------------------------------

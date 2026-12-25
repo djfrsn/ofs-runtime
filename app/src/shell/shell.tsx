@@ -39,6 +39,8 @@ import {
   useServices,
 } from "./services.ts";
 import "./shell.css";
+import { ShortcutList } from "./shortcut-list.tsx";
+import { useShortcuts } from "./shortcuts.ts";
 import { Sidebar } from "./sidebar.tsx";
 import { TopBar } from "./top-bar.tsx";
 import { useWindowTitle } from "./window-title.ts";
@@ -108,8 +110,18 @@ function Frame(props: {
   const home = factory?.id ?? all[0]?.id;
   const [opened, turnGroup] = useOpenGroup(openSession, viewed?.id, home);
 
+  const dashboard = home && pageAddress(home, "dashboard");
+  const [listed, setListed] = useState(false);
+
   const live = useLive(reads);
   useLinks();
+  const keysFor = useShortcuts({
+    area,
+    groups,
+    dashboard,
+    viewed,
+    onList: () => setListed(true),
+  });
   usePlaces(area, addresses, path);
   useGateNews(data?.gates, factory?.id);
   useWindowTitle(data, namedBy(crumbs, title), viewed?.name);
@@ -131,13 +143,14 @@ function Frame(props: {
       <Sidebar
         groups={groups}
         frame={frame}
-        dashboard={home && pageAddress(home, "dashboard")}
+        dashboard={dashboard}
         viewed={viewed?.id}
         current={shown.kind === "not-found" ? undefined : itemOf(place)}
         opened={opened}
         onGroup={turnGroup}
         rail={rail}
         onRail={turnRail}
+        keysFor={keysFor}
       />
       <TopBar
         factory={viewed?.name}
@@ -164,6 +177,7 @@ function Frame(props: {
           </PageCrash>
         </LiveProvider>
       </main>
+      <ShortcutList open={listed} onOpen={setListed} />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import {
   ActRefused,
+  mayStart,
   sendStart,
   sessionQuery,
   type StartBody,
@@ -56,16 +57,8 @@ export function useStart(): Starting {
       held.current = false;
     },
   });
-  const right = session.data?.start;
   return {
-    may:
-      session.data === undefined
-        ? undefined
-        : right === undefined
-          ? CANNOT
-          : right.may
-            ? true
-            : right.reason,
+    may: mayStart(session.data, CANNOT),
     sending: starting.isPending || starting.isSuccess,
     refused:
       starting.error === null

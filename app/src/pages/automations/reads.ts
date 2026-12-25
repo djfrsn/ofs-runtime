@@ -16,10 +16,16 @@ const Started = z.object({
   status: z.string().optional(),
 });
 
+const Asker = z.object({ kind: z.string(), name: z.string(), via: z.string() });
+
 const Said = z.object({ key: z.string(), reason: z.string() });
 
 const Poll = z.object({
   at: z.string(),
+  /** `task`: no poll, but the start of the automation's one task. */
+  ran: z.literal("task").optional(),
+  /** Who asked for it; nobody where its schedule fired it. */
+  asked: Asker.optional(),
   result: z.enum(["ok", "failed"]),
   reason: z.string().optional(),
   exitCode: z.number().nullable(),
@@ -47,10 +53,13 @@ const Automation = z.object({
   title: z.string().optional(),
   about: z.string(),
   file: z.string(),
-  // A kind this page does not know is one that nothing fires.
+  // A kind this page does not know is one that only a request runs.
   kind: z.enum(["poll", "schedule", "hook", "none"]).catch("none"),
   enabled: z.boolean(),
-  polled: z.boolean(),
+  /** The runner fires it by itself. */
+  fires: z.boolean(),
+  /** A request to run it now that no runner has taken yet. */
+  asked: z.object({ at: z.string(), by: Asker.optional() }).optional(),
   schedule: z.array(z.string()),
   hooks: z.array(z.string()),
   armedAt: z.string().optional(),

@@ -60,7 +60,8 @@ export const ReviewLine = (props: { readonly children: ReactNode }) => (
 /** One finding: the reviewer's mark, the place in the code, how grave it is, and its words. */
 export const ReviewFinding = (props: {
   readonly by: string;
-  readonly at: string;
+  /** The file and the line, as text or as the way to them (`file-name.tsx`). */
+  readonly at: ReactNode;
   readonly severity: string;
   readonly blocks?: string | undefined;
   /** What the reviewer wrote, as Markdown. */

@@ -81,16 +81,25 @@ export interface TaskCriteriaPayload {
    */
   criteria?: TaskCriterion[];
   /**
-   * The poll trigger that started the task (docs/execution.md, "Poll triggers"): the automation
-   * and the key of the item it listed. Absent for a task a person or an agent started.
+   * The automation that started the task (docs/execution.md, "Poll triggers" and "Schedules that
+   * start a task"). Absent for a task a person or an agent started from a request of their own.
    */
   trigger?: TaskTrigger;
 }
 
-/** Where a task a poll trigger started came from: its automation and the item's key. */
+/** Where a task an automation started came from. */
 export interface TaskTrigger {
   automation: string;
+  /**
+   * The key of the item its poll listed; with `by`, the time of the schedule the task was started
+   * for, or the time somebody asked, ISO 8601.
+   */
   key: string;
+  /**
+   * What started the one task of an automation without a poll: a time of its schedule, or somebody
+   * who asked for it now, who is the event's `actor`. Absent for a task of a poll's item.
+   */
+  by?: "schedule" | "asked";
   /** Who claimed the item in its source before the task was created; absent: nothing was claimed. */
   claimant?: string;
   /**

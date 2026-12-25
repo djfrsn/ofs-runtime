@@ -1,10 +1,9 @@
 /**
- * One automation, as the AutomationPoll board draws it: the switch in its box, a number in its
+ * One automation, as the AutomationPoll board draws it: a number in its
  * card, what its file says in rows under hairlines, the items of a poll, a limit with its bar, the
  * polls in their table, and the note about the runner.
  */
 import { Fragment, type ReactNode, useState } from "react";
-import { OffSwitch } from "./automation-card.tsx";
 import { Icon } from "./icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./card.css";
@@ -62,16 +61,6 @@ export const DetailNote = (props: { readonly text: string }) => (
 /** The controls of the page's head, side by side. */
 export const DetailActions = (props: { readonly children: ReactNode }) => (
   <div className="ofs-detail-actions">{props.children}</div>
-);
-
-/** A switch of the design in a box as high as the buttons beside it; it cannot be worked yet. */
-export const BoxedSwitch = (props: {
-  readonly label: string;
-  readonly checked: boolean;
-}) => (
-  <span className="ofs-boxed-switch">
-    <OffSwitch label={props.label} checked={props.checked} />
-  </span>
 );
 
 /** One number of an automation in a card of its own: its name, the number, and what stands after it. */
@@ -317,6 +306,17 @@ function Result({ row }: { readonly row: PollRow }) {
   );
 }
 
+/** How many items a poll saw, and how many of them were new. */
+function Counts({ row }: { readonly row: PollRow }) {
+  const none = row.failed ? "The poll failed" : "Not recorded";
+  return (
+    <>
+      <td data-end="true">{row.items ?? <Dash why={none} />}</td>
+      <td data-end="true">{row.fresh ?? <Dash why={none} />}</td>
+    </>
+  );
+}
+
 /**
  * The polls of an automation, newest first, as the design's table. A row that has more to say is
  * opened in place by its time, which is a button; `foot` stands centred under the rows.
@@ -328,7 +328,11 @@ export function PollTable(props: {
   /** Why there may be no row. */
   readonly empty: string;
   readonly foot?: ReactNode;
+  /** The rows are starts of one task and no polls: nothing was seen, so those columns are not there. */
+  readonly starts?: boolean;
 }) {
+  const { starts = false } = props;
+  const columns = starts ? 3 : 5;
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => {
     const next = new Set(open);
@@ -338,7 +342,11 @@ export function PollTable(props: {
   return (
     <>
       <div className="ofs-poll-table-out">
-        <table className="ofs-poll-table" aria-label={props.label}>
+        <table
+          className="ofs-poll-table"
+          aria-label={props.label}
+          data-starts={starts || undefined}
+        >
           <thead>
             <tr>
               <th scope="col" data-col="time">
@@ -347,28 +355,31 @@ export function PollTable(props: {
               <th scope="col" data-col="result">
                 Result
               </th>
-              <th scope="col" data-col="items" data-end="true">
-                Items seen
-              </th>
-              <th scope="col" data-col="new" data-end="true">
-                New
-              </th>
+              {!starts && (
+                <>
+                  <th scope="col" data-col="items" data-end="true">
+                    Items seen
+                  </th>
+                  <th scope="col" data-col="new" data-end="true">
+                    New
+                  </th>
+                </>
+              )}
               <th scope="col" data-col="started">
-                Tasks started
+                {starts ? "Task" : "Tasks started"}
               </th>
             </tr>
           </thead>
           <tbody>
             {props.rows.length === 0 && (
               <tr>
-                <td className="ofs-poll-empty" colSpan={5}>
+                <td className="ofs-poll-empty" colSpan={columns}>
                   {props.empty}
                 </td>
               </tr>
             )}
             {props.rows.map((row) => {
               const shown = open.has(row.id);
-              const none = row.failed ? "The poll failed" : "Not recorded";
               return (
                 <Fragment key={row.id}>
                   <tr
@@ -399,20 +410,7 @@ export function PollTable(props: {
                     <td>
                       <Result row={row} />
                     </td>
-                    <td data-end="true">
-                      {row.items === undefined ? (
-                        <Dash why={none} />
-                      ) : (
-                        row.items
-                      )}
-                    </td>
-                    <td data-end="true">
-                      {row.fresh === undefined ? (
-                        <Dash why={none} />
-                      ) : (
-                        row.fresh
-                      )}
-                    </td>
+                    {!starts && <Counts row={row} />}
                     <td>
                       {row.started === undefined ? (
                         <Dash why="No task started" />
@@ -425,7 +423,7 @@ export function PollTable(props: {
                           title={row.started.text}
                           onClick={(event) => event.stopPropagation()}
                         >
-                          {row.started.text}
+                          <span>{row.started.text}</span>
                           <Icon name="outside" size="small" />
                         </a>
                       )}
@@ -433,7 +431,7 @@ export function PollTable(props: {
                   </tr>
                   {shown && (
                     <tr className="ofs-poll-more">
-                      <td colSpan={5}>{row.more}</td>
+                      <td colSpan={columns}>{row.more}</td>
                     </tr>
                   )}
                 </Fragment>

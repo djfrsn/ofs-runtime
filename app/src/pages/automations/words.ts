@@ -75,10 +75,11 @@ export const nameOf = ({ title, name }: AutomationData) => title ?? name;
 const count = (n: number, one: string, more = `${one}s`) =>
   `${n} ${n === 1 ? one : more}`;
 
-/** What a poll came to, in a few words: `1 new · started 1`, `failed: exit 3`. */
+/** What a poll, or a start, came to, in a few words: `1 new · started 1`, `failed: exit 3`. */
 export function pollWords(poll: PollData): string {
   if (poll.result === "failed")
     return `failed${poll.reason === undefined ? "" : `: ${poll.reason}`}`;
+  if (poll.ran === "task") return `started ${poll.started.length}`;
   const said = [
     count(poll.items, "item"),
     `${poll.new} new`,
@@ -88,65 +89,6 @@ export function pollWords(poll: PollData): string {
     poll.skipped.length > 0 ? `claimed elsewhere ${poll.skipped.length}` : "",
   ];
   return said.filter((word) => word !== "").join(" · ");
-}
-
-export interface Said {
-  readonly value: string;
-  readonly tone?: "warn" | "fail";
-  readonly detail?: string;
-}
-
-/**
- * The last thing an automation did. Where a poll of it that is kept started a task, the design's
- * word stands, "Last task", with when that poll ran and the key it was started for:
- * `3m ago · 1 new · started #88`. Where none did it is "Last poll"; and a last poll that failed is
- * said before any task, since it is what needs a reader.
- */
-export function lastWords(
-  automation: AutomationData,
-  now: string,
-): Said & { readonly label: "Last poll" | "Last task" } {
-  const { lastPoll, lastTask, kind } = automation;
-  const label = "Last poll";
-  if (kind !== "poll") return { label, value: "Never: nothing fires it yet" };
-  if (lastPoll === undefined) return { label, value: "Never" };
-  if (lastPoll.result === "failed")
-    return {
-      label,
-      value: `${agoWords(lastPoll.at, now)} · ${pollWords(lastPoll)}`,
-      tone: "fail",
-      detail: lastPoll.reason ?? "The poll failed",
-    };
-  const [first] = lastTask?.started ?? [];
-  if (lastTask === undefined || first === undefined)
-    return {
-      label,
-      value: `${agoWords(lastPoll.at, now)} · ${pollWords(lastPoll)}`,
-    };
-  const more = lastTask.started.length - 1;
-  return {
-    label: "Last task",
-    value: `${agoWords(lastTask.at, now)} · ${lastTask.new} new · started ${first.key}${more > 0 ? ` and ${more} more` : ""}`,
-  };
-}
-
-/** When it is polled next, or why it is not. */
-export function nextWords(
-  automation: AutomationData,
-  polling: boolean,
-  now: string,
-): Said {
-  const { kind, enabled, polled, nextDue } = automation;
-  if (kind !== "poll") return { value: "Not built yet", tone: "warn" };
-  if (!enabled) return { value: "Switched off in its file", tone: "warn" };
-  if (!polled)
-    return {
-      value: "Not polled: its poll does not validate",
-      tone: "warn",
-    };
-  if (!polling) return { value: "Not polled: no runner", tone: "warn" };
-  if (nextDue === undefined) return { value: "No time its schedule names" };
-  return { value: dueWords(nextDue, now) };
 }
 
 const two = (part: number) => String(part).padStart(2, "0");
@@ -162,5 +104,110 @@ export function clockWords(at: string, now: string): string {
     : `${time.toLocaleDateString("en-US", { month: "short", day: "numeric" })} ${clock}`;
 }
 
+export interface Said {
+  readonly value: string;
+  readonly tone?: "warn" | "fail";
+  readonly detail?: string;
+}
+
+type Fact = Said & { readonly label: string };
+
+/** Who asked for a run: `sam`, or `an agent` where only that is known. */
+export const askerWords = (by: { readonly name: string } | undefined) =>
+  by === undefined || by.name === "agent" ? "an agent" : by.name;
+
+const askedWords = ({ asked }: PollData) =>
+  asked === undefined ? "" : ` · asked for by ${askerWords(asked)}`;
+
+/**
+ * When it last started a task, how long ago and by the reader's clock, with what for:
+ * `3m ago · 10:39 · 1 new · started #88`. Undefined where no run that is kept started one.
+ */
+function lastTaskFact(
+  { lastTask }: AutomationData,
+  now: string,
+): Fact | undefined {
+  const [first] = lastTask?.started ?? [];
+  if (lastTask === undefined || first === undefined) return undefined;
+  const more = lastTask.started.length - 1;
+  const what =
+    lastTask.ran === "task"
+      ? ""
+      : ` · ${lastTask.new} new · started ${first.key}${more > 0 ? ` and ${more} more` : ""}`;
+  return {
+    label: "Last task",
+    value: `${agoWords(lastTask.at, now)} · ${clockWords(lastTask.at, now)}${what}${askedWords(lastTask)}`,
+  };
+}
+
+/**
+ * The last thing an automation did: the task it last started, in the design's words "Last task",
+ * and before it the last poll, or the last start, where that failed or no task is known, since a
+ * failure is what needs a reader.
+ */
+export function lastFacts(automation: AutomationData, now: string): Fact[] {
+  const { lastPoll, kind } = automation;
+  const label = kind === "poll" ? "Last poll" : "Last start";
+  const task = lastTaskFact(automation, now);
+  if (lastPoll === undefined) return [task ?? { label, value: "Never" }];
+  const last: Fact = {
+    label,
+    value: `${agoWords(lastPoll.at, now)} · ${pollWords(lastPoll)}`,
+  };
+  if (lastPoll.result === "ok") return [task ?? last];
+  const failed: Fact = {
+    ...last,
+    tone: "fail",
+    detail: lastPoll.reason ?? "It failed",
+  };
+  return task === undefined ? [failed] : [failed, task];
+}
+
+/** When the runner runs it next by itself, or why it does not. */
+export function nextWords(
+  automation: AutomationData,
+  polling: boolean,
+  now: string,
+): Said {
+  const { kind, enabled, fires, nextDue } = automation;
+  if (!enabled) return { value: "Switched off in its file", tone: "warn" };
+  if (kind === "hook")
+    return { value: "Not built yet: only when asked", tone: "warn" };
+  if (kind === "none") return { value: "Only when asked" };
+  const poll = kind === "poll";
+  if (!fires)
+    return {
+      value: poll
+        ? "Not polled: its poll does not validate"
+        : "Never: its schedule cannot be read",
+      tone: "warn",
+    };
+  if (!polling)
+    return {
+      value: `Not ${poll ? "polled" : "started"}: no runner`,
+      tone: "warn",
+    };
+  if (nextDue === undefined) return { value: "No time its schedule names" };
+  return { value: `${dueWords(nextDue, now)} · ${clockWords(nextDue, now)}` };
+}
+
+/** A request to run it that no runner has taken yet, and what it waits for. */
+export function waitingWords(
+  { asked }: AutomationData,
+  polling: boolean,
+  now: string,
+): Said | undefined {
+  if (asked === undefined) return undefined;
+  const who = `${clockWords(asked.at, now)} by ${askerWords(asked.by)}`;
+  return polling
+    ? { value: `${who} · runs at the runner's next look` }
+    : { value: `${who} · nothing starts until a runner is on`, tone: "warn" };
+}
+
+/** What its file says of it, for the pill. */
+export const switchWords = ({ enabled }: AutomationData) =>
+  enabled ? "On in its file" : "Off in its file";
+
 export const tasksWords = (n: number) => count(n, "task");
 export const pollsWords = (n: number) => count(n, "poll");
+export const startsWords = (n: number) => count(n, "start");

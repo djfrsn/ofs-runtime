@@ -516,6 +516,28 @@ What the log does not hold is never made up: a commit has no subject here, and t
 are said to be missing under the rows. Drawn switched off with "Not built yet": the mark before a file, which will
 open its lines.
 
+## A file in the editor
+
+The file of a review's finding and each row of **Files changed** is a link that opens that file of
+the task's workspace in VS Code, a finding's at its line. The page stays where it is. The page asks
+the server (`GET /api/task/<id>/editor/open?file=…&line=…`), and the server hands
+`vscode://file/<path>:<line>` to the system's opener (`open`, `xdg-open`, `start`); its answer is
+empty, so the page never learns the path. When it did not work, a toast says why. There is nothing
+to configure.
+
+Which names are links is read from `GET /api/task/<id>/editor`. A name that cannot be opened is not
+a dead link:
+
+- **On the forge**: a file that was pushed, of a task with a pull request, leads to its place among
+  the changes of that pull request, in a new tab; its tooltip says why it does not open here.
+- **Otherwise** it is text, and its tooltip says why: the workspace was removed, the workspace has
+  no such file now, the name leads outside the workspace, two repositories of the task have a file
+  of that name, the control room runs on another machine, or it was started with `OFS_NO_OPEN=1`.
+
+The server takes itself to be on the reader's machine when it is reached at a loopback address. Through
+a tunnel that ends at loopback it cannot tell, and the file opens on the server's machine. The files
+listed in an opened commit are text.
+
 ## The review, the evidence sheet and the screenshots
 
 What the runtime itself makes of a task stands in the tab **Artifacts** with what the task was

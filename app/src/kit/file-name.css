@@ -1,0 +1,32 @@
+@import "./kit.css";
+
+/* In the type of the row or the line it stands in, which also says how a long one is cut. */
+.ofs-file-way {
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-accent);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: var(--ofs-space-1);
+  transition: text-decoration-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+/* It makes the line it stands in no higher. */
+.ofs-file-way > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  margin-block: calc(-1 * var(--ofs-space-1));
+  margin-inline-start: var(--ofs-space-1);
+  vertical-align: middle;
+}
+
+.ofs-file-way:is(:hover, [data-force="hover"] *) {
+  text-decoration-color: currentcolor;
+}
+
+/* Pressed is instant: it does not wait for the fill of the hover. */
+.ofs-file-way:is(:active, [data-force="pressed"] *) {
+  color: var(--ofs-ink-900);
+  text-decoration-color: currentcolor;
+  transition: none;
+}

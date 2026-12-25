@@ -4,7 +4,7 @@
  */
 import type { FrameData, RecentTask } from "../data/reads.ts";
 import { Icon } from "../kit/icon.tsx";
-import { NavButton, NavLink, NavOff } from "../kit/nav.tsx";
+import { type LinkKeys, NavButton, NavLink, NavOff } from "../kit/nav.tsx";
 import { Tooltip } from "../kit/tooltip.tsx";
 import { pageAddress, taskAddress } from "./address.ts";
 import { FactoryTile } from "./factory-tile.tsx";
@@ -63,13 +63,17 @@ function endOf({ count, from }: NavigationItem) {
   return from === undefined ? undefined : <Source from={from} />;
 }
 
+/** The shortcut that leads to an address, where one does. */
+type KeysFor = (address: string) => LinkKeys | undefined;
+
 function Pages(props: {
   readonly group: FactoryGroup;
+  readonly keysFor: KeysFor;
   /** The reader is in this factory: one of its pages may be where the reader is. */
   readonly viewed: boolean;
   readonly current: string | undefined;
 }) {
-  const { group, viewed, current } = props;
+  const { group, keysFor, viewed, current } = props;
   return (
     <nav aria-label={group.name} id={`pages-${group.id}`}>
       <ul className="shell-pages">
@@ -84,6 +88,7 @@ function Pages(props: {
                 href={item.address}
                 current={viewed && item.id === current}
                 end={endOf(item)}
+                keys={keysFor(item.address)}
               />
             )}
           </li>
@@ -112,6 +117,7 @@ function Branch({ branch }: Pick<FactoryGroup, "branch">) {
 
 function Group(props: {
   readonly group: FactoryGroup;
+  readonly keysFor: KeysFor;
   readonly viewed: boolean;
   readonly current: string | undefined;
   readonly open: boolean;
@@ -258,22 +264,28 @@ interface SidebarProps {
   readonly onGroup: (id: string) => void;
   readonly rail: boolean;
   readonly onRail: () => void;
+  readonly keysFor: KeysFor;
 }
 
 function DashboardRow(
-  props: Pick<SidebarProps, "dashboard" | "current" | "rail">,
+  props: Pick<SidebarProps, "dashboard" | "current" | "rail" | "keysFor">,
 ) {
-  const { dashboard, current, rail } = props;
+  const { dashboard, current, rail, keysFor } = props;
   const face = { icon: "dashboard", label: "Dashboard", rail } as const;
   return dashboard === undefined ? (
     <NavOff {...face} why="No factory is registered" />
   ) : (
-    <NavLink {...face} href={dashboard} current={current === "dashboard"} />
+    <NavLink
+      {...face}
+      href={dashboard}
+      current={current === "dashboard"}
+      keys={keysFor(dashboard)}
+    />
   );
 }
 
 function Rail(props: SidebarProps) {
-  const { groups = [], viewed, onRail } = props;
+  const { groups = [], viewed, onRail, keysFor } = props;
   return (
     <div className="shell-side" data-rail="true">
       <NavButton
@@ -296,6 +308,7 @@ function Rail(props: SidebarProps) {
                 href={pageAddress(group.id, "tasks")}
                 current={group.id === viewed}
                 waiting={group.gates > 0}
+                keys={keysFor(pageAddress(group.id, "tasks"))}
                 rail
               />
             </li>
@@ -307,7 +320,8 @@ function Rail(props: SidebarProps) {
 }
 
 function Whole(props: SidebarProps) {
-  const { groups, frame, viewed, current, opened, onGroup, onRail } = props;
+  const { groups, frame, viewed, current, opened } = props;
+  const { onGroup, onRail, keysFor } = props;
   return (
     <div className="shell-side">
       <div className="shell-side-top">
@@ -345,6 +359,7 @@ function Whole(props: SidebarProps) {
               <Group
                 key={group.id}
                 group={group}
+                keysFor={keysFor}
                 viewed={group.id === viewed}
                 current={current}
                 open={group.id === opened}

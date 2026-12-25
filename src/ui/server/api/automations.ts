@@ -2,13 +2,13 @@
  * The automations of a factory, for the Automations page of the new control room:
  *
  *   GET /api/factory/<id>/automations          every automation of its files: what fires it,
- *                                              whether `ofs start` polls it, its last poll and
+ *                                              whether `ofs start` fires it, its last run and
  *                                              when it is next due
- *   GET /api/factory/<id>/automations/<name>   one of them and its last polls, newest first
+ *   GET /api/factory/<id>/automations/<name>   one of them and its last runs, newest first
  *                                              (`?limit=`, default 20, at most 200)
  *
- * It reads what `ofs triggers` reads (`runtime/trigger-view.ts`) and, besides, the automations that
- * are no poll trigger, which nothing fires. It runs no command and arms nothing. What comes from
+ * It reads what `ofs triggers` reads (`runtime/trigger-view.ts`) and, besides, the automations
+ * that nothing fires. It runs no command and arms nothing. What comes from
  * outside (a poll's reason, the end of its command's output) is cut and names no folder of this
  * machine; why a factory's files could not be read is said without the folder.
  */
@@ -108,7 +108,7 @@ function problemOf(problem: string): string {
   const errors = /does not validate \((\d+ errors?)\)/.exec(problem)?.[1];
   return errors === undefined
     ? "the factory's files cannot be read, so its automations are not known here"
-    : `the factory does not validate (${errors}), so ofs start polls none of its automations`;
+    : `the factory does not validate (${errors}), so ofs start runs none of its automations`;
 }
 
 function pollView(
@@ -135,6 +135,8 @@ function pollView(
     })),
     skipped: poll.skipped ?? [],
   };
+  if (poll.ran !== undefined) view.ran = poll.ran;
+  if (poll.asked !== undefined) view.asked = poll.asked;
   if (poll.reason !== undefined)
     view.reason = cut(scrub(poll.reason), MOST_REASON);
   if (poll.output !== undefined)
@@ -180,17 +182,18 @@ function kindOf(
   return hooks.length > 0 ? "hook" : "none";
 }
 
-/** What only a poll trigger has: its command, its limits, its last poll and when it is next. */
-function polledView(
+/** What the runtime reads of it: a poll's command and limits, its last run and when it is next. */
+function firedView(
   trigger: TriggerView,
   store: Store | undefined,
   scrub: (text: string) => string,
 ): Partial<AutomationView> {
-  const view: Partial<AutomationView> = {
-    run: cut(trigger.run, MOST_REASON),
-    maxItems: trigger.maxItems,
-    timeoutSeconds: trigger.timeoutSeconds,
-  };
+  const view: Partial<AutomationView> = { fires: trigger.fires };
+  if (trigger.run !== undefined) view.run = cut(trigger.run, MOST_REASON);
+  if (trigger.maxItems !== undefined) view.maxItems = trigger.maxItems;
+  if (trigger.timeoutSeconds !== undefined)
+    view.timeoutSeconds = trigger.timeoutSeconds;
+  if (trigger.asked !== undefined) view.asked = trigger.asked;
   if (trigger.claim !== undefined) view.claim = cut(trigger.claim, MOST_REASON);
   if (trigger.leaseSeconds !== undefined)
     view.leaseSeconds = trigger.leaseSeconds;
@@ -220,7 +223,7 @@ function automationView(
     file: `automations/${name}/automation.md`,
     kind: kindOf(file, schedule, hooks),
     enabled: file.enabled !== false,
-    polled: trigger !== undefined,
+    fires: false,
     schedule,
     hooks,
     failedInRow: trigger?.failedInRow ?? 0,
@@ -232,10 +235,10 @@ function automationView(
   if (armedAt !== undefined) view.armedAt = armedAt;
   return trigger === undefined
     ? view
-    : { ...view, ...polledView(trigger, store, scrub) };
+    : { ...view, ...firedView(trigger, store, scrub) };
 }
 
-/** The store of a factory that has one; a factory never run has none, and nothing polled. */
+/** The store of a factory that has one; a factory never run has none, and nothing ran. */
 function storeOf(ctx: UiContext, entry: RegisteredFactory): Store | undefined {
   try {
     return ctx.home.storeOrNone(entry);

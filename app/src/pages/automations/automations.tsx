@@ -1,15 +1,14 @@
 /**
- * Automations: the files of the factory that start work by themselves, what fires each, its last
- * poll and when it is polled next. `/<factory>/automations/<name>` opens one with its polls, and
- * `/<factory>/automations/new/automation` the form of a new one. It reads and changes nothing:
- * what the design has and the control room cannot do yet is drawn off.
+ * Automations: the files of the factory that start work by themselves, what fires each, when it
+ * last started a task and when it is due next. `/<factory>/automations/<name>` opens one with its polls, and
+ * `/<factory>/automations/new/automation` the form of a new one. Each can be run now
+ * (`run-now.tsx`); whether it is on is what its file says, and is shown and not switched here.
  */
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
   AutomationCard,
   EndRule,
-  OffSwitch,
   RunnerLine,
 } from "../../kit/automation-card.tsx";
 import { ButtonLink } from "../../kit/button.tsx";
@@ -17,7 +16,7 @@ import { Command } from "../../kit/command.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Stack } from "../../kit/layout.tsx";
-import { Off } from "../../kit/off.tsx";
+import { PlainPill } from "../../kit/record.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { useClockTime } from "../../shell/clock.ts";
 import { placeOf } from "../../shell/places.ts";
@@ -25,12 +24,20 @@ import { useServices } from "../../shell/services.ts";
 import type { Crumb, PageProps } from "../registry.ts";
 import { Detail } from "./detail.tsx";
 import { NewAutomation } from "./new.tsx";
+import { RunNow } from "./run-now.tsx";
 import {
   type AutomationData,
   automationsQuery,
   type ListData,
 } from "./reads.ts";
-import { firesWords, lastWords, nameOf, nextWords } from "./words.ts";
+import {
+  firesWords,
+  lastFacts,
+  nameOf,
+  nextWords,
+  switchWords,
+  waitingWords,
+} from "./words.ts";
 
 const TITLE = "Automations";
 const ABOUT =
@@ -68,7 +75,7 @@ const PLACEHOLDER: ListData = {
     file: "file",
     kind: "poll",
     enabled: true,
-    polled: true,
+    fires: true,
     schedule: [],
     hooks: [],
     failedInRow: 0,
@@ -90,10 +97,10 @@ function Card(props: {
   readonly data: ListData;
 }) {
   const { factory, automation, data } = props;
-  const { name, kind, polled } = automation;
+  const { name, kind, fires } = automation;
   const now = useClockTime(data.now);
-  const last = lastWords(automation, now);
   const next = nextWords(automation, data.polling, now);
+  const waiting = waitingWords(automation, data.polling, now);
   return (
     <AutomationCard
       tile={TILE[kind]}
@@ -101,19 +108,24 @@ function Card(props: {
       to={placeOf(factory, "automations", name)}
       fires={firesWords(automation)}
       about={automation.about}
-      facts={[last, { label: "Next", ...next }]}
+      facts={[
+        ...lastFacts(automation, now),
+        { label: "Next", ...next },
+        ...(waiting === undefined ? [] : [{ label: "Asked for", ...waiting }]),
+      ]}
       file={automation.file}
-      quiet={!polled || !data.polling}
+      quiet={!fires || !data.polling}
       end={
         <>
-          <Off
+          <RunNow
+            factory={factory}
+            name={name}
+            title={nameOf(automation)}
             text="Run now"
-            about={`runs ${name} once`}
             look="ghost"
-            icon="play"
           />
           <EndRule />
-          <OffSwitch label="Active on this machine" checked={polled} />
+          <PlainPill text={switchWords(automation)} />
         </>
       }
     />
@@ -121,23 +133,23 @@ function Card(props: {
 }
 
 const NOTE =
-  "Automations fire only while the runner is running. One is switched off in its file.";
+  "Automations fire only while the runner is running. One is switched on or off in its file.";
 
 function Runner({ data }: { readonly data: ListData }) {
   const all = data.automations.length;
-  const polled = data.automations.filter((a) => a.polled).length;
+  const fire = data.automations.filter((a) => a.fires).length;
   return data.polling ? (
     <RunnerLine
       on
       title="Runner online"
-      text={`${polled} of ${all} active on this machine`}
+      text={`${fire} of ${all} fire by themselves`}
       note={NOTE}
     />
   ) : (
     <RunnerLine
       on={false}
       title="Runner offline"
-      text={`none of ${all} is polled until it runs`}
+      text={`none of ${all} fires until it runs`}
       note={NOTE}
     />
   );
@@ -170,7 +182,7 @@ const Head = (props: {
 const NoAutomation = () => (
   <Empty
     what="This factory has no automation yet."
-    next="An automation is a file of the factory, automations/<name>/automation.md: a schedule and, under x-ofs.poll, the command that lists the items. The runner polls it and starts a task for each new item."
+    next="An automation is a file of the factory, automations/<name>/automation.md: a schedule and the request of the task it starts. With a command under x-ofs.poll the runner polls instead, and starts a task for each new item."
     action={<Command command="ofs triggers" />}
   />
 );
@@ -183,7 +195,7 @@ function List(props: { readonly factory: string; readonly data: ListData }) {
         <Head factory={factory} />
         <Unavailable
           what={`The automations cannot be read: ${data.problem}.`}
-          next="The runner polls nothing of this factory until its files can be read. Your terminal says what is wrong with them."
+          next="The runner starts nothing of this factory by itself until its files can be read. Your terminal says what is wrong with them."
           action={<Command command="ofs triggers" />}
         />
       </Stack>

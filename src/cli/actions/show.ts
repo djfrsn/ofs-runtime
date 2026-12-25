@@ -220,10 +220,14 @@ function reportedEffortLines(t: TaskDetail): string {
   return `  reported effort: ${turnEffortsText(turns)}\n${each}`;
 }
 
-/** The poll trigger that started the task: its automation and the item's key (docs/execution.md). */
+/** The automation that started the task, and the item, the due time or the request it was for. */
 function triggerLine(t: TaskDetail): string {
   if (t.trigger === undefined) return "";
-  const { automation, key, claimant, after } = t.trigger;
+  const { automation, key, by, claimant, after } = t.trigger;
+  if (by === "schedule")
+    return `  started by: automation ${automation}, its schedule due ${key}\n`;
+  if (by === "asked")
+    return `  started by: automation ${automation}, asked for ${key}\n`;
   const claimed = claimant === undefined ? "" : `, claimed as ${claimant}`;
   const expired =
     after?.expired === undefined

@@ -37,6 +37,29 @@ test.each([
     "issues",
     "Started by the poll trigger issues for 412",
   ],
+  [
+    {
+      kind: "trigger",
+      automation: "nightly",
+      key: "2026-01-15T03:00:00.000Z",
+      cause: "schedule",
+    } as const,
+    "by:nightly",
+    "nightly",
+    "Started by the schedule of nightly",
+  ],
+  [
+    {
+      kind: "trigger",
+      automation: "nightly",
+      key: "2026-01-15T03:00:00.000Z",
+      cause: "asked",
+      by: { kind: "person", name: "sam", via: "control-room" },
+    } as const,
+    "by:nightly",
+    "nightly",
+    "Started by nightly, run now by sam in the control room",
+  ],
 ])("%j is %s, and says %s", (start, key, text, detail) => {
   expect(startKey(start)).toBe(key);
   expect(startWord(start)).toEqual({ text, detail });

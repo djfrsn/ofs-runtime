@@ -23,6 +23,7 @@ import {
   countText,
   filesOf,
 } from "./changes-reads.ts";
+import { TaskFile } from "./editor.tsx";
 import { plural, shortCommit } from "./event-parts.ts";
 import { taskPlaceAddress, useTaskPlace } from "./place.ts";
 import { type ChangesData, useLivePull } from "./pull-reads.ts";
@@ -164,7 +165,7 @@ const LOG_SAID = [
   "A commit that took in the target branch lists that branch's files with its own.",
 ];
 
-function Files({ commits, forge }: Shown) {
+function Files({ task, commits, forge }: Shown) {
   if (forge === "reading")
     return (
       <ChangeCard
@@ -181,13 +182,18 @@ function Files({ commits, forge }: Shown) {
         said={files.paths.length === 0 ? ["No file was changed."] : LOG_SAID}
       >
         {files.paths.map((path) => (
-          <FileRow key={path} path={path} />
+          <FileRow
+            key={path}
+            path={path}
+            name={<TaskFile task={task} file={path} />}
+          />
         ))}
         {files.more && <RestRow text="and more that the commits do not list" />}
       </ChangeCard>
     );
   }
   const rest = forge.files - forge.list.length;
+  const listed = forge.list.map(({ path }) => path).join("\n");
   return (
     <ChangeCard
       title="Files changed"
@@ -199,7 +205,12 @@ function Files({ commits, forge }: Shown) {
       said={["As the pull request has them on its forge, against its target."]}
     >
       {forge.list.map(({ path, added, removed }) => (
-        <FileRow key={path} path={path} lines={{ added, removed }} />
+        <FileRow
+          key={path}
+          path={path}
+          name={<TaskFile task={task} file={path} listed={listed} />}
+          lines={{ added, removed }}
+        />
       ))}
       {rest > 0 && <RestRow text={`and ${rest} more`} />}
     </ChangeCard>

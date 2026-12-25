@@ -160,7 +160,7 @@ export interface TaskSummary {
    */
   artifacts?: TaskArtifact[];
   /**
-   * The poll trigger that started the task: its automation and the key of the item, read from
+   * The automation that started the task, and what for (an item, a due time, a request), read from
    * its `task.created` (docs/execution.md). Absent for a task a person or an agent started.
    */
   trigger?: TaskTrigger;

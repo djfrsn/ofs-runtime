@@ -852,6 +852,12 @@ factory's poll log; a failed one starts nothing and is tried at the next due tim
 also waits for the polls that are running. No other command polls: `ofs run`, `ofs resume` and
 the MCP server never do ([`execution.md`](execution.md#poll-triggers)).
 
+An automation with a schedule and **no** `x-ofs.poll` starts one task at each time of its schedule,
+with its text as the request; times missed while no `ofs start` ran start one late task. It starts
+paid work without a person: `enabled: false` in its file switches it off
+([`execution.md`](execution.md#schedules-that-start-a-task)). `ofs start` also takes the requests of
+[`ofs triggers run`](#ofs-triggers-run-automation---factory-f---json).
+
 And it marks a failed task as resolved when it finds the task's work in its target branch
 ([Resolved by the runtime](#resolved-by-the-runtime)); `--drain` waits for a look that is running.
 
@@ -977,50 +983,55 @@ start with it.
 
 ### `ofs triggers [<automation>] [--factory F] [--limit N] [--failed] [--json]`
 
-The poll triggers `ofs start` runs, read only: it never runs a poll command, starts no task,
-arms no trigger and writes no store (it opens `$OFS_HOME` read-only). The
+What `ofs start` fires by itself, the poll triggers and the
+[schedules that start a task](execution.md#schedules-that-start-a-task), read only: it never runs a
+poll command, starts no task, arms no trigger and writes no store (it opens `$OFS_HOME` read-only). The
 factory's files are read as the control room's Blueprint reads them: the working tree, or a branch's
-commit as last fetched, offline. A factory whose files do not validate polls nothing, and is
+commit as last fetched, offline. A factory whose files do not validate starts nothing, and is
 listed with the reason.
 
-Without an automation it lists every poll trigger of every registered factory (of the one
+Without an automation it lists every such trigger of every registered factory (of the one
 `--factory` names), **one line per trigger**: `<factory>/<automation>`, its schedule (each `cron`
 as written), its command and `maxItems`, the time and result of its **last poll** with its counts
 (items listed, new, started, held, refused, and for a trigger with a claim the items skipped
 because another runtime holds them), or `never`, and when it is **next due**. A trigger with a
 claim names its claim command beside its list command (`claim: node source/claim.mjs`). A failed
 poll's reason is on the line, cut to 60 terminal columns with `…` when it is wider; `--json`
-and `ofs triggers <automation>` give it whole. A factory without a poll trigger says it has none on
+and `ofs triggers <automation>` give it whole. A schedule that starts a task says `starts one task` and
+its stage in place of a command, and its `last start` in place of a last poll. A request to run one now
+that no runner has taken yet is on the line, with who asked. A factory without any says it has none on
 a line of its own; the exit code is 0, also when a trigger's last poll failed. Every line of
 standard output is a trigger or such a factory, so a script counts the triggers by their lines.
 
-A trigger whose last poll failed says on its line, before its due time, for how many polls in a
+A trigger whose last run failed says on its line, before its due time, for how many polls in a
 row it has failed: `failed N polls in a row`, counted from its kept polls
 ([`execution.md`](execution.md#poll-triggers) says how long a poll is kept). When every kept poll
-failed, older ones may have been removed, so it says `failed at least N polls in a row`.
+failed, older ones may have been removed, so it says `failed at least N polls in a row`. For a schedule
+that starts a task the word is `starts`.
 
-With `--failed` it lists only the triggers whose last poll failed, one line each in the same form;
+With `--failed` it lists only the triggers whose last run failed, one line each in the same form;
 a factory whose triggers could not be read is left out. With none, standard output is empty and
-standard error says `no trigger's last poll failed`. Its exit code is for a monitor or a cron job:
-**0** when no trigger's last poll failed (a trigger that never polled has not failed), **1** when
+standard error says `no trigger's last run failed`. Its exit code is for a monitor or a cron job:
+**0** when no trigger's last run failed (a trigger that never ran has not failed), **1** when
 at least one did, and 2 for a usage error. `--failed` with an automation's name is refused (exit
 code 2).
 
 "Next due" is when `ofs start` polls it next: the first time of its schedule after the later of
 its last poll and when `ofs start` first saw it (`(due now)` when that time has passed and the
 poll is about to run). It means something only while an `ofs start` process runs: without one,
-each line says `not polled` in place of a due time, and standard error says the triggers are not
-being polled and how to start them.
+each line says `not polled` (or `not started`) in place of a due time, and standard error says that no
+trigger fires and how to start the runner.
 
 ```console
 $ ofs triggers
 web-factory/issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)  last poll: 2026-03-04T10:15:00.000Z  ok; 3 items, 1 new, 1 started, 0 held, 0 refused  next due: 2026-03-04T10:30:00.000Z
 web-factory/alerts  schedule 0 * * * *  (run: node alerts.mjs; maxItems 10)  last poll: 2026-03-04T10:00:00.000Z  failed: line 1 is not a valid item: `key` is longer than 256 charac…; 0 items, 0 new, 0 started, 0 held, 0 refused  failed 3 polls in a row  next due: 2026-03-04T11:00:00.000Z
 web-factory/triage  schedule 0 9 * * 1  (run: node triage.mjs; maxItems 10)  last poll: never  next due: 2026-03-09T09:00:00.000Z
-docs-factory: no poll triggers
+web-factory/weekly  schedule 0 3 * * 1  (starts one task, stage implement)  last start: 2026-03-02T03:00:01.000Z  ok; task started  next due: 2026-03-09T03:00:00.000Z
+docs-factory: no poll triggers and no schedules
 
 $ ofs triggers            # no ofs start running; the first line is on standard error
-no ofs start process is running: the triggers are not being polled (start one with: ofs start)
+no ofs start process is running: no trigger fires (start one with: ofs start)
 web-factory/issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)  last poll: 2026-03-04T10:15:00.000Z  ok; 3 items, 1 new, 1 started, 0 held, 0 refused  next due: not polled (no ofs start process is running)
 
 $ ofs triggers --failed; echo "exit $?"
@@ -1028,12 +1039,13 @@ web-factory/alerts  schedule 0 * * * *  (run: node alerts.mjs; maxItems 10)  las
 exit 1
 ```
 
-With an automation it shows that trigger's last polls, newest first, `--limit` of them (default
+With an automation it shows that automation's last polls, or the last starts of its task, newest first, `--limit` of them (default
 20): each with its time, its result (`failed: <reason>` for a failed one), its counts, the tasks
 it started with their keys, the keys it held and the keys it refused with the reason. The
 automation is looked for in every registered factory (in the one `--factory` names); a name that
-is no automation with a poll trigger fails with exit code 2 and names the ones that have one, and
-a name two factories have asks for `--factory`.
+is no automation fails with exit code 2 and names those there are, and
+a name two factories have asks for `--factory`. It shows also an automation that nothing fires by itself,
+such as one that its file switches off. A run that somebody asked for says who.
 
 ```console
 $ ofs triggers issues --limit 2
@@ -1070,19 +1082,22 @@ With `--json`, the list is one object:
 | Field | |
 | --- | --- |
 | `now` | The time it was read. |
-| `polling` | Whether an `ofs start` process runs: only then are the triggers polled. |
+| `polling` | Whether an `ofs start` process runs: only then does a trigger fire. |
 | `factories[]` | One per factory: `factory` (`id`, `name`), `triggers[]`, and `problem` when its triggers could not be read (its files do not validate, its folder is gone, its store cannot be read). |
 | `triggers[].automation` | The automation's name. |
 | `triggers[].schedule` | Each `cron` of its schedule triggers, as written. |
-| `triggers[].run` | The poll's command. |
-| `triggers[].maxItems`, `triggers[].timeoutSeconds` | Its settings, with their defaults filled in. |
+| `triggers[].does` | `poll`, or `task` for one that starts one task. |
+| `triggers[].fires` | Whether `ofs start` fires it by itself: it is on in its file and has a schedule. Always `true` in the list. |
+| `triggers[].asked` | A request to run it now that no runner has taken yet: `at` and `by` (`kind`, `name`, `via`); absent without one. |
+| `triggers[].run` | The poll's command; absent for `does: "task"`. |
+| `triggers[].maxItems`, `triggers[].timeoutSeconds` | A poll's settings, with their defaults filled in. |
 | `triggers[].stage` | The stage its tasks start at; absent for the blueprint's start. |
-| `triggers[].lastPoll` | Its last poll, a poll as below; absent when it never polled. |
+| `triggers[].lastPoll` | Its last poll, or the last start of its task, as below; absent when it never ran. |
 | `triggers[].nextDue` | When it is next due; absent when `polling` is false (or no time of its schedule comes). |
 | `triggers[].failedInRow` | How many of its newest kept polls failed in a row; 0 when its last poll did not fail or it never polled. |
 | `triggers[].failedInRowAtLeast` | `true` when every kept poll failed, so the run of failures is at least `failedInRow`. |
 
-With `--failed`, the object is the same with only the triggers whose last poll failed, and
+With `--failed`, the object is the same with only the triggers whose last run failed, and
 `factories[]` holds only the factories that have one (empty when none did).
 
 With an automation, `--json` prints `now`, `polling`, `factory` (`id`, `name`), `trigger` (as
@@ -1091,7 +1106,29 @@ the automation has in all). A poll is its row of the poll log
 ([`execution.md`](execution.md#poll-triggers)): `automation`, `at` (when it started), `result`
 (`ok` or `failed`), `reason` (a failed poll's), `exitCode` (null when it was stopped), `items`,
 `new`, `started[]` (`key`, `taskId`), `held[]` (keys), `refused[]` (`key`, `reason`) and
-`output` (the tail of a failed poll's output).
+`output` (the tail of a failed poll's output). The start of an automation's one task has `ran: "task"`
+and no counts; a run somebody asked for has `asked` (`kind`, `name`, `via`).
+
+### `ofs triggers run <automation> [--factory F] [--json]`
+
+Runs an automation once, now: one with a poll polls, any other starts its one task
+([`execution.md`](execution.md#running-an-automation-now)). It works for one that nothing fires by
+itself, also with `enabled: false` in its file; that one runs for a person only, and a coding agent's
+request for it is refused (exit code 2). The command keeps the request with who asked, and the runner
+takes it at its next look; it starts nothing itself. The factory is chosen as `ofs run` chooses it.
+
+```console
+$ ofs triggers run weekly
+web-factory/weekly: one task asked for 2026-03-04T10:16:02.000Z by alex (person) via cli
+no runner is running: nothing starts until one is on; start one with: ofs start
+```
+
+One request waits for each automation: asked again before a runner took it, the command says who asked
+and when, and the automation runs once. A name that is no automation of the factory, and a file without
+text for the task's request, are refused with exit code 2.
+
+With `--json` it prints `factory`, `automation`, `does` (`poll` or `task`), `ask` (`at`, `by`), `kept`
+(false when a request waited already) and `runnerAlive`.
 
 ### `ofs gates [--json]`
 
@@ -1408,7 +1445,9 @@ recorded, [`events.md`](events.md#who-caused-an-event)); for a task a poll trigg
 came from (`started by: automation issues, item "issue-12"`, field `trigger` with `--json`:
 `{ automation, key }`; [`execution.md`](execution.md#poll-triggers)), followed by
 `, claimed as alex/r-k3m9qa` (`trigger.claimant`) when its item was claimed first, and by
-`, taken over from …, whose claim ran out …` (`trigger.after`) when another runtime held it before; status, position (scope and phase), the digest of the factory the task runs
+`, taken over from …, whose claim ran out …` (`trigger.after`) when another runtime held it before; for
+one a schedule started, `its schedule due <time>`, and for one that was run now, `asked for <time>`
+(`trigger.by`: `schedule` or `asked`); status, position (scope and phase), the digest of the factory the task runs
 under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 where the factory was read from in one line (`factory read from: branch origin/main at
@@ -1704,7 +1743,7 @@ and where its output is or why it did not run, so a failed cleanup is not silent
 ### `ofs log <task> [--json]`
 
 A header naming the task, its **name** when it has one, its factory, its **ticket key** when it
-carries one, and the poll trigger that started it when one did
+carries one, and the automation that started it when one did
 (`task t-k3m9qa "Fix login" in web-factory (ticket 0.2.5-2) (started by automation issues, item "issue-12")`),
 then the task's event log: one line per event with time and sequence number. With `--json` there
 is no header: its lines are one JSON event per line exactly as stored, and the name, the key and the

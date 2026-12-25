@@ -272,6 +272,7 @@ describe("no answer names a folder of this machine", () => {
         `${at}/commits`,
         `${at}/evidence`,
         `${at}/verify`,
+        `${at}/editor`,
       );
       const pulls = await pathsOfPulls(`${at}/pull-requests`);
       const course = await look<TaskCourseResponse>(`${at}/course`);

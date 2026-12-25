@@ -100,6 +100,12 @@ export function sendText(
   res.end(body);
 }
 
+/** The answer to a request that something be done, with nothing to say back: 204. */
+export function sendNothing(res: ServerResponse): void {
+  res.writeHead(204, SECURITY_HEADERS);
+  res.end();
+}
+
 /**
  * The evidence sheet, as its own document under `SHEET_CSP`. `X-Frame-Options` is relaxed to
  * `SAMEORIGIN` (the sheet is framed by the page itself); `frame-ancestors 'self'` of the policy

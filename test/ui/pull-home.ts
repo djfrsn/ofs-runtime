@@ -7,7 +7,9 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, expect } from "vitest";
+import type { AppServerOptions } from "../../src/app/server/server.js";
 import type { NewEvent } from "../../src/exec/events.js";
+import { factoryPaths, taskWorkspacePath } from "../../src/exec/home.js";
 import { rootRunId } from "../../src/exec/ids.js";
 import { updateConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
@@ -251,6 +253,10 @@ export interface PullHome {
   /** The folder everything of the test is in. */
   dir: string;
   task: string;
+  /** The id of the task's factory. */
+  factory: string;
+  /** Where the task's workspace is, or would be: no turn runs here, so nothing makes it. */
+  workspace: string;
   port: number;
   gh: ReturnType<typeof fakeGh>;
   /** Moves the server's clock on. */
@@ -275,7 +281,11 @@ export function usePullHome() {
   return async (
     replies: readonly GhReply[],
     events: readonly NewEvent[] = OPENED,
-    options: { found?: boolean; env?: NodeJS.ProcessEnv } = {},
+    options: {
+      found?: boolean;
+      env?: NodeJS.ProcessEnv;
+      server?: Partial<AppServerOptions>;
+    } = {},
   ): Promise<PullHome> => {
     const dir = temp("pulls");
     const home = join(dir, "home");
@@ -314,12 +324,14 @@ export function usePullHome() {
       port: 0,
       webRoot: PAGE_ROOT,
       now,
+      ...options.server,
     });
     stops.push(async () => {
       await server.close();
       read.close();
     });
     const task = present(ids[0], "the task");
+    const paths = factoryPaths({ name: factory.name, root: factory.path }, env);
     const look = async () => {
       const reply = await http(server.port, `/api/task/${task}/pull-requests`);
       expect(reply.status, reply.body).toBe(200);
@@ -337,6 +349,8 @@ export function usePullHome() {
     return {
       dir,
       task,
+      factory: factory.id,
+      workspace: taskWorkspacePath(paths, task),
       port: server.port,
       gh,
       later: (ms) => {

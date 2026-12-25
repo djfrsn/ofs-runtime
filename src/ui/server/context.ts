@@ -3,6 +3,7 @@
  * numbers and scores indexes.
  */
 import { factoryPaths, taskWorkspaceSpellings } from "../../exec/home.js";
+import { openAddress } from "../../proof/open.js";
 import type { RegisteredFactory } from "../../registry/config.js";
 import type { ReadHome } from "../../runtime/read.js";
 import { FactoryIndex } from "./index-cache.js";
@@ -22,10 +23,19 @@ export class UiContext {
   /** Minutes east of UTC that "today" is computed in (default: this machine's zone at `now`). */
   readonly offsetMinutes: () => number;
 
-  constructor(home: ReadHome, now: () => number, offsetMinutes: () => number) {
+  /** Hands an address to the program this machine has for it; false when that did not work. */
+  readonly openAddress: (address: string) => Promise<boolean>;
+
+  constructor(
+    home: ReadHome,
+    now: () => number,
+    offsetMinutes: () => number,
+    opener = (address: string) => openAddress(address, home.env),
+  ) {
     this.home = home;
     this.now = now;
     this.offsetMinutes = offsetMinutes;
+    this.openAddress = opener;
   }
 
   /** The numbers index of a factory whose store is readable, refreshed to the end of its log. */

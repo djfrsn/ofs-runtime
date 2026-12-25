@@ -5,6 +5,8 @@ import type {
   AutomationsResponse,
   AutomationView,
 } from "../../../../src/ui/server/api/automations-types.ts";
+import type { AutomationAsked } from "../../../../src/app/act-automation.ts";
+import type { Refused, Session } from "../../../../src/app/act.ts";
 import { madeUpId, minutesAgo } from "../../data/made-up.ts";
 import { LONG, UNBROKEN } from "../../kit/samples.ts";
 
@@ -87,7 +89,7 @@ const ISSUES: AutomationView = {
   file: "automations/issues/automation.md",
   kind: "poll",
   enabled: true,
-  polled: true,
+  fires: true,
   schedule: ["*/5 * * * *"],
   hooks: [],
   armedAt: minutesAgo(3 * 24 * 60),
@@ -110,7 +112,7 @@ const REVIEWS: AutomationView = {
   file: "automations/reviews/automation.md",
   kind: "poll",
   enabled: true,
-  polled: true,
+  fires: true,
   schedule: ["0 * * * *"],
   hooks: [],
   run: "node source/reviews.mjs",
@@ -128,12 +130,50 @@ const ASLEEP: AutomationView = {
   file: "automations/stale-branches/automation.md",
   kind: "poll",
   enabled: false,
-  polled: false,
+  fires: false,
   schedule: ["@daily"],
   hooks: [],
   failedInRow: 0,
   failedInRowAtLeast: false,
 };
+
+const HOUR = 60;
+const SAM = { kind: "person", name: "sam", via: "control-room" } as const;
+
+/** One start of the task of `nightly-scoring`, that many minutes ago. */
+const start = (
+  minutes: number,
+  taskId: string,
+  status: string,
+  more: Partial<AutomationPollView> = {},
+): AutomationPollView =>
+  poll(minutes, {
+    ran: "task",
+    exitCode: null,
+    items: 0,
+    started: [
+      {
+        key: minutesAgo(minutes),
+        taskId,
+        title: "Score a sample of the day's tasks",
+        status,
+      },
+    ],
+    ...more,
+  });
+
+/** The starts of `nightly-scoring`, newest first: one that a person asked for, one that was refused. */
+const STARTS: readonly AutomationPollView[] = [
+  start(95, "t-95", "running", { asked: SAM }),
+  start(11 * HOUR + 42, "t-94", "completed"),
+  start(35 * HOUR + 42, "", "", {
+    result: "failed",
+    reason: "the factory requires acceptance criteria",
+    started: [],
+  }),
+  start(59 * HOUR + 42, "t-92", "completed"),
+];
+const [NEWEST_START] = STARTS;
 
 const NIGHTLY: AutomationView = {
   name: "nightly-scoring",
@@ -142,11 +182,16 @@ const NIGHTLY: AutomationView = {
   file: "automations/nightly-scoring/automation.md",
   kind: "schedule",
   enabled: true,
-  polled: false,
+  fires: true,
   schedule: ["0 23 * * *"],
   hooks: [],
+  nextDue: minutesAgo(-(12 * HOUR + 18)),
   failedInRow: 0,
   failedInRowAtLeast: false,
+  ...(NEWEST_START !== undefined && {
+    lastPoll: NEWEST_START,
+    lastTask: NEWEST_START,
+  }),
 };
 
 const PUSHED: AutomationView = {
@@ -156,12 +201,14 @@ const PUSHED: AutomationView = {
   file: "automations/on-push/automation.md",
   kind: "hook",
   enabled: true,
-  polled: false,
+  fires: false,
   schedule: [],
   hooks: ["github push"],
   failedInRow: 0,
   failedInRowAtLeast: false,
 };
+
+const ASKED = { at: NOW, by: SAM };
 
 const FIVE = [ISSUES, NIGHTLY, PUSHED, REVIEWS, ASLEEP];
 
@@ -177,13 +224,27 @@ export const NO_RUNNER: AutomationsResponse = {
   automations: FIVE.map(({ nextDue: _, ...rest }) => rest),
 };
 
+/** The two lists once the schedule was asked for: the server says that the request waits. */
+export const LIST_ASKED: AutomationsResponse = {
+  ...LIST,
+  automations: LIST.automations.map((one) =>
+    one.name === NIGHTLY.name ? { ...one, asked: ASKED } : one,
+  ),
+};
+export const NO_RUNNER_ASKED: AutomationsResponse = {
+  ...NO_RUNNER,
+  automations: NO_RUNNER.automations.map((one) =>
+    one.name === NIGHTLY.name ? { ...one, asked: ASKED } : one,
+  ),
+};
+
 export const NONE: AutomationsResponse = { ...HEAD, automations: [] };
 
 export const NOT_READ: AutomationsResponse = {
   ...HEAD,
   automations: [],
   problem:
-    "the factory does not validate (2 errors), so ofs start polls none of its automations",
+    "the factory does not validate (2 errors), so ofs start runs none of its automations",
 };
 
 const LONG_ONE: AutomationView = {
@@ -255,7 +316,13 @@ export const ONE_FAILING = one(
   REVIEWS,
   [42, 102, 162].map((minutes) => ({ ...FAILED, at: minutesAgo(minutes) })),
 );
-export const ONE_SCHEDULE = one(NIGHTLY, []);
+export const ONE_SCHEDULE = one(NIGHTLY, STARTS);
+export const ONE_HOOK = one(PUSHED, []);
+/** The one that is off, and a request to run it that waits: for the runner, and for one to be on. */
+export const ONE_ASKED = one({ ...ASLEEP, asked: ASKED }, []);
+export const ONE_ASKED_NO_RUNNER = one({ ...ASLEEP, asked: ASKED }, [], {
+  polling: false,
+});
 export const ONE_NO_RUNNER = one(
   (({ nextDue: _, ...rest }) => rest)(ISSUES),
   POLLS,
@@ -269,3 +336,32 @@ export const ONE_LONG = one(LONG_ONE, [
     refused: [{ key: LONG, reason: `${LONG} ${UNBROKEN}` }],
   }),
 ]);
+
+/** A person, who may start work here. */
+export const PERSON: Session = {
+  acts: { kind: "person", name: "sam" },
+  start: { may: true },
+  token: "made-up",
+};
+const READ_ONLY =
+  "this control room was started with --read-only: it changes nothing";
+export const READER: Session = {
+  acts: { kind: "none", reason: READ_ONLY },
+  start: { may: false, reason: READ_ONLY },
+};
+
+export const TAKEN: AutomationAsked = {
+  does: "task",
+  at: NOW,
+  kept: true,
+  runnerAlive: true,
+};
+export const TAKEN_NO_RUNNER: AutomationAsked = {
+  ...TAKEN,
+  runnerAlive: false,
+};
+export const REFUSED: Refused = {
+  error:
+    "stale-branches is switched off in its file (enabled: false), and only a person runs such an automation",
+  command: "ofs triggers run stale-branches --factory storefront",
+};

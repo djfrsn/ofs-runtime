@@ -33,7 +33,7 @@ A task was created.
 | Field | Meaning |
 | --- | --- |
 | `started.via` | Optional. The way in: `cli`, `mcp`, `control-room`, `poll` (an automation's poll trigger) or `runtime`. Left out for a task whose log does not say it |
-| `started.automation` | Optional. The automation whose poll trigger started the task |
+| `started.automation` | Optional. The automation that started the task: its poll, its schedule, or somebody who ran it now |
 
 ## `task.delivered`, version 1
 

@@ -21,7 +21,7 @@ describe("ofs triggers --failed: the triggers whose last poll failed", () => {
       /^trigger-factory\/inbox {2}schedule \*\/5 \* \* \* \* {2}.* {2}last poll: 2026-03-04T10:05:30\.000Z {2}failed: the command exited with code 3; .* {2}failed at least 1 poll in a row {2}next due: .*\n$/,
     );
     expect(r.out).not.toContain("quiet");
-    expect(r.err).not.toContain("no trigger's last poll failed");
+    expect(r.err).not.toContain("no trigger's last run failed");
 
     const j = await t.triggers("--failed", "--json");
     expect(j.code, j.err).toBe(1);
@@ -34,11 +34,11 @@ describe("ofs triggers --failed: the triggers whose last poll failed", () => {
     ).toEqual(["inbox"]);
   });
 
-  it("says no trigger's last poll failed and exits with 0 when every last poll succeeded or none polled (X-triggers-failed AC2)", async () => {
+  it("says no trigger's last run failed and exits with 0 when every last poll succeeded or none polled (X-triggers-failed AC2)", async () => {
     const t = await setup({ quiet: true });
     const never = await t.triggers("--failed");
     expect(never.code, never.err).toBe(0);
-    expect(never.err).toContain("no trigger's last poll failed\n");
+    expect(never.err).toContain("no trigger's last run failed\n");
     expect(never.out).toBe("");
 
     t.items(item("a"));
@@ -49,7 +49,7 @@ describe("ofs triggers --failed: the triggers whose last poll failed", () => {
     t.running();
     const ok = await t.triggers("--failed");
     expect(ok.code, ok.err).toBe(0);
-    expect(ok.err).toBe("no trigger's last poll failed\n");
+    expect(ok.err).toBe("no trigger's last run failed\n");
     expect(ok.out).toBe("");
     const j = await t.triggers("--failed", "--json");
     expect(j.code, j.err).toBe(0);

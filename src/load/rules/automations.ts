@@ -77,6 +77,8 @@ export function checkAutomation(
       names.set(name, i);
     }
   }
+  if (pollOf(automation) === undefined)
+    out.push(...cronProblems(automation, file, "schedule-cron-unreadable"));
   return out;
 }
 
@@ -154,18 +156,28 @@ export function pollProblems(data: JsonObject, file: string): Diagnostic[] {
         { file, pointer: "/triggers" },
       ),
     );
-  for (const [cron, i] of crons) {
-    const read = parseCron(cron);
-    if ("problem" in read)
-      out.push(
-        diag(
-          "automations/poll-cron-unreadable",
-          `this runtime cannot read the cron ${JSON.stringify(cron)}: ${read.problem}`,
-          { file, pointer: pointer("/triggers", i, "schedule", "cron") },
-        ),
-      );
-  }
+  out.push(...cronProblems(data, file, "poll-cron-unreadable"));
   return out;
+}
+
+/** Each cron of the automation this runtime cannot read. */
+function cronProblems(
+  data: JsonObject,
+  file: string,
+  code: "poll-cron-unreadable" | "schedule-cron-unreadable",
+): Diagnostic[] {
+  return scheduleCrons(data).flatMap(([cron, i]) => {
+    const read = parseCron(cron);
+    return "problem" in read
+      ? [
+          diag(
+            `automations/${code}`,
+            `this runtime cannot read the cron ${JSON.stringify(cron)}: ${read.problem}`,
+            { file, pointer: pointer("/triggers", i, "schedule", "cron") },
+          ),
+        ]
+      : [];
+  });
 }
 
 // --- the cron ---------------------------------------------------------------

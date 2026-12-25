@@ -7,11 +7,12 @@ import {
   dueWords,
   everyWords,
   firesWords,
-  lastWords,
+  lastFacts,
   nextWords,
   pollWords,
   secondsWords,
   spanWords,
+  waitingWords,
 } from "./words.ts";
 
 const NOW = "2026-01-15T10:42:00.000Z";
@@ -37,7 +38,7 @@ const AUTOMATION: AutomationData = {
   file: "automations/issues/automation.md",
   kind: "poll",
   enabled: true,
-  polled: true,
+  fires: true,
   schedule: ["*/5 * * * *"],
   hooks: [],
   failedInRow: 0,
@@ -116,16 +117,14 @@ test("a poll says what it saw and did, and a failed one why", () => {
 });
 
 test("the last poll and the next one, or why there is none", () => {
-  expect(lastWords(AUTOMATION, NOW)).toEqual({
-    label: "Last poll",
-    value: "Never",
-  });
-  // Where the poll started a task, the design's word and the key it was started for.
+  const { lastPoll: _, ...never } = { lastPoll: POLL, ...AUTOMATION };
+  expect(lastFacts(never, NOW)).toEqual([
+    { label: "Last poll", value: "Never" },
+  ]);
   const none = { ...POLL, started: [] };
-  expect(lastWords({ ...AUTOMATION, lastPoll: none }, NOW)).toEqual({
-    label: "Last poll",
-    value: "2m ago · 3 items · 1 new · started 0",
-  });
+  expect(lastFacts({ ...AUTOMATION, lastPoll: none }, NOW)).toEqual([
+    { label: "Last poll", value: "2m ago · 3 items · 1 new · started 0" },
+  ]);
   // A task was started by a poll that is kept, not the last one: when that was, and its key.
   const earlier = {
     ...POLL,
@@ -135,46 +134,91 @@ test("the last poll and the next one, or why there is none", () => {
       { key: "#89", taskId: "t-89" },
     ],
   };
-  expect(
-    lastWords({ ...AUTOMATION, lastPoll: none, lastTask: earlier }, NOW),
-  ).toEqual({
+  const task = {
     label: "Last task",
-    value: "10m ago · 1 new · started #88 and 1 more",
-  });
+    value: `10m ago · ${clockWords(at(-600), NOW)} · 1 new · started #88 and 1 more`,
+  };
   expect(
-    lastWords(
+    lastFacts({ ...AUTOMATION, lastPoll: none, lastTask: earlier }, NOW),
+  ).toEqual([task]);
+  // A failed last poll is said before the task an earlier one started, which stands after it.
+  expect(
+    lastFacts(
       {
         ...AUTOMATION,
         lastPoll: { ...POLL, result: "failed", reason: "exit 3" },
-        // A failed last poll is said before the task an earlier one started.
         lastTask: earlier,
       },
       NOW,
     ),
-  ).toEqual({
-    label: "Last poll",
-    value: "2m ago · failed: exit 3",
-    tone: "fail",
-    detail: "exit 3",
-  });
-  expect(lastWords({ ...AUTOMATION, kind: "schedule" }, NOW).value).toBe(
-    "Never: nothing fires it yet",
-  );
+  ).toEqual([
+    {
+      label: "Last poll",
+      value: "2m ago · failed: exit 3",
+      tone: "fail",
+      detail: "exit 3",
+    },
+    task,
+  ]);
 
   const due = { ...AUTOMATION, nextDue: at(180) };
-  expect(nextWords(due, true, NOW)).toEqual({ value: "In 3m" });
+  expect(nextWords(due, true, NOW)).toEqual({
+    value: `In 3m · ${clockWords(at(180), NOW)}`,
+  });
   expect(nextWords(due, false, NOW).value).toBe("Not polled: no runner");
   expect(nextWords(AUTOMATION, true, NOW).value).toBe(
     "No time its schedule names",
   );
   expect(
-    nextWords({ ...due, enabled: false, polled: false }, true, NOW).value,
+    nextWords({ ...due, enabled: false, fires: false }, true, NOW).value,
   ).toBe("Switched off in its file");
-  expect(nextWords({ ...due, polled: false }, true, NOW).value).toBe(
+  expect(nextWords({ ...due, fires: false }, true, NOW).value).toBe(
     "Not polled: its poll does not validate",
   );
-  expect(nextWords({ ...due, kind: "hook" }, true, NOW)).toEqual({
-    value: "Not built yet",
+});
+
+test("a schedule says when it last started its task and who asked, and why it starts none", () => {
+  const nightly: AutomationData = { ...AUTOMATION, kind: "schedule" };
+  expect(lastFacts(nightly, NOW)).toEqual([
+    { label: "Last start", value: "Never" },
+  ]);
+  const start: PollData = { ...POLL, ran: "task" };
+  expect(
+    lastFacts({ ...nightly, lastPoll: start, lastTask: start }, NOW),
+  ).toEqual([
+    { label: "Last task", value: `2m ago · ${clockWords(at(-120), NOW)}` },
+  ]);
+  const asked = {
+    ...start,
+    asked: { kind: "person", name: "sam", via: "cli" },
+  };
+  expect(
+    lastFacts({ ...nightly, lastPoll: asked, lastTask: asked }, NOW)[0]?.value,
+  ).toMatch(/ · asked for by sam$/);
+  expect(nextWords(nightly, false, NOW).value).toBe("Not started: no runner");
+  expect(nextWords({ ...nightly, fires: false }, true, NOW).value).toBe(
+    "Never: its schedule cannot be read",
+  );
+  expect(
+    nextWords({ ...nightly, kind: "hook", fires: false }, true, NOW),
+  ).toEqual({ value: "Not built yet: only when asked", tone: "warn" });
+  expect(
+    nextWords({ ...nightly, kind: "none", fires: false }, true, NOW).value,
+  ).toBe("Only when asked");
+});
+
+test("a request that waits says who asked and what it waits for", () => {
+  expect(waitingWords(AUTOMATION, true, NOW)).toBeUndefined();
+  const asked = {
+    ...AUTOMATION,
+    asked: { at: NOW, by: { kind: "agent", name: "agent", via: "cli" } },
+  };
+  const who = `${clockWords(NOW, NOW)} by an agent`;
+  expect(waitingWords(asked, true, NOW)).toEqual({
+    value: `${who} · runs at the runner's next look`,
+  });
+  expect(waitingWords(asked, false, NOW)).toEqual({
+    value: `${who} · nothing starts until a runner is on`,
     tone: "warn",
   });
 });

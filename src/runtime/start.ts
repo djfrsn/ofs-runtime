@@ -437,8 +437,8 @@ export async function runStartLoop(
       broken.skip(entry, messageOf(error));
       return [];
     }
-    // Poll triggers that are due start polls in the background; their tasks are queued, and
-    // picked up below at the next look within the same limits as every other task.
+    // Poll triggers that are due start polls in the background, and schedules that are due queue
+    // their task here; each task is picked up below within the same limits as every other task.
     await polls.look(entry, store).catch((error: unknown) => {
       log(`triggers of ${entry.name}: ${messageOf(error)}`);
     });

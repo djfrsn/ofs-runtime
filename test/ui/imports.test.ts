@@ -191,6 +191,7 @@ describe("import graph of the control room", () => {
       "registry/registry: mapCheckout",
       "registry/registry: registerFactory",
       "runtime/api: startTask",
+      "runtime/ask-automation: askToRun",
       "runtime/delegate-accept: acceptFactoryChangeAsDelegate",
       // A delegate's commands for a task, each held to `delegates.<name>.commands`.
       "runtime/delegate-commands: answerNearMatchAsDelegate",

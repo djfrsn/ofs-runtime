@@ -149,6 +149,44 @@ keeps both (`localStorage`), nothing of them is sent to the server, and a small 
 page's own origin (`/first-paint.js`, no inline script: the policy is as it was) puts them on the
 root before the first frame, so a page that is opened again never shows in other colours first.
 
+### Keyboard shortcuts
+
+| Keys | Goes to |
+| --- | --- |
+| ⌘D | Dashboard |
+| ⌘1 to ⌘9 | the Tasks page of the first to ninth factory, in the order the sidebar lists them |
+| ⌘S | Factory settings of the factory that is open |
+| ⌘B | Blueprint of the factory that is open |
+| ⌘I | Inbox of the factory that is open |
+| ⌘[ and ⌘] | back and forward a page |
+| n | New task, for the factory that is open |
+| / | the search field of the page, where it has one |
+| ? | the list of these shortcuts |
+
+Ctrl does the same as ⌘, on every system; the page writes ⌘ on a Mac and Ctrl elsewhere. The
+tooltip of a link of the sidebar that has a shortcut says it, and so does its `aria-keyshortcuts`.
+
+**The factory that is open** is the one whose page is shown. On a page of no factory (the Dashboard,
+All tasks) it is the one shown last in this browser, which keeps it in its `localStorage`, and else
+the first in the sidebar.
+
+**While you type in a field** n, / and ? are written, and on a Mac Ctrl with a letter or a bracket
+stays with the field, where it moves and deletes. ⌘ works there, and so does Ctrl on another system.
+In a menu or a list of choices the single keys are the list's.
+
+A letter counts by the character it gives and a digit by its key in the row over the letters, so
+other keyboard layouts work; the digits of a number pad do not count. Nothing happens, and the
+browser does what it does with the keys, when Shift or Alt is held too (but for ?), while a dialog or
+a popover is open (a toast is neither), and for a number with no factory. The shortcuts that lead to
+the Dashboard or to a page of a factory do nothing until the server has said which factories there are.
+
+A key that is held down does its work once. When a shortcut took the press, its repeats do nothing
+and are kept from the browser, so holding ⌘S does not open the browser's own window to save the page.
+
+A page that takes a key for itself keeps it. The shortcuts cannot be changed or switched off, and
+the [first-run pages](first-run.md), outside the frame, have none. One table in
+`app/src/shell/shortcuts.ts` holds them.
+
 ### Adding a page
 
 Each page that is built has a document of its own, in [`docs/ui/`](ui): the page whose folder is
@@ -302,7 +340,7 @@ range.
 
 ### The polls of a trigger
 
-`GET /api/factory/<id>/triggers` gives the factory's poll triggers as `ofs triggers --factory` prints
+`GET /api/factory/<id>/triggers` gives what the runner fires of the factory by itself (its poll triggers and its schedules) as `ofs triggers --factory` prints
 them ([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)), and
 `GET /api/factory/<id>/triggers/<automation>` (`?limit=`, default 20) one trigger's polls newest
 first. Both read the poll log from the store opened read-only and never run a poll.
@@ -414,6 +452,12 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   it was written.
 - **Asks the forge one thing without a press of a button**, signed in as this machine's `gh` is
   ([The one read of the forge](#the-one-read-of-the-forge)).
+- **Opens a file of a task in VS Code when a person clicks its name**
+  ([A file in the editor](ui/task.md#a-file-in-the-editor)), also with `--read-only`: it changes
+  nothing of the runtime. The server hands the file to the system's opener itself, so no answer
+  says where the file is. A request gives a name the task's own records hold, never a path; a name
+  that leads outside the task's workspace, links followed, is refused, and so is a page of another
+  site and every request to a server that is not reached at a loopback address.
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:
@@ -517,7 +561,7 @@ which of these it is, and keeps what it read last, marked with its age.
 
 The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, gives a person's commands for one task
 (cancel, retry, resolve and accept), dismisses a proposal of the improve loop, labels a sample of a
-scorer, publishes the draft of a scorer, registers a factory or a checkout, and starts and stops
+scorer, publishes the draft of a scorer, asks for an automation to run now, registers a factory or a checkout, and starts and stops
 the runner of the machine. Those are the
 things it changes, and what follows holds them. `--read-only` turns all of them off.
 
@@ -605,6 +649,14 @@ one, a factory that requires criteria and got none, a factory that cannot run) i
 its sentence, an unknown factory 404, each with the `ofs run --detach` command for the same task.
 `--stage`, `--risk`, `--effort` and `--onto` are not taken: a task that
 needs one is started from a terminal.
+
+**Running an automation now** is `POST /api/act/automation/run`, behind the same checks, for whoever
+may start a task. Its body is `factory` (the id) and `automation` (its name). It keeps the request
+through the function `ofs triggers run` calls ([`execution.md`](execution.md#running-an-automation-now));
+the server polls nothing and starts no task. The answer is `does` (`poll` or `task`), `at` (when the
+request that waits was made), `kept` (false when one waited already) and `runnerAlive`. An automation
+the factory does not have, and one that is off in its file when no person asks, are answered 422, an
+unknown factory 404, each with the command.
 
 **A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,
 `.../confirm`, `.../refuse`, `.../accept`, `.../say` and `.../rename`, behind the same checks. The address names the command, and a body that names one is
@@ -829,6 +881,7 @@ task in flight.
 | `--read-only` turns every acting route off, and the server loads no acting code | the same | `test/app/act.test.ts` ("is nobody on a server started read-only…"); `test/app/act-load.test.ts`; `serve-act.test.ts` ("with --read-only…") |
 | A hosted control room does not act | the same | `test/app/act.test.ts` ("is nobody for whoever holds an access token…") |
 | No path of this machine in an answer | the same | `test/ui/no-paths.test.ts` |
+| A file is opened in the editor only by a name of the task's records, inside its workspace, and on this machine | the same | `test/ui/editor.test.ts` |
 | The forge is asked only about a pull request of the task's own log, with a query that changes nothing, and an answer carries no token, no folder and nothing `gh` printed | [The one read of the forge](#the-one-read-of-the-forge) | `test/ui/pull-requests.test.ts` ("is of the pull request of the log…", "is not made for a page of another site"); `test/ui/pull-checks.test.ts` ("passes on nothing of what gh printed…"); `test/ui/no-paths.test.ts` |
 | A draft is validated on a copy and published as one commit of one file at a path the format defines, on a branch of the runtime's own, by a person alone; the working copy is not touched, nothing is merged or forced. It is the one act that runs `git` and `gh` in the server's process (**the owner decides**) | the same | `test/app/act-draft.test.ts`; `test/browser/next/scorers-new.test.ts` |
 | GET only, outside `/api/act/` | [Security model](#security-model) | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |

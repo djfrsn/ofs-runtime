@@ -218,7 +218,8 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs run "<request>"` | Creates a task and runs it here until it completes, fails or waits at a gate. |
 | `ofs start [--drain] [--serve]` | One long-running process for every registered factory, with a global parallel limit. `--serve` serves the control room with it, in a process the runner supervises. |
 | `ofs stop [--now]`, `ofs restart` | Stop that process after its running steps, and wait for it; `restart` then takes its place, for example after an update. |
-| `ofs triggers [<automation>]` | The poll triggers `ofs start` runs: each one's schedule, last poll and next due time, or one trigger's polls. Reads only. |
+| `ofs triggers [<automation>]` | The polls and schedules `ofs start` fires: each one's last run and next due time, or one automation's runs. Reads only. |
+| `ofs triggers run <automation>` | Runs an automation once, now, also one that is off: the runner takes the request at its next look. |
 | `ofs gates` | The open gates of every factory (`ofs inbox` is its older name). |
 | `ofs answer <gate> [choice]` | Answers a gate. For a person, or a delegate they gave it to (`--as`). |
 | `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
@@ -295,7 +296,9 @@ poll trigger: `ofs start` runs its command when the schedule is due, the command
 starts one task, once ever for its key. Every poll is in the factory's poll log, and a task a
 trigger started names its automation and item in `ofs show` and `ofs log`;
 [`examples/poll-factory`](examples/poll-factory) lists two items from a file
-([`docs/execution.md`](docs/execution.md#poll-triggers)).
+([`docs/execution.md`](docs/execution.md#poll-triggers)). An automation with a schedule and no poll
+starts one task at each time, with its text as the request, until `enabled: false` in its file
+switches it off ([`docs/execution.md`](docs/execution.md#schedules-that-start-a-task)).
 
 A stage can also **deliver** (`x-ofs.deliver`): when its checks pass and the runtime has made its
 commit, the runtime pushes the task's branch and opens the pull request with `gh`, or updates the
@@ -477,10 +480,10 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   event or a log ([`docs/delivery.md`](docs/delivery.md)). The other is a **plugin's**, from a source
   you name: it goes to that plugin's process and is held in memory only
   ([`docs/plugins.md`](docs/plugins.md#credentials)).
-- **Only poll triggers are fired.** `ofs start` fires an automation with a schedule trigger and
-  `x-ofs.poll` ([`docs/execution.md`](docs/execution.md#poll-triggers)). Webhooks, event
-  triggers and automations without `x-ofs.poll` are validated but never fired; other tasks start
-  from the CLI or the MCP server.
+- **Only schedules are fired.** `ofs start` fires an automation with a schedule trigger, as a poll
+  or as the start of one task ([`docs/execution.md`](docs/execution.md#poll-triggers)). Webhooks and
+  event triggers are validated but never fired; a person can run such an automation with
+  `ofs triggers run`.
 - **Code forges: one pull request per task, on GitHub.** A stage with `x-ofs.deliver` has the
   runtime push the task's branch and open or update its pull request with `gh`
   ([`docs/delivery.md`](docs/delivery.md)); `git push` and every `gh` command that opens or

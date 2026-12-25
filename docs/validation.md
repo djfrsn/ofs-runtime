@@ -125,6 +125,7 @@ files; later milestones implement them.
 | §5.4 | Scheduled triggers MUST declare `schedule.cron`; non-schedule triggers MUST NOT declare `schedule` | schema | `schema/required`, `schema/not`, `schema/pattern` |
 | §5.4 | At most one inline schedule may omit `name` (schedule names are unique: runtime choice) | code | `automations/multiple-unnamed-schedules`, `automations/duplicate-schedule-name` |
 | x-ofs | A poll trigger (`x-ofs.poll`) has a command, a schedule trigger, and only crons this runtime can read ([execution.md](execution.md#poll-triggers)) | code | `automations/poll-without-command`, `automations/poll-without-schedule`, `automations/poll-cron-unreadable`, `automations/poll-claim-not-command` |
+| x-ofs | The crons of an automation without a poll are ones this runtime can read; else none of its schedules fires ([execution.md](execution.md#schedules-that-start-a-task)) | code | `automations/schedule-cron-unreadable` |
 | §5.5 | Linux runners declare `platform.linux.dockerImage` and no `platform.mac`; macOS runners no `platform.linux`; Windows runners neither | schema | `schema/required`, `schema/not` |
 | §5.6 | `secretName` is required; `signatureScheme` is required with `authMode: signature` and forbidden otherwise | schema | `schema/required`, `schema/not` |
 | §5.6 | `deliveryIdHeader` MUST be a valid HTTP header name | code | `webhooks/invalid-header-name` |
@@ -339,6 +340,7 @@ expanded graph.
 | `automations/multiple-unnamed-schedules` | error | §5.4 | code | More than one inline schedule omits `name`. |
 | `automations/duplicate-schedule-name` | error | §5.4 | code | Two inline schedules of one automation share a `name`. |
 | `automations/poll-cron-unreadable` | error | §5.4 | code | An automation with `x-ofs.poll` has a schedule `cron` this runtime cannot read: not five fields of numbers, `*`, lists, ranges and steps, and not `@hourly`, `@daily` or `@weekly`; or one no date matches. |
+| `automations/schedule-cron-unreadable` | warning | §5.4 | code | An automation without `x-ofs.poll` has a schedule `cron` this runtime cannot read (as for `automations/poll-cron-unreadable`). None of its schedules start a task; a person can still run it. |
 | `automations/poll-claim-not-command` | error | §5.4 | code | `x-ofs.poll.claim` is not a command or `{ run, leaseSeconds }`: the command is blank or missing, or `leaseSeconds` is not a whole number of at least 60. |
 | `automations/poll-without-command` | error | §5.4 | code | `x-ofs.poll` has no command: `run` is missing or blank. |
 | `automations/poll-without-schedule` | error | §5.4 | code | An automation with `x-ofs.poll` has no trigger with `provider: schedule`, so it would never be polled. |

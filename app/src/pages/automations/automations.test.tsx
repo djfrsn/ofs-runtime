@@ -47,13 +47,13 @@ test("every state of the bench opens the page", () => {
 
 test("the list has every automation of the files: what fires it, its last poll and when it is next", async () => {
   await open("five");
-  expect(words()).toContain("Runner online · 2 of 5 active on this machine");
+  expect(words()).toContain("Runner online · 3 of 5 fire by themselves");
   const issues = card("Issues labelled factory");
   expect(issues.textContent).toContain("Poll · every 5m");
   expect(issues.textContent).toContain(
-    "Last task: 7m ago · 1 new · started #88",
+    "Last task: 7m ago · 10:35 · 1 new · started #88",
   );
-  expect(issues.textContent).toContain("Next: In 3m");
+  expect(issues.textContent).toContain("Next: In 3m · 10:45");
   expect(issues.textContent).toContain("automations/issues/automation.md");
   expect(
     within(issues).getByRole("link", { name: "Issues labelled factory" }),
@@ -66,45 +66,79 @@ test("the list has every automation of the files: what fires it, its last poll a
   );
 });
 
-test("a schedule and a hook are drawn in place, and say that nothing fires them yet", async () => {
+test("a schedule says when it last started its task and is due next by the reader's clock, and a hook that it is not built", async () => {
   await open("five");
-  for (const [name, fires] of [
-    ["Nightly scoring pass", "Schedule · 0 23 * * * UTC"],
-    ["On push to main", "Hook · github push"],
-  ] as const) {
-    expect(card(name).textContent).toContain(fires);
-    expect(card(name).textContent).toContain(
-      "Last poll: Never: nothing fires it yet",
-    );
-    expect(card(name).textContent).toContain("Next: Not built yet");
-    expect(
-      within(card(name)).getByRole("switch", {
-        name: "Active on this machine",
-      }),
-    ).toHaveProperty("checked", false);
-  }
+  const nightly = card("Nightly scoring pass").textContent;
+  expect(nightly).toContain("Schedule · 0 23 * * * UTC");
+  expect(nightly).toContain("Last task: 1h 35m ago · 09:07 · asked for by sam");
+  expect(nightly).toContain("Next: In 12h 18m · 23:00");
+  const pushed = card("On push to main").textContent;
+  expect(pushed).toContain("Hook · github push");
+  expect(pushed).toContain("Last start: Never");
+  expect(pushed).toContain("Next: Not built yet: only when asked");
 });
 
-test("nothing on the list acts: run now is off, and a switch stays as it is when it is pressed", async () => {
+test("whether an automation is on is said as its file has it, and is no switch", async () => {
   await open("five");
-  const issues = card("Issues labelled factory");
-  const run = within(issues).getByRole("button", { name: /^Run now/ });
-  expect(off(run)).toBe(true);
-  const active = within(issues).getByRole("switch", {
-    name: "Active on this machine",
-  });
-  expect(off(active)).toBe(true);
-  expect(active).toHaveProperty("checked", true);
-  fireEvent.click(active);
+  expect(card("Issues labelled factory").textContent).toContain(
+    "On in its file",
+  );
+  expect(card("stale-branches").textContent).toContain("Off in its file");
+  expect(within(main()).queryByRole("switch")).toBe(null);
+  expect(words()).not.toContain("on this machine");
+});
+
+const press = async (name: string) => {
+  fireEvent.click(within(card(name)).getByRole("button", { name: /^Run now/ }));
   await pass();
-  expect(active).toHaveProperty("checked", true);
+};
+const toasts = () =>
+  screen.getByRole("region", { name: "Notifications" }).textContent;
+
+test("run now asks the server for the automation, and the card says that the request waits (AC5)", async () => {
+  const server = await open("run-now");
+  await press("Nightly scoring pass");
+  expect(server.sent).toEqual([
+    [
+      "/api/act/automation/run",
+      { factory: SHOP.id, automation: "nightly-scoring" },
+    ],
+  ]);
+  expect(toasts()).toContain("Nightly scoring pass runs soon");
+  expect(card("Nightly scoring pass").textContent).toContain(
+    "Asked for: 10:42 by sam · runs at the runner's next look",
+  );
+});
+
+test("without a runner run now says that nothing starts until one is on (AC6)", async () => {
+  await open("run-now-no-runner");
+  await press("Nightly scoring pass");
+  expect(toasts()).toContain("No runner is on");
+  expect(toasts()).toContain("Nothing starts until one is: ofs start.");
+  expect(card("Nightly scoring pass").textContent).toContain(
+    "nothing starts until a runner is on",
+  );
+});
+
+test("a refused request says why and the command, and a server that only reads takes none", async () => {
+  await open("run-now-refused");
+  await press("stale-branches");
+  expect(toasts()).toContain("only a person runs such an automation");
+  expect(toasts()).toContain("ofs triggers run stale-branches");
+  cleanup();
+  const server = await open("read-only");
+  const run = within(card("stale-branches")).getByRole("button", {
+    name: /^Run now/,
+  });
+  expect(off(run)).toBe(true);
+  fireEvent.click(run);
+  await pass();
+  expect(server.sent).toEqual([]);
 });
 
 test("without a runner nothing is polled, and no automation names a next time", async () => {
   await open("no-runner");
-  expect(words()).toContain(
-    "Runner offline · none of 5 is polled until it runs",
-  );
+  expect(words()).toContain("Runner offline · none of 5 fires until it runs");
   expect(card("Issues labelled factory").textContent).toContain(
     "Next: Not polled: no runner",
   );
@@ -251,15 +285,30 @@ test("where more polls are kept than shown, older ones are asked for and stand u
   ).toHaveLength(21);
 });
 
-test("an automation that never polled, one that nothing fires, and one the factory does not have say so", async () => {
+test("an automation that never polled, a schedule, a hook, one that waits, and one the factory does not have say so", async () => {
   await open("one-never");
   expect(stat("Last poll")).toContain("It never polled");
   expect(words()).toContain("It has not polled yet");
   cleanup();
   await open("one-schedule");
-  expect(words()).toContain("Nothing fires this automation");
-  expect(words()).toContain("Nothing fires it, so it has no poll");
-  expect(within(main()).queryByRole("group", { name: "Last poll" })).toBe(null);
+  expect(stat("Last start")).toContain("1h 35m ago");
+  expect(stat("Next start in")).toContain("12h 18m");
+  expect(stat("Next start in")).toContain("At 23:00");
+  expect(within(main()).getByRole("button", { name: /^Run now/ })).toBeTruthy();
+  const starts = within(
+    within(main()).getByRole("table", { name: "Start history" }),
+  ).getAllByRole("row");
+  expect(starts).toHaveLength(5);
+  expect(starts[1]?.textContent).toContain("asked for by sam");
+  expect(starts[3]?.textContent).toContain("it starts again at its next time");
+  cleanup();
+  await open("one-hook");
+  expect(words()).toContain("Nothing fires this automation by itself");
+  expect(words()).toContain("It has not started a task yet");
+  cleanup();
+  await open("one-asked-no-runner");
+  expect(words()).toContain("nothing starts until a runner is on.");
+  expect(words()).toContain("Off in its file");
   cleanup();
   await open("one-unknown");
   expect(words()).toContain("This factory has no automation no-such.");

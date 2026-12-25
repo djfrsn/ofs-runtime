@@ -36,3 +36,33 @@ export function openFile(
     return false;
   }
 }
+
+/** How long an opener is waited for; one that still runs then is taken to have worked. */
+const OPENER_MS = 3000;
+
+/**
+ * Hands an address (`vscode://…`) to the program this machine has for it. False when the opener
+ * could not be started or ended with an error, and when `OFS_NO_OPEN=1`.
+ */
+export function openAddress(
+  address: string,
+  env: NodeJS.ProcessEnv,
+  opener: Opener = openerCommand(),
+): Promise<boolean> {
+  if (env["OFS_NO_OPEN"] === "1") return Promise.resolve(false);
+  return new Promise((done) => {
+    const child = spawn(opener.command, opener.args(address), {
+      detached: true,
+      stdio: "ignore",
+      env,
+    });
+    const late = setTimeout(done, OPENER_MS, true);
+    const ended = (worked: boolean) => {
+      clearTimeout(late);
+      done(worked);
+    };
+    child.on("error", () => ended(false));
+    child.on("exit", (code) => ended(code === 0));
+    child.unref();
+  });
+}

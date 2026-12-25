@@ -174,15 +174,19 @@ describe("the sidebar", () => {
       expect(icons.filter(({ shown, width }) => shown || width !== 36)).toEqual(
         [],
       );
+      const command = await page.evaluate<string>(
+        "/Mac/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'",
+      );
+      // After the words, the keys that lead there.
       const said = [
         "Expand the sidebar",
-        "Dashboard",
-        "storefront, 2 waiting",
-        "docs-site, Can't run here",
-        "release-train, 2 errors",
-        "billing, 1 error",
-        "support-desk, Can't be shown",
-        "scratch",
+        `Dashboard (${command}D)`,
+        `storefront, 2 waiting (${command}1)`,
+        `docs-site, Can't run here (${command}2)`,
+        `release-train, 2 errors (${command}3)`,
+        `billing, 1 error (${command}4)`,
+        `support-desk, Can't be shown (${command}5)`,
+        `scratch (${command}6)`,
       ];
       // Past the link that skips to the page.
       await page.keyboard.press("Tab");
