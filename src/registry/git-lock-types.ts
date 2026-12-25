@@ -1,4 +1,4 @@
-/** What a caller whose git command may meet a lock file gives (`git-locks.ts`, D-dead-lock-1). */
+/** What a caller whose git command may meet a lock file gives (`git-locks.ts`, 619). */
 import type { Holders } from "./git-holders.js";
 
 /** The payload of `workspace.lock_removed`. */

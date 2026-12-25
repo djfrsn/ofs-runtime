@@ -436,7 +436,7 @@ export async function checkConfigured(
       { used, checkouts, offline },
       add,
     );
-  // Whether the default branch's checks are green is the forge's to say (D-default-branch-1).
+  // Whether the default branch's checks are green is the forge's to say (624).
   if (offline)
     add("ok", "default branch checks", `${NOT_OFFLINE}: gh api graphql`);
   else {

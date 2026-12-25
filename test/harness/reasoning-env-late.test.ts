@@ -77,7 +77,7 @@ describe("a reasoning option the agent takes away after the list was read", () =
   });
 
   // The list the watch holds still shows the option on the agent's own level (`low`): the
-  // session was recorded as `low (default)` while it ran at the worker's (D-level-env-1).
+  // session was recorded as `low (default)` while it ran at the worker's (847).
   it("is recorded with the worker's level, not the one of the list the agent withdrew", async () => {
     const asked = worker({}, { reasoningLevel: "high" });
     const told: OpenedSession[] = [];

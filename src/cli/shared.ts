@@ -76,7 +76,7 @@ export function formatGate(
   options: { presented?: boolean } = {},
 ): string {
   // The task's name and ticket key stand beside its id, so a person reading the open gates can
-  // tell which piece of work each one belongs to (decisions 403 and D-names-1).
+  // tell which piece of work each one belongs to (decisions 403 and 915).
   const task = taskName(gate.taskId, gate.ticket, gate.name);
   const out = [
     `gate ${gate.id}  ${gate.factory.name} / ${task} / stage ${gate.stage} / gate ${gate.gate}  (open ${age(gate.ageSeconds)})`,

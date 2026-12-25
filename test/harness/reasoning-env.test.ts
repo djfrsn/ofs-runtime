@@ -65,7 +65,7 @@ describe("the reasoning level of an adapter that also passes it in the environme
     return driver;
   }
 
-  // What a model newer than the agent's list ran at was not recorded at all (D-level-env-1).
+  // What a model newer than the agent's list ran at was not recorded at all (847).
   it("runs the turn when the agent offers no option, and records the level and the way", async () => {
     const events: HarnessEvent[] = [];
     const asked = worker({}, { reasoningLevel: "high" });

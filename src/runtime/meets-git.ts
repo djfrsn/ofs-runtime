@@ -5,7 +5,7 @@
  * Every object git makes here goes to a scratch folder, which reads the repository's own objects
  * as an alternate store, and what is not committed is read through a copy of the worktree's index.
  * So the repository gets no object, no ref moves, and the worktree's index is only read
- * (D-meets-2).
+ * (886).
  */
 import {
   copyFileSync,

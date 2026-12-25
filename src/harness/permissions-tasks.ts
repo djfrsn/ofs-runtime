@@ -1,6 +1,6 @@
 /**
  * The files of the factory's other tasks, which a stage's turn may read and not change
- * (D-scratch-4): what is in a task's worktrees and scratch folder, or in the folder of a
+ * (1068): what is in a task's worktrees and scratch folder, or in the folder of a
  * task without worktrees. What the runtime keeps beside the worktrees is none of them.
  */
 import { existsSync, statSync } from "node:fs";

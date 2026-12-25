@@ -154,7 +154,7 @@ export const STAGE_START_EVENTS = [
  * later than `from`, so that an edge to it sends the work back to be done again. A stage the task
  * has been in is not behind for that alone: one first entered after `from` is the next step,
  * taken once more (an answer that tries a failed landing again), and counting it as a send-back
- * would call every such retry a round of rework (D-real-data-faults-1). `started` is the task's
+ * would call every such retry a round of rework (1003). `started` is the task's
  * `stage.started` events in log order, which every stage writes on every entry, a command stage
  * and a scope included.
  */
@@ -257,7 +257,7 @@ export function askedAnswers(events: readonly OfsEvent[]): AskedAnswer[] {
         gateId,
         stage: asked.stage,
         gate,
-        // In a log older than D-blocked-3 the prompt is the gate's declared one.
+        // In a log older than 542 the prompt is the gate's declared one.
         question: asked.payload.question ?? asked.payload.prompt,
         by: whoAnswered(event.payload),
       };

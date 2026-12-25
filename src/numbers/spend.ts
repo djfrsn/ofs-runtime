@@ -8,7 +8,7 @@
  *
  * A **merge** is read from where a factory records it: an accepted output of a stage whose
  * `result` is `merged` (`output.accepted`, written by a landing command such as
- * `factory/land/queue.mjs`, D-land-4). The runtime itself asks no forge, so a factory without such
+ * `factory/land/queue.mjs`, 833). The runtime itself asks no forge, so a factory without such
  * a stage records no merge, and a task of it is never counted as merged. `deliver.synced` with the
  * outcome `merged` is the task's branch taking its target in, and is not read here.
  */

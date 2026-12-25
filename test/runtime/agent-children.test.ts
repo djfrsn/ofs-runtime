@@ -1,5 +1,5 @@
 /**
- * What an agent started ends when its runner is killed (D-agent-children-1), on a real `ofs start`
+ * What an agent started ends when its runner is killed (479), on a real `ofs start`
  * of the built CLI whose agent is the mock ACP agent, held in the middle of a turn. The processes
  * are real because their end is what is tested.
  */

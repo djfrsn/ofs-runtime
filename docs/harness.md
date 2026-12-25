@@ -292,7 +292,7 @@ decision 440). When the agent offers the option, nothing changes: the level is s
 checked as above, and a word the option does not list is still refused. When it offers none, or refuses a level its own list still showed (it takes the option away a
 moment after the model changes), the
 turn runs with the level from the environment, the `config` event says `via: "env"`, and the
-turn reports the worker's level as `selected` (decision D-level-env-1): it is the level the
+turn reports the worker's level as `selected` (decision 847): it is the level the
 runtime passed, which the agent does not confirm, so a mistyped level is not caught for such
 a model. An adapter without `reasoningVia.env` refuses the turn as before.
 
@@ -371,7 +371,7 @@ the adapter takes it from the environment (Claude), else the value the agent rep
 ### When the runner is killed
 
 On macOS and Linux what an agent started ends with its runner, however the runner ended: `kill -9`
-of the runner alone, or of its whole process group (D-agent-children-1). The table names what is not
+of the runner alone, or of its whole process group (479). The table names what is not
 reached. Each agent process has a **watch**, one small shell that sleeps until its input ends and
 does nothing during a turn. Only the runner holds that input open, as for a command
 ([`execution.md`](execution.md)). When it ends, the watch stops the agent, looks up its processes
@@ -396,7 +396,7 @@ what is left of that group and nothing outside it, and kills what has not ended 
 half a second.
 
 **On Windows** the watch is a small program that holds the agent in a job object
-(D-agent-children-2). Windows itself counts what the agent starts as the job's, whatever becomes of
+(480). Windows itself counts what the agent starts as the job's, whatever becomes of
 the processes in between. When the runner is gone, or the agent has exited, the watch ends the whole
 job at once, without asking: a detached process and a dev server left in the background too, and
 also after a `close()`. If the watch itself is killed, Windows ends the job, and so the agent. A
@@ -420,7 +420,7 @@ agents of this process`, with the reason. Then Node still ends the agent itself 
 what the agent started may go on running. A build that failed is not tried again before the runner is
 started again. `ofs doctor` has a line for it on Windows, `agent watch`, for whoever does not see
 that output: it builds the program if it is not there, starts it on a process of its own, and says
-`held` or, as a warning, the reason (D-agent-children-3).
+`held` or, as a warning, the reason (481).
 
 ### The times of a tool call
 
@@ -555,12 +555,12 @@ policy:
 - deny `gh pr merge`, `glab mr merge`, any `ofs ... answer` (an agent must not
   answer its own gate, `--as` included; also tools named like `ofs*answer`), `sudo`/`su`. The
   word `answer` counts when it stands alone, not inside a file's name or path, so a test run
-  that names `near-match-answer.test.ts` is allowed (D-answer-word-1);
+  that names `near-match-answer.test.ts` is allowed (495);
 - deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
   name a path outside the workspace. A word with a shell expansion (`$HOME/x`, `"$(git rev-parse
   --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes.
   A word does not count merely for one of these expansions, whose value is a number or a set of
-  option letters (decision D-safe-expansion-1): the special parameters `$?`, `$!`, `$$`, `$#` and
+  option letters (decision 1057): the special parameters `$?`, `$!`, `$$`, `$#` and
   `$-`, and arithmetic `$(( … ))` whose inside holds only digits, blanks, operators, parentheses
   and these parameters. No other expansion is on the list.
   So `npm test > out.txt; echo exit $?` is decided like `npm test > out.txt`. This holds only when
@@ -629,12 +629,12 @@ policy's rules come first unless an override replaced them); `turn`, a rule of
 rule allowed the request and the agent offered no one-time option to allow it with, which refuses
 it. The executor writes both into
 `permission.decided` ([events.md](events.md)), and `ofs show`, `ofs log`, the page of the task and
-Metrics show the reason of a refusal (decision D-refusal-reasons-1).
+Metrics show the reason of a refusal (decision 1012).
 
 #### Text in a command line
 
 The rules about commands look at commands. Two things in a line are text, and no redirect, path or
-subcommand is read out of them (`permissions-text.ts`, decision D-refusal-reasons-2):
+subcommand is read out of them (`permissions-text.ts`, decision 1013):
 
 - the body of a here-document whose reader is not a shell, so that
   `cat > a.mjs <<'EOF'` may write a script that holds `=>`, `$x`, `//` or `"push"`;
@@ -645,7 +645,7 @@ subcommand is read out of them (`permissions-text.ts`, decision D-refusal-reason
 What a shell would run inside them is no text: a quoted string or an open here-document with a
 substitution (`$(…)` or backticks) is read as before. So is everything outside quotes.
 
-When it is in doubt, the whole line is read as before (decision D-refusal-reasons-3). That is so
+When it is in doubt, the whole line is read as before (decision 1014). That is so
 when the line holds: a shell, `eval`, `xargs`, `parallel` or `ssh` anywhere outside the text; a
 program that runs its input or a file, or writes where its input says (`source`, `make`, `sudo`,
 `crontab`, `patch`, …); a file it both names and starts, by itself or through a program known
@@ -663,7 +663,7 @@ language, and so is a quoted search for them.
 
 Claude Code writes output that is too long for the conversation to a file and tells the agent its
 path. The agent may read that file with its file tool: only that folder, only of the session that
-asks, only reading, links resolved (`permissions-saved.ts`, decision D-refusal-reasons-4). A deny
+asks, only reading, links resolved (`permissions-saved.ts`, decision 1015). A deny
 rule that matches the read still wins, and the read must be one the policy would allow inside the
 workspace.
 
@@ -680,7 +680,7 @@ such a read is refused as before.
 
 Every task has a scratch folder ([execution.md](execution.md#the-scratch-folder-of-a-task)). In a
 turn of a stage, of any kind of stage, two places outside the workspace are decided as if they were
-inside it (`permissions-scratch.ts`, D-scratch-2):
+inside it (`permissions-scratch.ts`, 1066):
 
 - the task's scratch folder, although it lies in the runtime's home;
 - the machine's temporary folder: `/tmp`, and the one the runner's own environment names.
@@ -710,7 +710,7 @@ stage's prompt names the folder before anything is refused.
 #### The files of other tasks
 
 A turn of a stage, of any kind of stage, may read the files of the other tasks of its factory
-(`permissions-tasks.ts`, D-scratch-4): their worktrees, their scratch folders, and the workspace
+(`permissions-tasks.ts`, 1068): their worktrees, their scratch folders, and the workspace
 folder of a task without worktrees. An edge, a gate and a judge turn may not.
 
 | Request | Decided |
@@ -751,7 +751,7 @@ variable (`c=cancel; ofs $c`), an `eval`, a word split by quotes (`ofs can""cel`
 and an `ofs improve` whose other text holds ` --report`, which reads as the read-only form. The
 older `ofs … answer` rule matches the word `answer` anywhere after the word `ofs`, and `.ofs/`
 holds that word, so it also refuses a command that names an absolute path under `~/.ofs` and then has the word
-alone (`ls ~/.ofs/… answer`). A file named `answer.ts` is no longer refused (D-answer-word-1).
+alone (`ls ~/.ofs/… answer`). A file named `answer.ts` is no longer refused (495).
 
 ### The kind of the turn
 

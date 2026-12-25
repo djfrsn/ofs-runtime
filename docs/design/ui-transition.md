@@ -474,7 +474,7 @@ Two facts shape every choice:
 | react-markdown, sanitised | adopt, narrowly | question 3 and section 11.2 |
 | Shiki | adopt, with a rule | Two conflicts with the policy. Its default output is `style="color:…"` on every token: use its class-based or CSS-variable output and a stylesheet of ours. Its default engine is WebAssembly, which `script-src 'self'` refuses to compile and the server would not serve: use its JavaScript engine, or highlight on the server. Load grammars for YAML, Markdown, diff, shell, JSON and TypeScript only |
 | A diff viewer, chosen at specification time | keep ours | `kit/diff.tsx` is 93 lines and draws the unified diff the design shows |
-| Sandboxed frame for HTML documents | keep | already built, with its own policy (`sandbox; default-src 'none'; …`); in the page its inline scripts run (D-document-scripts-1) |
+| Sandboxed frame for HTML documents | keep | already built, with its own policy (`sandbox; default-src 'none'; …`); in the page its inline scripts run (660) |
 | `Intl` for dates and numbers | keep | already the method |
 | Vitest, Testing Library, Playwright with axe | keep | already here |
 | Biome, oxlint, knip | keep | already here |
@@ -683,7 +683,7 @@ is built beside these slices (9.4); the page draws plugin content in slices 25 a
 | 13a | **Themes.** The Appearance setting (theme and colour mode); one more built-in colour theme to prove the mechanism; the scheduled sweep of real screens with its coverage setting | A second theme | 1 |
 | 13b | **One set of words** (11.11): CLI and MCP names with aliases, documents, printed messages | The same words in the terminal and the page | none |
 | 13 | **Workers, Factory definition, Gate history, Runs board.** From the map, the file route, answered gates and positions | Every read-only page | 9 |
-| 14 | **The switch.** *Built (D-ui-switch-1 to 4, D-classic-removed-1).* `ofs ui` starts the new page; documents (`docs/ui.md`, `docs/cli.md`) rewritten. The old page, its server shell and its browser tests are deleted, and `--classic`, which started it for a while, is a usage error | One page | 3 to 13 |
+| 14 | **The switch.** *Built (1176 to 4, 584).* `ofs ui` starts the new page; documents (`docs/ui.md`, `docs/cli.md`) rewritten. The old page, its server shell and its browser tests are deleted, and `--classic`, which started it for a while, is a usage error | One page | 3 to 13 |
 
 Slices 3, 4, 8, 11 and 12 depend only on slice 2 and can run at the same time, in separate
 tasks; they touch different folders. Slices 5 to 7 are a chain. The number of tasks at once is

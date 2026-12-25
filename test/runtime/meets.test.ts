@@ -1,6 +1,6 @@
 /**
  * `ofs meets` (docs/cli.md): which open tasks would conflict, found by merging them, without
- * writing anything where they work (D-meets-1, D-meets-2).
+ * writing anything where they work (885, 886).
  */
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

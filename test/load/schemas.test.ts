@@ -1,6 +1,6 @@
 /**
  * The runtime compiles its own schemas without holding them to the meta-schema, which every process
- * that loads a factory would pay for (D-fast-processes-1). They are held to it here. A factory's
+ * that loads a factory would pay for (687). They are held to it here. A factory's
  * own schemas are still checked when it is loaded.
  */
 import { readdirSync, readFileSync } from "node:fs";

@@ -1,7 +1,7 @@
 /**
  * Which processes may hold a lock of git, asked of the operating system: the `git` processes of
  * this user with the folder each works in, and the processes that have a file open
- * (D-dead-lock-1). Read from `/proc` on Linux, from `ps` and `lsof` on macOS. Another system, or
+ * (619). Read from `/proc` on Linux, from `ps` and `lsof` on macOS. Another system, or
  * one of those that does not answer, gives undefined: **not known**, which no caller may take for
  * "none".
  */

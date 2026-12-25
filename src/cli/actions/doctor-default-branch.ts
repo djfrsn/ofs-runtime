@@ -3,7 +3,7 @@
  * latest completed checks of the branch's head as the forge has them now, read with one `gh api`
  * call per repository. It looks and nothing more: a red branch or a forge that does not answer is
  * a warning, a machine without a signed-in `gh` is "not checked", and no task ever waits for it
- * (decision D-default-branch-1).
+ * (decision 624).
  */
 import { z } from "zod";
 import { checkGhSignIn, deliveryRemote } from "../../deliver/doctor.js";

@@ -1,5 +1,5 @@
 /**
- * Lock files of git that a killed process left behind (D-dead-lock-1 to D-dead-lock-4).
+ * Lock files of git that a killed process left behind (619 to 622).
  *
  * git makes `<file>.lock` before it writes `<file>` and removes or renames it at the end. A git
  * that is killed cannot, and every later command that needs the lock fails until somebody removes
@@ -324,7 +324,7 @@ const LOOKS_AGAIN = 4;
 /**
  * Removes the dead locks of the task's worktree before the task goes on, so that its agent does
  * not meet them either. One look at each, and a few more only while nothing but a git whose
- * folder is not known keeps it (D-lock-looks-1). A lock that is not known to be dead then stays,
+ * folder is not known keeps it (859). A lock that is not known to be dead then stays,
  * and the command of the runtime that needs it waits.
  */
 export async function clearDead(dir: string, ask: LockAsk): Promise<void> {

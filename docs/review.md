@@ -93,7 +93,7 @@ The level of the role's own mapping is **not** lent to another entry: it was cho
 that mapping names, so an escalation or a candidate that names none falls through to the factory
 level or to the agent's default, never to the primary model's level.
 
-A role the machine does not map runs by default (decision D-harness-detect-2): on the agent the
+A role the machine does not map runs by default (decision 773): on the agent the
 machine chose, the role named `reviewer` on another agent when one is set up, so that the review
 comes from another agent than the change, and each on the model the table in
 [`config.md`](config.md#the-model-of-a-role-nobody-mapped) gives that kind of role. `review.assigned` records the
@@ -192,7 +192,7 @@ worker must have a role. The runtime then:
     gate*: the gate and its id, the agent's question, the answer with its text, and who gave it. Of
     an answer without a text it says that the answer itself decides, and that the question's
     recommendation holds where the answer accepts it. The runtime reads them from the event log, and the section says that an answer
-    settles the question it answers (D-gate-to-review-1). A task without any has no such section.
+    settles the question it answers (707). A task without any has no such section.
 
   Apart from those decisions and questions it never sees the author's conversation, outputs or summary.
 
@@ -242,7 +242,7 @@ better. Given/when/then is the usual form.
 | The outcome | Given a shop with 100,000 orders, when a person opens the list of orders, then it shows within a second. |
 
 This is advice. By itself the runtime takes criteria in any wording, from a person and from a stage
-that proposes them (D-criteria-black-box-1). A factory that wants to enforce a form on what its
+that proposes them (599). A factory that wants to enforce a form on what its
 stage proposes gives that stage an `x-ofs.outputSchema` with a `pattern`:
 
 ```yaml

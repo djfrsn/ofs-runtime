@@ -1,7 +1,7 @@
 /**
  * Judging one failed task (`found-work.ts`): whether its work is in its target, by the commits the
  * target got since the last look. What a look tested is kept with the task, so no commit is tested
- * twice for the same head of its branch (D-found-work-4).
+ * twice for the same head of its branch (702).
  */
 import type { Git } from "../deliver/sync-git.js";
 import type { PreparedRepo } from "../exec/events.js";
@@ -138,7 +138,7 @@ const placeText = ({ target }: Place, commit: string) =>
 /**
  * The first signal: a commit of a target whose message names the task, made after `namedAfter` and
  * not before the last commit of the task's branches. An older one says nothing of what the task
- * added since (D-task-tag-3).
+ * added since (1129).
  */
 async function namedIn(
   looks: readonly Look[],

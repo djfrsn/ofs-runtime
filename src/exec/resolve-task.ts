@@ -1,7 +1,7 @@
 /**
  * Writing the record of a task whose work is done although the factory did not finish it: one a
  * person finished by hand (`ofs resolve`, decision 335), and one whose work the runner found in
- * its target branch (`src/runtime/found-work.ts`, D-found-work-1).
+ * its target branch (`src/runtime/found-work.ts`, 699).
  *
  * Kept apart from `resolution.ts`, which reads it: the read side is reachable from
  * `src/runtime/api.ts` and therefore from the MCP server, and this one must not be — resolving a

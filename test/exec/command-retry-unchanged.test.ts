@@ -1,5 +1,5 @@
 /**
- * `x-ofs.run.retry.unchangedSeconds` (docs/execution.md, D-progress-wait-1): a wait that ends when
+ * `x-ofs.run.retry.unchangedSeconds` (docs/execution.md, 984): a wait that ends when
  * what the command says it waits for stands still, and goes on while it changes.
  *
  * Deterministic: the command copies its answer from a file the test writes, and time comes from a

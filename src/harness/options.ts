@@ -86,7 +86,7 @@ export function levelOf(
  * the agent moved to is its own (`default`); an unchanged one keeps who decided it. Without a
  * reasoning option the session keeps the worker's own level (`selected`) when the adapter also
  * passed it in the agent's environment, where it stands whatever the options list
- * (D-level-env-1); any other level goes with its option.
+ * (847); any other level goes with its option.
  */
 export function levelAfter(
   options: SessionConfigOption[],

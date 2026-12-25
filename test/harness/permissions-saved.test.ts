@@ -1,6 +1,6 @@
 /**
  * An agent may read, with its file tool, what its own session's harness saved for it, and nothing
- * else beside it (decision D-refusal-reasons-4).
+ * else beside it (decision 1015).
  */
 import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";

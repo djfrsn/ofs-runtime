@@ -1,7 +1,7 @@
 /**
  * `ofs rename`: a task's friendly name, changed after its start. A name is a label for people and
  * changes nothing a task does, so whoever may start a task may do it, an agent too, for a task in
- * any state (D-rename-1). One `task.renamed` is appended and nothing else is written.
+ * any state (1016). One `task.renamed` is appended and nothing else is written.
  */
 import { LABEL_LOG_TYPES, taskLabels } from "../deliver/state.js";
 import type { Actor } from "../exec/actor.js";

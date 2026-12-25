@@ -7,7 +7,7 @@ import { mergeEach } from "../deliver/merge-tree.js";
 import type { Git } from "../deliver/sync-git.js";
 import { DEFAULT_TASK_TAG } from "../deliver/tracker.js";
 
-/** The most commits of a target one look reads for a task, the newest ones (D-found-work-4). */
+/** The most commits of a target one look reads for a task, the newest ones (702). */
 const MAX_COMMITS = 300;
 
 /** One commit of a target branch. */
@@ -24,7 +24,7 @@ export interface TargetCommit {
 const TRAILER = /^([A-Za-z0-9-]+)[ \t]*:[ \t]*(t-[a-z0-9]{4,16})[ \t]*$/gm;
 /**
  * The tags read whatever a factory names, in lower case: the default, and `Task`, which the runtime
- * wrote before it. Commits made then, or by another machine, carry them (D-task-tag-2).
+ * wrote before it. Commits made then, or by another machine, carry them (1128).
  */
 const ALWAYS_READ = [DEFAULT_TASK_TAG, "task"];
 /** Any task id, as a word. */
@@ -41,7 +41,7 @@ const OWN_ID =
  * The tasks a commit's message says it is the work of. Every `<tag>: <id>` line counts whose tag is
  * `tag`, the factory's own (`x-ofs.taskTag`), or one of `ALWAYS_READ`, in any case. Without one, a
  * message that holds one task id only names that task when the id is written as `OWN_ID` reads; the
- * message of a revert quotes the one it takes back and names none (D-found-work-6).
+ * message of a revert quotes the one it takes back and names none (704).
  */
 export function namedTasks(message: string, tag?: string): ReadonlySet<string> {
   const text = message.replaceAll("\r", "");

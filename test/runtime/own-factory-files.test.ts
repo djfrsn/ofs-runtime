@@ -103,7 +103,7 @@ describe("factory/", () => {
 
   // The line of a landing that waits for a mend task stays the same for as long as that task is
   // open, and landings are held 28800 s at most (docs/delivery.md, "When the target branch is
-  // red"): a shorter limit would fail every task that waits (D-direct-on-1).
+  // red"): a shorter limit would fail every task that waits (651).
   it("lets a landing wait for as long as a mend task may hold landings", () => {
     expect(ownFactoryStages()["land"]?.["x-ofs"]?.["run"]).toMatchObject({
       retry: { unchangedSeconds: 28800, timeoutSeconds: 28800 },

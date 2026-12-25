@@ -1,5 +1,5 @@
 /**
- * Which part of a command line is text and not a command (decision D-refusal-reasons-2): the body
+ * Which part of a command line is text and not a command (decision 1013): the body
  * of a here-document whose reader is not a shell, and a quoted argument of a program that only
  * searches or prints. `withoutText` takes it out, so that the rules of the policy read no
  * redirect, path or subcommand out of it.

@@ -88,13 +88,13 @@ machine is served by arrival, as if there were no turns.
 
 `ofs pool` says `turn after <task>` in the row of a waiter that a later command of that task goes
 before, or went before, for this reason and not for lack of room
-([`cli.md`](cli.md#the-work-pool)). There is no setting for the old order (D-work-turns-2).
+([`cli.md`](cli.md#the-work-pool)). There is no setting for the old order (1206).
 
 ## While a heavy command cannot start anyway
 
 A command that has waited 60 s and is short of units cannot start before commands that hold units
 have ended. Until then a later waiter that fits is let through when both hold
-(`src/runtime/work-backfill.ts`, D-backfill-1, D-backfill-2):
+(`src/runtime/work-backfill.ts`, 524, 525):
 
 1. It is **expected to have ended before the heavy one could start**.
 2. It takes only units the heavy one **can do without**, should it not have ended. Whichever of the
@@ -135,7 +135,7 @@ kept runs of the same command (the same key, at most 20).
   task have ended or, after a change of size, until the overrunning one has. The size changes only
   when `limits.work` does, or with `size: learn`, which is not the default.
 - A command that has not yet waited 60 s may be passed as ever, by any that fits.
-- **A command of a task that goes first is never passed this way** (D-backfill-3). The units that
+- **A command of a task that goes first is never passed this way** (526). The units that
   come free still add up for it.
 - Every process that waits computes the same answer from the same rows at the same time. There is
   no new process, and nobody looks more often.
@@ -219,7 +219,7 @@ repository:
   tasks paid a whole further round of implement, review and deliver. The tasks had implemented
   side by side without trouble: it is the checks that have to take turns.
 - So `factory/factory.yaml` declares a weight of 15 for each whole check, the checkpoint's and the
-  landing's (D-work-pool-14; the delivery's quick check has 6, D-light-delivery-2): two side by
+  landing's (1203; the delivery's quick check has 6, 849): two side by
   side on a 30-core machine, where three was what broke. The declaration is only a floor, so it is the smallest honest figure; once a check has run three
   times the pool charges what it measured when that is more. On a machine of 15 cores or fewer
   it is the whole pool.

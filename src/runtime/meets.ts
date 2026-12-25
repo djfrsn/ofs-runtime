@@ -1,13 +1,13 @@
 /**
  * Which open tasks of a factory would conflict (`ofs meets`, docs/cli.md): found by merging them in
- * git's object store, never by comparing lists of files (D-meets-1).
+ * git's object store, never by comparing lists of files (885).
  *
  * Landing is played as the runtime's own landing makes it: one commit on the target's tip with the
  * tree of the merge. Another task conflicts with it when it does not merge with that commit, in a
  * file in which it does not conflict with the target already.
  *
- * It only reads (`meets-git.ts`, D-meets-2), and nothing is fetched: the target is the newest
- * commit of the branch that the checkout knows (D-meets-3).
+ * It only reads (`meets-git.ts`, 886), and nothing is fetched: the target is the newest
+ * commit of the branch that the checkout knows (887).
  */
 import { join } from "node:path";
 import { type Merged, mergeEach } from "../deliver/merge-tree.js";

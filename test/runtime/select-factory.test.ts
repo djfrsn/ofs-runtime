@@ -1,5 +1,5 @@
 /**
- * The factory a command acts on, in a checkout this machine maps (D-delivery-tests-3): its remotes
+ * The factory a command acts on, in a checkout this machine maps (638): its remotes
  * are read only where they can change the answer. The other rules are in `registry.test.ts`.
  */
 import { join } from "node:path";

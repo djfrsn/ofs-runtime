@@ -28,7 +28,7 @@ type Ended = Pick<TaskRecord, "resolved" | "status">;
 
 /**
  * Whether a person landed the work, as far as the log says. A confirmed near match does not say it:
- * the runner found the commit, and nobody said who made it (D-looks-finished-1).
+ * the runner found the commit, and nobody said who made it (860).
  */
 function finishedByHand(
   task: Ended,

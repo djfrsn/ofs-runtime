@@ -1,5 +1,5 @@
 /**
- * The static half of "one signed-in agent is enough" (decision D-one-harness-1; the smoke test is
+ * The static half of "one signed-in agent is enough" (decision 940; the smoke test is
  * `one-harness.test.ts`): what ships leaves the harness to the machine. The runtime's default is
  * `claude-code`, a new machine config maps no role and declares no identity, the Claude adapter
  * needs nothing on `PATH`, and no file under `examples/` and `factory/` names a harness but the
@@ -168,7 +168,7 @@ describe("the defaults leave the harness to the machine", () => {
       for (const key of needsMore)
         expect(keys.has(key), `${file}: ${key}`).toBe(false);
       // Every worker declares a role, so the machine chooses its agent and model
-      // (D-harness-detect-2): that is what lets any one agent run the sample unchanged.
+      // (773): that is what lets any one agent run the sample unchanged.
       if (/workers\/[^/]+\/worker\.md$/.test(file))
         expect(keys.has("x-role"), file).toBe(true);
     }

@@ -209,7 +209,7 @@ describe.concurrent("what else the early checks touch in factory/", () => {
   });
 
   // The early delivery publishes the reworked commit before `deliver` comes to it, so a stage that
-  // kept its words would deliver those of the version before (D-early-checks-4).
+  // kept its words would deliver those of the version before (674).
   it("has the description written again after a rework", async () => {
     const s = await setup(temp, [{ forge: GREEN }, { forge: GREEN }]);
     const task = await s.run();

@@ -886,12 +886,12 @@ foreman did all of it, for every task; a person with only the factory, on a phon
 
 | Defect | Cause | Fix | Where it acts | Seen again after the fix |
 | --- | --- | --- | --- | --- |
-| A task said `completed` while its change was not on `main`, and a drop from the queue was told to nobody. | The factory's graph ended at the gate's answer. Merging was a separate act of the foreman's, and no step of the task watched the pull request after it. | The task lands its own pull request: a command stage `land` after the `ship` answer waits for the checks, adds the pull request to the queue and ends the task when it has merged; a conflict goes through the delivery's sync and, when git cannot merge it, to the implementer; a failed run of the queue is added once more, and a second one asks a person. While it lands the task says where it stands (`ofs show`: `waiting: landing: in the merge queue`). Decisions D-land-1 to D-land-6. | `factory/factory.yaml` (the stages `land` and `merge`, the edges of `deliver` and `ship`), `factory/land/queue.mjs`; in the runtime, the waiting line of a command stage, `x-ofs.run.rerun` and `x-ofs.deliver.reuse`. | Not run yet: no task has landed through the real queue under it. |
+| A task said `completed` while its change was not on `main`, and a drop from the queue was told to nobody. | The factory's graph ended at the gate's answer. Merging was a separate act of the foreman's, and no step of the task watched the pull request after it. | The task lands its own pull request: a command stage `land` after the `ship` answer waits for the checks, adds the pull request to the queue and ends the task when it has merged; a conflict goes through the delivery's sync and, when git cannot merge it, to the implementer; a failed run of the queue is added once more, and a second one asks a person. While it lands the task says where it stands (`ofs show`: `waiting: landing: in the merge queue`). Decisions 830 to 835. | `factory/factory.yaml` (the stages `land` and `merge`, the edges of `deliver` and `ship`), `factory/land/queue.mjs`; in the runtime, the waiting line of a command stage, `x-ofs.run.rerun` and `x-ofs.deliver.reuse`. | Not run yet: no task has landed through the real queue under it. |
 
 **Not run.** The landing has run against a fake forge in the tests and against no real queue.
 The first tasks under it are to be watched to the merge, and what the forge writes when it
 drops a pull request recorded here. A change of the control room or the documents alone still
-skips the gate, and is landed by the queue like an accepted one (D-land-6): the factory's own
+skips the gate, and is landed by the queue like an accepted one (835): the factory's own
 rule let it through, so nobody merges it by hand.
 
 **A landing went back to its gate for a flaky test, twice, 2026-12-23.** The checks of two pull
@@ -900,7 +900,7 @@ of time on Windows; the sign-in check of `ofs doctor`, `EPERM` on a temporary fo
 the landing ended as `failed`, the `ship` gate opened again, and a person ran the failed jobs
 again on the forge and answered `ship`. The two tests were repaired at their cause. The landing
 now runs the failed jobs of a commit again itself, once (`LAND_RERUN: once`,
-[delivery.md](delivery.md#landing), D-land-rerun-1): a gate that
+[delivery.md](delivery.md#landing), 829): a gate that
 opens again with `checks failed twice` in its note has had that rerun, and its reason names both
 failures. Not run against the real forge yet: the first landing that meets a failed check is to
 be watched, and what it did recorded here.

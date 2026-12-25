@@ -82,7 +82,7 @@ export interface NumbersGroup extends HandNumbers {
   failed: Measure;
   /**
    * How many of `failed` are resolved, by a person (`ofs resolve`, 335) or by the runtime
-   * (D-found-work-3). They are counted in `failed` as well: the factory did not finish them.
+   * (701). They are counted in `failed` as well: the factory did not finish them.
    */
   failedResolved: Measure;
   cancelled: Measure;

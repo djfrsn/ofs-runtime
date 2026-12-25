@@ -75,7 +75,7 @@ export function buildAgentEnv(
   const remove = new Set<string>([
     ...options.strip,
     ...NESTED_SESSION_MARKERS,
-    // An agent holds no units of the work pool, whatever started the runtime (D-work-pool-7).
+    // An agent holds no units of the work pool, whatever started the runtime (1196).
     "OFS_UNITS",
   ]);
   // The pairs this build takes apart: the strip list names a half the parent holds, whichever
@@ -144,7 +144,7 @@ export interface RoleModels {
 }
 
 /**
- * The model a role is given on a harness when the machine names none (D-harness-detect-2): the
+ * The model a role is given on a harness when the machine names none (773): the
  * agent's flagship where the change is made, a cost-efficient model everywhere else.
  *
  * As of 2026-12-22. These are assumptions about the models that exist now: a release updates
@@ -220,7 +220,7 @@ export interface HarnessProgram {
 /**
  * The agents a person has, by name and separated by commas (`OFS_HARNESSES=claude-code,codex`):
  * the way to name an agent that is signed in by its own login, which no variable shows
- * (D-harness-gaps-1). Each counts as set up when its program is here, in the listed order.
+ * (775). Each counts as set up when its program is here, in the listed order.
  */
 export const HARNESS_LIST_VARIABLE = "OFS_HARNESSES";
 
@@ -232,7 +232,7 @@ const PREFERRED_OVER = new Map<string, readonly string[]>([
 ]);
 
 /**
- * What is removed from one adapter's environment (D-harness-gaps-2). Keys are stripped so that
+ * What is removed from one adapter's environment (776). Keys are stripped so that
  * a subscription sign-in is used and not metered API credit. One case is left out: a key the
  * person wrote in the home's env file, with no other credential of that agent in the
  * environment, is the credential they chose, so it is kept. A key that is only in the shell is
@@ -353,7 +353,7 @@ function listedHarnesses(
 }
 
 /**
- * Chooses the harness (decision D-harness-detect-1). The first harness a variable names is the
+ * Chooses the harness (decision 772). The first harness a variable names is the
  * choice whatever else is true of it, so a key never sends the work to an agent nobody named:
  * if its program is missing, `ofs doctor` fails on that. Every further harness counts as set up
  * only with its program here, since it would be given the review.
@@ -405,7 +405,7 @@ export function chooseHarness(
   return choice;
 }
 
-/** The mapping a role gets by default: its harness and model (D-harness-detect-2). */
+/** The mapping a role gets by default: its harness and model (773). */
 export function defaultRole(
   choice: Pick<HarnessChoice, "type" | "setUp" | "models">,
   role: string,

@@ -318,7 +318,7 @@ export interface InboxCountResponse {
 export interface TaskHoldView {
   /**
    * `gate-reopened`: a gate's row held an answer the log does not (decision 254), or its answer
-   * cancelled the task, which was then retried (D-retry-cancelled-1).
+   * cancelled the task, which was then retried (1020).
    * `factory-changed`: the factory's files changed since the task started (decision 257).
    */
   kind: string;

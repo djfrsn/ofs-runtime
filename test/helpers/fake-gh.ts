@@ -210,7 +210,7 @@ const KEPT = fileURLToPath(
  * It is not one per test or per run: a macOS machine assesses a program the first time it starts
  * at a path it has not seen, and for a copy of `node` that took 10 to 20 CPU seconds of
  * `syspolicyd` per test file, which every test file running beside it paid for in start-up time
- * (decision 380), and 0.7 s of the first test of each run (D-delivery-tests-2).
+ * (decision 380), and 0.7 s of the first test of each run (639).
  */
 let sharedBin: string | undefined;
 function sharedGhBin(): string {

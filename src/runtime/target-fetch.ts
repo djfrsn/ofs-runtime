@@ -1,6 +1,6 @@
 /**
  * Fetching the target branches that failed tasks may have reached (`found-work.ts`; docs/cli.md,
- * "Resolved by the runtime"; D-found-work-5). A fetch runs beside the runner's loop, at most one
+ * "Resolved by the runtime"; 703). A fetch runs beside the runner's loop, at most one
  * of these at a time in a repository. One that fails is said once for each cause and tried again
  * at the next interval.
  */

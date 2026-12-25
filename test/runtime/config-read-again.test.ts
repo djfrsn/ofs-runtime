@@ -1,6 +1,6 @@
 /**
  * The machine config is read from its file every time and its text is parsed when it changed
- * (D-fast-processes-1): a change is seen at once, and no reader sees what another did to its value.
+ * (687): a change is seen at once, and no reader sees what another did to its value.
  */
 import { statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -322,7 +322,7 @@ export function parseConfig(value: unknown, where = "config.yaml"): FileConfig {
   return config;
 }
 
-/** `$OFS_HOME/config.yaml`, or the default config; `implementer` is also under its older name `worker` (D-names-1). */
+/** `$OFS_HOME/config.yaml`, or the default config; `implementer` is also under its older name `worker` (915). */
 export function readConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): MachineConfig {
@@ -428,7 +428,7 @@ function serializable(
   out.factories = config.factories;
   out.checkouts = config.checkouts;
   if (config.adapters !== undefined) out.adapters = config.adapters;
-  // Only what a person chose: a harness the runtime chose itself is never written (D-harness-detect-1).
+  // Only what a person chose: a harness the runtime chose itself is never written (772).
   out.defaultHarness = harnessToWrite(config.defaultHarness, config.harness);
   if (config.sources.length > 0) out.sources = config.sources;
   out.limits = writtenLimits(config.limits);

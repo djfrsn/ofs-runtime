@@ -75,7 +75,7 @@ export function taskOfFolder(
  * (`OFS_TASK_ID`), wherever they run, else the one whose folder it is in (`taskOfFolder`). An id
  * this home has no workspace for is not used: it is a task of another home. In an agent's session
  * only the folder counts: an id the agent set itself would put its command in the turn of another
- * task, also of one that goes first (D-goes-first-5). A proof command, which runs marked as such
+ * task, also of one that goes first (741). A proof command, which runs marked as such
  * a session, is in its task's proof checkout.
  */
 function taskOf(
@@ -249,7 +249,7 @@ export async function execAction(
     return;
   }
   // Under a command that holds units already (a check that calls `ofs exec`), and with weight
-  // 0, the command runs at once: it would otherwise wait for its own parent (D-work-pool-7).
+  // 0, the command runs at once: it would otherwise wait for its own parent (1196).
   if (!entersPool(weight) || (run.env[UNITS_ENV] ?? "") !== "") {
     const ended = await runToEnd(start(run.words, run.env, cwd));
     context.setExitCode(ended.code);

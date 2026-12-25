@@ -1,6 +1,6 @@
 /**
  * Failed tasks whose work reached its target branch by another road (docs/cli.md, "Resolved by
- * the runtime"; D-found-work-1): the runner (`ofs start`) finds the work there and appends the
+ * the runtime"; 699): the runner (`ofs start`) finds the work there and appends the
  * task's `task.resolved`, as `ofs resolve` does for a person.
  *
  * **The signals**, in this order, over the first-parent commits the target got
@@ -9,11 +9,11 @@
  * after commits on top, which ancestry does not, and never for a branch that changes nothing.
  *
  * **Almost.** When neither holds, the commit that has most of the task's lines is recorded for a
- * person to answer (`near-match.ts`, D-near-match-1). It never resolves a task.
+ * person to answer (`near-match.ts`, 916). It never resolves a task.
  *
  * **When.** Every pass of the runner's loop reads the target's tip from git's files, which starts
  * no program. A task is looked at when that tip is not the one of its last look, and only the
- * commits since are tested. What was tested is kept in memory (D-found-work-4), so a runner looks
+ * commits since are tested. What was tested is kept in memory (702), so a runner looks
  * at each task once when it starts, and a look that was cut short is made again by the next runner.
  *
  * **Fetching.** While there is such a task with commits, its target branch is fetched on a slow

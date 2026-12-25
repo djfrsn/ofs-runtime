@@ -18,7 +18,7 @@ network or sign-in.
 
 CI runs the gate (`.github/workflows/ci.yml`) on pull requests, in the merge queue and on every push to main, on Linux and on Windows, in parts that
 run side by side. It is the same work as `npm run check`, cut so that no runner waits for
-another (decisions D-check-recut-1 to D-check-recut-6).
+another (decisions 570 to 575).
 
 | Job | Runs | Where |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ binaries.
 
 **It is a workflow of its own.** The forge runs a workflow run's failed jobs again only when the
 whole run has ended, and the task that mends main waits for that. In one workflow with the gate, this
-suite, which is not required, kept a red required check waiting (D-main-red-9).
+suite, which is not required, kept a red required check waiting (877).
 
 **Four runners share the files.** On 2026-12-24 the suite no longer fitted its ceiling of 28
 minutes: 1,485 tests, each a visit of a page of about 0.9 seconds on a runner, spread over
@@ -130,7 +130,7 @@ checks (`sections.test.ts`, `sections-dark.test.ts` and `sections-moves.test.ts`
 of 300 seconds), and one that makes the same check of every section is split by the sections: the
 check in light is in `sections.test.ts` and `sections-second.test.ts`, the one in dark in
 `sections-dark.test.ts` and `sections-dark-second.test.ts`, half of the list each
-(D-light-halves-1, D-dark-halves-1).
+(851, 610).
 
 #### A red browser suite starts a task
 
@@ -153,7 +153,7 @@ browser run is green, and to change nothing if so; it says so when the suite was
 or more in a row. The issue stays open when the fix lands and closes with the green run that proves
 it, because runs of older commits still end red in between and would open another. The cost: when
 the task's change does not help, the issue stays open with a comment for each red run, and a person
-has to start the next task (D-browser-red-2). CI finds the issue by its exact title, among the ones
+has to start the next task (558). CI finds the issue by its exact title, among the ones
 it wrote itself. `test/quality/browser-red.test.ts` holds all of this but the workflow's own run.
 
 ## What it checks
@@ -199,7 +199,7 @@ machine and on a loaded CI runner, which a wall-clock limit is not (374).
   and the client that talks to an agent. An area that is not on a command's line fails the test,
   which names the command and the area (`ofs tasks loads harness/acp-client, which it did not
   before`). A new file of an area the command loads already changes nothing, so two changes that
-  each add a file do not meet in this test (D-shared-lists-1).
+  each add a file do not meet in this test (1088).
 - The total of each is held loosely besides, as a share of the number of files `src/` has: half as
   many for a command that reads the machine's state, three quarters for `validate` and `resolve`,
   as many for `doctor`.
@@ -377,7 +377,7 @@ against its pin of 1,206 and was over it in 7 of them, while the median of all 2
 `gate-windows` took 2,338 to 3,582 s against 3,262 over 22 runs, was over in 6, and its median was
 2,876 s. Two commits that differ in two test files measured 1,114 and 1,294 s. Several issues and
 paid tasks came from a slow set of machines. So `ask` decides like this, for a suite's total and
-for each file alike (`quality/time-median.ts`, D-time-median-1):
+for each file alike (`quality/time-median.ts`, 1158):
 
 - **The median of ten runs of main** is held against the pin: the present run and the nine newest
   finished ones whose report can be read, among the last 30 runs. Asked after each run of the two
@@ -482,7 +482,7 @@ at rest is read on the visit a third already made): two runs after that added up
 
 It went over the pin the same day (1,717 s over 66 files). 316 visits that opened a page's state a
 second time, in dark, were then taken out: the state is loaded once and read in both schemes. The
-three files that read every section load them in one page (D-browser-visits-1, D-browser-visits-2). Each of
+three files that read every section load them in one page (566, 567). Each of
 the 20 files run alone on one Mac, before and after: 782 s and 587 s added up. That is not a
 measurement of CI's runners, so no pin was lowered from it.
 
@@ -614,10 +614,10 @@ for the whole run: a macOS machine assesses a program the first time it starts a
 not seen, and a copy of `node` made per test (the old fake `gh`) cost the machine's
 `syspolicyd` 10 to 20 CPU seconds per test file and slowed every file beside it five times over.
 `test/helpers/fake-gh.ts` copies `node` as `gh` once per version of `node`, into
-`node_modules/.cache/ofs-fake-gh`, and later runs start the same file (D-delivery-tests-2; a copy, never a
+`node_modules/.cache/ofs-fake-gh`, and later runs start the same file (639; a copy, never a
 hard link: a link is the machine's own `node`, and decision 386 says what that cost). `shellGh` in
 `test/helpers/fake-gh-shell.ts` is the same fake as a shell script, which starts several times faster:
-use it in a test that calls `gh` often (D-fake-gh-1; on Windows it is the copy). The counter's last
+use it in a test that calls `gh` often (681; on Windows it is the copy). The counter's last
 column says how many seconds ago the started program was written when that is under a minute.
 
 CI spreads the root suite over fresh runners, six on Windows and three on Linux
@@ -665,7 +665,7 @@ PowerShell, while no suite runs:
 What the runtime itself starts is most of it. Before this pin one run of the root suite started
 26,692 programs: 23,626 were `git`, and 24,316 of the 26,692 came from `src/`. A launch costs about
 72 ms on Windows and 12 ms elsewhere. Since then the runtime reads where a repository is, `HEAD`,
-`MERGE_HEAD` and a branch from git's files (`src/registry/git-files.ts`, D-git-files-1).
+`MERGE_HEAD` and a branch from git's files (`src/registry/git-files.ts`, 732).
 
 Counted over the whole root suite on one Mac, the commit before the change and the change itself:
 
@@ -694,7 +694,7 @@ what `src/` started. It was 34 programs, 33 of them `git`; it is 10, of them 9 `
 | `HEAD` after a commit (`registry/worktrees.ts`) | 1 | 0 |
 | `HEAD` at a stage's start and end (`exec/workspace.ts`) | 4 | 0 |
 | The task's worktrees, for a reader (`registry/task-worktrees.ts`) | 9 | 0 |
-| Which factory the checkout belongs to (`registry/registry.ts`, D-delivery-tests-3) | 1 | 0 |
+| Which factory the checkout belongs to (`registry/registry.ts`, 638) | 1 | 0 |
 | The start commit, `worktree add`, and the commit itself | 8 | 8 |
 
 The pin is `quality/pins/launches.json`. **It may fall and not rise**: over it, the test fails and

@@ -1,7 +1,7 @@
 /**
  * The invariant: a person who has ONE supported agent set up (Claude Code, Codex or OpenCode)
  * and nothing else can run a factory with every default, and writes nothing but the home's env
- * file to say which (decisions D-one-harness-1, D-harness-detect-1 and -2).
+ * file to say which (decisions 940, 772 and -2).
  *
  * The static part is `one-harness-defaults.test.ts`. This is the smoke test: once per built-in
  * harness, the sample factory of the README's quickstart from the request to its end, through

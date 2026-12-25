@@ -1,6 +1,6 @@
 /**
  * What the watch of an agent does when the agent exits while its starter lives
- * (D-fast-processes-1): it reads the process table only when the agent left something. The `ps` on
+ * (687): it reads the process table only when the agent left something. The `ps` on
  * the agent's `PATH` writes down that it was asked, and is the real one.
  */
 import {

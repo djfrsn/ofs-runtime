@@ -1,5 +1,5 @@
 /**
- * Lock files a killed git left (`src/registry/git-locks.ts`, D-dead-lock-1 to D-dead-lock-5): a
+ * Lock files a killed git left (`src/registry/git-locks.ts`, 619 to 623): a
  * dead one is removed, one that a live git holds never is, and one that cannot be told apart ends
  * the step with a reason. git is real, and so are the processes that hold a lock.
  */

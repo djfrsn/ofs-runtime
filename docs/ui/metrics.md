@@ -80,7 +80,7 @@ older server:
 The notes are not drawn. What each number means is in the answer's `definitions` and in
 [`ui.md`](../ui.md). **Done autonomously** (`clean`) is the share of the tasks that ended that
 completed without needing a person. Work sent back at a gate is a person steering and does not lower it
-(`D-hands-1`).
+(`766`).
 
 The measures, cards and tabs come from a registry in the page ([`measures.ts`](../../app/src/pages/metrics/measures.ts)):
 a measure has an id, a label, a unit, where its value is read and which direction is better; a card

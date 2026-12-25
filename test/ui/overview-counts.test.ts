@@ -346,7 +346,7 @@ describe("whether a factory can run", () => {
     config["roles"] = {};
     await withFile(file, stringify(config), async () => {
       // Each lacks its checkout. A role without a mapping is nothing to fix: it resolves by
-      // default (D-harness-detect-2).
+      // default (773).
       expect(await cardOf("storefront")).toMatchObject({
         thingsToFix: 1,
         fileErrors: 0,

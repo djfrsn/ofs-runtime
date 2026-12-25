@@ -66,7 +66,7 @@ export function cancelTask(
  * `visit-limit.ts`).
  *
  * No bound stopped a cancelled task, so its limits stay where they were: it goes on in the same
- * visit, with the attempt that was cut asked again (D-retry-cancelled-1). At a gate that waits for
+ * visit, with the attempt that was cut asked again (1020). At a gate that waits for
  * an answer it waits there again.
  */
 export function retryTask(

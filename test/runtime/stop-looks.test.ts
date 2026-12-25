@@ -1,5 +1,5 @@
 /**
- * `ofs stop` does not wait for the runtime's own pause (D-fast-processes-1). Both ends run here with
+ * `ofs stop` does not wait for the runtime's own pause (687). Both ends run here with
  * a pause of ten minutes: a runner that looked for the request that seldom, or a command that looked
  * that seldom whether the runner is gone, would not end within the time of a test.
  */

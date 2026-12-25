@@ -213,7 +213,7 @@ describe("import graph of the control room", () => {
       "runtime/human: sendMessage",
       "runtime/label: labelSample",
       "runtime/records: LookupError",
-      // A new name, which whoever may start a task may give (D-rename-1).
+      // A new name, which whoever may start a task may give (1016).
       "runtime/rename: renameTask",
       "runtime/resolve: answerNearMatch",
       "runtime/resolve: resolveTask",

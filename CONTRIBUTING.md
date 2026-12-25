@@ -146,7 +146,7 @@ fail when a page is registered by a line in a shared file.
   a network may be used when a factory or the machine config names it; no default needs one,
   and `ofs doctor` calls none a failure when it is absent and unused. So a default names no
   harness and no model of one agent: it gives its workers roles and leaves the agent to the
-  machine, which chooses it from the environment (decisions `D-harness-detect-1` and `-2`), so
+  machine, which chooses it from the environment (decisions `772` and `-2`), so
   the person configures nothing but the line of the env file their agent needs.
   `test/runtime/one-harness.test.ts` holds this for each agent, and
   `one-harness-defaults.test.ts` beside it lists the files under `examples/` that do name one.
