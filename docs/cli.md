@@ -568,7 +568,9 @@ delivering stage without passing a review stage or a gate
 ([`delivery.md`](delivery.md#where-a-task-may-start)); the message names the stage.
 
 **`--criteria <file>`** gives the request its **acceptance criteria**: what must be true when the
-work is done, best written as given/when/then. The file is plain text in one of three forms:
+work is done, best written as outcomes someone can observe (given/when/then), not as instructions,
+which go in the request ([`review.md`](review.md#how-a-criterion-is-written)). Any wording is taken.
+The file is plain text in one of three forms:
 
 - **a list with marks**, when its first line starts with `-`, `*` or `+`: each such line starts a
   criterion, and a line further in than the first is a part of the criterion it stands under;

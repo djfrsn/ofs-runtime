@@ -63,7 +63,20 @@ describe("ofs MCP server: acceptance criteria", () => {
     }
   });
 
-  it("starts a task with criteria and get_task carries them with their ids", async () => {
+  it("advises outcomes over instructions where the criteria are given", async () => {
+    const mcp = await connect({ home: temp("home"), spawnPid: process.pid });
+    try {
+      const { tools } = await mcp.client.listTools();
+      const start = tools.find(({ name }) => name === "start_task");
+      expect(JSON.stringify(start?.inputSchema)).toContain(
+        "Best written as outcomes someone can observe (given/when/then), not as instructions",
+      );
+    } finally {
+      await mcp.close();
+    }
+  });
+
+  it("starts a task with criteria in any wording and get_task carries them with their ids", async () => {
     const { home, repo } = await requiring();
     const mcp = await connect({ home, spawnPid: process.pid });
     try {
@@ -72,7 +85,7 @@ describe("ofs MCP server: acceptance criteria", () => {
         cwd: repo,
         criteria: [
           "Given the change, then change.txt exists.",
-          "Given change.txt, then it says ready.",
+          "change.txt says ready.",
         ],
       });
       expect(started.isError, started.text).toBe(false);
@@ -80,7 +93,7 @@ describe("ofs MCP server: acceptance criteria", () => {
       const detail = await mcp.call("get_task", { task: task.taskId });
       expect(Detail.parse(detail.json).criteria).toEqual([
         { id: "AC1", text: "Given the change, then change.txt exists." },
-        { id: "AC2", text: "Given change.txt, then it says ready." },
+        { id: "AC2", text: "change.txt says ready." },
       ]);
     } finally {
       await mcp.close();

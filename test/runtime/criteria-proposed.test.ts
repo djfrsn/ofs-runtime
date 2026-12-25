@@ -34,6 +34,7 @@ const GATE: JsonObject = {
   },
 };
 
+const GATED: JsonObject = { gate: "criteria" };
 const BACK_OR_ON: Json = [
   {
     stage: "criteria",
@@ -44,10 +45,10 @@ const BACK_OR_ON: Json = [
 ];
 
 /** The stage that proposes, whose gate goes back to it on `reject`; two visits at most. */
-function proposing(x: JsonObject = { gate: "criteria" }): JsonObject {
+function proposing(x: JsonObject = GATED, prompt = "Propose."): JsonObject {
   const stage: JsonObject = {
     worker: "foreman",
-    prompt: "Propose what the change must do.",
+    prompt,
     outputs: "The acceptance criteria.",
     "x-ofs": { proposeCriteria: x, maxVisits: 2 },
     to: "implement",
@@ -290,6 +291,19 @@ async function evidenceOf(w: { home: string; taskId: string }) {
   }
 }
 
+describe("a factory whose prompt asks for another form", BESIDE, () => {
+  it("has its worker told to follow the prompt, and the list is taken", async () => {
+    const story = "As a guest I am greeted by my name.";
+    const prompt = "Write each criterion as a user story.";
+    const w = await start([[story]], proposing(undefined, prompt));
+    const [asked, ...again] = w.prompts("criteria");
+    expect(asked).toContain(prompt);
+    expect(asked).toContain("then follow that prompt");
+    expect(again).toEqual([]);
+    expect((await w.run(["gates"])).out).toContain(`AC1: ${story}`);
+  });
+});
+
 describe("the control room's read of a task's criteria", BESIDE, () => {
   it("says the proposal while it waits, and after the answer the list in force with what happened to each", async () => {
     const w = await start();
@@ -390,15 +404,15 @@ describe("the gate of a proposal", BESIDE, () => {
   });
 
   it("asks once more for a list it cannot take, then has the person write the criteria", async () => {
-    const w = await start([["The greeting is nice."]]);
+    const w = await start(["The greeting is nice."]);
     expect(w.prompts("criteria")).toHaveLength(2);
     expect(w.prompts("criteria")[1]).toContain(
-      "is not written as given/when/then",
+      "outputs.criteria must be a list of strings",
     );
     const log = await logOf(w.home, w.taskId);
     expect(
       log.find((e) => e.type === "criteria.proposed")?.payload,
-    ).toMatchObject({ criteria: [], problem: /given\/when\/then/ });
+    ).toMatchObject({ criteria: [], problem: /must be a list of strings/ });
     expect((await w.run(["gates"])).out).toContain(
       `No acceptance criteria are proposed: ${BY} returned no list the task can take`,
     );

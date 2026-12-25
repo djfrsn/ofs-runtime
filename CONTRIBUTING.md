@@ -38,7 +38,10 @@ Work reaches it in two ways:
   written by an owner, member or collaborator of the repository, or by its own CI workflow (a test
   file or a suite over its time limit, a broken guarantee, a red browser suite), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
   `Acceptance criteria` a numbered list of given/when/then sentences: the review judges the change
-  against exactly those. `ofs triggers issues` shows each poll and what it started.
+  against exactly those. Each states an outcome someone can observe from outside the code;
+  instructions (a test to write, a file to change, a command to run, a way to measure) go in the
+  text above that heading ([`docs/review.md`](docs/review.md#how-a-criterion-is-written)).
+  `ofs triggers issues` shows each poll and what it started.
 
   **When the issue is closed.** The task's request asks for the line `Fixes #<number>` in the
   description of its pull request, and the forge closes the issue when the change lands on main

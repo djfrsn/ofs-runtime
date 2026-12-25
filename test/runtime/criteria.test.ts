@@ -190,6 +190,30 @@ describe("ofs run --criteria", () => {
     expect(verified.code, verified.out + verified.err).toBe(0);
   });
 
+  it("are taken in any wording, and the help advises outcomes over instructions", async () => {
+    const { home, repo } = await registered(temp, ANTHROPIC_ONLY);
+    const file = join(temp("criteria"), "criteria.txt");
+    writeFileSync(file, "- Add a test for greet.\n");
+    const run = await cli(["run", REQUEST, "--criteria", file, "--detach"], {
+      home,
+      cwd: repo,
+    });
+    expect(run.code, run.err).toBe(0);
+    const shown = await cli(["show", taskIdFrom(run.out), "--json"], { home });
+    expect(parseJson(Shown, shown.out).criteria).toEqual([
+      { id: "AC1", text: "Add a test for greet." },
+    ]);
+    // Without the line breaks the help has for the width of a terminal.
+    const helpOf = async (command: string) =>
+      (await cli([command, "--help"], { home })).out.replaceAll(/\s+/g, " ");
+    expect(await helpOf("run")).toContain(
+      "outcomes someone can observe (given/when/then), not as instructions",
+    );
+    expect(await helpOf("answer")).toContain(
+      "outcomes someone can observe, not instructions",
+    );
+  });
+
   it("a task without criteria has no such section, no field and no line", async () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY);
     const drivers = fakeDrivers(reviewRules());
