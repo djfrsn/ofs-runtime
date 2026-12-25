@@ -189,8 +189,11 @@ describe("ofs doctor: the sign-in check", () => {
     const run = await cli(["doctor"], { home });
     expect(run.code).toBe(0);
     expect(run.out).toMatch(
-      /^ok {4}sign-in mock: signed in and usable \(2 models offered\)$/m,
+      /^ok {4}sign-in mock: the sign-in is there, .*\(2 models offered\), and was not tried with a model/m,
     );
+    // An agent lists its models with an expired sign-in too, so nothing says that this one works.
+    expect(run.out).not.toContain("usable");
+    expect(run.out).toContain("an expired one can look the same");
     // Nothing was spent: a session was opened and no prompt was sent.
     const files = readdirSync(stateDir);
     expect(files).toHaveLength(1);

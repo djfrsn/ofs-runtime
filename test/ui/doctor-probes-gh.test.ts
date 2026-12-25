@@ -52,7 +52,7 @@ describe("the probes of GET /api/doctor", () => {
         `${end} in ${plain.body}`,
       );
     expect(ends(plain.answer, " delivery").message).toBe(
-      "not checked (no ?probe=1): it asks the host: gh auth status",
+      "not checked (no ?probe=1): it asks the host: gh auth status, gh pr list, gh pr view",
     );
     expect(ends(plain.answer, " identity vault").message).toContain(
       "was not run (no ?probe=1)",
@@ -81,6 +81,8 @@ describe("the probes of GET /api/doctor", () => {
     s.gh.script([{ match: ["auth", "status"], exitCode: 0 }]);
     const { ask: askAgain } = await serveHome(s.home, s.opts.env);
     const signedIn = (await askAgain("?probe=1")).answer;
-    expect(ends(signedIn, " delivery").message).toBe("gh, signed in");
+    expect(ends(signedIn, " delivery").message).toBe(
+      "gh, signed in; not tried on a pull request: no checkout of its repositories has a remote on a forge",
+    );
   });
 });

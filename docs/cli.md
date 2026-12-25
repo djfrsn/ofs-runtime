@@ -348,7 +348,8 @@ A factory that declares a delivery (`x-ofs.deliver`) gets one line more, `<facto
 whether `gh` is on the PATH of the commands the runtime runs and signed in for the host of the
 remote a delivery would push to (`origin`, else the checkout's only remote — the rule the delivery
 itself uses), with the `gh auth login` command when it is not
-([`delivery.md`](delivery.md)). No credential is read or printed. A factory whose log holds a task
+([`delivery.md`](delivery.md)), and whether that `gh` can do on a pull request what a delivery does
+([below](#what-the-delivery-line-means)). No credential is read or printed. A factory whose log holds a task
 started with `ofs run --onto` gets a line `<factory> stacks` as well: whether the `gh stack`
 extension a stacked delivery needs is installed, with the `gh extension install github/gh-stack`
 command when it is not ([`delivery.md`](delivery.md#the-stack)).
@@ -377,7 +378,7 @@ that would, and says so in that check's own line instead of answering it:
 
 | Left out with `--offline` | Why |
 | --- | --- |
-| `<factory> delivery` (`gh auth status`) | it asks the host whether the sign-in is good, and `gh` also looks for a new release of itself on a run that is not told otherwise |
+| `<factory> delivery` (`gh auth status`, `gh pr list`, `gh pr view`) | they ask the host whether the sign-in is good and for a pull request, and `gh` also looks for a new release of itself on a run that is not told otherwise |
 | `<factory> stacks` (`gh extension list`) | the same `gh` run, for the same reason |
 | the installation token of an `app` identity | one request to the forge; the key file is still checked — that it is in an allowed place, can be read and parses as a private key |
 | the program of a `command` identity | a program this machine declared to produce a token may well fetch one |
@@ -397,7 +398,10 @@ reason reports that mix too.
 Last comes the sign-in check, one `sign-in <adapter>` line per adapter that a registered
 factory's workers or this machine's role mapping would use. Each opens one session the way
 `ofs models` does — the agent's own program, no prompt, nothing spent — and reports either
-`signed in and usable (<n> models offered)` or the agent's own error, shortened to one line.
+that the sign-in is there and was not tried with a model, or the agent's own error, shortened to
+one line. The first is no promise that a turn will work: an agent can open a session and list its
+models with a sign-in that has expired, and only a turn, which is paid for, would show it.
+`ofs doctor` makes none. When the first task fails on its sign-in, sign in to that agent again.
 Each adapter has the setup request timeout of the harness (120 s) and one adapter's failure
 does not stop the others; an adapter whose program was not found is left out, because the check
 above it already says so. When the adapter that fails is the harness the runtime chose with no
@@ -426,7 +430,7 @@ ok    home: /path/to/.ofs (the default; set OFS_HOME to put it elsewhere)
 ok    node: v24.8.0
 ok    git: git version 2.51.0
 ...
-ok    sign-in claude-code: signed in and usable (6 models offered)
+ok    sign-in claude-code: the sign-in is there, as far as opening a session shows (6 models offered), and was not tried with a model: an expired one can look the same
 all checks passed
 ```
 
@@ -457,6 +461,25 @@ starts one there. The line never makes `ofs doctor`
 exit 1, and nothing but `ofs doctor` asks for it: starting or running a task does not. It reads
 the first 100 checks of the head. When there are more, no latest run among those failed and the
 forge calls the head failed, the line is a `warn` that says so, without a name.
+
+#### What the delivery line means
+
+A `gh` can be signed in and still be too old: `gh` 2.46.0, for one, fails at `gh pr edit` on
+github.com, which a delivery runs to update a pull request that is open. So with a good sign-in
+`ofs doctor` takes the newest pull request of the repository a delivery would push to
+(`gh pr list`) and looks at it (`gh pr view`), which finds it the way `gh pr edit` does. Both only
+read, and nothing of the pull request is printed but its number.
+
+| What it finds | The line |
+| --- | --- |
+| the pull request can be read | `ok`, `it can read a pull request`. Whether this sign-in may change one is not tried |
+| `gh pr view` fails | `fail`: the error of `gh`, that a task would fail at its delivery, and where to install a newer `gh` |
+| `gh pr list` fails | `fail`: the same, with the sign-in to check. When every delivery of the factory [acts as an identity](delivery.md#the-identity-a-delivery-acts-as), this sign-in is not the one it uses, and the next row holds |
+| the repository has no pull request yet, or the forge refuses this sign-in a part of what `gh pr view` shows | `not tried on a pull request` and why. On github.com the version of `gh` decides: one older than 2.73.0 is a `fail`. That is the first release whose `gh pr view` and `gh pr edit` leave out the classic projects GitHub took away ([its notes](https://github.com/cli/cli/releases/tag/v2.73.0)) |
+| no checkout of the factory's repositories has a remote on a forge | `ok`, `not tried on a pull request` |
+
+A factory that declares no delivery has no such line, and an old or missing `gh` is no problem
+for it.
 
 ### `ofs models <adapter> [--model <id>] [--json]`
 

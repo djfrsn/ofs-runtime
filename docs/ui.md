@@ -137,7 +137,8 @@ in the order the command prints them (`checks`): the `name` of each, its `state`
   program that prints a token; the line of each check it left out says what was not done and
   "(no ?probe=1)", with the state `ok`, as the command has it.
 - **`GET /api/doctor?probe=1`** makes those too: it opens a session with each agent that is used,
-  with no prompt, asks `gh auth status`, and asks each identity a factory names for its token.
+  with no prompt, asks `gh auth status`, looks at one pull request with `gh` (a factory that delivers), and asks
+  each identity a factory names for its token.
   The line `default branch checks` asks the forge (`gh api graphql`), so its answer is given only
   with the probe; without one it is "not checked (no ?probe=1)".
   `probed` says which of the two an answer is. The page of another site cannot ask for a probe

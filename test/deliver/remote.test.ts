@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { deliveryHost } from "../../src/deliver/doctor.js";
+import { deliveryRemote } from "../../src/deliver/doctor.js";
 import {
   chooseRemoteName,
   deliveryTarget,
@@ -158,27 +158,27 @@ describe("the addresses of the remotes", () => {
 describe("the host ofs doctor checks gh against", () => {
   it("is the host of origin", async () => {
     const dir = checkout({ origin: "git@github.com:example/demo-app.git" });
-    expect(await deliveryHost(dir)).toBe("github.com");
+    expect((await deliveryRemote(dir))?.host).toBe("github.com");
   });
 
   // A delivery from such a checkout pushes to `upstream`, so that is the host to be signed in
   // for; taking `origin`'s (or none) would check the wrong one.
   it("is the host of the only remote when it is not named origin", async () => {
     const dir = checkout({ upstream: "https://gitlab.example.com/a/b.git" });
-    expect(await deliveryHost(dir)).toBe("gitlab.example.com");
+    expect((await deliveryRemote(dir))?.host).toBe("gitlab.example.com");
   });
 
   it("is none for a local remote, several remotes without origin, or no remote", async () => {
     const local = checkout({ origin: temp("bare") });
-    expect(await deliveryHost(local)).toBeUndefined();
+    expect((await deliveryRemote(local))?.host).toBeUndefined();
     const several = checkout({
       upstream: "https://github.com/a/b.git",
       fork: "https://github.com/c/b.git",
     });
-    expect(await deliveryHost(several)).toBeUndefined();
+    expect((await deliveryRemote(several))?.host).toBeUndefined();
     const none = checkout({ origin: "https://github.com/a/b.git" });
     git(none, "remote", "remove", "origin");
-    expect(await deliveryHost(none)).toBeUndefined();
+    expect((await deliveryRemote(none))?.host).toBeUndefined();
   });
 });
 
@@ -266,7 +266,7 @@ describe("the repository a delivery pushes to", () => {
       expect(await target(dir)).toMatchObject({
         problem: { cause: "no-remote" },
       });
-      expect(await deliveryHost(dir)).toBeUndefined();
+      expect((await deliveryRemote(dir))?.host).toBeUndefined();
     },
   );
 

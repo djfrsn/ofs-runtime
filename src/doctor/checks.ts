@@ -7,10 +7,10 @@
 import { existsSync } from "node:fs";
 import { formatDiagnostic } from "../cli/format.js";
 import {
-  checkGhSignIn,
+  checkGhDelivery,
   checkGhStack,
-  declaresDelivery,
-  deliveryHost,
+  declaredDeliveries,
+  deliveryRemote,
   usesStacks,
 } from "../deliver/doctor.js";
 import { DELIVER_PERMISSIONS } from "../deliver/identity.js";
@@ -23,6 +23,7 @@ import {
 } from "../harness/adapters.js";
 import { credentialText, harnessProblem, harnessText } from "../harness/env.js";
 import { describeError } from "../harness/errors.js";
+import { DEFAULT_IDENTITY } from "../identity/config.js";
 import { machineIdentities } from "../identity/machine.js";
 import type { IdentityScope } from "../identity/tokens.js";
 import { identitiesUsed } from "../identity/uses.js";
@@ -30,7 +31,7 @@ import type { Diagnostic } from "../model/types.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { git, workTreeRoot } from "../registry/git.js";
 import { findCheckout } from "../registry/registry.js";
-import { repoLabel } from "../registry/remote.js";
+import { repoLabel, type RemoteRepo } from "../registry/remote.js";
 import { roleAdapters } from "../review/roles.js";
 import type {
   DoctorCheck,
@@ -131,9 +132,10 @@ const NOT_OFFLINE = "not checked (--offline): it asks the host";
  * A factory that declares a delivery (`x-ofs.deliver`) needs `gh`, signed in for the host of the
  * remote a delivery would push to. That remote is chosen by the same rule the delivery uses
  * (`origin`, else the checkout's only remote), so the host checked here is the host used there;
- * a checkout whose remote is not a forge URL (or none mapped) is checked without a host. A
- * factory whose log holds a task started on top of another one needs the `gh stack` extension
- * too. No credential is read or printed (docs/delivery.md).
+ * a checkout whose remote is not a forge URL (or none mapped) is checked without a host. On that
+ * remote's repository `gh` is then tried on a pull request, which changes nothing. A factory whose
+ * log holds a task started on top of another one needs the `gh stack` extension too. No credential
+ * is read or printed (docs/delivery.md).
  *
  * `--offline` starts no `gh` at all: `gh auth status` asks the host whether the sign-in is good,
  * and `gh` checks for a new release of itself on any run that is not told otherwise
@@ -146,22 +148,32 @@ async function checkDelivery(
   add: AddCheck,
 ): Promise<void> {
   const { name, prepared, offline } = at;
-  if (!declaresDelivery(prepared.effective)) return;
+  const deliveries = declaredDeliveries(prepared.effective);
+  if (deliveries.length === 0) return;
   const env = buildCommandEnv({
     parent: host.env,
     pass: config.commands.env.pass,
   });
-  let forgeHost: string | undefined;
+  let remote: RemoteRepo | undefined;
   for (const repo of prepared.effective.repositories.filter(
     (r) => !r.deferred,
   )) {
     const checkout = findCheckout(config, repo);
     if (checkout === undefined) continue;
-    forgeHost = (await deliveryHost(checkout)) ?? forgeHost;
+    remote = (await deliveryRemote(checkout)) ?? remote;
   }
-  if (offline) add("ok", `${name} delivery`, `${NOT_OFFLINE}: gh auth status`);
+  const forgeHost = remote?.host;
+  if (offline)
+    add(
+      "ok",
+      `${name} delivery`,
+      `${NOT_OFFLINE}: gh auth status, gh pr list, gh pr view`,
+    );
   else {
-    const result = await checkGhSignIn(env, forgeHost, host.cwd);
+    const ownSignIn = deliveries.some(
+      ({ as }) => as === undefined || as === DEFAULT_IDENTITY,
+    );
+    const result = await checkGhDelivery(env, host.cwd, { remote, ownSignIn });
     add(result.status, `${name} delivery`, result.detail, result.withoutFolder);
   }
   await checkFactoryIdentities(
@@ -316,7 +328,10 @@ function shortenAgentError(host: DoctorHost, error: unknown): string {
 
 /**
  * One adapter's sign-in: `listAdapterModels` starts the agent as a run does and opens a session
- * with no prompt, so nothing is spent. The agent's own error is reported as it comes.
+ * with no prompt, so nothing is spent. The agent's own error is reported as it comes. A session
+ * that opens does not show that the sign-in still works: an agent may open one, and list its
+ * models, with a sign-in that has expired, and no agent here says that one is good without a paid
+ * turn. So the line says no more than that (D-doctor-gaps-2).
  */
 async function checkOneSession(
   host: DoctorHost,
@@ -335,7 +350,7 @@ async function checkOneSession(
     add(
       "ok",
       label,
-      `signed in and usable (${count} model${count === 1 ? "" : "s"} offered)`,
+      `the sign-in is there, as far as opening a session shows (${count} model${count === 1 ? "" : "s"} offered), and was not tried with a model: an expired one can look the same`,
     );
     return { adapter: type, ok: true, models: count, used };
   } catch (error) {

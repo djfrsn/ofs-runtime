@@ -1,15 +1,15 @@
 /**
  * `ofs doctor`'s check of a factory that declares a delivery: `gh` is on the PATH of the
  * commands the runtime runs, and it is signed in for the host of the remote the task's branch
- * would be pushed to. A factory that uses stacks needs the `gh stack` extension as well. No
- * credential is read or printed: the check reports only whether `gh` answered, never its output,
- * and never asks it for a token.
+ * would be pushed to, and it can read a pull request there (`doctor-pull.ts`). A factory that uses
+ * stacks needs the `gh stack` extension as well. No credential is read or printed: the check
+ * reports whether `gh` answered and, of a failed trial, its error; it never asks it for a token.
  */
 import { git } from "../registry/git.js";
 import { parseRemoteUrl, type RemoteRepo } from "../registry/remote.js";
 import type { EffectiveFactory, Scope, Stage } from "../model/types.js";
 import { PROGRAM_TIMEOUT_MS, programPath, runProgram } from "./programs.js";
-import { rawDeliver, deliverSettings } from "./settings.js";
+import { rawDeliver, deliverSettings, type DeliverSpec } from "./settings.js";
 import { ghStackInList, INSTALL_GH_STACK } from "./stack.js";
 import { chooseRemoteName, knownRemotes } from "./target.js";
 
@@ -24,25 +24,32 @@ export interface DeliveryCheck {
   withoutFolder?: string;
 }
 
-/** Whether the stage declares a delivery (a malformed value is `ofs validate`'s to report). */
-function delivers(stage: Stage): boolean {
+/** The delivery the stage declares, if any (a malformed value is `ofs validate`'s to report). */
+function deliveryOf(stage: Stage): DeliverSpec | undefined {
   try {
-    return deliverSettings(rawDeliver(stage.ext), stage.name) !== undefined;
+    return deliverSettings(rawDeliver(stage.ext), stage.name);
   } catch {
-    return false;
+    return undefined;
   }
 }
 
-/** Whether any leaf stage of a scope or of one inside it declares a delivery. */
-function scopeDelivers(scope: Scope): boolean {
-  return Object.values(scope.stages).some((stage: Stage) =>
-    stage.kind === "scope" ? scopeDelivers(stage.scope) : delivers(stage),
+/** The deliveries the leaf stages of a scope, and of those inside it, declare. */
+function deliveriesIn(scope: Scope): DeliverSpec[] {
+  return Object.values(scope.stages).flatMap((stage: Stage) =>
+    stage.kind === "scope"
+      ? deliveriesIn(stage.scope)
+      : (deliveryOf(stage) ?? []),
   );
+}
+
+/** The deliveries the factory declares, one for each stage that has one. */
+export function declaredDeliveries(factory: EffectiveFactory): DeliverSpec[] {
+  return factory.blueprint ? deliveriesIn(factory.blueprint.root) : [];
 }
 
 /** Whether any leaf stage of the factory declares a delivery. */
 export function declaresDelivery(factory: EffectiveFactory): boolean {
-  return factory.blueprint ? scopeDelivers(factory.blueprint.root) : false;
+  return declaredDeliveries(factory).length > 0;
 }
 
 /**
@@ -59,13 +66,6 @@ export async function deliveryRemote(
   if (chosen === undefined) return undefined;
   const address = await known.address(chosen, "fetch");
   return address === undefined ? undefined : parseRemoteUrl(address);
-}
-
-/** The host of that repository; undefined where `deliveryRemote` is. */
-export async function deliveryHost(
-  checkout: string,
-): Promise<string | undefined> {
-  return (await deliveryRemote(checkout))?.host;
 }
 
 /**
@@ -148,4 +148,33 @@ export async function checkGhSignIn(
     detail: `${gh}${said}`,
     withoutFolder: `gh${said}`,
   };
+}
+
+/**
+ * The line of a factory that delivers: the sign-in and, where that is good, whether this `gh` can
+ * do on a pull request what a delivery does.
+ */
+export async function checkGhDelivery(
+  env: NodeJS.ProcessEnv,
+  cwd: string,
+  delivery: { remote: RemoteRepo | undefined; ownSignIn: boolean },
+): Promise<DeliveryCheck> {
+  const signIn = await checkGhSignIn(env, delivery.remote?.host, cwd);
+  const gh = programPath("gh", env);
+  if (signIn.status !== "ok" || gh === undefined) return signIn;
+  // Loaded here: starting a task asks this module for less, and makes no trial (373).
+  const { tryPullRequest } = await import("./doctor-pull.js");
+  const { status, detail } = await tryPullRequest({
+    gh,
+    env,
+    cwd,
+    ...delivery,
+  });
+  const line: DeliveryCheck = {
+    status,
+    detail: `${signIn.detail}; ${detail}`,
+  };
+  if (signIn.withoutFolder !== undefined)
+    line.withoutFolder = `${signIn.withoutFolder}; ${detail}`;
+  return line;
 }

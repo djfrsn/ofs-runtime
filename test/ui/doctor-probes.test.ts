@@ -26,7 +26,8 @@ describe("the probes of GET /api/doctor", () => {
     expect(probed.answer.probed).toBe(true);
     expect(probed.check("sign-in mock")).toMatchObject({
       state: "ok",
-      message: "signed in and usable (2 models offered)",
+      message:
+        "the sign-in is there, as far as opening a session shows (2 models offered), and was not tried with a model: an expired one can look the same",
     });
     expect(probed.check("sign-in refuses").state).toBe("warn");
     expect(readdirSync(sessions)).toHaveLength(1);

@@ -206,7 +206,7 @@ environment values.
 
 The runtime signs nobody in: it starts the agent's own program, which uses whatever sign-in that
 agent has here. `ofs doctor` opens one session per adapter, with no prompt, and says per adapter
-whether the agent is signed in (see [`cli.md`](cli.md)). One entry per case, with the exact
+whether a sign-in is there, without trying it with a model (see [`cli.md`](cli.md)). One entry per case, with the exact
 config and whether it was ever run with a real credential:
 
 | Case | Config | Run with a real credential |
