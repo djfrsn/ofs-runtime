@@ -442,7 +442,7 @@ This repository's factory has the automation
   with the whole pool. From there it goes the way of every task of this factory: review, delivery,
   the `ship` gate and the landing. No other task comes to the two stages; one that a person starts at
   `broken` (`ofs run --stage broken`) fails there.
-- **A gate on `broken`**, `gone`, opens when `guarantees.yaml` holds no such budget any more: `mended`
+- **A gate on `broken`**, `gone`, opens when `guarantees.yaml` holds no such budget any more or cannot be read: `mended`
   could then measure nothing, so a person answers `go-on` or `stop`. It is also what lets a task start
   there (the rule above), because the draft pull request of this factory is opened before the review.
 
@@ -456,6 +456,8 @@ when the budget is kept before any change.
 **What it costs the others.** Once the measure has waited 60 seconds, only a command of
 [a task that goes first](work-pool.md#a-task-that-goes-first) passes it. The other tasks' commands
 then wait until what was running has ended and the measure is done, once for each commit that landed.
+An `ofs start` that is asked to stop waits for a look that is running, as for any poll
+([`cli.md`](cli.md#ofs-stop---now)), and this one can take long; `ofs stop --now` does not wait.
 
 ### Another check after a landing
 

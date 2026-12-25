@@ -30,5 +30,8 @@ merge the pull request after an earlier answer and could not. Put its `reason` s
 note, as it is, with the failed checks it names: the person decides between trying again and
 a rework.
 
+When the outputs above hold a stage `mended` whose `exit` is 2, the budget this task is to mend was
+not measured with the change: say so in the note, with the reason in its `answer`.
+
 Report only what you read in the diff. Do not repeat what the implementer claimed. Saying that
 the change is merged is not yours to say: the runtime lands the pull request after the gate.

@@ -225,8 +225,8 @@ blueprint:
         # draft is pushed before the review, as that of every task that starts at `implement`.
         gone:
           prompt: >-
-            The budget this task is to mend is not in guarantees.yaml any more, so the stage
-            `mended` can measure nothing. Answer 'stop' to end the task, or 'go-on' to have the
+            guarantees.yaml has no budget with the id this task is to mend any more, or cannot be
+            read, so the stage `mended` can measure nothing. Answer 'stop' to end the task, or 'go-on' to have the
             request worked on all the same, without that measure.
           outputs: "'go-on' or 'stop'."
           x-ofs:
