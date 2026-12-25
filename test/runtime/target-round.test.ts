@@ -78,14 +78,14 @@ describe("a conflict with the target at the visit limit", BESIDE, () => {
   });
 });
 
-describe("conflicts past their own bound", BESIDE, () => {
+describe("conflicts past their own bound of 3 rounds", BESIDE, () => {
   const limits = {
     ...ONCE,
-    implement: `{ maxVisits: 9, maxTargetRounds: 1, ${GATE} }`,
+    implement: `{ maxVisits: 9, ${GATE} }`,
   };
 
   it("open the gate with the files, and no answer accepts; `again` is one more round, and the bound stays", async () => {
-    const s = await conflicting(temp, [1, 2, 3], { limits });
+    const s = await conflicting(temp, [1, 2, 3, 4, 5], { limits });
     const id = await start(s);
     const [gate] = gatesOf(logOf(s, id));
     expect(gate?.stage).toBe("deliver");
@@ -98,64 +98,64 @@ describe("conflicts past their own bound", BESIDE, () => {
     expect(gate?.payload.visitLimit).toMatchObject({
       from: "deliver",
       to: "implement",
-      visit: 3,
+      visit: 5,
       towardLimit: 1,
-      maxTargetRounds: 1,
+      maxTargetRounds: 3,
       sentBack: { files: ["shared.txt"] },
     });
     expect((await answer(s, "accept")).code).not.toBe(0);
-    expect(entries(logOf(s, id))).toHaveLength(6);
+    expect(entries(logOf(s, id))).toHaveLength(12);
 
     await answer(s, "again");
     const events = logOf(s, id);
-    expect(entries(events).slice(6)).toEqual([
-      "implement 3*",
-      "review 3*",
-      "deliver 3*",
+    expect(entries(events).slice(12)).toEqual([
+      "implement 5*",
+      "review 5*",
+      "deliver 5*",
     ]);
     const repair = present(
       s.drivers.calls().findLast((c) => c.meta.stage === "implement"),
       "the visit after the answer",
     );
     expect(repair.prompt).toMatch(/git merge [0-9a-f]{40}/);
-    // The third conflict asks again, and the answer lets the work through to its delivery.
+    // The fifth conflict asks again, and the answer lets the work through to its delivery.
     expect(gatesOf(events)).toHaveLength(2);
     await answer(s, "again");
     expect(completed(logOf(s, id))).toBe(true);
   });
 
   it("`stop` fails the task, and a retry asks again", async () => {
-    const s = await conflicting(temp, [1, 2], { limits });
+    const s = await conflicting(temp, [1, 2, 3, 4], { limits });
     const id = await start(s);
     await answer(s, "stop");
     expect(failure(logOf(s, id))).toBe(
-      "stage implement would be entered a 3rd time (maxTargetRounds 1: its target moved again) after the visit-limit gate",
+      "stage implement would be entered a 5th time (maxTargetRounds 3: its target moved again) after the visit-limit gate",
     );
     await cli(["retry", id], s.opts);
     const events = logOf(s, id);
     const [first, second] = gatesOf(events);
     expect(second?.payload.visitLimit).toEqual(first?.payload.visitLimit);
-    expect(entries(events)).toHaveLength(6);
+    expect(entries(events)).toHaveLength(12);
     await answer(s, "again");
     expect(completed(logOf(s, id))).toBe(true);
   });
 
   it("count toward `maxVisits` in a stage without the gate, so it never fails sooner", async () => {
-    const s = await conflicting(temp, [1, 2], {
+    const s = await conflicting(temp, [1, 2, 3, 4], {
       limits: {
-        implement: "{ maxVisits: 2, maxTargetRounds: 1 }",
+        implement: "{ maxVisits: 2 }",
         review: 2,
         deliver: 2,
       },
     });
     const events = logOf(s, await start(s));
-    expect(entries(events).slice(3)).toEqual([
-      "implement 2*",
-      "review 2*",
-      "deliver 2*",
-      "implement 3",
-      "review 3",
-      "deliver 3",
+    expect(entries(events).slice(9)).toEqual([
+      "implement 4*",
+      "review 4*",
+      "deliver 4*",
+      "implement 5",
+      "review 5",
+      "deliver 5",
       "verify 1",
     ]);
     expect(completed(events)).toBe(true);

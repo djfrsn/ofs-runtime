@@ -3,6 +3,7 @@
  * version, the runtime does not read it, and `ofs validate` says so. On the expanded graph, so
  * that a stage a shared blueprint supplies is reported too.
  */
+import { MAX_TARGET_ROUNDS } from "../exec/target-round.js";
 import type {
   Diagnostic,
   EffectiveFactory,
@@ -19,7 +20,9 @@ const KEY = "x-ofs";
 type Removed = Readonly<Record<string, string>>;
 
 /** Keys of a stage's `x-ofs`. */
-const OF_STAGE: Removed = {};
+const OF_STAGE = {
+  maxTargetRounds: `a stage may start ${MAX_TARGET_ROUNDS} rounds that only its moved target caused`,
+} satisfies Removed;
 
 /** Keys of a stage's `x-ofs.review`. */
 const OF_REVIEW = {

@@ -414,7 +414,7 @@
         },
         "targetMoved": {
           "const": true,
-          "description": "The task goes back along this edge only because the branch it delivers to moved and conflicts with the work, as a landing says: maxVisits does not count the round it starts, and maxTargetRounds of the stage it enters bounds how many there are (docs/execution.md). It says nothing on an edge of `start` or to `end`."
+          "description": "The task goes back along this edge only because the branch it delivers to moved and conflicts with the work, as a landing says: maxVisits does not count the round it starts, and at most 3 such rounds start at the stage it enters in one task (docs/execution.md). It says nothing on an edge of `start` or to `end`."
         }
       }
     },
@@ -451,11 +451,10 @@
         },
         "maxVisits": {
           "$ref": "#/$defs/positiveInteger",
-          "description": "How many times a task may enter the stage (default 5). A round that only the moved target branch caused is not counted (maxTargetRounds)."
+          "description": "How many times a task may enter the stage (default 5). A round that only the moved target branch caused is not counted; at most 3 such rounds start at a stage in one task."
         },
         "maxTargetRounds": {
-          "$ref": "#/$defs/positiveInteger",
-          "description": "How many rounds a task may start at this stage only because its target branch moved and conflicts with the work (default 3). Past it, a stage with atVisitLimit asks a person, and in any other the entry counts toward maxVisits."
+          "description": "No longer used (docs/removed.md): a stage may start 3 rounds in a task that only its moved target caused. Accepted for one version and ignored."
         },
         "atVisitLimit": {
           "type": "object",
@@ -464,7 +463,7 @@
           "properties": {
             "gate": {
               "type": "boolean",
-              "description": "Left out beside accept, it is true. true: an edge that would enter this stage past maxVisits opens the runtime's visit-limit gate (answers accept, again, stop) instead of failing the task. So does the return of a delivery (x-ofs.deliver.rework) past it, and a round past maxTargetRounds, both without accept. false, or no atVisitLimit at all: the task fails."
+              "description": "Left out beside accept, it is true. true: an edge that would enter this stage past maxVisits opens the runtime's visit-limit gate (answers accept, again, stop) instead of failing the task. So does the return of a delivery (x-ofs.deliver.rework) past it, and a fourth round that only the moved target caused, both without accept. false, or no atVisitLimit at all: the task fails."
             },
             "accept": {
               "type": "string",
