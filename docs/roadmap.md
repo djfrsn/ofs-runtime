@@ -12,6 +12,9 @@ Code locations refer to `v0.2.1` (commit `0159d3e`) and name a file and a symbol
 because the source was reformatted after that tag (see "In flight").
 [`status.md`](status.md) says what each version holds and what was run for it.
 
+A version is released when an item here is finished, and takes its number then
+([`releasing.md`](releasing.md)). The numbers in the headings below are names from before that rule.
+
 ## What remains
 
 One list of everything known to be missing, weak or unverified. Each item says where it comes

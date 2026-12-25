@@ -562,6 +562,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/security.md`](docs/security.md) | The level of security the project needs, as a threat model: what is protected, from whom, how far, and what is left open on purpose |
 | [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
+| [`docs/releasing.md`](docs/releasing.md) | When a version is released, what its number means, and the steps |
 | [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order for 0.2.x and 0.3 |
 | [`docs/design/direction.md`](docs/design/direction.md) | Where the project is going, decided 2026-12-22: the three shapes it runs in, who may act, the words, and the order of work. Read first |
 | [`docs/design/contributions.md`](docs/design/contributions.md) | How a plugin adds to the control room: views from registered components (the schema and the renderer are built; the plugin host stores what a plugin declares and shows no view yet), and records the host draws (not built) |

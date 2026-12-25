@@ -168,6 +168,7 @@ fail when a page is registered by a line in a shared file.
   person said so, to hand it on: the token of a named GitHub identity to `gh`
   ([`docs/delivery.md`](docs/delivery.md)), and a plugin's credential to that plugin
   ([`docs/plugins.md`](docs/plugins.md#credentials)).
+- **Releases** follow the roadmap's items: [`docs/releasing.md`](docs/releasing.md).
 - **Say what was run.** `docs/status.md` and the adapter table in the README list real results
   only. Mark anything not run as not run.
 - Every new CLI command needs a section in `docs/cli.md` (a test checks this), beside the command it
