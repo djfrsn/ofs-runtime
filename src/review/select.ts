@@ -5,13 +5,20 @@
  *   2. else a different model of the same family: `different-model`;
  *   3. else the same model in a new session: `same-model-new-session`.
  *
- * Ties go to the first listed (the role's own mapping, then its `candidates` in order).
+ * Equally independent ones take turns: the one given a review longest ago in the factory is next,
+ * and one that was never given any before the others, in the order listed (the role's own mapping,
+ * then its `candidates`). A task keeps its reviewer in later rounds, and one whose agent is at its
+ * usage limit is passed over while another is free (`turns.ts` reads both from the log).
  *
  * At high risk the reviewer is an `escalation` model: only the listed entries that have one are
  * candidates, each on its escalation model, and the most independent of those wins. When no
  * entry has one, every entry stays a candidate on its standard model, marked `escalationMissing`.
  */
-import type { ReviewIndependence, RiskTier } from "../exec/events.js";
+import type {
+  ReviewerReason,
+  ReviewIndependence,
+  RiskTier,
+} from "../exec/events.js";
 import type { EffectiveHarness } from "../model/types.js";
 import { deriveFamily, modelId, type RoleMapping } from "./roles.js";
 
@@ -35,7 +42,24 @@ export interface AuthorModel {
 export interface ReviewerChoice {
   candidate: ReviewerCandidate;
   independence: ReviewIndependence;
+  why: ReviewerReason;
 }
+
+/** What the choice depends on beside independence. Without it: the first of the most independent. */
+export interface ReviewerStanding {
+  /** Whether the candidate reviewed this task before. */
+  own: (candidate: ReviewerCandidate) => boolean;
+  /** Whether its agent is at a usage limit. */
+  atLimit: (candidate: ReviewerCandidate) => boolean;
+  /** Which event of the factory's log gave it its last review; 0 when none did. */
+  lastReview: (candidate: ReviewerCandidate) => number;
+}
+
+const NO_STANDING: ReviewerStanding = {
+  own: () => false,
+  atLimit: () => false,
+  lastReview: () => 0,
+};
 
 const RANK = {
   "different-family": 3,
@@ -141,17 +165,28 @@ export function independence(
   return "same-model-new-session";
 }
 
-/** The most independent candidate; ties go to the first listed. */
+/**
+ * The task's own reviewer, else the most independent candidate, of equal ones the one whose last
+ * review is longest ago. Those at a usage limit are considered only when every one is at its own.
+ */
 export function chooseReviewer(
   candidates: readonly ReviewerCandidate[],
   author: AuthorModel,
+  { own, atLimit, lastReview }: ReviewerStanding = NO_STANDING,
 ): ReviewerChoice {
-  let best: ReviewerChoice | undefined;
-  for (const c of candidates) {
-    const level = independence(c, author);
-    if (!best || RANK[level] > RANK[best.independence])
-      best = { candidate: c, independence: level };
-  }
-  if (!best) throw new Error("no reviewer candidate");
-  return best;
+  const free = candidates.filter((c) => !atLimit(c));
+  const rated = (free.length > 0 ? free : candidates).map((candidate) => ({
+    candidate,
+    independence: independence(candidate, author),
+  }));
+  const before = rated.find(({ candidate }) => own(candidate));
+  if (before) return { ...before, why: "own" };
+  const best = Math.max(...rated.map((r) => RANK[r.independence]));
+  const equal = rated.filter((r) => RANK[r.independence] === best);
+  // Stable: of those never given a review, the first listed.
+  const [next] = equal.toSorted(
+    (a, b) => lastReview(a.candidate) - lastReview(b.candidate),
+  );
+  if (!next) throw new Error("no reviewer candidate");
+  return { ...next, why: equal.length > 1 ? "turn" : "most-independent" };
 }

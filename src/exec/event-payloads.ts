@@ -397,6 +397,12 @@ export type ReviewIndependence =
   | "same-model-new-session";
 
 /**
+ * Why a reviewer was chosen among several: it reviewed the task before (`own`); of the equally
+ * independent ones its last review is longest ago (`turn`); no other is as independent.
+ */
+export type ReviewerReason = "own" | "turn" | "most-independent";
+
+/**
  * Where the time of a turn went, in `turn.completed`. Every field is absent in a log written
  * before the runtime recorded them, and a reader must take that as "not recorded", never as zero.
  */

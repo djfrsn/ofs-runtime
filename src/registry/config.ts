@@ -174,7 +174,7 @@ const escalationSchema = z
 const roleSchema = roleTargetSchema
   .extend({
     escalation: escalationSchema.optional(),
-    /** More reviewers; a review stage uses the most independent one. */
+    /** More reviewers; a review stage uses the most independent one, and equal ones take turns. */
     candidates: z
       .array(
         roleTargetSchema

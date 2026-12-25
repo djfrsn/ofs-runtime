@@ -138,6 +138,22 @@ describe("review stages on three machine configurations", () => {
         independence: m.independence,
         escalated: false,
         escalationMissing: false,
+        // Only where there was another one to choose.
+        ...(m.name === "mixed" && {
+          why: "most-independent",
+          candidates: [
+            {
+              adapter: "claude-code",
+              model: "sonnet",
+              independence: "different-model",
+            },
+            {
+              adapter: "codex",
+              model: "gpt-6.1-sol",
+              independence: "different-family",
+            },
+          ],
+        }),
       });
       expect([assigned?.adapter, assigned?.model]).toEqual(m.reviewer);
       const started = log.find(

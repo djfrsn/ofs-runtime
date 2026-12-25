@@ -144,7 +144,7 @@ other items are taken from the document named. "The first record" is the record 
   ([the direction](design/direction.md#decisions)), and with them an answer, a message or a document
   given from another device. The rules such a server still needs are listed
   [there](ui.md#the-rules-and-what-holds-each).
-- **U2. The map lists the reviewer candidates in tie-break order** and does not say which one a
+- **U2. The map lists the reviewer candidates in the order the config does** and does not say which one a
   given author gets. Page. Source: the first record, "Open".
 - **U3. Nothing tells someone who is not looking that a task has finished.** The page's toast and the
   desktop notice tell of a gate that opened ([`ui/settings.md`](ui/settings.md#notifications)), and the

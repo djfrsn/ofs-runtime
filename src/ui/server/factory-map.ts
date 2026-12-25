@@ -182,8 +182,7 @@ function candidateView(c: ReviewerCandidate): MapReviewerCandidateView {
 
 /**
  * Who reviews, for the worker of a review stage: the candidates the review policy picks from, in
- * the order it ranks them on this machine (the role's own mapping, then its `candidates`; ties go
- * to the first). The map must not show the first of them as if that model reviewed every task: the
+ * the order the config lists them (the role's own mapping, then its `candidates`). The map must not show the first of them as if that model reviewed every task: the
  * policy chooses per task, by independence from the author's model (decision 191).
  */
 function reviewerPlan(

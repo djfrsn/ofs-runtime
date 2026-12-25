@@ -60,6 +60,15 @@ export class LimitedDriver implements AgentDriver {
     return this.inner.limitKey?.(worker) ?? worker.harness.type;
   }
 
+  /** The limit that keeps the task from asking the worker's agent now; changes nothing. */
+  inTheWay(worker: EffectiveWorker, taskId: string): LimitWait | undefined {
+    const { agentLimits } = this.store;
+    const agent = this.limitKey(worker);
+    return agentLimits.look(agent, taskId) === "wait"
+      ? agentLimits.standing(agent)
+      : undefined;
+  }
+
   /**
    * Whether the turn may be asked now; throws `AgentLimitError` when its task has to wait. A title
    * is not worth the try: it is not written while a limit stands.

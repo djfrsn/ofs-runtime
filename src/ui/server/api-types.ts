@@ -903,13 +903,13 @@ export interface MapReviewerCandidateView {
 /**
  * Who reviews a review stage: not one model, but the candidates the review policy picks from for
  * each task. It chooses the most independent of the author's model — another family first, then
- * another model of the same family, then the same model in a new session — and ties go to the
- * first listed (docs/review.md).
+ * another model of the same family, then the same model in a new session — and equally
+ * independent ones take turns (docs/review.md).
  */
 export interface MapReviewerPlanView {
   /** The role the review worker declares, which the machine config maps. */
   role?: string;
-  /** The candidates in the order the policy ranks them for this machine: ties go to the first. */
+  /** The candidates in the order the machine config lists them. */
   candidates: MapReviewerCandidateView[];
   /** The candidates at high risk, when the mapping names escalation models. */
   escalation?: MapReviewerCandidateView[];

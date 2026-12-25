@@ -417,6 +417,7 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
 
 - **The most independent reviewer available** is chosen against the author of the change: a
   different model family first, then a different model, then the same model in a new session.
+  Equally independent ones take turns, and one at its usage limit is passed over.
   The level is recorded in the log and on the evidence sheet. Model names are examples: use the
   ones your account offers.
 - **The reviewer sees only the criteria, the diff and the runtime's evidence**, always in a new

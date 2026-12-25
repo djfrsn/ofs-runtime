@@ -4,10 +4,8 @@
  * and keeps the review worker's own auth source.
  */
 import { describe, expect, it } from "vitest";
-import {
-  ReviewPolicy,
-  type ReviewAssignment,
-} from "../../src/review/policy.js";
+import type { ReviewAssignment } from "../../src/review/assign.js";
+import { ReviewPolicy } from "../../src/review/policy.js";
 import { makeFactory } from "../exec/helpers.js";
 import { present } from "../runtime/helpers.js";
 

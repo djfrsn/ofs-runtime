@@ -3,9 +3,10 @@
  *
  * 1. When the stage is entered: compute the risk tier (`risk.computed`). Low: no reviewer turn,
  *    the stage completes with a synthetic result (`review.skipped`). Medium or high: choose the
- *    most independent reviewer (`review.assigned`) and build the review prompt.
+ *    reviewer (`assign.ts`, `review.assigned`) and build the review prompt.
  * 2. For each turn of the visit: run the turn on the recorded reviewer (read back from the log,
- *    so a turn issued again after a crash goes to the same reviewer), in a new session.
+ *    so a turn issued again after a crash goes to the same reviewer), in a new session. When that
+ *    reviewer's agent is at its usage limit, another one that is free takes the visit over.
  */
 import type {
   EventContext,
@@ -15,9 +16,8 @@ import type {
   RiskTier,
 } from "../exec/events.js";
 import { newEvent } from "../exec/events.js";
-import { passedOverEvent, type AttendedRule } from "../exec/attended.js";
+import type { AttendedRule } from "../exec/attended.js";
 import { askedAnswers } from "../exec/edge-gate.js";
-import { effortLevel, taskEffort, type TaskEffort } from "../exec/effort.js";
 import type { Store } from "../exec/store.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
@@ -31,8 +31,16 @@ import type {
   Stage,
 } from "../model/types.js";
 import type { AdapterConfig } from "../harness/adapters.js";
+import {
+  assignReviewer,
+  takeOver,
+  type AssignAsk,
+  type DeclaredLevel,
+  type LimitInTheWay,
+  type ReviewAssignment,
+  type TakenOver,
+} from "./assign.js";
 import { diffStats, renderDiff, taskDiff } from "./diff.js";
-import { eligibleReviewers } from "./eligible.js";
 import {
   readReviewContext,
   withAnswers,
@@ -46,23 +54,8 @@ import { previousReviewHead, repairDiff } from "./repair.js";
 import { earlierReviews } from "./rounds.js";
 import { computeRisk, riskConfig, type ModelTier } from "./risk.js";
 import { deriveFamily, workerRole, type RoleMapping } from "./roles.js";
-import {
-  chooseReviewer,
-  type AuthorModel,
-  type ReviewerCandidate,
-} from "./select.js";
+import type { AuthorModel } from "./select.js";
 import { rawReview, type ReviewSettings } from "./settings.js";
-
-/**
- * The reasoning level a worker declares in the **factory files** (its own `harness`, `model` or
- * `workerDefaults`), before this machine's roles replaced its harness, and only when the given
- * adapter can select a level at all — the same condition `mappedHarness` keeps it under. The
- * runtime answers it, because only it holds the factory as its files resolve and the adapters.
- */
-export type DeclaredLevel = (
-  workerId: string,
-  adapter: string,
-) => string | undefined;
 
 export interface ReviewPolicyOptions {
   /** The machine config's `roles`. Without them a review stage reviews with its worker's own harness. */
@@ -97,14 +90,22 @@ export function reviewPolicyFor(
   });
 }
 
-export interface ReviewPlanInput {
+/** What the reviewer of a visit is chosen from. */
+interface AssignInput {
   factory: EffectiveFactory;
   store: Store;
   taskId: string;
-  request: string;
   stage: LeafStage;
   settings: ReviewSettings;
   visit: number;
+  /** Event context of the stage. */
+  context: EventContext;
+  /** Which limit is in the way of a reviewer's turn. Without it none is. */
+  limitInTheWay?: LimitInTheWay | undefined;
+}
+
+export interface ReviewPlanInput extends AssignInput {
+  request: string;
   /** How many times the task may enter the stage (`x-ofs.maxVisits`). */
   maxVisits: number;
   /** What the log says of this entry of the stage: whether the limit counts it, and what let it past. */
@@ -112,8 +113,6 @@ export interface ReviewPlanInput {
   workspace: PreparedWorkspace;
   /** The result protocol of the stage (output schema and the gates it may ask for). */
   protocol: string;
-  /** Event context of the stage. */
-  context: EventContext;
   /** The task's open recorded decisions, one per line (`exec/decisions.ts`); absent without any. */
   decisions?: string[] | undefined;
 }
@@ -121,8 +120,6 @@ export interface ReviewPlanInput {
 export type ReviewPlan =
   | { kind: "skip"; outputs: JsonObject; events: NewEvent[] }
   | { kind: "review"; prompt: string; events: NewEvent[] };
-
-export type ReviewAssignment = PayloadMap["review.assigned"];
 
 /** A stage of the blueprint by name, at any depth. */
 function findStage(
@@ -235,43 +232,6 @@ function modelTiers(events: readonly OfsEvent[]): ModelTier[] {
   return out;
 }
 
-/** What `reviewerLevel` resolves the level of one visit's reviewer from. */
-interface ReviewerLevelAsk {
-  candidate: ReviewerCandidate;
-  reviewWorker: EffectiveWorker;
-  effort: TaskEffort;
-  role: string | undefined;
-  /** `ReviewPolicyOptions.declaredLevel`, or nothing when the caller gave none. */
-  declared: DeclaredLevel | undefined;
-}
-
-/**
- * The reasoning level the reviewer runs at, highest first (docs/review.md, decision 398):
- *
- * 1. the level the task asked for for this role (`ofs run --effort`);
- * 2. the `reasoningLevel` of the entry the reviewer came from — the role's own mapping, one of
- *    its `candidates`, or the `escalation` of either at high risk;
- * 3. the level the review worker declares in the factory files, which belongs to the worker and
- *    not to any one entry, so whichever model reviews keeps it (`declaredLevel`, which the
- *    runtime answers only for an adapter that can select a level);
- * 4. else nothing, and the agent's own default stands.
- *
- * The already-mapped harness is deliberately not read: its level is the primary mapping's where
- * the mapping names one, and lending that to another entry's model would raise a review nobody
- * asked to raise.
- *
- * It is resolved here, so `review.assigned.reasoningLevel` is the level the turns of that visit
- * really use: the reviewer's harness is built from the assignment and from nothing else.
- */
-function reviewerLevel(ask: ReviewerLevelAsk): string | undefined {
-  const { candidate } = ask;
-  return (
-    effortLevel(ask.effort, ask.role) ??
-    candidate.reasoningLevel ??
-    ask.declared?.(ask.reviewWorker.id, candidate.adapter)
-  );
-}
-
 /**
  * What a stage's turn goes on with (`stepTurn`): for a review stage the outputs with the derived
  * verdict, or the reason to ask again; for any other stage the outputs as they came. Here and not
@@ -371,53 +331,7 @@ export class ReviewPolicy {
       };
     }
 
-    const reviewWorker = factory.workers[stage.worker];
-    if (!reviewWorker)
-      throw new Error(
-        `stage ${stage.name} is staffed by unknown worker ${stage.worker}`,
-      );
-    const author = findAuthor(events, factory, settings);
-    const authorModel = this.authorModel(asItRan(events, author, factory));
-    const tier: RiskTier = risk.tier;
-    const { candidates, passing } = eligibleReviewers(
-      reviewWorker,
-      this.mappingOf(reviewWorker),
-      tier,
-      this.attended,
-    );
-    const choice = chooseReviewer(candidates, authorModel);
-    const c = choice.candidate;
-    const reviewerContext: EventContext = {
-      ...input.context,
-      adapter: c.adapter,
-      model: c.model,
-    };
-    if (passing !== undefined) {
-      passing.takes = { harness: c.adapter, model: c.model };
-      out.push(passedOverEvent(store, taskId, passing, reviewerContext));
-    }
-    const role = workerRole(reviewWorker);
-    const assigned: ReviewAssignment = {
-      visit,
-      role: role ?? "(none)",
-      adapter: c.adapter,
-      model: c.model,
-      author,
-      authorAdapter: authorModel.adapter,
-      authorModel: authorModel.model,
-      independence: choice.independence,
-      escalated: c.escalated,
-      escalationMissing: c.escalationMissing,
-    };
-    const level = reviewerLevel({
-      candidate: c,
-      reviewWorker,
-      effort: taskEffort(events),
-      role,
-      declared: this.declaredLevel,
-    });
-    if (level !== undefined) assigned.reasoningLevel = level;
-    out.push(newEvent("review.assigned", assigned, reviewerContext));
+    out.push(...assignReviewer(this.askFor(input, events, risk.tier)));
 
     const earlier = earlierReviews(events, stage.name, visit);
     const ask: ReviewPromptInput = {
@@ -446,7 +360,54 @@ export class ReviewPolicy {
     return { kind: "review", prompt: reviewPrompt(ask), events: out };
   }
 
-  /** The reviewer recorded for a visit of a review stage, read from the log. */
+  /** What the choice of a visit's reviewer is made from. */
+  private askFor(
+    input: AssignInput,
+    events: readonly OfsEvent[],
+    tier: RiskTier,
+  ): AssignAsk {
+    const { factory, store, taskId, stage, settings, visit, context } = input;
+    const reviewWorker = factory.workers[stage.worker];
+    if (!reviewWorker)
+      throw new Error(
+        `stage ${stage.name} is staffed by unknown worker ${stage.worker}`,
+      );
+    const author = findAuthor(events, factory, settings);
+    return {
+      store,
+      taskId,
+      events,
+      stage: stage.name,
+      visit,
+      tier,
+      context,
+      reviewWorker,
+      mapping: this.mappingOf(reviewWorker),
+      rule: this.attended,
+      author,
+      authorModel: this.authorModel(asItRan(events, author, factory)),
+      declared: this.declaredLevel,
+      limitInTheWay: input.limitInTheWay,
+    };
+  }
+
+  /**
+   * For a visit whose reviewer's agent is at its usage limit: the events that give it to another
+   * one, or which other agents the task waits for beside its own. Undefined without a reviewer.
+   */
+  takeOver(input: AssignInput): TakenOver | undefined {
+    const { store, taskId, stage, visit } = input;
+    const current = this.assigned(store, taskId, stage.name, visit);
+    if (current === undefined) return undefined;
+    const events = store.events(taskId);
+    const risk = events.findLast(
+      (e) => e.type === "risk.computed" && e.stage === stage.name,
+    );
+    const tier = risk?.type === "risk.computed" ? risk.payload.tier : "medium";
+    return takeOver(this.askFor(input, events, tier), current);
+  }
+
+  /** The reviewer recorded last for a visit of a review stage, read from the log. */
   assigned(
     store: Store,
     taskId: string,

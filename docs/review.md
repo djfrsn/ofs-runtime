@@ -506,7 +506,7 @@ compared with the author's adapter and model, and the most independent one wins:
 | `different-model` | The same family, another model. |
 | `same-model-new-session` | The author's own model, in a new session that has not seen the work. The weakest; still better than self-review in the same conversation. |
 
-Ties go to the first listed. The family is `anthropic` for `claude-code`, `openai` for `codex`,
+Equally independent ones [take turns](#reviewers-take-turns). The family is `anthropic` for `claude-code`, `openai` for `codex`,
 the provider prefix of an `opencode` model (`openai/gpt-5.6-luna` is `openai`), `google` for a
 Gemini model on `antigravity` and `anthropic` for a Claude model on it, and the adapter
 name otherwise. A mapping can set `family:` when that guess is wrong (for example a proxy that
@@ -528,6 +528,37 @@ not ask for permission (the `codex` preset) makes `ofs validate` and `ofs doctor
 ([harness.md](harness.md#what-each-adapter-asks-about)).
 
 The level is recorded in `review.assigned` as `independence`.
+
+### Reviewers take turns
+
+Naming `candidates` is all it takes; there is no setting for it. With one reviewer nothing here
+applies.
+
+- **Turns.** Of the candidates that are equally independent of the author, the one that was given a
+  review longest ago in this factory gets the next task, and one that was never given any comes
+  before the others, in the order listed. Every `review.assigned` of the factory's log counts, a
+  later round too. A candidate that was passed over was given nothing, so it keeps its place.
+- **A task keeps its reviewer** for all its rounds, also when another one's turn has come or a more
+  independent one is free again, so that a finding is looked at by the one who made it. When the
+  risk has risen, the escalation model of the same entry is the same reviewer. One that is no longer
+  among the candidates is replaced as for a first review.
+- **At a usage limit** ([execution.md](execution.md#an-agent-at-its-usage-limit)) a candidate is
+  passed over: the next of the same independence reviews, then a less independent one. That holds at
+  the start of a review and also when the agent refuses in the middle of it: another reviewer takes
+  the visit over with the same prompt, which holds what the earlier reviews found, and with the
+  conversation of that visit when there is one. It uses no attempt and no visit, and the new
+  reviewer keeps the task from then on.
+- **The task waits** only when every candidate is at its limit, and goes on with the first that is
+  free.
+
+`review.assigned` records the candidates, when each was last given a review, which was at a limit,
+and why this one was chosen (`why`). `ofs show` says it in one line, and so does `ofs log`:
+
+```
+  reviewer: codex/gpt-6.1-sol (its turn)
+  reviewer: codex/gpt-6.1-sol (reviewed this task before)
+  reviewer: claude-code/sonnet (the most independent left; codex/gpt-6.1-sol is at its weekly limit)
+```
 
 ## Risk tiers
 
@@ -615,8 +646,9 @@ roles:
         model: google/example-model
 ```
 
-Independence at medium: `different-family`. The `codex` candidate wins over the first-listed
-Sonnet because it is another family, and over `opencode` because it is listed first.
+Independence at medium: `different-family`. The `codex` and `opencode` candidates win over the
+first-listed Sonnet because each is another family, and they take turns, `codex` first. Sonnet
+reviews when both are at a usage limit.
 
 At high risk an escalation model reviews, and here only the role's own entry has one: Fable
 reviews, `different-model`. To get both at high risk, give the candidate an escalation model
@@ -628,9 +660,11 @@ then gpt-6.1-sol reviews, `different-family`.
 Logged in the review stage's run (see [`events.md`](events.md)):
 
 - `risk.computed {visit, tier, mechanicalTier, declaredTier, modelTier, reasons}`
-- `review.assigned {visit, role, adapter, model, reasoningLevel?, author, authorAdapter, authorModel, independence, escalated, escalationMissing}`
+- `review.assigned {visit, role, adapter, model, reasoningLevel?, author, authorAdapter, authorModel, independence, escalated, escalationMissing, why?, candidates?}`
   — `reasoningLevel` is the level the turns of that visit run at, resolved as above (absent when
-  nothing names one and the agent's own default stands)
+  nothing names one and the agent's own default stands); `why` and `candidates` are there when there
+  was more than one to choose from. A second one for the same visit is a reviewer that
+  [took the review over](#reviewers-take-turns)
 - `review.skipped {visit, tier, reason}`
 
 A stage that proposes criteria logs `criteria.proposed {visit, criteria, criteriaOps, role?,
@@ -647,7 +681,7 @@ review — the verdict, how many reviews there were and what the last one found 
 events and from the stage's accepted results, so it says what the task's log holds.
 
 The reviewer's `turn.completed` events carry the reviewer's adapter and model. After a crash,
-the reviewer is read back from `review.assigned`, so a repeated turn goes to the same model.
+the reviewer is read back from the last `review.assigned` of the visit, so a repeated turn goes to the same model.
 
 ## Posting a review on the pull request
 

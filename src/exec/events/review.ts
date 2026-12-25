@@ -1,5 +1,9 @@
 /** Payloads of the events of the review policy: the risk tier and the reviewer (`docs/events.md`). */
-import type { ReviewIndependence, RiskTier } from "../event-payloads.js";
+import type {
+  ReviewerReason,
+  ReviewIndependence,
+  RiskTier,
+} from "../event-payloads.js";
 
 export interface ReviewPayloadMap {
   // --- review policy (docs/review.md) ------------------------------------------------
@@ -12,7 +16,10 @@ export interface ReviewPayloadMap {
     modelTier: string | null;
     reasons: string[];
   };
-  /** The reviewer chosen for a review stage's visit, and how independent it is of the author. */
+  /**
+   * The reviewer chosen for a review stage's visit, and how independent it is of the author. A
+   * second one for the same visit: that reviewer took the review over (docs/review.md).
+   */
   "review.assigned": {
     visit: number;
     role: string;
@@ -26,6 +33,18 @@ export interface ReviewPayloadMap {
     independence: ReviewIndependence;
     escalated: boolean;
     escalationMissing: boolean;
+    /** Why this one; absent with `candidates` where there was no other to choose. */
+    why?: ReviewerReason;
+    /** Who could have been chosen, this one included, in the order the role lists them. */
+    candidates?: {
+      adapter: string;
+      model: string;
+      independence: ReviewIndependence;
+      /** ISO time at which the factory gave it its last review before this; absent when it never did. */
+      lastReviewAt?: string;
+      /** The usage limit its agent was at, and the ISO time of the next try. */
+      limit?: { what: string; dueAt: string };
+    }[];
   };
   /** Low risk: no reviewer turn; the stage completes with a synthetic result. */
   "review.skipped": { visit: number; tier: RiskTier; reason: string };

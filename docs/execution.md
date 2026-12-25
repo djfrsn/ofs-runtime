@@ -2272,8 +2272,10 @@ it is one row of `agent_limits` in `$OFS_HOME/runtime.db`, for every factory of 
 machine. While it stands:
 
 - A task whose next turn needs that agent is not asked; it waits too, with a `turn.limited`
-  that says `refused: false`. So do the turns of a reviewer, of the foreman and of
-  a gate's judge.
+  that says `refused: false`. So do the turns of the foreman and of a gate's judge.
+- A review goes to another reviewer of its role that is free, and waits only when every one
+  is at a limit; then the first that is free goes on
+  ([review.md](review.md#reviewers-take-turns)).
 - Work for another agent goes on, and so do checks, commands and landings.
 - One minute after the time the agent gave, **one** task tries. As soon as the agent
   calls a tool or answers, the row is gone and the others follow. When it refuses again, all
@@ -2320,7 +2322,7 @@ in a log from before the `actor` was recorded counts as a person's.
 
 **Another agent does the work.** On a task nobody attends the role's `candidates` in the machine
 config are tried in their order, and the first that may do the work gets the turns of that worker.
-A reviewer is the most independent of the entries that are left
+A reviewer is the most independent of the entries that are left, and equal ones take turns
 ([review.md](review.md#the-most-independent-reviewer)). The log says who was passed over, why, and
 who works instead, with `agent.passed_over` ([events.md](events.md#agent-turns)). The task's title
 is written by another agent of the factory, or not at all.

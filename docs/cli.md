@@ -1813,7 +1813,9 @@ for (field `waiting`), when the command said so
 (`waiting: landing: in the merge queue, position 2, checks running`; [execution.md](execution.md#running-a-command-again-later)),
 and always for a limit
 (`waiting: claude-code has reached its weekly limit until Thu, Dec 24, 11:00 PST; goes on by itself then`;
-[execution.md](execution.md#an-agent-at-its-usage-limit)). `ofs tasks` prints
+[execution.md](execution.md#an-agent-at-its-usage-limit)). A reviewed task with several reviewers to
+choose from shows the last one chosen and why
+(`reviewer: codex/gpt-6.1-sol (its turn)`; [review.md](review.md#reviewers-take-turns)). `ofs tasks` prints
 the same line under such a task. A
 task whose `x-ofs.finally` steps did not all succeed shows one line per step with the end it
 followed, what happened (`fail`, `timeout`, `not-started`, `started` for a step the process

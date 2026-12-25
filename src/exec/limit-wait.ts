@@ -3,6 +3,7 @@
  * its usage limit"): which limit it waits for, how long still, and what it says meanwhile. The
  * task's log says that it waits (`turn.limited`), the row all tasks share says until when.
  */
+import type { LimitWait } from "./agent-limits.js";
 import type { OfsEvent, PayloadMap } from "./events.js";
 import type { Store, TaskRecord } from "./store.js";
 
@@ -20,6 +21,33 @@ export function limitWaitOf(
   return last?.type === "turn.limited" ? last.payload : undefined;
 }
 
+/** An agent whose limit a task waits for. */
+type Awaited = Pick<Limited, "harness" | "agent" | "what">;
+
+/** The agents of which the first that takes turns again ends the wait: the turn's own first. */
+export const awaited = (limited: Limited): readonly Awaited[] => [
+  limited,
+  ...(limited.others ?? []),
+];
+
+interface NextAgent {
+  agent: Awaited;
+  /** The limit it is at; absent when it takes turns. */
+  standing?: LimitWait;
+}
+
+/** The agent among them that is free, or else due first. */
+function nextOf(store: Store, limited: Limited): NextAgent {
+  let next: Required<NextAgent> | undefined;
+  for (const agent of awaited(limited)) {
+    const standing = store.agentLimits.standing(agent.agent);
+    if (standing === undefined) return { agent };
+    if (next === undefined || standing.dueAt < next.standing.dueAt)
+      next = { agent, standing };
+  }
+  return next ?? { agent: limited };
+}
+
 /**
  * Clock ms at which a waiting task goes on: the due time of its command stage, or of the limit its
  * agent is at. Undefined when nothing is left to wait for.
@@ -28,7 +56,7 @@ export function goesOnAt(store: Store, task: TaskRecord): number | undefined {
   if (task.status !== "waiting_retry") return undefined;
   const limited = limitWaitOf(store, task);
   if (limited === undefined) return task.retryDueAt;
-  return store.agentLimits.standing(limited.agent)?.dueAt;
+  return nextOf(store, limited).standing?.dueAt;
 }
 
 /** While the time has come and another task is trying: how soon to look again. */
@@ -42,7 +70,9 @@ export function waitLeft(store: Store, task: TaskRecord): number | undefined {
   if (left > 0) return left;
   const limited = limitWaitOf(store, task);
   if (limited === undefined) return undefined;
-  return store.agentLimits.look(limited.agent, task.id) === "wait"
+  return awaited(limited).every(
+    ({ agent }) => store.agentLimits.look(agent, task.id) === "wait",
+  )
     ? LOOK_AGAIN_MS
     : undefined;
 }
@@ -56,10 +86,16 @@ export function oneTryEach<
 >(ready: readonly Ready[]): readonly Ready[] {
   const tried = new Set<string>();
   return ready.filter(({ store, task }) => {
-    const agent = limitWaitOf(store, task)?.agent;
-    if (agent === undefined || !store.agentLimits.standing(agent)) return true;
-    if (tried.has(agent)) return false;
-    tried.add(agent);
+    const limited = limitWaitOf(store, task);
+    if (limited === undefined || !nextOf(store, limited).standing) return true;
+    // A review waits for several: it is the try of the first that no other task is started for.
+    const { agentLimits } = store;
+    const due = awaited(limited).find(
+      ({ agent }) =>
+        !tried.has(agent) && agentLimits.look(agent, task.id) !== "wait",
+    );
+    if (due === undefined) return false;
+    tried.add(due.agent);
     return true;
   });
 }
@@ -78,11 +114,14 @@ export const localTime = (ms: number): string =>
 
 /** The one line of a task that waits for a limit: which agent's, which one, and until when. */
 export function limitWords(store: Store, limited: Limited): string {
-  const standing = store.agentLimits.standing(limited.agent);
-  const { harness } = limited;
+  const { agent, standing } = nextOf(store, limited);
+  const { harness } = agent;
   if (standing === undefined)
-    return `${harness} takes turns again after its ${limited.what}; goes on as soon as a runner starts it`;
-  const reached = `${harness} has reached its ${standing.what}`;
+    return `${harness} takes turns again after its ${agent.what}; goes on as soon as a runner starts it`;
+  const all = limited.others
+    ? "every reviewer is at its usage limit, and the first to be free is next: "
+    : "";
+  const reached = `${all}${harness} has reached its ${standing.what}`;
   if (standing.dueAt <= store.now())
     return standing.trying
       ? `${reached}; one task is trying whether it is over`

@@ -1,7 +1,17 @@
-/** The acceptance criteria of a task as `ofs show` prints them. */
+/** The acceptance criteria of a task and its reviewer as `ofs show` prints them. */
 import { CRITERIA_EVENTS, criteriaChangeText } from "../../exec/answerer.js";
 import type { Store } from "../../exec/store.js";
+import { choiceWords } from "../../review/assigned-words.js";
 import type { TaskDetail } from "../../runtime/read.js";
+
+/** The reviewer of the task's last review and why it was chosen; empty where there was no choice. */
+export function reviewerLine(store: Store, taskId: string): string {
+  const last = store.eventsOf(taskId, ["review.assigned"]).at(-1);
+  if (last?.type !== "review.assigned") return "";
+  const why = choiceWords(last.payload);
+  const { adapter, model } = last.payload;
+  return why === undefined ? "" : `  reviewer: ${adapter}/${model} (${why})\n`;
+}
 
 /** Most places of one criterion that are printed; the rest are counted. */
 const MAX_PLACES = 3;

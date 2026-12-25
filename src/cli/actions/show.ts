@@ -37,7 +37,7 @@ import {
   withRuntime,
 } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
-import { criteriaLines, reviewLines } from "./show-criteria.js";
+import { criteriaLines, reviewerLine, reviewLines } from "./show-criteria.js";
 import { originLines } from "./show-origin.js";
 import { renderTaskTimes, type TimesTextOptions } from "./show-times.js";
 
@@ -165,6 +165,8 @@ type Shown = TaskDetail &
     decisionsText: string;
     /** What the last review said of each criterion, by its id (`show-criteria.ts`). */
     reviewed: Map<string, string>;
+    /** The line of the task's reviewer (`show-criteria.ts`). */
+    reviewer: string;
   };
 
 async function shown(
@@ -185,12 +187,14 @@ async function shown(
     task.criteria === undefined
       ? new Map<string, string>()
       : await reviewLines(store, task.id);
+  const reviewer = reviewerLine(store, task.id);
   if (task.decisions === undefined)
-    return { ...task, reviewed, decisionsText: "" };
+    return { ...task, reviewed, reviewer, decisionsText: "" };
   const { shownDecisions } = await import("../../exec/decisions.js");
   return {
     ...task,
     reviewed,
+    reviewer,
     decisionsText: shownDecisions(task.decisions),
   };
 }
@@ -367,7 +371,7 @@ const unchangedText = (t: TaskDetail): string =>
 
 /** The task as `ofs show` prints it. */
 function printTask(io: CliIO, record: Shown, asJson: boolean): number {
-  const { decisionsText, reviewed, ...task } = record;
+  const { decisionsText, reviewed, reviewer, ...task } = record;
   if (asJson) {
     json(io, task);
     return EXIT.ok;
@@ -402,6 +406,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(`  factory digest: ${factoryLine(t)}\n`);
   io.stdout(`  factory read from: ${factorySourceText(t.factorySource)}\n`);
   io.stdout(effortLine(t));
+  io.stdout(reviewer);
   for (const hold of t.holds ?? []) io.stdout(`  held: ${hold.message}\n`);
   io.stdout(`  workspace: ${t.workspace}\n`);
   io.stdout(folders.scratchText(t.scratch));

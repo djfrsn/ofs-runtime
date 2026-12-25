@@ -56,6 +56,8 @@ export interface TurnPayloadMap {
     refused: boolean;
     /** What the agent said when it refused. */
     message?: string;
+    /** For a review that waits: the agents of its other reviewers, at a limit too. The first that is free goes on. */
+    others?: { harness: string; agent: string; what: string }[];
   };
   /**
    * A later record of the model a completed turn ran on (`ofs correct-models`). The turn's own

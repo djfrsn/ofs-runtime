@@ -19,6 +19,7 @@ import { describeGateEvent } from "./gate-log.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { describeRenameEvent, startNameText } from "./rename-log.js";
+import { choiceWords } from "../review/assigned-words.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { causedByText, describeInterventionEvent } from "./intervened.js";
 import { describeLimitedEvent } from "./limit-wait.js";
@@ -343,8 +344,10 @@ function describeReviewEvent(
   switch (e.type) {
     case "risk.computed":
       return `${stage}: risk ${e.payload.tier} (mechanical ${e.payload.mechanicalTier}, declared ${e.payload.declaredTier ?? "none"}, model ${e.payload.modelTier ?? "none"})`;
-    case "review.assigned":
-      return `${stage}: reviewer ${e.payload.adapter}/${e.payload.model} (${e.payload.independence} from ${e.payload.author} on ${e.payload.authorAdapter}/${e.payload.authorModel}${e.payload.escalated ? ", escalated" : ""}${e.payload.escalationMissing ? ", no escalation model set" : ""})`;
+    case "review.assigned": {
+      const chosen = choiceWords(e.payload);
+      return `${stage}: reviewer ${e.payload.adapter}/${e.payload.model} (${e.payload.independence} from ${e.payload.author} on ${e.payload.authorAdapter}/${e.payload.authorModel}${e.payload.escalated ? ", escalated" : ""}${e.payload.escalationMissing ? ", no escalation model set" : ""}${chosen === undefined ? "" : `; ${chosen}`})`;
+    }
     case "review.skipped":
       return `${stage}: review skipped (${e.payload.reason})`;
     default:

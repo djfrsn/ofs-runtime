@@ -226,11 +226,8 @@ import {
   withMessages,
   withWords,
 } from "./prompts.js";
-import {
-  acceptReviewOutputs,
-  ReviewPolicy,
-  type ReviewAssignment,
-} from "../review/policy.js";
+import { acceptReviewOutputs, ReviewPolicy } from "../review/policy.js";
+import type { ReviewAssignment, TakenOver } from "../review/assign.js";
 import { TaskRoles, type MachineRoles } from "./task-roles.js";
 import {
   parseEdgeReply,
@@ -1628,14 +1625,70 @@ export class Executor {
     if (error instanceof ConfigError)
       return this.fail(pos, pos, error.message, []);
     const stage = "stage" in pos.phase ? pos.phase.stage : undefined;
-    if (error instanceof AgentLimitError) {
-      const wait = beginWait(error, this.scopeContext(pos, stage));
-      return { ...wait, position: pos };
-    }
+    if (error instanceof AgentLimitError)
+      return this.turnLimited(rs, pos, error);
     if (!(error instanceof NoAgentError)) throw error;
     const run = { taskId: rs.task.id, owner: rs.runner };
     recordHeld(this.store, run, error, stage);
     return undefined;
+  }
+
+  /**
+   * What a turn whose agent is at its limit comes to: a review goes to another reviewer when one
+   * is free, and any other turn waits. Position and turn stay: the prompt of a review holds what
+   * the earlier ones found, and who took over is read from the log.
+   */
+  private turnLimited(
+    rs: RunState,
+    pos: Position,
+    error: AgentLimitError,
+  ): Commit {
+    const { phase } = pos;
+    const next =
+      phase.kind === "turn"
+        ? this.otherReviewer(rs, pos, phase, error)
+        : undefined;
+    const context = this.scopeContext(
+      pos,
+      "stage" in phase ? phase.stage : undefined,
+    );
+    const wait = beginWait(error, context, next?.others);
+    if (next?.events === undefined) return { ...wait, position: pos };
+    const refused = error.refusal === undefined ? [] : wait.events;
+    return {
+      step: "review.assigned",
+      position: pos,
+      events: [...refused, ...next.events],
+    };
+  }
+
+  /** Who takes over the review of a turn whose agent is at its limit; undefined for any other turn. */
+  private otherReviewer(
+    rs: RunState,
+    pos: Position,
+    { stage: name, visit }: TurnPhase,
+    { wait }: AgentLimitError,
+  ): TakenOver | undefined {
+    const stage = this.leaf(name);
+    const { review } = this.settings(stage);
+    const { driver } = this;
+    if (!review || !(driver instanceof LimitedDriver)) return undefined;
+    const { id } = rs.task;
+    const roles = this.roles.of(id);
+    return roles.review.takeOver({
+      factory: { ...this.factory, workers: roles.workers },
+      store: this.store,
+      taskId: id,
+      stage,
+      settings: review,
+      visit,
+      context: this.stageContext(id, pos, stage, visit),
+      // The agent that has just refused is at its limit, whatever the time of the next try.
+      limitInTheWay: (worker) =>
+        driver.limitKey(worker) === wait.agent
+          ? wait
+          : driver.inTheWay(worker, id),
+    });
   }
 
   private async stepEdges(
@@ -2362,6 +2415,7 @@ export class Executor {
     if (!settings.review) return turn;
     const roles = this.roles.of(rs.task.id);
     const entered = events.find((event) => event.type === "visit.counted");
+    const { driver } = this;
     const plan = await roles.review.plan({
       entry: entered?.payload,
       factory: { ...this.factory, workers: roles.workers },
@@ -2375,6 +2429,10 @@ export class Executor {
       workspace: rs.workspace,
       protocol: stageProtocol(stage, settings.outputSchema, stage.gates),
       context: ctx,
+      limitInTheWay: (worker) =>
+        driver instanceof LimitedDriver
+          ? driver.inTheWay(worker, rs.task.id)
+          : undefined,
       decisions: this.openDecisionLines(rs.task.id),
     });
     events.push(...plan.events);
