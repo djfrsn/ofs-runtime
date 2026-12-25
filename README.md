@@ -224,6 +224,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
 | `ofs say <task> "..."` | Writes to an agent of a running task. It gets your words with its next prompt; a turn that runs now ends first. For a person, or a delegate they gave it to (`--as`). |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
+| `ofs meets [<commit>]` | Which open tasks would conflict with each other, or once a commit has landed, found by merging them. Reads only. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
 | `ofs cancel`, `retry`, `resume`, `clean` | Stop a task, retry a failed one (each for a person, or a delegate they gave it to with `--as`), continue one, remove finished worktrees. |
 | `ofs resolve <task> --note "..."` | Records that a person finished a failed or cancelled task's work by hand. The status does not change. For a person, or a delegate they gave it to (`--as`). |

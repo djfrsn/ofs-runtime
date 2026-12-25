@@ -14,8 +14,8 @@
  * does not take before the process is gone is lost.
  *
  * The list is what `test/cli/startup.test.ts` reads: it is the same on a loaded machine as on an
- * idle one, unlike a wall-clock measurement (`scripts/startup-time.mjs` reports those and fails
- * nothing). The hook itself loads built-ins only, so it adds nothing to the count.
+ * idle one, unlike a wall-clock measurement (`scripts/startup-time.mjs` reports those, and no
+ * time fails it). The hook itself loads built-ins only, so it adds nothing to the count.
  */
 import { writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";

@@ -4,7 +4,7 @@
  * A wall-clock limit would fail on a loaded CI machine and pass on an idle one, so what is held
  * here is the **modules**, which are the same on both: `scripts/count-modules.mjs` registers
  * a loader hook and lists every module the process loads that is not one of Node's built-ins.
- * `scripts/startup-time.mjs` (`npm run startup`) reports times and fails nothing (374).
+ * `scripts/startup-time.mjs` (`npm run startup`) reports times, and no time fails it (374).
  *
  * Two builds of the same source are measured, because they answer two different questions:
  *

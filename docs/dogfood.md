@@ -1159,3 +1159,38 @@ every later review, from the event log ([review.md](review.md#the-review-stage))
 which contradicts the request is reported as a high finding. The implementer's summary names the
 decision too, for the people who read it. It has run in tests only: no review of a task has had such
 a section yet.
+
+## Budgets are not measured on a task
+
+On 2026-12-24 a check of the stage `implement` that measures the four budgets of `guarantees.yaml` on
+every task was built, tried by hand on this machine, and taken out before it landed. No task ran it.
+
+- **Beside other work the reading is no verdict.** With nothing changed under `src/`, `task-time` was
+  5,974 ms of 5,000 in one run and 1,624 ms a moment later. In seven rounds of all four budgets, at
+  load averages of 30 to 73, each was kept; a round took 43 to 66 seconds with the build.
+- **Alone it costs too much.** With the whole work pool (`ofs exec --weight all`) `task-time` was
+  523 ms, in one round. That round waited 301 seconds for the pool to empty, and a stage of another
+  task had waited 190 seconds when it ended. Every round of every task would have paid that, for a
+  reading that decides nothing.
+- **Where the budgets are measured:** in the daily run on the forge, which opens an issue for a
+  broken one; the factory polls it and starts a task ([stress.md](stress.md#on-a-schedule)).
+- **A measure that needs the machine to itself** takes the whole work pool with
+  `ofs exec --weight all`; [guarantees.md](guarantees.md#from-a-factory) says what that does not cover.
+- **What came of it:** `scripts/startup-time.mjs` gave the time of a command that failed as if it had
+  run. It fails now.
+
+## A red browser suite starts a task: built, not run on the forge
+
+On 2026-12-24 pull request 334 added a state to the task page that the list the browser test compares
+with did not have. The browser suite is not a required check, so nothing stopped it: the suite was
+red on main from e594707d (21:04 UTC) to 0a3f6f80 (23:50 UTC), over 14 finished runs, until a person
+looked, and pull request 354 mended it. The workflow had said so, in issue 321. But that issue had no
+label, so the poll never saw it; it held a line and a link for each red run; and nothing closed it, so
+it had stayed open through the green runs before.
+
+The workflow now writes the issue as a request with the label `factory`, comments on it while the
+suite stays red, and closes it when the suite is green
+([quality.md](quality.md#a-red-browser-suite-starts-a-task)). So "opens an issue and starts no task",
+further up, no longer holds. It has run in tests only, against a fake forge: no red run on main has
+opened such an issue yet. The nightly exploration (`.github/workflows/bombadil.yml`) is left as it
+was: it opens no issue, and its findings are in another form than a test report.
