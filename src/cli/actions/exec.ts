@@ -165,16 +165,25 @@ function pass(child: ChildProcess, signal: Signal): void {
   }
 }
 
-/** Runs the command to its end with the signals handed on; resolves with what a shell would report. */
+/**
+ * Starts the command and runs it to its end with the signals handed on; resolves with what a
+ * shell would report. The signals are listened for before the command starts: one that comes
+ * right after would otherwise end this process, and nobody would report the command's end.
+ */
 function runToEnd(
-  child: ChildProcess,
+  begin: () => ChildProcess,
 ): Promise<{ code: number; cost: Omit<WorkCost, "wallMs"> }> {
-  const times = readTimes(child.stdio[3]);
+  let child: ChildProcess | undefined;
   const handlers = SIGNALS.map((signal) => {
-    const handler = (): void => pass(child, signal);
+    const handler = (): void => {
+      if (child !== undefined) pass(child, signal);
+    };
     process.on(signal, handler);
     return { signal, handler };
   });
+  const started = begin();
+  child = started;
+  const times = readTimes(started.stdio[3]);
   return new Promise((done) => {
     const end = (exitCode: number | null, signal: NodeJS.Signals | null) => {
       for (const { signal: name, handler } of handlers)
@@ -186,11 +195,11 @@ function runToEnd(
         exitCode ?? 128 + (signal === null ? 0 : constants.signals[signal]);
       done({ code, cost });
     };
-    child.on("error", (error) => {
+    started.on("error", (error) => {
       process.stderr.write(`ofs exec: ${error.message}\n`);
       end(127, null);
     });
-    child.on("close", end);
+    started.on("close", end);
   });
 }
 
@@ -251,7 +260,7 @@ export async function execAction(
   // Under a command that holds units already (a check that calls `ofs exec`), and with weight
   // 0, the command runs at once: it would otherwise wait for its own parent (1196).
   if (!entersPool(weight) || (run.env[UNITS_ENV] ?? "") !== "") {
-    const ended = await runToEnd(start(run.words, run.env, cwd));
+    const ended = await runToEnd(() => start(run.words, run.env, cwd));
     context.setExitCode(ended.code);
     return;
   }
@@ -272,7 +281,7 @@ export async function execAction(
     let cost: WorkCost | undefined;
     try {
       const env = { ...run.env, [UNITS_ENV]: String(held.units) };
-      const ended = await runToEnd(start(run.words, env, cwd));
+      const ended = await runToEnd(() => start(run.words, env, cwd));
       cost = { ...ended.cost, wallMs: Date.now() - startedAt };
       context.setExitCode(ended.code);
     } finally {

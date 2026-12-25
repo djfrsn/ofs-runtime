@@ -153,10 +153,11 @@ export class LiveRun {
     );
     const open = state.trials.filter((trial) => trial.state === "waiting");
     const last = state.status === "cancelling" || open.length === 0;
-    if (this.pending !== undefined) return this.ready !== undefined || last;
+    if (this.pending !== undefined && this.ready !== undefined) return true;
     if (places === undefined && lost.length === 0 && !last) return true;
     if (this.ready === undefined) {
-      this.pend(this.prepareOrEnd(state));
+      if (this.pending === undefined) this.pend(this.prepareOrEnd(state));
+      if (!last) this.standInLine(state, open, places);
       return last;
     }
     if (lost.length > 0) {
@@ -171,6 +172,21 @@ export class LiveRun {
       places === undefined ||
       this.startOpen(this.ready, { state, open }, places)
     );
+  }
+
+  /**
+   * A run that goes first is in line for its place while its factory is still being read, so that no
+   * task takes the place meanwhile. The place itself is asked for once there is a trial to start.
+   */
+  private standInLine(
+    { now }: BenchRunState,
+    [next]: BenchTrialState[],
+    places: Places | undefined,
+  ): void {
+    if (!now || next === undefined || places === undefined) return;
+    const request = this.request(next, now, places.limits);
+    places.asker.tryAcquire({ ...request, limit: 0 });
+    places.waits.add(`${request.factoryId}/${request.taskId}`);
   }
 
   private startOpen(

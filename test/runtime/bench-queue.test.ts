@@ -30,6 +30,18 @@ const running = (bench: Bench, runId: string) =>
 const benchStore = ({ entry, env }: Bench) =>
   openBenchStore({ name: entry.name, root: entry.path }, { env });
 
+/** The runner takes a second to read the factory for a run, as on a busy machine. */
+function readSlowly({ entry }: Bench): void {
+  const { source } = Runtime.prototype;
+  const read = vi.spyOn(Runtime.prototype, "source");
+  onTestFinished(() => read.mockRestore());
+  read.mockImplementation(async function (this: Runtime, ...asked) {
+    if (asked[0].id === entry.id && asked[2]?.at !== undefined)
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+    return source.apply(this, asked);
+  });
+}
+
 /** Queues a real task, which the runner starts. */
 async function realTask(bench: Bench): Promise<void> {
   const queued = await bench.cli(["run", "a real task", "--detach"]);
@@ -150,6 +162,8 @@ describe("the places trials take", () => {
 
   it("are the first free ones for a run that a person starts now, and no running task is stopped", async () => {
     const bench = await benchHome(temp, { places: 1 });
+    // The place gets free while the run is still being read.
+    readSlowly(bench);
     const runner = bench.start();
     await realTask(bench);
     await soon(() => expect(bench.asked).toEqual(["task/implement"]));
@@ -391,15 +405,8 @@ describe("a run behind one that waits for places", () => {
     });
     await bench.queue();
     await bench.queue("--factory", "other");
-    // The first is read slowly, as on a busy machine: the second leaves it its place all the same.
-    const { source } = Runtime.prototype;
-    const read = vi.spyOn(Runtime.prototype, "source");
-    onTestFinished(() => read.mockRestore());
-    read.mockImplementation(async function (this: Runtime, ...asked) {
-      if (asked[0].id === bench.entry.id && asked[2]?.at !== undefined)
-        await new Promise((resolve) => setTimeout(resolve, 1_000));
-      return source.apply(this, asked);
-    });
+    // The second leaves the first its place all the same.
+    readSlowly(bench);
     const runner = bench.start();
     await soon(() => expect(bench.turns).toHaveLength(3));
     const names = bench.turns.map(({ name }) => name).toSorted();
