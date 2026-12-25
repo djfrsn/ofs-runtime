@@ -95,6 +95,10 @@ nothing was pushed. `reason` holds the end of the output. When there is a `start
 since this branch last took it in: do what `start` says first, if the branch does not hold that
 commit yet, and then fix what fails on the two together.
 
+When the outputs above hold a stage `mended` whose `exit` is 1, the budget the request names was
+still broken with the change as it was then: `answer` has the number and the limit. Bring it back
+within the limit, and change no limit.
+
 If the runtime's run failed in a test your change cannot have touched, run that test file alone.
 If it passes alone, say so in your summary and name the test; do not raise a timeout, add a retry
 or skip the test.

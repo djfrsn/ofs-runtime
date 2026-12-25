@@ -115,10 +115,13 @@ export interface Observation {
   readonly status: "neutral" | "good" | "warning" | "bad" | "pending";
   /** Plain text, drawn as written. */
   readonly text: string;
-  readonly link?:
-    | { readonly kind: "outside"; readonly url: string }
-    | { readonly kind: "inside"; readonly path: string };
+  readonly link?: RecordLink;
 }
+
+/** An address of the web, or a page of the control room. */
+type RecordLink =
+  | { readonly kind: "outside"; readonly url: string }
+  | { readonly kind: "inside"; readonly path: string };
 
 /**
  * A view with its body: what the control room draws where the view attaches
@@ -160,8 +163,34 @@ export interface MeasureRecord {
   readonly unknown?: string;
 }
 
+/**
+ * Something the plugin saw that says the factory's work was not good enough
+ * (docs/plugins.md, "Signals"): evidence in a pattern of `ofs improve --report`. `id` is the
+ * plugin's own name for it: the same id again is the same signal, and replaces it.
+ */
+export interface SignalRecord {
+  readonly record: "signal";
+  readonly id: string;
+  /** The task it is about, held to what an observation's is. */
+  readonly task: string;
+  /** When it happened at its source, ISO 8601 in UTC. */
+  readonly time: string;
+  /** What kind of thing it is about, as a name in lower case: `pull-request`. */
+  readonly kind: string;
+  /** Why it is a signal, as a name in lower case: `abandoned`. The report groups by it. */
+  readonly reason: string;
+  /** What happened, in plain text; a proposal session is given it as the plugin's words. */
+  readonly text: string;
+  /** Where the evidence is. */
+  readonly link: RecordLink;
+}
+
 /** What a plugin may hand the host to keep. A new kind is a new member. */
-export type PluginRecord = Observation | ViewRecord | MeasureRecord;
+export type PluginRecord =
+  | Observation
+  | ViewRecord
+  | MeasureRecord
+  | SignalRecord;
 
 /** The most records of one answer to `records.read`. */
 export const RECORDS_PER_PAGE = 100;
@@ -172,13 +201,13 @@ export const RECORDS_PER_PAGE = 100;
  */
 export interface RecordQuery {
   /**
-   * The plugin's own name for it: the `id` of an observation, of the view in a view record, or of
-   * the measure in a measure record.
+   * The plugin's own name for it: the `id` of an observation or a signal, of the view in a view
+   * record, or of the measure in a measure record.
    */
   readonly id?: string;
   /** The id of the task it is about. */
   readonly task?: string;
-  /** The `kind` of an observation. A view and a measure have none, so none is returned. */
+  /** The `kind` of an observation or a signal. A view and a measure have none, so none is returned. */
   readonly kind?: string;
   /** The `next` of the page before. */
   readonly cursor?: string;

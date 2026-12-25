@@ -385,7 +385,7 @@ export const FACTORY_CODES = {
   },
   // `x-ofs.ui`: the icon and the tint of a stage or a gate in the control room's Blueprint
   // (docs/architecture.md). Here and not in a file of their own: every command loads the registry,
-  // and a module more is counted against each (test/cli/startup.test.ts).
+  // and a module more would be one more for each of them to load.
   "x-ofs/unknown-icon": {
     section: "x-ofs",
     by: "code",

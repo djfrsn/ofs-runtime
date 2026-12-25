@@ -15,6 +15,7 @@ import {
   type Declarations,
   type Observation,
   type PluginRecord,
+  type SignalRecord,
   type ViewDeclaration,
   type ViewRecord,
 } from "./protocol.js";
@@ -29,32 +30,46 @@ const RECORD_LIMITS = {
 
 const { recordsPerAnswer, textChars, idChars, urlChars } = RECORD_LIMITS;
 
+/** A short word of the plugin's own. It has no slash: `kindOf` in `src/improve` relies on that. */
+const nameSchema = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9.-]{0,63}$/, "is not a name in lower case");
+
+const linkSchema = z.union([
+  z.strictObject({
+    kind: z.literal("outside"),
+    url: z
+      .string()
+      .max(urlChars)
+      .regex(/^https?:\/\//, "is not an http or https address"),
+  }),
+  z.strictObject({
+    kind: z.literal("inside"),
+    path: z.string().max(urlChars).startsWith("/"),
+  }),
+]);
+
 const observationSchema = z.strictObject({
   record: z.literal("observation"),
   id: z.string().min(1).max(idChars),
   task: z.string(),
   time: z.iso.datetime(),
-  kind: z
-    .string()
-    .regex(/^[a-z0-9][a-z0-9.-]{0,63}$/, "is not a name in lower case"),
+  kind: nameSchema,
   status: z.enum(["neutral", "good", "warning", "bad", "pending"]),
   text: z.string().max(textChars),
-  link: z
-    .union([
-      z.strictObject({
-        kind: z.literal("outside"),
-        url: z
-          .string()
-          .max(urlChars)
-          .regex(/^https?:\/\//, "is not an http or https address"),
-      }),
-      z.strictObject({
-        kind: z.literal("inside"),
-        path: z.string().max(urlChars).startsWith("/"),
-      }),
-    ])
-    .exactOptional(),
+  link: linkSchema.exactOptional(),
 }) satisfies z.ZodType<Observation>;
+
+const signalSchema = z.strictObject({
+  record: z.literal("signal"),
+  id: z.string().min(1).max(idChars),
+  task: z.string(),
+  time: z.iso.datetime(),
+  kind: nameSchema,
+  reason: nameSchema,
+  text: z.string().min(1).max(textChars),
+  link: linkSchema,
+}) satisfies z.ZodType<SignalRecord>;
 
 /** The frame of a view record; what the view holds is checked by `checkView`, as a page's is. */
 const viewSchema = z.strictObject({
@@ -76,6 +91,7 @@ const recordsSchema = z
       observationSchema,
       viewSchema,
       measureSchema,
+      signalSchema,
     ]),
   )
   .max(recordsPerAnswer);
@@ -94,6 +110,7 @@ const NEEDS = {
   observation: { what: "an observation", permission: "storage:own" },
   view: { what: "a view", permission: "ui:contribute" },
   measure: { what: "a measure", permission: "metrics:contribute" },
+  signal: { what: "a signal", permission: "improve:contribute" },
 } as const;
 
 /** Who gave an answer: the plugin, and what it declared. */

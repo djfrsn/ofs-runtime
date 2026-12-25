@@ -92,7 +92,7 @@ describe("a proposal that ofs improve made, on its page", () => {
       expect(checks).toMatch(/No control loosened[\s\S]*factory validates/);
       // Three tasks failed a check: each is a row that leads to its event.
       const signals = page.getByRole("list", {
-        name: "The events behind the proposal",
+        name: "The signals behind the proposal",
       });
       expect(await signals.getByRole("link").count()).toBe(3);
       expect(await signals.innerText()).toMatch(/check failed/);

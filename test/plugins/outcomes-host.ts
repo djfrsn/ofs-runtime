@@ -28,6 +28,7 @@ import type {
   MeasureRecord,
   Observation,
   PluginRecord,
+  SignalRecord,
 } from "../../src/plugins/protocol.js";
 import { checkAnswer, checkJobAnswer } from "../../src/plugins/records.js";
 import type { PluginContext, PluginJob } from "../../src/plugins/sdk/index.js";
@@ -251,6 +252,13 @@ export class OutcomesHost {
       from: 0,
       to: Number.MAX_SAFE_INTEGER,
     });
+  }
+
+  /** What it gave `ofs improve`, oldest first. */
+  signals(): SignalRecord[] {
+    return this.records().filter(
+      (record): record is SignalRecord => record.record === "signal",
+    );
   }
 
   /** The rows of a task's timeline, oldest first. */

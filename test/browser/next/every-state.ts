@@ -2,8 +2,9 @@
  * Every section of the workbench (`/workbench?section=<id>`) in one colour scheme: every state of
  * every component of the kit is there on each of its surfaces, axe finds nothing, and nothing is
  * wider than the page. Each section is also written as a picture to `test-output/ui-screenshots`,
- * for a person to look at. One file of tests runs it in light and one in dark
- * (`sections.test.ts`, `sections-dark.test.ts`): a file is what CI gives to one runner.
+ * for a person to look at. One file of tests runs it in light (`sections.test.ts`) and two in
+ * dark, each on half of the sections (`sections-dark.test.ts`, `sections-dark-second.test.ts`):
+ * a file is what CI gives to one runner.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,7 +12,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
-import { type DrawnSection, SECTIONS } from "./sections.js";
+import type { DrawnSection } from "./sections.js";
 import { type servedSections, settled } from "./support.js";
 
 const AXE = readFileSync(
@@ -32,14 +33,15 @@ export interface AlsoRead {
   readonly atRest: (page: Page, section: DrawnSection) => Promise<void>;
 }
 
-/** The tests of every section in one scheme, on what `servedSections` gave the file. */
+/** The tests of each of `sections` in one scheme, on what `servedSections` gave the file. */
 export function everyState(
   onSection: ReturnType<typeof servedSections>,
   colorScheme: "light" | "dark",
+  sections: readonly DrawnSection[],
   also?: AlsoRead,
 ): void {
   describe("every state", () => {
-    it.each(SECTIONS)(
+    it.each(sections)(
       `$id (${colorScheme}): each state is drawn, and axe finds nothing${also?.says ?? ""}`,
       async (section) => {
         const { id, surfaces, states, once } = section;

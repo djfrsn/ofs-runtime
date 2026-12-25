@@ -164,9 +164,23 @@ describe("GET /api/improve/proposal/<id>/detail, of a record by hand", () => {
               taskId: "t-gone01",
               time: "2026-03-07T10:00:00.000Z",
               detail: `tool Read, ${secret}`,
+              target: `Read ${secret}`,
               excerpt: `Read ${secret} was denied; so was ~/keys and C:\\Users\\somebody`,
             },
             "not a signal",
+            ...[
+              "https://example.com/pull/41",
+              "/deliveries/tasks/t-gone01",
+              "//elsewhere.example/x",
+            ].map((target) => ({
+              kind: "example.qa/bug",
+              eventId: "s-0123456789abcdef",
+              taskId: "t-gone01",
+              time: "2026-03-07T11:00:00.000Z",
+              excerpt: "The button does nothing.",
+              plugin: "example.qa",
+              target,
+            })),
           ],
         },
         turns: [{ turn: 1 }, { turn: 2 }],
@@ -189,6 +203,12 @@ describe("GET /api/improve/proposal/<id>/detail, of a record by hand", () => {
       });
       // What is no signal reads as one with nothing in it, and breaks nothing.
       expect(d.signals[1]).toMatchObject({ eventId: "", taskId: "", kind: "" });
+      // The evidence of a plugin's signal goes out as the plugin gave it, unless it leaves the page.
+      expect(d.signals.slice(2).map(({ link }) => link)).toEqual([
+        { kind: "outside", url: "https://example.com/pull/41" },
+        { kind: "inside", path: "/deliveries/tasks/t-gone01" },
+        undefined,
+      ]);
       expect(d.turns).toBe(2);
       // A suite whose name could leave the record's folder names no report.
       expect(d.compare).toEqual([

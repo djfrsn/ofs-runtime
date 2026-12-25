@@ -344,8 +344,8 @@ export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
 // The schema holds its shape; the names are checked here, against the one list, so that the
 // message can say which stage, which value, and what the list holds. A name that is not in the
 // list is a warning: how a stage is drawn stops no task. Here and not in a module of its own:
-// every command that validates loads this file, and a module more is counted against each
-// (test/cli/startup.test.ts); the list itself is one, since the control room's page reads it too.
+// every command that validates loads this file, and a module more would be one more for each of them
+// to load; the list itself is one, since the control room's page reads it too.
 
 /**
  * `ui` of one `x-ofs` value whose shape the schema has accepted. `what` names the stage or the

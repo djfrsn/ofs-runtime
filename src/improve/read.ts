@@ -2,7 +2,8 @@
  * The read side of the improve loop, for `ofs improve --report`, `ofs improve list` and a later
  * control-room view: the report of one factory (signals, patterns, candidates) and its
  * proposals with their state. Reads the event log through a `StoreSource` (the read-only home
- * works), the factory's files (parsed, not resolved) and the proposal records; writes nothing.
+ * works), the plugins' signals, the factory's files (parsed, not resolved) and the proposal
+ * records; writes nothing.
  */
 import { factoryPaths, taskWorkspaceSpellings } from "../exec/home.js";
 import type { OfsEvent } from "../exec/events.js";
@@ -104,6 +105,8 @@ export interface FactoryImproveReport extends ImproveReport {
   /** Open proposals per pattern id. */
   openProposals: Record<string, string[]>;
   problem?: string;
+  /** Why the plugins' signals could not be read (then only the log's are counted). */
+  pluginProblem?: string;
 }
 
 /** The improve report of one factory. Uses no model and changes nothing. */
@@ -117,11 +120,14 @@ export async function improveReport(
     request.root ?? viewedSourceFolder(entry, env),
   );
   const paths = factoryPaths({ name: entry.name, root: entry.path }, env);
-  const signals = extractSignals(signalEvents(source, entry), {
+  const ofLog = extractSignals(signalEvents(source, entry), {
     improveScorers: new Set(config.improveScorers),
     workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
     includeUnvalidated: request.includeUnvalidated === true,
   });
+  // Loaded here: a runner reaches this module and loads nothing of the plugin host without need.
+  const { pluginSignals } = await import("./plugin-signals.js");
+  const ofPlugins = pluginSignals(entry.id, env);
   const proposals = listProposals(entry, env);
   const options: ReportOptions = {
     settings: config.settings,
@@ -129,7 +135,7 @@ export async function improveReport(
   };
   if (request.since !== undefined) options.since = request.since;
   if (request.task !== undefined) options.task = request.task;
-  const report = buildReport(signals, options);
+  const report = buildReport([...ofLog, ...ofPlugins.signals], options);
   const openProposals: Record<string, string[]> = {};
   // A pattern has an open proposal when one was made on it, or on a pattern that shares its
   // signals (a roll-up and its members).
@@ -151,6 +157,7 @@ export async function improveReport(
     openProposals,
   };
   if (config.problem !== undefined) out.problem = config.problem;
+  if (ofPlugins.problem !== undefined) out.pluginProblem = ofPlugins.problem;
   return out;
 }
 

@@ -6,8 +6,8 @@ runtime starts when there is something for it and that is gone when it has answe
 
 **This is version 0 of the interface and its first parts.** A plugin can be written, installed,
 enabled and checked, it is [delivered the published events](#deliveries) it subscribed to, its
-[jobs](#jobs) are run, the records it answers with are kept, and its [measures](#measures) are a tab
-of Metrics. A person gives it
+[jobs](#jobs) are run, the records it answers with are kept, its [measures](#measures) are a tab
+of Metrics, and its [signals](#signals) are evidence for `ofs improve`. A person gives it
 [settings](#settings) and [credentials](#credentials), and it can
 [read its own records](#reading-its-own-records).
 [What is not built yet](#what-is-not-built-yet) lists the rest. While the version is 0, any part of
@@ -73,7 +73,7 @@ refusal names the field.
 | `jobs:sync` | declaring [jobs](#jobs), which the runner then runs |
 | `ui:contribute` | declaring views, and answering with their bodies |
 | `metrics:contribute` | declaring [measures](#measures), and answering with their values |
-| `improve:contribute` | nothing yet |
+| `improve:contribute` | answering a delivery or a job with [signals](#signals) for `ofs improve` |
 
 ### Subscribing to events
 
@@ -188,7 +188,8 @@ to add.
 
 [`examples/plugins/pull-request-outcomes`](../examples/plugins/pull-request-outcomes) says what became
 of the pull requests a factory opened: shipped, abandoned, reviewed for the first time, reverted. It
-fills the tab Productivity of Metrics and adds rows to a task's timeline. It is the one to copy for a
+fills the tab Productivity of Metrics, adds rows to a task's timeline and gives `ofs improve` a
+[signal](#signals) for each pull request that stayed abandoned. It is the one to copy for a
 plugin that reads another system on a schedule, GitHub here:
 
 - **A delivery only writes down what there is to follow.** The handler of `task.delivered` answers with
@@ -452,8 +453,8 @@ This is about the answer to a delivery. A [job](#jobs) answers with the same rec
 
 A plugin answers `events.deliver` with `null`, `{}` or `{"records": [...]}`. Nothing else is
 accepted, and no answer changes a task. A record is one of the kinds of
-[the contribution contract](design/contributions.md#the-shape); **observations, views and measures
-are the kinds built**.
+[the contribution contract](design/contributions.md#the-shape); **observations, views, measures
+and signals** are all of them.
 
 | Field of an observation | Rule |
 | --- | --- |
@@ -484,7 +485,8 @@ task one for each task: a later one replaces it. An empty `body` is kept and sho
 is how a plugin takes a view back. The pages that show it never ask the plugin
 ([What is built](design/contributions.md#what-is-built)).
 
-The value of a measure is the third kind of record; [Measures](#measures) has its fields.
+The value of a measure is the third kind of record and a signal the fourth; [Measures](#measures)
+and [Signals](#signals) have their fields.
 
 ## Measures
 
@@ -554,6 +556,52 @@ A value is a record in the answer to a delivery or a job:
   the tab is there again once the plugin is enabled and has started.
 - **A plugin bundled with an older SDK** has no measures and works as before. One that registers a
   measure is refused by a version of `ofs` that does not know them.
+
+## Signals
+
+A signal says that the factory's work was not good enough, seen from where the plugin looks: a pull
+request that was closed without landing, work that QA returned. `ofs improve --report` counts it
+beside what the runtime finds in its own log ([Signals of plugins](improve.md#signals-of-plugins)).
+What counts as a problem out there is the plugin's to say; the thresholds and the report stay the
+runtime's.
+
+It is a record in the answer to a delivery or a job, and needs the permission `improve:contribute`.
+Nothing is declared for it in `activate`:
+
+```js
+{
+  record: "signal",
+  id: "signal/github.com/acme/shop#3",
+  task: "t-k3m9qa",
+  time: "2026-03-03T10:00:00.000Z",
+  kind: "pull-request",
+  reason: "abandoned",
+  text: "acme/shop#3 was closed, and a day later no landing of it had been found",
+  link: { kind: "outside", url: "https://github.com/acme/shop/pull/3" },
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `record` | `"signal"` |
+| `id` | The plugin's own name for it, 1 to 200 characters. The same `id` again is the same signal: it replaces the one before and is counted once |
+| `task` | The id of the task it is about, under the same rule as an observation's |
+| `time` | When it happened at its source, ISO 8601 in UTC. `--since` goes by it |
+| `kind` | What it is about: a name in lower case, with dots and hyphens, at most 64 characters |
+| `reason` | Why it is a signal: a name of the same form. The report groups by it, so use few, and the same one for the same problem |
+| `text` | What happened, in plain text, 1 to 2,000 characters. A proposal session is given it cut at 500 |
+| `link` | Where the evidence is, in the form of an observation's link. Required |
+
+- **One wrong signal refuses the whole answer**, as with every record, and so does a missing permission.
+- **It is counted while the plugin is enabled** for the factory. Those of a disabled or uninstalled
+  plugin are kept and not counted, and `ofs plugin uninstall <id> --purge` removes them.
+- **It cannot be taken back.** Give one when it is certain. The example
+  [pull request outcomes](#a-third-example-pull-request-outcomes) shows a pull request as abandoned at
+  once, in rows and numbers it can replace, and waits a day before it gives the signal.
+- **It adds no row to the task's timeline** and nothing to Metrics; for a row, answer with an observation
+  too. `ofs plugin records` lists the signals that were kept.
+- **The text reaches a model** when a person starts `ofs improve` on a pattern that holds the signal. It
+  is quoted there as the plugin's words.
 
 ## Jobs
 
@@ -632,9 +680,9 @@ observation, and the job reads those.
 
 | Field of the query | Which records |
 | --- | --- |
-| `id` | The observation with this `id`, the view records of the view with this `id`, and the values of the measure with this `id` |
+| `id` | The observation and the signal with this `id`, the view records of the view with this `id`, and the values of the measure with this `id` |
 | `task` | Those about this task, by its id |
-| `kind` | The observations of this `kind`; views and measures have none |
+| `kind` | The observations and signals of this `kind`; views and measures have none |
 | `cursor` | Those after the page that gave it as its `next` |
 | `limit` | At most so many, 1 to 100. Default 100 |
 
@@ -764,7 +812,6 @@ with `--purge` those too and its rows of every `extension.db`.
 
 ## What is not built yet
 
-- Signals for `ofs improve`: the fourth kind of record of the contribution contract.
 - A measure split by anything but worker, model or adapter, by repository for example, and one whose
   values can be below zero.
 - A plugin that stays running between deliveries and jobs.
@@ -784,7 +831,7 @@ without:
   and one day, for all of them.
 - A record that is kept and not shown. What a plugin has to remember of a task is an observation, and
   so a row on its timeline.
-- Taking a record back. An observation can be replaced under its `id` and not removed.
+- Taking a record back. An observation or a signal can be replaced under its `id` and not removed.
 - A job that asks to run again soon. One with more to do goes on after its whole interval.
 - The reason a job failed, for a plugin that holds a credential. A job that throws ends the plugin, and
   its standard error is dropped, so `doctor` says only that it ended with exit code 1.

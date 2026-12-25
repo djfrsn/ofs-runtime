@@ -21,7 +21,6 @@ import type {
 } from "../../src/ui/server/api/visit-types.js";
 import {
   http,
-  json,
   makeFixture,
   serve,
   type Fixture,
@@ -88,12 +87,17 @@ const insideLink = (at: string, text: string) =>
     text.startsWith(`/${id}/`),
   );
 
-/** The strings of the answer to `path` that name a folder of this machine, each with its place. */
 /** The turns an answer lists, by the number that names each. */
 const turnsOf = ({ start, end }: VisitActivityResponse) =>
   [...start, ...end].flatMap((unit) => ("turn" in unit ? [unit.turn.seq] : []));
 
-async function pathsIn(path: string): Promise<string[]> {
+/**
+ * The answer to `path`, read once for both: what it says, and the strings of it that name a folder
+ * of this machine, each with its place.
+ */
+async function look<T = unknown>(
+  path: string,
+): Promise<{ answer: T; found: string[] }> {
   const reply = await http(port, path);
   expect(reply.status, path).toBe(200);
   const here = [fixture.dir, fixture.manifest.home];
@@ -111,58 +115,65 @@ async function pathsIn(path: string): Promise<string[]> {
   // A key is no string of the walk: with nothing found, the whole answer has no such folder.
   if (found.length === 0)
     for (const folder of here) expect(reply.body, path).not.toContain(folder);
-  return found;
+  return { answer: JSON.parse(reply.body), found };
+}
+
+/** What is found in the answers to all of `paths`, asked beside each other. */
+async function pathsIn(...paths: string[]): Promise<string[]> {
+  const looked = await Promise.all(paths.map((path) => look(path)));
+  return looked.flatMap(({ found }) => found);
+}
+
+/** What `find` finds for each of `list`, all of them beside each other. */
+async function inEach<T>(
+  list: Iterable<T>,
+  find: (one: T) => Promise<string[]>,
+): Promise<string[]> {
+  return (await Promise.all([...list].map(find))).flat();
 }
 
 const factories = () => Object.values(fixture.manifest.factories);
 
 /** What the form that plans a benchmark run and the label walk read, of the factory that has both. */
 async function pathsOfMeasureForms(): Promise<string[]> {
-  const found: string[] = [];
   const docs = factories().find(({ name }) => name === "docs-site");
   expect(docs).toBeDefined();
   // What the earlier trials of a suite took, for a suite that ran and one that did not.
-  for (const suite of ["smoke", "never-run"])
-    found.push(
-      ...(await pathsIn(
-        `/api/bench-estimate?factory=${docs?.id}&suite=${suite}`,
-      )),
-    );
+  const estimates = await inEach(["smoke", "never-run"], (suite) =>
+    pathsIn(`/api/bench-estimate?factory=${docs?.id}&suite=${suite}`),
+  );
   // The label walk of each scorer: a sample is evidence a judge read.
-  for (const scorer of ["docs-quality", "clarity"]) {
+  const walks = await inEach(["docs-quality", "clarity"], async (scorer) => {
     const walk = `/api/label-walk?factory=${docs?.id}&scorer=${scorer}`;
-    found.push(...(await pathsIn(walk)));
-    const { todo } = await json<LabelWalkResponse>(port, walk);
-    expect(todo.length, walk).toBeGreaterThan(0);
-    for (const key of todo)
-      found.push(...(await pathsIn(`${walk}&key=${encodeURIComponent(key)}`)));
-  }
-  return found;
+    const { answer, found } = await look<LabelWalkResponse>(walk);
+    expect(answer.todo.length, walk).toBeGreaterThan(0);
+    const samples = answer.todo.map(
+      (key) => `${walk}&key=${encodeURIComponent(key)}`,
+    );
+    return [...found, ...(await pathsIn(...samples))];
+  });
+  return [...estimates, ...walks];
 }
 
 describe("no answer names a folder of this machine", () => {
   it("the improve report and every proposal of every factory: where it is kept, its diff and its benchmark", async () => {
-    const found: string[] = [];
     const kinds = new Set<string>();
     let commands = 0;
-    for (const { id } of factories()) {
-      const report = `/api/improve?factory=${id}`;
-      found.push(...(await pathsIn(report)));
-      for (const row of (await json<ImproveResponse>(port, report)).proposals) {
-        const one = `/api/improve/proposal/${row.id}?factory=${id}`;
-        found.push(...(await pathsIn(one)));
+    const found = await inEach(factories(), async ({ id }) => {
+      const report = await look<ImproveResponse>(`/api/improve?factory=${id}`);
+      const proposals = await inEach(report.answer.proposals, async (row) => {
+        const at = `/api/improve/proposal/${row.id}`;
+        const one = await look<ImproveProposalResponse>(`${at}?factory=${id}`);
+        const { proposal, bench, diffCommand } = one.answer;
+        kinds.add(proposal.where.kind);
+        commands += bench.commands.length;
+        if (diffCommand !== undefined) kinds.add("a diff command");
         // Its change as lines and its signals as the log has them.
-        found.push(
-          ...(await pathsIn(
-            `/api/improve/proposal/${row.id}/detail?factory=${id}`,
-          )),
-        );
-        const proposal = await json<ImproveProposalResponse>(port, one);
-        kinds.add(proposal.proposal.where.kind);
-        commands += proposal.bench.commands.length;
-        if (proposal.diffCommand !== undefined) kinds.add("a diff command");
-      }
-    }
+        const detail = await pathsIn(`${at}/detail?factory=${id}`);
+        return [...one.found, ...detail];
+      });
+      return [...report.found, ...proposals];
+    });
     // What this is about is in the fixture: a branch, a patch, and commands of a benchmark.
     expect([...kinds].toSorted()).toEqual([
       "a diff command",
@@ -174,8 +185,7 @@ describe("no answer names a folder of this machine", () => {
   });
 
   it("the frame, the overview, the numbers and the measurements", async () => {
-    const found: string[] = [];
-    for (const path of [
+    const found = await pathsIn(
       "/api/frame",
       "/api/frame/factories",
       "/api/doctor",
@@ -184,47 +194,45 @@ describe("no answer names a folder of this machine", () => {
       "/api/inbox",
       "/api/numbers",
       "/api/measure",
-    ])
-      found.push(...(await pathsIn(path)));
-    for (const { id } of factories()) {
-      found.push(...(await pathsIn(`/api/factory/${id}`)));
-      found.push(...(await pathsIn(`/api/numbers?factory=${id}`)));
-      found.push(...(await pathsIn(`/api/measure?factory=${id}`)));
-      found.push(...(await pathsIn(`/api/spend?factory=${id}&range=all`)));
-      found.push(
-        ...(await pathsIn(`/api/inbox?factory=${id}&answered=200&days=3660`)),
-      );
+    );
+    const ofFactories = await inEach(factories(), ({ id }) => {
       // What plugins add: the list, the bodies of each kind, the lines of the tasks, one task.
       const added = `/api/contributions?factory=${id}`;
-      for (const more of [
-        "",
-        "&bodies=factory",
-        "&bodies=page",
-        "&summaries=tasks",
-      ])
-        found.push(...(await pathsIn(`${added}${more}`)));
-      for (const task of Object.values(fixture.manifest.tasks))
-        found.push(...(await pathsIn(`${added}&task=${task}`)));
-      found.push(...(await pathsIn(`/api/factory/${id}/automations`)));
-      found.push(...(await pathsIn(`/api/factory/${id}/landing`)));
-    }
-    found.push(...(await pathsOfMeasureForms()));
+      return pathsIn(
+        `/api/factory/${id}`,
+        `/api/numbers?factory=${id}`,
+        `/api/measure?factory=${id}`,
+        `/api/spend?factory=${id}&range=all`,
+        `/api/inbox?factory=${id}&answered=200&days=3660`,
+        added,
+        `${added}&bodies=factory`,
+        `${added}&bodies=page`,
+        `${added}&summaries=tasks`,
+        ...Object.values(fixture.manifest.tasks).map(
+          (task) => `${added}&task=${task}`,
+        ),
+        `/api/factory/${id}/automations`,
+        `/api/factory/${id}/landing`,
+      );
+    });
+    found.push(...ofFactories, ...(await pathsOfMeasureForms()));
     expect(found).toEqual([]);
   });
 
   it("the files of every factory, and the text of each", async () => {
-    const found: string[] = [];
     let texts = 0;
-    for (const { id } of factories()) {
-      const listing = `/api/factory/${id}/files`;
-      found.push(...(await pathsIn(listing)));
-      for (const { name } of (await json<FactoryFilesResponse>(port, listing))
-        .files) {
-        const one = `/api/factory/${id}/file?name=${encodeURIComponent(name)}`;
-        found.push(...(await pathsIn(one)));
-        texts += 1;
-      }
-    }
+    const found = await inEach(factories(), async ({ id }) => {
+      const at = `/api/factory/${id}`;
+      const listing = await look<FactoryFilesResponse>(`${at}/files`);
+      const { files } = listing.answer;
+      texts += files.length;
+      const inTexts = await pathsIn(
+        ...files.map(
+          ({ name }) => `${at}/file?name=${encodeURIComponent(name)}`,
+        ),
+      );
+      return [...listing.found, ...inTexts];
+    });
     // What this is about is in the fixture: files a request could name.
     expect(texts).toBeGreaterThan(factories().length);
     expect(found).toEqual([]);
@@ -232,45 +240,47 @@ describe("no answer names a folder of this machine", () => {
 
   /** A task's answer says of its workspace and worktrees the folder's name, not where it is. */
   it("the list of tasks, and every task of the fixture with its events", async () => {
-    const found: string[] = [];
     let worktrees = 0;
     let visits = 0;
-    found.push(...(await pathsIn("/api/tasks")));
-    for (const { id } of factories())
-      found.push(...(await pathsIn(`/api/tasks?factory=${id}`)));
-    for (const task of new Set(Object.values(fixture.manifest.tasks))) {
-      found.push(...(await pathsIn(`/api/task/${task}`)));
-      found.push(...(await pathsIn(`/api/task/${task}/events`)));
-      found.push(...(await pathsIn(`/api/task/${task}/closed-gates`)));
-      found.push(...(await pathsIn(`/api/task/${task}/pull-requests`)));
-      found.push(...(await pathsIn(`/api/task/${task}/messages`)));
-      found.push(...(await pathsIn(`/api/task/${task}/commits`)));
-      found.push(...(await pathsIn(`/api/task/${task}/evidence`)));
-      found.push(...(await pathsIn(`/api/task/${task}/verify`)));
-      const course = `/api/task/${task}/course`;
-      found.push(...(await pathsIn(course)));
-      for (const { n } of (await json<TaskCourseResponse>(port, course))
-        .visits) {
-        const events = `/api/task/${task}/visit/${n}/events?limit=500&kind=${VISIT_KINDS.join(",")}`;
-        found.push(...(await pathsIn(`/api/task/${task}/visit/${n}`)));
-        found.push(...(await pathsIn(events)));
-        const activity = `/api/task/${task}/visit/${n}/activity`;
-        found.push(...(await pathsIn(`${activity}?middle=1`)));
-        for (const turn of turnsOf(
-          await json<VisitActivityResponse>(port, activity),
-        ))
-          found.push(
-            ...(await pathsIn(`/api/task/${task}/visit/${n}/calls/${turn}`)),
-          );
-        const first = (await json<VisitEventsResponse>(port, events)).events[0];
-        found.push(
-          ...(await pathsIn(`/api/task/${task}/visit/of/${first?.id}`)),
-        );
+    const found = await pathsIn(
+      "/api/tasks",
+      ...factories().map(({ id }) => `/api/tasks?factory=${id}`),
+    );
+    const tasks = new Set(Object.values(fixture.manifest.tasks));
+    const ofTasks = await inEach(tasks, async (task) => {
+      const at = `/api/task/${task}`;
+      const whole = await look<TaskResponse>(at);
+      const { repositories } = whole.answer.task;
+      worktrees += repositories.filter((r) => r.present).length;
+      const parts = await pathsIn(
+        `${at}/events`,
+        `${at}/closed-gates`,
+        `${at}/pull-requests`,
+        `${at}/messages`,
+        `${at}/commits`,
+        `${at}/evidence`,
+        `${at}/verify`,
+      );
+      const course = await look<TaskCourseResponse>(`${at}/course`);
+      const inVisits = await inEach(course.answer.visits, async ({ n }) => {
         visits += 1;
-      }
-      const answer = await json<TaskResponse>(port, `/api/task/${task}`);
-      worktrees += answer.task.repositories.filter((r) => r.present).length;
-    }
+        const visit = `${at}/visit/${n}`;
+        const activity = await look<VisitActivityResponse>(`${visit}/activity`);
+        const events = await look<VisitEventsResponse>(
+          `${visit}/events?limit=500&kind=${VISIT_KINDS.join(",")}`,
+        );
+        const first = events.answer.events[0];
+        const others = await pathsIn(
+          visit,
+          `${visit}/activity?middle=1`,
+          ...turnsOf(activity.answer).map((turn) => `${visit}/calls/${turn}`),
+          `${at}/visit/of/${first?.id}`,
+        );
+        return [...activity.found, ...events.found, ...others];
+      });
+      return [...whole.found, ...parts, ...course.found, ...inVisits];
+    });
+    found.push(...ofTasks);
     // What this is about is in the fixture: a workspace with the worktree of a repository in it.
     expect(worktrees).toBeGreaterThan(0);
     expect(visits).toBeGreaterThan(0);

@@ -76,7 +76,7 @@ const SKILL: ImproveFileChangeView = {
   ],
 };
 
-const signal = (
+export const signal = (
   eventId: string,
   taskId: string,
   title: string,

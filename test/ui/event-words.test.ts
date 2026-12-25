@@ -14,6 +14,8 @@ const KIND = /^ {2}"?([a-z_]+(?:\.[a-z_]+)*)"?:/gm;
 const kindsIn = (folder: string, name: string) =>
   readdirSync(join(ROOT, folder))
     .filter((file) => file.startsWith(name) && file.endsWith(".ts"))
+    // A test that names a kind gives it no words.
+    .filter((file) => !file.endsWith(".test.ts"))
     .flatMap((file) => [
       ...readFileSync(join(ROOT, folder, file), "utf8").matchAll(KIND),
     ])

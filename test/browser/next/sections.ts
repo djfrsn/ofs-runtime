@@ -46,6 +46,15 @@ export const SECTIONS: DrawnSection[] = (
   await Promise.all(FILES.map(sectionsOf))
 ).flat();
 
+const MIDDLE = Math.ceil(SECTIONS.length / 2);
+
+/**
+ * The same sections in two halves, for a check of every section that is too long for one file of
+ * tests: each section is in exactly one of them, also one that is added.
+ */
+export const FIRST_HALF = SECTIONS.slice(0, MIDDLE);
+export const SECOND_HALF = SECTIONS.slice(MIDDLE);
+
 const twice = SECTIONS.map(({ id }) => id).filter(
   (id, at, ids) => ids.indexOf(id) !== at,
 );
