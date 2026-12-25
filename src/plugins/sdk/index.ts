@@ -11,6 +11,7 @@ export type {
   RecordPage,
   RecordQuery,
   SettingValue,
+  SignalRecord,
 } from "../protocol.js";
 export type { PluginContext, PluginDefinition, PluginJob } from "./serve.js";
 

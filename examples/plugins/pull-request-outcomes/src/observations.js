@@ -112,6 +112,18 @@ export const abandoned = (pull, at) =>
     link: outside(pull.url),
   });
 
+/** That one stayed abandoned, for `ofs improve`: one signal for each pull request. */
+export const signalOf = (pull, at) => ({
+  record: "signal",
+  id: `signal/${pull.key}`,
+  task: pull.task,
+  time: iso(at),
+  kind: "pull-request",
+  reason: "abandoned",
+  text: `${pull.name} was closed, and a day later no landing of it had been found`,
+  link: outside(pull.url),
+});
+
 /** Takes the place of the row that said it was settled: a record is replaced, never taken back. */
 export const reopened = (pull, at) =>
   about(pull, "settled", at, {

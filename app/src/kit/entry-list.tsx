@@ -2,6 +2,8 @@
  * What stands behind a thing, a row each in a card of rows: its name, which may lead on, what it
  * is by an identifier, and a sentence or two about it.
  */
+import { Link } from "./link.tsx";
+import type { Place } from "./place.ts";
 import "./entry-list.css";
 
 export interface Entry {
@@ -19,6 +21,8 @@ export interface Entry {
   readonly lines: readonly {
     readonly label?: string;
     readonly text: string;
+    /** Where the words lead, when they are an address. */
+    readonly to?: Place;
   }[];
 }
 
@@ -47,12 +51,12 @@ function EntryRow({ entry }: { readonly entry: Entry }) {
       )}
       {lines
         .filter(({ text }) => text.trim() !== "")
-        .map(({ label, text }) => (
+        .map(({ label, text, to: place }) => (
           <p key={`${label}: ${text}`} className="kit-entry-text">
             {label !== undefined && (
               <span className="kit-entry-label">{label}: </span>
             )}
-            {text}
+            {place === undefined ? text : <Link small text={text} to={place} />}
           </p>
         ))}
     </li>
