@@ -1,7 +1,8 @@
 /** The files of the fixture: git repositories and the factory folders, written as a person would. */
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 import { stringify } from "yaml";
 
 const GIT_ENV = {
@@ -14,17 +15,21 @@ const GIT_ENV = {
   GIT_CONFIG_NOSYSTEM: "1",
 };
 
+const command = (args: string[]) => [
+  "-c",
+  "commit.gpgsign=false",
+  "-c",
+  "init.defaultBranch=main",
+  ...args,
+];
+
 export function git(dir: string, ...args: string[]): string {
-  return execFileSync(
-    "git",
-    ["-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main", ...args],
-    {
-      cwd: dir,
-      encoding: "utf8",
-      stdio: "pipe",
-      env: { ...process.env, ...GIT_ENV },
-    },
-  ).trim();
+  return execFileSync("git", command(args), {
+    cwd: dir,
+    encoding: "utf8",
+    stdio: "pipe",
+    env: { ...process.env, ...GIT_ENV },
+  }).trim();
 }
 
 export function write(root: string, files: Record<string, string>): void {
@@ -34,17 +39,23 @@ export function write(root: string, files: Record<string, string>): void {
   }
 }
 
-export function makeRepo(
+/** A repository with one commit; it waits for git, so several can be made beside each other. */
+export async function makeRepo(
   dir: string,
   remote: string,
   files: Record<string, string>,
-): string {
+): Promise<string> {
+  const run = (...args: string[]) =>
+    promisify(execFile)("git", command(args), {
+      cwd: dir,
+      env: { ...process.env, ...GIT_ENV },
+    });
   mkdirSync(dir, { recursive: true });
-  git(dir, "init", "-q", "-b", "main");
+  await run("init", "-q", "-b", "main");
   write(dir, files);
-  git(dir, "add", ".");
-  git(dir, "commit", "-q", "-m", "initial");
-  git(dir, "remote", "add", "origin", remote);
+  await run("add", ".");
+  await run("commit", "-q", "-m", "initial");
+  await run("remote", "add", "origin", remote);
   return dir;
 }
 
