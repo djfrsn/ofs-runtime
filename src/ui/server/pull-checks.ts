@@ -13,6 +13,7 @@ const text = z.string().nullish();
 
 const checkRun = z.object({
   kind: z.literal("CheckRun"),
+  id: z.string(),
   name: z.string(),
   status: z.string(),
   conclusion: text,
@@ -29,18 +30,36 @@ const checkRun = z.object({
         .nullish(),
     })
     .nullish(),
-  steps: z
-    .object({
-      nodes: z
-        .array(
-          z
-            .object({ name: z.string(), status: z.string(), conclusion: text })
-            .nullable(),
-        )
-        .nullish(),
-    })
-    .nullish(),
 });
+
+const jobStep = z.object({
+  name: z.string(),
+  status: z.string(),
+  conclusion: text,
+});
+
+/** Some check runs of a suite, each with its steps. */
+const stepRuns = z
+  .object({
+    nodes: z.array(
+      z
+        .object({
+          id: z.string(),
+          steps: z
+            .object({ nodes: z.array(jobStep.nullable()).nullish() })
+            .nullish(),
+        })
+        .nullable(),
+    ),
+  })
+  .nullish();
+
+/** What the forge answers to `STEP_FIELDS`. */
+export const stepSuites = z
+  .object({
+    nodes: z.array(z.object({ going: stepRuns, failed: stepRuns }).nullable()),
+  })
+  .nullish();
 
 const statusContext = z.object({
   kind: z.literal("StatusContext"),
@@ -62,14 +81,40 @@ type CheckRun = z.output<typeof checkRun>;
 type StatusContext = z.output<typeof statusContext>;
 type CheckNode = z.output<typeof checkNode>;
 
+/** The steps of the check runs that show one, by the id of the run. */
+type Steps = ReadonlyMap<string, readonly (z.output<typeof jobStep> | null)[]>;
+
 /** What the query asks of each check of pull request `$number`. */
 export const CHECK_FIELDS =
-  "kind: __typename ... on CheckRun { name status conclusion title startedAt completedAt detailsUrl " +
+  "kind: __typename ... on CheckRun { id name status conclusion title startedAt completedAt detailsUrl " +
   "isRequired(pullRequestNumber: $number) " +
-  "checkSuite { app { name } workflowRun { event workflow { name } } } " +
-  "steps(first: 60) { nodes { name status conclusion } } } " +
+  "checkSuite { app { name } workflowRun { event workflow { name } } } } " +
   "... on StatusContext { context state description targetUrl createdAt " +
   "isRequired(pullRequestNumber: $number) }";
+
+const STEP_RUNS =
+  "{ nodes { id steps(first: 60) { nodes { name status conclusion } } } }";
+
+/**
+ * What it asks of the commit for the step a check is at or failed at. The forge takes about 60 ms
+ * for the steps of each run, so only those of the runs that show one are asked for; one beyond
+ * these counts says the name of its workflow instead.
+ */
+export const STEP_FIELDS =
+  "checkSuites(first: 10) { nodes { " +
+  `going: checkRuns(first: 20, filterBy: { statuses: [IN_PROGRESS] }) ${STEP_RUNS} ` +
+  "failed: checkRuns(first: 10, filterBy: { conclusions: " +
+  `[ACTION_REQUIRED, FAILURE, STARTUP_FAILURE, TIMED_OUT] }) ${STEP_RUNS} } }`;
+
+export const stepsById = (suites: z.output<typeof stepSuites>): Steps =>
+  new Map(
+    (suites?.nodes ?? [])
+      .flatMap((suite) => [suite?.going, suite?.failed])
+      .flatMap((runs) => runs?.nodes ?? [])
+      .flatMap((run) =>
+        run === null ? [] : [[run.id, run.steps?.nodes ?? []] as const],
+      ),
+  );
 
 const RESULT: ReadonlyMap<string, PullCheckState> = new Map([
   ["SUCCESS", "passed"],
@@ -105,8 +150,12 @@ const ENDED: ReadonlySet<PullCheckState> = new Set([
 export const hasEnded = (check: PullCheckView) => ENDED.has(check.state);
 
 /** The step a job is at, or the first that failed in one that did. */
-function stepOf(run: CheckRun, state: PullCheckState): string | undefined {
-  const steps = run.steps?.nodes ?? [];
+function stepOf(
+  run: CheckRun,
+  state: PullCheckState,
+  all: Steps,
+): string | undefined {
+  const steps = all.get(run.id) ?? [];
   if (state === "running")
     return steps.findLast((step) => step?.status === "IN_PROGRESS")?.name;
   if (state !== "failed") return undefined;
@@ -139,13 +188,13 @@ function withValues(
   return view;
 }
 
-function viewOfRun(run: CheckRun): PullCheckView {
+function viewOfRun(run: CheckRun, steps: Steps): PullCheckView {
   const state = stateOf(run);
   return withValues(
     { name: run.name, state, required: run.isRequired === true },
     {
       detail:
-        stepOf(run, state) ??
+        stepOf(run, state, steps) ??
         (run.title || run.checkSuite?.workflowRun?.workflow.name),
       by: run.checkSuite?.app?.name,
       startedAt: state === "queued" ? undefined : run.startedAt,
@@ -202,6 +251,7 @@ const rank = (check: PullCheckView) =>
 export function checkViews(
   nodes: readonly CheckNode[],
   required: ReadonlySet<string>,
+  steps: Steps,
 ): PullCheckView[] {
   const newest = new Map<string, CheckNode>();
   for (const node of nodes) {
@@ -211,7 +261,7 @@ export function checkViews(
       newest.set(key, node);
   }
   const views = [...newest.values()].map((node) =>
-    node.kind === "CheckRun" ? viewOfRun(node) : viewOfStatus(node),
+    node.kind === "CheckRun" ? viewOfRun(node, steps) : viewOfStatus(node),
   );
   for (const view of views) if (required.has(view.name)) view.required = true;
   const there = new Set(views.map(({ name }) => name));

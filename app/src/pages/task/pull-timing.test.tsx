@@ -10,6 +10,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Ask } from "../../data/reads.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { PullLive } from "./pull-live.tsx";
@@ -39,17 +40,17 @@ const look = (state: DocumentVisibilityState) =>
 /**
  * Opens the page and gives the count of its reads of the forge since; `down` makes them fail.
  */
-async function open(state: string) {
+async function open(state: string, says?: Ask) {
   const server = seededServer(`task/${state}`);
   if (server === undefined) throw new Error(`no state ${state}`);
-  const forge = { reads: 0, down: false };
+  const forge = { reads: 0, down: false, says: says ?? server.services.ask };
   const ask: typeof server.services.ask = (path, ...rest) => {
     if (!path.includes("/pull-requests"))
       return server.services.ask(path, ...rest);
     forge.reads += 1;
     return forge.down
       ? Promise.resolve(new Response("{}", { status: 500 }))
-      : server.services.ask(path, ...rest);
+      : forge.says(path, ...rest);
   };
   render(<Shell services={{ ...server.services, ask }} />);
   // The page's own code is loaded in real time, which no fake timer passes.
@@ -62,6 +63,8 @@ async function open(state: string) {
 
 const checks = () =>
   document.querySelector(".ofs-pull-checks")?.textContent ?? "";
+
+const main = () => screen.getByRole("main").textContent;
 
 const firstTime = () =>
   document.querySelector(".ofs-pull-check-time")?.textContent;
@@ -76,14 +79,49 @@ test("a part of the page that is opened reads nothing of its own", async () => {
   expect(forge.reads).toBe(0);
 });
 
-test("while a check is under way it is read again every 10 seconds", async () => {
+test("while a check is under way it is read again every 12 seconds", async () => {
   const forge = await open("delivered");
-  await pass(9000);
+  await pass(11_000);
   expect(forge.reads).toBe(0);
   await pass(1000);
   expect(forge.reads).toBe(1);
-  await pass(10_000);
+  await pass(12_000);
   expect(forge.reads).toBe(2);
+});
+
+test("a reading from minutes ago is on the page at once, and the new one takes its place when it came", async () => {
+  const forge = await open("checks-kept");
+  expect(checks()).toContain("read 5m ago");
+  const time = firstTime();
+  await pass(1000);
+  // Asked again four times a second, of the control room's own server.
+  expect(forge.reads).toBe(4);
+  expect(firstTime()).toBe(time);
+  const fresh = seededServer("task/delivered");
+  if (fresh === undefined) throw new Error("no state delivered");
+  forge.says = fresh.services.ask;
+  await pass(250);
+  expect(checks()).toContain("read 4s ago");
+  expect(checks()).not.toContain("5m ago");
+  expect(
+    document.querySelector(".ofs-pull-check[data-look=live]"),
+  ).not.toBeNull();
+  forge.reads = 0;
+  await pass(11_000);
+  expect(forge.reads).toBe(0);
+});
+
+test("the files are said to be read until the forge has answered, and are never the commits' for a moment", async () => {
+  const forge = await open("changes-files");
+  expect(main()).toContain("against its target");
+  cleanup();
+  const logged = seededServer("task/pull-logged");
+  if (logged === undefined) throw new Error("no state pull-logged");
+  const later = await open("changes-files", logged.services.ask);
+  expect(main()).toContain("Reading what the pull request changes.");
+  later.says = forge.says;
+  await pass(250);
+  expect(main()).toContain("against its target");
 });
 
 test("an open one whose checks have ended is read again each minute", async () => {
@@ -133,7 +171,7 @@ test("a running check's time counts on each second, and a screen reader is not t
 test("when the control room's server stops answering, what was read stays and says so", async () => {
   const forge = await open("delivered");
   forge.down = true;
-  await pass(12_000);
+  await pass(14_000);
   expect(checks()).toContain("the control room's server did not answer");
   expect(checks()).toContain("2 of 3 passed");
   forge.down = false;

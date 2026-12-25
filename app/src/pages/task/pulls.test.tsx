@@ -174,6 +174,38 @@ test("a failed read after a good one: a running check's time stays where it was 
   expect(rows()[0]).toEqual(before);
 });
 
+test("a reading from minutes ago: its age is said in each place, and nothing of it is drawn as under way", async () => {
+  await open("checks-kept");
+  expect(checks()).toContain("read 5m ago");
+  expect(document.querySelector(".ofs-pull-check[data-look=live]")).toBeNull();
+  const before = rows()[0];
+  await pass(5000);
+  expect(rows()[0]).toEqual(before);
+  expect(main()).toContain("· open · read 5m ago");
+  expect(main()).toContain("CI2 of 3 passed · 1 running · read 5m ago");
+  fireEvent.mouseDown(screen.getByRole("tab", { name: /^Artifacts/ }));
+  fireEvent.click(screen.getByRole("tab", { name: /^Artifacts/ }));
+  await pass();
+  expect(main()).toContain("2 of 3 checks passed, 1 running · read 5m ago");
+});
+
+test("before the forge has answered: the number, the address and that it landed, from the task's log", async () => {
+  await open("pull-logged");
+  const card = document.querySelector(".ofs-pull");
+  expect(card?.textContent).toContain("#132");
+  expect(card?.querySelector("a[href]")?.getAttribute("href")).toBe(
+    "https://github.com/example-org/storefront/pull/132",
+  );
+  expect(pill()).toBe("Landed");
+  expect(checks()).toContain("Reading them from the forge");
+  expect(checks()).toContain(
+    "The task's log says that this change landed, as 5e8b7f1.",
+  );
+  // The forge may have merged it: that is not known yet.
+  expect(checks()).not.toContain("its own push");
+  expect(main()).toContain("CIReading…");
+});
+
 test("more than fifteen: what passed beyond them and what was skipped are folded into counts", async () => {
   await open("checks-many");
   expect(rows()).toHaveLength(15);

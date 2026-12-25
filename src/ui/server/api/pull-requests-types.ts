@@ -91,7 +91,10 @@ export type PullReadFailure =
 export interface TaskPullRequestView {
   url: string;
   number: number;
-  /** The last reading that worked; absent when none has since the server started. */
+  /**
+   * The last reading that worked, however long ago: `readAt` says when. Absent when none has since
+   * the server started; without `failed` too, the forge has not answered yet.
+   */
   reading?: PullReadingView;
   /** The newest read failed: `reading`, when there is one, is older than that. */
   failed?: { reason: PullReadFailure; at: string };
@@ -104,6 +107,9 @@ export interface TaskPullRequestsResponse {
   now: string;
   /** The one the task worked on last is last. */
   pulls: TaskPullRequestView[];
-  /** When to ask again, in ms; absent when nothing of it can change any more. */
+  /**
+   * When to ask again, in ms: in a moment while the forge is being asked, for no answer waits for
+   * it. Absent when nothing of it can change any more.
+   */
   againMs?: number;
 }
