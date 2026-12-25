@@ -27,6 +27,7 @@ export interface RunOptions {
   name?: string;
   ticket?: string;
   onto?: string;
+  causedBy?: string;
   attach?: string[];
   detach?: boolean;
   json?: boolean;
@@ -54,6 +55,7 @@ function startOptions(request: string, opts: RunOptions): StartOptions {
   if (opts.name !== undefined) start.name = opts.name;
   if (opts.ticket !== undefined) start.ticket = opts.ticket;
   if (opts.onto !== undefined) start.onto = opts.onto;
+  if (opts.causedBy !== undefined) start.causedBy = { task: opts.causedBy };
   if (opts.detach) start.detach = true;
   // Checked by `optionsProblem` before this is called, so only a good effort reaches the task.
   const effort = parseEffort(opts.effort ?? []);

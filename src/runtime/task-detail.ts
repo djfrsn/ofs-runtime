@@ -38,6 +38,7 @@ import {
 } from "../exec/intervened.js";
 import { taskThread, type ThreadEntry } from "../exec/message-log.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
+import { type QaCheck, taskQa } from "../exec/qa.js";
 import { taskRefusals, type TaskRefusals } from "../exec/refusals.js";
 import { gateApproval, taskRunTo, type RunTo } from "../exec/run-to.js";
 import {
@@ -160,6 +161,11 @@ export interface TaskDetail extends TaskSummary {
    * Absent for a task without any.
    */
   delegated?: DelegatedCommand[];
+  /**
+   * What was found in the task's change after it was merged (`ofs qa`), by the number of the
+   * check, a corrected one as it was corrected. Absent for a task nobody checked.
+   */
+  qa?: QaCheck[];
   /** `x-ofs.finally` steps of the task's end that did not succeed (empty when all did). */
   finallyProblems: FinallyStepSummary[];
   /**
@@ -394,6 +400,7 @@ export function taskDetail(
     finallyProblems: finallyProblems(store, task.id),
     ...taskInterventions(store, task.id),
     ...delegatedCommands(store, task.id),
+    ...taskQa(store, task.id),
     ...taskFindings(store, task.id),
     ...nothingDelivered(store, summary),
   };

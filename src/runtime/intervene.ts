@@ -6,6 +6,7 @@
  * not have; which gates and factories its rules cover is not looked at.
  */
 import { DELEGATE_BY } from "../exec/answerer.js";
+import type { Actor } from "../exec/actor.js";
 import type { IntervenedBy, TakenWork } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import {
@@ -30,6 +31,10 @@ export interface InterventionActor {
   delegate?: string;
   /** Whether the command ran in an interactive terminal; recorded in the event. */
   interactive: boolean;
+  /** The way in, when it is not the command line. */
+  via?: "control-room";
+  /** Who it is, when the way in knows; else whoever runs this process. */
+  actor?: Actor;
 }
 
 /** The task, and the intervention that was recorded. */
@@ -39,15 +44,15 @@ export interface RecordedIntervention {
 }
 
 /** Who the event names: the declared delegate, else the person or the agent that runs `ofs`. */
-function madeBy(
+export function madeBy(
   runtime: Runtime,
-  { delegate, interactive }: InterventionActor,
+  { delegate, interactive, via, actor: known }: InterventionActor,
   action: string,
 ): IntervenedBy {
   if (delegate === undefined) {
-    const actor = commandActor(runtime);
+    const actor = known ?? commandActor(runtime);
     const by = actor.kind === "person" ? "human" : actor.kind;
-    return { by, channel: "cli", interactive, actor };
+    return { by, channel: via ?? "cli", interactive, actor };
   }
   refuseInsideAgentSession(
     runtime,
@@ -62,9 +67,9 @@ function madeBy(
   return {
     by: DELEGATE_BY,
     delegate,
-    channel: "cli",
+    channel: via ?? "cli",
     interactive,
-    actor: delegateActor(delegate),
+    actor: delegateActor(delegate, via),
   };
 }
 

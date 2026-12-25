@@ -47,6 +47,12 @@ export interface TaskPayloadMap {
      * that task's branch as its own log records it: docs/delivery.md.
      */
     onto?: TaskOnto;
+    /**
+     * The task whose landed change caused what this one is to mend (`ofs run --caused-by`,
+     * `ofs qa --fix`), and its landed commit when its log names one. That task's log has a
+     * `qa.recorded` that names this one, written in the same transaction.
+     */
+    causedBy?: TaskCause;
     position: Position;
     factoryDigest?: string;
     /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
@@ -99,6 +105,12 @@ export interface TaskPayloadMap {
     actor?: Actor;
   };
   "task.near_match": NearMatchFound | NearMatchRefused;
+}
+
+/** A finished task whose landed change caused a problem. */
+export interface TaskCause {
+  task: string;
+  commit?: string;
 }
 
 /** One file in which a task's change and a commit's differ. A line starts with its `+` or `-`. */

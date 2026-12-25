@@ -160,6 +160,11 @@ export const StartBody = z.strictObject({
     .array(z.strictObject({ name: line(200), content: z.string() }))
     .max(100)
     .optional(),
+  /**
+   * The landed task that caused what this one is to mend, as `--caused-by` names it: its id, its
+   * ticket key, or the merged commit or pull request it landed.
+   */
+  causedBy: line(500).optional(),
 });
 export type StartBody = z.infer<typeof StartBody>;
 

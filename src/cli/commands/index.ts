@@ -45,6 +45,7 @@ import { noteCommand } from "./note.js";
 import { correctModelsCommand } from "./correct-models.js";
 import { autonomyCommand } from "./autonomy.js";
 import { execCommand, poolCommand } from "./pool.js";
+import { qaCommand } from "./qa.js";
 
 /** Every CLI command, in help order. Later milestones append theirs here. */
 export const commands: readonly CliCommand[] = [
@@ -96,4 +97,5 @@ export const commands: readonly CliCommand[] = [
   autonomyCommand,
   execCommand,
   poolCommand,
+  qaCommand,
 ];

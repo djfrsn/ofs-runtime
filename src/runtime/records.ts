@@ -26,6 +26,7 @@ import {
   factoryState,
   type FactoryState,
 } from "../exec/factory-digest.js";
+import type { TaskCause } from "../exec/events/task.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateHolds } from "../exec/gate-check.js";
 import { waitingText } from "../exec/retry.js";
@@ -150,6 +151,8 @@ export interface TaskSummary {
    * `effort`), read from its log. Absent for a task that asked for none (docs/cli.md).
    */
   effort?: TaskEffort;
+  /** The landed task that caused what this one is to mend (`ofs run --caused-by`); else absent. */
+  causedBy?: TaskCause;
   /**
    * The stack the task's pull request is in, read from its log. Absent when it is in none.
    */
@@ -271,7 +274,7 @@ export function taskSummary(
 
 type CreatedFields = Pick<
   TaskSummary,
-  "factorySource" | "trigger" | "createdBy"
+  "factorySource" | "trigger" | "createdBy" | "causedBy"
 >;
 
 /**
@@ -279,16 +282,15 @@ type CreatedFields = Pick<
  * was read from (414), the poll trigger that started it and who created it.
  */
 function createdFields(events: readonly OfsEvent[]): CreatedFields {
-  const out: CreatedFields = {};
   const created = events.find((e) => e.type === "task.created");
-  if (created?.type !== "task.created") return out;
-  if (created.payload.factorySource !== undefined)
-    out.factorySource = created.payload.factorySource;
-  if (created.payload.trigger !== undefined)
-    out.trigger = created.payload.trigger;
-  if (created.payload.actor !== undefined)
-    out.createdBy = created.payload.actor;
-  return out;
+  if (created?.type !== "task.created") return {};
+  const { factorySource, trigger, actor, causedBy } = created.payload;
+  return {
+    ...(factorySource !== undefined && { factorySource }),
+    ...(trigger !== undefined && { trigger }),
+    ...(actor !== undefined && { createdBy: actor }),
+    ...(causedBy !== undefined && { causedBy }),
+  };
 }
 
 /** What keeps an unfinished task where it is until a person acts (none for a finished one). */

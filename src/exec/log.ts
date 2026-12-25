@@ -18,7 +18,7 @@ import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { describeRenameEvent, startNameText } from "./rename-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
-import { describeInterventionEvent } from "./intervened.js";
+import { causedByText, describeInterventionEvent } from "./intervened.js";
 import { describeMessageEvent } from "./message-log.js";
 import { describePermissionEvent } from "./refusals.js";
 import { nearMatchLogText, resolvedLogText } from "./resolution.js";
@@ -133,7 +133,7 @@ function describeTaskEvent(
 ): string | undefined {
   switch (e.type) {
     case "task.created":
-      return `task created: ${quote(e.payload.request)}${startNameText(e.payload)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ""}${e.payload.effort ? ` (effort ${effortText(e.payload.effort)})` : ""}`;
+      return `task created: ${quote(e.payload.request)}${startNameText(e.payload)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ""}${e.payload.effort ? ` (effort ${effortText(e.payload.effort)})` : ""}${causedByText(e.payload)}`;
     case "task.completed":
       return `task completed`;
     case "task.failed":

@@ -276,7 +276,7 @@ of a model and the prices are keyed by the id (`claude-haiku-4-5` is in the buil
 The driver reads the level off the worker it is given; which level that is, the executor
 decides, highest first: the level the task asked for for the worker's role
 (`ofs run --effort`,
-[`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)),
+[`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json)),
 the role's `reasoningLevel` in the machine config, the worker's own `harness.reasoningLevel`
 from the factory files, and last the level the agent uses by default. No list of levels is kept
 anywhere, because every agent has its own: whether the agent offers the word is settled here and

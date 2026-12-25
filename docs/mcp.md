@@ -90,7 +90,7 @@ review to a pull request.
 
 **The reasoning effort** (`start_task`): `effort` is a list of levels this task runs at, in place
 of the levels the machine config gives the roles — the same forms as `ofs run --effort`
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)):
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json)):
 `["high"]` is the level of the role `implementer` (the one that does the work) and `["reviewer=high"]`
 names another role. One entry per role; the same role twice, an empty level, a level that is not
 a plain word (a letter or digit first, then letters, digits, `-` and `_`, at most 32 characters in
@@ -112,7 +112,7 @@ guarantees as the last run found them, and `runs`, how many runs there were.
 
 **Acceptance criteria** (`start_task`): `criteria` is a list of statements, one per entry, of what
 must be true when the work is done — the same thing `ofs run --criteria` reads from a file
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)).
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json)).
 Best written as outcomes someone can observe, not as instructions
 ([`review.md`](review.md#how-a-criterion-is-written)); any wording is taken.
 They are recorded with the task as `AC1`, `AC2`, ... in the order given, are on the record
@@ -133,7 +133,7 @@ words `ofs run` uses, which names the setting and this field. One that limits th
 characters, the same as `ofs run --name`; anything else is a tool error before the task is created.
 It is in the record of the task and of its gates (field `name`, absent without one), and finds no
 task: the id and the ticket do. Without a `name` the runtime takes one from the first statement of the
-request, at most 80 characters, by the rule of [`ofs run`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json).
+request, at most 80 characters, by the rule of [`ofs run`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json).
 A small model then writes a better one ([cli.md](cli.md#a-title-written-by-a-model)).
 `rename_task` changes it later by the same rule, as [`ofs rename`](cli.md#ofs-rename-task-name)
 does, and the log says that an agent did it over MCP.

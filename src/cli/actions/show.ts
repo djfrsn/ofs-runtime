@@ -12,6 +12,7 @@ import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
 import { findingsText } from "../../exec/findings.js";
 import { interventionBy, interventionText } from "../../exec/intervened.js";
+import { qaLine } from "../../exec/qa.js";
 import { refusalsText } from "../../exec/refusals.js";
 import { targetText } from "../../exec/run-to.js";
 import { TERMINAL_STATUSES } from "../../exec/store.js";
@@ -40,6 +41,7 @@ import {
   withRuntime,
 } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
+import { originLines } from "./show-origin.js";
 import { renderTaskTimes, type TimesTextOptions } from "./show-times.js";
 
 export interface ShowFlags {
@@ -218,38 +220,6 @@ function reportedEffortLines(t: TaskDetail): string {
   if (turns.length === 0) return "";
   const each = turns.map((turn) => `    ${turnEffortLine(turn)}\n`).join("");
   return `  reported effort: ${turnEffortsText(turns)}\n${each}`;
-}
-
-/** The automation that started the task, and the item, the due time or the request it was for. */
-function triggerLine(t: TaskDetail): string {
-  if (t.trigger === undefined) return "";
-  const { automation, key, by, claimant, after } = t.trigger;
-  if (by === "schedule")
-    return `  started by: automation ${automation}, its schedule due ${key}\n`;
-  if (by === "asked")
-    return `  started by: automation ${automation}, asked for ${key}\n`;
-  const claimed = claimant === undefined ? "" : `, claimed as ${claimant}`;
-  const expired =
-    after?.expired === undefined
-      ? ""
-      : `, whose claim ran out ${after.expired}`;
-  const taken =
-    after === undefined ? "" : `, taken over from ${after.by}${expired}`;
-  return `  started by: automation ${automation}, item ${JSON.stringify(key)}${claimed}${taken}\n${urgentLine(t)}`;
-}
-
-/** That the task goes first, and which automation said so; nothing once it has finished. */
-function urgentLine(t: TaskDetail): string {
-  return t.trigger?.urgent !== true || TERMINAL_STATUSES.includes(t.status)
-    ? ""
-    : `  goes first: for a run slot and in the work pool (x-ofs.poll.urgent of automation ${t.trigger.automation})\n`;
-}
-
-/** Who created the task (docs/events.md); nothing for a log that does not say. */
-function createdByLine(t: TaskDetail): string {
-  return t.createdBy === undefined
-    ? ""
-    : `  created by: ${actorText(t.createdBy)}\n`;
 }
 
 /** The acceptance criteria in force, one per line under their id, and the answer that changed them. */
@@ -445,8 +415,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   const t = { ...task, decisionsText };
   io.stdout(`task ${t.id} in ${t.factory.name} (${t.factory.id})\n`);
   io.stdout(labelLines(t));
-  io.stdout(createdByLine(t));
-  io.stdout(triggerLine(t));
+  io.stdout(originLines(t));
   io.stdout(`  request: ${t.request}\n`);
   io.stdout(criteriaLines(t));
   io.stdout(t.decisionsText);
@@ -458,6 +427,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(nearMatchLines(t));
   io.stdout(interventionLines(t));
   io.stdout(delegatedLines(t));
+  io.stdout(qaLine(t.id, t.qa));
   if (t.waiting !== undefined) io.stdout(`  waiting: ${t.waiting}\n`);
   if (t.retryDueAt !== undefined)
     io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);

@@ -108,6 +108,18 @@ const nothingOf = ({
   "nothingDelivered"
 > => (nothingDelivered === undefined ? {} : { nothingDelivered });
 
+/** What was found in the task's change after the merge, and what caused the task; else no fields. */
+const qaOf = ({
+  qa,
+  causedBy,
+}: Pick<TaskDetailView, "qa" | "causedBy">): Pick<
+  TaskDetailView,
+  "qa" | "causedBy"
+> => ({
+  ...(qa !== undefined && { qa }),
+  ...(causedBy !== undefined && { causedBy }),
+});
+
 async function taskDetailView(
   ctx: UiContext,
   taskId: string,
@@ -172,6 +184,7 @@ async function taskDetailView(
     runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
     ...findingsOf(detail),
     ...nothingOf(detail),
+    ...qaOf(detail),
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
   view.documentsLeftOut = detail.documentsLeftOut;

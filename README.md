@@ -235,6 +235,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
 | `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
 | `ofs reviews` | How long a factory's reviews take, what they cost, what they find and how often approved work was sent back, by reviewer model and risk tier. Reads only. |
+| `ofs qa` | Record what was found in a task's change after it was merged, list it, or start a task for it. |
 | `ofs autonomy replay`, `autonomy record` | What a gate's policy says of past tasks, and how it compares with what people answered. |
 | `ofs view check <file>` | Checks a plugin's view for the control room against its schema and limits. |
 | `ofs mcp` | The MCP server for your own coding agent. |

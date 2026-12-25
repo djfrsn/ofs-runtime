@@ -9,9 +9,11 @@ import type { DelegatedCommand } from "./delegated.js";
 import type {
   InterventionKind,
   OfsEvent,
+  PayloadMap,
   TaskIntervenedPayload,
 } from "./events.js";
 import { quote } from "./finally-log.js";
+import { describeQaEvent } from "./qa.js";
 import type { Store } from "./store.js";
 
 /** One intervention as every reader carries it: its event's payload, and when. */
@@ -82,9 +84,15 @@ export function interventionBy(payload: TaskIntervenedPayload): string {
   return payload.actor === undefined ? payload.by : actorText(payload.actor);
 }
 
-/** An intervention's line in the text log; undefined for every other event. */
+/** What caused a task, at the end of its first line in the text log. */
+export const causedByText = ({
+  causedBy,
+}: PayloadMap["task.created"]): string =>
+  causedBy === undefined ? "" : ` (caused by task ${causedBy.task})`;
+
+/** The line in the text log of an intervention or a check after the merge; else undefined. */
 export function describeInterventionEvent(e: OfsEvent): string | undefined {
-  if (e.type !== "task.intervened") return undefined;
+  if (e.type !== "task.intervened") return describeQaEvent(e);
   const { by, delegate, channel, text } = e.payload;
   const who =
     by === "runtime"

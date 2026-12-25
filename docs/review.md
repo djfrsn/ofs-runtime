@@ -74,7 +74,7 @@ exactly as before. The mapping is read again for each turn and each reviewer tha
 
 A role is also how one task asks for another reasoning level: `ofs run --effort high` is the
 level of the role `implementer` for that task only, and `--effort reviewer=high` the reviewer's
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)).
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json)).
 A worker without a role is reached by no `--effort`: the level is asked for by role.
 
 The level a **review** runs at is resolved when the visit starts and recorded in its
@@ -702,6 +702,30 @@ Causes of `review.post_failed`:
 | `unknown-identity`, `identity-failed` | The stage names an identity this machine does not declare, or its source gave no token |
 | `gh-failed` | `gh api` failed (and the comment form failed too, when it was tried) |
 | `bad-answer` | `gh api` answered something that is not the review it created, or the stage's outputs are not a review result |
+
+## What was found after the merge
+
+A review approves work, and nothing in its own record says when that was wrong. What is found in
+the change once it is merged is recorded on the task that made it, with [`ofs qa`](cli.md#ofs-qa-task-accepted--returned--not-checked---found-what---from-file---fix---json)
+or the control room's API, so that a reviewer can later be measured by what it let through. A
+person who tries the change, an agent and a QA team outside the factory all feed the same record.
+
+A check looks at one task's change and ends as **accepted**, **returned** (it found a problem) or
+**not checked** (it could not be made). Its findings have the severities and
+[categories](#the-kind-of-each-finding) of a review's findings, so the two can be laid side by side.
+Two things are said by whoever records the check, and never guessed:
+
+- **what the reviewer had said of the same problem** (`review`): it `blocked` on it, `noted` it, or
+  was `silent`. Left out, the check says that this was not compared, and claims nothing about the
+  reviewer. Of a problem that is not sorted yet, this reads as "not sorted yet" too;
+- **how it is known that this task caused it** (`cause`): `first-red`, `reproduced`, or `said`, which
+  is what it reads as when left out.
+
+The record changes nothing about the task, which has ended. A fix is a task of its own: `ofs qa
+--fix` or `ofs run --caused-by <task>` starts it, and the two are linked both ways.
+
+No number is made of the record yet, and no agent of the runtime writes it by itself. It is not
+among the [published events](published-events.md#what-is-left-out) yet, so a plugin does not see it.
 
 ## Measuring reviewers: `ofs bench reviewers`
 

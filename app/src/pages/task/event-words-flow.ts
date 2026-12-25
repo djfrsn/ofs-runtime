@@ -56,6 +56,25 @@ export const SAYS_FLOW = {
     plain("play", "Task retried", ...quiet(who(p), str(p["note"]))),
   "task.resolved": (p) =>
     plain("check", "Task marked resolved", ...quiet(who(p), str(p["note"]))),
+  // A check that found a problem speaks of the change, not of this task's run: the row stays plain.
+  "qa.recorded": (p) => {
+    const found = list(p["findings"]).map((one) => str(obj(one)["what"]));
+    const result = (str(p["result"]) ?? "").replace("-", " ");
+    return {
+      ...(result === "accepted" ? good : plain)(
+        "eye",
+        "Checked after the merge: ",
+        { strong: result },
+        ...quiet(
+          `cycle ${num(p["cycle"]) ?? 1}`,
+          p["replaces"] === undefined ? undefined : "corrected",
+          str(p["fix"]) && `task ${str(p["fix"])} started for it`,
+          str(obj(p["actor"])["name"]) ?? str(p["by"]),
+        ),
+      ),
+      quote: found.length === 0 ? str(p["note"]) : found.join(" · "),
+    };
+  },
   "task.renamed": (p) =>
     str(p["name"]) === undefined
       ? plain("edit", "The task's name was taken away", ...quiet(who(p)))

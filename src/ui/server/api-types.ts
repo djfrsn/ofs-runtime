@@ -611,6 +611,43 @@ export interface CriteriaProposalView {
 }
 
 /** A task on its page. Its fields stand by name: a new one goes in its place, not at the end. */
+/** One check of a task's change after it was merged (`ofs qa`, docs/review.md). */
+export interface QaCheckView {
+  /** Which check of the task it is, from 1. */
+  cycle: number;
+  result: "accepted" | "returned" | "not-checked";
+  /** What was looked at. */
+  commit?: string | undefined;
+  note?: string | undefined;
+  findings: QaFindingView[];
+  /** Groups the checks one QA run made on several tasks. */
+  run?: string | undefined;
+  /** Set on a correction, which stands in the place of what it corrects. */
+  replaces?: number | undefined;
+  /** The task that was started for what was found. */
+  fix?: string | undefined;
+  by: string;
+  delegate?: string;
+  channel: string;
+  actor?: ActorView;
+  at: string;
+}
+
+/** A problem a check found. Without `severity` and `category` it is not sorted yet. */
+interface QaFindingView {
+  severity?: string | undefined;
+  category?: string | undefined;
+  what: string;
+  shown?: string | undefined;
+  file?: string | undefined;
+  line?: number | undefined;
+  /** What the reviewer had said of it. Absent: that was not compared, and nothing is claimed. */
+  review?: "blocked" | "noted" | "silent" | undefined;
+  /** How it is known that this task caused it; absent reads as `said`. */
+  cause?: "first-red" | "reproduced" | "said" | undefined;
+  before?: string | undefined;
+}
+
 export interface TaskDetailView
   extends TaskRowView,
     StepInDetail,
@@ -624,8 +661,12 @@ export interface TaskDetailView
   answeredGates?: AnsweredGateView[];
   /** Who created the task. */
   createdBy?: ActorView;
+  /** The landed task that caused what this one is to mend, with its commit; absent without one. */
+  causedBy?: { task: string; commit?: string };
   /** The latest criteria the factory proposed for the task; absent when it proposed none. */
   criteriaProposal?: CriteriaProposalView;
+  /** What was found in its change after the merge, by check; absent for a task nobody checked. */
+  qa?: QaCheckView[];
   /** The task's recorded decisions, oldest first; absent while it has recorded none. */
   decisions?: DecisionView[] | undefined;
   /** The pull request the task delivered; absent until it has one. */

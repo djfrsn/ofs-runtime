@@ -50,6 +50,7 @@ import {
   type TaskSummary,
 } from "./records.js";
 import { chooseFactory } from "./choose-factory.js";
+import { type CausedBy, causeOf } from "./cause.js";
 import { earlierWith, type EarlierTask } from "./earlier.js";
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
@@ -195,6 +196,8 @@ export interface StartOptions extends RunHooks {
    * ticket key only one task of that factory carries (decision 403).
    */
   onto?: string;
+  /** The landed task that caused what this one is to mend (`ofs run --caused-by`, `cause.ts`). */
+  causedBy?: CausedBy;
   /**
    * Documents the person attaches to the task (`ofs run --attach`, the MCP tool `start_task`).
    * A batch that breaks a rule of docs/execution.md throws before the task is created.
@@ -435,12 +438,15 @@ async function startOn(
     options,
     factorySource,
   );
+  const cause = causeOf(runtime, entry, options);
+  if (cause !== undefined) createOptions.causedBy = cause.record;
   const task = prepared.store.transaction(() => {
     const created = prepared.executor.createTask(
       options.request,
       createOptions,
     );
     options.onCreated?.(created.id);
+    cause?.tell(created.id);
     return created;
   });
   const summary = taskSummary(entry, task, prepared.store);

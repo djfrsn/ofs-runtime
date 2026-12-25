@@ -29,7 +29,7 @@ const BLOCK_KINDS = [
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
 /** What kind of problem a finding is, a note as well as one that blocks. It decides nothing. */
-const FINDING_CATEGORIES = [
+export const FINDING_CATEGORIES = [
   "criterion",
   "wrong-behaviour",
   "regression",
@@ -44,6 +44,11 @@ const FINDING_CATEGORIES = [
 ] as const;
 
 export type FindingCategory = (typeof FINDING_CATEGORIES)[number];
+
+/** How bad a finding is, worst first. */
+export const FINDING_SEVERITIES = ["high", "medium", "low"] as const;
+
+export type FindingSeverity = (typeof FINDING_SEVERITIES)[number];
 
 const CATEGORY_LIST = FINDING_CATEGORIES.map((c) => `\`${c}\``).join(", ");
 
@@ -138,7 +143,7 @@ export const REVIEW_RESULT_SCHEMA: JsonObject = {
         properties: {
           file: { type: "string", minLength: 1 },
           line: { type: "integer", minimum: 1 },
-          severity: { type: "string", enum: ["high", "medium", "low"] },
+          severity: { type: "string", enum: [...FINDING_SEVERITIES] },
           description: { type: "string", minLength: 1 },
           blocks: { type: "string", enum: [...BLOCK_KINDS] },
           // Neither required nor held to the list: a review is never asked again for a category.

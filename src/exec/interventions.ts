@@ -1,9 +1,9 @@
-import { isObject } from "../load/json.js";
 import { noteActor, type Actor } from "./actor.js";
 import { UnknownTaskError } from "./errors.js";
 import type { DelegatedFields } from "./event-payloads.js";
 import { newEvent, type NewEvent, type PayloadMap } from "./events.js";
 import { rootRunId } from "./ids.js";
+import { mergedStages, recordedMerge } from "./landed.js";
 import type { Phase, Position } from "./position.js";
 import type { TaskResolution } from "./resolution.js";
 import { TERMINAL_STATUSES, type Store } from "./store.js";
@@ -124,18 +124,10 @@ function landedAs(
 ): string | undefined {
   if (resolved?.commit !== undefined)
     return `it is resolved with commit ${resolved.commit.slice(0, 12)}`;
-  let merged = false;
-  for (const event of store.eventsOf(taskId, [
-    "task.intervened",
-    "task.retried",
-  ])) {
-    if (event.type === "task.retried") merged = false;
-    else if (event.payload.kind === "merge") merged = true;
-  }
-  if (merged) return "a merge of its pull request is recorded";
-  for (const [stage, { outputs }] of Object.entries(store.outputs(taskId)))
-    if (isObject(outputs) && outputs["result"] === "merged")
-      return `stage ${stage} ended with result merged`;
+  if (recordedMerge(store, taskId) !== undefined)
+    return "a merge of its pull request is recorded";
+  const stage = mergedStages(store, taskId).at(-1)?.stage;
+  if (stage !== undefined) return `stage ${stage} ended with result merged`;
   return undefined;
 }
 

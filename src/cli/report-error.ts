@@ -8,6 +8,7 @@ import { FactoryChangedError } from "../exec/factory-digest.js";
 import { GateNoteError } from "../exec/gate-note-write.js";
 import { GateAnswerError } from "../exec/gates.js";
 import { InterventionError } from "../exec/interventions.js";
+import { QaError } from "../exec/qa-ask.js";
 import { ImproveError } from "../improve/record-write.js";
 import { PluginError } from "../plugins/errors.js";
 import { MachineConfigError } from "../registry/config.js";
@@ -38,6 +39,7 @@ const USAGE_ERRORS = [
   WorkspaceError,
   ImproveError,
   PluginError,
+  QaError,
 ];
 
 /** Prints an error the way every command does and returns its exit code. */

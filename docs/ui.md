@@ -580,7 +580,7 @@ which of these it is, and keeps what it read last, marked with its age.
 ### Acting from the page
 
 The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, gives a person's commands for one task
-(cancel, retry, resolve and accept), dismisses a proposal of the improve loop, labels a sample of a
+(cancel, retry, resolve and accept), records what was found in a task's merged change, dismisses a proposal of the improve loop, labels a sample of a
 scorer, publishes the draft of a scorer, asks for an automation to run now, registers a factory or a checkout, and starts and stops
 the runner of the machine. Those are the
 things it changes, with three settings of the machine (how many tasks run at once, where a factory
@@ -664,7 +664,8 @@ command that gives the same answer from a terminal. No answer carries a CORS hea
 set, `form-action 'none'` stays in the policy, and no answer names a path of this machine.
 
 **Starting a task** is `POST /api/act/start`, behind the same checks. Its body is `factory` (the
-id), `request`, and any of `ticket`, `name`, `criteria` and `documents`. The criteria are text, in the format of
+id), `request`, and any of `ticket`, `name`, `criteria`, `documents` and `causedBy` (the landed task
+that caused the problem, as `ofs run --caused-by` takes it; one that cannot be a cause is answered 422). The criteria are text, in the format of
 a criteria file ([`cli.md`](cli.md)), and never the path of one: the server opens no file a page
 names. `documents` is a list of `name` and `content`, the whole text of each file a person chose,
 under the rules of `--attach` ([`execution.md`](execution.md)); for them the body of this act alone
@@ -709,6 +710,19 @@ route answers, exactly as `ofs cancel` does ([`cli.md`](cli.md)): they are comma
 files declare, run with the environment the machine config lets commands have, and the request
 takes as long as they do. A task a runner is working on is stopped by that runner, which runs the
 steps itself. The page asks once before it cancels, and before it marks a task resolved.
+
+**A check of a merged change** is `POST /api/act/task/qa`, behind the same checks. Its body
+(`src/app/act-qa.ts`) is `task` (whatever [`ofs qa`](cli.md#ofs-qa-task-accepted--returned--not-checked---found-what---from-file---fix---json)
+takes: an id, a ticket key, or the merged commit or pull request), the fields of the event a person
+gives (`result`, `commit`, `note`, `run`, `replaces` and `findings`), and `fix`, which queues one task
+for what was found. It goes through the function the command calls (`recordQa`), so the record is
+the same but for `channel: "control-room"`, `interactive: false` and the actor's `via`. As on the
+command line an agent may record one: a session that may start a task may, and a delegate the
+config declares needs no rule for it. The answer is that of the commands above with `cycle`, and
+`fix`, the id of the new task. A check that breaks a rule is answered 422, a task, commit or pull
+request that is not there 404. The read of a task (`GET /api/task/<id>`) has the checks as `qa`
+and the task's cause as `causedBy`. No page draws them yet, but for the row of the event in the
+task's log.
 
 **A factory file drafted on the page** has two acts, behind the same checks
 ([`ui-transition.md`](design/ui-transition.md), section 11.10). Both take `factory` and `scorer`,

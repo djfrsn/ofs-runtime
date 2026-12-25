@@ -583,7 +583,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--name N] [--ticket K] [--onto T] [--attach <file>] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--name N] [--ticket K] [--onto T] [--caused-by T] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -636,6 +636,14 @@ gate that would leave the task with more (`ofs answer --criteria`, `--add-criter
 nothing logged. The message names the setting and says to split the work. A long list of
 criteria is a task that is too broad, and the numbers say how long the lists are
 ([`ui.md`](ui.md#the-numbers)).
+
+**`--caused-by <task>`** says that a landed task of the same factory caused the problem this one is
+to mend. It takes that task's id, its ticket key, or the merged commit or the pull request (its
+number or address) it landed. The new task records it (`caused by` in `ofs show`, field `causedBy`),
+and the causing task gets a returned check that names the new task and has the name it starts with
+as what was found, with severity and category "not sorted yet" ([`ofs qa`](#ofs-qa-task-accepted--returned--not-checked---found-what---from-file---fix---json)).
+Both are written together. A cause that has not finished, landed nothing as far as its log says, or
+is of another factory is refused (exit 2), and no task starts.
 
 **`--effort <level>`** runs this task at that reasoning level, in place of the level the machine
 config gives the role (`roles.<role>.reasoningLevel`, [`config.md`](config.md)). Hard work can
@@ -2939,9 +2947,10 @@ field (`ofs show`, `ofs tasks`):
 What a person or an agent does to a task from outside the factory belongs in the task's record.
 The runtime notices some pushes and merges by itself
 ([`delivery.md`](delivery.md#what-the-runtime-notices)); anything else is recorded by whoever did
-it, with one of two commands. A push or a merge it noticed as well counts once in the numbers, so
-telling it is never wrong. Each command appends one event, `task.intervened`
+it, with `ofs take` or `ofs note`. A push or a merge it noticed as well counts once in the numbers, so
+telling it is never wrong. Each of the two appends one event, `task.intervened`
 ([`events.md`](events.md#what-was-done-to-a-task-from-outside)), and changes nothing about the task.
+What was found in its change after the merge is recorded with a third, `ofs qa`.
 
 ### `ofs take <task> --branch <name> [--commit <sha>] [--text "<why>"] [--as <delegate>] [--json]`
 
@@ -2987,6 +2996,83 @@ ofs note X-search "reran the Windows check by hand" --kind rerun
 `take` is a kind too, and only `ofs take` records it, since it names a commit and a branch. Any
 other word is refused, and the message names the kinds.
 
+### `ofs qa <task> [accepted | returned | not-checked] [--found "<what>"] [--from <file>] [--fix] [--json]`
+
+Records what was found in a task's change after it was merged;
+[`review.md`](review.md#what-was-found-after-the-merge) says what that is for. It appends one event
+to the task's log, `qa.recorded` ([`events.md`](events.md#what-was-found-after-the-merge)), and
+changes nothing about the task: its status, its numbers and where it goes stay as they are.
+
+```console
+$ ofs qa 411 returned --found "the save button does nothing" --severity high --category regression
+recorded for task t-k3m9qa in web-factory: cycle 1 returned by alex (person) via cli, 1 finding
+  start a task for it with: ofs qa t-k3m9qa --replaces 1 --fix
+  or, in a factory that requires acceptance criteria, with: ofs run "<request>" --factory web-factory --criteria <file> --caused-by t-k3m9qa
+  the task is unchanged (completed); see its checks with: ofs qa t-k3m9qa
+```
+
+A check ends as `accepted` (it found nothing), `returned` (it found a problem) or `not-checked`
+(it could not be made). A returned one has at least one finding, and the two others have none.
+Without a result, and with no option but `--json`, the command lists the checks of the task.
+`ofs show` has one line for them, and all of them in the field `qa` with `--json`.
+
+`<task>` is a task id or a ticket key, and also what the task landed: its merged commit (at least 7
+characters of it), or its pull request's number (`411`, `#411`) or address. That is looked up in
+what the logs of the tasks say they landed: a stage that ended with `result: merged`, the commit
+of `ofs resolve`, or a merge that was noticed or recorded; no forge is asked. When no task landed
+it, or several did, nothing is recorded and the message says so. A word that is a ticket key is read
+as one first: where keys are plain numbers, write `#411` for the pull request. For a change somebody merged by
+hand and the runtime did not see, record the merge first: `ofs note <task> "<text>" --kind merge`.
+
+| Option | What it says |
+| --- | --- |
+| `--found <what>` | What is wrong |
+| `--severity <severity>` | `high`, `medium` or `low` |
+| `--category <category>` | What kind of problem it is, from [the list of the review's findings](review.md#the-kind-of-each-finding) |
+| `--shown <how>` | How it was seen: a command, a test, a picture's name |
+| `--review <said>` | What the task's reviewer had said of the same problem: `blocked`, `noted` or `silent`. Left out, it reads as "not compared", or as "not sorted yet" where severity and category are missing too: nothing guesses it |
+| `--cause <cause>` | How it is known that this task caused it: `first-red` (a test is green before the task's commit and red from it on), `reproduced` (the same steps pass before it and fail after it) or `said`, which is how it reads when left out |
+| `--before <sha>` | The commit before, which `first-red` and `reproduced` need and `said` does not take |
+| `--commit <sha>` | What was looked at; else the commit the task landed. An abbreviated one must be found in the task's repositories, a full one is taken as it is |
+| `--note <text>` | Anything else about the check |
+| `--run <text>` | One line of at most 100 characters that groups the checks one QA run made on several tasks |
+| `--replaces <cycle>` | Corrects the check with this number |
+| `--from <file>` | Reads the check from a file, in place of the options above |
+| `--fix` | Queues one new task for what was found |
+| `--as <delegate>` | Records it as that delegate's ([below](#who-may-record)) |
+
+**Several findings** go in a file with the fields of the event. The result may be in the file or on
+the command line:
+
+```json
+{
+  "result": "returned",
+  "note": "on a phone",
+  "findings": [
+    { "what": "the save button does nothing", "severity": "high", "category": "regression",
+      "file": "src/save.ts", "line": 12, "shown": "npm run e2e", "review": "silent" },
+    { "what": "the hint names the wrong key", "severity": "low", "category": "false-statement" }
+  ]
+}
+```
+
+**A correction** is a second record with `--replaces`: it has the number of the check it takes the
+place of, readers show it instead, and the log keeps both. Nothing is edited or deleted.
+
+**`--fix` starts one new task**; the checked one is never opened again. The new task's request is the
+findings, it says what caused it, and the check names it: the same link as
+[`ofs run --caused-by`](#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json) leaves.
+The task and the check are written together or not at all. It is queued, not run here, and the log
+must record that the checked task landed. `ofs qa <task> --replaces <cycle> --fix`, with nothing
+else, starts it for a check that was recorded before; a check that has a task already gets no
+second one. With `--fix` a finding may lack its severity and category, which then read as "not
+sorted yet" until a correction sets them. A factory that requires criteria refuses `--fix`: write
+them, and start the task with `ofs run --criteria <file> --caused-by <task>`, which records a check
+of its own on the causing task.
+
+The task must have ended, and be completed or have landed. A check that breaks a rule is refused
+with what is allowed.
+
 ### Who may record
 
 Anyone: a person, with or without a terminal, and an agent, in a coding agent's shell or in a turn
@@ -2996,7 +3082,7 @@ as that delegate's; the name must be declared under `delegates` in the machine c
 in a turn of a task is nobody's delegate, so there `--as` is refused; without it the record is made.
 
 `<task>` is a task id, or a ticket key of the factory the current directory chooses. `ofs show`
-lists what was recorded under `done from outside the factory`, and `ofs show --json` as
+lists what `ofs take` and `ofs note` recorded under `done from outside the factory`, and `ofs show --json` as
 `interventions`; `ofs log` has a line for each. `--json` prints the task's id and the record. Run
 twice, a command records twice. A refusal exits with 2 and records nothing.
 

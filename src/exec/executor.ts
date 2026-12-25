@@ -804,6 +804,8 @@ export class Executor {
        * the parent's own log before this is called (docs/delivery.md).
        */
       onto?: TaskOnto;
+      /** The landed task that caused what this one mends; looked up before this is called. */
+      causedBy?: PayloadMap["task.created"]["causedBy"];
       documents?: readonly DocumentCandidate[];
       /** Where the factory was read from (`src/registry/factory-source.ts`, 414). */
       factorySource?: FactorySourceRecord;
@@ -860,6 +862,7 @@ export class Executor {
       if (options.trigger !== undefined)
         created.trigger = { ...options.trigger };
       if (options.onto !== undefined) created.onto = options.onto;
+      if (options.causedBy !== undefined) created.causedBy = options.causedBy;
       if (options.factorySource !== undefined)
         created.factorySource = options.factorySource;
       if (options.harness !== undefined) created.harness = options.harness;

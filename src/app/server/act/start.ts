@@ -27,6 +27,7 @@ const runCommand = (body: StartBody) =>
     body.factory,
     ...(body.ticket === undefined ? [] : ["--ticket", body.ticket]),
     ...(body.name === undefined ? [] : ["--name", body.name]),
+    ...(body.causedBy === undefined ? [] : ["--caused-by", body.causedBy]),
     "--",
     body.request,
   ]);
@@ -48,6 +49,7 @@ function startOf(
   };
   if (body.ticket !== undefined) start.ticket = body.ticket;
   if (body.name !== undefined) start.name = body.name;
+  if (body.causedBy !== undefined) start.causedBy = { task: body.causedBy };
   if (body.criteria !== undefined && body.criteria.trim() !== "") {
     const read = parseCriteria(body.criteria);
     if (read.criteria === undefined)

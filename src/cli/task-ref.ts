@@ -31,7 +31,7 @@ export interface TaskRefWhere {
  * that identifies **several** is not one of them: the key cannot be looked up, and the refusal
  * says what to do instead — most of the commands that take a task take no `--factory`.
  */
-async function factoryHere(
+export async function factoryHere(
   where: TaskRefWhere,
   named: string,
 ): Promise<RegisteredFactory | undefined> {

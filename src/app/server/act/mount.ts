@@ -27,6 +27,7 @@ import {
   AUTOMATION_RUN_PATH,
   AutomationRunBody,
 } from "../../act-automation.js";
+import { QA_PATH, QaBody } from "../../act-qa.js";
 import { LABEL_PATH, LabelBody } from "../../act-label.js";
 import { DismissBody, DISMISS_PATH } from "../../act-improve.js";
 import {
@@ -57,6 +58,7 @@ import { checkDraftFor, publishDraftFor } from "./draft.js";
 import { labelFor } from "./label.js";
 import { dismissFor } from "./improve.js";
 import { ActRefused, refusal } from "./refused.js";
+import { qaFor } from "./qa.js";
 import { disableFor, enableFor } from "./plugins.js";
 import { registerFor } from "./register.js";
 import { actOnRunner, type RunnerStart } from "./runner.js";
@@ -155,6 +157,13 @@ export function mountAct(
   );
   act(AUTOMATION_RUN_PATH, AutomationRunBody, (identity, body) =>
     runAutomationFor(env, starterOf(identity, false), body),
+  );
+  act(QA_PATH, QaBody, (identity, body) =>
+    qaFor(
+      env,
+      { acts: actsOf(identity, false), starter: starterOf(identity, false) },
+      body,
+    ),
   );
   // The act is named by the address, so a request is to one command and its body cannot say another.
   for (const kind of TASK_ACTS)

@@ -183,6 +183,8 @@ describe("import graph of the control room", () => {
       "exec/home: ofsHome",
       "exec/home: withEnvFile",
       "exec/interventions: InterventionError",
+      // Recording a check of a merged change (`act/qa.ts`): its error, and the one function.
+      "exec/qa-ask: QaError",
       "exec/task-name: renameProblem",
       // Dismissing a proposal (`act/improve.ts`): the loop's error, and the one function.
       "improve/record-write: ImproveError",
@@ -216,6 +218,7 @@ describe("import graph of the control room", () => {
       "runtime/human: retryTask",
       "runtime/human: sendMessage",
       "runtime/label: labelSample",
+      "runtime/qa: recordQa",
       "runtime/records: LookupError",
       // A new name, which whoever may start a task may give (1016).
       "runtime/rename: renameTask",
@@ -240,8 +243,10 @@ describe("import graph of the control room", () => {
       /^import (?!type )/m,
     );
   });
+});
 
-  it("the walker does find human.ts from the fixture script (control)", () => {
+describe("the walk these tests are made with", () => {
+  it("does find human.ts from the fixture script (control)", () => {
     expect(reach([join(SRC, "ui/fixture/make-fixture-home.ts")])).toContain(
       "runtime/human.ts",
     );
