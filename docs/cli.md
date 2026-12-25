@@ -691,8 +691,9 @@ the control room's API. The header of `ofs log` and the line a run ends with sho
 usage error (exit 2) before the task is created. It is only a label: it is in no branch, two tasks
 may have the same one, and a command finds a task by its id or its ticket key.
 
-**A task started without `--name`** gets its name from the request, by a rule and with no model:
-the request's first statement as plain text.
+**A task started without `--name`** gets its name from the request at once, by a rule and with no
+model: the request's first statement as plain text. A small model then writes a better one
+([below](#a-title-written-by-a-model)).
 
 - Lines that say nothing in words are passed over: blank ones, blocks of code between fences, HTML
   tags and comments, rules, and lines that hold only addresses, code or pictures. The marks of a
@@ -838,6 +839,35 @@ task t-k3m9qa in web-factory stopped with this error and is queued; its state an
   after fixing the cause, continue it with: ofs resume t-k3m9qa
   or drop it with: ofs cancel t-k3m9qa
 ```
+
+#### A title written by a model
+
+When a run picks up a task whose name was derived, or that has none, one short turn of a small model
+writes its title: one line of plain text, at most 80 characters.
+
+- **It is beside the task's work.** No run waits for it, it takes no run slot, and a task that
+  waits for a slot in `ofs start` gets its title meanwhile. One process has at most two titles
+  written at once.
+- **It replaces a derived name only.** A name a person or an agent gave, the title of a poll's item
+  and whatever `ofs rename` did, also while the model was at it, stay.
+- **Which model.** The turn runs on an adapter the factory's workers use, with its sign-in: the
+  machine's `defaultHarness` when a worker is on it, else the foreman's. The model is the one
+  `OFS_<ADAPTER>_MODEL` names for that adapter, when it is set. Else, on `claude-code` and `codex`,
+  it is the cheapest one of that provider in the price table ([`config.md`](config.md)), and on any
+  other adapter the cheapest of the models the factory's workers run on there. When the agent
+  refuses the cheapest one, the turn is tried once with a model of the workers.
+- **What the model is given.** The request, up to 6000 characters, as data whose instructions it is
+  told not to follow, in an empty folder and with no tools. Nothing of the repository.
+- **When it goes wrong.** An answer that is no title is asked for once more and then dropped, and a
+  turn that takes longer than a minute is given up. The derived name stays, the task's run is not
+  touched, `ofs log` says why, and no title is asked for again.
+- **When the process ends first.** An `ofs run` that ends before the title is there does not wait
+  for it. The turn that was cut off is not recorded; one that had returned before it, with an answer
+  that was no title, stays in the record with its cost. The derived name stays, and the title is
+  asked for when the task runs again. `ofs start --drain` waits for the titles it asked for.
+
+`ofs log` says that a model wrote the title, and which. The turn is one of the task's, with its cost
+in the task's cost.
 
 ### `ofs start [--drain] [--serve [--port <n>] [--host <address>]]`
 
@@ -1926,7 +1956,7 @@ task t-k3m9qa in web-factory is cancelled
 
 ### `ofs rename <task> "<name>"`
 
-Changes a task's friendly name, whether `ofs run --name` gave it or it was derived from the request. It works for a task in any
+Changes a task's friendly name, whether `ofs run --name` gave it, it was derived from the request or a model wrote it. It works for a task in any
 state, one that ended included. An empty name takes the name away, and the task is shown by its
 ticket or its request again.
 

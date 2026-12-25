@@ -11,7 +11,6 @@
 import { readFileSync } from "node:fs";
 import type { z } from "zod";
 import {
-  BROWSER_TITLE,
   BrowserIssue,
   BrowserRun,
   type Colour,
@@ -19,6 +18,7 @@ import {
   decide,
   type Failure,
   failuresOf,
+  isBrowserIssue,
 } from "./browser-issue.ts";
 import { askForFix, comment, FIX_LABEL, gh, WORKFLOW } from "./fix-issue.ts";
 
@@ -42,14 +42,14 @@ function runsOfMain(): BrowserRun[] {
   );
 }
 
-/** CI's own issues with the title: anyone can open one that is called the same. */
+/** CI's own issues for a red suite: anyone can open one that is called the same or holds the mark. */
 function openIssues(): BrowserIssue[] {
   const creator = encodeURIComponent(WORKFLOW);
   return listed(
     BrowserIssue,
     `repos/{owner}/{repo}/issues?state=open&creator=${creator}&sort=created&direction=asc&per_page=100`,
     '.[] | select(.pull_request == null) | {title, body: (.body // ""), url: .html_url, labels: [.labels[].name]}',
-  ).filter(({ title }) => title === BROWSER_TITLE);
+  ).filter(isBrowserIssue);
 }
 
 function readFailures(path: string): Failure[] {

@@ -260,6 +260,12 @@ const visitEvents: VisitEvent[] = [
 ];
 
 describe("one visit in depth", () => {
+  it("holds no turn that wrote the task's title beside it", () => {
+    const title = { kind: "title", attempt: 1 };
+    const events = [event(1, "turn.completed", "build", title)];
+    expect(detailOf(events).turns).toEqual([]);
+  });
+
   it("gives its checks run by run, its permissions, the runtime's commits and its turns", () => {
     expect(detailOf(visitEvents)).toEqual({
       worker: "builder",

@@ -312,7 +312,9 @@ export type TurnKind =
   /** Scope worker: decide whether a conditional gate opens. */
   | "gate"
   /** LLM judge (scorers, benchmark success criteria). */
-  | "judge";
+  | "judge"
+  /** Write the title of a task nobody named, beside its work (`src/runtime/title.ts`). */
+  | "title";
 
 export interface TurnRequest {
   taskId: string;
@@ -361,10 +363,7 @@ export interface TurnRequest {
     attempt?: number;
     gate?: string;
   };
-  /**
-   * Limits of this turn (`x-ofs.turn` of the stage, else the factory default). Omitted: the
-   * driver's own default. See `TurnLimits` above and docs/harness.md.
-   */
+  /** Limits of this turn (`x-ofs.turn` of the stage, else the factory's). Omitted: the driver's own (docs/harness.md). */
   limits?: TurnLimits;
   signal?: AbortSignal;
   /**

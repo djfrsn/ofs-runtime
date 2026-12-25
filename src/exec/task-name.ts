@@ -8,6 +8,10 @@ import { NOT_ONE_LINE } from "./gate-note-types.js";
 
 /** The longest name, in characters. */
 const TASK_NAME_MAX = 100;
+/** The longest title a model may write, in characters: as long as a derived name may be. */
+export const WRITTEN_TITLE_MAX = 80;
+/** Marks of Markdown: code, bold, a link, and what a heading, a list or a quotation begins with. */
+const MARKDOWN = /`|\*\*|\]\(|^(?:#{1,6}|[-*+>]|\d+[.)])\s/;
 /** The longest title taken from a work source: a person wrote it there, so it is not cut. */
 const SOURCE_TITLE_MAX = 256;
 
@@ -28,6 +32,19 @@ export function taskNameProblem(name: string): string | undefined {
  */
 export const renameProblem = (name: string): string | undefined =>
   name.trim() === "" ? undefined : taskNameProblem(name);
+
+/** Why a model's `title` cannot be a task's title, or undefined when it can. */
+export function writtenTitleProblem(title: string): string | undefined {
+  if (NOT_ONE_LINE.test(title))
+    return "a title is one line, and this one holds a line break or a control character";
+  if (!/\p{L}/u.test(title)) return "a title says something in words";
+  if (MARKDOWN.test(title))
+    return "a title is plain text, and this one has marks of Markdown";
+  const { length } = [...title];
+  return length > WRITTEN_TITLE_MAX
+    ? `a title is at most ${WRITTEN_TITLE_MAX} characters, and this one has ${length}`
+    : undefined;
+}
 
 /** The name a task starts with, and where it came from; neither for a task without one. */
 export interface StartName {

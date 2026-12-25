@@ -10,8 +10,15 @@ import { z } from "zod";
 import { FIX_LABEL, type FixIssue, plain } from "./fix-issue.ts";
 import { namer } from "./time-budget.ts";
 
-/** The issue is found by its title, so a person who renames it gets another one. */
+/** The title when no report names a failed test. Every issue had it before titles named one. */
 export const BROWSER_TITLE = "The browser suite is red on main";
+/**
+ * The line by which CI finds its own issue again, whatever failed since and whatever it is called
+ * now. It is a comment of Markdown, which the forge does not show.
+ */
+const BROWSER_MARK = "<!-- the browser suite is red on main -->";
+/** The longest title, in characters: the list of tasks shows no more of one. */
+const TITLE_MAX = 80;
 /** How many failures the issue shows, and how much of each. */
 const FAILURES_SHOWN = 10;
 const LINES_SHOWN = 4;
@@ -103,6 +110,33 @@ function failureList(failures: readonly Failure[]): string {
   ].join("\n\n");
 }
 
+/** Names the first failed test, or the file that failed itself, and how many more there are. */
+function browserTitle(failures: readonly Failure[]): string {
+  const [first] = failures;
+  if (first === undefined) return BROWSER_TITLE;
+  const start = "Browser suite red: ";
+  const more = failures.length - 1;
+  const end = more > 0 ? ` and ${more} more` : "";
+  const name = [
+    ...short(first.test ?? first.file)
+      .replace(/\s+/g, " ")
+      .trim(),
+  ];
+  const room = TITLE_MAX - start.length - end.length;
+  const shown =
+    name.length > room
+      ? `${name
+          .slice(0, room - 3)
+          .join("")
+          .trimEnd()}...`
+      : name.join("");
+  return `${start}${shown}${end}`;
+}
+
+/** Whether an issue is the one of a red browser suite: it has CI's line for it, or CI's older title. */
+export const isBrowserIssue = ({ title, body }: FixIssue): boolean =>
+  body.includes(BROWSER_MARK) || title === BROWSER_TITLE;
+
 /** A run of the workflow on main, as the forge lists it. */
 export const BrowserRun = z.object({
   id: z.number(),
@@ -170,8 +204,9 @@ function browserIssue(
 ): FixIssue {
   const { own, first } = stretch;
   return {
-    title: BROWSER_TITLE,
-    body: `The browser suite is not a required check, so changes go on landing while it is red (docs/quality.md, "The browser suite runs after the merge").
+    title: browserTitle(failures),
+    body: `${BROWSER_MARK}
+The browser suite is not a required check, so changes go on landing while it is red (docs/quality.md, "The browser suite runs after the merge").
 
 - First red at ${first.head_sha}: ${first.html_url}
 - ${greenLine(stretch)}
@@ -216,7 +251,7 @@ function redComment({ own, first, commits }: Stretch): string {
   return `Red at ${own.head_sha} (${own.event}): ${own.html_url}.${since}`;
 }
 
-/** An open issue of CI's own with the title above. */
+/** An open issue of CI's own that `isBrowserIssue` knows. */
 export const BrowserIssue = z.object({
   title: z.string(),
   body: z.string(),

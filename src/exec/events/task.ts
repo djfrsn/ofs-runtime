@@ -75,10 +75,15 @@ export interface TaskPayloadMap {
     actor?: Actor;
   };
   "task.resolved": TaskResolvedPayload;
-  /** `ofs rename`: the newest one says the name; without `name` it was taken away. */
+  /**
+   * `ofs rename`, or the title a model wrote for a task nobody named (`src/runtime/title.ts`): the
+   * newest one says the name; without `name` it was taken away.
+   */
   "task.renamed": {
     name?: string;
-    /** `human` for a person, else `agent`. */
+    /** Set when a model wrote the name: the adapter and the model it ran on. */
+    writtenBy?: { adapter: string; model: string };
+    /** `human` for a person, `runtime` for a title a model wrote, else `agent`. */
     by: string;
     channel: string;
     interactive?: boolean;

@@ -10,10 +10,20 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { OfsEvent } from "../../src/exec/events.js";
+import {
+  newEvent,
+  type OfsEvent,
+  type PayloadMap,
+} from "../../src/exec/events.js";
 import { factoryDefaults, stageSettings } from "../../src/exec/config.js";
 import { Executor } from "../../src/exec/executor.js";
-import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
+import {
+  FakeAgent,
+  type FakeReply,
+  reply,
+  scriptTable,
+} from "../../src/exec/fake-agent.js";
+import { rootRunId } from "../../src/exec/ids.js";
 import { writeMessage } from "../../src/exec/message-send.js";
 import { Store } from "../../src/exec/store.js";
 import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
@@ -218,6 +228,47 @@ describe("a stage declared read-only, beside the other rules of a stage", () => 
     expect(planned.map((c) => c.meta.attempt)).toEqual([1, 1]);
     expect(planned[1]?.prompt).toContain("Go on.");
     expect(planned[1]?.prompt).toContain("put the worktree back");
+  });
+
+  // The task's title is written beside its turns: its turn may end after the one that was cut.
+  it("has the change of a turn that died undone, also when a title was written after it", async () => {
+    const repo = makeRepo(join(ctx.home, "repo", "app"));
+    const effective = factory(join(ctx.home, "checkouts", "read-only"));
+    let offset = 0;
+    const store = Store.open(effective, { now: () => Date.now() + offset });
+    const run = (plan: FakeReply) =>
+      new Executor({
+        factory: effective,
+        store,
+        driver: new FakeAgent(
+          scriptTable([
+            { kind: "stage", stage: "plan", reply: plan },
+            { kind: "stage", stage: "change", reply: reply.done() },
+          ]),
+          { sessions: store.sessions },
+        ),
+        workspaces: new GitWorktreeWorkspaces({ checkoutFor: () => repo }),
+      });
+    const files = { "notes.txt": "a note\n" };
+    const first = run({ files, crash: true });
+    const { id } = first.createTask("Make value.txt hold 2.");
+    await expect(first.run(id)).rejects.toThrow("crashed");
+    const title: PayloadMap["turn.completed"] = {
+      kind: "title",
+      sessionKey: `${id}:title:n-1`,
+      attempt: 1,
+      prompt: store.putText("a request"),
+      reply: store.putText("a title"),
+      toolCalls: 0,
+    };
+    store.append(id, [newEvent("turn.completed", title)], {
+      runId: rootRunId(id),
+    });
+    offset += 10 * 60_000; // later than the dead runner's lease
+    await run(reply.done({ plan: "plan b" })).run(id);
+    expect(store.eventsOf(id, ["turn.changes_undone"])).toMatchObject([
+      { payload: { interrupted: true, trees: [{ files: ["notes.txt"] }] } },
+    ]);
   });
 
   it("changes nothing beside x-ofs.review or x-ofs.deliver, whose turns are held already", () => {

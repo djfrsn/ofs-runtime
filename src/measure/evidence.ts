@@ -208,8 +208,8 @@ export function buildEvidence(input: {
   for (const e of events) {
     if (!belongs(e)) continue;
     if (e.type === "turn.completed") {
-      // Judge turns are never evidence.
-      if (e.payload.kind === "judge") continue;
+      // Judge turns are never evidence, nor is the one that wrote the task's title.
+      if (e.payload.kind === "judge" || e.payload.kind === "title") continue;
       turn += 1;
       lines.push(...turnLines(store, e, turn));
     } else {

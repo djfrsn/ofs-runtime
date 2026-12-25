@@ -191,6 +191,26 @@ describe("a task started before the record existed", () => {
     s.store.close();
   });
 
+  it("the turn that wrote the task's title is no agent turn of its work", async () => {
+    const s = setup();
+    s.store.append(
+      s.taskId,
+      [
+        newEvent("turn.completed", {
+          kind: "title",
+          sessionKey: `${s.taskId}:title:n-1`,
+          attempt: 1,
+          prompt: s.store.putText("a request"),
+          reply: s.store.putText("a title"),
+          toolCalls: 0,
+        }),
+      ],
+      { runId: rootRunId(s.taskId) },
+    );
+    expect((await s.prepare()).baseCommit).toBe(A);
+    s.store.close();
+  });
+
   it("an agent turn before any stage started: only a plain folder is accepted", async () => {
     const s = setup();
     // The foreman's first edge turn of an older version, before its stage started.

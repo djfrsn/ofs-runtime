@@ -11,7 +11,7 @@
  *
  * | Provider | Page | Read on |
  * | --- | --- | --- |
- * | Anthropic | https://platform.claude.com/docs/en/about-claude/pricing | 2026-12-19 |
+ * | Anthropic | https://platform.claude.com/docs/en/about-claude/pricing | 2026-12-19, `claude-haiku-5-5` 2026-12-25 |
  * | OpenAI | https://developers.openai.com/api/docs/pricing | 2026-12-20 |
  *
  * An entry may leave `cacheWrite` out (a provider that bills a cache write at the ordinary input
@@ -104,6 +104,14 @@ export const DEFAULT_MODEL_PRICES = {
     cachedInput: 0.1,
     cacheWrite: 1.25,
     output: 5,
+  },
+  // Read 2026-12-25: the price of a prompt of up to 100,000 tokens. A longer one costs five
+  // times as much, which a machine that sends such prompts sets under `prices` in its config.
+  "claude-haiku-5-5": {
+    input: 0.1,
+    cachedInput: 0.01,
+    cacheWrite: 0.125,
+    output: 0.5,
   },
   // OpenAI, read 2026-12-20: the standard tier at short context (up to 272,000 input tokens).
   // `cacheWrite` is the page's 30-minute cache write price. Long context and the other tiers

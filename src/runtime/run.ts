@@ -251,6 +251,8 @@ export async function runTask(
       seq = await follow(runtime, store, taskId, seq, hooks);
       continue;
     }
+    // Before the wait for a slot: a title takes none.
+    runtime.writeTitle(entry, taskId, prepared);
     const slot = await acquireSlot(runtime, entry, taskId, hooks);
     if (!slot) return outcome(store, entry, taskId, followed);
     const unsubscribe = prepared.onStep((info) => {

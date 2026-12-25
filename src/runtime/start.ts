@@ -463,8 +463,13 @@ export async function runStartLoop(
       const { limits } = config;
       const { stop } = watch;
       const pending = giveSlots(ready, { asker, limits, stop, held, launch });
+      // After the slots, so that no run waits for it; a task that got none is titled all the same.
+      for (const { entry, task } of ready) runtime.writeTitle(entry, task.id);
       // Drained: no run, no task that waits for a slot, and no poll that may queue one.
-      if (options.drain && idle(pending)) break;
+      if (options.drain && idle(pending)) {
+        await Promise.race([runtime.titlesWritten(), aborted(watch.stop)]);
+        break;
+      }
       const pause = sleep(runtime.pollMs, watch.stop);
       wake = pause.wake;
       await pause.done;

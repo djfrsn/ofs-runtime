@@ -81,6 +81,12 @@ export interface AdapterConfig {
    * file tool may read there (`permissions-saved.ts`). Set by a preset, not by the machine config.
    */
   savedOutput?: SavedOutputLayout;
+  /**
+   * Merged over `sessionMeta` for a turn that only writes a line of text (`TurnKind` `title`): it
+   * takes the agent's own tools away, whose description is most of what such a turn would cost.
+   * Set by a preset, not by the machine config.
+   */
+  textOnlyMeta?: JsonObject;
 }
 
 /** Tools whose use the Claude adapter is told to always ask about (`permissions.ask` rules). */
@@ -152,6 +158,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       },
       mode: "default",
       savedOutput: "claude-code",
+      textOnlyMeta: { claudeCode: { options: { tools: [] } } },
     },
     codex: {
       command: "codex-acp",
@@ -406,6 +413,7 @@ function mergeAdapter(
   const mode = over.mode ?? base.mode;
   if (mode !== undefined) merged.mode = mode;
   if (base.savedOutput !== undefined) merged.savedOutput = base.savedOutput;
+  if (base.textOnlyMeta !== undefined) merged.textOnlyMeta = base.textOnlyMeta;
   if (over.stripEnv !== undefined) merged.stripEnvSet = true;
   return merged;
 }

@@ -18,6 +18,7 @@ import type { GateNotePayloadMap } from "./gate-note-types.js";
 import type { PostReviewPayloadMap } from "../review/post-types.js";
 import type { SessionConfigPayloadMap } from "./session-config-types.js";
 import type { StepPayloadMap } from "./step-types.js";
+import type { TitlePayloadMap } from "./title-types.js";
 import type { MessagePayloadMap } from "./events/message.js";
 import type { AutonomyPayloadMap } from "../autonomy/types.js";
 import type { WorkPayloadMap } from "./events/work.js";
@@ -68,6 +69,7 @@ export interface PayloadMap
     SessionConfigPayloadMap,
     GateNotePayloadMap,
     StepPayloadMap,
+    TitlePayloadMap,
     MessagePayloadMap,
     AutonomyPayloadMap,
     WorkPayloadMap,

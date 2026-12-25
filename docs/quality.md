@@ -138,8 +138,10 @@ The suite stops no landing, so a break has to ask for its own mending. At the en
 `test-browser` calls `node quality/browser-red.ts`, which reads the last 100 runs of the workflow and
 does one of these (`quality/browser-issue.ts`):
 
-- **Red, and no issue open:** it opens "The browser suite is red on main" with the label `factory`,
-  so the poll starts a task ([dogfood.md](dogfood.md)). The issue names the commit it was first red
+- **Red, and no issue open:** it opens one with the label `factory`, so the poll starts a task
+  ([dogfood.md](dogfood.md)). The title names the first failed test, or the file that failed itself,
+  and how many more there are, in at most 80 characters: "Browser suite red: every state is drawn
+  and 2 more". When no report names one it is "The browser suite is red on main". The issue names the commit it was first red
   at, the last green run before that, the failed tests by file and name with the first lines of each
   failure (ten at most, then a count), and the run.
 - **Red, and the issue is open:** a comment, and no second issue or task. An open issue without the
@@ -153,8 +155,10 @@ browser run is green, and to change nothing if so; it says so when the suite was
 or more in a row. The issue stays open when the fix lands and closes with the green run that proves
 it, because runs of older commits still end red in between and would open another. The cost: when
 the task's change does not help, the issue stays open with a comment for each red run, and a person
-has to start the next task (558). CI finds the issue by its exact title, among the ones
-it wrote itself. `test/quality/browser-red.test.ts` holds all of this but the workflow's own run.
+has to start the next task (558). CI finds the issue, among the ones it wrote
+itself, by a line in its text that the forge does not show, so a run that fails at another test
+comments on the same issue; or by the title "The browser suite is red on main", which every such
+issue had before. `test/quality/browser-red.test.ts` holds all of this but the workflow's own run.
 
 ## What it checks
 

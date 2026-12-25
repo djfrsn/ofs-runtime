@@ -111,10 +111,9 @@ async function heldRunner(more: Record<string, string> = {}) {
     }),
   );
   await registerFactory(factory, { env: personEnv({ OFS_HOME: home }) });
-  const queued = await cli(
-    ["run", "held", "--detach", "--factory", "agent-children"],
-    { home },
-  );
+  // Named, so that the only agent is the task's: no model is asked for a title.
+  const names = ["--name", "Held", "--factory", "agent-children"];
+  const queued = await cli(["run", "held", "--detach", ...names], { home });
   expect(queued.code, queued.err).toBe(0);
   const runner = spawn(process.execPath, [built.entry(), "start"], {
     env: personEnv({

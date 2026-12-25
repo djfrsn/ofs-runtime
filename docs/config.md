@@ -488,7 +488,7 @@ page:
 
 | Provider | Page | Read on | Models |
 | --- | --- | --- | --- |
-| Anthropic | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-19 | `claude-fable-5`, `claude-haiku-4-5` |
+| Anthropic | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-19; `claude-haiku-5-5` 2026-12-25 | `claude-fable-5`, `claude-haiku-4-5`, `claude-haiku-5-5` (a prompt of up to 100,000 tokens; a longer one costs five times as much) |
 | OpenAI | <https://developers.openai.com/api/docs/pricing> | 2026-12-19 | `gpt-5.6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra` |
 
 A model whose price is not on its provider's page has **no** default:

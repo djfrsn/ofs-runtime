@@ -124,10 +124,9 @@ async function registered(): Promise<{
 describe("ofs run --effort against a real agent", () => {
   it("selects the level the task asked for on the worker's session", async () => {
     const { home, repo, stateDir } = await registered();
-    const run = await cli(["run", "Add a greeting.", "--effort", "high"], {
-      home,
-      cwd: repo,
-    });
+    // Named, so that the worker's session is the only one: no model is asked for a title.
+    const ask = ["run", "Add a greeting.", "--name", "Greet"];
+    const run = await cli([...ask, "--effort", "high"], { home, cwd: repo });
     expect(run.code, run.err).toBe(0);
     const sessions = sessionsOf(stateDir);
     expect(sessions).toHaveLength(1);

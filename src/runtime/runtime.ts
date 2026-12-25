@@ -37,6 +37,7 @@ import type { ForgeFetch } from "../identity/forge.js";
 import type { BuildPool } from "./build-pool.js";
 import { MachineState, type MachineTiming } from "./machine.js";
 import type { CheckedSnapshots } from "../registry/snapshot-check.js";
+import type { Titles } from "./title.js";
 // Types only: the class is loaded when a factory is built, as the executor is (373).
 import type {
   BuildUse,
@@ -84,6 +85,10 @@ export interface RuntimeOptions {
   env?: NodeJS.ProcessEnv;
   /** Builds each factory's agent driver. Default: an `AcpAgentDriver`. Tests inject the fake agent. */
   driverFactory?: DriverFactory;
+  /**
+   * Whether a model writes the title of a task nobody named (`title.ts`). Default: only without a
+   * `driverFactory`, since a script that plays a task's agents expects the turns of the task. */
+  titles?: boolean;
   /** Current directory for factory selection. Default `process.cwd()`. */
   cwd?: string;
   /** Slot and runtime-process heartbeat timing. */
@@ -122,6 +127,8 @@ export class Runtime {
    * or a poll verifies a copy's contents again only when its folder changed (427).
    */
   private readonly snapshots: CheckedSnapshots = new Map();
+  /** The titles being written, loaded with the first task that wants one. */
+  private titles: Promise<Titles> | undefined;
 
   constructor(options: RuntimeOptions = {}) {
     this.options = options;
@@ -295,9 +302,31 @@ export class Runtime {
     await this.pool?.release(entry.id, true);
   }
 
+  /**
+   * Has a model write the title of a task nobody named (`title.ts`), beside its work. Returns at
+   * once and never throws. `prepared` is the factory's build where the caller has one. */
+  writeTitle(
+    entry: RegisteredFactory,
+    taskId: string,
+    prepared?: FactoryRuntime,
+  ): void {
+    const { titles, driverFactory } = this.options;
+    if (!(titles ?? driverFactory === undefined)) return;
+    this.titles ??= import("./title.js").then((m) => new m.Titles(this));
+    void this.titles
+      .then((all) => all.write({ entry, taskId, prepared }))
+      .catch(() => undefined);
+  }
+
+  /** Waits until no title is being written any more. */
+  async titlesWritten(): Promise<void> {
+    await (await this.titles)?.settle();
+  }
+
   /** Stops every agent process this runtime started; the stores stay open. */
   async closeAgents(): Promise<void> {
-    await this.pool?.close();
+    const titles = this.titles?.then((all) => all.stop());
+    await Promise.all([this.pool?.close(), titles]);
   }
 
   async close(): Promise<void> {

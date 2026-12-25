@@ -61,12 +61,18 @@ export function reasoningEnvOf(
   return variable && level ? { [variable]: level } : {};
 }
 
-/** `_meta` for `session/new` and `session/load`: the adapter's `sessionMeta`, plus the worker's system prompt for `meta` adapters. */
+/**
+ * `_meta` for `session/new` and `session/load`: the adapter's `sessionMeta`, plus the worker's
+ * system prompt for `meta` adapters: in place of the agent's own with `textOnly` (`textOnlyMeta`). */
 export function sessionMeta(
   adapter: AdapterConfig,
   worker: EffectiveWorker,
+  textOnly = false,
 ): JsonObject | undefined {
   let meta: JsonObject = { ...adapter.sessionMeta };
+  const systemPrompt = worker.prompt;
+  if (textOnly && adapter.textOnlyMeta)
+    return mergeMeta(meta, { ...adapter.textOnlyMeta, systemPrompt });
   if (adapter.systemPrompt === "meta" && worker.prompt.trim()) {
     meta = mergeMeta(meta, { systemPrompt: { append: worker.prompt } });
   }

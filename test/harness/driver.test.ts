@@ -314,6 +314,28 @@ describe("AcpAgentDriver session settings", BESIDE, () => {
     expect(echo.text).not.toContain("worker-instructions");
   });
 
+  it("gives a title's turn no tools and its own prompt alone, where the adapter can", async (test) => {
+    const textOnlyMeta = { claudeCode: { options: { tools: [] } } };
+    const adapter = mockAdapter(state.dir, {
+      systemPrompt: "meta",
+      sessionMeta: { claudeCode: { options: { settingSources: [] } } },
+      textOnlyMeta,
+    });
+    const driver = makeDriver(test, adapter);
+    const metaOf = async (kind: "title" | "judge") => {
+      const asked = turn(work.dir, "@meta", { kind, sessionKey: newKey() });
+      return JSON.parse((await driver.runTurn(asked)).text).meta;
+    };
+    expect(await metaOf("title")).toEqual({
+      claudeCode: { options: { settingSources: [], tools: [] } },
+      systemPrompt: "You are the coder worker.",
+    });
+    expect(await metaOf("judge")).toEqual({
+      claudeCode: { options: { settingSources: [] } },
+      systemPrompt: { append: "You are the coder worker." },
+    });
+  });
+
   it("reports usage per turn", async () => {
     const sessionKey = newKey();
     const one = await shared.runTurn(turn(work.dir, "@echo", { sessionKey }));

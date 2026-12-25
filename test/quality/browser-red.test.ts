@@ -20,6 +20,7 @@ import {
   decide,
   type Failure,
   failuresOf,
+  isBrowserIssue,
 } from "../../quality/browser-issue.ts";
 import { expectOutcomes } from "./outcomes.ts";
 import { FIX_LABEL } from "../../quality/fix-issue.ts";
@@ -72,9 +73,9 @@ function opened(
   before: readonly BrowserRun[],
   failures: readonly Failure[] = [FAILURE],
 ): string {
-  const made = decision("red", [ran(5, null), ...before], [], failures);
-  if (made.act !== "open") throw new Error(`it did ${made.act}`);
-  return made.issue.body;
+  const did = decision("red", [ran(5, null), ...before], [], failures);
+  if (did.act !== "open") throw new Error(`it did ${did.act}`);
+  return did.issue.body;
 }
 
 /** What the factory's poll makes of an issue with this text, written by the workflow. */
@@ -96,7 +97,7 @@ describe("what a run of main does with the issue", () => {
   it("a red one opens it when none is open", () => {
     expect(decision("red", [ran(5, null), ran(4, "success")])).toMatchObject({
       act: "open",
-      issue: { title: BROWSER_TITLE },
+      issue: { title: "Browser suite red: every state is drawn" },
     });
   });
 
@@ -149,6 +150,46 @@ describe("what a run of main does with the issue", () => {
     expect(decision("red", [ran(4, "failure")]).act).toBe("nothing");
     const fork = { ...ran(5, null), event: "pull_request" };
     expect(decision("green", [fork], [ISSUE]).act).toBe("nothing");
+  });
+});
+
+/** The issue that run 5 opens for these failures. */
+function made(failures: readonly Failure[]) {
+  const did = decision("red", [ran(5, null)], [], failures);
+  if (did.act !== "open") throw new Error(`it did ${did.act}`);
+  return did.issue;
+}
+
+describe("the title of the issue", () => {
+  const other = { ...FAILURE, test: "another" };
+
+  it("names the first failed test, and how many more there are", () => {
+    expect(made([FAILURE, other, other]).title).toBe(
+      "Browser suite red: every state is drawn and 2 more",
+    );
+  });
+
+  it("is one line of 80 characters at most, with the count left whole", () => {
+    const test = `\u001b[31mthe \`page\`\n${"x".repeat(200)}`;
+    const { title } = made([{ ...FAILURE, test }, other]);
+    expect(title).toMatch(/^Browser suite red: the page x+\.\.\. and 1 more$/);
+    expect(title).toHaveLength(80);
+  });
+
+  it("names a file that failed itself, and nothing when no report names one", () => {
+    const { file, message } = FAILURE;
+    expect(made([{ file, message }]).title).toBe(
+      "Browser suite red: test/browser/next/a.test.ts",
+    );
+    expect(made([]).title).toBe(BROWSER_TITLE);
+  });
+
+  it("is not what the issue is found by: its line is, or the title it had before", () => {
+    const issue = made([FAILURE]);
+    expect(isBrowserIssue(issue)).toBe(true);
+    expect(isBrowserIssue({ ...issue, title: "Renamed" })).toBe(true);
+    expect(isBrowserIssue({ title: BROWSER_TITLE, body: "Red." })).toBe(true);
+    expect(isBrowserIssue({ title: "Another", body: "Red." })).toBe(false);
   });
 });
 
@@ -311,7 +352,7 @@ describe("the command", () => {
       "--label",
       FIX_LABEL,
       "--title",
-      BROWSER_TITLE,
+      "Browser suite red: a",
       "--body",
     ]);
     expect(create).toHaveLength(8);
@@ -332,6 +373,16 @@ describe("the command", () => {
       ["issue", "comment", ISSUE.url, "--body"],
     ]);
     expect(writes[0]?.[4]).toBe(FIX_LABEL);
+  });
+
+  it("comments on the issue it opened for another test, and opens no second one", () => {
+    const [create = []] = command(["red", "REPORT"], [ran(5, null)], []).writes;
+    const [title = "", body = ""] = [create[5], create[7]];
+    const first = { ...ISSUE, title: `${title} of before`, body };
+    const { writes } = command(["red", "REPORT"], [ran(5, null)], [first]);
+    expect(writes.map((args) => args.slice(0, 3))).toEqual([
+      ["issue", "comment", ISSUE.url],
+    ]);
   });
 
   it("opens the issue also without a report", () => {

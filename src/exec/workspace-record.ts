@@ -80,7 +80,10 @@ async function preparedAsLogged(
   const prepared = await provider.prepare(request);
   const started = events.find((e) => e.type === "stage.started");
   const agentRan = events.some(
-    (e) => e.type === "turn.started" || e.type === "turn.completed",
+    (e) =>
+      e.type === "turn.started" ||
+      // The turn that writes the task's title works in no workspace, and may come before one.
+      (e.type === "turn.completed" && e.payload.kind !== "title"),
   );
   let record: WorkspacePreparedPayload;
   if (started?.type === "stage.started")

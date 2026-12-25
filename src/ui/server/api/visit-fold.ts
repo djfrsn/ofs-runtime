@@ -347,6 +347,8 @@ function foldUsage(turn: VisitTurnView, usage: unknown): void {
 
 const foldTurnCompleted: Fold = (detail, event, payload) => {
   const kind = textOf(payload["kind"]) ?? "stage";
+  // Written beside the task's work, whichever visit that was at: it is no turn of the visit.
+  if (kind === "title") return;
   const attempt = finiteOf(payload["attempt"]) ?? 1;
   let turn = openTurn(detail, kind, attempt);
   if (turn === undefined) {

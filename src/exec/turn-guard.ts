@@ -101,8 +101,12 @@ async function recoverInterrupted(g: TurnGuardContext): Promise<void> {
   const { store } = g;
   const taskId = g.workspace.taskId;
   const started = store.lastSeqOf(taskId, "turn.started");
-  if (started === 0 || store.lastSeqOf(taskId, "turn.completed") > started)
-    return;
+  if (started === 0) return;
+  // A title is written beside the task's turns, so its turn says nothing about them.
+  const completed = store
+    .eventsOf(taskId, ["turn.completed"])
+    .findLast(({ payload }) => payload.kind !== "title");
+  if (completed !== undefined && completed.seq > started) return;
   const event = store.eventsOf(taskId, ["turn.started"]).at(-1);
   const before = event?.payload.trees;
   if (event === undefined || before === undefined || !g.provider.changes)
@@ -167,6 +171,7 @@ const WHY = {
   edge: "a turn that picks the next stage does not change files",
   gate: "a turn that decides a gate does not change files",
   judge: "a judge's turn does not change files",
+  title: "a turn that writes a task's title does not change files",
   stage: "a review stage's turn does not change files",
 } satisfies Record<TurnKind, string>;
 

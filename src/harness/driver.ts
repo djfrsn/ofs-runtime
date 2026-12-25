@@ -237,7 +237,8 @@ export class AcpAgentDriver implements AgentDriver {
     }
     this.live.delete(request.sessionKey);
 
-    const meta = sessionMeta(adapter, request.worker);
+    const textOnly = request.kind === "title";
+    const meta = sessionMeta(adapter, request.worker, textOnly);
     const mcpServers = toAcpMcpServers(request.worker.mcpServers);
     // Configured through a watch that keeps the options the agent last gave (405).
     const base: ConfigureBase = {

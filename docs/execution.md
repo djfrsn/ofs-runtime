@@ -422,7 +422,8 @@ An `edge` turn, a `gate` turn (the scope worker deciding a conditional gate), a
 delivering stage's turn writes the pull request's description and nothing else, so
 what is delivered is the commit the review saw (305). Two things hold them to it;
 a judge turn only the first, because it runs outside the executor's turns, in an
-empty folder of its own (285).
+empty folder of its own (285), as does the turn that writes a task's title, which may not
+even read ([cli.md](cli.md#a-title-written-by-a-model)).
 
 A stage that proposes a task's criteria (`x-ofs.proposeCriteria`,
 [review.md](review.md#criteria-the-factory-proposes)) is held to the rules of a read-only stage.
