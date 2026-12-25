@@ -364,6 +364,9 @@ itself uses), with the `gh auth login` command when it is not
 started with `ofs run --onto` gets a line `<factory> stacks` as well: whether the `gh stack`
 extension a stacked delivery needs is installed, with the `gh extension install github/gh-stack`
 command when it is not ([`delivery.md`](delivery.md#the-stack)).
+A factory without the built-in scorer gets a line `<factory> quality scorer`: the command that copies
+its file into the factory ([`measure.md`](measure.md#the-built-in-scorer-quality)). It is no problem,
+and the doctor writes nothing.
 On Windows there is a line `agent watch`, also with `--offline`: whether what an agent starts ends
 with its runner on this machine. It builds the watch's program if it is not there and starts it on a
 process of its own; `held` is the good answer, and a warning gives the reason why nothing would
@@ -1523,7 +1526,7 @@ Two commands need a word about it. **`ofs resolve`** carries two things in one a
 336), and a key is not a shape a factory folder can be told from, so `--note` — required for a
 task and meaningless for a factory — is what says the argument is a task:
 `ofs resolve 0.2.5-2 --note "finished by hand"`. **`ofs score`** has subcommands called `list`,
-`agreement` and `repeat`, which the argument parser reads first, so those three keys name their
+`agreement`, `repeat` and `last`, which the argument parser reads first, so those four keys name their
 task through the flag instead: `ofs score --task agreement`.
 
 ### `ofs show <task> [--json] [--times] [--wide]`
@@ -2159,7 +2162,7 @@ the code, why. See [`measure.md`](measure.md#what-the-judge-reads).
 
 The task is named by its id or by a ticket key only one task of the factory carries
 ([above](#naming-a-task-by-its-ticket-key)). A key this command reads as a subcommand of its own —
-`list`, `agreement` or `repeat` — is passed as **`--task`**, which names the task instead of the
+`list`, `agreement`, `repeat` or `last` — is passed as **`--task`**, which names the task instead of the
 argument: `ofs score --task agreement`. A key several of the factory's tasks carry is a usage error
 (exit 2) that lists them, as it is everywhere else.
 
@@ -2194,6 +2197,16 @@ when an answer has to be asked for again, and says so first with what the scorer
 far (on stderr with `--json`); it does not ask whether to go on. Stopped before its end, the
 same command makes the calls that are left. Exit 1 when the scorer has fewer than ten scored tasks,
 and then no call is made, or when a call gave no label.
+
+### `ofs score last <n> <scorer> [--factory F] [--json]`
+
+Scores the last `n` finished tasks whose change can still be read with one scorer, whatever its
+`samplingRate` ([`measure.md`](measure.md#scoring-several-at-once)):
+`ofs score last 10 quality`. It says first how many judge calls that is, and what the scorer's calls
+cost so far and on average or that this is not known yet (on stderr with `--json`); it does not ask
+whether to go on. A task already scored under the current rubric is not judged again. A grade is
+hidden as `ofs score` hides it. Exit 1 when a judge gave no valid label or could not be asked, 2 when
+`n` is not a whole number from 1.
 
 ### `ofs bench <suite> [--name <text>] [--configuration <name> ...] [--task <slug> ...] [--trials N] [--branch <name>] [--now] [--wait] [--json] [--factory F]`
 

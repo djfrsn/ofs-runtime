@@ -121,10 +121,14 @@ test("what the control room cannot do yet is drawn off, and says so", async () =
   expect(screen.getByRole("tooltip").textContent).toBe("Not built yet");
 });
 
-test("no scorer: the page says how one is made", async () => {
+test("no scorer: the page says how to add the built-in one, and how to score with it", async () => {
   await open("none");
   expect(words()).toContain("This factory has no scorer yet.");
-  expect(words()).toContain("ofs score <task>");
+  expect(words()).toContain(
+    "To add the built-in one, quality, run ofs doctor: it prints the command that copies it to scorers/quality/scorer.md",
+  );
+  expect(words()).toContain("ofs score <task> --scorer quality");
+  expect(screen.getByRole("button", { name: /^Copy/ })).toBeDefined();
 });
 
 test("a scorer that never scored has dashes, not zeros of a rate", async () => {

@@ -24,8 +24,13 @@ and say that. From top to bottom:
   what it scores, its weeks as a small line with the area under it, how many tasks it scored and
   what its judge cost, and under a line whether it is validated, with the count beside the word, and
   how much it samples. Without the pass rate and the line, and with a sentence that says so, while
-  the scorer is not validated. The other two groups each say that nothing is there yet.
+  the scorer is not validated. Built-in says that the scorer `quality` is under Custom where the
+  factory has it, and Judges that nothing is there yet.
 - A card at the foot: where the definitions live, with a button that is off.
+
+A factory without a scorer has none of these but the title and **New scorer**: the page says how to
+add the built-in one, with `ofs doctor` to copy, which prints the command that does it, and how to
+score a task with it.
 
 `/<factory>/scorers/<slug>` is one scorer, and the path in the top bar ends with its name. Its head
 has the way back, the name, whether it is validated and what it scores; then **Details** and
@@ -109,8 +114,8 @@ Where the page differs from its boards:
   group ("Defined in this factory's repository"). A built-in scorer has a solid line and a custom
   one a dashed line, in the chart and on its card; the page does not say so in words.
 - "Last 12 weeks" and "12 weeks" where the board has ninety days.
-- **Built-in** and **Judges** are a line each that says nothing is there, not cards: the runtime has
-  no scorer of either kind.
+- **Built-in** and **Judges** are a line each, not cards: the built-in scorer is a file of the
+  factory and its card is under Custom, and the runtime has no scorer that another feature asks.
 - Config shows the body of the scorer's file. Where the file has fields before its text, the server
   sends the text after them, and the fields are not drawn as the board draws them.
 - The names at the right end of the chart's lines are a darker mix of each line's colour, not the

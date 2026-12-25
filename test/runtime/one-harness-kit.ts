@@ -223,7 +223,7 @@ async function gitSays(dir: string, ...args: string[]): Promise<string> {
 }
 
 /** The turns of the sample factory, from the request to the report. */
-const SAMPLE_RULES: FakeRule[] = [
+export const SAMPLE_RULES: FakeRule[] = [
   // The foreman reads the request and takes the edge to `plan`.
   { kind: "edge", start: true, reply: reply.edge(1) },
   {

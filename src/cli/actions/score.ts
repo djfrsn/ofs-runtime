@@ -76,7 +76,7 @@ function judgeLines({ judge, code }: ScoreResult): string {
  * The result as it may be printed. The grade of a scorer that is not validated is left out; in its
  * place are the tasks it graded, their cost and the labels done.
  */
-function printable(result: ScoreResult, veil: GradeVeil) {
+export function printable(result: ScoreResult, veil: GradeVeil) {
   if (result.validated || result.status === "not-sampled") return result;
   const {
     label: _label,
@@ -117,7 +117,8 @@ function hiddenLines(r: ScoreResult, veil: GradeVeil): string {
 const pct = (v: number | null): string =>
   v === null ? "n/a" : `${Math.round(v * 100)}%`;
 
-function scoreLine(r: ScoreResult, veil: GradeVeil): string {
+/** One result in words; with `veil`, what is said in the place of a hidden grade too. */
+export function scoreLine(r: ScoreResult, veil?: GradeVeil): string {
   const head = `${r.scorer} on ${targetLabel(r.target)}`;
   switch (r.status) {
     case "scored":
@@ -127,7 +128,7 @@ function scoreLine(r: ScoreResult, veil: GradeVeil): string {
           ? " (already scored under this rubric; --force to score again)"
           : "";
       if (!r.validated)
-        return `${head}: graded; the grade is hidden until the scorer is validated${again}${hiddenLines(r, veil)}${judgeLines(r)}`;
+        return `${head}: graded; the grade is hidden until the scorer is validated${again}${veil === undefined ? "" : hiddenLines(r, veil)}${judgeLines(r)}`;
       return `${head}: ${r.label} (score ${r.score}, ${r.passed ? "pass" : "fail"}, passing score ${r.passingScore}) [validated]${again}${r.reason ? `\n  reason: ${r.reason}` : ""}${judgeLines(r)}`;
     }
     case "not-sampled":
@@ -181,7 +182,7 @@ export async function withFactory(
 /**
  * Scores a finished task with the factory's scorers (LLM judges). The task is the argument, or
  * `--task` when it is given: a ticket key this command reads as a subcommand of its own
- * (`list`, `agreement`, `repeat`) can only be passed as a flag.
+ * (`list`, `agreement`, `repeat`, `last`) can only be passed as a flag.
  */
 export async function scoreAction(
   context: CliContext,
@@ -216,20 +217,10 @@ export async function scoreAction(
       const label = taskName(taskId, storedTicket(f.store, taskId));
       const driver = f.createDriver({ kind: "judge" });
       try {
-        const scoring: ScoreTaskOptions = {
-          factory: f.factory,
-          store: f.store,
-          taskId,
-          driver,
-          actor: f.actor,
-          checkouts: f.checkouts,
-        };
-        if (f.judges !== undefined) scoring.judges = f.judges;
+        const scoring = scoringOf(f, driver, taskId);
         if (opts.scorer !== undefined) scoring.scorer = opts.scorer;
         if (opts.ignoreSampling) scoring.ignoreSampling = true;
         if (opts.force) scoring.force = true;
-        if (f.defaultHarnessType !== undefined)
-          scoring.defaultHarnessType = f.defaultHarnessType;
         const results = await scoreTask(scoring);
         const veil = veilOf(f.store, f.factory);
         if (opts.json)
@@ -254,7 +245,27 @@ export async function scoreAction(
   );
 }
 
-const veilOf = (store: Store, factory: MeasureFactory["factory"]) =>
+/** What scoring a task of the opened factory takes, before any flag. */
+export function scoringOf(
+  f: MeasureFactory,
+  driver: ScoreTaskOptions["driver"],
+  taskId: string,
+): ScoreTaskOptions {
+  const scoring: ScoreTaskOptions = {
+    factory: f.factory,
+    store: f.store,
+    taskId,
+    driver,
+    actor: f.actor,
+    checkouts: f.checkouts,
+  };
+  if (f.judges !== undefined) scoring.judges = f.judges;
+  if (f.defaultHarnessType !== undefined)
+    scoring.defaultHarnessType = f.defaultHarnessType;
+  return scoring;
+}
+
+export const veilOf = (store: Store, factory: MeasureFactory["factory"]) =>
   new GradeVeil(store, effectiveScorers(factory));
 
 /**

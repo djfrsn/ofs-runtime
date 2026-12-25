@@ -18,6 +18,7 @@ marked **Choice**.
 | `agreement.ts` | Human-label agreement, Cohen's kappa, the agreement record, the validation status |
 | `labels.ts`, `label-write.ts` | A person's labels, which samples a label walk asks for, and the write of both records |
 | `repeat.ts` | `ofs score repeat`: ten tasks judged a second time |
+| `last.ts` | `ofs score last`: which tasks are the last finished ones whose change can be read |
 | `standing.ts`, `scorer-facts.ts` | What may be said of a scorer at any time: its state, tasks graded, cost, labels done |
 | `veil.ts` | Takes the grades of a scorer that is not validated out of what a reader of the log gets |
 | `suite.ts` | Suites, tasks, configurations, the worker-target blueprint |
@@ -48,6 +49,29 @@ inherited value. A scorer never inherits `model` from `workerDefaults`.
 The judge runs on a synthetic worker `scorer:<slug>` with the scorer's `secrets` and
 `mcpServers`. Its system prompt is fixed: it judges the work itself, takes what an agent says of
 its own work as a claim to check, answers with one label and must not change anything.
+
+### The built-in scorer, `quality`
+
+`examples/sample-factory`, which a new factory is copied from, has one scorer that fits any factory:
+[`scorers/quality/scorer.md`](../examples/sample-factory/scorers/quality/scorer.md). It asks whether
+the change does what was asked, of the whole task:
+
+| Label | Score | When |
+| --- | --- | --- |
+| `meets the request` | 1 | the code for each thing that was asked is there and does it |
+| `cannot tell` | 0.5 | nothing is seen to be missing, and there is not enough to be sure |
+| `misses something` | 0 | something that was asked is missing, wrong or partly done |
+
+The passing score is 0.8, so `cannot tell` does not pass. It is a file as every other scorer: edit
+its rubric to what your team means. A changed rubric needs labels of its own
+([below](#when-a-scorer-is-validated)).
+
+- It names no model, so the most independent one judges ([below](#which-model-judges)).
+- Its `samplingRate` is 0: it judges only when a person names it, with
+  `ofs score <task> --scorer quality` or `ofs score last 10 quality`. `ofs score <task>` alone says
+  that the task was not sampled, and how to score it.
+- **A factory without it** gets a line in `ofs doctor` with the command that copies the file. The
+  doctor writes nothing.
 
 ### Which model judges
 
@@ -86,7 +110,7 @@ x-ofs:
 `ofs score <task> [--scorer <name>]`. The task is named by its id or by a ticket key only one task
 of the factory carries ([`cli.md`](cli.md#naming-a-task-by-its-ticket-key)); `--task <task>` names
 it instead of the argument, for a key this command reads as its own subcommand (`list`,
-`agreement`, `repeat`).
+`agreement`, `repeat`, `last`).
 
 - Only a task that has **completed or failed** is scored (**Choice:** a failed task can be
   judged too; a queued, running or waiting task cannot).
@@ -122,6 +146,24 @@ it instead of the argument, for a key this command reads as its own subcommand (
 **Choice:** sampling applies to automatic scoring (no scorer named). Naming a scorer
 (`--scorer`) is an explicit request and scores regardless; `--ignore-sampling` scores every
 scorer regardless.
+
+### Scoring several at once
+
+`ofs score last <n> <scorer>` scores the last `n` finished tasks, the newest end first. It takes the
+completed and failed tasks that the scorer applies to and whose change can still be read: a task that
+changed nothing, or whose commits are gone, is passed over and counted. Before the first call it says
+how many judge calls that is and what one cost on average so far, or that this is not known yet:
+
+```console
+$ ofs score last 10 quality
+quality: 10 judge calls for 10 finished tasks (more when an answer has to be asked for again)
+  passed over, because they changed nothing or it cannot be read any more: 2
+So far: cost $0.0600, $0.0200 on average over 3 judge calls
+```
+
+It does not ask whether to go on. A task that is scored under the current rubric counts among the
+`n` and is not judged again. Each score is written down as it is made, so after a stop the same
+command makes the calls that are left, as long as no other task has finished since.
 
 ### What the judge reads
 

@@ -134,6 +134,17 @@ async function taskRepos(input: CodeInput): Promise<TaskRepo[]> {
   return out;
 }
 
+/** Whether the task changed something and a judge could still be given it. */
+export async function changeCanBeRead(input: CodeInput): Promise<boolean> {
+  try {
+    const repos = await taskRepos(input);
+    return repos.some(({ base, head }) => base !== head);
+  } catch {
+    // Whatever stands in the way: `openCode` gives a judge no code then either.
+    return false;
+  }
+}
+
 /** The change, cut as a review cuts it (`renderDiff` says what was cut). */
 async function changeOf(repos: readonly TaskRepo[]): Promise<TaskDiff> {
   const diff: TaskDiff = { available: true, repos: [] };

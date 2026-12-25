@@ -13,6 +13,7 @@ import { lazyRuntimeMeasureDeps } from "../measure-deps.js";
  * `ofs score list`: every scorer, whether it is validated and why, its cost and its labels.
  * `ofs score agreement <scorer> [--labels <file>]`: compares human labels with the judge's.
  * `ofs score repeat <scorer>`: judges ten scored tasks a second time.
+ * `ofs score last <n> <scorer>`: scores the last n finished tasks whose change can be read.
  *
  * Without `deps` the command is not wired to a runtime assembly and says so when it runs
  * (`notWiredMeasureDeps`); the CLI registers `scoreCommand`, which is wired.
@@ -27,11 +28,11 @@ export function createScoreCommand(deps?: MeasureDeps): CliCommand {
         )
         .argument(
           "[task]",
-          "task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries (--task for a key this command reads as a subcommand: list, agreement or repeat)",
+          "task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries (--task for a key this command reads as a subcommand: list, agreement, repeat or last)",
         )
         .option(
           "--task <task>",
-          "the task to score, instead of the argument: the way to name a task whose ticket key is a subcommand of this command (list, agreement or repeat)",
+          "the task to score, instead of the argument: the way to name a task whose ticket key is a subcommand of this command (list, agreement, repeat or last)",
         )
         .option(
           "--scorer <name>",
@@ -111,6 +112,33 @@ export function createScoreCommand(deps?: MeasureDeps): CliCommand {
           );
           await scoreRepeatAction(context, deps, selector, opts);
         });
+
+      score
+        .command("last")
+        .description(
+          "Score the last finished tasks whose change can still be read, and say first how many judge calls that is and what one cost so far",
+        )
+        .argument("<n>", "how many tasks, e.g. 10")
+        .argument("<scorer>", "scorer slug or name, e.g. quality")
+        .option(
+          "--factory <name-or-dir>",
+          "the factory (default: the factory of the current directory)",
+        )
+        .option("--json", "print the results as JSON")
+        .action(
+          async (
+            n: string,
+            selector: string,
+            _own: unknown,
+            command: Command,
+          ) => {
+            const opts = command.optsWithGlobals<ScoreListFlags>();
+            const { scoreLastAction } = await import(
+              "../actions/score-last.js"
+            );
+            await scoreLastAction(context, deps, { n, selector }, opts);
+          },
+        );
     },
   };
 }

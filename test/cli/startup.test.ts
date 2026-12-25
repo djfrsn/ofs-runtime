@@ -253,6 +253,10 @@ async function run(
   };
 }
 
+/** What a run printed, without the folder of the package it ran from: each build is in its own. */
+const withoutPackage = ({ stdout }: Run, entry: string): string =>
+  stdout.replaceAll(fileURLToPath(new URL("..", distOf(entry))), "<package>/");
+
 /** A scratch home with a factory, and the checkout a command is run from. */
 interface TaskHome {
   home: string;
@@ -382,7 +386,9 @@ describe("startup: the modules a command loads", () => {
       expect(statuses ?? [0], label).toContain(built.status);
       expect(bundled.status, `bundled ${label}`).toBe(built.status);
       expect(built.stdout, label).toContain(output);
-      expect(bundled.stdout, `bundled ${label}`).toBe(built.stdout);
+      expect(withoutPackage(bundled, bundle()), `bundled ${label}`).toBe(
+        withoutPackage(built, unbundled()),
+      );
       expect(notAllowed(command, built.areas, declared), label).toEqual([]);
       expect(notAllowed(command, bundled.areas), `bundled ${label}`).toEqual(
         [],

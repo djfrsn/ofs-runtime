@@ -264,8 +264,8 @@ function Groups(props: {
     <>
       <Group title="Built-in" note="Ship with every factory">
         <Hint
-          text="No scorer ships with a factory yet"
-          detail="Not built yet: every scorer is a file of the factory."
+          text="The built-in scorer, quality, is under Custom in a factory that has it"
+          detail="It is a file of the factory, as every scorer. ofs doctor prints the command that adds it to a factory without it."
         />
       </Group>
       <Group title="Custom">
@@ -334,8 +334,8 @@ const Head = (props: {
 const NoScorer = () => (
   <Empty
     what="This factory has no scorer yet."
-    next="A scorer is a file of the factory, scorers/<name>/scorer.md: a rubric and its labels. Once it is there, score a task that has ended."
-    action={<Command command="ofs score <task>" />}
+    next="A scorer is a file of the factory: a rubric and its labels. To add the built-in one, quality, run ofs doctor: it prints the command that copies it to scorers/quality/scorer.md, where you can edit it. Then ofs score <task> --scorer quality scores a task that has ended."
+    action={<Command command="ofs doctor" />}
   />
 );
 

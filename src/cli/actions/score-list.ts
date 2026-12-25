@@ -35,7 +35,7 @@ const UNCLEAR = `the rubric is unclear: the judge gave the same label on fewer t
 const sameWords = ({ same, n, of }: SameTwice): string =>
   `the same label twice on ${same} of ${n} ${n === 1 ? "task" : "tasks"}${n < of ? ` (stopped after ${n} of ${of}; run ofs score repeat again to go on)` : ""}`;
 
-function standingLines(
+export function standingLines(
   scorer: EffectiveScorer,
   standing: ScorerStanding,
 ): string {

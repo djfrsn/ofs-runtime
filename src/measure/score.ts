@@ -142,7 +142,7 @@ export async function scoreTask(
           ...standing(),
           target,
           status: "not-sampled",
-          reason: `samplingRate ${scorer.samplingRate}% leaves this task out`,
+          reason: `samplingRate ${scorer.samplingRate}% leaves this task out; to score it: --scorer ${scorer.slug}`,
         });
         continue;
       }
@@ -217,6 +217,28 @@ function earlierScore(
       e.payload.target.name === target.name,
   );
   return earlier?.type === "score.recorded" ? earlier : undefined;
+}
+
+interface TargetsLeft {
+  /** Targets of the scorer that the task touched. */
+  touched: number;
+  /** Those of them without a score under the scorer's current rubric. */
+  left: number;
+}
+
+/** What of a task the scorer applies to, and what of that is still to be scored. */
+export function targetsLeft(
+  factory: EffectiveFactory,
+  events: readonly OfsEvent[],
+  scorer: EffectiveScorer,
+): TargetsLeft {
+  const touched = targetsOf(scorer).filter((target) =>
+    targetApplies(factory, events, target),
+  );
+  const left = touched.filter(
+    (target) => earlierScore(events, scorer, target) === undefined,
+  );
+  return { touched: touched.length, left: left.length };
 }
 
 /** The judge of one target: the model the scorer names, else the most independent the machine has. */

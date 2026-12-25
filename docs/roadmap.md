@@ -167,7 +167,7 @@ other items are taken from the document named. "The first record" is the record 
   a count, and the one real proposal wrote a broader rule than the log supports. This
   repository's factory has no benchmark suite, so no proposal can be measured. Sources: the first record;
   [`improve.md`](improve.md).
-- **D5. This repository's factory has no scorer**, and none that ships has an agreement record against
+- **D5. No scorer that ships**, nor the `quality` of this repository's factory, has an agreement record against
   a person's labels. Sources: README; status M6.
 
 ### Named in a released patch, and not built

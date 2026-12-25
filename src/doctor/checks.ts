@@ -33,6 +33,7 @@ import { git, workTreeRoot } from "../registry/git.js";
 import { findCheckout } from "../registry/registry.js";
 import { repoLabel, type RemoteRepo } from "../registry/remote.js";
 import { roleAdapters } from "../review/roles.js";
+import { offerQuality } from "./quality-scorer.js";
 import type {
   DoctorCheck,
   DoctorHost,
@@ -44,7 +45,7 @@ import type {
 } from "./types.js";
 
 /** Records the result of one check. */
-type AddCheck = (
+export type AddCheck = (
   status: DoctorCheck["status"],
   check: string,
   detail: string,
@@ -287,6 +288,7 @@ async function checkFactory(
       { name, prepared, offline: state.offline },
       add,
     );
+    offerQuality(entry.path, name, prepared.effective, add);
     await host.release?.(entry);
   } catch (error) {
     add("fail", name, error instanceof Error ? error.message : String(error));
