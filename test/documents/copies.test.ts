@@ -41,9 +41,7 @@ const DRAWING =
 /** Reads a file as `ofs run --attach` does. */
 function attached(name: string, content: string): DocumentCandidate[] {
   writeFileSync(join(ctx.home, name), content);
-  const read = readAttachments(ctx.home, [name]);
-  if ("problem" in read) throw new Error(read.problem);
-  return read.documents;
+  return readAttachments(ctx.home, [name]);
 }
 
 const scratchOf = (turn: TurnRequest): string => {

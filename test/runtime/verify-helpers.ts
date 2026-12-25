@@ -70,6 +70,19 @@ export function tamper(db: string, statements: readonly string[]): void {
   }
 }
 
+/** Turns the store back into one of before a task's row held its ticket, name, trigger and source. */
+export const olderStore = (db: string): void =>
+  tamper(db, [
+    "DROP INDEX tasks_by_ticket",
+    "DROP INDEX tasks_by_status",
+    "DROP INDEX tasks_by_automation",
+    ...["ticket", "name", "stand_in", "started_by", "factory_source"].map(
+      (column) => `ALTER TABLE tasks DROP COLUMN ${column}`,
+    ),
+    "DROP TABLE ends_to_check",
+    "UPDATE schema_version SET version = version - 1",
+  ]);
+
 /** The first column of the first row of `sql`, read straight from the state store. */
 export function readValue(db: string, sql: string): string {
   const handle = new DatabaseSync(db, { readOnly: true });

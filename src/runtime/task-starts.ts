@@ -171,8 +171,9 @@ function startOf(
   commit: BranchCommit | undefined,
 ): StartOptions {
   const asked = "ask" in why;
-  const start: StartOptions = {
+  return {
     request: automation.text,
+    entryStage: automation.stage,
     detach: true,
     // Created on the commit the automation was just read at.
     chosen: { entry: at.entry, at: commit },
@@ -180,13 +181,10 @@ function startOf(
       automation: automation.automation,
       key: new Date(asked ? why.ask.at : why.due).toISOString(),
       by: asked ? "asked" : "schedule",
+      loop: automation.loop,
     },
     actor: (asked ? why.ask.actor : undefined) ?? RUNTIME_ACTOR,
   };
-  if (automation.stage !== undefined) start.entryStage = automation.stage;
-  if (automation.loop !== undefined && start.trigger !== undefined)
-    start.trigger.loop = automation.loop;
-  return start;
 }
 
 /**

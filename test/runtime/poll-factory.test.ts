@@ -19,6 +19,7 @@ import {
   parseJson,
   useTemp,
 } from "./helpers.js";
+import { olderStore } from "./verify-helpers.js";
 
 const temp = useTemp();
 const EXAMPLE = fileURLToPath(
@@ -179,7 +180,39 @@ describe("examples/poll-factory", () => {
     });
     expect(store(home, factory, (s) => s.listTasks())).toHaveLength(2);
   });
+});
 
+describe("a poll after an upgrade", () => {
+  it("starts no item twice, with a store from before the row held the trigger", async () => {
+    const { home, factory, drivers } = await setup();
+    let now = 0;
+    const startAt = async (time: string) => {
+      now = Date.parse(`2026-03-04T${time}Z`);
+      const ran = await cli(["start", "--drain"], {
+        home,
+        driverFactory: drivers.factory,
+        runtime: { now: () => now, pollMs: 1 },
+      });
+      expect(ran.code, ran.out + ran.err).toBe(0);
+      return ran.out;
+    };
+    await startAt("10:01:00");
+    expect(await startAt("10:15:20")).toContain("2 items, 2 new");
+    const tasks = () => store(home, factory, (s) => s.listTasks());
+    const before = tasks();
+    expect(before.map((task) => task.trigger)).toEqual([
+      { automation: "issues", key: "issue-1" },
+      { automation: "issues", key: "issue-2" },
+    ]);
+    olderStore(store(home, factory, (s) => s.paths.stateDb));
+    expect(await startAt("10:30:20")).toContain("2 items, 0 new; started none");
+    expect(tasks()).toEqual(before);
+    const verified = await cli(["verify", "--all"], { home });
+    expect(verified.code, verified.out).toBe(0);
+  });
+});
+
+describe("the name of a polled task", () => {
   it("names each task after its item's title, unchanged, or else after the item's own request", async () => {
     const { home, factory, drivers } = await setup();
     // Longer than a name a person may type: the title of an issue is kept whole.

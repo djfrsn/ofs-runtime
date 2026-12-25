@@ -19,6 +19,7 @@ import { registerFactory } from "../../src/registry/registry.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
 import { cli, fakeDrivers, present, useTemp, saysOf } from "./helpers.js";
+import { olderStore } from "./verify-helpers.js";
 
 const temp = useTemp();
 
@@ -252,6 +253,23 @@ describe("steps a stop left to the next process, under changed factory files", (
     },
   );
 
+  it("run when the store was moved on since the task ended", async () => {
+    const home = temp("home");
+    const factory = temp("factory");
+    writeFinallyFactory(factory);
+    const env = { ...process.env, OFS_HOME: home };
+    await registerFactory(factory, { env });
+    const taskId = await stoppedAfterFirst(env);
+    const store = openStore(env);
+    const { paths } = store;
+    store.close();
+    olderStore(paths.stateDb);
+    const { factory: driverFactory } = fakeDrivers();
+    const started = await cli(["start", "--drain"], { home, driverFactory });
+    expect(started.code, started.err).toBe(0);
+    expect(order(paths, taskId)).toEqual(["first", "second"]);
+  });
+
   it.each(changes)(
     "are not run without a copy of the task's files, and the runner says so, when the files %s",
     async (_files, change) => {
@@ -350,7 +368,7 @@ describe("finished tasks that owe no step, while ofs start polls", () => {
         const readsOf = (id: string) =>
           reads.flatMap((r) => r.mock.calls).filter(([task]) => task === id)
             .length;
-        const listed = vi.spyOn(store, "listTasks");
+        const listed = vi.spyOn(store, "tasksToLookAt");
         const polls = (more: number) => {
           const until = listed.mock.calls.length + more;
           return vi.waitFor(

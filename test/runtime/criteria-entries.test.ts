@@ -4,9 +4,14 @@
  * `test/mcp/criteria.test.ts`, a poll's item in `poll-triggers.test.ts`.
  */
 import { describe, expect, it } from "vitest";
-import { criteriaOfEntries, listedCriteria } from "../../src/exec/criteria.js";
+import { criteriaOfEntries } from "../../src/exec/criteria.js";
+import { checkedNewTask } from "../../src/runtime/new-task.js";
 import { logOf } from "../review/helpers.js";
 import { waiting } from "./rework-helpers.js";
+
+/** The criteria of a new task that is given these entries. */
+const listedCriteria = (criteria: string[]) =>
+  checkedNewTask({ request: "a change", criteria }).criteria;
 
 const texts = (entries: string[]) =>
   criteriaOfEntries(entries).criteria?.map((c) => c.text);

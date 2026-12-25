@@ -289,10 +289,10 @@ export class FoundWork {
     const kept = new Map(before?.works.map((work) => [work.task.id, work]));
     const oldest = store.now() - MAX_AGE_MS;
     const works = [
-      ...store.listTasks({ status: "failed" }),
-      ...store.listTasks({ status: "cancelled" }),
+      ...store.listTasks({ status: "failed", since: oldest }),
+      ...store.listTasks({ status: "cancelled", since: oldest }),
     ]
-      .filter((task) => task.resolved === undefined && task.createdAt >= oldest)
+      .filter((task) => task.resolved === undefined)
       .map((task) => {
         const work = kept.get(task.id);
         return work?.task.updatedAt === task.updatedAt

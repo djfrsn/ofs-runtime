@@ -623,7 +623,8 @@ step as it is committed. At a gate it prints the gate id, the question, the allo
 the exact `ofs answer` commands. `--stage` starts at another stage of the blueprint. `--detach`
 only queues the task for `ofs start` (or `ofs resume`). `--risk` declares the task's risk tier for
 review stages; it can raise the tier the factory's rules compute, never lower it
-([`review.md`](review.md)). Refuses (exit 2), before any agent turn, a factory that is invalid,
+([`review.md`](review.md)). The request is recorded without the white space around it, and a blank
+one is refused (exit 2). Refuses (exit 2), before any agent turn, a factory that is invalid,
 asks for something this machine cannot enforce (for example hooks), or has a worker role this
 machine does not map. `--stage` is also refused (exit 2) when the stage delivers, or reaches a
 delivering stage without passing a review stage or a gate

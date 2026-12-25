@@ -2,16 +2,22 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseCriteria, type ParsedCriteria } from "../exec/criteria.js";
+import { LookupError } from "../runtime/records.js";
 
-/** The criteria of the file `--criteria` names, relative to `cwd`, or the problem that stops the command. */
-export function readCriteria(cwd: string, path: string): ParsedCriteria {
-  let text: string;
+/** The text of the file `--criteria` names, relative to `cwd`; throws when it cannot be read. */
+export function readCriteriaText(cwd: string, path: string): string {
   try {
-    text = readFileSync(resolve(cwd, path), "utf8");
+    return readFileSync(resolve(cwd, path), "utf8");
   } catch {
-    return { problem: `${path}: no such file, or it cannot be read` };
+    throw new LookupError(
+      `--criteria ${path}: no such file, or it cannot be read`,
+    );
   }
-  const parsed = parseCriteria(text);
+}
+
+/** The criteria of that file, or the problem that stops the command. */
+export function readCriteria(cwd: string, path: string): ParsedCriteria {
+  const parsed = parseCriteria(readCriteriaText(cwd, path));
   return parsed.criteria === undefined
     ? { problem: `${path} ${parsed.problem}` }
     : parsed;

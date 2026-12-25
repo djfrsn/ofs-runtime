@@ -16,7 +16,7 @@ import type { CommandResult } from "../exec/commands.js";
 import { cancelTask } from "../exec/interventions.js";
 import type { PollClaims } from "../exec/poll-types.js";
 import {
-  type ClaimedTask,
+  type StartedTask,
   type Store,
   TERMINAL_STATUSES,
 } from "../exec/store.js";
@@ -39,49 +39,56 @@ interface Tending {
   run: (env: NodeJS.ProcessEnv) => Promise<CommandResult>;
 }
 
+/** The branch the task was created for; empty in a log from before it was recorded. */
+function branchOf(store: Store, taskId: string): string {
+  const [created] = store.eventsOf(taskId, ["task.created"]);
+  return created?.payload.branch ?? "";
+}
+
 /** Renews the claim of one task, or tells the source of its end. */
 async function tendOne(
   store: Store,
   tending: Tending,
-  held: ClaimedTask,
+  { id: taskId, ticket, trigger: { key } }: StartedTask,
   claims: PollClaims,
 ): Promise<void> {
+  const task = store.getTask(taskId);
+  if (task === undefined) return;
+  const ended = TERMINAL_STATUSES.includes(task.status);
+  const seq = ended ? store.claimEndOwed(taskId) : undefined;
+  if (ended && seq === undefined) return;
   const request: ClaimRequest = {
     claimant: tending.claimant,
-    item: { key: held.key, ticket: held.ticket },
-    branch: held.branch,
+    item: { key, ticket },
+    branch: branchOf(store, taskId),
     leaseSeconds: tending.leaseSeconds,
   };
-  const task = store.getTask(held.taskId);
-  if (task === undefined) return;
-  if (!TERMINAL_STATUSES.includes(task.status)) {
+  if (seq === undefined) {
     const answer = claimAnswer(
       await tending.run(claimEnv(request)),
       tending.timeoutMs,
     );
     if (answer.claimed) {
-      claims.renewed.push(held.key);
+      claims.renewed.push(key);
       return;
     }
-    cancelTask(store, held.taskId, {
+    cancelTask(store, taskId, {
       by: "runtime",
       channel: "poll",
       actor: POLL_ACTOR,
-      reason: `the claim on ${held.key} was lost: ${answer.by} holds the item now. The work so far stays on ${held.branch}; a person decides what becomes of it`,
+      reason: `the claim on ${key} was lost: ${answer.by} holds the item now. The work so far stays on ${request.branch}; a person decides what becomes of it`,
     });
-    claims.lost.push({ key: held.key, taskId: held.taskId, by: answer.by });
+    claims.lost.push({ key, taskId, by: answer.by });
     return;
   }
-  const seq = store.claimEndOwed(held.taskId);
-  if (seq === undefined) return;
-  const events = store.events(held.taskId);
+  const events = store.events(taskId);
   const cancelled = events.findLast((e) => e.type === "task.cancelled");
   const status = task.resolved === undefined ? task.status : "resolved";
   const problem = commandProblem(
     "the claim command",
     await tending.run(
       endEnv(request, {
-        taskId: held.taskId,
+        taskId,
         status,
         reason: task.failureReason ?? cancelled?.payload.reason ?? "",
         pullRequest: taskDelivery(events)?.url ?? "",
@@ -90,8 +97,8 @@ async function tendOne(
     tending.timeoutMs,
   );
   if (problem !== undefined) throw new Error(problem);
-  store.noteClaimEnd(held.taskId, seq);
-  claims.ended.push({ key: held.key, taskId: held.taskId, status });
+  store.noteClaimEnd(taskId, seq);
+  claims.ended.push({ key, taskId, status });
 }
 
 /**
@@ -104,14 +111,15 @@ export async function tendClaims(
   tending: Tending,
 ): Promise<PollClaims | undefined> {
   const claims: PollClaims = { renewed: [], ended: [], lost: [], problems: [] };
-  for (const held of store.claimedTasks(tending.automation)) {
-    // A claim made under another word (a store copied from another home) is not this one's.
-    if (held.claimant !== tending.claimant) continue;
+  for (const held of store.startedBy(tending.automation)) {
+    // It claimed nothing, or under another word (a store copied from another home).
+    if (held.trigger.claimant !== tending.claimant) continue;
+    if (held.ticket === undefined) continue;
     try {
       await tendOne(store, tending, held, claims);
     } catch (error) {
       claims.problems.push({
-        key: held.key,
+        key: held.trigger.key,
         reason: error instanceof Error ? error.message : String(error),
       });
     }

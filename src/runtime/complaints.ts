@@ -9,7 +9,6 @@ import {
   type GroupView,
 } from "../complaints/read.js";
 import { FIX_CRITERION, fixRequest } from "../complaints/request.js";
-import { criteriaOf } from "../exec/criteria.js";
 import { newEvent, type PayloadMap } from "../exec/events.js";
 import { rootRunId } from "../exec/ids.js";
 import type { Who } from "../exec/interventions.js";
@@ -118,10 +117,9 @@ export async function startFix(
   };
   if (runningFix(store, id, entry) !== undefined) return answer(false);
   const { who } = options;
-  const { criteria = [] } = criteriaOf([FIX_CRITERION]);
   const start: Parameters<typeof startTask>[1] = {
     request: fixRequest(group),
-    criteria,
+    criteria: [FIX_CRITERION],
     detach: true,
     factory: entry.id,
     onCreated: (taskId) => {

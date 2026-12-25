@@ -19,6 +19,7 @@ import {
 import type { RegisteredFactory } from "../registry/config.js";
 import { commandActor } from "./actor.js";
 import { checkedTask, howToRecord } from "./landed-task.js";
+import type { NewTask } from "./new-task.js";
 import { LookupError } from "./records.js";
 import type { Runtime } from "./runtime.js";
 
@@ -63,7 +64,7 @@ export function assertCause(store: Store, task: TaskRecord): void {
 export function causeOf(
   runtime: Runtime,
   entry: RegisteredFactory,
-  { causedBy, actor }: { causedBy?: CausedBy; actor?: Actor },
+  { causedBy, actor }: Pick<NewTask, "causedBy" | "actor">,
 ): Cause | undefined {
   if (causedBy === undefined) return undefined;
   const { task: named, check } = causedBy;

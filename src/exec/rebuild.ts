@@ -1,6 +1,12 @@
 import type { Json } from "../model/types.js";
 import { noteActor } from "./actor.js";
-import type { GateMode, OfsEvent, TaskStatusValue } from "./events.js";
+import type {
+  GateMode,
+  OfsEvent,
+  TaskStatusValue,
+  TaskTrigger,
+} from "./events.js";
+import type { FactorySourceRecord } from "./factory-source-types.js";
 import type { GateNote } from "./gate-note-types.js";
 import type { Position } from "./position.js";
 import { resolutionOf, type TaskResolution } from "./resolution.js";
@@ -31,6 +37,13 @@ export interface GateState {
 export interface TaskState {
   taskId: string;
   request: string;
+  ticket?: string | undefined;
+  /** The name it was started with, or the one of its last `task.renamed`. */
+  name?: string | undefined;
+  /** The name was made from the request, and nobody has given another since. */
+  standIn?: true | undefined;
+  trigger?: TaskTrigger | undefined;
+  factorySource?: FactorySourceRecord | undefined;
   entryStage?: string;
   status: TaskStatusValue;
   failureReason?: string;
@@ -59,6 +72,11 @@ export function rebuildTaskState(events: readonly OfsEvent[]): TaskState {
   const state: TaskState = {
     taskId: first.taskId,
     request: first.payload.request,
+    ticket: first.payload.ticket,
+    name: first.payload.name,
+    standIn: first.payload.nameFrom === "derived" ? true : undefined,
+    trigger: first.payload.trigger,
+    factorySource: first.payload.factorySource,
     status: "queued",
     position: first.payload.position,
     visits: {},
@@ -120,6 +138,10 @@ function applyEvent(
       break;
     case "task.resolved":
       state.resolved = resolutionOf(event);
+      break;
+    case "task.renamed":
+      state.name = event.payload.name;
+      state.standIn = undefined;
       break;
     case "visit.counted":
       if (event.stage !== undefined)

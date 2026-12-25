@@ -351,14 +351,3 @@ export function criteriaChangeLines(after: CriteriaAfter): string[] {
       .map((c) => `removed ${firstLine(c)}`),
   ];
 }
-
-/** The criteria of a list a caller gave as a field (`start_task`); throws naming the field. */
-export function listedCriteria(
-  texts: readonly string[] | undefined,
-): TaskCriterion[] | undefined {
-  if (texts === undefined || texts.length === 0) return undefined;
-  const parsed = criteriaOfEntries(texts);
-  if (parsed.criteria === undefined)
-    throw new Error(`criteria: the list ${parsed.problem}`);
-  return parsed.criteria;
-}

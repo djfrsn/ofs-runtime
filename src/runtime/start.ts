@@ -24,7 +24,6 @@ import type { StopHow } from "./machine.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
 import { runOnBuild } from "./run-on-build.js";
-import { SettledEnds } from "./settled-ends.js";
 import { sleep } from "./sleep.js";
 import { SlotAsker, slotRequestOf, type WaitedSlot } from "./slots.js";
 import { aborted, stepCount, watchStop } from "./stop.js";
@@ -79,23 +78,27 @@ function leased(store: Store, taskId: string): boolean {
  * ones, those whose wait for a command stage (`x-ofs.run.retry`) or a limit is over, and finished
  * ones whose `x-ofs.finally` steps a dead process left unfinished. A task waiting for a due time
  * that has not come is not one: `runnable` says so, and the loop looks again at the next poll. A
- * finished task found to owe nothing is `settled`: nothing more is read for it until that can change.
+ * finished task found to owe nothing is settled in the store: no runner reads it again.
  */
 function runnableTasks(
-  entry: RegisteredFactory,
   store: Store,
-  ends: SettledEnds,
   held: (task: TaskRecord) => boolean,
 ): TaskRecord[] {
   const out: TaskRecord[] = [];
-  const settled = ends.look(entry.id, store);
-  for (const task of store.listTasks()) {
+  const settled: string[] = [];
+  // Read before the tasks: an end written after this is not settled by this look.
+  const seq = store.maxSeq();
+  for (const task of store.tasksToLookAt()) {
     const finished = TERMINAL_STATUSES.includes(task.status);
-    if (finished && settled.has(task.id)) continue;
     if (held(task) || leased(store, task.id)) continue;
     const steps = finished ? taskFinallySteps(store, task.id) : [];
     if (runnable(store, task.id, steps)) out.push(task);
-    else if (finished) settled.add(task.id);
+    else if (finished) settled.push(task.id);
+  }
+  try {
+    if (settled.length > 0) store.settleEnds(settled, seq);
+  } catch {
+    // Another process holds the store: the next look finds the same tasks and settles them.
   }
   return out;
 }
@@ -289,7 +292,6 @@ export async function runStartLoop(
   const inFlight = new Map<string, Promise<void>>();
   const asker = new SlotAsker(runtime.machine);
   const blockedUntil = new Map<string, number>();
-  const ends = new SettledEnds();
   const result: StartLoopResult = { runs: 0, errors: 0, quit: false };
   const retryDelayMs = options.retryDelayMs ?? 60_000;
   let wake: (() => void) | undefined;
@@ -381,9 +383,7 @@ export async function runStartLoop(
     });
     work.look(entry, store, config);
     deliveries.look(entry, store.maxSeq());
-    const tasks = runnableTasks(entry, store, ends, (task) =>
-      held(entry, task),
-    );
+    const tasks = runnableTasks(store, (task) => held(entry, task));
     return tasks.map((task) => ({ entry, store, task }));
   };
 

@@ -104,27 +104,27 @@ export interface TaskTrigger {
    * What started the one task of an automation without a poll: a time of its schedule, or somebody
    * who asked for it now, who is the event's `actor`. Absent for a task of a poll's item.
    */
-  by?: "schedule" | "asked";
+  by?: "schedule" | "asked" | undefined;
   /** Who claimed the item in its source before the task was created; absent: nothing was claimed. */
-  claimant?: string;
+  claimant?: string | undefined;
   /**
    * The claim was taken over: who held the item before, and when that claim had run out, as the
    * source said both. Absent for an item nobody held.
    */
-  after?: { by: string; expired?: string };
+  after?: { by: string; expired?: string } | undefined;
   /**
    * The task goes first, for a run slot and in the work pool: the automation's file said so
    * (`x-ofs.poll.urgent`) when the task was created. Absent for a task that waits its turn.
    */
-  urgent?: true;
+  urgent?: true | undefined;
   /** The loop the automation said it was (`x-ofs.loop`); absent for an automation that is none. */
-  loop?: string;
+  loop?: string | undefined;
   /**
    * The events of other tasks a `watch` started the task for (docs/improve.md, "Loops that start tasks"). They
    * start no second task of the automation. The request then holds text of those tasks' logs,
    * each line marked, and none of it may go into the pull request (`log-evidence.ts`).
    */
-  evidence?: string[];
+  evidence?: string[] | undefined;
 }
 
 export interface EdgeOption {

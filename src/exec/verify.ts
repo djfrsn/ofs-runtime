@@ -28,7 +28,8 @@ import {
   type LogIndex,
 } from "./difference.js";
 import { UnknownTaskError } from "./errors.js";
-import type { OfsEvent } from "./events.js";
+import type { OfsEvent, TaskTrigger } from "./events.js";
+import type { FactorySourceRecord } from "./factory-source-types.js";
 import { positionSummary, type Position } from "./position.js";
 import { rebuildTaskState, type TaskState } from "./rebuild.js";
 import type { TaskResolution } from "./resolution.js";
@@ -149,6 +150,26 @@ function compareTask(
       log.request,
     ),
     valueDifference(
+      draft("task-ticket", "ticket", index.created),
+      table.ticket,
+      log.ticket,
+    ),
+    textDifference(
+      draft("task-name", "name", index.named),
+      nameText(table),
+      nameText(log),
+    ),
+    textDifference(
+      draft("task-trigger", "the automation that started it", index.created),
+      objectText(table.trigger),
+      objectText(log.trigger),
+    ),
+    textDifference(
+      draft("task-source", "the source of its factory", index.created),
+      objectText(table.factorySource),
+      objectText(log.factorySource),
+    ),
+    valueDifference(
       draft("task-entry-stage", "entry stage", index.created),
       table.entryStage,
       log.entryStage,
@@ -194,19 +215,22 @@ function compareTask(
         index.resolved,
         "a resolution says a person finished this task's work by hand (docs/cli.md); it is the last task.resolved of the log, and a task.retried after it ends it",
       ),
-      resolutionText(table.resolved),
-      resolutionText(log.resolved),
+      objectText(table.resolved),
+      objectText(log.resolved),
     ),
     comparePosition(table.position, log.position, index),
   ].filter(kept);
 }
 
-/** A resolution as the comparison reads it: its JSON text, or nothing. */
-function resolutionText(
-  resolution: TaskResolution | undefined,
-): string | undefined {
-  return resolution === undefined ? undefined : JSON.stringify(resolution);
-}
+/** A part of the row that is kept as JSON, as the comparison reads it: its text, or nothing. */
+const objectText = (
+  value: TaskResolution | TaskTrigger | FactorySourceRecord | undefined,
+): string | undefined =>
+  value === undefined ? undefined : JSON.stringify(value);
+
+/** The name as the comparison reads it: with whether it stands in for a title. */
+const nameText = ({ name, standIn }: TaskState): string | undefined =>
+  standIn === true ? `${name ?? ""} (from the request)` : name;
 
 // ---------------------------------------------------------------------------
 // Visits and accepted outputs

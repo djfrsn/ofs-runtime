@@ -1,36 +1,23 @@
 /**
- * The tasks an automation started, as the event log has them: which are open, for `maxOpen`, and
- * which events they were started for, so that no event starts two (docs/improve.md, "Loops that start tasks").
+ * The tasks an automation started (`Store.startedBy`): which are open, for `maxOpen`, and which
+ * events they were started for, so that no event starts two (docs/improve.md, "Loops that start tasks").
  */
-import type { OfsEvent } from "../exec/events.js";
 import { type Store, TERMINAL_STATUSES } from "../exec/store.js";
 import type { PollTrigger } from "../load/poll.js";
 
-/** Each task of the automation with the events that are its evidence; none for another item's. */
-function tasksOf(
-  store: Store,
-  automation: string,
-): Array<{ taskId: string; evidence: readonly string[] }> {
-  return store.rawEvents({ types: ["task.created"] }).flatMap((row) => {
-    const event: OfsEvent = JSON.parse(row.body);
-    if (event.type !== "task.created") return [];
-    const { trigger } = event.payload;
-    return trigger?.automation === automation
-      ? [{ taskId: event.taskId, evidence: trigger.evidence ?? [] }]
-      : [];
-  });
-}
-
 /** The events a task of the automation was started for, whatever became of the task. */
 export const evidenceUsed = (store: Store, automation: string): Set<string> =>
-  new Set(tasksOf(store, automation).flatMap(({ evidence }) => evidence));
+  new Set(
+    store
+      .startedBy(automation)
+      .flatMap(({ trigger }) => trigger.evidence ?? []),
+  );
 
 /** How many tasks of the automation have not ended. */
 export const openTasks = (store: Store, automation: string): number =>
-  tasksOf(store, automation).filter(({ taskId }) => {
-    const task = store.getTask(taskId);
-    return task !== undefined && !TERMINAL_STATUSES.includes(task.status);
-  }).length;
+  store
+    .startedBy(automation)
+    .filter(({ status }) => !TERMINAL_STATUSES.includes(status)).length;
 
 /**
  * Throws when the task just created is one too many or stands on events of another. Called in the
@@ -47,10 +34,12 @@ export function refuseTwice(
     );
   if (created.evidence === undefined) return;
   const mine = new Set(created.evidence);
-  const other = tasksOf(store, automation).find(
-    ({ taskId, evidence }) =>
-      taskId !== created.taskId && evidence.some((id) => mine.has(id)),
-  );
+  const other = store
+    .startedBy(automation)
+    .find(
+      ({ id, trigger }) =>
+        id !== created.taskId && trigger.evidence?.some((e) => mine.has(e)),
+    );
   if (other !== undefined)
-    throw new Error(`${other.taskId} was started for these events meanwhile`);
+    throw new Error(`${other.id} was started for these events meanwhile`);
 }

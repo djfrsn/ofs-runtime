@@ -5,7 +5,6 @@
  *
  * Not guarded here: `human.ts` wraps it with the human-only guard, and is the only importer.
  */
-import { criteriaOf } from "../exec/criteria.js";
 import { newEvent, type PayloadMap } from "../exec/events.js";
 import {
   answerGate,
@@ -77,7 +76,7 @@ export async function approveProposal(
   if (log !== "") from.log = log;
   const start: Parameters<typeof startTask>[1] = {
     request,
-    criteria: criteriaOf([CRITERION]).criteria ?? [],
+    criteria: [CRITERION],
     detach: true,
     factory: entry.id,
     onCreated: (task) => {

@@ -178,7 +178,6 @@ describe("imports of the acting folder", () => {
       .toSorted();
     expect([...new Set(taken)]).toEqual([
       "exec/criteria: criteriaOf",
-      "exec/criteria: parseCriteria",
       "exec/errors: UnknownTaskError",
       "exec/gates: GateAnswerError",
       "exec/home: ofsHome",
@@ -232,6 +231,8 @@ describe("imports of the acting folder", () => {
       "runtime/human: retryTask",
       "runtime/human: sendMessage",
       "runtime/label: labelSample",
+      // A field of a new task that is wrong, which the page says in its own words.
+      "runtime/new-task: NewTaskError",
       "runtime/qa: recordQa",
       "runtime/records: LookupError",
       // A new name, which whoever may start a task may give (1016).

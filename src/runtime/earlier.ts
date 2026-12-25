@@ -6,7 +6,6 @@
 import { taskDelivery, taskNothing } from "../deliver/state.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import { emptyTaskSpend, foldTaskSpend } from "../numbers/spend.js";
-import { storedTicket } from "./records.js";
 
 /** The earlier task of a ticket, and where its work went as far as its log says. */
 export interface EarlierTask {
@@ -64,8 +63,6 @@ export function earlierWith(
   ticket: string | undefined,
 ): EarlierTask | undefined {
   if (ticket === undefined) return undefined;
-  const task = store
-    .listTasks({ status: "completed" })
-    .findLast(({ id }) => storedTicket(store, id) === ticket);
+  const task = store.listTasks({ status: "completed", ticket }).at(-1);
   return task === undefined ? undefined : earlierTask(store, task, ticket);
 }

@@ -12,7 +12,7 @@ import {
   stateDbOf,
   type Scratch,
 } from "./ticket-helpers.js";
-import { tamper } from "./verify-helpers.js";
+import { olderStore, tamper } from "./verify-helpers.js";
 
 const temp = useTemp();
 
@@ -25,6 +25,7 @@ function forgetActors(s: Scratch): void {
     "UPDATE events SET body = json_remove(body, '$.payload.name', '$.payload.nameFrom') WHERE type = 'task.created'",
     "UPDATE tasks SET resolved = json_remove(resolved, '$.actor') WHERE resolved IS NOT NULL",
   ]);
+  olderStore(stateDbOf(s));
 }
 
 /** The lines `pattern` matches, with every time, number and id replaced. */

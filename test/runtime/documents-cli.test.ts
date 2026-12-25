@@ -152,20 +152,23 @@ describe("ofs run --attach", () => {
 
   it("names a file that is not there, and one that is not a regular file", async () => {
     const { files, opts } = await setup();
-    const missing = await cli(
-      [
-        "run",
-        "Build it",
-        "--attach",
-        "nosuch.md",
-        "--factory",
-        "attach-factory",
-        "--detach",
-      ],
-      opts,
-    );
-    expect(missing.code).toBe(2);
-    expect(missing.err).toContain("error: --attach nosuch.md: no such file");
+    // The second cannot even be looked up: its name is longer than a file system takes.
+    for (const name of ["nosuch.md", `${"x".repeat(300)}.md`]) {
+      const missing = await cli(
+        [
+          "run",
+          "Build it",
+          "--attach",
+          name,
+          "--factory",
+          "attach-factory",
+          "--detach",
+        ],
+        opts,
+      );
+      expect(missing.code).toBe(2);
+      expect(missing.err).toContain(`error: --attach ${name}: no such file`);
+    }
     mkdirSync(join(files, "a-folder.md"));
     const folder = await cli(
       [

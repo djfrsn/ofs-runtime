@@ -14,7 +14,6 @@ import {
   locateTask,
   LookupError,
   noTaskNamed,
-  storedTicket,
   storeOf,
   type StoreSource,
   taskNamed,
@@ -130,10 +129,8 @@ export function checkedTask(
         ? []
         : [{ entry: within, store }];
   const means = meanings(named);
-  const isTicket = places.some((place) =>
-    place.store
-      .listTasks()
-      .some(({ id }) => storedTicket(place.store, id) === named),
+  const isTicket = places.some(
+    (place) => place.store.listTasks({ ticket: named }).length > 0,
   );
   const where =
     within === undefined

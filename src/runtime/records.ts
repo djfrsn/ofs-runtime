@@ -5,14 +5,11 @@
  */
 import {
   DELIVER_LOG_TYPES,
-  LABEL_LOG_TYPES,
   labelsOf,
   taskArtifacts,
   taskDelivery,
-  taskLabels,
   taskOnto,
   taskStack,
-  taskTicket,
   type TaskLabels,
 } from "../deliver/state.js";
 import type { AutonomyPayloadMap } from "../autonomy/types.js";
@@ -100,7 +97,7 @@ export interface TaskSummary {
   entryStage?: string;
   failureReason?: string;
   /**
-   * The ticket key of the task, read from its `task.created` (`ofs run --ticket`, `start_task`).
+   * The ticket key of the task (`ofs run --ticket`, `start_task`).
    * It names the slice of the plan the task is, is shown wherever the task is, and names the task
    * wherever a task id does (decision 403). Absent for a task started without one.
    */
@@ -244,12 +241,13 @@ export function taskSummary(
   if (digest !== undefined) out.factoryDigest = digest;
   Object.assign(out, waitFields(store, task));
   if (task.resolved !== undefined) out.resolved = task.resolved;
+  Object.assign(out, labelsOf(task));
+  if (task.factorySource !== undefined) out.factorySource = task.factorySource;
+  if (task.trigger !== undefined) out.trigger = task.trigger;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
-  // answers all of them: the ticket key and the name, the pull request, the task this one is on
-  // top of, its stack, and the effort it asked for — `task.created` is among the types read, and
-  // the key, the name and the effort are written with it.
+  // answers all of them: the pull request, the task this one is on top of, its stack, and the
+  // effort it asked for, which is written with `task.created`.
   const events = store.eventsOf(task.id, DELIVER_LOG_TYPES);
-  Object.assign(out, taskLabels(events));
   const delivery = taskDelivery(events);
   if (delivery !== undefined) out.delivery = delivery;
   const onto = taskOnto(events);
@@ -265,22 +263,14 @@ export function taskSummary(
   return Object.assign(out, createdFields(events));
 }
 
-type CreatedFields = Pick<
-  TaskSummary,
-  "factorySource" | "trigger" | "createdBy" | "causedBy"
->;
+type CreatedFields = Pick<TaskSummary, "createdBy" | "causedBy">;
 
-/**
- * What the task's `task.created` among `events` says of where it came from: where its factory
- * was read from (414), the poll trigger that started it and who created it.
- */
+/** Who created the task, and the task that caused it, from its `task.created` among `events`. */
 function createdFields(events: readonly OfsEvent[]): CreatedFields {
   const created = events.find((e) => e.type === "task.created");
   if (created?.type !== "task.created") return {};
-  const { factorySource, trigger, actor, causedBy } = created.payload;
+  const { actor, causedBy } = created.payload;
   return {
-    ...(factorySource !== undefined && { factorySource }),
-    ...(trigger !== undefined && { trigger }),
     ...(actor !== undefined && { createdBy: actor }),
     ...(causedBy !== undefined && { causedBy }),
   };
@@ -292,14 +282,14 @@ export function taskHolds(store: Store, task: TaskRecord): TaskHold[] {
   return [...gateHolds(store, task.id), ...attendedHolds(store, task.id)];
 }
 
-/** The ticket key of a task, read from its `task.created`; undefined when it carries none. */
+/** The ticket key of a task; undefined when it carries none. */
 export function storedTicket(store: Store, taskId: string): string | undefined {
-  return taskTicket(store.eventsOf(taskId, ["task.created"]));
+  return store.getTask(taskId)?.ticket;
 }
 
-/** The ticket key and the friendly name of a task, read from its log. */
+/** The ticket key and the friendly name of a task. */
 export function storedLabels(store: Store, taskId: string): TaskLabels {
-  return taskLabels(store.eventsOf(taskId, LABEL_LOG_TYPES));
+  return labelsOf(store.getTask(taskId) ?? {});
 }
 
 export function gateSummary(
@@ -389,9 +379,7 @@ export function taskNamed(
       throw new LookupError(`no task ${named} in ${where}`);
     return task;
   }
-  const found = store
-    .listTasks()
-    .filter((t) => storedTicket(store, t.id) === named);
+  const found = store.listTasks({ ticket: named });
   const [hit, ...others] = found;
   if (hit === undefined) throw noTaskNamed(named, where);
   if (others.length > 0) {
@@ -430,13 +418,8 @@ function byTicket(
   runtime: StoreSource,
   key: string,
 ): Located & { task: TaskRecord } {
-  // A key is not a column of the task table: each task's `task.created` is read, which is one
-  // small query by type, and only when the word a person typed is not a task id.
   const found = stores(runtime).flatMap((l) =>
-    l.store
-      .listTasks()
-      .filter((task) => storedTicket(l.store, task.id) === key)
-      .map((task) => ({ ...l, task })),
+    l.store.listTasks({ ticket: key }).map((task) => ({ ...l, task })),
   );
   const [hit, ...others] = found;
   if (hit === undefined) {

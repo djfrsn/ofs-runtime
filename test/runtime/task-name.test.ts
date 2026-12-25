@@ -32,7 +32,7 @@ import {
   stateDbOf,
   type Scratch,
 } from "./ticket-helpers.js";
-import { tamper } from "./verify-helpers.js";
+import { olderStore, tamper } from "./verify-helpers.js";
 
 const temp = useTemp();
 const NAME = "Fix login";
@@ -384,6 +384,7 @@ describe("a task started without --name", () => {
       without(id, "nameFrom"),
       without(named, "nameFrom"),
     ]);
+    olderStore(stateDbOf(s));
     expect(await nameIn(s, id)).toEqual([undefined, undefined]);
     expect(await nameIn(s, named)).toEqual([NAME, NAME]);
     for (const old of [id, named])

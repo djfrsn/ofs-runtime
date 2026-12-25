@@ -76,7 +76,7 @@ export interface RunHooks {
   onFollow?: (message: string) => void;
   signal?: AbortSignal;
   /** Who starts or continues the task, for the events that causes (docs/events.md). */
-  actor?: Actor;
+  actor?: Actor | undefined;
 }
 
 export interface TaskOutcome {
@@ -144,8 +144,8 @@ export function runnable(
   const task = store.getTask(taskId);
   if (!task) return false;
   if (TERMINAL_STATUSES.includes(task.status)) {
-    // Asked for every finished task by each `ofs start` (`settled-ends.ts`), so it reads the few
-    // event types that decide it and not the task's whole log.
+    // `ofs start` asks it of a finished task until it owes nothing (`Store.settleEnds`), so it
+    // reads the few event types that decide it and not the task's whole log.
     // A task with no factory digest in its log ended before digests: it owes no step. One with
     // a digest may owe them; the run decides, under the factory's files as they are then.
     return (

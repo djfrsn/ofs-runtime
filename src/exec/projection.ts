@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
-import type { EventOf, OfsEvent } from "./events.js";
+import type { EventOf, OfsEvent, TaskTrigger } from "./events.js";
+import type { FactorySourceRecord } from "./factory-source-types.js";
 import { resolutionOf } from "./resolution.js";
 
 /**
@@ -15,17 +16,7 @@ export function projectEvent(
 ): void {
   switch (event.type) {
     case "task.created":
-      db.prepare(
-        `INSERT INTO tasks (id, request, status, entry_stage, position, created_at, updated_at)
-             VALUES (?, ?, 'queued', ?, ?, ?, ?)`,
-      ).run(
-        event.taskId,
-        event.payload.request,
-        event.payload.entryStage ?? null,
-        JSON.stringify(event.payload.position),
-        at,
-        at,
-      );
+      insertTask(db, event, at);
       break;
     case "step.committed":
       setTask(
@@ -38,7 +29,15 @@ export function projectEvent(
         at,
       );
       break;
-    // A task that reached an end waits for nothing: `retry_due_at` goes with the end.
+    case "task.renamed":
+      // Nothing of the task's work changed, so `updated_at` stays.
+      db.prepare("UPDATE tasks SET name = ?, stand_in = NULL WHERE id = ?").run(
+        event.payload.name ?? null,
+        event.taskId,
+      );
+      break;
+    // A task that reached an end waits for nothing: `retry_due_at` goes with the end. Its steps
+    // may be owed from here on, until a runner finds that none is (`Store.settleEnds`).
     case "task.failed":
       setTask(
         db,
@@ -46,6 +45,7 @@ export function projectEvent(
         { failure_reason: event.payload.reason, retry_due_at: null },
         at,
       );
+      checkEnd(db, event);
       break;
     case "task.completed":
       setTask(
@@ -54,6 +54,7 @@ export function projectEvent(
         { result: JSON.stringify(event.payload.result), retry_due_at: null },
         at,
       );
+      checkEnd(db, event);
       break;
     case "task.cancelled":
       setTask(
@@ -66,6 +67,11 @@ export function projectEvent(
         },
         at,
       );
+      checkEnd(db, event);
+      break;
+    // Written after the end, so a runner may have looked at that already.
+    case "finally.owed":
+      checkEnd(db, event);
       break;
     // A retry gives the task a step to run again, so the end a person resolved is no longer its
     // end and the resolution goes with it (`resolution.ts`, 335).
@@ -81,6 +87,9 @@ export function projectEvent(
           position: JSON.stringify(event.payload.position),
         },
         at,
+      );
+      db.prepare("DELETE FROM ends_to_check WHERE task_id = ?").run(
+        event.taskId,
       );
       break;
     // A person finished the task by hand: the record only, nothing else of the task changes.
@@ -209,6 +218,41 @@ function reopenGateRow(
     .run(event.payload.gateId);
   if (Number(info.changes) !== 1)
     throw new Error(`unknown gate ${event.payload.gateId}`);
+}
+
+const jsonOrNull = (
+  value: TaskTrigger | FactorySourceRecord | undefined,
+): string | null => (value === undefined ? null : JSON.stringify(value));
+
+function insertTask(
+  db: DatabaseSync,
+  { taskId, payload }: EventOf<"task.created">,
+  at: number,
+): void {
+  db.prepare(
+    `INSERT INTO tasks (id, request, status, ticket, name, stand_in, started_by, factory_source,
+                        entry_stage, position, created_at, updated_at)
+         VALUES (?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    taskId,
+    payload.request,
+    payload.ticket ?? null,
+    payload.name ?? null,
+    payload.nameFrom === "derived" ? 1 : null,
+    jsonOrNull(payload.trigger),
+    jsonOrNull(payload.factorySource),
+    payload.entryStage ?? null,
+    JSON.stringify(payload.position),
+    at,
+    at,
+  );
+}
+
+/** Notes the end the task reached for the next runner to look at. */
+function checkEnd(db: DatabaseSync, { taskId, seq }: OfsEvent): void {
+  db.prepare(
+    "INSERT OR REPLACE INTO ends_to_check (task_id, seq) VALUES (?, ?)",
+  ).run(taskId, seq);
 }
 
 function setTask(

@@ -61,15 +61,6 @@ export function effortLevel(
   return name === undefined ? undefined : effort[name];
 }
 
-/** The first rule an effort breaks, or undefined when every role and level fits. */
-export function effortProblem(effort: TaskEffort): string | undefined {
-  for (const [role, level] of Object.entries(effort)) {
-    const problem = pairProblem(role, level);
-    if (problem !== undefined) return problem;
-  }
-  return undefined;
-}
-
 /**
  * The values of `--effort` (and of `start_task`'s `effort`) as one effort: `high` is the level of
  * the role `implementer` (`worker` is its older name), `reviewer=high` names another role, and the

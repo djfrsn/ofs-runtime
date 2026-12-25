@@ -23,9 +23,9 @@ interface In {
 
 /** The parts of a start that say where it enters. */
 interface Entry {
-  entryStage?: string;
-  criteria?: readonly TaskCriterion[];
-  purpose?: Purpose;
+  entryStage?: string | undefined;
+  criteria?: readonly TaskCriterion[] | undefined;
+  purpose?: Purpose | undefined;
 }
 
 /**

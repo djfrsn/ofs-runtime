@@ -29,10 +29,12 @@ import {
   type NewEvent,
   type OfsEvent,
   type TaskStatusValue,
+  type TaskTrigger,
   type TextRef,
 } from "./events.js";
 import { AgentLimits } from "./agent-limits.js";
 import { AUTOMATION_TABLES, AutomationState } from "./automation-state.js";
+import type { FactorySourceRecord } from "./factory-source-types.js";
 import {
   factoryPaths,
   type FactoryIdentity,
@@ -58,19 +60,36 @@ export const TERMINAL_STATUSES: readonly TaskStatus[] = [
   "cancelled",
 ];
 
-/** A task a poll started for an item it claimed (`Store.claimedTasks`). */
-export interface ClaimedTask {
-  taskId: string;
-  key: string;
-  claimant: string;
-  ticket: string;
-  branch: string;
+/** The statuses of a task that has not ended. */
+const OPEN_STATUSES: readonly TaskStatus[] = [
+  "queued",
+  "running",
+  "waiting_gate",
+  "waiting_retry",
+];
+
+/** A task an automation started, as far as its polls ask (`Store.startedBy`). */
+export interface StartedTask {
+  id: string;
+  status: TaskStatus;
+  ticket: string | undefined;
+  trigger: TaskTrigger;
 }
 
 export interface TaskRecord {
   id: string;
   request: string;
   status: TaskStatus;
+  /** The ticket key the task was started with. */
+  ticket?: string;
+  /** Its friendly name, as it was started or last renamed. */
+  name?: string;
+  /** The name was made from the request: it stands in until the task has a title. */
+  standIn?: true;
+  /** The automation that started it, and what for. */
+  trigger?: TaskTrigger;
+  /** Where its factory was read from. */
+  factorySource?: FactorySourceRecord;
   entryStage?: string;
   failureReason?: string;
   /** Set when the task completed: the root scope's result. */
@@ -315,6 +334,41 @@ const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE tasks ADD COLUMN resolved TEXT;
   `,
+  // What the queue and the lists ask of a task, from its `task.created` and its last
+  // `task.renamed`. `ends_to_check` is working data of `ofs start`: the ended tasks whose
+  // `x-ofs.finally` steps nobody has found done yet, with the event of the end. A store from
+  // before it has every ended task there, and the next runner looks at each of them once.
+  `
+  ALTER TABLE tasks ADD COLUMN ticket TEXT;
+  ALTER TABLE tasks ADD COLUMN name TEXT;
+  ALTER TABLE tasks ADD COLUMN stand_in INTEGER;
+  ALTER TABLE tasks ADD COLUMN started_by TEXT;
+  ALTER TABLE tasks ADD COLUMN factory_source TEXT;
+  UPDATE tasks SET (ticket, name, stand_in, started_by, factory_source) = (
+    SELECT json_extract(body, '$.payload.ticket'),
+           json_extract(body, '$.payload.name'),
+           CASE json_extract(body, '$.payload.nameFrom') WHEN 'derived' THEN 1 END,
+           json_extract(body, '$.payload.trigger'),
+           json_extract(body, '$.payload.factorySource')
+      FROM events WHERE task_id = tasks.id AND type = 'task.created' ORDER BY seq LIMIT 1);
+  UPDATE tasks SET stand_in = NULL, name = (
+    SELECT json_extract(body, '$.payload.name')
+      FROM events WHERE task_id = tasks.id AND type = 'task.renamed' ORDER BY seq DESC LIMIT 1)
+    WHERE id IN (SELECT task_id FROM events WHERE type = 'task.renamed');
+  CREATE INDEX tasks_by_ticket ON tasks (ticket);
+  CREATE INDEX tasks_by_status ON tasks (status, created_at);
+  CREATE INDEX tasks_by_automation ON tasks (json_extract(started_by, '$.automation'));
+
+  CREATE TABLE ends_to_check (
+    task_id TEXT PRIMARY KEY,
+    seq INTEGER NOT NULL
+  );
+  INSERT INTO ends_to_check
+    SELECT task_id, MAX(seq) FROM events
+     WHERE type IN ('task.completed', 'task.failed', 'task.cancelled')
+       AND task_id IN (SELECT id FROM tasks WHERE status IN ('completed', 'failed', 'cancelled'))
+     GROUP BY task_id;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -351,7 +405,7 @@ const LIVE_TURNS_TABLE = `
  * wrote, opened read-only) reads as one with no poll. A poll's record is working data: it is
  * never changed, and `recordPoll` removes the old ones (`PollKeep`), so the trigger that once
  * kept rows from being deleted is dropped. Which keys a trigger has started a task for is not
- * kept here: it is read from the event log, the `trigger` of each `task.created`.
+ * kept here: it is on the row of each task (`Store.startedBy`).
  */
 const POLL_TABLES = `
   CREATE TABLE IF NOT EXISTS trigger_armed (
@@ -952,14 +1006,65 @@ export class Store {
     return row ? taskFromRow(row) : undefined;
   }
 
-  /** Tasks in creation order. */
-  listTasks(filter: { status?: TaskStatus } = {}): TaskRecord[] {
-    const rows = filter.status
-      ? this.db
-          .prepare("SELECT * FROM tasks WHERE status = ? ORDER BY rowid")
-          .all(filter.status)
-      : this.db.prepare("SELECT * FROM tasks ORDER BY rowid").all();
-    return rows.map(taskFromRow);
+  /** Tasks in creation order; `since` keeps those created then or later, in clock ms. */
+  listTasks(
+    filter: {
+      status?: TaskStatus | undefined;
+      ticket?: string | undefined;
+      since?: number;
+    } = {},
+  ): TaskRecord[] {
+    const { sql, values } = whereOf([
+      ["status = ?", filter.status],
+      ["ticket = ?", filter.ticket],
+      ["created_at >= ?", filter.since],
+    ]);
+    return this.db
+      .prepare(`SELECT * FROM tasks ${sql} ORDER BY rowid`)
+      .all(...values)
+      .map(taskFromRow);
+  }
+
+  /**
+   * The tasks a runner has to look at, in creation order: those that have not ended, and the ended
+   * ones that may still owe steps of their end (`settleEnds`).
+   */
+  tasksToLookAt(): TaskRecord[] {
+    return this.db
+      .prepare(
+        `SELECT * FROM tasks WHERE status IN (${OPEN_STATUSES.map(() => "?").join(", ")})
+            OR id IN (SELECT task_id FROM ends_to_check) ORDER BY rowid`,
+      )
+      .all(...OPEN_STATUSES)
+      .map(taskFromRow);
+  }
+
+  /**
+   * Keeps that the ends of these tasks up to event `seq` owe no step, so that no runner looks at
+   * them again. An end the task reached after that event stays to be looked at.
+   */
+  settleEnds(taskIds: readonly string[], seq: number): void {
+    this.transaction(() => {
+      const settle = this.db.prepare(
+        "DELETE FROM ends_to_check WHERE task_id = ? AND seq <= ?",
+      );
+      for (const id of taskIds) settle.run(id, seq);
+    });
+  }
+
+  /** The tasks `automation` started, whatever became of them, in creation order. */
+  startedBy(automation: string): StartedTask[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM tasks
+          WHERE json_extract(started_by, '$.automation') = ? ORDER BY rowid`,
+      )
+      .all(automation);
+    return rows
+      .map(taskFromRow)
+      .flatMap(({ id, status, ticket, trigger }) =>
+        trigger === undefined ? [] : [{ id, status, ticket, trigger }],
+      );
   }
 
   getPosition(taskId: string): Position {
@@ -1011,19 +1116,12 @@ export class Store {
   listGates(
     filter: { taskId?: string; status?: "open" | "answered" } = {},
   ): GateRecord[] {
-    const where: string[] = [];
-    const values: SQLInputValue[] = [];
-    if (filter.taskId !== undefined) {
-      where.push("task_id = ?");
-      values.push(filter.taskId);
-    }
-    if (filter.status !== undefined) {
-      where.push("status = ?");
-      values.push(filter.status);
-    }
-    const sql = `SELECT * FROM gates ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY rowid`;
+    const { sql, values } = whereOf([
+      ["task_id = ?", filter.taskId],
+      ["status = ?", filter.status],
+    ]);
     return this.db
-      .prepare(sql)
+      .prepare(`SELECT * FROM gates ${sql} ORDER BY rowid`)
       .all(...values)
       .map(gateFromRow);
   }
@@ -1036,6 +1134,11 @@ export class Store {
       taskId,
       request: task.request,
       status: task.status,
+      ticket: task.ticket,
+      name: task.name,
+      standIn: task.standIn,
+      trigger: task.trigger,
+      factorySource: task.factorySource,
       position: this.getPosition(taskId),
       visits: this.visits(taskId),
       gates: this.listGates({ taskId }).map((g) => {
@@ -1393,33 +1496,6 @@ export class Store {
   }
 
   /**
-   * The tasks `automation`'s poll trigger started for an item it claimed, oldest first, read from
-   * the event log as `triggerKeys` reads it.
-   */
-  claimedTasks(automation: string): ClaimedTask[] {
-    const out: ClaimedTask[] = [];
-    for (const row of this.db
-      .prepare(
-        "SELECT body FROM events WHERE type = 'task.created' AND body LIKE '%\"claimant\":%' ORDER BY seq",
-      )
-      .all()) {
-      const event = parse<OfsEvent>(row["body"]);
-      if (event.type !== "task.created") continue;
-      const { trigger, ticket, branch } = event.payload;
-      if (trigger?.automation !== automation) continue;
-      if (trigger.claimant === undefined || ticket === undefined) continue;
-      out.push({
-        taskId: event.taskId,
-        key: trigger.key,
-        claimant: trigger.claimant,
-        ticket,
-        branch: branch ?? "",
-      });
-    }
-    return out;
-  }
-
-  /**
    * The end of the task its source has not been told yet: the sequence number of its last
    * `task.completed`, `task.failed`, `task.cancelled` or `task.resolved`, when that is newer than
    * the one `noteClaimEnd` kept. Undefined for a task that has no end or whose end was told.
@@ -1562,25 +1638,6 @@ export class Store {
     return rows.map((r) => parse<PollRecord>(r["body"]));
   }
 
-  /**
-   * The keys of the items `automation`'s poll trigger has started a task for, read from the
-   * event log (the `trigger` of each `task.created`): a key starts a task once ever.
-   */
-  triggerKeys(automation: string): Set<string> {
-    const rows = this.db
-      .prepare(
-        "SELECT body FROM events WHERE type = 'task.created' AND body LIKE '%\"trigger\":%'",
-      )
-      .all();
-    const keys = new Set<string>();
-    for (const row of rows) {
-      const event = parse<EventOf<"task.created">>(row["body"]);
-      const trigger = event.payload.trigger;
-      if (trigger?.automation === automation) keys.add(trigger.key);
-    }
-    return keys;
-  }
-
   // -------------------------------------------------------------------------
   // Sessions (SessionTable)
   // -------------------------------------------------------------------------
@@ -1706,6 +1763,23 @@ export function areaPaths(paths: FactoryPaths, area: string): FactoryPaths {
   };
 }
 
+/** The WHERE clause of the conditions that have a value, and their values; empty for none. */
+function whereOf(
+  conditions: ReadonlyArray<readonly [string, SQLInputValue | undefined]>,
+) {
+  const terms: string[] = [];
+  const values: SQLInputValue[] = [];
+  for (const [term, value] of conditions) {
+    if (value === undefined) continue;
+    terms.push(term);
+    values.push(value);
+  }
+  return {
+    sql: terms.length === 0 ? "" : `WHERE ${terms.join(" AND ")}`,
+    values,
+  };
+}
+
 function rawRow(r: Row): RawEventRow {
   return {
     seq: num(r["seq"]),
@@ -1733,6 +1807,15 @@ function taskFromRow(r: Row): TaskRecord {
     createdAt: num(r["created_at"]),
     updatedAt: num(r["updated_at"]),
   };
+  const ticket = optStr(r["ticket"]);
+  if (ticket !== undefined) task.ticket = ticket;
+  const name = optStr(r["name"]);
+  if (name !== undefined) task.name = name;
+  if (r["stand_in"] === 1) task.standIn = true;
+  const trigger = optParse<TaskTrigger>(r["started_by"]);
+  if (trigger !== undefined) task.trigger = trigger;
+  const source = optParse<FactorySourceRecord>(r["factory_source"]);
+  if (source !== undefined) task.factorySource = source;
   const entryStage = optStr(r["entry_stage"]);
   if (entryStage !== undefined) task.entryStage = entryStage;
   const failure = optStr(r["failure_reason"]);

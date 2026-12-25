@@ -30,11 +30,7 @@ function startedSource(
   try {
     const newest = store.listTasks().at(-1);
     if (newest === undefined) return "none";
-    const [created] = store.eventsOf(newest.id, ["task.created"]);
-    const record =
-      created?.type === "task.created"
-        ? created.payload.factorySource
-        : undefined;
+    const record = newest.factorySource;
     const branch = record?.source === "branch" ? record.branch : undefined;
     return { source: branch === undefined ? undefined : { branch } };
   } finally {

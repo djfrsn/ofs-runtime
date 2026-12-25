@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { FactorySourceRecord } from "./factory-source-types.js";
 import { Ajv, type ValidateFunction } from "ajv";
 import type {
   AgentDriver,
@@ -18,11 +17,7 @@ import type {
 import { turnCutOf, type TurnCut } from "../model/turn-cut.js";
 import { turnLimits, type TurnLimits } from "../model/types.js";
 import { assessOpening } from "../autonomy/gate.js";
-import {
-  documentEvents,
-  documentsProblem,
-  type DocumentCandidate,
-} from "../documents/attach.js";
+import { documentEvents, type DocumentCandidate } from "../documents/attach.js";
 import { documentsForTurn } from "../documents/copies.js";
 import { withDocuments } from "../documents/prompt.js";
 import { collectStageDocuments } from "../documents/stage.js";
@@ -118,7 +113,6 @@ import { syncTarget } from "../deliver/sync.js";
 import { advanceToMerge } from "../deliver/sync-advance.js";
 import { attemptSyncs, newestMerge } from "../deliver/sync-log.js";
 import type { BeforePush } from "../deliver/fresh.js";
-import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByCondition, edgeFacts } from "./edge-output.js";
 import {
@@ -188,12 +182,10 @@ import {
   type NewEvent,
   type OfsEvent,
   type PayloadMap,
-  type RiskTier,
-  type TaskCriterion,
-  type TaskTrigger,
   type TextRef,
   type TurnCutPayload,
 } from "./events.js";
+import type { TaskDescription } from "./events/task.js";
 import {
   complaintEvents,
   complaintsAsked,
@@ -809,54 +801,18 @@ export class Executor {
   // -------------------------------------------------------------------------
 
   /**
-   * Creates a queued task. `entryStage` starts it at any stage, also one inside a nested scope.
-   * `risk` declares a risk tier for review stages (docs/review.md). `documents` are attached to
-   * it by the person who started it (docs/execution.md); a batch that breaks a rule throws.
+   * Creates a queued task, recorded as it is described: whoever calls this has checked the fields
+   * (`checkedNewTask`). `entryStage` starts it at any stage, also one inside a nested scope.
+   * `documents` are attached to it by the person who started it (docs/execution.md).
    */
   createTask(
     request: string,
-    options: {
-      entryStage?: string;
-      risk?: RiskTier;
-      /** The ticket key of the task; checked against the pattern before this is called. */
-      ticket?: string;
-      /** The task's friendly name; checked against `task-name.ts` before this is called. */
-      name?: string;
-      /** Where that name came from; recorded beside it. */
-      nameFrom?: PayloadMap["task.created"]["nameFrom"];
-      /**
-       * The reasoning level the task asks for, per role (`ofs run --effort`); checked against
-       * the rules of `effort.ts` before this is called.
-       */
-      effort?: TaskEffort;
-      /** The acceptance criteria given with the request (`criteria.ts`). */
-      criteria?: readonly TaskCriterion[];
-      /** The automation that started the task, and what for. */
-      trigger?: TaskTrigger;
-      /** The branch of a task for a claimed item (`claimedBranchName`); absent: the usual name. */
-      branch?: string;
-      /**
-       * The task this one starts on top of, with that task's branch: checked and resolved from
-       * the parent's own log before this is called (docs/delivery.md).
-       */
-      onto?: TaskOnto;
-      /** The landed task that caused what this one mends; looked up before this is called. */
-      causedBy?: PayloadMap["task.created"]["causedBy"];
-      /** The commit the task's branch starts at (docs/review.md, a check after the merge). */
-      startAt?: PayloadMap["task.created"]["startAt"];
-      documents?: readonly DocumentCandidate[];
-      /** Where the factory was read from (`src/registry/factory-source.ts`, 414). */
-      factorySource?: FactorySourceRecord;
-      /** The machine's harness and how it was chosen, as `task.created` records it. */
-      harness?: PayloadMap["task.created"]["harness"];
-      /** Who starts the task: on `task.created` and on the documents given with it. */
-      actor?: Actor;
+    options: Partial<TaskDescription> & {
+      documents?: readonly DocumentCandidate[] | undefined;
     } = {},
   ): TaskRecord {
     const root = this.graph.root;
-    const documents = options.documents ?? [];
-    const problem = documentsProblem(documents);
-    if (problem !== undefined) throw new Error(problem);
+    const { documents = [], ...described } = options;
     let phase: Phase = { kind: "edges", attempt: 1 };
     if (options.entryStage !== undefined) {
       if (!this.graph.hasStage(options.entryStage)) {
@@ -881,31 +837,14 @@ export class Executor {
       };
       const position: Position = { stack: [frame], phase };
       const created: PayloadMap["task.created"] = {
+        ...defined(described),
         request,
         position,
         factoryDigest: this.digest,
         // The name of the task's branch is decided here, so a task created before this version
         // keeps `ofs/<task id>` however long after the change it is first run (404).
         branch: options.branch ?? taskBranchName(taskId, options.ticket),
-        ...defined({ startAt: options.startAt }),
       };
-      if (options.entryStage !== undefined)
-        created.entryStage = options.entryStage;
-      if (options.risk !== undefined) created.risk = options.risk;
-      if (options.ticket !== undefined) created.ticket = options.ticket;
-      if (options.name !== undefined) created.name = options.name;
-      if (options.nameFrom !== undefined) created.nameFrom = options.nameFrom;
-      if (options.effort !== undefined) created.effort = options.effort;
-      if (options.criteria !== undefined && options.criteria.length > 0)
-        created.criteria = [...options.criteria];
-      if (options.trigger !== undefined)
-        created.trigger = { ...options.trigger };
-      if (options.onto !== undefined) created.onto = options.onto;
-      if (options.causedBy !== undefined) created.causedBy = options.causedBy;
-      if (options.factorySource !== undefined)
-        created.factorySource = options.factorySource;
-      if (options.harness !== undefined) created.harness = options.harness;
-      noteActor(created, options.actor);
       this.store.append(
         taskId,
         [

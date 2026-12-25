@@ -10,18 +10,8 @@
 import { deliveryToolRefusal } from "../deliver/entry.js";
 import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
-import { ticketKeyProblem } from "../deliver/tracker.js";
-import type { DocumentCandidate } from "../documents/attach.js";
 import { criteriaRefusal } from "../exec/criteria.js";
-import { effortProblem, type TaskEffort } from "../exec/effort.js";
-import {
-  startName,
-  taskNameProblem,
-  type NamedItem,
-} from "../exec/task-name.js";
-import type { RiskTier, TaskCriterion, TaskTrigger } from "../exec/events.js";
-import type { StartAt } from "../exec/events/task.js";
-import type { FactorySourceRecord } from "../exec/factory-source-types.js";
+import type { TaskDescription } from "../exec/events/task.js";
 import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { waitFields } from "../exec/retry.js";
@@ -32,7 +22,6 @@ import {
   taskWorktrees,
   type TaskWorktree,
 } from "../registry/task-worktrees.js";
-import type { EffectiveFactory, Scope } from "../model/types.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { BranchCommit } from "../registry/factory-source.js";
 import { TASK_ID_PATTERN } from "../exec/ids.js";
@@ -51,9 +40,10 @@ import {
   type TaskSummary,
 } from "./records.js";
 import { chooseFactory } from "./choose-factory.js";
-import { type CausedBy, causeOf } from "./cause.js";
-import { entryStageOf, type Purpose, refuseEntry } from "./entry-stage.js";
+import { causeOf } from "./cause.js";
+import { entryStageOf, refuseEntry, stagesOf } from "./entry-stage.js";
 import { earlierWith, type EarlierTask } from "./earlier.js";
+import { checkedNewTask, type NewTask } from "./new-task.js";
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 
@@ -124,93 +114,19 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
   return task ? Object.assign(summary, waitFields(store, task)) : summary;
 }
 
-/** Every stage name of the blueprint, nested scopes included, in declaration order. */
-function stageNames(factory: EffectiveFactory): string[] {
-  const out: string[] = [];
-  const walk = (scope: Scope) => {
-    for (const stage of Object.values(scope.stages)) {
-      out.push(stage.name);
-      if (stage.kind === "scope") walk(stage.scope);
-    }
-  };
-  if (factory.blueprint) walk(factory.blueprint.root);
-  return out;
-}
-
-export interface StartOptions extends RunHooks {
-  request: string;
+/** A task to be started, and where and how. */
+export interface StartOptions extends NewTask, RunHooks {
   /** Factory name, id or path. Default: chosen from the runtime's current directory. */
-  factory?: string;
-  /** Start at this stage instead of the blueprint's start. */
-  entryStage?: string;
+  factory?: string | undefined;
   /** Only queue the task (a runner picks it up). */
-  detach?: boolean;
-  /** A declared risk tier for review stages (docs/review.md). It can raise the tier, never lower it. */
-  risk?: RiskTier;
-  /**
-   * The ticket this task belongs to, as the key of the factory's tracker (`ofs run --ticket`,
-   * the `ticket` field of `start_task`). A key that does not fit the pattern is refused before
-   * the task exists (docs/delivery.md).
-   */
-  ticket?: string;
+  detach?: boolean | undefined;
   /** Called once, before the task runs, when a completed task carries the same ticket. */
   onEarlier?: (message: string) => void;
-  /**
-   * A friendly name for the task (`ofs run --name`, the `name` field of `start_task`), shown where
-   * the task is. One that breaks a rule of `src/exec/task-name.ts` is refused before the task exists.
-   * Without one the task gets the title of its `item`, or a name derived from the request.
-   */
-  name?: string;
-  /** The poll's item this task is for, as far as it names the task. Never given by a person. */
-  item?: NamedItem;
-  /**
-   * The reasoning level this task asks for, per role (`ofs run --effort`, the `effort` field of
-   * `start_task`). It replaces the `reasoningLevel` of that role for this task only; a level
-   * whose role or value breaks a rule of `src/exec/effort.ts` is refused before the task exists.
-   */
-  effort?: TaskEffort;
-  /**
-   * The acceptance criteria given with the request (`ofs run --criteria`, the `criteria` field
-   * of `start_task`), already parsed (`src/exec/criteria.ts`). A factory that requires them
-   * (`x-ofs.request.criteria: required`) refuses a task without any before it exists.
-   */
-  criteria?: readonly TaskCriterion[];
-  /**
-   * The automation that starts this task (`ofs start`, docs/execution.md), recorded on
-   * `task.created`. Never given by a person or an agent.
-   */
-  trigger?: TaskTrigger;
   /**
    * Called in the transaction that creates the task, with its id: what it writes is kept with the
    * task or not at all, and when it throws there is no task. For the runner's schedules.
    */
   onCreated?: (taskId: string) => void;
-  /**
-   * Start at the stage that proposes an improvement or checks a merged change, which no other
-   * start may name. Only `improve.ts` and `qa-check.ts` set it.
-   */
-  purpose?: Purpose;
-  /** The commit the task's branch starts at, in place of its target's tip (`qa-check.ts`). */
-  startAt?: StartAt;
-  /**
-   * The branch of a task for an item the poll claimed (`claimedBranchName`), in place of the
-   * usual `ofs/<key>-<task id>`. Never given by a person or an agent.
-   */
-  branch?: string;
-  /**
-   * Start this task on top of another task of the same factory (`ofs run --onto`, the `onto`
-   * field of `start_task`): its workspace is prepared from that task's branch, and its pull
-   * request is opened against it (docs/delivery.md). The parent is named by its task id, or by a
-   * ticket key only one task of that factory carries (decision 403).
-   */
-  onto?: string;
-  /** The landed task that caused what this one is to mend (`ofs run --caused-by`, `cause.ts`). */
-  causedBy?: CausedBy;
-  /**
-   * Documents the person attaches to the task (`ofs run --attach`, the MCP tool `start_task`).
-   * A batch that breaks a rule of docs/execution.md throws before the task is created.
-   */
-  documents?: readonly DocumentCandidate[];
   /**
    * The factory a caller already chose (the MCP `start_task` chooses it before it starts the
    * task), with the commit its branch was read at when its declarations chose it: the task is
@@ -240,13 +156,15 @@ export interface StartResult {
 
 /**
  * Creates a task and, unless `detach`, runs it in this process until it completes, fails or
- * waits at a gate. Refuses (with `FactoryNotRunnableError`) when the factory is not valid or
- * asks for something this machine cannot enforce.
+ * waits at a gate. Refuses a field that is wrong (`NewTaskError`) before a factory is chosen, and
+ * (with `FactoryNotRunnableError`) when the factory is not valid or asks for something this
+ * machine cannot enforce.
  */
 export async function startTask(
   runtime: Runtime,
   options: StartOptions,
 ): Promise<StartResult> {
+  const described = checkedNewTask(options);
   const { entry, at } =
     options.chosen ?? (await chooseForTask(runtime, options.factory));
   // The factory as its files are now, also in a process that built it before (260), read from
@@ -254,7 +172,10 @@ export async function startTask(
   // declarations chose the factory is not resolved again: the task is on that commit (417).
   const use = await runtime.use(entry, at);
   try {
-    return await startOn(runtime, use.build, options, use.source);
+    return await startOn(runtime, use.build, options, {
+      ...described,
+      factorySource: use.source,
+    });
   } finally {
     await use.done();
   }
@@ -319,39 +240,23 @@ function ontoFor(
 }
 
 /**
- * What a task may not be started with, each refused before the task exists (`LookupError`): an
- * entry stage the blueprint does not have or that is past a delivery's guard, a ticket key
- * nothing may link to, a name that is not one short line, an effort whose role or level breaks a
- * rule, and a request without acceptance criteria in a factory that requires them.
+ * What a task may not be started with in this factory, refused before the task exists
+ * (`LookupError`): an entry stage the blueprint does not have or that is past a delivery's guard,
+ * and a request without acceptance criteria in a factory that requires them. A benchmark trial
+ * creates its task from a suite and is not a request.
  */
-function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
-  if (options.entryStage !== undefined)
-    refuseEntry(prepared, options.entryStage, stageNames(prepared.effective));
-  // A key is checked before it can reach an address of the tracker, a branch name or a command
-  // that names a task, and before the task exists: a task with a key nothing may link to would
-  // carry it to every later delivery.
-  const keyProblem =
-    options.ticket === undefined ? undefined : ticketKeyProblem(options.ticket);
-  if (keyProblem !== undefined) {
-    throw new LookupError(
-      `ticket ${JSON.stringify(options.ticket)} is not a ticket key: ${keyProblem}`,
-    );
-  }
-  const nameProblem =
-    options.name === undefined ? undefined : taskNameProblem(options.name);
-  if (nameProblem !== undefined) throw new LookupError(`name: ${nameProblem}`);
-  // A level is checked here too: one recorded on `task.created` is used by every session of the
-  // task, so a role that is not a role name or a level that is not a word would travel with it.
-  const effort =
-    options.effort === undefined ? undefined : effortProblem(options.effort);
-  if (effort !== undefined) throw new LookupError(`effort: ${effort}`);
-  // Here, on the one path every request takes (`ofs run`, `start_task`), so each is refused in
-  // the same words. A benchmark trial creates its task from a suite and is not a request.
-  const criteria =
-    options.purpose !== undefined
+function refuseStart(
+  prepared: FactoryRuntime,
+  { entryStage, purpose }: StartOptions,
+  criteria: TaskDescription["criteria"],
+): void {
+  if (entryStage !== undefined)
+    refuseEntry(prepared, entryStage, stagesOf(prepared.effective));
+  const refusal =
+    purpose !== undefined
       ? undefined
-      : criteriaRefusal(prepared.effective, options.criteria);
-  if (criteria !== undefined) throw new LookupError(criteria);
+      : criteriaRefusal(prepared.effective, criteria);
+  if (refusal !== undefined) throw new LookupError(refusal);
 }
 
 /** A factory that delivers needs `gh` before its task exists (774). */
@@ -369,62 +274,33 @@ function chosenHarness(runtime: Runtime) {
   return by === undefined ? { type, source } : { type, source, by };
 }
 
-type CreateOptions = NonNullable<
-  Parameters<FactoryRuntime["executor"]["createTask"]>[1]
->;
-
-/** What a task is created with, from what its start was asked with. */
-function createOptionsOf(
-  runtime: Runtime,
-  prepared: FactoryRuntime,
-  options: StartOptions,
-  factorySource: FactorySourceRecord,
-): CreateOptions {
-  const createOptions: CreateOptions = {
-    factorySource,
-    ...startName(options),
-  };
-  createOptions.harness = chosenHarness(runtime);
-  const entryStage = entryStageOf(prepared, options);
-  if (entryStage !== undefined) createOptions.entryStage = entryStage;
-  if (options.risk !== undefined) createOptions.risk = options.risk;
-  if (options.ticket !== undefined) createOptions.ticket = options.ticket;
-  if (options.effort !== undefined && Object.keys(options.effort).length > 0)
-    createOptions.effort = options.effort;
-  if (options.criteria !== undefined) createOptions.criteria = options.criteria;
-  if (options.trigger !== undefined) createOptions.trigger = options.trigger;
-  if (options.branch !== undefined) createOptions.branch = options.branch;
-  if (options.onto !== undefined)
-    createOptions.onto = ontoFor(runtime, prepared, options, options.onto);
-  if (options.startAt !== undefined) createOptions.startAt = options.startAt;
-  if (options.documents !== undefined)
-    createOptions.documents = options.documents;
-  if (options.actor !== undefined) createOptions.actor = options.actor;
-  return createOptions;
-}
-
 async function startOn(
   runtime: Runtime,
   prepared: FactoryRuntime,
   options: StartOptions,
-  factorySource: FactorySourceRecord,
+  described: TaskDescription,
 ): Promise<StartResult> {
   const { entry } = prepared;
-  refuseStart(prepared, options);
+  const { criteria, request } = described;
+  const { entryStage, purpose, onto, documents } = options;
+  refuseStart(prepared, options, criteria);
   refuseWithoutTools(runtime, prepared);
-  const createOptions = createOptionsOf(
-    runtime,
-    prepared,
-    options,
-    factorySource,
-  );
+  const resolved = {
+    ...described,
+    harness: chosenHarness(runtime),
+    entryStage: entryStageOf(prepared, { entryStage, purpose, criteria }),
+    onto:
+      onto === undefined
+        ? undefined
+        : ontoFor(runtime, prepared, options, onto),
+  };
   const cause = causeOf(runtime, entry, options);
-  if (cause !== undefined) createOptions.causedBy = cause.record;
   const task = prepared.store.transaction(() => {
-    const created = prepared.executor.createTask(
-      options.request,
-      createOptions,
-    );
+    const created = prepared.executor.createTask(request, {
+      ...resolved,
+      causedBy: cause?.record,
+      documents,
+    });
     options.onCreated?.(created.id);
     cause?.tell(created.id);
     return created;

@@ -17,7 +17,7 @@ export interface PollItem {
   request: string;
   /** The item's title in its source, which a person wrote: the task's name. */
   title?: string;
-  ticket?: string;
+  ticket?: string | undefined;
   criteria?: string[];
   /** The events of the log a `watch` found the item in; a command's item has none. */
   evidence?: string[];

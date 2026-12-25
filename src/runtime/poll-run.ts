@@ -5,7 +5,7 @@
  * no command: its items are what `watch-items.ts` finds in the factory's own log. One with a `landed`
  * has merged changes checked: `landed-items.ts` lists them, and each starts a QA task. A `watch` whose
  * stage is the one that proposes has an improvement proposed for each item (`propose.ts`). A key starts a task once ever
- * for its automation: the keys are read from the event log. Every poll goes into the factory's
+ * for its automation: the keys are on the tasks it started. Every poll goes into the factory's
  * poll log (`Store.recordPoll`), which removes the records past their lifetime.
  *
  * A trigger with a claim command (`work-source.ts`) claims each new item before its task is
@@ -17,7 +17,6 @@
 import { POLL_ACTOR } from "../exec/actor.js";
 import { buildCommandEnv } from "../exec/command-env.js";
 import { type CommandResult, runCommand } from "../exec/commands.js";
-import { listedCriteria } from "../exec/criteria.js";
 import type { AutomationAsk } from "../exec/automation-state.js";
 import type { TaskTrigger } from "../exec/event-payloads.js";
 import type { PollRecord } from "../exec/poll-types.js";
@@ -26,7 +25,7 @@ import { type PollTrigger, readAutomations } from "../load/poll.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { BranchCommit } from "../registry/factory-source.js";
 import type { BuildUse } from "./factory-runtime.js";
-import { startTask, type StartOptions } from "./api.js";
+import { startTask } from "./api.js";
 import { readerName } from "./actor.js";
 import { tendClaims } from "./claim-tend.js";
 import { proposesFor } from "./entry-stage.js";
@@ -72,7 +71,9 @@ function freshItems(
   trigger: PollTrigger,
   items: readonly PollItem[],
 ): PollItem[] {
-  const seen = store.triggerKeys(trigger.automation);
+  const seen = new Set(
+    store.startedBy(trigger.automation).map((task) => task.trigger.key),
+  );
   const fresh = new Map<string, PollItem>();
   for (const item of items)
     if (!seen.has(item.key) && !fresh.has(item.key)) fresh.set(item.key, item);
@@ -460,40 +461,32 @@ export class PollRunner {
       const { proposeItem } = await import("./propose.js");
       return proposeItem(this.runtime, entry, poll, item);
     }
-    const options: StartOptions = {
+    const { task } = await startTask(this.runtime, {
       request: requestOf(trigger, item),
       item,
+      ticket: item.ticket,
+      criteria: item.criteria,
+      entryStage: trigger.stage,
+      trigger: {
+        automation: trigger.automation,
+        key: item.key,
+        // The claim is on the task's record; one taken over says whose claim ran out.
+        claimant: claimed?.claimant,
+        after: claimed?.after,
+        // From the automation's own file, never from anything the item says.
+        urgent: trigger.urgent ? true : undefined,
+        loop: trigger.loop,
+        evidence: item.evidence,
+      },
+      // Of a claimed item, the branch every runtime would use.
+      branch: claimed?.branch,
+      actor: POLL_ACTOR,
       detach: true,
       // A branch factory's tasks are created on the commit the poll ran on, not a newer one.
       chosen: { entry, at: poll.at },
-      trigger: { automation: trigger.automation, key: item.key },
-      actor: POLL_ACTOR,
       onCreated: (taskId) =>
         refuseTwice(store, trigger, { taskId, evidence: item.evidence }),
-    };
-    if (claimed !== undefined) {
-      // The claim is on the task's record, and its branch is the one every runtime would use.
-      options.trigger = {
-        automation: trigger.automation,
-        key: item.key,
-        claimant: claimed.claimant,
-      };
-      // Taken over: the record says whose claim ran out.
-      if (claimed.after !== undefined) options.trigger.after = claimed.after;
-      options.branch = claimed.branch;
-    }
-    // From the automation's own file, never from anything the item says.
-    if (trigger.urgent && options.trigger !== undefined)
-      options.trigger.urgent = true;
-    if (trigger.loop !== undefined && options.trigger !== undefined)
-      options.trigger.loop = trigger.loop;
-    if (item.evidence !== undefined && options.trigger !== undefined)
-      options.trigger.evidence = item.evidence;
-    if (trigger.stage !== undefined) options.entryStage = trigger.stage;
-    if (item.ticket !== undefined) options.ticket = item.ticket;
-    const criteria = listedCriteria(item.criteria);
-    if (criteria !== undefined) options.criteria = criteria;
-    const { task } = await startTask(this.runtime, options);
+    });
     return task.id;
   }
 }

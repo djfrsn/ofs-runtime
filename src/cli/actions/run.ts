@@ -1,15 +1,16 @@
 /** The work of `ofs run`; `src/cli/commands/run.ts` declares the command. */
 import { readAttachments } from "../../documents/files.js";
-import { parseEffort } from "../../exec/effort.js";
-import { isTier } from "../../review/risk.js";
 import {
   runtimeProcessAlive,
   startTask,
   type StartOptions,
 } from "../../runtime/api.js";
 import { commandActor } from "../../runtime/actor.js";
+import { type NewTask, NewTaskError } from "../../runtime/new-task.js";
+import { LookupError } from "../../runtime/records.js";
+import type { Runtime } from "../../runtime/runtime.js";
 import type { CliContext } from "../context.js";
-import { readCriteria } from "../criteria-file.js";
+import { readCriteriaText } from "../criteria-file.js";
 import { EXIT } from "../exit.js";
 import { EventPrinter } from "../continue.js";
 import { json, reportOutcome, taskName, withRuntime } from "../shared.js";
@@ -33,35 +34,44 @@ export interface RunOptions {
   json?: boolean;
 }
 
-/**
- * The first problem of the options that is the person's to fix, as the message the command
- * prints (`error: <problem>`); undefined when there is none. The documents `--attach` names are
- * read separately: that needs the runtime's directory.
- */
-function optionsProblem(opts: RunOptions): string | undefined {
-  if (opts.risk !== undefined && !isTier(opts.risk))
-    return `--risk must be low, medium or high, not ${JSON.stringify(opts.risk)}`;
-  const effort = parseEffort(opts.effort ?? []);
-  if ("problem" in effort) return `--effort ${effort.problem}`;
-  return undefined;
+/** The task of one `ofs run`, with the files its options name read. */
+function newTaskOf(
+  runtime: Runtime,
+  request: string,
+  opts: RunOptions,
+): NewTask {
+  const { cwd } = runtime;
+  return {
+    request,
+    entryStage: opts.stage,
+    risk: opts.risk,
+    name: opts.name,
+    ticket: opts.ticket,
+    onto: opts.onto,
+    causedBy: opts.causedBy === undefined ? undefined : { task: opts.causedBy },
+    effort: opts.effort,
+    documents: readAttachments(cwd, opts.attach ?? []),
+    criteriaText:
+      opts.criteria === undefined
+        ? undefined
+        : readCriteriaText(cwd, opts.criteria),
+    actor: commandActor(runtime),
+  };
 }
 
-/** The options of one `ofs run`, apart from its hooks and the documents it attaches. */
-function startOptions(request: string, opts: RunOptions): StartOptions {
-  const start: StartOptions = { request };
-  if (opts.factory !== undefined) start.factory = opts.factory;
-  if (opts.stage !== undefined) start.entryStage = opts.stage;
-  if (opts.risk !== undefined && isTier(opts.risk)) start.risk = opts.risk;
-  if (opts.name !== undefined) start.name = opts.name;
-  if (opts.ticket !== undefined) start.ticket = opts.ticket;
-  if (opts.onto !== undefined) start.onto = opts.onto;
-  if (opts.causedBy !== undefined) start.causedBy = { task: opts.causedBy };
-  if (opts.detach) start.detach = true;
-  // Checked by `optionsProblem` before this is called, so only a good effort reaches the task.
-  const effort = parseEffort(opts.effort ?? []);
-  if (!("problem" in effort) && Object.keys(effort.effort).length > 0)
-    start.effort = effort.effort;
-  return start;
+/** A field that is wrong, said of the option that gave it. */
+function namedByOption(
+  error: NewTaskError,
+  { criteria }: RunOptions,
+): LookupError {
+  const { field, problem } = error;
+  const option = new Map<string, string>([
+    ["risk", "--risk"],
+    ["effort", "--effort"],
+    ["documents", "--attach"],
+    ["criteria", `--criteria ${criteria ?? ""}`],
+  ]).get(field);
+  return option === undefined ? error : new LookupError(`${option} ${problem}`);
 }
 
 /** Creates the task and runs it here until it completes, fails or waits at a gate. */
@@ -72,31 +82,15 @@ export function runAction(
 ): Promise<void> {
   const { io } = context;
   return withRuntime(context, async (runtime) => {
-    const problem = optionsProblem(opts);
-    if (problem !== undefined) {
-      io.stderr(`error: ${problem}\n`);
-      return EXIT.usage;
-    }
-    const attached = readAttachments(runtime.cwd, opts.attach ?? []);
-    if ("problem" in attached) {
-      io.stderr(`error: --attach ${attached.problem}\n`);
-      return EXIT.usage;
-    }
     const printer = new EventPrinter(io);
-    const start = startOptions(request, opts);
-    start.actor = commandActor(runtime);
-    if (opts.criteria !== undefined) {
-      const read = readCriteria(runtime.cwd, opts.criteria);
-      if (read.criteria === undefined) {
-        io.stderr(`error: --criteria ${read.problem}\n`);
-        return EXIT.usage;
-      }
-      start.criteria = read.criteria;
-    }
-    if (attached.documents.length > 0) start.documents = attached.documents;
-    // A wait for the next run of a command stage goes to standard error, with the time,
-    // also with `--json`: the JSON on standard output stays one object (docs/cli.md).
-    start.onRetryWait = (message: string) => io.stderr(`${message}\n`);
+    const start: StartOptions = {
+      ...newTaskOf(runtime, request, opts),
+      factory: opts.factory,
+      detach: opts.detach,
+      // A wait for the next run of a command stage goes to standard error, with the time,
+      // also with `--json`: the JSON on standard output stays one object (docs/cli.md).
+      onRetryWait: (message) => io.stderr(`${message}\n`),
+    };
     if (!opts.json) {
       start.onEvent = printer.push;
       start.onWait = (message: string) => io.stdout(`${message}\n`);
@@ -105,7 +99,9 @@ export function runAction(
       // id there finds no other task's in front of it.
       start.onEarlier = (message: string) => io.stderr(`${message}\n`);
     }
-    const result = await startTask(runtime, start);
+    const result = await startTask(runtime, start).catch((error: unknown) => {
+      throw error instanceof NewTaskError ? namedByOption(error, opts) : error;
+    });
     const { task, outcome } = result;
     if (!outcome) {
       if (opts.json) json(io, result);

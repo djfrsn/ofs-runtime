@@ -330,7 +330,9 @@ describe.concurrent("poll triggers: the lifetime of a poll's record", () => {
     // Its task, its events and its key are all still there, so `a` starts no second task.
     expect(t.read((s) => s.listTasks())).toEqual(tasks);
     expect(t.read((s) => s.allEvents().length)).toBe(events);
-    expect(t.read((s) => [...s.triggerKeys("inbox")])).toEqual(["a"]);
+    expect(
+      t.read((s) => s.startedBy("inbox").map((task) => task.trigger.key)),
+    ).toEqual(["a"]);
   });
 
   it("logs a refusal again only when its reason changes, after the record of the first one is gone", async () => {

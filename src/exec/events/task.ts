@@ -109,6 +109,15 @@ export interface TaskPayloadMap {
   "task.near_match": NearMatchFound | NearMatchRefused;
 }
 
+type Created = TaskPayloadMap["task.created"];
+
+/** What `task.created` records of a task but what the executor alone knows: where it stands. */
+export type TaskDescription = Pick<Created, "request"> & {
+  [K in Exclude<keyof Created, "request" | "position" | "factoryDigest">]?:
+    | Created[K]
+    | undefined;
+};
+
 /** A commit of one of the factory's repositories, named as `workspace.prepared` names it. */
 export interface StartAt {
   repository: string;

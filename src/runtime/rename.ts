@@ -59,5 +59,8 @@ export function renameTask(
     });
     return true;
   });
-  return { task: taskSummary(entry, task, store), renamed };
+  return {
+    task: taskSummary(entry, store.getTask(task.id) ?? task, store),
+    renamed,
+  };
 }

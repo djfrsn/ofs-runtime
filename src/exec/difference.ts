@@ -15,6 +15,10 @@ import { RETRY_DUE_EVENTS } from "./retry.js";
 /** Kinds of difference, stable enough for a script to match on. */
 export type DifferenceKind =
   | "task-request"
+  | "task-ticket"
+  | "task-name"
+  | "task-trigger"
+  | "task-source"
   | "task-entry-stage"
   | "task-status"
   | "task-failure-reason"
@@ -182,6 +186,8 @@ export const countText = (value: number | undefined): string | undefined =>
 /** The event of each part of the state that decides it: the last one of its kind. */
 export interface LogIndex {
   created: DifferenceEvent | undefined;
+  /** The event that gave the task the name it has: `task.created` or the last `task.renamed`. */
+  named: DifferenceEvent | undefined;
   lastStep: DifferenceEvent | undefined;
   completed: DifferenceEvent | undefined;
   failed: DifferenceEvent | undefined;
@@ -205,6 +211,7 @@ export const ref = (event: OfsEvent): DifferenceEvent => ({
 export function indexLog(events: readonly OfsEvent[]): LogIndex {
   const index: LogIndex = {
     created: undefined,
+    named: undefined,
     lastStep: undefined,
     completed: undefined,
     failed: undefined,
@@ -226,6 +233,10 @@ export function indexLog(events: readonly OfsEvent[]): LogIndex {
     switch (event.type) {
       case "task.created":
         index.created ??= ref(event);
+        index.named = ref(event);
+        break;
+      case "task.renamed":
+        index.named = ref(event);
         break;
       case "step.committed":
         index.lastStep = ref(event);

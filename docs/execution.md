@@ -76,7 +76,8 @@ field:
 
 | Rows | Compared with the log's |
 | --- | --- |
-| `tasks.request`, `entry_stage` | `task.created` |
+| `tasks.request`, `entry_stage`, `ticket`, `started_by` (the `trigger`), `factory_source` | `task.created` |
+| `tasks.name`, `stand_in` (the name was derived from the request) | `task.created`, or the last `task.renamed` |
 | `tasks.status` | the status of the last `step.committed` (and `task.cancelled`, `task.retried`) |
 | `tasks.position` | the position of the last `step.committed` |
 | `tasks.failure_reason`, `result` | `task.failed`, `task.completed` |
@@ -1315,6 +1316,16 @@ looks at the factory runs them as the task's copy declares them, and so does `of
 a copy this version can read, none is run: `ofs start` and `ofs resume` say so when `finally.owed`
 in the log names a step that was not run.
 
+**Where `ofs start` looks for tasks to run.** Among the tasks that have not ended, and the ended
+ones in the table `ends_to_check`: an end puts its task there, and the runner takes it out when it
+finds that the end owes no step. So this look does not take longer as tasks end. (The runner's
+other work, such as a poll or the search for work that landed elsewhere, reads what it needs of the
+ended tasks.) The table is working data, which `ofs verify` does not compare: a runner that stops
+before it takes a task out looks at that task once more. A store from an earlier version starts with
+every ended task in it. Stop an `ofs start` or an MCP server of an earlier version before the store
+is used with this one: a process that already has the store open goes on, and the rows it writes lack
+the ticket, the name and the trigger, which `ofs verify` then reports.
+
 ### Steps that run once before the first stage (`x-ofs.setup`)
 
 The blueprint can carry a second list of steps, which the runtime runs **once per task**,
@@ -1921,9 +1932,9 @@ read when a task is created and recorded on it (`trigger.urgent`), so a later ed
 task that exists. Only the automation's file sets it: `ofs run` and `start_task` have no such
 option, and nothing an item, a request or a stage's output says is read for it.
 
-**What is recorded.** Which keys have started a task is read from the event log: a task a
+**What is recorded.** Which keys have started a task is read from the tasks: a task a
 trigger started records `trigger: { automation, key }` on its `task.created`
-([events.md](events.md)), and `ofs show` and `ofs log` name both ([cli.md](cli.md)). Every poll
+([events.md](events.md)), which its row holds too, and `ofs show` and `ofs log` name both ([cli.md](cli.md)). Every poll
 goes into the factory's **poll log**, a table of the state store beside the event log
 (`trigger_polls`; a record is never changed), with its automation, its start time, `result`
 (`ok` or `failed`), the `reason` of a failed one, its `exitCode`, how many `items` it listed, how
@@ -1941,7 +1952,7 @@ automation that are both older than the kept days and not among its last kept po
 has to be run. The machine config sets both (`triggers.keepDays`, `triggers.keepPolls`,
 [config.md](config.md)) and `ofs doctor` shows the values in force. Nothing else is removed: no
 task, no event, no key. Which keys have started a task does not depend on these records: it is
-read from the event log, so a key whose poll's record is gone still starts no second task.
+read from the tasks, so a key whose poll's record is gone still starts no second task.
 
 `ofs start` prints one line per poll:
 

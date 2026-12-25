@@ -111,17 +111,11 @@ export function listTasks(
   const out: TaskSummary[] = [];
   for (const { entry, store } of allStores(runtime)) {
     if (filter.factory && filter.factory.id !== entry.id) continue;
-    const tasks =
-      filter.status !== undefined
-        ? store.listTasks({ status: filter.status })
-        : store.listTasks();
+    const { status, ticket } = filter;
+    const tasks = store.listTasks({ status, ticket });
     out.push(...tasks.map((t) => taskSummary(entry, t, store)));
   }
-  const listed =
-    filter.ticket === undefined
-      ? out
-      : out.filter((t) => t.ticket === filter.ticket);
-  return listed.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return out.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /**
@@ -222,9 +216,7 @@ export function readTaskTimes(
     const running = runningTurnOf(lease, live, now);
     if (running !== undefined) options.running = running;
     const out = { taskId: task.id, ...taskTimes(events, turns, options) };
-    const ticket = storedTicket(store, task.id);
-    if (ticket === undefined) return out;
-    return { ...out, ticket };
+    return task.ticket === undefined ? out : { ...out, ticket: task.ticket };
   });
 }
 

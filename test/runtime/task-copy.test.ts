@@ -183,7 +183,7 @@ describe("a finished task that owes a step and has no copy", () => {
       store.append(taskId, [{ type: "finally.owed", payload: owed }], {
         runId: `${taskId}/root`,
       });
-      const listed = vi.spyOn(store, "listTasks");
+      const listed = vi.spyOn(store, "tasksToLookAt");
       const said: string[] = [];
       loop = runStartLoop(rt, {
         signal: quit.signal,

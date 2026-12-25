@@ -5,9 +5,6 @@
  */
 import { z } from "zod";
 import { taskTicket } from "../deliver/state.js";
-import { documentsProblem } from "../documents/attach.js";
-import { listedCriteria } from "../exec/criteria.js";
-import { parseEffort } from "../exec/effort.js";
 import { renderLogText } from "../exec/log.js";
 import { givenTitle, TITLE_ASKED } from "../exec/task-name.js";
 import type { RepoRef } from "../model/types.js";
@@ -23,10 +20,10 @@ import {
   listOpenGates,
   listTasks,
   startTask,
-  type StartOptions,
   type StartResult,
 } from "../runtime/api.js";
 import { pidAlive } from "../runtime/machine.js";
+import type { NewTask } from "../runtime/new-task.js";
 import type { Runtime } from "../runtime/runtime.js";
 import { shownTaskLog } from "../runtime/shown-log.js";
 import {
@@ -324,41 +321,18 @@ export async function listFactoriesTool(
   return result;
 }
 
-/**
- * The options of one `start_task`, in the words of the runtime API. The fields the CLI also has
- * follow the same rules; what breaks one is a tool error before the task exists.
- */
-function startOptionsOf(
-  args: Args<"start_task">,
-  factory: string,
-): StartOptions {
-  const start: StartOptions = { request: args.request, factory, detach: true };
-  start.actor = agentActor("mcp");
-  if (args.stage !== undefined) start.entryStage = args.stage;
-  start.name = givenTitle(args.name);
-  if (args.ticket !== undefined) start.ticket = args.ticket;
-  if (args.onto !== undefined) start.onto = args.onto;
-  if (args.effort !== undefined && args.effort.length > 0) {
-    // The same forms and the same rules as `ofs run --effort`, with the rule in the message.
-    const effort = parseEffort(args.effort);
-    if ("problem" in effort) throw new Error(`effort: ${effort.problem}`);
-    start.effort = effort.effort;
-  }
-  const criteria = listedCriteria(args.criteria);
-  if (criteria !== undefined) start.criteria = criteria;
-  if (args.documents !== undefined && args.documents.length > 0) {
-    const documents = args.documents.map((d) => ({
-      name: d.name,
-      content: d.content,
-      source: d.name,
-    }));
-    // The same rules as `ofs run --attach`: a batch that breaks one is refused with the rule.
-    const problem = documentsProblem(documents);
-    if (problem !== undefined) throw new Error(`documents: ${problem}`);
-    start.documents = documents;
-  }
-  return start;
-}
+/** The task of one `start_task`; a title is asked more of than a name (`givenTitle`). */
+const newTaskOf = (args: Args<"start_task">): NewTask => ({
+  request: args.request,
+  entryStage: args.stage,
+  name: givenTitle(args.name),
+  ticket: args.ticket,
+  onto: args.onto,
+  effort: args.effort,
+  criteria: args.criteria,
+  documents: args.documents?.map((d) => ({ ...d, source: d.name })),
+  actor: agentActor("mcp"),
+});
 
 export async function startTaskTool(
   ctx: ToolContext,
@@ -375,12 +349,14 @@ export async function startTaskTool(
   };
   if (args.factory !== undefined) select.factory = args.factory;
   const entry = await selectFactory(select);
-  const start = startOptionsOf(args, entry.id);
-  // The entry as selected, with the commit its declarations were read at, goes with the task.
-  start.chosen = { entry, at: select.fetched?.get(entry.id) };
   let created;
   try {
-    created = await startTask(runtime, start);
+    created = await startTask(runtime, {
+      ...newTaskOf(args),
+      detach: true,
+      // The entry as selected, with the commit its declarations were read at, goes with the task.
+      chosen: { entry, at: select.fetched?.get(entry.id) },
+    });
   } finally {
     // Drop the validated factory from this long-lived process, so an edited factory is read again.
     await runtime.release(entry);

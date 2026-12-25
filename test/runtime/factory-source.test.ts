@@ -32,7 +32,7 @@ import {
   writeFactory,
   saysOf,
 } from "./helpers.js";
-import { readValue, tamper } from "./verify-helpers.js";
+import { olderStore, readValue, tamper } from "./verify-helpers.js";
 
 const temp = useTemp("file");
 
@@ -318,6 +318,7 @@ describe("a task created before the source was recorded", BESIDE, () => {
       `UPDATE events SET body = json_remove(body, '$.payload.factorySource')
          WHERE task_id = '${task.taskId}' AND type = 'task.created'`,
     ]);
+    olderStore(db);
     expect(
       readValue(
         db,
