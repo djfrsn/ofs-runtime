@@ -118,7 +118,9 @@ node quality/time.ts weights reports/<run>/vitest-report.json
 issue once. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
 --shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
 checks (`sections.test.ts`, `sections-dark.test.ts` and `sections-moves.test.ts` were one file
-of 300 seconds).
+of 300 seconds), and one that makes the same check of every section is split by the sections: the
+check in dark is in `sections-dark.test.ts` and `sections-dark-second.test.ts`, half of the list
+each (D-dark-halves-1).
 
 ## What it checks
 
@@ -152,10 +154,23 @@ The stricter compiler flags are in `tsconfig.strict.json`: `exactOptionalPropert
 imported its implementation. It is now one file: each command's work loads when that command runs
 (decision 371), and the entry `bin` points at is a single bundle (372).
 
-What the gate checks is a **count of modules**, not a time: `test/cli/startup.test.ts` runs a
-command under a loader hook (`scripts/count-modules.mjs`) and fails when the count is over its
-ceiling. A count is the same on an idle machine and on a loaded CI runner, which a wall-clock
-limit is not (374). It runs inside `npm run test:coverage`, so inside `npm run check`, on
+What the gate checks is the **modules** a command loads, not a time: `test/cli/startup.test.ts` runs
+a command under a loader hook (`scripts/count-modules.mjs`). The modules are the same on an idle
+machine and on a loaded CI runner, which a wall-clock limit is not (374).
+
+- Before any command runs, a ceiling holds the **count**: one module for each file that declares a
+  command, and 20 besides.
+- For ten commands that do their work, a list says which **areas** each may load: the folders of
+  `src/`, the packages, and by name some files that only some commands need, such as the executor
+  and the client that talks to an agent. An area that is not on a command's line fails the test,
+  which names the command and the area (`ofs tasks loads harness/acp-client, which it did not
+  before`). A new file of an area the command loads already changes nothing, so two changes that
+  each add a file do not meet in this test (D-shared-lists-1).
+- The total of each is held loosely besides, as a share of the number of files `src/` has: half as
+  many for a command that reads the machine's state, three quarters for `validate` and `resolve`,
+  as many for `doctor`.
+
+It runs inside `npm run test:coverage`, so inside `npm run check`, on
 Windows as everywhere else. Both builds of the same source are counted, because each hides what
 the other shows: the built modules (`tsc`, what the ceiling on registration is about) and the
 bundle (what a person runs). To see what a count is made of:
@@ -179,8 +194,9 @@ test reads the checkout's existing `dist/`, which the tests leave untouched.
 
 `npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
 `ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
-itself with three queued tasks. **It fails nothing**, and no check of a pull request may rest on it.
-`guarantees.yaml` holds its medians to a wide limit once a day ([`stress.md`](stress.md)).
+itself with three queued tasks. **No time fails it**, only a command that does not run, and no check
+of a pull request may rest on it. `guarantees.yaml` holds its medians to a wide limit
+once a day ([`stress.md`](stress.md)).
 
 Measured with that script on macOS (Node 24.18.1), 9 runs each, the two builds one after the
 other so that both saw the same machine. It was **not a quiet machine**: the load average was

@@ -287,8 +287,21 @@ characters) is recorded as not readable, with the reason, and the exit code deci
 have. Only the answer may be on standard output: a script started through npm needs
 `npm run --silent`. A key the format does not have is left out of the record.
 
-A factory that does not declare `findings` pays nothing: no event and no field. No factory this
-repository runs itself with calls the checker yet.
+A factory that does not declare `findings` pays nothing: no event and no field. This repository's
+own factory ([`factory/factory.yaml`](../factory/factory.yaml)) does not call the checker on a task,
+for any kind. The daily run on the forge measures its budgets with its other guarantees, and opens an
+issue for a broken one, which that factory polls ([`stress.md`](stress.md#on-a-schedule)). A budget
+needs a machine to itself to be a verdict, and a task shares the machine with others. To measure
+alone in the work pool is possible, but holding the whole pool cost 301 seconds of waiting in one
+round, too much to pay on every round of every task
+([`dogfood.md`](dogfood.md#budgets-are-not-measured-on-a-task)).
+
+**A measure that needs the machine to itself** runs as `ofs exec --weight all -- <command>`
+([`work-pool.md`](work-pool.md)): it is then alone among the work that goes through the pool. That
+does not cover what does not go through it, such as an agent's own tool call that does not use
+`ofs exec`, a command of weight 0, or another program on the machine. In a check or a command stage
+give the check or the stage `weight: 0`: under a command that holds units already, `ofs exec` does
+not ask the pool. Its wait then counts in `timeoutSeconds`.
 
 ## Where a finding can go
 
