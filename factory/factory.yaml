@@ -73,7 +73,9 @@ x-ofs:
         paths:
           - "**/package.json"
           - "**/package-lock.json"
-    testFiles: ["test/**"]
+    # The page's tests stand beside what they test, and its bench files are what they are drawn
+    # from: not named here, they would count as the change itself.
+    testFiles: ["test/**", "**/*.test.*", "**/*.bench.*"]
 
 blueprint:
   worker: foreman
