@@ -15,7 +15,7 @@
  * recorded it — reads "not reported": nothing is guessed (decision 405). It is never the
  * level a task asked for (`ofs run --effort`), which is on `task.created` (`effort.ts`). Both
  * live here, beside each other, because every reader of a turn's cost reads its effort too, and
- * the read path of `ofs tasks` is held to a count of modules (`test/cli/startup.test.ts`).
+ * the read path of `ofs tasks` is kept to few modules (`docs/quality.md`).
  */
 import type { OpenedSession, TurnKind, TurnResult } from "../model/types.js";
 import {
