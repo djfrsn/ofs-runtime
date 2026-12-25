@@ -64,7 +64,8 @@ describe("a delivery that syncs, again", () => {
     const id = await runTask(s);
     const events = logOf(s, id);
     // Nobody intervened: nothing is noticed, and looking for it costs no call of gh and no process
-    // of git. The numbers are those of the version before the runtime noticed anything.
+    // of git. Of all launches, the count may fall and not rise; the other two were the same before
+    // the runtime noticed anything.
     expect(events.some((e) => e.type === "task.intervened")).toBe(false);
     expect(s.gh.calls().map((c) => c.args[1])).toEqual([
       "list",
@@ -73,7 +74,7 @@ describe("a delivery that syncs, again", () => {
       "edit",
     ]);
     expect([started(), started("fetch"), started("rev-list")]).toEqual([
-      71, 4, 0,
+      47, 4, 0,
     ]);
     const all = syncs(events);
     expect(all.map((p) => [p.outcome, p.target])).toEqual([

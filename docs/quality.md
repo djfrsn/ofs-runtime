@@ -556,6 +556,10 @@ set the speed. So:
   which branch `HEAD` is on, without `git rev-parse` or `git symbolic-ref`. A step that
   another test already checks (a landing that only moves the base, say) is setup too, and its result
   is put in place instead of running it.
+- Tests of one file whose first steps are the same task (run to a gate, or delivered) take it up
+  from `keptStart` (`test/runtime/kept-start.ts`): the runtime runs these steps once, and each test
+  gets the folders as they were then, at the same path. Tests that only read what a run left share
+  the run itself.
 - A repository that is copied must be still. `git commit` and `git push` start a detached
   `git maintenance`, which writes in `.git/objects` after the command has returned, so the tests'
   `.gitconfig` (`test/helpers/no-default-home.ts`) turns it off. A helper that gives git another
@@ -599,7 +603,8 @@ A test does not start a program it has just written when the same program can be
 for the whole run: a macOS machine assesses a program the first time it starts at a path it has
 not seen, and a copy of `node` made per test (the old fake `gh`) cost the machine's
 `syspolicyd` 10 to 20 CPU seconds per test file and slowed every file beside it five times over.
-`test/helpers/fake-gh.ts` copies `node` as `gh` once per run, into the run folder (a copy, never a
+`test/helpers/fake-gh.ts` copies `node` as `gh` once per version of `node`, into
+`node_modules/.cache/ofs-fake-gh`, and later runs start the same file (D-delivery-tests-2; a copy, never a
 hard link: a link is the machine's own `node`, and decision 386 says what that cost). The counter's last
 column says how many seconds ago the started program was written when that is under a minute.
 
@@ -642,7 +647,7 @@ largest single site before, a workspace asking `git rev-parse HEAD` through the 
 
 What is pinned is one small task: `test/quality/launches.test.ts` runs a task through a blueprint
 of two stages and a gate on a fixture repository, answers the gate, shows the task, and counts
-what `src/` started. It was 34 programs, 33 of them `git`; it is 11, of them 10 `git`:
+what `src/` started. It was 34 programs, 33 of them `git`; it is 10, of them 9 `git`:
 
 | Launches of `git` for the task | Before | After |
 | --- | --- | --- |
@@ -653,7 +658,8 @@ what `src/` started. It was 34 programs, 33 of them `git`; it is 11, of them 10 
 | `HEAD` after a commit (`registry/worktrees.ts`) | 1 | 0 |
 | `HEAD` at a stage's start and end (`exec/workspace.ts`) | 4 | 0 |
 | The task's worktrees, for a reader (`registry/task-worktrees.ts`) | 9 | 0 |
-| Remotes, the start commit, `worktree add`, and the commit itself | 9 | 9 |
+| Which factory the checkout belongs to (`registry/registry.ts`, D-delivery-tests-3) | 1 | 0 |
+| The start commit, `worktree add`, and the commit itself | 8 | 8 |
 
 The pin is `quality/pins/launches.json`. **It may fall and not rise**: over it, the test fails and
 prints every launch with its call sites, innermost first. To lower it, take a launch away (read it

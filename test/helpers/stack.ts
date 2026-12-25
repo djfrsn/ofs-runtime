@@ -68,11 +68,12 @@ export function stackRules(
 }
 
 export interface StackSetup {
+  /** What `ofs register` said. */
+  registered: CliRun;
   home: string;
   factory: string;
   name: string;
   remote: string;
-  remoteDir: string;
   checkout: string;
   gh: FakeGh;
   opts: { home: string; cwd: string; env: NodeJS.ProcessEnv };
@@ -102,10 +103,11 @@ export async function setupStack(
     join(temp("factory"), options.name),
     spec,
   );
-  const remoteDir = temp("remote");
-  const { remote, checkout } = makeDeliveryRepos(remoteDir, temp("checkout"), {
-    "README.md": "# demo app\n",
-  });
+  const { remote, checkout } = makeDeliveryRepos(
+    temp("remote"),
+    temp("checkout"),
+    { "README.md": "# demo app\n" },
+  );
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
     { home },
@@ -113,11 +115,11 @@ export async function setupStack(
   expect(registered.code, registered.out + registered.err).toBe(0);
   const gh = setupGh(temp("gh"), home, options.replies);
   return {
+    registered,
     home,
     factory,
     name: options.name,
     remote,
-    remoteDir,
     checkout,
     gh,
     opts: { home, cwd: checkout, env: gh.env },

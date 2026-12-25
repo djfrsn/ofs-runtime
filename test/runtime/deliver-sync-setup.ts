@@ -14,10 +14,9 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import {
-  cloneCheckout,
-  git,
-  makeRemote,
+  makeDeliveryRepos,
   mapRoles,
+  otherClone,
   setupGh,
 } from "../helpers/delivery.js";
 import {
@@ -26,6 +25,7 @@ import {
   noPrThen,
   type FakeGh,
 } from "../helpers/fake-gh.js";
+import { putOn, refOf } from "../helpers/repo-again.js";
 import { cli, fakeDrivers, parseJson, present, taskIdFrom } from "./helpers.js";
 
 const PR_URL = "https://github.com/example/demo-app/pull/9";
@@ -223,9 +223,14 @@ function checkScript(
   const file = join(dir, "check.mjs");
   write(
     file,
+    // The commit is read from the worktree's files, without a git of its own.
     `import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+import { resolve } from "node:path";
+const read = (...path) => readFileSync(resolve(...path), "utf8").trim();
+const own = resolve(read(".git").slice("gitdir: ".length));
+const at = read(own, "HEAD");
+const head = at.startsWith("ref: ") ? read(own, read(own, "commondir"), at.slice(5)) : at;
 appendFileSync(${JSON.stringify(log)}, JSON.stringify({ head, base: process.env.OFS_TASK_BASE ?? null }) + "\\n");
 if (existsSync(${JSON.stringify(move)})) {
   const work = readFileSync(${JSON.stringify(move)}, "utf8");
@@ -282,19 +287,16 @@ export interface Setup {
   };
 }
 
+/** What the remote holds before anybody works. */
+const SEED = { "README.md": "# demo\n", "shared.txt": "base\n" };
+
 /** Another person's change to `main`, committed in a clone of the remote and not pushed yet. */
 function otherChange(
   temp: (prefix: string) => string,
   remote: string,
   files: Record<string, string>,
 ): string {
-  const work = join(temp("other"), "work");
-  git(temp("clone"), "clone", "-q", remote, work);
-  for (const [path, text] of Object.entries(files))
-    write(join(work, path), text);
-  git(work, "add", ".");
-  git(work, "commit", "-q", "-m", "somebody else's change");
-  return work;
+  return otherClone(temp("other"), remote, SEED, files);
 }
 
 export async function setup(
@@ -313,11 +315,11 @@ export async function setup(
     script.failingChecks ?? [],
   );
   writeFactory(factory, check, script.limits ?? {});
-  const remote = makeRemote(temp("remote"), {
-    "README.md": "# demo\n",
-    "shared.txt": "base\n",
-  });
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    temp("remote"),
+    temp("checkout"),
+    SEED,
+  );
   mapRoles(home);
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
@@ -337,15 +339,11 @@ export async function setup(
     checkout,
     gh,
     drivers,
-    moveMain: (files) => {
-      const work = otherChange(temp, remote, files);
-      git(work, "push", "-q", "origin", "main");
-      return git(work, "rev-parse", "HEAD");
-    },
+    moveMain: (files) => putOn(remote, otherChange(temp, remote, files)),
     moveDuringCheck: (files) => {
       const work = otherChange(temp, remote, files);
       writeFileSync(move, work);
-      return git(work, "rev-parse", "HEAD");
+      return refOf(work);
     },
     checks: () =>
       readFileSync(log, "utf8")

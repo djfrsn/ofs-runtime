@@ -8,7 +8,11 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { headCommit } from "../../src/exec/workspace.js";
-import { readRef, repositoryAt } from "../../src/registry/git-files.js";
+import {
+  isPlainRef,
+  readRef,
+  repositoryAt,
+} from "../../src/registry/git-files.js";
 import { realPath, refId, workTreeRoot } from "../../src/registry/git.js";
 import { worktreeRecord } from "../../src/registry/worktree-state.js";
 import { gitIn, makeRepo, useTemp } from "./helpers.js";
@@ -249,6 +253,32 @@ describe("what the files do not say for certain is asked of git", () => {
       "main",
     ])
       expect([name, readRef(dir, name)]).toEqual([name, undefined]);
+  });
+
+  it("a name that is not plain: every plain one is a name git accepts", () => {
+    const names = ["main", "ofs/t-1", "v1.2_x", "a@b", "@", "-dash", "+x=#1"];
+    const parts = ["", ".", "a..b", "a.lock", "a.lock/b", ".a", "a/.b", "a."];
+    const slashes = ["a/", "/a", "a//b"];
+    const signs = [
+      " ",
+      ":refs/heads/",
+      "~",
+      "^",
+      "?",
+      "*",
+      "[",
+      "\\",
+      "@{",
+      "\n",
+    ];
+    const others = [...parts, ...slashes, ...signs.map((s) => `a${s}b`), "a\n"];
+    for (const name of [...names, ...others]) {
+      const ref = `refs/heads/${name}`;
+      const accepted =
+        asked(temp("any"), "check-ref-format", ref) !== undefined;
+      expect([name, accepted]).toEqual([name, names.includes(name)]);
+      expect([name, isPlainRef(ref)]).toEqual([name, accepted]);
+    }
   });
 
   it("a search for the repository, or a git directory, set by the environment", async () => {
