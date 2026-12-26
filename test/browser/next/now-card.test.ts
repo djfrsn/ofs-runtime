@@ -8,6 +8,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
+import { EACH_NOW, LONG_NOW } from "../../../app/src/kit/now-samples.js";
 import { SHOTS } from "../helpers.js";
 import { colour, inEachScheme, servedSections, state } from "./support.js";
 
@@ -42,12 +43,15 @@ const cardsOf = (page: Page, name: string) =>
 
 describe("the card of what happens now", () => {
   it.each([
-    [EACH, 22],
-    [LONG, 2],
-  ])("has one size, and no line of it wraps: %s", async (name, count) => {
+    [EACH, EACH_NOW],
+    [LONG, LONG_NOW],
+  ])("has one size, and no line of it wraps: %s", async (name, words) => {
     await on("now", async (page) => {
       const cards = await cardsOf(page, name);
-      expect(cards).toHaveLength(count);
+      // Every one the workbench lists is drawn, and one that is added there is held to the size too.
+      expect(cards.map((card) => card.state)).toEqual(
+        words.map((each) => each.state),
+      );
       expect([...new Set(cards.map(({ size }) => size))]).toEqual(["320 × 83"]);
       expect(cards.filter(({ holds }) => !holds)).toEqual([]);
     });
