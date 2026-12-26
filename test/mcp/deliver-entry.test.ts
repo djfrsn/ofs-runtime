@@ -184,3 +184,30 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
     }
   });
 });
+
+describe("ofs MCP server: another branch to land on", () => {
+  it("takes landsIn as `ofs run --lands-in` does, and refuses it beside `auto`", async () => {
+    const { home, repo } = await registered();
+    git(repo, "remote", "remove", "origin");
+    git(repo, "branch", "epic");
+    const mcp = await connect({ home, spawnPid: process.pid });
+    const ask = {
+      name: "Fix the bug",
+      request: "Add a greeting",
+      cwd: repo,
+      landsIn: "main",
+    };
+    try {
+      const both = await mcp.call("start_task", { ...ask, branch: "auto" });
+      expect(both.isError).toBe(true);
+      const taken = await mcp.call("start_task", { ...ask, branch: "epic" });
+      expect(taken.isError, taken.text).toBeFalsy();
+      const { taskId } = StartResult.parse(taken.json).task;
+      expect((await mcp.call("get_task", { task: taskId })).json).toMatchObject(
+        { startBranch: "epic", targetBranch: "main" },
+      );
+    } finally {
+      await mcp.close();
+    }
+  });
+});

@@ -176,14 +176,14 @@ function Count({ done, of }: NonNullable<NowWords["count"]>) {
 function Who({ who }: { readonly who: NonNullable<NowWords["who"]> }) {
   return (
     <span className="ofs-now-who">
-      {who.adapter !== undefined && <AgentMark adapter={who.adapter} />}
+      {who.adapter !== undefined && <AgentMark adapter={who.adapter} low />}
       {who.kind !== undefined && <StartMark kind={who.kind} />}
       <span>{who.text}</span>
     </span>
   );
 }
 
-/** Three lines on a card of one size, whatever it says: nothing in it moves when its words change. */
+/** Up to three lines on a card that is as high as those it has: what is not known takes no room. */
 export function NowCard({ words }: { readonly words: NowWords }) {
   const { tone, icon, state, detail, time, now, count, who } = words;
   return (

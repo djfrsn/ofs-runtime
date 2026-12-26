@@ -55,10 +55,13 @@ export async function atShipGate(
   prefix: string,
   {
     roles,
+    env = {},
     ...spec
   }: Pick<FactoryFiles, "shipGateXOfs" | "implementerExtra" | "reportXOfs"> & {
     /** The roles of the machine config, set before the task runs. */
     roles?: Record<string, RoleMapping>;
+    /** What the command that starts the task has beside the person's environment. */
+    env?: NodeJS.ProcessEnv;
   } = {},
 ): Promise<Gated> {
   const home = temp(`${prefix}-home`);
@@ -73,7 +76,7 @@ export async function atShipGate(
     });
   const started = await cli(["run", "make a change", "--factory", factory], {
     home,
-    env: PERSON,
+    env: { ...PERSON, ...env },
     driverFactory: fakeDrivers().factory,
   });
   expect(started.code, started.err).toBe(0);

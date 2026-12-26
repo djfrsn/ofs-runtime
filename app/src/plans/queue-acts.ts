@@ -28,6 +28,8 @@ interface Said {
   readonly title: string;
   /** Under it: where. */
   readonly word: string;
+  /** Beside that: what came along. */
+  readonly along?: string | undefined;
   /** After it was taken back. */
   readonly undone?: () => void;
   /** Milliseconds it stays; 0 until a person closes it. */
@@ -105,7 +107,8 @@ export function useQueueActs(factory: string): QueueActs {
     last.current = next;
     return next;
   };
-  const say: QueueActs["say"] = (done, { word, title, undone, timeout }) => {
+  const say: QueueActs["say"] = (done, said) => {
+    const { word, title, along, undone, timeout } = said;
     const { change } = done;
     if (change === null) return;
     // One that stays until a person closes it is not replaced by what is done after it.
@@ -121,6 +124,7 @@ export function useQueueActs(factory: string): QueueActs {
       state: "ok",
       word,
       title,
+      ...(along !== undefined && { description: along }),
       timeout: timeout ?? UNDO_MS,
       act: { text: "Undo", onPress: () => void undo() },
     });

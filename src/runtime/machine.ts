@@ -2,8 +2,8 @@
  * Machine-wide coordination between runners on one `$OFS_HOME`, in a small SQLite
  * database (`$OFS_HOME/runtime.db`, every change in a `BEGIN IMMEDIATE` transaction):
  *
- * - **Run slots.** At most a factory's own number of tasks run at the same time, and at most
- *   `limits.parallelRuns` of all factories without one (`factory-slots.ts`). A runner holds a slot
+ * - **Run slots.** At most `limits.parallelRuns` tasks run at the same time, and at most a factory's
+ *   own number of its tasks (`factory-slots.ts`). A runner holds a slot
  *   only while it runs a task, not while the task waits at a gate. Each slot names its process and
  *   has a heartbeat; one whose process is gone, or whose heartbeat stopped, is taken over. Who may
  *   take one, and which tasks go first, is in `slots.ts`.

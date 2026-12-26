@@ -22,6 +22,7 @@ import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import { START_COMMAND } from "../task/commands.ts";
 import { clearDrafts } from "./drafts.ts";
+import { branchesKey } from "./reads.ts";
 
 export interface Starting {
   /** Undefined until the server has said; else whether this session may start a task, or why not. */
@@ -64,6 +65,8 @@ export function useStart(factory: string): Starting {
     },
     onError: () => {
       held.current = false;
+      // The branch may be what it was refused for.
+      void client.invalidateQueries({ queryKey: branchesKey(factory) });
     },
   });
   return {

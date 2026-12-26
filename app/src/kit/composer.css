@@ -93,6 +93,7 @@
 
 .kit-request-bar {
   display: flex;
+  flex-wrap: var(--ofs-wrap-request-bar);
   align-items: center;
   gap: var(--ofs-space-1);
   padding: var(--ofs-space-2) 0 0;
@@ -185,6 +186,7 @@
   --kit-fill: var(--ofs-surface-window);
 
   min-width: 0;
+  max-width: 100%;
   height: var(--ofs-size-request-pick);
   flex: 0 1 auto;
   gap: var(--ofs-size-count-gap);
@@ -198,6 +200,40 @@
 
 .kit-request-pick .kit-icon {
   color: var(--ofs-ink-500);
+}
+
+.kit-request-pick[data-bad] {
+  --kit-fill: var(--ofs-status-fail-bg);
+  --kit-fill-hover: var(--ofs-status-fail-bg);
+
+  border-color: transparent;
+  color: var(--ofs-status-fail);
+}
+
+.kit-request-pick[data-bad] .kit-icon {
+  color: inherit;
+}
+
+.kit-request-pick[data-bad]:not([aria-disabled="true"]):is(
+  :active,
+  [data-force="pressed"] *
+) {
+  background: var(--ofs-status-fail-bg);
+}
+
+/* Nearer to the box than what else stands under it. */
+.kit-request-problem {
+  display: flex;
+  align-items: center;
+  margin: calc(-1 * var(--ofs-space-2)) var(--ofs-space-1) 0;
+  color: var(--ofs-status-fail);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-count-gap);
+  overflow-wrap: anywhere;
+}
+
+.kit-request-problem > .kit-icon {
+  flex: none;
 }
 
 .kit-request-pick-text,

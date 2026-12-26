@@ -61,6 +61,7 @@ test("the page has the boards' six groups, each with its sections in the board's
       "Machine",
       [
         "Local machine",
+        "Slots",
         "Factory source",
         "Turn limits",
         "Schedules",
@@ -105,6 +106,7 @@ test("Machine says what the server knows of this machine, and names no folder of
   );
   expect(headings()).toEqual([
     "Local machine",
+    "Slots",
     "Read this factory from",
     "Turn limits",
     "Schedules",
@@ -205,13 +207,17 @@ test("Agents says how each stands, its credential by the name of a variable, and
   expect(words()).not.toMatch(/Higher-quality|cost-efficient/);
   expect(within(region("Models by role")).queryAllByRole("radio")).toEqual([]);
   expect(models).toContain(
-    "Implementerclaude-code · model-largeset in the machine config",
+    "Implementerclaude-code · Opus 5.6set in the machine config",
   );
   expect(models).toContain(
-    "Reviewercodex · model-review · reasoning higha high-risk review: codex · model-review-max · or claude-code · model-medium · set in the machine config",
+    "Reviewercodex · model-review · reasoning higha high-risk review: codex · model-review-max · or claude-code · Sonnet 5.5 · set in the machine config",
   );
   expect(models).toContain(
-    "Every other roleclaude-code · model-mediumthe default",
+    "Every other roleclaude-code · Sonnet 5.5the default",
+  );
+  // A model with a name says it, and its id on hover; an id that is not known stands as it is (AC1).
+  expect(within(region("Models by role")).getByText("Opus 5.6").title).toBe(
+    "claude-opus-5-6",
   );
   const sessions = region("Agent sessions").textContent;
   expect(sessions).toContain("claude plugin install ofs@ofs-runtime");

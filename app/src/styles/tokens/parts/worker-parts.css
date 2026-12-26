@@ -13,6 +13,14 @@
   --ofs-size-worker-chip-tile: 16px;
   --ofs-size-worker-chip-icon: 11px;
   --ofs-size-worker-pill-type: 0.6875rem; /* 11px */
+  /* The columns of the workers that need no more than what they hold. */
+  --ofs-size-worker-model: 148px;
+  --ofs-size-worker-harness: 78px;
+  --ofs-size-worker-tasks: 100px;
+  --ofs-size-worker-quality: 76px;
+  --ofs-size-worker-cost: 88px;
+  --ofs-pad-worker-line: 12px 4px;
+  --ofs-gap-worker-line: 6px 12px;
   --ofs-size-worker-explain: 260px;
   --ofs-size-worker-point: 28px;
   --ofs-pad-worker-table: 4px 8px 8px;
@@ -22,13 +30,11 @@
   --ofs-pad-worker-chip-plain: 0 8px;
   --ofs-pad-worker-pill: 1px 8px;
   /* The shares of a table's width its columns take. */
-  --ofs-share-worker-8: 8%;
-  --ofs-share-worker-9: 9%;
   --ofs-share-worker-12: 12%;
   --ofs-share-worker-14: 14%;
   --ofs-share-worker-16: 16%;
-  --ofs-share-worker-19: 19%;
-  --ofs-share-worker-31: 31%;
+  --ofs-share-worker-22: 22%;
+  --ofs-share-worker-35: 35%;
   --ofs-share-worker-46: 46%;
   --ofs-share-worker-100: 100%;
   /*
@@ -37,7 +43,7 @@
    */
   --ofs-most-worker-9: 9cqi;
   --ofs-most-worker-12: 12cqi;
-  --ofs-most-worker-19: 19cqi;
   --ofs-most-worker-20: 20cqi;
+  --ofs-most-worker-22: 22cqi;
   --ofs-most-worker-model: clamp(12cqi, 50cqi - 290px, 26cqi);
 }

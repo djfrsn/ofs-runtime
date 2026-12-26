@@ -1,0 +1,187 @@
+schemaVersion: "0.2.0"
+name: deploy-factory
+description: >-
+  Puts the newest release of a web application to work on this machine, asks whether it is healthy, and goes
+  back when it is not. The automation `deploys` starts one task for the newest tag such as `v1.2.3`; the
+  stages run three commands of the team, each in the COMMAND of its stage. Here they are those of
+  `deploy/blue-green.mjs`: two copies, and people are moved to the new one once it is healthy.
+  `deploy/restart.mjs` has the same three for one copy that is restarted. See README.md and docs/deploying.md.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      prompt: |
+        Make the change the request describes. Keep the diff small.
+        Do not commit and do not push; the runtime commits your work.
+      outputs: A one-line summary of the change.
+      x-ofs:
+        outputSchema:
+          type: object
+          required: [summary]
+          properties:
+            summary: { type: string }
+      to: report
+
+    report:
+      worker: foreman
+      prompt: Summarise what changed.
+      outputs: A short report.
+      to: end
+
+    # Entered only by the task that the automation `deploys` starts for a release. Commands, no agent turn.
+    deploy:
+      description: Decides whether the release is to be put to work, not when a newer one is there.
+      worker: foreman
+      prompt: A command runs instead of a turn.
+      outputs: '{ "result": "deploy" | "nothing", "release": "...", "from": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs take
+          timeoutSeconds: 120
+          rerun: true
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 60, timeoutSeconds: 3600 }
+      to:
+        - stage: deploy_put
+          when: The release is the newest, and does not run.
+          x-ofs:
+            when: { output: result, equals: deploy }
+        - stage: end
+          when: It runs already, or a newer one is there.
+          x-ofs:
+            when: { output: result, equals: nothing }
+
+    # COMMAND is given RELEASE and FROM, the release before it (empty when there is none). Exit code 0 is
+    # done, 75 is run me again later, any other is a failure. It may be run twice.
+    deploy_put:
+      description: Puts the release to work.
+      worker: foreman
+      prompt: A command runs instead of a turn.
+      outputs: '{ "result": "ok" | "failed" | "nothing", "said": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs put
+          timeoutSeconds: 600
+          rerun: true
+          env:
+            COMMAND: node factory/deploy/blue-green.mjs put
+            SITE_PORT: "8080"
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 10, timeoutSeconds: 3600 }
+      to:
+        - stage: deploy_health
+          when: It was put to work.
+          x-ofs:
+            when: { output: result, equals: ok }
+        - stage: end
+          when: A newer release was made before this began.
+          x-ofs:
+            when: { output: result, equals: nothing }
+        - stage: deploy_back
+          when: It was not.
+          x-ofs:
+            when: { output: result, equals: failed }
+
+    deploy_health:
+      description: Asks whether the release is healthy.
+      worker: foreman
+      prompt: A command runs instead of a turn.
+      outputs: '{ "result": "ok" | "failed", "said": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs health
+          timeoutSeconds: 120
+          rerun: true
+          env:
+            COMMAND: node factory/deploy/blue-green.mjs health
+            SITE_PORT: "8080"
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 10, timeoutSeconds: 3600 }
+      to:
+        - stage: deployed
+          when: It is healthy.
+          x-ofs:
+            when: { output: result, equals: ok }
+        - stage: deploy_back
+          when: It is not.
+          x-ofs:
+            when: { output: result, equals: failed }
+
+    deploy_back:
+      description: Goes back to the version before.
+      worker: foreman
+      prompt: A command runs instead of a turn.
+      outputs: '{ "result": "ok" | "failed", "said": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs back
+          timeoutSeconds: 600
+          rerun: true
+          env:
+            COMMAND: node factory/deploy/blue-green.mjs back
+            SITE_PORT: "8080"
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 10, timeoutSeconds: 3600 }
+      to:
+        - stage: deploy_back_health
+          when: The version before was put to work.
+          x-ofs:
+            when: { output: result, equals: ok }
+        - stage: deployed
+          when: It was not.
+          x-ofs:
+            when: { output: result, equals: failed }
+
+    # The health check again, with the version before as RELEASE.
+    deploy_back_health:
+      description: Asks whether the version before is healthy.
+      worker: foreman
+      prompt: A command runs instead of a turn.
+      outputs: '{ "result": "ok" | "failed", "said": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs again
+          timeoutSeconds: 120
+          rerun: true
+          env:
+            COMMAND: node factory/deploy/blue-green.mjs health
+            SITE_PORT: "8080"
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 10, timeoutSeconds: 3600 }
+      to: deployed
+
+    deployed:
+      description: >-
+        Writes down which version replaced which and what the health check said, and starts one repair of a
+        release that failed. It fails when no version is known to work.
+      worker: foreman
+      prompt: A command runs instead of a turn.
+      outputs: '{ "result": "runs" | "went-back", "release": "...", "from": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs report
+          timeoutSeconds: 120
+          rerun: true
+        documents:
+          - path: test-output/deploy.md
+      to: end

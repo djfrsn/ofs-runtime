@@ -14,8 +14,8 @@ import { WorkspaceError } from "./manifest.js";
 export interface StartFrom {
   /** The task this one is on top of. */
   onto?: TaskOnto | undefined;
-  /** The branch the task starts from and lands on. */
-  targetBranch?: string | undefined;
+  /** The branch the task starts from. */
+  startBranch?: string | undefined;
   /** For the fetch of that branch. */
   locks?: LockAsk | undefined;
 }
@@ -50,7 +50,7 @@ function tipInFiles(checkout: string): string | undefined {
  */
 export async function startPoint(
   checkout: string,
-  { onto, targetBranch, locks }: StartFrom = {},
+  { onto, startBranch, locks }: StartFrom = {},
 ): Promise<string> {
   if (onto !== undefined) {
     const tip = await commitOf(checkout, `refs/heads/${onto.branch}^{commit}`);
@@ -59,10 +59,10 @@ export async function startPoint(
       `the checkout at ${checkout} has no branch ${onto.branch} of task ${onto.task}, so this task cannot start on top of it`,
     );
   }
-  if (targetBranch !== undefined) {
+  if (startBranch !== undefined) {
     // Loaded here: a task on the default branch fetches nothing.
     const { branchTip } = await import("./remote-branch.js");
-    return branchTip(checkout, targetBranch, locks);
+    return branchTip(checkout, startBranch, locks);
   }
   const read = tipInFiles(checkout);
   if (read !== undefined) return read;

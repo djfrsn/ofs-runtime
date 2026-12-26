@@ -246,9 +246,10 @@ describe("the server", () => {
         "todo",
         ...Array.from({ length: 5 }, () => "call"),
       ]);
+      // From the start of the turn on; the clock goes on a second each time it is read.
       expect(entries[0]).toMatchObject({
         at: "2026-12-01T10:00:01.000Z",
-        endedAt: "2026-12-01T10:00:02.000Z",
+        endedAt: "2026-12-01T10:00:03.000Z",
         summary: true,
       });
       const of = (content: number, page = "") =>

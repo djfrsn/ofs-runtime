@@ -12,11 +12,12 @@ export const marksFile = (dir) => join(dir, "marks.jsonl");
  * What an agent that runs in `cwd` does, and for which task: `agent` does the task's work, in the
  * task's workspace. `title` writes the task's title beside that work, in `title/<task>` of the
  * factory's folder, and takes no run slot (docs/cli.md). Anything not in that folder counts as work.
+ * The last id in the path is the task's: the scenario itself may run in the workspace of a task.
  */
 export function agentAt(cwd) {
   return {
     what: /\/title\/t-[a-z0-9]{6,}$/.test(cwd) ? "title" : "agent",
-    task: /\bt-[a-z0-9]{6,}\b/.exec(cwd)?.[0],
+    task: cwd.match(/\bt-[a-z0-9]{6,}\b/g)?.at(-1),
   };
 }
 

@@ -1,5 +1,6 @@
-/** What a queued benchmark run writes down when a trial, a late verdict or the run itself ends. */
+/** What a queued benchmark run writes down when a trial, a late verdict or the run itself ends, or no trial can start. */
 import { newEvent, type PayloadMap } from "../exec/events.js";
+import type { Store } from "../exec/store.js";
 import type { BenchAttempt, BenchRunState } from "../measure/bench-run.js";
 import { notRun, type BenchWork } from "../measure/bench-work.js";
 import type { TrialRecord } from "../measure/report.js";
@@ -107,4 +108,22 @@ export function finishRun(
   if (ended.state === "failed" && refused !== undefined)
     ended.reason = `configuration ${refused.configuration} did not run: ${refused.notRunReason ?? ""}`;
   return { ended, markdown: files?.markdown };
+}
+
+/**
+ * Has the run's log say, once, why none of the trials and verdicts it still has to do can start.
+ * False when it says so already, or nothing of the run is left to start.
+ */
+export function noteWaiting(
+  store: Store,
+  { runId, status, trials, attempts, waiting }: BenchRunState,
+  reason: string,
+): boolean {
+  const isOpen =
+    trials.some(({ state }) => state === "waiting") ||
+    attempts.some(({ judgeWaitsFor }) => judgeWaitsFor !== undefined);
+  if (status === "cancelling" || !isOpen || waiting?.reason === reason)
+    return false;
+  store.append(runId, [newEvent("bench.run.waiting", { reason })], { runId });
+  return true;
 }

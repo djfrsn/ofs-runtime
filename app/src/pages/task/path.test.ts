@@ -225,6 +225,29 @@ test("a checkpoint of a step that is folded stands after the step it is folded i
   ]);
 });
 
+test("a checkpoint of a stage whose every step is folded stands after the step they are folded into", () => {
+  const { task } = pathStateOf("path-sent-back");
+  const { blueprint } = PATH_MAP;
+  const steps = pathOf(task, {
+    blueprint: {
+      ...blueprint,
+      scopes: [
+        ...blueprint.scopes,
+        { name: "notes", stages: ["note-change"], start: [] },
+      ],
+    },
+    small: smallOf("path-sent-back"),
+    marks: marks(checkpoint("written-down", "notes", "passed")),
+  });
+  expect(words(steps)).toEqual([
+    "Plan done",
+    "Implement done ×2",
+    "- written-down done",
+    "Review done ×2",
+    "Deliver done",
+  ]);
+});
+
 test("a command that succeeded at once and made nothing folds into the step before it", () => {
   expect([...smallOf("path-sent-back")]).toEqual([
     [3, 2],

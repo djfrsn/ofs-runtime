@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { startKey, startWord } from "../../data/start.ts";
 import { titledOf } from "../../data/title.ts";
-import { AgentBox } from "../../kit/agent-mark.tsx";
+import { AgentBox, ModelWords } from "../../kit/agent-mark.tsx";
 import { StartName } from "../../kit/start-mark.tsx";
 import { Command } from "../../kit/command.tsx";
 import { workerName } from "../../kit/stage-words.ts";
@@ -109,8 +109,8 @@ function roleFact(role: RoleData) {
   ];
   return {
     label: workerName(role.role),
-    value: targetWords(role),
-    under: more.join(" · "),
+    value: <ModelWords text={targetWords(role)} />,
+    under: <ModelWords text={more.join(" · ")} />,
   };
 }
 
@@ -130,7 +130,7 @@ function Models({ doctor }: Shown) {
               : [
                   {
                     label: "Every other role",
-                    value: targetWords(otherRoles),
+                    value: <ModelWords text={targetWords(otherRoles)} />,
                     under: "the default",
                   },
                 ]),

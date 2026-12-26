@@ -4,6 +4,8 @@
  * scores; and each task under each configuration. The numbers and the sentences are the report's
  * (`src/measure/verdict.ts`): this only sets them out.
  */
+import { ModelWords } from "../../kit/agent-mark.tsx";
+import { modelWords } from "../../kit/model-name.ts";
 import {
   atLeastWords,
   dateWords,
@@ -188,7 +190,10 @@ function configurationRow(
         before: markOf(ran, suite),
         mono: true,
         strong: true,
-        under: { text: overrides === "" ? "As the factory is" : overrides },
+        under:
+          overrides === ""
+            ? { text: "As the factory is" }
+            : { text: modelWords(overrides), known: overrides },
         way: { text: "Open its trials", to: trialsAddress(place, name) },
       },
       correct: scoreCell(correctness),
@@ -384,7 +389,7 @@ function ByTask(props: VerdictProps) {
             <Card>
               <Heatmap
                 title={quality.scorer}
-                note={`Judge: ${quality.judge}`}
+                note={<ModelWords text={`Judge: ${quality.judge}`} />}
                 axis="Task"
                 named="title"
                 as="decimal"

@@ -127,7 +127,8 @@ export interface BrowserTests {
 /**
  * The browser tests that run before the review: those the change adds or edits, and the short one of
  * each page it touches (`app/src/pages/<page>/`), or of every page when it touches what the pages
- * are made of. The whole suite runs after the merge.
+ * are made of. Those that walk everything are chosen in `quality/walking-tests.ts`. The whole suite
+ * runs after the merge.
  */
 export function browserTestsOf(
   files: readonly string[],

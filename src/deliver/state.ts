@@ -95,7 +95,7 @@ export function taskOnto(events: readonly OfsEvent[]): TaskOnto | undefined {
 export const TARGET_LOG_TYPES = ["task.created", "branch.chosen"] as const;
 
 /**
- * The branch the task starts from and lands on: the one chosen for it (`branch.chosen`), else the
+ * The branch the task lands on, and starts from unless `taskStart` names another: the one chosen for it (`branch.chosen`), else the
  * one of its `task.created`. Undefined for a task on the default branch, and for one from before it
  * was recorded: its delivery then finds the base.
  */
@@ -107,6 +107,14 @@ export function taskTarget(events: readonly OfsEvent[]): string | undefined {
       target = event.payload.branch;
   }
   return target;
+}
+
+/** The branch the task starts from: the one of its `task.created` where it lands on another, else that. */
+export function taskStart(events: readonly OfsEvent[]): string | undefined {
+  const created = events.find((event) => event.type === "task.created");
+  return created?.type === "task.created"
+    ? (created.payload.startBranch ?? taskTarget(events))
+    : undefined;
 }
 
 /**

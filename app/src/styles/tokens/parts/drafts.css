@@ -41,6 +41,9 @@
   --ofs-fade-draft-lifted: 0.38;
   --ofs-size-draft-ghost: 300px;
   --ofs-pad-draft-ghost: 9px 12px;
+  --ofs-shadow-draft-stack:
+    5px 5px 0 -1px var(--ofs-surface-card), 5px 5px 0 0 var(--ofs-accent),
+    var(--ofs-shadow-toast);
   --ofs-pad-draft-ghost-at: 12px 0 0 14px;
   --ofs-size-commit-row: 40px;
   --ofs-radius-commit-row: 9px;

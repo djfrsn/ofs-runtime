@@ -30,14 +30,20 @@ export interface Folds {
 /**
  * What a person opened or closed stays so. What was opened for them stays open too when the task it
  * was opened for finishes: a change of the plan closes no row under the reader.
+ * `more` is what else is open as soon as it is there.
  */
-export function useFolds(plans: readonly PlanData[]): Folds {
+export function useFolds(
+  plans: readonly PlanData[],
+  more: readonly string[] = [],
+): Folds {
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const open = (keys: readonly string[]) =>
     setFolds(
       (last) => new Map([...last, ...keys.map((key) => [key, true] as const)]),
     );
-  const fresh = openAtFirst(plans).filter((key) => !folds.has(key));
+  const fresh = [...openAtFirst(plans), ...more].filter(
+    (key) => !folds.has(key),
+  );
   // During the render, so that a row is never drawn closed first.
   if (fresh.length > 0) open(fresh);
   return {

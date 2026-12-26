@@ -190,7 +190,7 @@ interface Fact {
   /** The value is an identifier. */
   readonly mono?: boolean;
   /** A quiet line under the value. */
-  readonly under?: string;
+  readonly under?: ReactNode;
 }
 
 /** Facts, line under line; as `about` each as high as a row, with the line under it. */

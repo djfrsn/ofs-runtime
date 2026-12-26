@@ -383,6 +383,9 @@ A factory whose files are older than the ones on the remote branch of their chec
 `<factory> files`, also with `--offline`: by how many commits that change the factory, since when, and
 when that branch was last fetched. The doctor does not fetch it
 ([`config.md`](config.md#when-the-checkout-is-behind)).
+A factory whose repository has browser tests gets a line `<factory> browser of <repository>`: the
+browser they start on this machine, or why it cannot be started and what mends it
+([below](#what-the-browser-line-means)).
 A factory without the built-in scorer gets a line `<factory> quality scorer`: the command that copies
 its file into the factory ([`measure.md`](measure.md#the-built-in-scorer-quality)). It is no problem,
 and the doctor writes nothing.
@@ -418,6 +421,7 @@ that would, and says so in that check's own line instead of answering it:
 | the fetch of a factory read from a remote-tracking branch | it asks the remote; the factory is checked at the branch as last fetched ([config.md](config.md#where-a-factory-is-read-from)) |
 | the `sign-in <adapter>` checks | each opens a session with the agent |
 | `default branch checks` (`gh auth status`, `gh api graphql`) | both ask the host |
+| `<factory> browser of <repository>` (`npm run check:browser`) | it is a script of the repository, and the runtime cannot know that it asks nobody |
 
 What is left still answers the question that fails most often and needs nothing outside this
 machine: whether this machine declares each identity a factory names at all.
@@ -527,6 +531,44 @@ read, and nothing of the pull request is printed but its number.
 A factory that declares no delivery has no such line, and an old or missing `gh` is no problem
 for it.
 
+#### What the browser line means
+
+A repository says that it has browser tests with a script `check:browser` in its `package.json`.
+`ofs doctor` looks for it in the checkout and runs it there (`npm run -s check:browser`), with the
+environment of a check ([`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why)) and
+for 30 seconds at most. The script starts the browser the tests would use, closes it and prints one
+line: the browser, with exit 0, or, with any other exit, why there is none, ending in
+`; run: <the command that mends it>` when there is such a command. A wrong value of a variable and a
+script that did not answer in time have none.
+
+The script uses the packages installed in the checkout, and each task installs its own by the lock
+file. So before it runs the script, `ofs doctor` compares the browser driver in `node_modules`
+(`playwright`, `playwright-core`, `@playwright/test`, `puppeteer` or `puppeteer-core`) with
+`package-lock.json`. It reads files only and installs nothing:
+
+| What is installed | The line |
+| --- | --- |
+| no packages, or not the driver the lock file has | `fail`: the packages are not installed, and `run: npm ci`. The script is not run |
+| another version of the driver than the lock file has | `warn`: both versions, that tasks use the lock file's, and `run: npm ci`. The script is not run |
+| the lock file's version | what the script does decides, as below |
+| not compared: the repository has the lock file of another package manager or an `npm-shrinkwrap.json`, or `package-lock.json` cannot be read or has the older form of npm 6 | what the script does decides, and the line says `not checked` of the packages |
+
+Without a lock file, or with none of these drivers in it, no version is compared and what the script
+does decides.
+
+| What the script does | The line |
+| --- | --- |
+| exits with 0 | `ok`: the browser it printed, `started once to prove it` |
+| exits with anything else | `fail`: `no browser could be started for the browser tests`, the checkout, and what the script printed |
+| takes longer than 30 seconds | it is ended, and the line is a `fail` that says so |
+
+A repository without the script has no such line, whatever its tests are. The script of this
+repository is [`scripts/check-browser.mjs`](../scripts/check-browser.mjs). When the browser dies at
+its start, it gives Playwright's error and the first two lines the browser wrote, or how it ended
+when it wrote fewer.
+What a machine needs is in
+[`another-machine.md`](another-machine.md#a-browser-for-the-browser-checks).
+
 ### `ofs models <adapter> [--model <id>] [--json]`
 
 The models that adapter's agent offers **on this machine**, with the one it uses by default.
@@ -629,7 +671,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--name N] [--ticket K] [--onto T] [--branch B] [--caused-by T] [--attach <file>] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--name N] [--ticket K] [--onto T] [--branch B] [--lands-in B] [--caused-by T] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -839,6 +881,15 @@ has a small model take the branch that fits the request, or make a new one, when
 
 ```console
 $ ofs run "Add the gift message to the order form" --branch epic/gifts
+```
+
+**`--lands-in <name>`** names the branch the task **lands on** when that is another than the one it
+starts from: its pull request is opened against it. The start is `--branch`, or without it the usual
+branch. A branch the repository does not have is the same usage error, and so is `--lands-in` together
+with `--onto` or `--branch auto`.
+
+```console
+$ ofs run "Backport the fix for the order form" --branch release/2.1 --lands-in main
 ```
 
 **`--attach <file>`** attaches a document to the task — a spec, a design or a mock-up — and may be
@@ -1590,6 +1641,7 @@ there is no repository to look in: the name is not checked, and the exit code is
 - **A task that cannot be read** has a line `not compared: ...` with the reason, and the others are
   answered: its workspace is gone or broken, or git is at work in it (a lock, or a merge, a rebase,
   a cherry-pick or a revert that is not finished). A busy one is looked at for about a second first.
+  A git that fails to say which commit a task shares with its target is asked again for as long.
 - **Tasks with different target branches**, or in different clones of a repository, are not compared
   with each other. A task with several repositories is compared in each.
 
@@ -1955,6 +2007,28 @@ no running turn has neither field.
 A task is held when the executor opened one of its gates again because the gate's row said
 answered and the log did not hold that answer (decision 254); the line names the gate and
 says to run `ofs verify <task>` and then `ofs answer <gate>`.
+
+### `ofs trace <task> [--json]`
+
+Who had each moment of the task (the agent, the factory, the runtime, a person, waiting, or nobody
+that is known), and under it a tree: the stages in order, and in each its turns, checks, commands
+and gates with the runtime's own operations, the largest first. `ofs show --times` tells the agent's
+commands apart; this tells the runtime's part apart. What is recorded, for how long and what it
+costs is in [`telemetry.md`](telemetry.md).
+
+At most five are listed inside each, and with them whatever still runs or was cut; a line says how
+many more there are. A task that has not ended is shown up to now. Where the runtime's part was not
+recorded, the trace says so and shows what the event log tells.
+
+`--json` prints everything: `task`, `state` (`running` while the task has not ended, also while it
+waits), `wallMs`, `owners` (milliseconds of `agent`, `factory`, `runtime`, `person` and `waiting`,
+which add up to `wallMs` with `notRecordedMs`), `spans` (`id`, `parent?`, `name`, `layer`:
+`factory` from the log or `runtime` recorded, `feature?`, `startedAt` in milliseconds since the
+epoch, `durationMs?`, absent while it runs, `end?`: `ok`, `failed`, `cancelled` or `interrupted`,
+`waitedMs?`, `waitedFor?`, `size?`, `facts?`, `process?`), `withoutDetail` (the ids of the stages
+without a recorded operation), `dropped` and `unreadable?`.
+
+It changes nothing; anyone may run it.
 
 ### `ofs document <task> <name> [--version n] [--out <file>]`
 
@@ -3460,7 +3534,7 @@ place of, readers show it instead, and the log keeps both. Nothing is edited or 
 
 **`--fix` starts one new task**; the checked one is never opened again. The new task's request is the
 findings, it says what caused it, and the check names it: the same link as
-[`ofs run --caused-by`](#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json) leaves.
+[`ofs run --caused-by`](#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---lands-in-b---caused-by-t---attach-file---detach---json) leaves.
 The task and the check are written together or not at all. It is queued, not run here, and the log
 must record that the checked task landed. `ofs qa <task> --replaces <cycle> --fix`, with nothing
 else, starts it for a check that was recorded before; a check that has a task already gets no
@@ -3659,14 +3733,14 @@ Backlog
 | `add <key> --title <text>` | Adds a task to the end of `--lane <lane>`, to its `--front`, or to the `--backlog` |
 | `set <key>` | Changes what the options name, and nothing else |
 | `attach <key> <file...>`, `detach <key> <name>` | Attaches documents, or takes one away. One of the same name is replaced |
-| `move <key...>` | Moves tasks together: `--top`, `--up`, `--down`, `--end`, `--before <key>`, `--lane <lane> [--front]`, `--queue [--front]` (the only lane, or the queue without lanes) or `--backlog`. With `--dry-run` it says what would move and changes nothing |
+| `move <key...>` | Moves tasks together: `--top`, `--up`, `--down`, `--end`, `--before <key>`, `--lane <lane> [--front]`, `--queue [--front]` (the only lane, or the queue without lanes) or `--backlog`. The tasks of a whole feature pass the feature beside them with `--up` and `--down`. With `--dry-run` it says what would move and changes nothing |
 | `drop <key>` | Decides against a queued task, or removes one from its draft |
 | `restore <key>` | Brings back a task removed from its draft, or gives a changed one the text it had |
 | `put-back <key>` | Lets a task that failed or was cancelled start again, as a new task. For a person |
 | `pause [<key>]`, `resume [<key>]` | The whole queue, a lane (`--lane <lane>`) or a task. A task that failed or was cancelled can be paused, [changed and resumed](queue.md#changing-a-task-that-failed), which puts it back: that resume is for a person. `resume` also starts a queue that [stopped by itself](queue.md#when-starting-does-not-help) |
 | `lane add <name>`, `rename <lane> <name>`, `delete <lane>`, `order <lane...>` | The lanes. `order` names each once |
-| `lane slots <lane> <number>` | Gives a lane so many slots; the others share the rest |
-| `slots <what> <number>` | `total`, the most of the factory's work that runs at once, for a person to set, or how many of those are kept for `benchmarks`, `automations` or `repairs`. Either gives the factory [a number of its own](queue.md#pauses-and-slots) |
+| `lane slots <lane> <number> [--with <lane>]` | Gives a lane so many slots; the others share the rest. With `--with` that one lane gives or takes the difference; it is refused when the two do not have so many together |
+| `slots <what> <number>` | `total`, the most of the factory's work that runs at once, for a person to set, or how many of those are kept for `benchmarks`, `automations` or `repairs`. Either gives the factory [a number of its own](queue.md#pauses-and-slots), and the command says what of `limits.parallelRuns` that leaves the other factories. More than they leave it is refused |
 | `draft new <name> [--about <text>]`, `rename <draft> <name>`, `show <draft>` | Makes a draft, names it anew, shows it with what is new, changed and removed |
 | `draft add <draft> <key> --title <text>` | Adds a task to a draft. `set`, `attach`, `move` and `drop` work on it as on any other |
 | `draft commit <draft> [--lane <lane>] [--front] [--dry-run]` | Puts its tasks in a lane, in their order, and closes it. With `--dry-run` it says where they would sit and changes nothing |
@@ -3685,7 +3759,7 @@ as `ofs run` reads it), `--after <key>`, `--files <path>`, `--branch <name>`,
 field, and `--after` and `--files` give the whole list anew. `<key>` is the ticket the task will have.
 
 **A person and an agent may use every command** but these, and the history says which of them it was: `draft
-done` is an agent's; `put-back`, the `resume` of a task that failed or was cancelled, and `slots total` are a person's. A person may leave out `--from`. An agent gives it with every write but
+done` is an agent's; `put-back`, the `resume` of a task that failed or was cancelled, and `slots total` are a person's, as is any `slots` command while the factory has no number of its own. A person may leave out `--from`. An agent gives it with every write but
 `draft new`, `draft done`, `draft seen` and `import`: it is the version its last read or write printed. When
 the queue was changed since, the command names each change, writes nothing and exits with 2.
 

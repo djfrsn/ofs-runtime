@@ -94,20 +94,21 @@ const WORKERS: MapWorkerView[] = [
     role: "foreman",
     icon: { name: "foreman", from: "role" },
     description: "Chooses the stage that comes next",
-    model: "made-up-small",
+    model: "claude-opus-5-6",
   }),
   worker("triage", ["triage"], {
     icon: { name: "triage", from: "role" },
     description: "Reads a request and says what it needs",
     sharedBase: "example/core/triage@1.0.0",
-    model: "made-up-small",
+    adapter: "antigravity",
+    model: "gemini-helium",
   }),
   worker("planner", ["spec"], {
     icon: { name: "analyst", from: "file" },
     description: "Writes the spec of a change",
     reasoningLevel: "high",
     // As long as a model's name with its version and date is.
-    model: "made-up-large-4-5-20251001",
+    model: "claude-opus-4-5-20251001",
   }),
   worker("implementer", ["implement", "fix", "tests"], {
     description: "Makes the change and proves it",
@@ -127,6 +128,7 @@ const WORKERS: MapWorkerView[] = [
     local: false,
     description: "Keeps the documents with the code",
     adapter: "opencode",
+    model: "anthropic/claude-sonnet-5-6",
     sharedBase: "example/core/docs-writer@2.1.0",
   }),
   worker("release-notes", [], {

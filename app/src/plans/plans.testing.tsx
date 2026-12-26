@@ -6,6 +6,7 @@ import { madeUpId } from "../data/made-up.ts";
 import type { PageState } from "../pages/bench.ts";
 import { seededServer } from "../shell/seed.ts";
 import { Shell } from "../shell/shell.tsx";
+import { BOARD_STATES } from "./seed-board.ts";
 import { DRAFT_STATES } from "./seed-drafts.ts";
 import { PLAN_STATES, PLAN_WAY_STATES } from "./seed.ts";
 
@@ -13,7 +14,12 @@ export const FACTORY = madeUpId("storefront", 0);
 
 export const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-const STATES = new Map([...PLAN_STATES, ...PLAN_WAY_STATES, ...DRAFT_STATES]);
+const STATES = new Map([
+  ...PLAN_STATES,
+  ...PLAN_WAY_STATES,
+  ...DRAFT_STATES,
+  ...BOARD_STATES,
+]);
 
 export const stateOf = (id: string): PageState => {
   const state = STATES.get(id);

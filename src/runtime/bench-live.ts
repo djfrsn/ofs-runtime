@@ -210,19 +210,25 @@ export class LiveRun {
   }
 
   /**
-   * A run that goes first is in line for its place while its factory is still being read, so that no
-   * task takes the place meanwhile. The place itself is asked for once there is a trial to start.
+   * A run that goes first, or that slots are kept for, is in line while its factory is still being
+   * read, so that no task and no later run takes its places meanwhile: for one place, or for as many
+   * as are kept. The places themselves are asked for once there is a trial to start.
    */
   private standInLine(
     { now, status }: BenchRunState,
-    [next]: BenchTrialState[],
+    open: readonly BenchTrialState[],
     places: Places | undefined,
   ): void {
-    if (!now || status === "cancelling") return;
-    if (next === undefined || places === undefined) return;
-    const request = this.request(next, now, places);
-    places.asker.tryAcquire({ ...request, limit: 0 });
-    places.waits.add(`${request.factoryId}/${request.taskId}`);
+    if (status === "cancelling" || places === undefined) return;
+    const { kept } = places;
+    if (!now && kept === undefined) return;
+    const next = open.slice(0, kept ?? 1);
+    for (const cell of next) {
+      const request = this.request(cell, now, places);
+      places.asker.tryAcquire({ ...request, limit: 0 });
+      places.waits.add(`${request.factoryId}/${request.taskId}`);
+    }
+    if (kept !== undefined) places.kept = kept - next.length;
   }
 
   private startOpen(

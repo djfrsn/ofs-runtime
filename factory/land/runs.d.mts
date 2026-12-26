@@ -26,6 +26,16 @@ export interface Failure {
   blind?: boolean;
 }
 
+/** A commit of main, and what its message says of the change it is. */
+export interface Change {
+  sha: string;
+  title: string;
+  /** The number of its pull request. */
+  pull?: number;
+  task?: string;
+  ticket?: string;
+}
+
 export const HOST: string;
 export const REPOSITORY: string;
 export const WORKFLOW: string;
@@ -46,6 +56,7 @@ export function runsAt(path: string): Run[];
 export function unanswered(error: Error & { fatal?: boolean }): boolean;
 export function tested(run: Run): boolean;
 export function passed(run: Run): boolean;
+export function changeOf(sha: string, message: string): Change;
 export function fileOf(path: string): string;
 export function failuresOf(run: Run): Failure[];
 export function hides(failures: readonly Failure[], system: string): boolean;

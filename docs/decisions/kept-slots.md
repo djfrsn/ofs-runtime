@@ -1,0 +1,1 @@
+| D-kept-slots-1 | A run that slots are kept for is in line for as many while its factory is still being read, as a run that goes first is (D-bench-queue-14). | A queued task took the slot in that second, and the benchmark waited for as long as the task ran. |

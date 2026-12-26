@@ -52,7 +52,7 @@ const FAILED: BenchTrialResponse = {
   costUsd: 1.9,
   costUnknown: true,
   cut: 1,
-  models: ["model-medium"],
+  models: ["claude-sonnet-5-5"],
   checks: [
     {
       name: "types",
@@ -100,7 +100,7 @@ const FAILED: BenchTrialResponse = {
         stage: "implement",
         worker: "implementer",
         harness: "claude-code",
-        model: "model-medium",
+        model: "claude-sonnet-5-5",
         startedAt: minutesAgo(1900),
         endedAt: minutesAgo(1880),
         said: "The coupon now says when it has expired. I did not run the tests.",
@@ -113,7 +113,7 @@ const FAILED: BenchTrialResponse = {
         kind: "stage",
         stage: "implement",
         harness: "claude-code",
-        model: "model-medium",
+        model: "claude-sonnet-5-5",
         startedAt: minutesAgo(1880),
         endedAt: minutesAgo(1878),
         calls: 0,

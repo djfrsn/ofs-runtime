@@ -425,6 +425,10 @@ test("the chosen kind is gone at a later read, its time split into others: all k
   expect(total(rows().map(([, time]) => time))).toBe(before);
   expect(rows().map(([name]) => name)).toContain("Ship");
   expect(document.querySelector("[data-faded]")).toBeNull();
+  // The choice is over: time of that kind that comes later does not bring it back.
+  await then((times) => times);
+  expect(area(/^Agent/).getAttribute("aria-pressed")).toBe("false");
+  expect(seconds(stripText())).toBe(before);
 });
 
 test("a stage that was tried again after a retry has one row for each number, which add up to it", async () => {

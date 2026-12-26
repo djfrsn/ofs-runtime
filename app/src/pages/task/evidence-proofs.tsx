@@ -16,7 +16,7 @@ import {
   ProofText,
 } from "../../kit/proofs.tsx";
 import { MarkdownLine } from "../../markdown.tsx";
-import { firstLine } from "./criteria-view.ts";
+import { firstLine, plainLine } from "./criteria-view.ts";
 import { under } from "./depth-reads.ts";
 import type {
   EvidenceData,
@@ -79,7 +79,7 @@ function Runs(props: { readonly task: string; readonly one: Proven }) {
               open={open}
               onOpenChange={setOpen}
               controls={id}
-              about={`the proof of: ${firstLine(one.text)}`}
+              about={`the proof of: ${plainLine(one.text)}`}
             />
           )
         }

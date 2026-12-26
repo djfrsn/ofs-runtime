@@ -4,6 +4,7 @@
  * would meet too.
  */
 import { attendedHolds } from "../exec/attended.js";
+import type { EventType } from "../exec/events.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 
 /** So many in a row stop the queue. */
@@ -14,13 +15,26 @@ const SOON_MS = SOON_MINUTES * 60_000;
 /** The longest part of a reason that is repeated. */
 const MOST = 200;
 
+/**
+ * What the log has when work begins. A run writes `runner.started` with its first step, which for a
+ * turn or a command is when that ends, and for an error just before it.
+ */
+const BEGINS = ["turn.started", "command.started", "runner.started"] as const;
+
 /** `failed`: it failed or could not go on, soon after its start, and why. `open`: it says nothing, or nothing yet. */
 type Outcome = { is: "works" } | { is: "open" } | { is: "failed"; why: string };
 
-/** The first error of its last step, while no step was committed since: its run is tried again and again. */
+/**
+ * The first error since its work last went on, with a step or a turn of its agent: its run is tried
+ * again and again. None while a turn, a command or a run that began after the last error is under
+ * way: whether it gets past the error is not known yet.
+ */
 function standingError(store: Store, { id }: TaskRecord) {
-  const committed = store.lastSeqOf(id, "step.committed");
-  return store.eventsOf(id, ["error"]).find(({ seq }) => seq > committed);
+  const last = (...types: EventType[]) =>
+    Math.max(...types.map((type) => store.lastSeqOf(id, type)));
+  if (last(...BEGINS) > last("error")) return undefined;
+  const went = last("step.committed", "turn.completed");
+  return store.eventsOf(id, ["error"]).find(({ seq }) => seq > went);
 }
 
 function outcomeOf(store: Store, task: TaskRecord): Outcome {

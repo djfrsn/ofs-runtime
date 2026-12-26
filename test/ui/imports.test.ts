@@ -185,6 +185,7 @@ describe("imports of the acting folder", () => {
       "exec/gates: GateAnswerError",
       "exec/home: ofsHome",
       "exec/home: withEnvFile",
+      "exec/ids: shortId",
       "exec/interventions: InterventionError",
       // Recording a check of a merged change (`act/qa.ts`): its error, and the one function.
       "exec/qa-ask: QaError",
@@ -231,6 +232,8 @@ describe("imports of the acting folder", () => {
       "runtime/draft: DraftInvalidError",
       "runtime/draft: checkDraft",
       "runtime/draft: publishDraft",
+      "runtime/factory-slots: runLimits",
+      "runtime/factory-slots: slotsBeside",
       "runtime/human: HumanOnlyError",
       "runtime/human: acceptFactoryChange",
       "runtime/human: cancelTask",

@@ -634,7 +634,10 @@ After the stage turn, in this order:
    environment of [`config.md`](config.md) and the task's base
    ([The base a command is given](#the-base-a-command-is-given))). Only
    the exit code counts; the agent's claims count for nothing. A non-zero exit
-   is a rejection; the output tail goes back to the stage. Each check is its own
+   is a rejection; the output tail goes back to the stage. When that tail holds
+   Playwright's error of a browser that did not start, the reason says *no
+   browser could be started* before it names the command, and the output in the
+   log begins with it. Each check is its own
    committed step. Only a **leaf** stage runs checks: a stage that holds nested
    stages ends with its gates, so `x-ofs.checks` on one is refused at
    `ofs validate` (`x-ofs/checks-on-scope-stage`) rather than skipped in
@@ -2044,7 +2047,7 @@ only the fields below are read from it. It prints one JSON object per line on st
 | --- | --- |
 | `key` | Required, a non-empty string of at most 256 characters: what the item is (an issue number, a pull request's URL). A key starts a task **once ever** for that automation of that factory. |
 | `request` | Required, a non-empty string. The task's request is the automation's own text (its body), a blank line, then this. |
-| `title` | Optional, a string: the item's title in its source. It is the task's name, unchanged, when it is one line of at most 256 characters and not blank. Otherwise the name is derived from `request` above, without the automation's text, as [`ofs run`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json) does. |
+| `title` | Optional, a string: the item's title in its source. It is the task's name, unchanged, when it is one line of at most 256 characters and not blank. Otherwise the name is derived from `request` above, without the automation's text, as [`ofs run`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---lands-in-b---caused-by-t---attach-file---detach---json) does. |
 | `ticket` | Optional: the task's ticket key, as with `ofs run --ticket`. |
 | `criteria` | Optional, a list of strings: the task's acceptance criteria, as with `start_task`'s `criteria`; an entry that is itself a list becomes its items ([review.md](review.md#a-list-in-one-entry)). |
 
@@ -2393,7 +2396,7 @@ running steps. It keeps a row of its own beside the lock, with its heartbeat, un
   it has ended; the others go on in the new runner. The deliveries, the search and the upkeep wait
   together for the last of theirs.
 - **The limits** hold for the two together, without a share for either. The run slots
-  (a factory's own number, or `limits.parallelRuns` and a factory's share) and the work pool are rows of `runtime.db` that every
+  (`limits.parallelRuns`, and a factory's own number or its share) and the work pool are rows of `runtime.db` that every
   process of the home counts.
 - **The queue.** A queued task is started in the one transaction that creates its task, and only while the
   queue still has it waiting, so of two runners one starts it ([queue.md](queue.md#which-task-starts)). A pause and
@@ -2451,7 +2454,7 @@ machine. While it stands:
   ([review.md](review.md#reviewers-take-turns)).
 - Work for another agent goes on, and so do checks, commands and landings.
 - One minute after the time the agent gave, **one** task tries. As soon as the agent
-  calls a tool or answers, the row is gone and the others follow. When it refuses again, all
+  calls a tool, sends words of a thought or answers, the row is gone and the others follow. When it refuses again, all
   wait for the new time.
 - When the agent gave no time, one task tries after 5 minutes, then after 10, 20, 40
   and then every 60. A time in the past or more than 35 days away counts as none.
@@ -2492,8 +2495,9 @@ agent or a command that the runtime runs for another task. A schedule that a per
 person; the tasks of a poll have the poll as their actor also when a person asked for it. A task
 that a person, or an agent session of theirs, started is attended to its end. Any other is
 attended from the moment a person answers one of its gates. An answer by a delegate, which can be an
-agent with nobody there, one by the gate's own policy, a retry and a message do not count. An answer
-in a log from before the `actor` was recorded counts as a person's.
+agent with nobody there, one by a command of a task, one by the gate's own policy, a retry and a
+message do not count. An answer in a log from before the `actor` was recorded counts as a person's,
+unless its `by` is `delegate`.
 
 **Another agent does the work.** On a task nobody attends the role's `candidates` in the machine
 config are tried in their order, and the first that may do the work gets the turns of that worker.

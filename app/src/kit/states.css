@@ -1,0 +1,166 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/states.css";
+
+/* As high as a hand needs, and for what stands around it no higher than the pill in it. */
+.ofs-states-pill {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+  margin-block: calc((var(--ofs-size-pill) - var(--ofs-size-hit)) / 2);
+  background: none;
+  cursor: pointer;
+}
+
+.ofs-states-pill > .kit-pill {
+  padding: 0 calc(var(--ofs-space-2) + var(--ofs-size-nudge));
+  font-size: var(--ofs-size-row-pill-type);
+}
+
+/* Without room the name of the state is cut, never what happens now. */
+.ofs-states-pill-words {
+  display: flex;
+  min-width: 0;
+}
+
+.ofs-states-pill-now {
+  flex: none;
+  white-space: pre;
+}
+
+.ofs-states-pill .kit-icon {
+  width: var(--ofs-size-icon-micro);
+  height: var(--ofs-size-icon-micro);
+  flex: none;
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-states-pill:is(:hover, [data-force="hover"] *) .ofs-states-pill-words {
+  text-decoration: underline;
+}
+
+.ofs-states-pill:focus-visible,
+[data-force="focus"] .ofs-states-pill {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-state-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-state-line {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-states-line);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-state-line-name {
+  min-width: 0;
+  flex: 1;
+  font-weight: var(--ofs-text-card-title-weight);
+  overflow-wrap: anywhere;
+}
+
+.ofs-state-line[data-part] > .ofs-state-line-name {
+  font-weight: inherit;
+}
+
+.ofs-state-line-end {
+  max-width: var(--ofs-size-states-end);
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.ofs-state-marks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-state-marks-each {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-size-states-gap);
+}
+
+.ofs-state-marks-name {
+  overflow: hidden;
+  width: var(--ofs-size-states-name);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-round-cards {
+  display: grid;
+  margin-block-start: var(--ofs-size-states-cards-over);
+  gap: var(--ofs-size-states-cards-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-why-row {
+  display: flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-states-why);
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-states-why);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-1) var(--ofs-space-2);
+}
+
+.ofs-why-row > .kit-icon {
+  flex: none;
+  color: var(--ofs-ink-700);
+}
+
+.ofs-why-row-title {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-why-row-says {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-why-row-end {
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+/* On a phone the name after the marks takes the room it needs. */
+@container style(--ofs-phone: 1) {
+  .ofs-state-marks {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .ofs-state-marks-each {
+    flex: none;
+  }
+
+  .ofs-state-marks-name {
+    width: auto;
+  }
+}

@@ -151,6 +151,8 @@ describe("the steps ahead in every example", () => {
       choice("measure", "report", "review"),
     ],
     "examples/deliver-factory": ["implement review deliver", end],
+    // The deploy stages are ahead of no task: only the automation starts one there.
+    "examples/deploy-factory": ["implement report", end],
     "examples/document-factory": ["design implement", end],
     "examples/extends-factory": [
       "intake change/outline change/draft change/critique report",

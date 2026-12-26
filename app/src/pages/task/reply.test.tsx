@@ -23,7 +23,8 @@ import {
   recipientOf,
 } from "./messages.ts";
 import { messagesOf } from "./seed-reply-to.ts";
-import { RUNNING } from "./seed.ts";
+import { readTaskAnswer } from "./reads.ts";
+import { answer as answerOf, RUNNING } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -390,6 +391,7 @@ test("an answer this version cannot read is one that takes no message, and one m
 test("before an agent has worked the box writes to the first worker with a stage, also after a command stage", () => {
   const { turnInProgress: _turn, ...idle } = RUNNING;
   const none = { ...idle, stageVisits: [] };
+  const read = readTaskAnswer(answerOf(none)).task;
   const said = readMessages(messagesOf(none));
   expect(said.reply).toHaveProperty("refused");
   // The visit of a command stage names a worker too, whose agent did nothing in it.
@@ -397,7 +399,7 @@ test("before an agent has worked the box writes to the first worker with a stage
   if (visit === undefined) throw new Error("no visit");
   const command = { ...visit, stage: "setup", worker: "deliver-worker" };
   for (const stageVisits of [[], [command]])
-    expect(recipientOf({ ...none, stageVisits }, said, undefined)).toEqual({
+    expect(recipientOf({ ...read, stageVisits }, said, undefined)).toEqual({
       to: "plan-worker",
       closed: undefined,
     });
@@ -420,16 +422,15 @@ test("a message half written is there after a reload, for its task and its worke
   expect(words().value).toBe("");
 });
 
-test("a message the server refused is still there after a reload", async () => {
+test("a message the server refused is still there after a reload, and opens the ended task only after a question", async () => {
   await open("message-refused");
   write(TEXT);
   fireEvent.click(send());
   await pass();
   cleanup();
-  // The task has ended by now, so the draft is of the message that would open it again.
-  await open("complete-person");
+  // The task has ended by now, and the draft still says whom the words were begun for.
   expect(Object.keys(localStorage)).toEqual([
-    "ofs-app-draft:task:storefront-00000001:t-run1:reopen",
+    "ofs-app-draft:task:storefront-00000001:t-run1:say:implement-worker",
   ]);
 });
 

@@ -279,12 +279,10 @@ async function checkFactory(
       ),
     );
     await checkRepositories(config, name, prepared, state.checkouts, add);
-    await checkDelivery(
-      host,
-      config,
-      { name, prepared, offline: state.offline },
-      add,
-    );
+    const at = { name, prepared, offline: state.offline };
+    await checkDelivery(host, config, at, add);
+    const { checkBrowsers } = await import("./browser.js");
+    await checkBrowsers(host, config, at, add);
     offerQuality(entry.path, name, prepared.effective, add);
     await host.release?.(entry);
   } catch (error) {

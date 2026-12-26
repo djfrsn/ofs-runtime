@@ -28,6 +28,7 @@ import {
 } from "./times-events.js";
 import {
   callIntervals,
+  type NotedTimes,
   runningTurnTimes,
   type RunningTurn,
   type RunningTurnTimes,
@@ -104,6 +105,7 @@ export class TimesFold {
     LAYERS.map(([layer]) => [layer, []]),
   );
   private readonly calls: Map<string, TimedTurn["toolCalls"]>;
+  private readonly noted: NotedTimes;
 
   /** Ids of the gates that are open. */
   private readonly gates = new Set<string>();
@@ -124,7 +126,12 @@ export class TimesFold {
   /** How long the check or command whose event comes next had waited for the pool. */
   private waitedMs = 0;
 
-  constructor(events: readonly OfsEvent[], turns: readonly TimedTurn[]) {
+  constructor(
+    events: readonly OfsEvent[],
+    turns: readonly TimedTurn[],
+    noted: NotedTimes = {},
+  ) {
+    this.noted = noted;
     this.calls = callsByTurn(events, turns);
     for (const event of events) if (isTaskWork(event)) this.add(event);
   }
@@ -193,7 +200,8 @@ export class TimesFold {
         this.readTurn(event, at);
         break;
       case "check.ran":
-        if (isCheckRun(event)) this.readCheck(event.payload.durationMs, at);
+        if (isCheckRun(event))
+          this.readCheck(event.payload.durationMs, this.checkEnd(event, at));
         break;
       case "command.started":
         this.cutCommand(at);
@@ -207,6 +215,10 @@ export class TimesFold {
       default:
         break;
     }
+  }
+
+  private checkEnd({ id }: OfsEvent, at: number): number {
+    return Math.min(at, this.noted.checkEnds?.get(id) ?? at);
   }
 
   /**
@@ -434,7 +446,10 @@ export class TimesFold {
 
   /** The turn of a runner that is gone: what the log says of it is up to its last event. */
   private cutDead(): void {
-    this.mark("agent", this.turn?.at ?? this.last, this.last);
+    const { diedAt } = this.noted;
+    this.mark("agent", this.turn?.at ?? this.last, diedAt ?? this.last);
+    if (diedAt !== undefined)
+      this.mark("checks", this.commandAt ?? this.checkAt ?? diedAt, diedAt);
     this.running = false;
   }
 

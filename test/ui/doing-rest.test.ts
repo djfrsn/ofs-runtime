@@ -158,6 +158,33 @@ describe("a task nobody works on", () => {
     expect(await home.doing(id)).toEqual({ kind: "offline" });
   });
 
+  it("says of one that waits for a person to merge that it waits for that, with a runner or without", async () => {
+    const id = await home.task("Merges", (task) => {
+      task.go(905);
+      task.write(
+        {
+          type: "command.retry_scheduled",
+          payload: {
+            visit: 1,
+            run: 1,
+            exitCode: 75,
+            intervalSeconds: 30,
+            dueAt: at(906),
+            firstStartedAt: at(904),
+            note: "waiting: a person must merge https://github.com/example-org/a/pull/7",
+          },
+        },
+        { stage: "wait_for_ci" },
+      );
+      task.step("waiting_retry", {
+        kind: "command",
+        stage: "wait_for_ci",
+        visit: 1,
+      });
+    });
+    expect(await home.doing(id)).toEqual({ kind: "merge", since: at(905) });
+  });
+
   it("says since when no runner has a task that was under way: its stop, or the end of its hold", async () => {
     const stopped = await home.task("Stopped", (task) => {
       underWayAt910(task);

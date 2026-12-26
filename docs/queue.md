@@ -2,13 +2,12 @@
 
 The queue of a factory holds the work that is planned: every task with its whole
 request, its acceptance criteria and its documents, in the order it is to be done. A person and their
-agents write it with [`ofs queue`](cli.md#the-queue). The control room shows it, and a draft can be tidied
-and committed [there](ui/tasks.md#the-drafts).
+agents write it with [`ofs queue`](cli.md#the-queue). In the control room [the queue can be put in another
+order and paused](ui/tasks.md#the-queue), and a draft tidied and committed [there](ui/tasks.md#the-drafts).
 
 **The runner starts what is in it.** While `ofs start` runs, each slot that frees goes to
 [the next ready task](#which-task-starts) of the lane whose turn it is. `ofs run` starts a task by hand as
-before. The control room has no page yet that moves what stands in the queue, or that changes its lanes,
-pauses and slots.
+before. The control room [shows the slots and changes them](ui/tasks.md#the-queue).
 
 | File | What it does |
 | --- | --- |
@@ -24,7 +23,7 @@ pauses and slots.
 | `src/queue/history.ts` | Which changes are about a task |
 | `src/queue/write.ts` | The one way it is written |
 | `src/queue/view.ts`, `lane-views.ts` | The one way it is read, for the command and the control room |
-| `src/queue/preview.ts` | What a move or a commit would do, asked before it is done |
+| `src/queue/preview.ts` | What a move, a commit or the end of a lane would do, asked before it is done |
 | `src/queue/import.ts`, `export.ts`, `documents.ts` | Plans kept as files, YAML, documents |
 | `src/queue/plans.ts` | The queue as the tab Plans reads it |
 
@@ -82,6 +81,9 @@ task in the Backlog.** A move takes along only what would break it:
   lane stays there and is waited for.
 - When a queued task comes to need one in the Backlog (`set --after`), it goes to the Backlog too.
 
+A whole feature that is moved up or down passes the whole feature beside it in one step, also when it has one task.
+What was removed from a feature of a draft goes with it.
+
 A change that would make tasks wait for each other in a circle is refused.
 
 Deleting a lane puts its waiting tasks in the Backlog in their order, with what needs them. What has
@@ -96,18 +98,31 @@ queued tasks: one that has started goes on, and `ofs run` starts one all the sam
 
 **The factory's number.** A factory has a number of slots: the most of its work that runs at once. Until a
 person sets it (`ofs queue slots total`) it is what the machine's config gives the factory,
-[`limits.parallelRuns` or its part of `limits.factories`](config.md#what-the-limits-mean-now), and the
-factories without a number of their own share `limits.parallelRuns` as before. One with its own number shares with no other.
+[`limits.parallelRuns` or its part of `limits.factories`](config.md#what-the-limits-mean-now).
+
+**All factories together never run more than `limits.parallelRuns`.** A factory with its own number shares with no
+other, and the factories without one share what the own numbers leave: of 3, when one factory gets 1, the others have 2
+together. The change says how many are left, and for whom.
+
+- When none is left, nothing of the factories that share starts, until a number is lowered or `limits.parallelRuns` is
+  raised. The change says so, `ofs start` warns of it, and `ofs queue list` gives it as the reason.
+- A number that is more than the other factories' own numbers leave is refused: raise `limits.parallelRuns` first. Only one
+  that is too high already may be lowered to any number.
+- When `limits.parallelRuns` is lowered below the own numbers, it holds all the same: whichever factory asks first gets the slot that
+  frees, and `ofs start` warns. Tasks that ran before a change are counted too.
 
 Some slots can be kept for benchmarks, automations and
-repairs, none until they are set. Keeping one makes the factory's number its own, as it is then. The rest is for tasks, never less than one, and the lanes share all
+repairs, none until they are set. Setting one of these makes the factory's number its own, as it is then, with what that
+means for the other factories. The rest is for tasks, never less than one, and the lanes share all
 of it: setting one lane's number, or the factory's, divides what is left among the others in the ratio
 they have. When the factory's number is lowered, by a person or in the config, and raised back, each lane has the slots
 it had: the ratio is of the slots the lanes had when a lane was last given a number, added or deleted. A new lane takes one slot from the lane with the most, or has none when that lane has only one. A
-lane with no slots runs only in slots that are lent to it.
+lane with no slots runs only in slots that are lent to it. With `ofs queue lane slots <lane> <number> --with <lane>`
+the difference comes from or goes to that one lane, and the others keep what they have.
 
-**Who sets it.** Only a person sets the factory's number: `ofs queue slots total` by an agent is refused. The slots kept
-for other work and those of the lanes are open to agents.
+**Who sets it.** Only a person sets the factory's number: `ofs queue slots total` by an agent is refused. So is
+setting the slots kept for other work while the factory has no number of its own, because that would give it one. After that
+they are open to agents, and those of the lanes always are.
 
 With a higher number, ready tasks start at the runner's next look. With a lower one nothing is stopped, and nothing starts
 until fewer run than it says. A task that waits for a person's answer, for a time or for a usage limit holds no slot.
@@ -179,8 +194,9 @@ the queue pauses itself. `ofs queue list` says that it stopped by itself, which 
 the runner prints it. It stays so, also for another runner, until a person or an agent runs `ofs queue resume`; what was started before
 that no longer counts. What runs goes on.
 
-- A task whose run stops with an error, and is tried again and again, counts as failed until it takes a step. So does one that
-  [no agent may do](#nobody-attends-a-queued-task).
+- A task whose run stops with an error, and is tried again and again, counts as failed until it takes a step or a turn of
+  its agent ends. So does one that [no agent may do](#nobody-attends-a-queued-task).
+- While it is being tried again it does not count, since that may get past the error. If it meets an error again, it does.
 - "In a row" is by the order of the starts. One that completed, came to a gate, or worked for longer than 10 minutes ends the row. One
   that was cancelled or has run for less says nothing and is passed over.
 - Tasks that were started by hand do not count.
@@ -254,8 +270,16 @@ task that is next with why it has not started. `nextFree` is the lane, or the ot
 that frees. `unplanned` is there while tasks outside the queue run or wait and no lane has that name. The text of a document is not in it; `ofs queue show <key> --document <name>`
 prints one, and `GET …/queue/task/<key>/document/<name>` serves one as the documents of a task are served.
 `GET …/queue/commit?draft=<id>&lane=<name>&front=1` answers as `ofs queue draft commit --dry-run` does, and
-`GET …/queue/steps?key=<key>` says which of the steps top, up, down and end would change something for these
-tasks, each with what would come along. The live stream announces a change as `plans`.
+`GET …/queue/steps?key=<key>` says where these tasks can be moved to: the steps top, up, down and end that would
+change something, each other lane, and the Backlog, or out of it the lanes, each with what would come along.
+`GET …/queue/move?key=<key>` says it of one place: `before=<key>`, `lane=<name>` with `front=1` for its front, or
+`backlog=1`; `same` is true when nothing would change. `GET …/queue/delete-lane?lane=<name>` says which tasks
+would go to the Backlog, and in `beside` which lane would show what has begun, `null` for the last one. The live stream announces a change as `plans`.
+
+`GET /api/slots` lists the factories of the machine: for each its slots, whether that number is its own, how many
+of them are kept for other work, how many are in use, and the version of its queue. A factory whose queue cannot be read is
+named in `unreadable` instead, which is absent when there is none. `total` is how many may be in use at once: `limits.parallelRuns`,
+or less when every factory has its own number and those are less together.
 
 **The tab Plans** reads the queue once a task is queued or a lane has a name, and [the branch
 `plans`](ui.md#the-plan-kept-as-files) until then. A queue that has only drafts does not count: drafts have

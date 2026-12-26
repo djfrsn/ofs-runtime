@@ -175,7 +175,46 @@ describe("factory/poll/main.mjs", BESIDE, () => {
     expect(r.items[0]?.request, r.err).toContain(
       "linux-checks: Lint pins (Linux)",
     );
-    expect(r.items[0]?.request).toContain("The landing that brought it:");
+  });
+
+  const ONE_RED: MadeRun = {
+    id: 7,
+    sha: sha(7),
+    red: [onWindows("test/cli/greet.test.ts")],
+  };
+  const NAMED = "Greet louder (#12)\n\nTicket: X-greet\n\nofs-task: t-abc123";
+  const NAMED_LINE = `- ${sha(7)} "Greet louder (#12)": pull request #12, task t-abc123, ticket X-greet`;
+
+  it("AC1: names the pull request, the task and the ticket of the one change, as the cause", async () => {
+    const r = await poll([
+      ...forge({ main: [ONE_RED, { id: 5, sha: sha(5) }] }),
+      landed(sha(5), sha(7), { [sha(7)]: NAMED }),
+    ]);
+    expect(r.items[0]?.request, r.err).toContain(
+      `Landed since the last tested commit: one change, so it is the cause:\n\n${NAMED_LINE}\n`,
+    );
+  });
+
+  it("AC2: names all of several changes as suspects, and none as the cause", async () => {
+    const r = await poll([
+      ...forge({ main: [ONE_RED, { id: 5, sha: sha(5) }] }),
+      landed(sha(5), sha(7), {
+        [sha(6)]: "Move the inbox (#11)",
+        [sha(7)]: NAMED,
+      }),
+    ]);
+    const request = r.items[0]?.request;
+    expect(request, r.err).toContain(
+      `2 changes. Each is a suspect, and which one is the cause is not known here:\n\n- ${sha(6)} "Move the inbox (#11)": pull request #11\n${NAMED_LINE}\n`,
+    );
+    expect(request).not.toContain("it is the cause");
+  });
+
+  it("AC4: starts the repair without an earlier tested commit, and says that the cause is not known", async () => {
+    const r = await poll(forge({ main: [ONE_RED] }));
+    expect(r.code, r.err).toBe(0);
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0]?.request).toContain("The cause is not known");
   });
 
   it("says nothing for a green main, and fails the poll when the forge does not answer", async () => {

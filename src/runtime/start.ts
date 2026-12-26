@@ -10,6 +10,7 @@ import type { RunOutcome } from "../exec/executor.js";
 import { FactoryCopyError } from "../exec/factory-copy.js";
 import { TERMINAL_STATUSES, type TaskRecord } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import { telemetry } from "../telemetry/telemetry.js";
 import { becomeRunner } from "./become-runner.js";
 import type { HandedTo, RunnerBuild } from "./handover.js";
 import type { Startable } from "./give-slots.js";
@@ -18,6 +19,7 @@ import { NO_FOLLOWER, type LogFollower } from "./log-follower.js";
 import type { StopHow } from "./machine.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { BesideTasks } from "./beside-tasks.js";
+import { recorded } from "./recording.js";
 import { runOnBuild } from "./run-on-build.js";
 import { notLoaded, RunnerHolds, taskKey } from "./runner-holds.js";
 import { brokenFactories, filesOf, setAside } from "./set-aside.js";
@@ -253,7 +255,9 @@ export async function runStartLoop(
     });
     while (!side.stop.aborted) {
       old.look();
+      const began = performance.now();
       const { ready, pending } = await look();
+      telemetry.count("scheduler.round", performance.now() - began);
       holds.publish();
       // After the slots, so that no run waits for it; a task that got none is titled all the same.
       for (const { entry, task } of ready) runtime.writeTitle(entry, task.id);
@@ -305,7 +309,8 @@ export async function runStartLoop(
     noteHandovers(runtime, log);
     let { side } = watch;
     for (;;) {
-      await startSteps(side);
+      // Its own operations are for no single task; each task it runs is recorded as that task's.
+      await recorded(runtime, {}, () => startSteps(side));
       if (await endSteps(side)) break;
       side = watch.again();
     }

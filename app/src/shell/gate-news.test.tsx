@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "./seed.ts";
@@ -33,7 +34,13 @@ const READ_MS = 400;
 
 const toasts = () => [...document.querySelectorAll<HTMLElement>(".kit-toast")];
 const words = () => toasts().map((toast) => toast.textContent);
-const waiting = () => screen.getByRole("link", { name: /^Tasks/ }).textContent;
+/** The sidebar's link: the Tasks page, whose code may come at any moment, has a tab of that name. */
+const tasksLink = () =>
+  within(screen.getByRole("navigation", { name: "storefront" })).getByRole(
+    "link",
+    { name: /^Tasks/ },
+  );
+const waiting = () => tasksLink().textContent;
 
 async function open() {
   const server = seededServer("live");
@@ -88,7 +95,7 @@ test("AC2: it stays while the keyboard focus is in it, also behind another windo
   const { opens } = await open();
   await opens();
   const link = screen.getByRole("link", { name: "Open the task" });
-  const tasks = screen.getByRole("link", { name: /^Tasks/ });
+  const tasks = tasksLink();
   act(() => link.focus());
   await pass(60_000);
   // Another window comes in front: the element loses the focus and is still the focused one.

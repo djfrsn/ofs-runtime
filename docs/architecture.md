@@ -20,10 +20,11 @@ the execution protocol against a bounded model and replay its traces in tests.
 | Measure | `src/measure` | scorers, benchmark suites | scores, comparison reports |
 | Autonomy | `src/autonomy` | a gate's policy, the task's log and diff, a scorer | what the policy would have done at the gate, recorded, and its record against people's answers (docs/autonomy.md) |
 | Documents | `src/documents` | files a person or a stage attached | `document.attached` events, the prompt section, the text of an HTML page (docs/execution.md) |
-| Queue | `src/queue` | the user, the user's agent, plans kept as files | planned tasks in lanes, the Backlog and drafts, in the factory's store; nothing starts them yet (docs/queue.md) |
+| Queue | `src/queue` | the user, the user's agent, plans kept as files | planned tasks in lanes, the Backlog and drafts, in the factory's store, and whose turn the next free slot is: the runner starts that task (docs/queue.md) |
 | Deliver | `src/deliver` | a stage's commit, the task's log, `git` and `gh` | the task's branch on the remote, a pull request whose description is built from the log, and the documents of the task published on it (docs/delivery.md) |
 | Identity | `src/identity` | the machine config's `identities`, the repository a step acts on | the token of the identity a step names, as the environment of that step's one `gh` process (docs/delivery.md) |
 | Plugins | `src/plugins` | the plugins a person installed and enabled on this machine | a process per start, what the plugin registered, a report; the published events delivered to it from the runner, and the records it answers with in the extension store (docs/plugins.md). `src/plugins/sdk` is what a plugin imports |
+| Telemetry | `src/telemetry` | the runtime's operations as they run, a task's log | the records of what each operation took, and the trace of one task (docs/telemetry.md) |
 | Published events | `src/published` | a factory's event log, read-only | the versioned events a plugin may see (docs/published-events.md) |
 
 The shared types are in [`src/model/types.ts`](../src/model/types.ts).
@@ -43,6 +44,7 @@ default `~/.ofs`. Factory files never hold machine paths.
 $OFS_HOME/
   config.yaml                         # machine config: registered factories, checkouts, adapters, sources, limits (docs/config.md)
   runtime.db                          # machine-wide run slots, the `ofs start` lock and heartbeat with the tasks it holds back and why, the request of `ofs stop`, the agents at a usage limit
+  telemetry.db                        # what the runtime's own operations took, 14 days of it (docs/telemetry.md)
   cli/<hash>/                         # the `ofs` that commands the runtime runs find first on their PATH (docs/config.md)
   cache/components/                   # fetched shared components (git sources)
   factories/<factory-id>/state.db     # one state store per factory
@@ -102,10 +104,11 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | factory | `x-ofs.agentTests` | `{ queue?, prompt? }`: what agents are told about running tests and builds of their own. `queue: true` (default `false`) tells them to use the machine's work pool; `prompt` replaces the default text. See [`work-pool.md`](work-pool.md#what-agents-are-told). |
 | factory | `x-ofs.complaints` | `false`: the agents are not asked what slowed them down, and nothing of it is recorded (default `true`). See [`complaints.md`](complaints.md). |
 | factory | `x-ofs.keepResultsDays` | How many days what came back in a turn is kept, 1 to 3650 (default 14). See [`events.md`](events.md#what-came-back-in-a-turn). |
+| factory | `x-ofs.telemetry` | `{ keepDays? }`: how many days what the runtime's own operations took is kept, 1 to 3650 (default 14). See [`telemetry.md`](telemetry.md#where-it-is-kept-and-for-how-long). |
 | MCP server entry | `x-ofs.transport` | `http` or `sse`: how a remote MCP server (one with a `url`) is reached. On entries of the factory, `workerDefaults` and workers. |
 | factory | `x-ofs.defaults` | Defaults for `maxAttempts` and `maxVisits`; `commit`: `auto` (default, the runtime commits a leaf stage's uncommitted work in the task's git worktrees when the stage ends) or `off`. |
 | factory | `x-ofs.proof` | `{ allowUnproven?, mutation?, setup? }`: carry criteria without a proof as unproven; the mutation check; a command run in each clean checkout before a proof. |
-| factory | `x-ofs.request` | `{ criteria?: optional \| required, maxCriteria? }`: what a request must come with. `maxCriteria` (1 to 50, off unless set) is the most acceptance criteria a task may have in force: a request with more is refused before the task exists, and so is an answer at a gate that would leave more. `criteria: required` refuses a task without acceptance criteria (`ofs run --criteria`, `start_task`'s `criteria`) before it exists; `optional` is the default. See [`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json). |
+| factory | `x-ofs.request` | `{ criteria?: optional \| required, maxCriteria? }`: what a request must come with. `maxCriteria` (1 to 50, off unless set) is the most acceptance criteria a task may have in force: a request with more is refused before the task exists, and so is an answer at a gate that would leave more. `criteria: required` refuses a task without acceptance criteria (`ofs run --criteria`, `start_task`'s `criteria`) before it exists; `optional` is the default. See [`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---lands-in-b---caused-by-t---attach-file---detach---json). |
 | factory | `x-ofs.tracker` | `{ name, url }`: the factory's issue tracker and the https address of a key, with `{key}` where the key goes. A task's ticket (`ofs run --ticket`) becomes one line of the pull request's description. See [`delivery.md`](delivery.md). |
 | factory | `x-ofs.taskTag` | The tag of the line that names a task, `<tag>: <task id>`: letters, digits and hyphens, default `ofs-task`. The runtime ends a pull request's description with the line, and the runner finds a failed task by it in its target branch. See [`delivery.md`](delivery.md#the-line-that-names-the-task). |
 | scorer | `x-ofs.validation` | `{ minSamples, minAgreement }`: when human-label agreement validates the scorer (defaults 20 and 0.8). See [`measure.md`](measure.md). |

@@ -172,6 +172,8 @@ export const StartBody = z.strictObject({
   causedBy: line(500).optional(),
   /** The branch the task starts from and lands on, as `--branch` names it (`auto`: a model chooses). */
   branch: line(255).optional(),
+  /** The branch it lands on, when that is another, as `--lands-in` names it. */
+  landsIn: line(255).optional(),
 });
 export type StartBody = z.infer<typeof StartBody>;
 

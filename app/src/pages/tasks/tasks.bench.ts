@@ -1,4 +1,5 @@
 /** The Tasks page's states, each at `/workbench/shell?state=tasks/<id>`. */
+import { BOARD_STATES } from "../../plans/seed-board.ts";
 import { DRAFT_STATES } from "../../plans/seed-drafts.ts";
 import { PLAN_STATES } from "../../plans/seed.ts";
 import type { PageBench } from "../bench.ts";
@@ -14,6 +15,7 @@ import {
   NO_TASK_NO_RUNNER,
   ONE_OF_EACH,
   RUNNER_STOPPED,
+  WITH_STATES,
 } from "./seed.ts";
 import {
   CROWDED,
@@ -23,12 +25,14 @@ import {
   NONE_STANDING,
   STANDING,
   STANDING_BLOCKED,
+  STANDING_IN_STATES,
 } from "./seed-board.ts";
 import { EVERY_MOMENT } from "./seed-doing.ts";
 import { WITH_GUARANTEES } from "./seed-guarantees.ts";
 
 export const BENCH: PageBench = new Map([
   ["one-of-each", { name: "One task of each kind", answers: ONE_OF_EACH }],
+  ["states", { name: "Tasks with states", answers: WITH_STATES }],
   ["no-task", { name: "No task yet", answers: NO_TASK }],
   [
     "no-task-no-runner",
@@ -133,6 +137,14 @@ export const BENCH: PageBench = new Map([
     },
   ],
   [
+    "board-states",
+    {
+      name: "The board, tasks with states",
+      at: "tasks?view=board",
+      answers: STANDING_IN_STATES,
+    },
+  ],
+  [
     "board-none",
     {
       name: "The board, every stage empty",
@@ -189,6 +201,7 @@ export const BENCH: PageBench = new Map([
   ],
   ...PLAN_STATES,
   ...DRAFT_STATES,
+  ...BOARD_STATES,
   ["loading", { name: "Loading", server: "not yet" }],
   ["unavailable", { name: "Unavailable", server: "no" }],
 ]);

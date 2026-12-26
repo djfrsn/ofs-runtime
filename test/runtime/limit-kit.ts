@@ -110,6 +110,8 @@ export async function limitedHome(
   const limits = new Map<string, Limit>();
   const asked: Asked[] = [];
   let running = 0;
+  /** The words of the thought each turn reports at its start; without any it only says that it began. */
+  let thinks = "";
   const rest = scriptTable(sampleRules());
 
   const answer = async (turn: TurnRequest): Promise<FakeReply> => {
@@ -121,6 +123,10 @@ export async function limitedHome(
     const [at, beside] = [clock.now, running];
     asked.push({ agent, taskId, sessionKey, attempt, refused, at, beside });
     running += 1;
+    const thoughts = [
+      { after: 0, at: new Date(at).toISOString(), text: thinks },
+    ];
+    turn.onToolCalls?.([], () => ({ output: new Map(), thoughts }));
     try {
       // Long enough for the runner to look for other work meanwhile.
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -168,6 +174,10 @@ export async function limitedHome(
     clock,
     asked,
     limit: (agent: string, limit: Limit) => limits.set(agent, limit),
+    /** From now on each turn reports a thought with these words as it begins. */
+    think: (words: string) => {
+      thinks = words;
+    },
     /** How many tasks run at once on the machine. */
     parallel: (parallelRuns: number) =>
       updateConfig(env, (config) => {

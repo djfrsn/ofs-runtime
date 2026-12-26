@@ -10,8 +10,10 @@ import { finallySteps } from "../exec/finally-steps.js";
 import { limitWaitOf, limitWords } from "../exec/limit-wait.js";
 import type { GateRecord, Store, TaskStatus } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import { telemetry } from "../telemetry/telemetry.js";
 import { runLimits } from "./factory-slots.js";
 import { QueueDesk } from "./queue-desk.js";
+import { recorded } from "./recording.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 import { sleep } from "./sleep.js";
 import { slotRequestOf } from "./slot-request.js";
@@ -236,9 +238,12 @@ export async function runTask(
         seq = emitNew(store, taskId, seq, hooks.onEvent);
     });
     try {
-      await prepared.executor.run(taskId, {
-        actor: hooks.actor,
-        slotWaitedMs: slot.waitedMs,
+      await recorded(runtime, { factory: entry.id, task: taskId }, () => {
+        telemetry.waited("slot.wait", Date.now() - (slot.waitedMs ?? 0));
+        return prepared.executor.run(taskId, {
+          actor: hooks.actor,
+          slotWaitedMs: slot.waitedMs,
+        });
       });
     } catch (error) {
       if (!(error instanceof TaskBusyError)) {

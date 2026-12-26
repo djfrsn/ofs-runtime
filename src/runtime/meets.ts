@@ -46,7 +46,8 @@ import type {
 } from "./meets-types.js";
 import { factoryRef, LookupError } from "./records.js";
 import type { Runtime } from "./runtime.js";
-import { filesOf, namedBase, type ReadRef, targetIn } from "./target-branch.js";
+import { filesOf, namedBase } from "./named-base.js";
+import { type ReadRef, targetIn } from "./target-branch.js";
 
 /** How many tasks are read, or landed, beside each other. */
 const BESIDE = 8;

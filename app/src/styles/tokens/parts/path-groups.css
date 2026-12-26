@@ -1,0 +1,8 @@
+/* Layer 3, for one part: what `kit/path-groups.css` alone uses. */
+:root {
+  /* Over and under the line between two groups, and how far a stage stands in from its group. */
+  --ofs-size-path-groups-gap: 4px;
+  --ofs-size-path-groups-in: 14px;
+  /* How far the fill of a row reaches past its words, as that of a step does. */
+  --ofs-size-path-groups-reach: 6px;
+}

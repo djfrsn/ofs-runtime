@@ -229,6 +229,24 @@ describe("a row of the card", () => {
     });
   });
 
+  it("leaves the icon of a way to the forge as it is everywhere, and draws only its own mark finer", async () => {
+    await on("/workbench/shell?state=task/evidence-long", async (page) => {
+      const row = page.locator(".ofs-acceptance-row").first();
+      await row.locator("summary").click();
+      const icon = row.locator(".ofs-acceptance-places .kit-icon");
+      await icon.waitFor();
+      expect([
+        await style(icon, "stroke-width"),
+        await style(icon, "margin-top"),
+      ]).toEqual(["1.5px", "-4px"]);
+      const mark = row.locator("summary > .kit-icon").nth(1);
+      expect([
+        await style(mark, "stroke-width"),
+        await style(mark, "margin-top"),
+      ]).toEqual(["1.13px", "2px"]);
+    });
+  });
+
   it.each(["evidence-unmet", "evidence-one", "evidence-long"])(
     "%s on a phone: nothing is wider than the page, and under reduced motion no arrow turns",
     async (state) => {

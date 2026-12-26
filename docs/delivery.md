@@ -724,14 +724,15 @@ both deliveries.
 
 ## The branch of a task
 
-A task starts from one branch of its repository and lands on the same one:
+A task starts from one branch of its repository and lands on the same one, unless another is named:
 
 ```sh
 ofs run "Add the gift message to the order form" --branch epic/gifts
 ```
 
 The field `branch` of the MCP tool `start_task`, and of the control room's start act
-([`ui.md`](ui.md)), does the same. It is decided once, when the task is created, and recorded with
+([`ui.md`](ui.md)), does the same, and so does the branch button of
+[New task](ui/new-task.md#the-branch). It is decided once, when the task is created, and recorded with
 it (`targetBranch` of `task.created`, decision D-start-branch-1):
 
 1. the branch named for the task (`auto` has a model choose it,
@@ -741,13 +742,19 @@ it (`targetBranch` of `task.created`, decision D-start-branch-1):
 
 A task that was created before the branch was recorded goes on as it was.
 
+`--lands-in <name>` (`landsIn` of `start_task` and of the start act) has it land on another branch than
+the one it starts from. `targetBranch` is then the one it lands on, and `startBranch` the one it
+starts from (decision D-branch-page-1): the one `--branch` names, else the usual one. The same name
+for both is one branch. It is refused with `--onto` and with `--branch auto`, which say themselves
+where the task lands (decision D-branch-page-2).
+
 What reads it:
 
 - **The workspace** (also of a [round](execution.md#rounds) after a merge) starts from the branch's newest commit on the remote, fetched when the workspace
   is first prepared; the fetch moves the remote-tracking branch and no other ref. When it fails, the
   run stops with the reason and no older commit is taken (decision D-start-branch-3). In a checkout
   without a remote the local branch is taken.
-- **The delivery** opens the pull request against it, and `x-ofs.deliver.sync` takes in that branch.
+- **The delivery** opens the pull request against the branch the task lands on, and `x-ofs.deliver.sync` takes in that branch.
 - **A landing stage** lands on the pull request's own base, or reads the branch as `{{task.target}}`
   in its `env` ([`execution.md`](execution.md), decision D-start-branch-5). That is empty for a task
   that has none recorded. A landing command whose `env` names one fixed branch lands there, whatever
@@ -756,7 +763,8 @@ What reads it:
   [`examples/pick-factory`](../examples/pick-factory) takes changes from such a branch into a pull request.
 - **Whether the work reached its target** ([`cli.md`](cli.md)) and `ofs meets` look at that branch.
 
-`ofs show` prints it: `target branch: epic/gifts (starts from it and lands on it)`.
+`ofs show` prints it: `target branch: epic/gifts (starts from it and lands on it)`, or
+`target branch: main (lands on it; starts from release/2.1)`.
 
 A branch that does not exist is refused before a task is created, whether a person, an agent or the
 factory named it, with up to five names that come close. The remote is asked (`git ls-remote`); when
@@ -1297,7 +1305,11 @@ mean that the work is done. Like the landing this is no setting of the runtime: 
   told that it owns the proof ([`implement.md`](../factory/stages/implement.md)). `npm run checkpoint`
   ([`quality/checkpoint.ts`](../quality/checkpoint.ts)) is there for it: the types, the format, the pins
   and the tests near the change. A change of a page also runs the short
-  browser test of that page and the browser tests the change edits; the whole browser suite runs after
+  browser test of that page and the browser tests the change edits. One that can add or remove a state, a
+  section of the workbench or a component of the kit, or that edits a sentence such a test holds, also
+  runs the browser tests that walk all of them (`sections*.test.ts`, `phone-width.test.ts` and others):
+  about 70 seconds on this factory's machine, and none for a change without page code
+  ([quality.md](quality.md#the-tests-that-walk-everything)). The whole browser suite runs after
   the merge ([quality.md](quality.md#the-browser-suite-runs-after-the-merge)).
 - **The review** sends work back only when a criterion does not hold, or for what
   [`review.md`](../factory/stages/review.md) lists: security, data loss, regression, harm, and a false
@@ -2225,11 +2237,30 @@ item starts one task, ever. So
 Without `gh`, or without a sign-in, it lists nothing and says so on standard error; a forge that does
 not answer fails the poll, which is tried again at its next due time (870).
 
+**The suspects** are the changes that landed since the last tested commit. A run that kept the tests of a
+system where something fails now from being run or read does not count as a test of its commit. The task's request names each
+with its pull request and, where the commit's message has a `Task:` (`ofs-task:`) or `Ticket:` line, the task
+and the ticket. One change is named as the cause. Several are all named as suspects, and the request
+says that the cause is not known; past 40 it lists the newest and counts the rest. Without an earlier
+tested commit it says that the cause is not known, and the repair starts all the same. No test is run
+for this (D-red-names-task-1).
+
+The stage `mend` records them in its outputs as `suspects`, one time for each failed run:
+`{ sha, title, pull?, task?, ticket? }`, oldest first, and an empty list when no earlier tested commit is
+known. The list is one for the run, not one for each test: a test that failed in an earlier run too has its
+own repair and its own list, and when that earlier failure was hidden in the run before, this list can go
+further back than the request's. They are there when the repair is a `fix` or a `revert`, and when main was `green` meanwhile. A
+`flaky` failure has none, since no change turned main red. `ofs show` prints them, with the request and
+with the outputs; after the repair landed, the outputs shown are those of the later visit, and the
+request still names them.
+
 **The stage `mend`** runs [`factory/land/mend.mjs`](../factory/land/mend.mjs), without a model:
 
 1. **Once more.** The forge runs what failed again on the same commit. When it passes, the failure is
    **flaky**: it is recorded as that and [handed on](#the-smaller-findings), and nothing is taken out.
-2. **The landing.** The suspects are the landings since the last tested commit. Of several, or when the
+2. **The landing.** The search looks at the landings since the newest run of main that ended before the red
+   one, also one that could not say how the tests are. When such a run is right before a single landing,
+   nothing is searched for a change that would stay, and the landing is not known. Of several, or when the
    change may be taken back out, the workflow `suspects` runs what failed on each of them and on the
    commit before, side by side on the system it failed on. The landing is the one from which on it fails.
 3. **What to do**, by which test or step failed:
@@ -2242,13 +2273,37 @@ not answer fails the poll, which is tried again at its next due time (870).
 The group of a test file is the one it [names](quality.md#a-test-file-names-its-group), as the red commit
 has it. One that names none is ordinary.
 
+**One failing test gets one repair.** Before `mend` looks for the landing, it looks whether another
+repair of this factory names every test that failed in its own run
+([`factory/land/share.mjs`](../factory/land/share.mjs), D-one-repair-1). It reads what the repairs keep of
+their failures in the git folders of their worktrees, and asks `ofs tasks` which of them are open. The
+same test is the same file and the same name, on any system. A failed step that is no test is named by no
+other repair, and a record from before this rule names nothing.
+
+- **Another repair names all of them.** This one starts no implementer. Its `waiting:` line names the task
+  it waits for. It ends with `green` once main was tested and passes them. It goes on by itself when the
+  other failed, was cancelled or ended otherwise, or when the other's repair landed and main still fails.
+  When the other ended after its repair landed, main is tested with that repair first.
+- **Another repair names only some of them, or none.** This one mends all of its own, also those the
+  other names. No run is shared out between two repairs: each has to pass the landing check by itself.
+- **Who goes first.** A repair at work is waited for. Among those that are not, the one with the fewest
+  repairs that landed goes first, then the older task. So a repair that landed and left something failing
+  waits itself for one that has landed fewer and names all that still fails. They look one after
+  another, under a lock, so two never wait for each other.
+- **Two hours at most.** A repair that has waited for others for two hours in all, since it began or since
+  a repair of its own landed, goes on by itself, and `waited` says so (D-one-repair-2). The other one
+  may stand at the `ship` gate for longer, and then both mend the same tests.
+
+`waited` in the outputs, and `reason`, say for which task a repair waited and how that ended.
+
 **Fixing forward has no time limit.** Other changes go on landing. Where the test is wrong and not the
 change, the repair corrects the test, or deletes it when it only pins down an old detail.
 
 **After the repair landed** the task waits until main was tested with it, by a run that shows whether the
 failure is there. The failure is gone: the task
 ends. It is not: an implementer goes on. After two repairs that did not help the gate `mend` opens, with
-the answers `again` and `stop`.
+the answers `again` and `stop`, unless another repair of the same tests
+goes first.
 
 **A repair goes first.** While another landing has the slot, its record in the
 [line](#when-several-changes-wait) says that it mends the base. No other landing takes the slot until it
@@ -2264,7 +2319,8 @@ about.
 
 **A stop halfway.** The stage may be run again (`rerun: true`): it decides from the forge and from git,
 and finds a revert it already left. One small file in the git folder of the task's worktree keeps what
-it asked the forge for, so nothing is asked for twice, and the repairs that landed.
+it asked the forge for, so nothing is asked for twice, the tests it names, whether it is at work on
+them, and the repairs that landed. A lock whose process is gone is taken over.
 
 **What to know.**
 
@@ -2276,6 +2332,8 @@ it asked the forge for, so nothing is asked for twice, and the repairs that land
   failure once more in any case before a change is taken out.
 - When other tests fail the second time than the first, what fails now is mended, and nothing is taken
   out.
+- A repair whose task failed before its repair landed, and that is run again with `ofs retry`, goes on
+  with its tests, also when another repair took them over meanwhile: cancel one of the two.
 - One task is started for a key, also when that task was cancelled or failed: what is still red then is
   a person's to mend.
 - A revert that conflicts with main by the time it is delivered fails its task: a conflict goes back to

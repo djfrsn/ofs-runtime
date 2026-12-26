@@ -1,3 +1,4 @@
+import { ModelWords } from "./agent-mark.tsx";
 import { Icon } from "./icon.tsx";
 import "./text.css";
 
@@ -37,13 +38,15 @@ export function Text(props: {
   readonly figures?: boolean;
   /** `lead` under a title; `note` for what is said in passing. */
   readonly look?: "lead" | "note";
+  /** It names a model by its id: said by its everyday name. */
+  readonly models?: boolean;
 }) {
-  const { text, kind = "plain", figures, look } = props;
+  const { text, kind = "plain", figures, look, models = false } = props;
   if (text.trim() === "") return null;
   if (kind === "code") return <code className="ofs-code">{text}</code>;
   return (
     <p className="ofs-text" data-look={look} data-figures={figures}>
-      {text}
+      {models ? <ModelWords text={text} /> : text}
     </p>
   );
 }

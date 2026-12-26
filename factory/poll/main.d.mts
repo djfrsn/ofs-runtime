@@ -1,4 +1,4 @@
-import type { Failure, Run } from "../land/runs.mjs";
+import type { Change, Failure, Run } from "../land/runs.mjs";
 
 /** The forge the watch asks, and the repository there. */
 export const HOST: string;
@@ -24,5 +24,5 @@ export function brokenOf(
 /** The item of one repair, with the commits that landed since the tested run before. */
 export function itemOf(
   broken: Broken,
-  landings: readonly { sha: string; title: string }[],
+  landings: readonly Change[],
 ): { key: string; ticket: string; request: string; criteria: string[] };

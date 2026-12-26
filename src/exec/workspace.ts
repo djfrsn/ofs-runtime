@@ -4,7 +4,7 @@ import type { RepoRef } from "../model/types.js";
 import { readRef } from "../registry/git-files.js";
 import type { LockAsk } from "../registry/git-lock-types.js";
 import type { PreparedRepo } from "./events.js";
-import type { StartAt } from "./events/task.js";
+import type { StartAt } from "./branch-choice-types.js";
 import { runShellCommand } from "./commands.js";
 import { taskWorkspacePath, type FactoryPaths } from "./home.js";
 import type { TreeChange, TreeSnapshot } from "./turn-guard-types.js";
@@ -37,10 +37,10 @@ export interface WorkspaceRequest {
    */
   onto?: TaskOnto;
   /**
-   * The branch the task starts from and lands on (from its own `task.created`): its newest commit
-   * is where the task's branch starts, unless `onto` or `startAt` says otherwise.
+   * The branch the task starts from (`taskStart` of its log): its newest commit is where the
+   * task's branch starts, unless `onto` or `startAt` says otherwise.
    */
-  targetBranch?: string;
+  startBranch?: string;
   /** The commit the task's branch starts at in that repository (from its own `task.created`). */
   startAt?: StartAt;
   /**

@@ -1,0 +1,618 @@
+@import "../kit/kit.css";
+@import "../styles/tokens/parts/board-queue.css";
+
+.ofs-queue {
+  min-width: 0;
+  margin-bottom: var(--ofs-size-queue-gap);
+}
+
+.ofs-queue :is(ol, ul, p, h2, h3) {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.ofs-queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: var(--ofs-size-queue-gap);
+  gap: var(--ofs-size-queue-head-gap);
+}
+
+.ofs-queue-head > h2 {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+}
+
+.ofs-queue-paused {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+  gap: var(--ofs-size-queue-paused-gap);
+}
+
+.ofs-queue-stopped {
+  flex-basis: 100%;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.ofs-queue-stopped > a {
+  color: inherit;
+}
+
+.ofs-queue-acts {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+  gap: var(--ofs-space-2);
+}
+
+/* Lines, and not space, are between the lanes: the ends of the board are round. */
+.ofs-queue-board {
+  position: relative;
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-queue-board[data-dragging],
+.ofs-queue-board[data-dragging] * {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.ofs-queue-lanes {
+  overflow-x: auto;
+}
+
+/* Each band is a row; a lane more is a column more, and wider than its room it scrolls. */
+.ofs-queue-grid {
+  display: grid;
+  grid-auto-columns: minmax(var(--ofs-size-queue-lane), 1fr);
+  grid-template-columns: var(--ofs-size-queue-band);
+}
+
+:is(.ofs-queue-corner, .ofs-queue-lane) {
+  grid-row: 1;
+}
+
+.ofs-queue-grid > [data-band="now"] {
+  grid-row: 2;
+}
+
+.ofs-queue-grid > [data-band="next"] {
+  grid-row: 3;
+}
+
+.ofs-queue-grid > [data-band="later"] {
+  grid-row: 4;
+}
+
+.ofs-queue-grid > [data-band]:not([data-band="now"]),
+.ofs-queue-lane ~ [data-band="now"] {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.ofs-queue-lane {
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-queue-lane-head);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ofs-pad-queue-lane-head);
+  gap: var(--ofs-space-1);
+}
+
+.ofs-queue-lane > h3 {
+  flex: 1;
+}
+
+.ofs-queue-lane > h3 {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-card-title-weight);
+  overflow-wrap: anywhere;
+}
+
+.ofs-queue-lane-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ofs-space-1);
+  margin-inline-start: auto;
+}
+
+.ofs-queue-lane-slots {
+  flex: none;
+  padding-inline-end: var(--ofs-space-2);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-queue-lane > .ofs-queue-name {
+  width: 100%;
+  min-width: 0;
+  padding: var(--ofs-pad-queue-name);
+  margin-inline-start: calc(-1 * var(--ofs-space-2));
+}
+
+.ofs-queue-band,
+.ofs-queue-backlog > h3 {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-queue .ofs-queue-band {
+  padding: var(--ofs-pad-queue-band);
+}
+
+.ofs-queue-cell {
+  position: relative;
+  min-width: 0;
+  padding: var(--ofs-pad-queue-cell);
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.ofs-queue-cell[data-band="later"] {
+  padding: var(--ofs-pad-queue-cell-later);
+}
+
+.ofs-queue-of {
+  display: none;
+}
+
+.ofs-queue .ofs-queue-none {
+  padding: var(--ofs-pad-queue-none);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+/* What has begun. */
+.ofs-queue-cell > ol {
+  display: grid;
+  gap: var(--ofs-size-queue-now-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-queue-now {
+  position: relative;
+  display: flex;
+  min-height: var(--ofs-size-queue-now);
+  box-sizing: border-box;
+  align-items: center;
+  padding: var(--ofs-pad-queue-now);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-queue-now[data-mark="person"] {
+  background: var(--ofs-status-warn-bg);
+}
+
+.ofs-queue-now > :is(a, a + *, span:not([class])) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-queue-now > :is(a, span:not([class])) {
+  flex: 1;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The whole row leads to the task. */
+.ofs-queue-now > a::after {
+  position: absolute;
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+}
+
+.ofs-queue-now > a:hover {
+  text-decoration: underline;
+}
+
+.ofs-queue-now > a:focus-visible {
+  outline: none;
+}
+
+/* Over the link of the row. */
+.ofs-queue-now > .ofs-queue-act {
+  z-index: 1;
+  position: relative;
+}
+
+.ofs-queue-now:has(> a:focus-visible) {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-queue-now > b {
+  flex: none;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-queue-now[data-mark="person"] > b {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-queue-more {
+  min-height: var(--ofs-size-queue-now);
+  padding: var(--ofs-pad-queue-more);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: none;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-queue-more:hover {
+  color: var(--ofs-ink-900);
+  text-decoration: underline;
+}
+
+/* What comes next. */
+.ofs-queue-next {
+  position: relative;
+  display: flex;
+  min-height: var(--ofs-size-queue-next);
+  box-sizing: border-box;
+  align-items: center;
+  padding: var(--ofs-pad-queue-next);
+  border: var(--ofs-border-width) solid var(--ofs-line-group);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-window);
+}
+
+.ofs-queue-next[data-free] {
+  border-color: var(--ofs-accent);
+  box-shadow: var(--ofs-shadow-queue-free);
+}
+
+.ofs-queue-now[data-free] {
+  box-shadow: var(--ofs-shadow-queue-lit);
+}
+
+.ofs-queue-next[data-held] {
+  border-style: dashed;
+  background: transparent;
+}
+
+.ofs-queue-next > .ofs-draft-words {
+  margin-inline-start: var(--ofs-space-2);
+}
+
+.ofs-queue-next .ofs-draft-title {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-queue-next[data-held] .ofs-draft-title {
+  color: var(--ofs-ink-700);
+}
+
+.ofs-queue-feature {
+  max-width: 100%;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  overflow-wrap: anywhere;
+}
+
+.ofs-queue-held {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ofs-pad-queue-held);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+}
+
+/* Two bars, and never amber: that is for what waits for the person. */
+.ofs-queue :is(.ofs-plans-mark[data-mark="paused"], .ofs-queue-paused) {
+  color: var(--ofs-ink-500);
+}
+
+.ofs-queue
+  :is(.ofs-draft-mark, .ofs-queue-paused, .ofs-queue-now)
+  .ofs-plans-line {
+  stroke-width: var(--ofs-size-queue-stroke);
+}
+
+/* At the end of a row: out of the Backlog, and out of a pause. */
+.ofs-queue-act {
+  display: inline-flex;
+  width: var(--ofs-size-queue-act);
+  height: var(--ofs-size-queue-act);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  margin-inline-start: auto;
+  background: none;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+}
+
+.ofs-queue-act:hover {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-900);
+}
+
+/* The way to the top takes no room of a name: it lies over the end of its row. */
+.ofs-queue .ofs-draft-top {
+  position: absolute;
+  z-index: 1;
+  right: var(--ofs-space-1);
+  margin: 0;
+  background: var(--ofs-surface-row);
+}
+
+.ofs-queue span.ofs-draft-top {
+  display: none;
+}
+
+.ofs-queue .ofs-draft-feature-head {
+  position: relative;
+}
+
+/* The Backlog, under every lane. */
+.ofs-queue-backlog {
+  position: relative;
+  display: grid;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  background: var(--ofs-surface-muted);
+  border-end-end-radius: var(--ofs-radius-xl);
+  border-end-start-radius: var(--ofs-radius-xl);
+  grid-template-columns: var(--ofs-size-queue-band) minmax(0, 1fr);
+}
+
+.ofs-queue .ofs-queue-backlog > h3 {
+  padding: var(--ofs-pad-queue-backlog-name);
+}
+
+.ofs-queue-backlog > h3 > span {
+  display: block;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-queue-backlog > div {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  padding: var(--ofs-pad-queue-backlog);
+  gap: 0 var(--ofs-space-3);
+  grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, var(--ofs-size-queue-aside)), 1fr)
+    );
+}
+
+/* What is connected with the task the reader is at, and what would come along with a move. */
+.ofs-queue [data-lit]:is(.ofs-draft-row, .ofs-queue-now, .ofs-queue-next) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-queue
+  [data-lit="needed"]:is(.ofs-draft-row, .ofs-queue-now, .ofs-queue-next) {
+  background: var(--ofs-accent-wash);
+  box-shadow: var(--ofs-shadow-queue-lit);
+}
+
+.ofs-queue
+  [data-lit]
+  .ofs-draft-mark
+  > .ofs-plans-mark:not([data-mark="done"], [data-mark="person"]) {
+  background-color: transparent;
+}
+
+.ofs-queue
+  [data-lit]:is(.ofs-draft-row, .ofs-queue-now, .ofs-queue-next)
+  :is(.ofs-queue-feature, .ofs-draft-under) {
+  color: var(--ofs-ink-700);
+}
+
+.ofs-queue [data-under-lit] > .ofs-draft-rail::after {
+  border-color: var(--ofs-accent);
+}
+
+.ofs-queue
+  [data-lit]:has(+ [data-under-lit])
+  > .ofs-draft-mark[data-leads]::before {
+  border-color: var(--ofs-accent);
+}
+
+.ofs-queue-board[data-pinned]
+  :is(.ofs-draft-row, .ofs-queue-now, .ofs-queue-next):not([data-lit]) {
+  opacity: var(--ofs-fade-queue-apart);
+}
+
+/* Where many lanes stand beside each other the handles and the lines give their room to the names. */
+@container not style(--ofs-phone: 1) {
+  .ofs-queue-grid[data-tight] {
+    --ofs-size-draft-grip: var(--ofs-size-queue-tight-grip);
+    --ofs-size-draft-rail: var(--ofs-size-queue-tight-rail);
+    --ofs-size-draft-turn: var(--ofs-size-queue-tight-turn);
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-draft-row > .ofs-draft-grip {
+    margin-inline-end: var(--ofs-border-tab);
+  }
+
+  /* The slots of the lane under its name, which has the room of the column. */
+  .ofs-queue-grid[data-tight] .ofs-queue-lane {
+    flex-wrap: wrap;
+    align-content: center;
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-queue-lane > h3 {
+    flex-basis: calc(100% - var(--ofs-space-8) - var(--ofs-space-1));
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-queue-lane-end {
+    display: contents;
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-queue-lane .ofs-slots-stepper {
+    order: 1;
+    margin-inline-start: calc(-1 * var(--ofs-space-2));
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-draft-fold {
+    gap: var(--ofs-space-1);
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-queue-now {
+    flex-wrap: wrap;
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-queue-now > :is(a, span:not([class])) {
+    flex: 1 0 calc(100% - var(--ofs-space-8));
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-queue-now > b {
+    margin-inline-start: var(--ofs-space-6);
+  }
+}
+
+/* While something is dragged. */
+.ofs-queue-next[data-lifted] {
+  opacity: var(--ofs-fade-queue-lifted);
+}
+
+.ofs-queue [data-drop="in"] {
+  box-shadow: var(--ofs-shadow-queue-drop);
+}
+
+/* What goes where when a lane is deleted. */
+.ofs-commit .ofs-queue-goes {
+  padding: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  margin: 0;
+  list-style: none;
+}
+
+.ofs-queue-goes > li {
+  display: grid;
+  align-items: center;
+  padding: var(--ofs-pad-queue-goes);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-3);
+  grid-template-columns: var(--ofs-size-queue-goes);
+  overflow-wrap: anywhere;
+}
+
+.ofs-queue-goes > li:not(:first-child) {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.ofs-queue-goes b {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+/* On a phone the bands stand under each other, and each has every lane under its name. */
+@container style(--ofs-phone: 1) {
+  /* Beside each other, and under the heading where that leaves no room. */
+  .ofs-queue-acts {
+    flex: 1 0 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+
+  .ofs-queue .kit-button {
+    min-height: var(--ofs-size-queue-hit);
+  }
+
+  /* A name that has no room beside the slots stands over them. */
+  .ofs-queue-lane {
+    flex-wrap: wrap;
+  }
+
+  .ofs-queue-lane > h3 {
+    flex: 1 1 auto;
+  }
+
+  .ofs-queue-lane .kit-button[data-look="icon"],
+  .ofs-queue-act {
+    width: var(--ofs-size-queue-hit);
+    height: var(--ofs-size-queue-hit);
+  }
+
+  .ofs-queue-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ofs-queue-grid > * {
+    grid-row: auto;
+  }
+
+  .ofs-queue-grid > [data-band] {
+    grid-row: auto;
+  }
+
+  :is(.ofs-queue-corner, .ofs-queue-cell[data-new]) {
+    display: none;
+  }
+
+  .ofs-queue .ofs-queue-band,
+  .ofs-queue .ofs-queue-backlog > h3 {
+    padding: var(--ofs-pad-queue-band-phone);
+  }
+
+  .ofs-queue-cell,
+  .ofs-queue-cell[data-band="later"] {
+    padding: var(--ofs-pad-queue-cell-phone);
+    border-inline-start: 0;
+  }
+
+  .ofs-queue-grid > .ofs-queue-cell[data-band] {
+    border-top: 0;
+  }
+
+  .ofs-queue-of {
+    display: block;
+    padding: var(--ofs-pad-queue-of);
+    color: var(--ofs-ink-500);
+    font: var(--ofs-text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .ofs-queue-more,
+  .ofs-queue-now {
+    min-height: var(--ofs-size-queue-hit);
+  }
+
+  .ofs-queue-backlog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ofs-queue-backlog > h3 > span {
+    display: inline;
+    margin-inline-start: var(--ofs-space-2);
+  }
+
+  .ofs-queue-backlog > div {
+    padding: var(--ofs-pad-queue-cell-phone);
+  }
+}

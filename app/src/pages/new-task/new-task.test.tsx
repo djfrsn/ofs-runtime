@@ -65,7 +65,7 @@ test("at rest the page has what the design has, and no more", async () => {
   await open("empty");
   expect(shown()).toEqual([]);
   expect(main().textContent).toBe(
-    "Start a new factory taskRequestTRepository: storefrontFix a bugAdd a settingWrite docs",
+    "Start a new factory taskRequestTRepository: storefrontBranch: mainFix a bugAdd a settingWrite docs",
   );
 });
 
@@ -306,11 +306,18 @@ test("a problem in a field and a read-only server each turn the button off and s
 
 test.each([
   ["several-repositories", "Repository: storefront +2"],
-  ["no-repository", "Repository: not known"],
   ["loading", "Repository: loading"],
 ])("%s: the chip says %s", async (state, name) => {
   await open(state);
   expect(button(name)).toBeDefined();
+});
+
+test("AC6: a factory without a repository has neither the repository nor a branch, and starts without one", async () => {
+  await open("no-repository");
+  type("Request", "Fix the login");
+  await pass();
+  expect(said()).not.toMatch(/Repository|Branch/);
+  expect(document.querySelectorAll(".kit-request-pick")).toHaveLength(0);
 });
 
 test("the chip has the short name, and the pointer is told the whole of each", async () => {

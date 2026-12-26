@@ -36,7 +36,7 @@ export function madeUpStage(
     kind: "leaf",
     worker: "implementer",
     adapter: "claude-code",
-    model: "sonnet",
+    model: "claude-sonnet-5-6",
     session: "inline",
     conversation: "worker",
     maxVisits: 5,

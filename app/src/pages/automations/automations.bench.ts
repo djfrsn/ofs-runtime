@@ -12,6 +12,7 @@ import {
   DELEGATE,
   LIST,
   LIST_ASKED,
+  LIST_SWITCHED,
   LONG_NAME,
   LONG_NAMES,
   NO_RUNNER,
@@ -51,6 +52,16 @@ const list = (
     [automationsPath(SHOP.id), answer],
   ]),
   ...(act !== undefined && { act }),
+});
+
+/** A server that writes the switch: from then on the read at `path` answers with it. */
+const switched = (
+  path: string,
+  then: AutomationsResponse | AutomationPollsResponse,
+): MadeUpAct => ({
+  status: 200,
+  says: { changed: true } satisfies AutomationSwitched,
+  after: { task: "", answers: new Map([[path, then]]) },
 });
 
 /** A server that takes the request: from then on it says that the request waits. */
@@ -99,6 +110,13 @@ export const BENCH: PageBench = new Map([
       act: { status: 422, says: REFUSED },
     }),
   ],
+  [
+    "switched",
+    list("One is switched on", LIST, {
+      act: switched(automationsPath(SHOP.id), LIST_SWITCHED),
+    }),
+  ],
+  ["delegate", list("A delegate", LIST, { session: DELEGATE })],
   ["read-only", list("A server that only reads", LIST, { session: READER })],
   ["none", list("No automation", NONE)],
   ["not-read", list("Files that cannot be read", NOT_READ)],
@@ -145,16 +163,7 @@ export const BENCH: PageBench = new Map([
   [
     "one-switched",
     one("One that is switched on", "stale-branches", ONE_OFF, LIST, {
-      act: {
-        status: 200,
-        says: { changed: true } satisfies AutomationSwitched,
-        after: {
-          task: "",
-          answers: new Map([
-            [automationPath(SHOP.id, "stale-branches"), ONE_ON],
-          ]),
-        },
-      },
+      act: switched(automationPath(SHOP.id, "stale-branches"), ONE_ON),
     }),
   ],
   [

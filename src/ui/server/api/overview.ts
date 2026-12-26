@@ -201,10 +201,15 @@ function lastTaskAt(index: FactoryIndex): string | undefined {
   return last;
 }
 
-type FilesCheck = Pick<FactoryCardView, "thingsToFix" | "fileErrors">;
+type FilesCheck = Pick<
+  FactoryCardView,
+  "thingsToFix" | "fileErrors" | "defaultBranch"
+>;
 
 /** The two counts of what the factory's map says stops it. */
-function countsOf(map: FactoryMapResponse): FilesCheck {
+function countsOf(
+  map: FactoryMapResponse,
+): Pick<FilesCheck, "thingsToFix" | "fileErrors"> {
   const { readiness, diagnostics, workers } = map;
   if (readiness.canRun) return { thingsToFix: 0, fileErrors: 0 };
   const thingsToFix =
@@ -233,7 +238,7 @@ interface KeptCheck {
 
 const filesChecks = new WeakMap<UiContext, Map<string, KeptCheck>>();
 
-/** Whether the factory's files validate and can run here. What could not be found out is absent. */
+/** Whether the factory's files validate and can run here, and its usual branch. What could not be found out is absent. */
 function filesCheck(
   ctx: UiContext,
   entry: RegisteredFactory,
@@ -249,7 +254,16 @@ function filesCheck(
     Math.abs(now - kept.at) < FILES_CHECK_MS
   )
     return kept.check;
-  const check = factoryMap(ctx, entry).then(countsOf, () => ({}));
+  const check = factoryMap(ctx, entry).then(
+    (map): FilesCheck => {
+      const { defaultBranch } = map.factory;
+      return {
+        ...countsOf(map),
+        ...(defaultBranch !== undefined && { defaultBranch }),
+      };
+    },
+    () => ({}),
+  );
   checks.set(entry.id, { at: now, config, check });
   return check;
 }

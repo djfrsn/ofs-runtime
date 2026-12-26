@@ -108,7 +108,7 @@ export function Heatmap(props: {
   /** What the numbers are: its caption. */
   readonly title: string;
   /** Beside the title: `Trials passed`. */
-  readonly note?: string;
+  readonly note?: ReactNode;
   /** What the rows are, the heading of their column: `Task`. */
   readonly axis: string;
   readonly columns: readonly string[];

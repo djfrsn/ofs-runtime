@@ -539,6 +539,18 @@
   color: var(--ofs-ink-quiet);
 }
 
+.ofs-fact-reason {
+  display: flex;
+  align-items: flex-start;
+  margin-top: var(--ofs-space-1);
+  color: var(--ofs-ink-quiet);
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-fact-reason > .kit-icon {
+  flex: none;
+}
+
 /* A path: a dot for each step, in the colour of where the record stands to it. */
 .ofs-path {
   margin: 0;

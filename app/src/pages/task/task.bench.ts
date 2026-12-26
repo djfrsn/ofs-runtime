@@ -2,6 +2,7 @@
 import type { PageBench } from "../bench.ts";
 import { STATES } from "./seed.ts";
 import { ACTING_STATES } from "./seed-acting.ts";
+import { BRANCH_STATES } from "./seed-branch.ts";
 import { CLOSED_STATES } from "./seed-closed.ts";
 import { COMMAND_STATES } from "./seed-commands.ts";
 import { ENDED_STATES } from "./seed-ended.ts";
@@ -19,6 +20,7 @@ import { OPENED_STATES } from "./seed-opened.ts";
 import { PATH_STATES } from "./seed-path.ts";
 import { PULL_STATES } from "./seed-pulls.ts";
 import { QUESTION_STATES } from "./seed-question.ts";
+import { STATES_STATES } from "./seed-states.ts";
 import { STEP_IN_STATES } from "./seed-stepin.ts";
 import { STOPPED_STATES } from "./seed-stopped.ts";
 import { VISIT_STATES } from "./seed-visit.ts";
@@ -117,6 +119,46 @@ export const BENCH: PageBench = new Map([
   [
     "first-turn",
     { name: "Running: its first turn", ...EARLY_STATES.firstTurn },
+  ],
+  [
+    "branch-chosen",
+    {
+      name: "Its branch: an agent chose one that was there",
+      ...BRANCH_STATES.existing,
+    },
+  ],
+  [
+    "branch-made",
+    { name: "Its branch: an agent made it", ...BRANCH_STATES.new },
+  ],
+  [
+    "branch-apart",
+    { name: "Its branch: it lands in another", ...BRANCH_STATES.apart },
+  ],
+  [
+    "branch-pending",
+    { name: "Its branch: not chosen yet", ...BRANCH_STATES.pending },
+  ],
+  [
+    "branch-not-chosen",
+    {
+      name: "Its branch: an agent could not choose",
+      ...BRANCH_STATES.notChosen,
+    },
+  ],
+  [
+    "branch-lands-only",
+    {
+      name: "Its branch: only where it lands is recorded",
+      ...BRANCH_STATES.landsOnly,
+    },
+  ],
+  [
+    "branch-unknown",
+    {
+      name: "Its branch: an agent could not choose, and none is recorded",
+      ...BRANCH_STATES.unknown,
+    },
   ],
   ["paused", { name: "Paused: its runner stopped", ...EARLY_STATES.paused }],
   [
@@ -252,6 +294,7 @@ export const BENCH: PageBench = new Map([
   ...COURSE_STATES,
   ...OPENED_STATES,
   ...PATH_STATES,
+  ...STATES_STATES,
   ...PULL_STATES,
   ...GUARANTEE_STATES,
   ...VISIT_STATES,

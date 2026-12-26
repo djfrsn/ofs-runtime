@@ -270,6 +270,8 @@ describe.each(["light", "dark"] as const)("the chart (%s)", (colorScheme) => {
       stateAt("better"),
       async (page) => {
         await page.setViewportSize({ width: 720, height: 1800 });
+        // A window so narrow folds the sidebar, which moves the chart while it does.
+        await settled(page);
         const field = page.locator(".ofs-day-chart-field");
         await field.focus();
         const card = page.locator(".ofs-day-chart-values");

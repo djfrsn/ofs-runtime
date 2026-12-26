@@ -129,6 +129,19 @@ describe("starting a task for a branch", () => {
     expect((await created(dir, queued.id))?.payload).toMatchObject({
       chooseBranch: true,
     });
+    // The branch it lands on goes as another field, and is refused as the first one is.
+    const other = { ...body, branch: "epic", landsIn: "mian" };
+    const gone = await r.act(START_PATH, other);
+    expect(gone.status, gone.body).toBe(422);
+    expect(Refused.parse(JSON.parse(gone.body)).command).toContain(
+      "--branch epic --lands-in mian",
+    );
+    const lands = await r.act(START_PATH, { ...other, landsIn: "main" });
+    const landing = Started.parse(JSON.parse(lands.body)).task;
+    expect((await created(dir, landing.id))?.payload).toMatchObject({
+      startBranch: "epic",
+      targetBranch: "main",
+    });
     // The branch it starts from, and not the name of its own.
     expect((await created(dir, task.id))?.payload).toMatchObject({
       targetBranch: "epic",
@@ -188,12 +201,20 @@ describe("starting a task with documents", () => {
     expect(over.status).toBe(413);
   });
 
-  it("an agent may start one, as `ofs run` lets it, and is recorded as an agent", async () => {
+  it("an agent may start one, as `ofs run` lets it, and is recorded as an agent, marked where a task started the server", async () => {
     const h = await home("start-agent");
-    for (const env of [
-      { CLAUDECODE: "1", OFS_ACTOR: "" },
-      { CLAUDECODE: "1", OFS_ACTOR: "foreman-bot" },
-    ]) {
+    const agent = { kind: "agent", name: "agent", via: "control-room" };
+    const ofTask = true;
+    for (const [env, actor] of [
+      [{ CLAUDECODE: "1", OFS_ACTOR: "" }, agent],
+      [{ CLAUDECODE: "1", OFS_ACTOR: "foreman-bot" }, agent],
+      // Started inside a task: by its agent, and by a command of it.
+      [{ OFS_AGENT_SESSION: "1" }, { ...agent, ofTask }],
+      [
+        { OFS_TASK_ID: "t-other", ...PERSON },
+        { kind: "person", name: "sam", via: "control-room", ofTask },
+      ],
+    ] as const) {
       const r = await room(h.home, env);
       expect((await r.session()).start).toEqual({ may: true });
       const sent = await r.act(START_PATH, {
@@ -202,11 +223,7 @@ describe("starting a task with documents", () => {
       });
       expect(sent.status, sent.body).toBe(200);
       const { task } = Started.parse(JSON.parse(sent.body));
-      expect((await created(h.home, task.id))?.payload["actor"]).toEqual({
-        kind: "agent",
-        name: "agent",
-        via: "control-room",
-      });
+      expect((await created(h.home, task.id))?.payload["actor"]).toEqual(actor);
     }
   });
 

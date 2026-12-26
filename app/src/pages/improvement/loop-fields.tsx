@@ -358,7 +358,6 @@ export function LoopFields(props: FieldsProps) {
       />
       <ActivateRow
         title="Turn on now"
-        under="Runs from its next time."
         checked={form.on}
         onChange={(on) => change({ on })}
       />

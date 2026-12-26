@@ -83,6 +83,7 @@ describe("this repository's factory", () => {
       proposal: true,
       ship: true,
       mend: true,
+      data: true,
       blocked: false,
       gone: false,
     });
@@ -113,6 +114,14 @@ describe("this repository's factory", () => {
       "broken",
       "tested",
       "release",
+      "deploy",
+      "deploy_install",
+      "deploy_data",
+      "deploy_put",
+      "deploy_health",
+      "deploy_back",
+      "deploy_back_health",
+      "deployed",
     ]);
   });
 });

@@ -10,12 +10,51 @@ const touched = (of: string) =>
   ["rest", "hover", "focus-visible", "pressed"].map((how) => `${of}, ${how}`);
 
 export const SECTIONS: DrawnSection[] = [
+  {
+    id: "slots-bar",
+    surfaces: PAPER,
+    // To scale are a lent slot, which is as wide as its share of the bar, and two lines with an empty
+    // lane between them, which stand closer than 28 pixels. Every other line is of full size.
+    toScale: [
+      ".ofs-slots-cell[data-is=lent]",
+      ".ofs-slots-line:has(+ .ofs-slots-part[hidden] + .ofs-slots-line)",
+      ".ofs-slots-line + .ofs-slots-part[hidden] + .ofs-slots-line",
+    ].join(", "),
+    states: [
+      "In use, free and lent",
+      "Slots kept for other work",
+      "A lane without slots",
+      "Without lanes",
+      "Its lines cannot be moved",
+      "Hover",
+      "Focus",
+      "Long text",
+    ],
+  },
+  {
+    id: "slot-stepper",
+    surfaces: PAPER,
+    states: [
+      "A number",
+      "In words",
+      "Spare only, no fewer",
+      "Hover",
+      "Focus",
+      "Off",
+    ],
+  },
+  {
+    id: "slots-table",
+    surfaces: PAPER,
+    states: ["Three factories", "Long text"],
+  },
   // `tasks.test.ts` has what is drawn there.
   {
     id: "tasks",
     surfaces: ["window"],
     states: [
       "One task of each kind",
+      "Tasks with states",
       "No task yet",
       "No task yet, runner not running",
       "The tab of failed tasks",
@@ -34,6 +73,7 @@ export const SECTIONS: DrawnSection[] = [
       "A server that does not say everything",
       "The board",
       "The board, a task that is blocked",
+      "The board, tasks with states",
       "The board, every stage empty",
       "The board, remembered with the finished tasks",
       "The board, a stage the blueprint no longer has",
@@ -62,6 +102,15 @@ export const SECTIONS: DrawnSection[] = [
       "A draft the reader may not change",
       "A draft, long names",
       "The queue, opened on new tasks",
+      "The queue",
+      "The queue, a lane and a task paused",
+      "The queue, paused by itself after two tasks failed",
+      "The queue, slots reserved for other work",
+      "The queue without lanes",
+      "The queue, nothing in it",
+      "The queue, seven lanes",
+      "The queue, for who may not change it",
+      "The queue, long names in it",
       "Loading",
       "Unavailable",
     ],

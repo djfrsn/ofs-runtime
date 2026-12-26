@@ -19,9 +19,11 @@ each worker of the map, in the map's order:
 
 - **Worker**: its [icon](#icons-and-names) at 32 px, the name as the link to its page, its description
   under it, and the mark **Custom** on a worker of this factory that extends a shared one.
-- **Model** and **Harness** (the adapter), as the factory's files name them, each after its
-  [mark](#marks). The model's column grows with the longest name, as far as the table has the room; a
-  name that is still cut is whole in its title.
+- **Model**: its [everyday name](task.md#the-name-of-a-model) after its [mark](#marks), with its id as the
+  title. The column grows for an id that has no such name, as far as the table has the room.
+- **Harness** (the adapter): its [mark](#marks) alone, in the middle of its column. It says its name under
+  the pointer, with the focus of the keyboard and to a screen reader. One that has no mark has two letters
+  and its name.
 - **Stages**: the stages of the blueprint it is the worker of, each in the stage's own colour and
   icon and each a link to that stage on the Blueprint; two are shown and the rest counted. A
   worker that drives the task says "Whole task"; one on no stage says so.
@@ -31,9 +33,11 @@ each worker of the map, in the map's order:
   the split, which put a whole task and all its cost under the worker of the last stage turn. The
   title of the cost says what it is of: "Its own 311 turns in 165 tasks in 30 days". Where some of
   the turns reported no cost it is a lower bound and is written `≥ $0.42`; where none did, it is the
-  runtime's estimate, `~$0.37`, or "Not reported" without one. Only a worker with no turn in the 30
-  days has "No data", in both.
+  runtime's estimate, `~$0.37`, or "Not reported" without one. Where some turns have no estimate
+  either, the title says how many. Only a worker with no turn in the 30 days has "No data", in both.
 - **Quality**: off. Nothing records a quality per worker.
+
+On a phone each worker is a few lines, with the name of a number before it, and nothing scrolls sideways.
 
 Under the table two cards tell a stage of the Blueprint from a worker, as on the board.
 
@@ -105,11 +109,18 @@ An agent and a model have a mark before their name, here, on
 | Claude's | the agent `claude-code` |
 | Anthropic's | Anthropic's models: those of `claude-code`, and an id that begins with `anthropic/` or `claude-` |
 | OpenAI's | the agent `codex`, its models, and an id that begins with `openai/` or `gpt-` |
-| A plain tile with two letters | any other: `oc` for `opencode`, `ag` for `antigravity`, `ge` for a Gemini model, else the first two letters of the name |
+| Gemini's | an id that begins with `google/` or `gemini-` |
+| Antigravity's | the agent `antigravity` |
+| OpenCode's | the agent `opencode` |
+| A plain tile with two letters | any other: the first two letters of the name |
 
-The marks are trademarks of their owners and only name what they stand before. A screen reader is
+A model has the mark of its maker, whichever agent runs it. The marks are trademarks of their owners and
+only name what they stand before. A screen reader is
 given the name alone. Claude's mark keeps its own colour, a step darker on the light side of the
-themes a reader may choose; the others have the colour of the text.
+themes a reader may choose; Anthropic's and OpenAI's have the colour of the text. Gemini's, Antigravity's and OpenCode's are
+their owners' files, unchanged (`app/src/kit/agent-marks/`), drawn as images from this server. OpenCode's has a file for
+light and one for dark, and is 16 by 20 px and never smaller: on a line that is too low for it the name
+stands without it.
 
 ## What it brought to the kit
 

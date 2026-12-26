@@ -23,7 +23,8 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   `requested`); such a task is not under **Waiting on you** as well, and it leaves the tab when the
   question is answered. The arrow keys go from tab to tab.
 - **The bar**: a search that narrows the list as it is typed (it looks through the name, the ticket
-  key, the first line of the request, the id, the stage by its name and its identifier, and the state), **Stage**, **Trigger**
+  key, the first line of the request, the id, the stage by its name and its identifier, the state, and the
+  model that has the turn by its name and its id), **Stage**, **Trigger**
   (**Person**, **Agent** for an agent, or the automation whose poll trigger started the
   task), and at the far end **Sort**:
   **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**, **Slowest**
@@ -34,10 +35,12 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 - **The list**: a row for each task, a link to the task. It begins with the mark of its state, then the
   task's title with its ticket under it (one line for a task that has no ticket). Until a title is written the start of the
   request stands in its place, lighter and in the regular weight. At the end of the row stand, where they
-  apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, **Waiting to run
-  again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **Paused** for a task that
+  apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, what it
+  waits for in the words of [its card](#the-card-of-a-row) with when it goes on ("Tries again 14:30"; no time while no runner is on), **Queued**, **Failed at** with the stage, **Cancelled**, and **Paused** for a task that
   was running when the runner stopped, whose mark is then not that of one that runs), its stage, the chip that says who or what started it
-  ([its mark and a short name](#who-started-a-task)), its cost and
+  ([its mark and a short name](#who-started-a-task)), one small mark for each state its factory
+  names with the name of the last one the task reached ([the states of a
+  task](task.md#the-states-of-a-task); a task without states has no place for them), its cost and
   how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
   before a cost says that some turns reported none, "~" that the runtime estimated it, and a dash that
   nobody reported one; it is never shown as $0.00.
@@ -108,7 +111,7 @@ browser blocks storage, the choice is kept in the address instead.
   one line under it where that is so: **Waiting on you** or **Blocked** where a task waits for a
   person's answer, **Waiting for a runner slot** (**Runner offline** without one) under **Not started**. One with no task folds to a narrow strip.
 - **A card** is a link to its task and says what the row says: the mark, the title and the ticket, the state in words
-  (**Running** and **Completed** too), how it was started, how often it was sent back and how long ago
+  (**Running** and **Completed** too), the marks of its factory's states with the name of the last one reached, how it was started, how often it was sent back and how long ago
   it was created. One under **Waiting on you** is yellow. A name has four lines at most. The card has
   the row's card over it while it is pointed at; the cost is on the list and on the task's page.
 - **Show finished tasks**, a switch in the bar that the list does not have, adds a last column,
@@ -153,8 +156,8 @@ The picture of a factory with no task is 320 wide between its edges, 80 under th
 
 ## The card of a row
 
-The card is 320 wide and 83 high whatever it says, and nothing in it wraps but a question, which has
-two lines. There is one for the list and one for the board; the pointer goes through it, Escape closes
+The card is 320 wide and as high as the two or three lines it has. Nothing in it wraps but a question,
+which has two lines. There is one for the list and one for the board; the pointer goes through it, Escape closes
 it, a finger does not open it, and a screen reader reads it as the description of the row. Only the
 card of a task that waits on you is filled.
 
@@ -266,21 +269,23 @@ the address. An old address of the tasks that names no factory leads to
 Over the page are the tabs **Tasks** and [**Drafts**](#the-drafts). A factory whose repository has
 [the plan kept as files](../ui.md#the-plan-kept-as-files) has **Plans** between them, at
 `/<factory>/tasks?tab=plans`. So has one whose [queue](../queue.md#reading-it) holds a task or a lane; the
-tab then shows the queue and not the files. Without either there is no such tab, and that address shows
+tab then shows the queue and not the files. Without files the tab is there as soon as the queue was ever written, also with drafts
+alone. With neither there is no such tab, and that address shows
 the list of tasks. This browser remembers that a factory has plans
 (`ofs-app-plans/<factory>` in its storage), so the tabs have their place before the answer comes.
 The page asks `GET /api/factory/<id>/plans` and takes the order, the state of each task and the counts from it.
 The parts are in [`app/src/plans/`](../../app/src/plans).
 
-- **The queue** stands over all of it where [an order of work](../ui.md#the-plan-kept-as-files) is written: a
+- **The queue** stands over all of it. [The one the runtime keeps](#the-queue) can be changed there. Without one
+  it is what [an order of work](../ui.md#the-plan-kept-as-files) says, only to be read: a
   lane beside the other for each of the file. A lane has first the tasks that need the person, then those
   that run, then what comes next in the written order: three tasks, and one more for each of another
   machine, with the rest behind "5 more". A line under each name says how it stands: **Needs you**, with how many tasks it
   holds up, **Local machine**, **Paused**, **On** another machine, what it waits for, or **Ready**. With the
   runner stopped, **Runner stopped** stands beside the title. An order that cannot be used is named with
   its line and the task, in place of the lanes. The name of a task that is here opens its page.
-  **Show in plan** and **Show in Queue** lead from one row of a task to the other: what is folded over it
-  opens, and it is marked and has the focus.
+  **Show in plan** and **Show in Queue** lead from one row of a task to the other; of the queue the runtime keeps there
+  is only **Show in Queue**, from the plan. What is folded over it opens, and it is marked and has the focus.
 - **The line over the list** says how many tasks of all plans are done, has a piece for each plan, as
   long as the plan has tasks, and says how many tasks run and how many need a person.
 - **A plan** is a row that opens: its mark, its place, its goal, what runs and waits in it, its version and
@@ -300,8 +305,55 @@ The parts are in [`app/src/plans/`](../../app/src/plans).
 
 The list follows the plan while it is open. What a person opened or closed stays so until the page is
 left or loaded again. On a phone the lanes stand under each other, the place, the bar and the keys are left out, and what stands at the end of a row goes under a long name.
-Nothing in the list changes a plan or starts a task. The name of a task the queue has opens
+Nothing in the list of plans changes a plan or starts a task. The name of a task the queue has opens
 [its window](#a-task-in-full).
+
+### The queue
+
+Once the [queue](../queue.md) holds a task or a lane, it stands over the plans with a column for each lane. A
+column has three bands, and the **Backlog** stands under all of them:
+
+- **Now** is what has begun, what needs the person first. Of more than five the first four are shown, and the rest
+  behind "2 more running". The name leads to the task's page. Nothing here can be moved.
+- **Next** is the task whose turn is next in the lane. The one that gets the next free slot of the factory has a blue edge.
+  When a task that has begun waits for a slot and gets that one, the edge is on it, under Now.
+- **Later** is the rest, under its features, as in [a draft](#the-drafts). The first two features are open.
+
+At a task the pointer or the keyboard is at, what it needs and what waits for it is lit, in every lane. The name of
+a task after "After" leads to its row, and the rest fades until the next press or Escape.
+
+**A task or a feature moves** in its lane, to another one and to the Backlog: by its handle, or with a mouse
+by the whole row. A line shows where it would stand, and the card at the pointer names what comes along and why, or says
+"Stays where it is". The handle's menu has the same places, with how many come along ("+2"), and Alt with an arrow key is a
+step. From a lane the menu moves to the front of another one, out of the Backlog to the end. What comes along is
+[the runtime's answer](../queue.md#lanes-the-pool-and-the-backlog). Each move is made at once, says what came along and offers **Undo**.
+
+**Lanes** are added with **New lane**, and a lane's menu pauses, renames, moves and deletes it. Before a lane with
+tasks is deleted, the page lists what goes where; **Undo** brings it back. Without the last lane the queue is one list
+that can still be ordered, and a new lane takes it over. Five lanes stand beside each other in a window 1280 wide; more scroll sideways.
+
+**Pauses** are of the queue, a lane or a task, each with its own way to resume. The mark is two grey bars, never the yellow of what
+needs a person. With the queue or the lane paused, what comes next has a dashed edge. What runs goes on. A task that
+failed or was cancelled and is paused has the mark and **Resume** too, which puts it back in the queue. A queue that
+[paused by itself](../queue.md#when-starting-does-not-help) says so under its name and names the tasks that failed.
+
+**Slots** stand over the lanes ([what they mean](../queue.md#pauses-and-slots)):
+
+- **The factory's number**, with a step down and up, is a person's to set. It is at least one more than what is reserved.
+- **The bar** has a part for each lane, as wide as its share, with the percent where it fits and a cell for each slot: in use,
+  free, or dashed when it is lent, which names to whom ("Lent to Main"). A line between two lanes moves slots from one to
+  the other, dragged or with the arrow keys. Without lanes the bar is of all tasks.
+- **Other work** says "Spare only" until slots are reserved. It opens **Reserve slots**: how many are kept for benchmarks,
+  for automations and loops, and for repairs of main, and what that leaves for tasks. They stand at the end of the bar behind a thin
+  line, grey when in use.
+- **The head of a lane** has its slots, with steps; the other lanes give or take. A lane with none has "Spare only". The only lane has all of
+  them and no steps.
+
+The number that was pressed changes at once, the bar once the server has it, and then every number is said to a screen reader.
+
+On a phone the bands stand under each other, each with every lane under its name, and a lane moves up and
+down. Whoever may start a task may change the queue ([Acting from the page](../ui.md#acting-from-the-page)). For
+anybody else the page only reads.
 
 ## The drafts
 
@@ -338,20 +390,24 @@ Whoever may start a task may do this ([Acting from the page](../ui.md#acting-fro
 A task of a draft or of the queue opens in a large window: its request as it was written, its criteria
 with their number, its documents, what it waits for and what waits for it, its branch, its ticket once
 it is queued, and when it was edited. Once it was begun the window says **Started**, **Landed**, **Failed** or
-**Cancelled**, and offers no change. **Fill the page** gives it the whole page; on a phone it has the whole screen. The arrows
+**Cancelled**, and offers no change, also where its request was never written. **Fill the page** gives it the whole page; on a phone it has the whole screen. The arrows
 lead to the task before and after it in its draft or lane, a name under **After** or **Needed by** to that task. A
 document opens in the same window, with the way back over it.
 
 Where a text was changed, the old line stands in red over the new one in green, and **Restore old text**
 brings the old one back. **Restore task** brings back a removed one. A task an agent is writing cannot be removed.
 What an agent changes while the window is open is shown at once: the window stays open, and what is being
-read stays where it is on the screen. Closed, the window gives the focus back to the row.
+read stays where it is on the screen. An HTML document keeps the version that is read, under **Show new version**: only
+the page in the frame knows how far it was read. Closed, the window gives the focus back to the row.
 
 ### What these brought to the kit
 
 | Component | For | Not for |
 | --- | --- | --- |
 | `BigWindow`, `BigWindowTitle` | One thing that is read in full, over the page. It can fill the page, and is the whole screen on a phone. Its content scrolls under its head, and the caller names what gets the focus back | A decision (`Dialog`) |
-| `ActionMenu` | What can be done with one thing, at the control that was pressed. Each row does something and closes it | A choice that lasts (`Menu`) |
+| `ActionMenu` | What can be done with one thing, at the control that was pressed. Each row does something and closes it. One that does another kind of thing stands under a line (`apart`) | A choice that lasts (`Menu`) |
 | `useCopied`, `Copied` | A text to paste elsewhere: says at the button that it is copied and what to do next, and goes by itself. Refused by the browser, it holds the text | A value in a row that is copied as it is (`CopyButton`) |
 | `Toast` with `act` | News that can be taken back: one press in the toast | A way to a page |
+| `SlotsBar` | Slots split between lanes, with a cell for each and lines that move them | A share of something that is not counted in whole pieces |
+| `SlotStepper` | A number of slots with a step down and up | A setting in a row of the settings (`SettingStepper`) |
+| `SlotsTable` | Factories with what runs, their slots and a total | Rows to sort or to open (`Table`) |

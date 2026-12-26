@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import "./follow-window.css";
 import { RecordIcon } from "./record-icon.tsx";
 import { goToRow, toStart, toTopOf } from "./scroller.ts";
@@ -21,13 +22,19 @@ const NEAR = 8;
 
 const endOf = (area: HTMLElement) => area.scrollHeight - area.clientHeight;
 
-/** Where the newest is shown: the end, or the start of the last row where that is higher than the window. */
-function newestOf(area: HTMLElement): number {
+/** The last row, or the last of those in it. */
+function lastRowOf(area: HTMLElement): HTMLElement | undefined {
   let row = [...area.querySelectorAll("li")].at(-1);
   for (let over = row; over !== undefined; ) {
     row = over;
     over = over.parentElement?.closest("li") ?? undefined;
   }
+  return row;
+}
+
+/** Where the newest is shown: the end, or the start of the last row where that is higher than the window. */
+function newestOf(area: HTMLElement): number {
+  const row = lastRowOf(area);
   const end = endOf(area);
   if (row === undefined) return end;
   const under =
@@ -104,6 +111,44 @@ const Newest = (props: {
 
 type Box = RefObject<HTMLDivElement | null>;
 
+/** Makes a change to what stands over the newest row. */
+export type PutOver = (change: () => void) => void;
+
+/** How high the rows under a change of the list are together; `before` are the rows it had until then. */
+function highUnder(area: HTMLElement, before: readonly Element[]): number {
+  const after = [...area.querySelectorAll("li")];
+  const [fewer, more] =
+    before.length < after.length ? [before, after] : [after, before];
+  const same = new Set<Element>(fewer);
+  const changed = more.findLastIndex((row) => !same.has(row));
+  const first = after[after.length - (more.length - 1 - changed)];
+  const last = after.at(-1);
+  if (first === undefined || last === undefined) return 0;
+  return (
+    last.getBoundingClientRect().bottom - first.getBoundingClientRect().top
+  );
+}
+
+/**
+ * Rows under the change that are together at least as high as the window fill it, so they stay where
+ * they are on the screen. Over fewer there is room to see what comes: the window goes to its
+ * beginning, where the button that was pressed is, with what it brought under it.
+ */
+function changeOver(area: HTMLElement | null, change: () => void) {
+  const row = area === null ? undefined : lastRowOf(area);
+  if (area === null || row === undefined) {
+    change();
+    return;
+  }
+  const before = [...area.querySelectorAll("li")];
+  const was = row.getBoundingClientRect().top;
+  flushSync(change);
+  area.scrollTop =
+    highUnder(area, before) >= area.clientHeight
+      ? area.scrollTop + row.getBoundingClientRect().top - was
+      : 0;
+}
+
 /** What scrolls, with the list in it. */
 const Area = (props: {
   readonly label: string;
@@ -166,7 +211,7 @@ interface FollowWindowProps<Shown> {
    * start of the window and has the focus. Each time it changes to one, that is gone to.
    */
   readonly goTo?: string | undefined;
-  readonly children: (shown: Shown) => ReactNode;
+  readonly children: (shown: Shown, putOver: PutOver) => ReactNode;
 }
 
 export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
@@ -238,10 +283,21 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
       was.row.getBoundingClientRect().top - top - was.top;
   };
 
-  const turn = useEffectEvent(() => {
+  /** After the reader turned something in it. */
+  const settle = () => {
     opensByHand();
-    keepReading();
     measure();
+  };
+
+  const putOver: PutOver = (change) => {
+    letGo();
+    changeOver(area.current, change);
+    settle();
+  };
+
+  const turn = useEffectEvent(() => {
+    keepReading();
+    settle();
   });
   useLayoutEffect(() => {
     if (seenTurn.current === turned) return;
@@ -249,10 +305,7 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
     turn();
   }, [turned]);
 
-  const pressed = useEffectEvent(() => {
-    opensByHand();
-    measure();
-  });
+  const pressed = useEffectEvent(() => settle());
   useLayoutEffect(() => {
     const row = at === undefined ? null : document.getElementById(at);
     if (row === null) return;
@@ -300,12 +353,9 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
         list={list}
         onScroll={measure}
         onMove={letGo}
-        onPress={() => {
-          opensByHand();
-          measure();
-        }}
+        onPress={settle}
       >
-        {children(left === undefined ? shows : left.shown)}
+        {children(left === undefined ? shows : left.shown, putOver)}
       </Area>
       {left !== undefined && <Newest fresh={fresh} onPress={toNewest} />}
     </div>

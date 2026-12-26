@@ -15,6 +15,7 @@ import {
 } from "../../../numbers/index.js";
 import { z } from "zod";
 import { noteActor } from "../../../exec/actor.js";
+import { workEvents } from "../../../exec/rounds.js";
 import { TERMINAL_STATUSES, type Store } from "../../../exec/store.js";
 import {
   getTask,
@@ -26,10 +27,17 @@ import {
   withPresentFactory,
 } from "../../../runtime/present-factory.js";
 import { locateTask, LookupError } from "../../../runtime/records.js";
+import type { TaskDetail } from "../../../runtime/task-detail.js";
+import {
+  BASE_LOG_TYPES,
+  filesOf,
+  namedBase,
+} from "../../../runtime/named-base.js";
 import type {
   EventsPageResponse,
   RepositoryView,
   StageVisitView,
+  TaskBranchesView,
   TaskDetailView,
   TaskDocumentView,
   TaskResponse,
@@ -48,6 +56,7 @@ import {
 import { nearMatchDetail } from "./near-matches.js";
 import { gateView, startOf } from "./overview.js";
 import { queuePlace } from "./queue-place.js";
+import { roundsDetail } from "./rounds.js";
 import { stepInDetail } from "./step-ins.js";
 import { toldOf } from "./told.js";
 import { sendBlob, sendPage } from "./blobs.js";
@@ -165,6 +174,29 @@ const statesOf = ({
 }: ReturnType<typeof getTask>): Pick<TaskDetailView, "states"> =>
   states === undefined ? {} : { states };
 
+/**
+ * The branch the task begins from and the one it lands in, each only where something recorded says
+ * it: the default branch a checkout has now may be another than the one the task was cut from.
+ */
+function branchesOfTask(
+  store: Store,
+  { id, onto, targetBranch, startBranch, branchChoice }: TaskDetail,
+): Pick<TaskDetailView, "branches"> {
+  // An agent that kept to the factory's branch recorded its name with the choice.
+  const kept =
+    branchChoice?.use === "default" ? branchChoice.branch : undefined;
+  const from = onto?.branch ?? startBranch ?? targetBranch ?? kept;
+  const landsIn =
+    namedBase(filesOf(store, id), workEvents(store, id, BASE_LOG_TYPES)) ??
+    kept;
+  const branches: TaskBranchesView = {
+    ...(from !== undefined && { from }),
+    ...(landsIn !== undefined && { landsIn }),
+    ...(branchChoice !== undefined && { choice: branchChoice }),
+  };
+  return Object.keys(branches).length === 0 ? {} : { branches };
+}
+
 async function taskDetailView(
   ctx: UiContext,
   taskId: string,
@@ -196,6 +228,7 @@ async function taskDetailView(
     ...stepInDetail(store, task),
     ...toldOf(store, task),
     ...queuePlace(ctx, entry, task),
+    ...roundsDetail(store, taskId, detail.rounds),
     request: detail.request,
     position: detail.position,
     workspace: detail.workspace,
@@ -252,6 +285,7 @@ async function taskDetailView(
   if (detail.factorySource !== undefined)
     view.factorySource = { ...detail.factorySource };
   if (detail.createdBy !== undefined) view.createdBy = detail.createdBy;
+  Object.assign(view, branchesOfTask(store, detail));
   view.decisions = detail.decisions;
   view.nearMatch = detail.nearMatch;
   Object.assign(view, nearMatchDetail(store, taskId));

@@ -1,10 +1,9 @@
 /** One draft: what it is for, what changed in it, its tasks, and the way to commit it. */
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { ActionMenu, type MenuAction } from "../kit/action-menu.tsx";
 import { Button, IconButton } from "../kit/button.tsx";
 import type { ToCopy } from "../kit/copied.tsx";
-import { numberText } from "../kit/format.ts";
-import { Icon, type IconName } from "../kit/icon.tsx";
+import { Icon } from "../kit/icon.tsx";
 import { Tooltip } from "../kit/tooltip.tsx";
 import { goInside, useServices } from "../shell/services.ts";
 import { CommitDialog } from "./commit-dialog.tsx";
@@ -16,30 +15,20 @@ import {
   tasksIn,
 } from "./draft-model.ts";
 import { Facts, When } from "./draft-words.tsx";
-import {
-  Feature,
-  type InDraft,
-  type Movable,
-  type Step,
-} from "./draft-rows.tsx";
+import { Feature, type InDraft, type Movable } from "./draft-rows.tsx";
 import { NewsPill } from "./news.tsx";
 import { NEXT, PROMPTS } from "./prompts.ts";
-import { type Change, countText, type QueueActs } from "./queue-acts.ts";
+import { NameField } from "./name-field.tsx";
+import { countText, type QueueActs } from "./queue-acts.ts";
 import {
   type DraftData,
   draftsAddress,
   type QueueData,
   readSteps,
 } from "./queue-reads.ts";
-import { type DropAt, useLift } from "./use-lift.ts";
+import { type LiftPlace, useLift } from "./use-lift.ts";
+import { Ghost, moveActions, type OpenMenu, useMoves } from "./use-moves.tsx";
 import "./drafts.css";
-
-const STEPS = {
-  top: { label: "Move to top", icon: "top" },
-  up: { label: "Move up", icon: "higher" },
-  down: { label: "Move down", icon: "open" },
-  end: { label: "Move to end", icon: "bottom" },
-} satisfies Record<Step, { label: string; icon: IconName }>;
 
 const NEWS = ["new", "changed", "removed"] as const;
 
@@ -48,90 +37,6 @@ interface InPage {
   readonly queue: QueueData;
   readonly draft: DraftData;
   readonly acts: QueueActs;
-}
-
-/** The draft's name as a field, in its place. */
-function Rename(
-  props: InPage & {
-    /** `here` when the reader is still at the field, and not gone on to something else. */
-    readonly onDone: (here: boolean) => void;
-  },
-) {
-  const { draft, acts, onDone } = props;
-  // An agent may rename it meanwhile: a name nobody typed is not written over that.
-  const [was] = useState(draft.name);
-  const [name, write] = useState(was);
-  const ended = useRef(false);
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => field.current?.select(), []);
-  const save = async (here: boolean) => {
-    if (ended.current) return;
-    ended.current = true;
-    const next = name.trim();
-    if (next === "" || next === was) return onDone(here);
-    const done = await acts.act({
-      act: "rename-draft",
-      draft: draft.id,
-      name: next,
-    });
-    if (done !== undefined) return onDone(here);
-    // Refused, and why is said: what was typed stays.
-    ended.current = false;
-  };
-  return (
-    <input
-      ref={field}
-      className="kit-input ofs-draft-rename"
-      aria-label="Draft name"
-      maxLength={200}
-      value={name}
-      onChange={({ target }) => write(target.value)}
-      onBlur={() => void save(false)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") void save(true);
-        if (event.key !== "Escape") return;
-        event.stopPropagation();
-        ended.current = true;
-        onDone(true);
-      }}
-    />
-  );
-}
-
-/** The menu that is open: at a handle with the steps, or at the draft's own button. */
-interface Menu {
-  readonly at: HTMLElement;
-  readonly label: string;
-  readonly actions: readonly MenuAction[];
-}
-
-/** Moves what is asked, says it, and leaves the focus on the handle of what moved. */
-function useMoves(props: InPage & { root: RefObject<HTMLElement | null> }) {
-  const { acts, draft, root } = props;
-  const [went, go] = useState<{ readonly grip: string }>();
-  useEffect(() => {
-    if (went === undefined) return;
-    const grips = root.current?.querySelectorAll<HTMLElement>("[data-grip]");
-    [...(grips ?? [])]
-      .find(({ dataset }) => dataset["grip"] === went.grip)
-      ?.focus({ preventScroll: false });
-  }, [went, root]);
-  return async (
-    { keys, name, grip }: Movable,
-    to: Extract<Change, { act: "move" }>["to"],
-  ) => {
-    const done = await acts.act({ act: "move", keys: [...keys], to });
-    go({ grip });
-    if (done === undefined) return;
-    const count = keys.length + done.moved.length;
-    acts.say(done, {
-      title:
-        done.moved.length === 0
-          ? `Moved ${name}`
-          : `Moved ${countText(count, "task")}`,
-      word: draft.name,
-    });
-  };
 }
 
 function Changes(props: InPage & { readonly onSeen: () => void }) {
@@ -186,7 +91,7 @@ function Tasks(
   props: InPage & {
     readonly root: RefObject<HTMLElement | null>;
     readonly onTask: InDraft["onTask"];
-    readonly onMenu: (menu: Menu) => void;
+    readonly onMenu: (menu: OpenMenu) => void;
   },
 ) {
   const { factory, queue, draft, acts, root, onTask, onMenu } = props;
@@ -196,12 +101,18 @@ function Tasks(
   const own = tasksIn(byKey, draft.tasks);
   const order = own.flatMap(({ key, removed }) => (removed ? [] : [key]));
   const may = acts.may === true;
-  const move = useMoves(props);
+  const { move } = useMoves({
+    acts,
+    byKey,
+    root,
+    placeOf: () => draft.name,
+  });
+  const places = new Map<string, LiftPlace>([["draft", { order, end: "end" }]]);
   const lift = useLift({
     root,
-    order,
+    places,
     may,
-    onDrop: (moved: Movable, to: DropAt) => void move(moved, to),
+    onDrop: (moved, to) => void move(moved, to),
   });
   const steps = async (at: HTMLElement, of: Movable) => {
     const can = await readSteps(ask, factory, of.keys).catch(() => []);
@@ -209,19 +120,13 @@ function Tasks(
     onMenu({
       at,
       label: `Move ${of.name}`,
-      actions: can.map(({ to, moved }) => ({
-        ...STEPS[to],
-        end: moved.length === 0 ? undefined : `+${numberText(moved.length)}`,
-        // The handle may stand elsewhere then: the move brings the focus to it.
-        takesFocus: true,
-        onAct: () => void move(of, to),
-      })),
+      actions: moveActions(can, (to) => void move(of, to)),
     });
   };
   const inDraft: InDraft = {
     byKey,
     may,
-    first: order[0],
+    first: new Set(order.slice(0, 1)),
     lifted: new Set(lift.lifted?.keys),
     isOpen: (block) => !closed.has(block),
     turn: (block) => {
@@ -237,6 +142,7 @@ function Tasks(
   return (
     <div
       className="ofs-draft-features"
+      data-place="draft"
       data-dragging={lifted !== undefined || undefined}
       data-may={may || undefined}
       onPointerDown={onPointerDown}
@@ -245,15 +151,7 @@ function Tasks(
         <Feature key={block.id} block={block} draft={inDraft} />
       ))}
       {lifted !== undefined && (
-        <div ref={ghost} className="ofs-draft-ghost" aria-hidden="true">
-          <b>
-            {lifted.name}
-            {lifted.keys.length > 1 && (
-              <span>{numberText(lifted.keys.length)}</span>
-            )}
-          </b>
-          {stays && <span>Stays where it is</span>}
-        </div>
+        <Ghost at={ghost} lifted={lifted} stays={stays} />
       )}
     </div>
   );
@@ -286,7 +184,7 @@ function CommitButton(props: {
 interface Asks {
   /** Copies the prompt that has an agent go on with the draft. */
   readonly onAsk: (at: HTMLElement) => void;
-  readonly onMenu: (menu: Menu) => void;
+  readonly onMenu: (menu: OpenMenu) => void;
 }
 
 /** Its name, its menu and the way to commit it. */
@@ -329,8 +227,19 @@ function Head(
   return (
     <div className="ofs-draft-head">
       {renaming ? (
-        <Rename
-          {...props}
+        <NameField
+          label="Draft name"
+          name={draft.name}
+          look="ofs-draft-rename"
+          onSave={async (name) => {
+            const { id } = draft;
+            const done = await acts.act({
+              act: "rename-draft",
+              draft: id,
+              name,
+            });
+            return done !== undefined;
+          }}
           onDone={(here) => {
             rename(false);
             // The name is drawn again before the next frame.
@@ -363,9 +272,9 @@ export function DraftPage(
   const { factory, queue, draft, acts, root, onTask, onCopy } = props;
   const [committing, commit] = useState(false);
   // What the menu said stays drawn while it fades.
-  const [menu, hold] = useState<Menu>();
+  const [menu, hold] = useState<OpenMenu>();
   const [opened, show] = useState(false);
-  const open = (next: Menu) => {
+  const open = (next: OpenMenu) => {
     hold(next);
     show(true);
   };

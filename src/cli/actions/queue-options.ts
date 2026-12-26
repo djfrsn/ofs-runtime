@@ -23,6 +23,7 @@ export interface QueueFlags {
   note?: string;
   attach?: string[];
   lane?: string;
+  with?: string;
   front?: boolean;
   backlog?: boolean;
   queue?: boolean;

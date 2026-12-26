@@ -88,6 +88,10 @@
   font-variant-numeric: var(--ofs-numeric-in-place);
 }
 
+.ofs-long-link:has(.ofs-state-marks) > .ofs-long-text {
+  flex-basis: var(--ofs-size-long-name-states);
+}
+
 .ofs-long-facts {
   display: flex;
   min-width: 0;
@@ -198,7 +202,8 @@
     row-gap: var(--ofs-space-2);
   }
 
-  .ofs-long-text {
+  .ofs-long-text,
+  .ofs-long-link:has(.ofs-state-marks) > .ofs-long-text {
     flex: 1 1 0;
   }
 

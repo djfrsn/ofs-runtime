@@ -62,9 +62,10 @@ test("the list has every automation of the files: what fires it, its last poll a
   expect(card("reviews").textContent).toContain(
     "Last poll: 42m ago · failed: exit 1",
   );
-  expect(card("stale-branches").textContent).toContain(
-    "Next: Switched off in its file",
-  );
+  // Of one that is off the switch says it, and nothing else does.
+  expect(card("stale-branches").textContent).not.toContain("Next:");
+  expect(words()).not.toContain("Switched off in its file");
+  expect(words()).not.toContain("on its own page");
 });
 
 test("a schedule says when it last started its task and is due next by the reader's clock, and a hook that it is not built", async () => {
@@ -79,14 +80,59 @@ test("a schedule says when it last started its task and is due next by the reade
   expect(pushed).toContain("Next: Not built yet: only when asked");
 });
 
-test("whether an automation is on is said as its file has it, and is no switch", async () => {
-  await open("five");
-  expect(card("Issues labelled factory").textContent).toContain(
-    "On in its file",
+const switchOf = (name: string) =>
+  within(card(name)).getByRole("switch", { name: `On: ${name}` });
+
+test("each card has its automation's own switch: it asks first, writes the same file, and then shows the new state (AC5)", async () => {
+  const server = await open("switched");
+  expect(switchOf("Issues labelled factory")).toHaveProperty("checked", true);
+  expect(switchOf("stale-branches")).toHaveProperty("checked", false);
+  fireEvent.click(switchOf("stale-branches"));
+  await pass();
+  const dialog = screen.getByRole("dialog", {
+    name: "Switch stale-branches on?",
+  });
+  expect(dialog.textContent).toContain(
+    "automations/stale-branches/automation.md",
   );
-  expect(card("stale-branches").textContent).toContain("Off in its file");
-  expect(within(main()).queryByRole("switch")).toBe(null);
-  expect(words()).not.toContain("on this machine");
+  expect(server.sent).toEqual([]);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Switch on" }));
+  await pass();
+  expect(server.sent).toEqual([
+    [
+      "/api/act/automation/switch",
+      { factory: SHOP.id, automation: "stale-branches", on: true },
+    ],
+  ]);
+  expect(switchOf("stale-branches")).toHaveProperty("checked", true);
+  expect(card("stale-branches").textContent).toContain("Next:");
+});
+
+test.each(["delegate", "read-only"])(
+  "in the list too, who may not switch is told why, and nothing can be switched: %s (AC5)",
+  async (state) => {
+    const server = await open(state);
+    fireEvent.click(switchOf("stale-branches"));
+    await pass();
+    const dialog = screen.getByRole("dialog", {
+      name: "Switch stale-branches on?",
+    });
+    expect(within(dialog).queryByRole("button", { name: /^Switch/ })).toBe(
+      null,
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await pass();
+    expect(server.sent).toEqual([]);
+    expect(switchOf("stale-branches")).toHaveProperty("checked", false);
+  },
+);
+
+test("a description shows what stands between its code marks as code, without the marks", async () => {
+  await open("five");
+  const issues = card("Issues labelled factory");
+  expect(issues.querySelector("code")?.textContent).toBe("factory");
+  expect(issues.textContent).toContain("was labelled factory.");
+  expect(issues.textContent).not.toContain("`");
 });
 
 const press = async (name: string) => {

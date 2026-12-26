@@ -5,6 +5,7 @@
  * pushes to; a checkout without a remote answers with its own branches.
  */
 import { chooseRemoteName, remoteNames } from "../deliver/target.js";
+import { telemetry } from "../telemetry/telemetry.js";
 import { trackingFetch } from "./factory-source.js";
 import type { LockAsk } from "./git-lock-types.js";
 import { throughLocks } from "./git-locks.js";
@@ -113,16 +114,18 @@ export function closeNames(wanted: string, names: readonly string[]): string[] {
 }
 
 /**
- * Why no task can start from `branch` in the checkout of `label`; undefined when it is there.
- * `unasked` when the remote did not answer, so that the branch is only not known.
+ * Why no task can start from or land on the first of `wanted` that the checkout of `label` does not
+ * have; undefined when each is there. `unasked` when the remote did not answer, so that the branch
+ * is only not known.
  */
 export async function noSuchBranch(
   checkout: string,
   label: string,
-  branch: string,
+  ...wanted: readonly string[]
 ): Promise<{ text: string; unasked: boolean } | undefined> {
   const { names, where, unasked = false } = await branchesOf(checkout);
-  if (names.includes(branch)) return undefined;
+  const branch = wanted.find((name) => !names.includes(name));
+  if (branch === undefined) return undefined;
   const close = closeNames(branch, names);
   const hint =
     close.length === 0
@@ -169,10 +172,13 @@ async function fetchBranch(
   ];
   const fetch = () => git(checkout, args, 60_000, UNTRANSLATED);
   const place = { dir: checkout, own: false };
-  let done = await throughLocks(place, locks, fetch);
-  // Two tasks that start together move the same ref: the second finds it moved, and asks again.
-  for (let n = 1; n < TRIES && /cannot lock ref/.test(done.stderr); n += 1)
-    done = await throughLocks(place, locks, fetch);
+  const done = await telemetry.span("git.fetch", {}, async () => {
+    let last = await throughLocks(place, locks, fetch);
+    // Two tasks that start together move the same ref: the second finds it moved, and asks again.
+    for (let n = 1; n < TRIES && /cannot lock ref/.test(last.stderr); n += 1)
+      last = await throughLocks(place, locks, fetch);
+    return last;
+  });
   if (done.code === 0) return;
   const why = /couldn't find remote ref/i.test(done.stderr)
     ? `${remote} has no such branch any more`

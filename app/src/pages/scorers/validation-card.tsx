@@ -1,4 +1,5 @@
 /** The validation of one scorer: agreement on the tasks it failed first, and what it is bound to. */
+import { ModelWords } from "../../kit/agent-mark.tsx";
 import { dateWords, percentWords } from "../../kit/board-words.ts";
 import { Fact, Facts } from "../../kit/facts.tsx";
 import { Grid, Item } from "../../kit/layout.tsx";
@@ -82,7 +83,11 @@ export function ValidationCard(props: {
           {agreement === undefined ? (
             <span>No agreement record on the judge as it is now</span>
           ) : (
-            recordFacts(scorer).map((fact) => <span key={fact}>{fact}</span>)
+            recordFacts(scorer).map((fact) => (
+              <span key={fact}>
+                <ModelWords text={fact} />
+              </span>
+            ))
           )}
           {scorer.reason !== undefined && (
             <span data-line>{`Not validated: ${scorer.reason}`}</span>

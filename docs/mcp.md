@@ -90,7 +90,7 @@ review to a pull request.
 
 **The reasoning effort** (`start_task`): `effort` is a list of levels this task runs at, in place
 of the levels the machine config gives the roles — the same forms as `ofs run --effort`
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json)):
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---lands-in-b---caused-by-t---attach-file---detach---json)):
 `["high"]` is the level of the role `implementer` (the one that does the work) and `["reviewer=high"]`
 names another role. One entry per role; the same role twice, an empty level, a level that is not
 a plain word (a letter or digit first, then letters, digits, `-` and `_`, at most 32 characters in
@@ -116,7 +116,7 @@ last one `reached`. No tool gives a mark; that is `ofs mark`.
 
 **Acceptance criteria** (`start_task`): `criteria` is a list of statements, one per entry, of what
 must be true when the work is done — the same thing `ofs run --criteria` reads from a file
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json)).
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---lands-in-b---caused-by-t---attach-file---detach---json)).
 Best written as outcomes someone can observe, not as instructions
 ([`review.md`](review.md#how-a-criterion-is-written)); any wording is taken. An entry that is itself
 a list of two or more, with marks or numbered, becomes one criterion for each item
@@ -174,7 +174,9 @@ together with `stage` are tool errors before the task is created, each with its 
 **The branch** (`start_task`): `branch` names the branch of the repository the task starts from and
 lands on, as [`ofs run --branch`](delivery.md#the-branch-of-a-task) does. One the repository does not
 have is a tool error that names the ones that come close, and so is `branch` together with `onto`; no
-task is created then. The task's record has it as `targetBranch`. `auto` has a small model choose or
+task is created then. The task's record has it as `targetBranch`. `landsIn` names another branch to land
+on, as `ofs run --lands-in` does: the record then has that one as `targetBranch` and the start as
+`startBranch`. It is refused together with `onto` and with `auto`. `auto` has a small model choose or
 name the branch when the task begins ([`delivery.md`](delivery.md#a-branch-chosen-by-a-model)); the
 record then says what and why in `branchChoice`.
 

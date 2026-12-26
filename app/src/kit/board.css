@@ -222,6 +222,11 @@
   color: var(--ofs-ink-500);
 }
 
+/* With the time it goes on it may be longer than a card is wide: it takes a second line then. */
+.ofs-board-facts > .ofs-long-plain > .kit-pill-word {
+  white-space: normal;
+}
+
 .ofs-board-facts > .kit-chip {
   box-sizing: border-box;
   height: auto;
@@ -239,6 +244,20 @@
 .ofs-board-facts > .ofs-long-back > .kit-icon {
   width: var(--ofs-size-icon-micro);
   height: var(--ofs-size-icon-micro);
+}
+
+.ofs-board-facts > .ofs-state-marks {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+/* No card is in line with another: the name takes the room it needs. */
+.ofs-board-facts .ofs-state-marks-each {
+  flex: none;
+}
+
+.ofs-board-facts .ofs-state-marks-name {
+  width: auto;
 }
 
 .ofs-board-facts > .ofs-long-age {

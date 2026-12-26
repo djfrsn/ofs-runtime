@@ -300,6 +300,54 @@ function steps(keys: readonly string[], first: string, by: "up" | "down") {
     : Array.from({ length: keys.length - at - 1 }, (_, step) => at + 2 + step);
 }
 
+/** What waits there, and what was removed from a draft: it stands in it until the commit. */
+const shownIn = (queue: Queue, place: Place): string[] =>
+  tasksIn(queue, place).filter((key) => {
+    const state = queue.tasks.get(key)?.state;
+    return state === "queued" || state === "draft";
+  });
+
+/**
+ * The tasks of a whole feature that stands together there, when `keys` are all of it that wait:
+ * they are moved as one, with those that were removed from it.
+ */
+function wholeFeature(
+  queue: Queue,
+  shown: readonly string[],
+  keys: readonly string[],
+): string[] | undefined {
+  const at = keys.map((key) => shown.indexOf(key));
+  const feature = queue.tasks.get(keys[0] ?? "")?.feature;
+  if (feature == null) return undefined;
+  const isOf = (one: number) =>
+    queue.tasks.get(shown[one] ?? "")?.feature === feature;
+  let first = Math.min(...at);
+  let end = first;
+  while (isOf(first - 1)) first -= 1;
+  while (isOf(end)) end += 1;
+  const whole = shown.slice(first, end);
+  const own = new Set(keys);
+  const left = whole.filter((key) => !own.has(key));
+  const isWhole =
+    whole.length === own.size + left.length &&
+    left.every((key) => queue.tasks.get(key)?.removed != null);
+  return isWhole ? whole : undefined;
+}
+
+/** Whether tasks that stand together have one feature on both sides of them. */
+function splitsFeature(
+  queue: Queue,
+  order: readonly string[],
+  keys: readonly string[],
+): boolean {
+  const at = keys.map((key) => order.indexOf(key));
+  const [before, after] = [Math.min(...at) - 1, Math.max(...at) + 1].map(
+    (one) => queue.tasks.get(order[one] ?? "")?.feature,
+  );
+  return before != null && before === after;
+}
+
+/** One step sooner or later. A whole feature goes past a whole feature, and not in among its tasks. */
 function stepped(
   queue: Queue,
   keys: readonly string[],
@@ -307,15 +355,22 @@ function stepped(
   by: "up" | "down",
 ): string[] {
   const [first = ""] = keys;
-  const waiting = () => listed(orderIn(queue, place));
-  const before = waiting();
+  const before = orderIn(queue, place);
+  const whole = wholeFeature(queue, shownIn(queue, place), keys);
   const stood = placesOf(queue).map(
     (one) => [one, tasksIn(queue, one)] as const,
   );
   for (const at of steps(tasksIn(queue, place), first, by)) {
-    const moved = move(queue, { keys, to: place, at });
-    if (waiting() !== before) return moved;
-    // It only went past what has begun or ended, which is no step.
+    const moved = move(queue, { keys: whole ?? keys, to: place, at });
+    const now = orderIn(queue, place);
+    const isStep =
+      !isDeepStrictEqual(now, before) &&
+      !(
+        whole !== undefined &&
+        splitsFeature(queue, shownIn(queue, place), [...whole, ...moved])
+      );
+    if (isStep) return moved;
+    // It only went past what has begun or ended, or stands among the tasks of another feature.
     for (const [one, tasks] of stood) setTasks(queue, one, tasks);
   }
   return [];

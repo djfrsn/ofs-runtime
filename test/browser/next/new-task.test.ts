@@ -176,7 +176,7 @@ describe("what a person does there", () => {
           "document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim()",
         );
       const stops: string[] = [];
-      for (let stop = 0; stop < 7; stop += 1) {
+      for (let stop = 0; stop < 8; stop += 1) {
         await page.keyboard.press("Tab");
         stops.push(await focused());
       }
@@ -184,6 +184,7 @@ describe("what a person does there", () => {
         "Attach files",
         "Templates",
         "Repository: storefront",
+        "Branch: main",
         "Start task",
         "Fix a bug",
         "Add a setting",
@@ -232,7 +233,7 @@ describe("what a person does there", () => {
       // By the keyboard: the request, the design's controls, then the fields.
       await main.getByLabel("Request").focus();
       const stops: string[] = [];
-      for (let stop = 0; stop < 10; stop += 1) {
+      for (let stop = 0; stop < 11; stop += 1) {
         await page.keyboard.press("Tab");
         stops.push(
           await page.evaluate<string>(
@@ -240,7 +241,7 @@ describe("what a person does there", () => {
           ),
         );
       }
-      expect(stops.slice(7, 10)).toEqual(["Ticket", "Name", "Criteria"]);
+      expect(stops.slice(8, 11)).toEqual(["Ticket", "Name", "Criteria"]);
       // One that holds a value keeps them when the request is emptied; with none they go.
       await fill(page, "Name", "Login");
       await fill(page, "Request", "");
@@ -319,7 +320,7 @@ describe("over the fixture home", () => {
       `/${factory("storefront")}/new-task`,
       async (page) => {
         await page.getByRole("heading", { name: TITLE }).waitFor();
-        const pick = page.locator(".kit-request-pick-text");
+        const pick = page.locator(".kit-request-pick-text").first();
         expect(await pick.innerText()).toBe("loading");
         // The read of the repositories is held until the page was measured.
         await settled(page, { reading: true });

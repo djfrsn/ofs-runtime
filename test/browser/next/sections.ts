@@ -15,6 +15,11 @@ const SECTION = z.object({
   states: z.array(z.string()),
   /** Something on it is live: only its mark moves by itself, and on no other section anything. */
   live: z.boolean().optional(),
+  /**
+   * The controls, as a selector, that are as wide as what they stand for and drawn lower than a hand
+   * hits: each is held to 28 pixels that can be hit from top to bottom, and to no width.
+   */
+  toScale: z.string().optional(),
   /** Drawn on the first surface only. */
   once: z.string().optional(),
   /** What comes after the page itself, and how many of it: a test that reads the page waits for it. */
@@ -47,14 +52,16 @@ export const SECTIONS: DrawnSection[] = (
   await Promise.all(FILES.map(sectionsOf))
 ).flat();
 
-const MIDDLE = Math.ceil(SECTIONS.length / 2);
+/** In how many files the check of every section is, so that they can run side by side. */
+const PARTS = 4;
 
 /**
- * The same sections in two halves, for a check of every section that is too long for one file of
- * tests: each section is in exactly one of them, also one that is added.
+ * One of the parts of the sections, from 1 on, for a check of every section that is too long for one
+ * file of tests: each section is in exactly one of them, also one that is added. `sections.test.ts`
+ * and the files `sections-<second to fourth>.test.ts` have one each.
  */
-export const FIRST_HALF = SECTIONS.slice(0, MIDDLE);
-export const SECOND_HALF = SECTIONS.slice(MIDDLE);
+export const partOfSections = (part: 1 | 2 | 3 | 4): DrawnSection[] =>
+  SECTIONS.filter((_, at) => at % PARTS === part - 1);
 
 const twice = SECTIONS.map(({ id }) => id).filter(
   (id, at, ids) => ids.indexOf(id) !== at,

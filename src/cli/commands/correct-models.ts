@@ -19,7 +19,12 @@ export const correctModelsCommand: CliCommand = {
         const { correctModelsAction, SCRIPT } = await import(
           "../actions/correct-models.js"
         );
-        oldSpelling(context.io, "ofs correct-models", `${SCRIPT} <file>`);
+        oldSpelling(
+          context.io,
+          "ofs correct-models",
+          `${SCRIPT} <file>`,
+          "in a checkout of the ofs-runtime repository, after `npm run build`: an installed ofs does not have the script",
+        );
         await correctModelsAction(context, file, opts);
       });
   },

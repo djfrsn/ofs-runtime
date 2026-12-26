@@ -54,10 +54,10 @@ const isLarge = (report: BenchReport, one: Measured): boolean =>
   report.trialsPerTask >= LEAST_TRIALS && tasksIn(one) >= LEAST_TASKS;
 
 /**
- * What a trial cost on average, with the attempts that were cut before it: they were paid for too,
- * and one whose cost nobody knows makes the whole a lower bound.
+ * What a trial cost on average, with the attempts that were cut, run again or not: they were
+ * paid for too, and one whose cost nobody knows makes the whole a lower bound.
  */
-function costOf({ ran, earlier }: Measured): VerdictCost {
+function costOf({ ran, cut }: Measured): VerdictCost {
   if (ran.length === 0)
     return { usd: null, known: false, text: "Not known", note: "No trial ran" };
   const reported = ran.filter(
@@ -66,12 +66,10 @@ function costOf({ ran, earlier }: Measured): VerdictCost {
   );
   // One that reported a part of its cost before it was lost cost at least that.
   const usd = tidy(
-    [...ran, ...earlier].reduce(
-      (sum, { usage }) => sum + (usage.costUsd ?? 0),
-      0,
-    ) / ran.length,
+    [...ran, ...cut].reduce((sum, { usage }) => sum + (usage.costUsd ?? 0), 0) /
+      ran.length,
   );
-  const lost = earlier.filter(
+  const lost = cut.filter(
     ({ usage, costUnknown }) =>
       usage.costUsd === undefined || costUnknown === true,
   ).length;
@@ -83,7 +81,7 @@ function costOf({ ran, earlier }: Measured): VerdictCost {
     text: usd === 0 ? "Not known" : `≥ ${moneyText(usd)}`,
     note:
       reported.length === ran.length
-        ? `Not known for ${counted(lost, "earlier attempt")}`
+        ? `Not known for ${counted(lost, "cut attempt")}`
         : `Known for ${reported.length} of ${counted(ran.length, "trial")}`,
   };
 }

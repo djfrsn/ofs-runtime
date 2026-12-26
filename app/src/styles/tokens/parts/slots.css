@@ -1,0 +1,29 @@
+/* Layer 3, for one part: what `kit/slots.css` alone uses. */
+:root {
+  --ofs-size-slots-step: 28px;
+  --ofs-size-slots-step-phone: 44px; /* what a finger must hit */
+  --ofs-size-slots-step-phone-height: 40px;
+  --ofs-size-slots-number: 26px;
+  --ofs-size-slots-words: 68px; /* "Spare only", so that no step moves */
+  --ofs-size-slots-part-gap: 7px;
+  --ofs-size-slots-name: 20px;
+  --ofs-size-slots-name-least: 48px; /* under this a name says nothing */
+  --ofs-size-slots-cell: 14px;
+  --ofs-size-slots-cell-phone: 18px;
+  --ofs-size-slots-cell-gap: 3px;
+  --ofs-size-slots-cell-line: 1.5px;
+  --ofs-size-slots-hit: -13px; /* a press beside a lent slot is one on it */
+  --ofs-pad-slots-part: 0 2px;
+  --ofs-size-slots-line: 12px;
+  --ofs-size-slots-line-reach: calc(
+    (var(--ofs-size-slots-line) - var(--ofs-size-hit)) /
+    2
+  );
+  --ofs-size-slots-line-drawn: 4px;
+  --ofs-size-slots-kept-gap: 4px;
+  --ofs-size-slots-kept-first: 9px;
+  --ofs-size-slots-table: 560px;
+  --ofs-size-slots-row: 46px;
+  --ofs-pad-slots-cell: 6px 16px;
+  --ofs-pad-slots-cell-phone: 6px 4px;
+}

@@ -163,6 +163,9 @@ function declareLanes(queue: Command, declare: Declare): void {
     "slots <lane> <number>",
     "Give a lane so many slots; the others share the rest by their ratio",
     "laneSlots",
+  ).option(
+    "--with <lane>",
+    "only this lane gives or takes the difference, the others keep theirs",
   );
   declare(
     queue,

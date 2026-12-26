@@ -9,7 +9,7 @@ import { setSlots } from "../../src/queue/slots.js";
 import { changeQueue } from "../../src/queue/write.js";
 import { readConfig, updateConfig } from "../../src/registry/config.js";
 import {
-  ignoredLimits,
+  limitWarnings,
   runLimits,
   slotLimit,
   slotsAsked,
@@ -82,31 +82,35 @@ async function machine() {
 it("AC7: factories without a number of their own share limits.parallelRuns, each up to its part, as before", async () => {
   const m = await machine();
   const both = ["f-shop", "f-blog"];
-  expect(m.asked("shop")).toEqual({ limit: 4, share: 1, counts: both });
-  expect(m.asked("blog")).toEqual({ limit: 4, counts: both });
+  const all = { limit: 4, machine: 4, counts: both };
+  expect(m.asked("shop")).toEqual({ ...all, share: 1 });
+  expect(m.asked("blog")).toEqual(all);
   expect(slotLimit(m.config, m.storeOf)).toBe(4);
-  expect(ignoredLimits(m.config, m.storeOf)).toEqual([]);
+  expect(limitWarnings(m.config, m.storeOf)).toEqual([]);
 });
 
-it("a factory with its own number shares none, and says which keys of the config hold for nothing", async () => {
+it("a factory with its own number shares none and leaves the others the rest, and a key of the config that holds for nothing is said", async () => {
   const m = await machine();
   m.set("shop", "total", 3);
-  expect(m.asked("shop")).toEqual({ limit: 3, keep: 0, counts: ["f-shop"] });
-  expect(m.asked("blog")).toEqual({ limit: 4, counts: ["f-blog"] });
-  expect(slotLimit(m.config, m.storeOf)).toBe(7);
-  expect(ignoredLimits(m.config, m.storeOf)).toEqual([
+  expect(m.asked("shop")).toEqual({
+    limit: 3,
+    keep: 0,
+    counts: ["f-shop"],
+    machine: 4,
+  });
+  expect(m.asked("blog")).toEqual({ limit: 1, counts: ["f-blog"], machine: 4 });
+  expect(slotLimit(m.config, m.storeOf)).toBe(4);
+  expect(limitWarnings(m.config, m.storeOf)).toEqual([
     "limits.factories.shop is ignored: shop has its own number of slots, 3 (ofs queue slots total); remove it",
   ]);
+  m.set("shop", "total", 1);
   m.set("blog", "total", 2);
-  expect(slotLimit(m.config, m.storeOf)).toBe(5);
-  expect(ignoredLimits(m.config, m.storeOf)[1]).toMatch(
-    /^limits\.parallelRuns is ignored/,
-  );
+  expect(slotLimit(m.config, m.storeOf)).toBe(3);
 });
 
 it("a factory that keeps slots for repairs has its own number from then on, the one it had", async () => {
   const m = await machine();
   m.set("shop", "total", 2);
   m.set("shop", "repairs", 1);
-  expect(m.asked("shop")).toEqual({ limit: 2, keep: 1, counts: ["f-shop"] });
+  expect(m.asked("shop")).toMatchObject({ limit: 2, keep: 1 });
 });

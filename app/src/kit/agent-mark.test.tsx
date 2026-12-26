@@ -29,8 +29,8 @@ test("an agent has its own mark, and one without has two letters", () => {
   const said = [
     ["claude-code", "claude"],
     ["codex", "openai"],
-    ["opencode", "oc"],
-    ["antigravity", "ag"],
+    ["opencode", "opencode"],
+    ["antigravity", "antigravity"],
     ["qwen-code", "qw"],
     ["Q", "q"],
   ] as const;
@@ -51,7 +51,9 @@ test("a model has its maker's mark where the agent or the id says who that is", 
     ["opencode", "example/qwen-coder", "qw"],
     // Antigravity runs the models of two makers.
     ["antigravity", "claude-made-up", "anthropic"],
-    ["antigravity", "gemini-made-up", "ge"],
+    ["antigravity", "gemini-made-up", "gemini"],
+    ["opencode", "google/gemini-made-up", "gemini"],
+    [undefined, "gemini-helium", "gemini"],
     // The words are in the id, and who made it is not said.
     ["opencode", "example/not-claude-code", "no"],
     [undefined, "opus", "op"],
@@ -60,6 +62,31 @@ test("a model has its maker's mark where the agent or the id says who that is", 
     expect(drawn(<ModelMark adapter={adapter} model={model} />), model).toBe(
       mark,
     );
+});
+
+test("OpenCode's name stands without its mark on a line that is lower than it", () => {
+  const { container } = render(<AgentMark adapter="opencode" low />);
+  expect(container.childElementCount).toBe(0);
+  cleanup();
+  expect(drawn(<AgentMark adapter="antigravity" low />)).toBe("antigravity");
+});
+
+const files = (mark: ReactNode) =>
+  [...render(mark).container.querySelectorAll("img")].map((one) => [
+    // The tests have the file in the address of the image, by an id that no other has.
+    /clip0_\d+_\d+|antigravity(?=\.svg)/.exec(one.src)?.[0],
+    one.dataset["on"],
+    one.alt,
+  ]);
+
+test("the marks that are files are images from this server, with a file for light and one for dark where it has two", () => {
+  expect(files(<AgentMark adapter="antigravity" />)).toEqual([
+    ["antigravity", undefined, ""],
+  ]);
+  expect(files(<AgentMark adapter="opencode" />)).toEqual([
+    ["clip0_1401_86274", "light", ""],
+    ["clip0_1401_86283", "dark", ""],
+  ]);
 });
 
 const token = (file: string) =>

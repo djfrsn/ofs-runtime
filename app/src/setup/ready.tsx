@@ -35,6 +35,7 @@ import { StartRunner } from "../shell/runner-acts.tsx";
 import { useServices } from "../shell/services.ts";
 import { readAgain } from "./acts.ts";
 import { stepAddress } from "./address.ts";
+import { ModelWords } from "../kit/agent-mark.tsx";
 import { checksLine, checksOf, modelsOf, sizeOf, workersOf } from "./facts.ts";
 import { type Factory, type Machine, repositoriesQuery } from "./reads.ts";
 
@@ -87,7 +88,7 @@ function termsOf(
       term: "Blueprint",
       value: blueprint === undefined ? "does not validate" : sizeOf(blueprint),
     },
-    { term: "Models", value: modelsOf(machine) },
+    { term: "Models", value: <ModelWords text={modelsOf(machine)} /> },
     ...none("Improvement", "improvement"),
   ];
 }

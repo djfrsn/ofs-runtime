@@ -15,6 +15,7 @@ import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { runLimits, slotsAsked } from "./factory-slots.js";
 import { heldInQueue } from "./runner-holds.js";
 import type { Runtime } from "./runtime.js";
+import { hasFreeSlot } from "./slots.js";
 import type { WhyNot } from "./why-not.js";
 
 /** A factory with its open store. */
@@ -63,12 +64,12 @@ export class QueueDesk {
     { entry, store }: Desk,
     { config, waiting, held }: Asked,
   ): Promise<QueueLook | undefined> {
-    const { limits } = config;
     const fields = this.fieldsOf(entry, store);
     if (fields.size === 0) return undefined;
     if (!isInUse(queueOf(fields))) return undefined;
     const reader = this.landed.get(entry.id) ?? new LandedReader();
     this.landed.set(entry.id, reader);
+    const limits = runLimits(config, (one) => this.runtime.store(one));
     const facts: Facts = {
       ...factsFrom(await reader.read(entry), {
         entry,
@@ -123,9 +124,7 @@ export class QueueDesk {
   hasRoom({ entry, store }: Desk, config: MachineConfig): boolean {
     const limits = runLimits(config, (one) => this.runtime.store(one));
     const asked = slotsAsked(entry, store, limits);
-    const { limit, counts = () => true } = asked;
-    const held = this.runtime.machine.slots();
-    return held.filter(({ factoryId }) => counts(factoryId)).length < limit;
+    return hasFreeSlot(asked, this.runtime.machine.slots());
   }
 
   /**

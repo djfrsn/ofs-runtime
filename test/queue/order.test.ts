@@ -3,7 +3,12 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDraft, commitDraft } from "../../src/queue/drafts.js";
-import { addTask, moveTasks, type Target } from "../../src/queue/edits.js";
+import {
+  addTask,
+  dropTask,
+  moveTasks,
+  type Target,
+} from "../../src/queue/edits.js";
 import { addLane, deleteLane } from "../../src/queue/lanes.js";
 import { flat, type Queue, queueOf, taskSlots } from "../../src/queue/model.js";
 import { brokenRule } from "../../src/queue/order.js";
@@ -54,6 +59,60 @@ describe("a move", () => {
     q.begun.set("X-begun", "t-aaaaaa");
     expect(q.move(["X-b"], "up").change).toBeNull();
     expect(keysIn(q, "Main")).toEqual(["X-begun", "X-a", "X-b", "X-other"]);
+  });
+
+  it("of a whole feature goes past a whole feature, and not in among its tasks", () => {
+    const q = openQueue(temp("order-whole"));
+    q.lane("Main");
+    const add = (key: string, feature?: string) =>
+      q.add(key, MAIN, feature === undefined ? {} : { feature });
+    for (const key of ["X-a1", "X-a2"]) add(key, "One");
+    for (const key of ["X-b1", "X-b2"]) add(key, "Two");
+    add("X-c1", "Three");
+    add("X-loose");
+    q.move(["X-b1", "X-b2"], "up");
+    expect(keysIn(q, "Main").slice(0, 4)).toEqual([
+      "X-b1",
+      "X-b2",
+      "X-a1",
+      "X-a2",
+    ]);
+    // A feature of one task too, and past a task without a feature it is one step.
+    q.move(["X-c1"], "up");
+    expect(keysIn(q, "Main").slice(2, 5)).toEqual(["X-c1", "X-a1", "X-a2"]);
+    q.move(["X-a1", "X-a2"], "down");
+    expect(keysIn(q, "Main").slice(3)).toEqual(["X-loose", "X-a1", "X-a2"]);
+    // One task of a feature goes one step, and so does one without a feature.
+    q.move(["X-b2"], "down");
+    q.move(["X-a1"], "up");
+    expect(keysIn(q, "Main")).toEqual([
+      "X-b1",
+      "X-c1",
+      "X-b2",
+      "X-a1",
+      "X-loose",
+      "X-a2",
+    ]);
+  });
+
+  it("of a feature of a draft goes past the whole one beside it, also with tasks that were removed", () => {
+    const q = openQueue(temp("order-removed"));
+    q.draft("Search");
+    const add = (key: string, feature: string) =>
+      q.add(key, { draft: "Search" }, { feature });
+    for (const key of ["X-a1", "X-a2", "X-a3"]) add(key, "One");
+    for (const key of ["X-b1", "X-b2"]) add(key, "Two");
+    for (const key of ["X-a2", "X-b2"])
+      q.act("drop", (queue, writer) => dropTask(queue, writer, key));
+    const [one, two] = [
+      ["X-a1", "X-a2", "X-a3"],
+      ["X-b1", "X-b2"],
+    ];
+    expect(q.move(["X-a1", "X-a3"], "down").moved).toEqual([]);
+    expect(keysIn(q, "Search")).toEqual([...two, ...one]);
+    q.move(["X-b1"], "down");
+    expect(keysIn(q, "Search")).toEqual([...one, ...two]);
+    expect(q.move(["X-b1"], "down").change).toBeNull();
   });
 
   it("to another lane brings what the task needs", () => {

@@ -1,0 +1,125 @@
+@import "../kit/kit.css";
+@import "../styles/tokens/parts/queue-slots.css";
+
+/* The slots, as the first row of the board. */
+.ofs-queue-slots {
+  position: relative;
+  display: grid;
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
+  grid-template-columns: var(--ofs-size-queue-slots);
+}
+
+.ofs-queue .ofs-queue-slots > h3 {
+  padding: var(--ofs-pad-queue-slots-name);
+}
+
+.ofs-queue-slots > h3 button {
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: none;
+  color: var(--ofs-ink-900);
+  cursor: help;
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-queue-total {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.ofs-queue-bar {
+  min-width: 0;
+  padding: var(--ofs-pad-queue-slots-bar);
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.ofs-queue-other {
+  display: grid;
+  align-content: center;
+  padding: var(--ofs-pad-queue-slots-other);
+  border: 0;
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-row);
+  background: none;
+  border-start-end-radius: var(--ofs-radius-xl);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-queue-slots-other-gap);
+  text-align: start;
+}
+
+button.ofs-queue-other {
+  cursor: pointer;
+}
+
+button.ofs-queue-other:hover {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-queue-other > b {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+/* What is kept for other work, in its window. */
+.ofs-queue-kept.ofs-queue-goes > li {
+  min-height: var(--ofs-size-queue-kept);
+  box-sizing: border-box;
+  padding: var(--ofs-pad-queue-kept);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ofs-queue-kept .ofs-slots-number,
+.ofs-queue-left {
+  min-width: var(--ofs-size-queue-kept-words);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.ofs-queue-left {
+  margin-inline-end: var(--ofs-size-queue-kept-step);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-label);
+}
+
+@container style(--ofs-phone: 1) {
+  .ofs-queue-slots {
+    grid-template-columns: var(--ofs-size-queue-slots-phone);
+  }
+
+  .ofs-queue .ofs-queue-slots > h3 {
+    align-self: center;
+    padding: var(--ofs-pad-queue-slots-name-phone);
+  }
+
+  .ofs-queue-total {
+    padding: var(--ofs-pad-queue-slots-total-phone);
+    border-inline-start: 0;
+  }
+
+  .ofs-queue-bar {
+    padding: var(--ofs-pad-queue-slots-bar-phone);
+    border-inline-start: 0;
+    grid-column: 1 / -1;
+  }
+
+  .ofs-queue-other {
+    display: flex;
+    min-height: var(--ofs-size-queue-slots-other-phone);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--ofs-pad-queue-slots-other-phone);
+    border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+    border-inline-start: 0;
+    border-start-end-radius: 0;
+    grid-column: 1 / -1;
+  }
+
+  .ofs-queue-left {
+    margin-inline-end: var(--ofs-size-queue-kept-step-phone);
+  }
+}

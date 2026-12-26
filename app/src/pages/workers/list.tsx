@@ -1,6 +1,11 @@
 /** The page of all of them: every worker in a row, and how a worker differs from a stage. */
 import { useQuery } from "@tanstack/react-query";
-import { AgentMark, ModelMark } from "../../kit/agent-mark.tsx";
+import {
+  AgentAlone,
+  AgentMark,
+  hasMark,
+  ModelLine,
+} from "../../kit/agent-mark.tsx";
 import { Button } from "../../kit/button.tsx";
 import { Section } from "../../kit/card.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
@@ -62,7 +67,7 @@ const PLACEHOLDER: MapData = {
 const COLUMNS = [
   { label: "Worker" },
   { label: "Model" },
-  { label: "Harness" },
+  { label: "Harness", middle: true },
   { label: "Stages" },
   { label: "Tasks (30d)", end: true },
   { label: "Quality", end: true },
@@ -100,16 +105,16 @@ function rowOf(
         }
         about={worker.description}
       />,
-      <PlainMono
-        key="model"
-        text={worker.model}
-        before={<ModelMark adapter={worker.adapter} model={worker.model} />}
-      />,
-      <PlainMono
-        key="harness"
-        text={worker.adapter}
-        before={<AgentMark adapter={worker.adapter} />}
-      />,
+      <ModelLine key="model" id={worker.model} adapter={worker.adapter} />,
+      hasMark(worker.adapter) ? (
+        <AgentAlone key="harness" adapter={worker.adapter} />
+      ) : (
+        <PlainMono
+          key="harness"
+          text={worker.adapter}
+          before={<AgentMark adapter={worker.adapter} />}
+        />
+      ),
       chips.length === 0 && drivesTask(worker) ? (
         <PlainQuiet key="stages" text="Whole task" small />
       ) : (

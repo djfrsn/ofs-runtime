@@ -1,9 +1,14 @@
 /** What each lane runs, which of its tasks comes next and why it does not start, as a reader shows it. */
 import type { Store } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import { type RunLimits, slotsAsked } from "../runtime/factory-slots.js";
+import {
+  NO_SLOT_LEFT,
+  type RunLimits,
+  slotsAsked,
+} from "../runtime/factory-slots.js";
 import type { MachineStatus } from "../runtime/machine-status.js";
 import { heldInQueue } from "../runtime/runner-holds.js";
+import { hasFreeSlot } from "../runtime/slots.js";
 import type { WhyNot } from "../runtime/why-not.js";
 import { freeOf, type Load, nextAfter, type Turn, usedOf } from "./choose.js";
 import type { Facts } from "./facts.js";
@@ -14,7 +19,7 @@ import type { Lane, Queue, Reserved } from "./model.js";
 export interface MachineView extends Machine {
   /** A runner is alive: without one nothing starts by itself. One that is stopping starts nothing more. */
   runner: boolean | "stopping";
-  /** The slots it shares with other factories are all taken, whatever its own number says. */
+  /** The slots of the machine that it may use are all taken, whatever its own number says. */
   full: boolean;
 }
 
@@ -34,7 +39,6 @@ export function machineOf(
   limits: RunLimits,
 ): MachineView {
   const { id } = entry;
-  const { limit, counts = () => true } = slotsAsked(entry, store, limits);
   const createdAt = (taskId: string) => store?.getTask(taskId)?.createdAt ?? 0;
   const runner = runtimeProcess?.alive === true;
   return {
@@ -47,7 +51,7 @@ export function machineOf(
       .toSorted((a, b) => createdAt(a) - createdAt(b)),
     held: (key) => (runner ? heldInQueue(runtimeProcess, id, key) : undefined),
     runner: runner && runtimeProcess.halt === "stopping" ? "stopping" : runner,
-    full: slots.filter(({ factoryId }) => counts(factoryId)).length >= limit,
+    full: !hasFreeSlot(slotsAsked(entry, store, limits), slots),
   };
 }
 
@@ -72,7 +76,10 @@ export interface LaneRuns {
   running: string[];
   /** How many of them are in slots of others. */
   lent: number;
-  /** The first of its tasks that could start, or else the first that has not begun; `null`: none is left. */
+  /**
+   * The first of its tasks that could start, or could if neither the queue nor the lane were paused,
+   * or else the first that has not begun; `null`: none is left.
+   */
   next: NextView | null;
 }
 
@@ -112,6 +119,7 @@ function slotText(
   if (runner === "stopping")
     return "the runner is stopping: the next one starts it (ofs start)";
   const first = turn !== undefined && !("other" in turn) && turn.lane.id === id;
+  if (load.total === 0) return NO_SLOT_LEFT;
   if (freeOf(load) <= 0) {
     const kept = load.total - usedOf(load);
     const rest =
@@ -124,6 +132,13 @@ function slotText(
     ? `${turn.other} go first`
     : `the lane ${turn.lane.name ?? "of the queue"} goes first`;
 }
+
+/** The queue as it is when it and its lanes are resumed; what is paused by itself stays so. */
+const resumed = (queue: Queue): Queue => ({
+  ...queue,
+  paused: false,
+  lanes: queue.lanes.map((lane) => ({ ...lane, paused: false })),
+});
 
 /** What a lane runs, and which task comes next. */
 export function laneRuns(
@@ -143,7 +158,12 @@ export function laneRuns(
     const task = isStarted ? first : null;
     return { ...lane, next: { key, task, ready: true, why } };
   }
-  const key = tasks.find((one) => queue.tasks.get(one)?.state === "queued");
+  // A pause leaves the next one where it was.
+  const open = resumed(queue);
+  const key =
+    tasks.find(
+      (one) => whyNotStart(open, facts, one, machine.held).is === "ready",
+    ) ?? tasks.find((one) => queue.tasks.get(one)?.state === "queued");
   if (key === undefined) return { ...lane, next: null };
   const why = whyNotText(whyNotStart(queue, facts, key, machine.held)) ?? "";
   return { ...lane, next: { key, task: null, ready: false, why } };

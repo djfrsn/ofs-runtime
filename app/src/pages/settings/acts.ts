@@ -17,6 +17,7 @@ import {
   SOURCE_PATH,
   type SourceBody,
 } from "../../../../src/app/act-settings.ts";
+import { QUEUE_ACT_PATH, QueueActed } from "../../../../src/app/act-queue.ts";
 import { ActRefused, sendAct, sessionQuery } from "../../data/acts.ts";
 import { useToast } from "../../kit/toast.tsx";
 import { useServices } from "../../shell/services.ts";
@@ -28,12 +29,26 @@ interface Change {
   readonly path: string;
   readonly body: unknown;
   readonly failed: string;
+  /** Reads what the server says of it, where that is not `SettingChanged`. */
+  readonly said?: { parse(json: unknown): SettingChanged | QueueActed };
 }
 
 export const parallelTasks = (body: ParallelTasksBody): Change => ({
   path: PARALLEL_TASKS_PATH,
   body,
   failed: "The number of parallel tasks was not changed",
+});
+
+/** The number is kept with the queue of the factory: `from` is the version of it the page read. */
+export const slotsTotal = (body: {
+  readonly factory: string;
+  readonly from: number;
+  readonly slots: number;
+}): Change => ({
+  path: `${QUEUE_ACT_PATH}/slots`,
+  body: { ...body, what: "total" },
+  failed: "The number of slots was not changed",
+  said: QueueActed,
 });
 
 export const source = (body: SourceBody): Change => ({
@@ -71,8 +86,11 @@ export function useSettingActs(): Acting {
   const { data: session } = useQuery(sessionQuery(ask));
   const giving = useMutation({
     mutationKey: ["setting-act"],
-    mutationFn: ({ path, body }: Change) =>
-      sendAct({ ask, send, client }, { path, body, said: SettingChanged }),
+    mutationFn: ({ path, body, said = SettingChanged }: Change) =>
+      sendAct<SettingChanged | QueueActed>(
+        { ask, send, client },
+        { path, body, said },
+      ),
     onError: (refused, { failed }) =>
       toast({
         state: "fail",

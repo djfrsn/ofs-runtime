@@ -47,9 +47,9 @@ const at = (
     { colorScheme },
   );
 
-/** What is wider than its place. A name that ends in an ellipsis has its whole text in its title. */
+/** What is wider than its place; more lanes than fit scroll in theirs. A name that ends in an ellipsis has its whole text in its title. */
 const CUT = `[document.documentElement, ...document.querySelectorAll("main, .ofs-plans, .ofs-plans *, .ofs-plans-way, .ofs-plans-way *")]
-  .filter((e) => e.scrollWidth - e.clientWidth > 1 && e.clientWidth > 1 && !e.matches(".kit-spoken, svg *, [title]"))
+  .filter((e) => e.scrollWidth - e.clientWidth > 1 && e.clientWidth > 1 && !e.matches(".kit-spoken, svg *, [title], .ofs-queue-lanes, .ofs-queue-grid"))
   .map((e) => e.getAttribute("class") || e.tagName)`;
 
 const STATES = [
@@ -58,6 +58,15 @@ const STATES = [
   "tasks/plans-queue-empty",
   "tasks/plans-queue-stopped",
   "tasks/plans-queue-unread",
+  "tasks/queue-board",
+  "tasks/queue-paused",
+  "tasks/queue-stopped",
+  "tasks/queue-reserved",
+  "tasks/queue-pool",
+  "tasks/queue-empty",
+  "tasks/queue-many-lanes",
+  "tasks/queue-read-only",
+  "tasks/queue-long-names",
   "tasks/plans-none",
   "tasks/plans-unread",
   "tasks/plans-long-names",
@@ -68,9 +77,11 @@ const STATES = [
   "dashboard/plan-loading",
 ];
 
-/** Opens every row that opens. */
+/** Opens every row that opens; what opens a dialog is none. */
 async function openAll(page: Page, state: string): Promise<void> {
-  const closed = page.locator("main .ofs-plans button[aria-expanded=false]");
+  const closed = page.locator(
+    "main .ofs-plans button[aria-expanded=false]:not([aria-haspopup])",
+  );
   while ((await closed.count()) > 0) await closed.first().click();
   await page.mouse.move(0, 0);
   await rest(page, state);
@@ -78,7 +89,7 @@ async function openAll(page: Page, state: string): Promise<void> {
 
 describe("AC7: each state of the plans", () => {
   it.each(STATES)(
-    "%s, wide and on a phone, in light and in dark: nothing is cut off or scrolls sideways, and axe finds nothing",
+    "%s, wide and on a phone, in light and in dark: nothing is cut off, the page does not scroll sideways, and axe finds nothing",
     async (state) => {
       await at(state, WIDE, async (page) => {
         for (const size of [WIDE, PHONE]) {

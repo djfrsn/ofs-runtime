@@ -163,7 +163,12 @@ describe("the actor of a command", () => {
     const env = { OFS_ACTOR: "alex", OFS_TASK_ID: "t-other" };
     const id = taskIdFrom(await start(run, env));
     const [created] = await payloads(run, id, "task.created");
-    expect(created?.["actor"]).toEqual({ ...person("alex"), ofTask: true });
+    const actor = { ...person("alex"), ofTask: true };
+    expect(created?.["actor"]).toEqual(actor);
+    // A person's command too.
+    await ok(run(["cancel", id], env));
+    const [cancelled] = await payloads(run, id, "task.cancelled");
+    expect(cancelled?.["actor"]).toEqual(actor);
   });
 
   it("is on the events of resume, resolve, a gate's note and its answer", async () => {

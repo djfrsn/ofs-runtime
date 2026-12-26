@@ -13,6 +13,7 @@ import { FactoryCopyError, taskFactory } from "../../../exec/factory-copy.js";
 import { BlueprintIndex } from "../../../exec/graph.js";
 import { taskWorkspacePath } from "../../../exec/home.js";
 import {
+  type NotReopened,
   planReopen,
   type ReopenPlan,
   undecidedPull,
@@ -27,7 +28,7 @@ import { findTask } from "./task.js";
 import type { ReopenStepView, ReopenView } from "./thread-types.js";
 
 /** What opening the task again would do, or why it cannot be. */
-type ReopenResponse = { reopen: ReopenView } | { refused: string };
+type ReopenResponse = { reopen: ReopenView } | NotReopened;
 
 /** The stages that run again with their gates, the one the round begins at first. */
 function stepsOf(

@@ -7,6 +7,7 @@
  */
 import { type ReactNode, useState } from "react";
 import { ActRefused } from "../../kit/gate-card.tsx";
+import { hasDraft } from "../../kit/draft.ts";
 import { ScrollWindow } from "../../kit/follow-window.tsx";
 import { QuietLine } from "../../kit/record.tsx";
 import { ReplyForm } from "../../kit/reply.tsx";
@@ -137,8 +138,19 @@ function useSayBox(props: Omit<BoxProps, "now"> & Written): ReplyBox {
   };
 }
 
-/** The words in the box, and whether they were begun while the task went on. */
-const NO_WORDS = { text: "", begunBefore: false };
+/** The words in the box, and the worker they were begun for while the task went on. */
+interface Words {
+  readonly text: string;
+  readonly begunFor: string | undefined;
+}
+const NO_WORDS: Words = { text: "", begunFor: undefined };
+
+/** Of a task that has ended: whose words from before its end are kept, as after a reload. */
+function keptFor(task: TaskData, { workers }: MessagesData) {
+  if (!hasEnded(task) || hasDraft(taskDraft(task, "reopen"))) return undefined;
+  return workers.find(({ name }) => hasDraft(taskDraft(task, "say", name)))
+    ?.name;
+}
 
 /**
  * One box, whether the task goes on or has ended: what is written in it stays when the task ends
@@ -146,23 +158,26 @@ const NO_WORDS = { text: "", begunBefore: false };
  */
 function Box(props: BoxProps) {
   const { task, messages, now, choice, onChoice } = props;
-  const [{ text, begunBefore }, setWords] = useState(NO_WORDS);
-  const onText = (next: string) =>
-    setWords((was) => ({
-      text: next,
-      begunBefore:
-        next !== "" && (was.text === "" ? !hasEnded(task) : was.begunBefore),
-    }));
+  const [{ text, begunFor }, setWords] = useState<Words>(() => ({
+    text: "",
+    begunFor: keptFor(task, messages),
+  }));
   const acting = useTaskAct(task, "here");
   const lookOf = useWorkerLooks(task.factory.id);
   const written = { acting, text, onSent: () => setWords(NO_WORDS) };
   const say = useSayBox({ ...props, ...written });
+  const onText = (next: string) =>
+    setWords((was) => {
+      if (next === "") return NO_WORDS;
+      const isBegun = was.text === "" && !hasEnded(task);
+      return { text: next, begunFor: isBegun ? say.to : was.begunFor };
+    });
   const ended = useEndedBox({
     task,
     messages,
     chosen: choice.worker,
     onChoose: (worker) => onChoice({ ...choice, worker }),
-    begunBefore,
+    begunFor,
     ...written,
   });
   const { workers, ...box } = hasEnded(task) ? ended : say;

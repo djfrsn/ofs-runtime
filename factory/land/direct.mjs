@@ -1400,8 +1400,12 @@ function refuseDrivers() {
 
 /** A path that git does not take is a wrong setting, said before anything is checked. */
 function refuseBadPaths(specs) {
-  if (specs.length > 0 && !git(["ls-files", "--", ...specs]).ok)
-    throw new Error("LAND_MOVED_FULL_FILES holds a word that git does not take as a pathspec");
+  if (specs.length === 0) return;
+  const listed = git(["ls-files", "--", ...specs]);
+  if (!listed.ok)
+    throw new Error(
+      `LAND_MOVED_FULL_FILES holds a word that git does not take as a pathspec${gitSaid(listed)}`,
+    );
 }
 
 /** What a round answers when the remote refused its push because the base had moved. */

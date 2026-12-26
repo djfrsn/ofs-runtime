@@ -8,6 +8,7 @@ import { expect } from "vitest";
 import type { QueueView } from "../../src/queue/view.js";
 import { fileWritten } from "../harness/fixtures/mock-until.js";
 import { addOrigin, copyRepo } from "../helpers/repo-template.js";
+import { updateConfig } from "../../src/registry/config.js";
 import { startTask } from "../../src/runtime/api.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { cli, gitIn, personEnv } from "./helpers.js";
@@ -31,6 +32,12 @@ export const ofs = async (...args: string[]): Promise<string> => {
 
 export const queue = (...args: string[]) =>
   ofs("queue", ...args, "--factory", FACTORY);
+
+/** Lets the machine run so many tasks at once. */
+export const allow = (count: number) =>
+  updateConfig({ OFS_HOME: home }, (config) => {
+    config.limits.parallelRuns = count;
+  });
 
 export const list = async (): Promise<QueueView> =>
   JSON.parse(await queue("list", "--json"));

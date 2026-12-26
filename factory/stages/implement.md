@@ -60,8 +60,8 @@ gate once, on your change together with others. What fails there comes back to y
   of each behaviour you change, and those of the code that uses it.
 - `npm run checkpoint` is the last thing you run in every turn that changed code or a test, once, after
   your last change and after any merge of main: the types, the format, the pins, the tests near what
-  you changed in both packages, the browser tests you added or edited, and a short one of each page
-  you changed. It finds what the tests
+  you changed in both packages, the browser tests you added or edited, a short one of each page
+  you changed, and the browser tests that walk everything when your change can break them. It finds what the tests
   you chose do not: a test far from your change that lists every event, state or command, or holds
   the exact words of a message you changed. A change of one line after it means running it again.
   When the types, the format or the pins fail at the landing, every change that waited there is
@@ -78,6 +78,9 @@ Report the commands and their results.
 Browser tests cost the most time of all. The checkpoint opens each page you changed once and runs the
 browser tests you added or edited. Beside it, run by hand only one that shows what you changed; the
 rest of the suite runs after the merge. A new page gets its row in `test/browser/next/opens.test.ts`.
+A new state, section or kit component, or a changed sentence that several pages share, also makes the
+checkpoint run the browser tests that walk all of them (`// @walks`, about a minute). A failure there is
+yours to mend in the same visit: correct the test when the page is right, the page when the test is.
 
 Write a browser test only for what a page can do in a real browser alone: focus, layout, scrolling,
 a request, a policy. What the page says for a given answer is a test in `app/`. Load a state once and

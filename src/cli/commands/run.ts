@@ -1,7 +1,7 @@
 import type { RunOptions } from "../actions/run.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--effort L] [--criteria F] [--name N] [--ticket K] [--onto T] [--branch B] [--caused-by T] [--attach F] [--detach] [--json]` */
+/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--effort L] [--criteria F] [--name N] [--ticket K] [--onto T] [--branch B] [--lands-in B] [--caused-by T] [--attach F] [--detach] [--json]` */
 export const runCommand: CliCommand = {
   register(program, context) {
     program
@@ -46,6 +46,10 @@ export const runCommand: CliCommand = {
       .option(
         "--branch <name>",
         "the branch of the repository this task starts from and lands on: its work begins from that branch's newest commit on the remote and its pull request is opened against it (default: the branch the factory declares, else the default branch). auto: a small model reads the request and takes the branch that fits, or makes a new one (docs/delivery.md)",
+      )
+      .option(
+        "--lands-in <name>",
+        "the branch this task lands on, when that is another than the one it starts from: its pull request is opened against it (docs/delivery.md)",
       )
       .option(
         "--caused-by <task>",

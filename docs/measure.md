@@ -414,10 +414,11 @@ fewer than 20 remain it is refused.
 free; the limit of the machine (`limits.parallelRuns`) and the factory's share, or its own number, count both. A trial
 takes a slot only when no real task waits for one it could have, so the next slot that comes free
 goes to the real task. A factory can keep slots for benchmarks
-([`queue.md`](queue.md#pauses-and-slots)): as many trials as those take the next free slots before its queued tasks. A run that a person starts **now** (`--now`, `ofs bench now <run>`) asks
+([`queue.md`](queue.md#pauses-and-slots)): as many trials as those take the next free slots before its queued tasks, also while the factory of their run is still being read. A run that a person starts **now** (`--now`, `ofs bench now <run>`) asks
 before the tasks that wait. Nothing that runs is stopped for either. Runs are served in the order
 they were queued: while one waits for slots, a later one starts no trial, unless the first waits only
-for its own factory's share and the later one is of another factory. A run whose factory is still
+for its own factory's share and the later one is of another factory. A run of a factory that
+[has no slot left](queue.md#pauses-and-slots) holds back no other, and `ofs bench show` says that it waits for that. A run whose factory is still
 being read counts as one that waits. A later run that has nothing left to start still gets its report.
 
 **Compared alike.** The configurations of a run do the same task and trial number at the same time.
@@ -489,7 +490,8 @@ and the command says so. A task that is in the suite already is left alone.
 A command that was stopped halfway leaves the factory valid, and can be given again. The task's file
 and `suite.yaml` have to change together, so `suite.yaml` is away for that moment: a command killed
 right then leaves a suite the factory ignores, with a warning. The old `suite.yaml` is then in the
-suite's folder as `.adding/before.yaml`, and the next `ofs bench candidate` puts it back first.
+suite's folder as `.adding/before.yaml`, and the same command given again puts it back first. So does
+any later `ofs bench candidate` of the factory that is not refused before it reads the suites.
 
 ### Checking a task
 
@@ -851,7 +853,8 @@ of an earlier version has none and reads as before.
 - **Correctness**: the share of its trials whose checks passed. A trial that ran out of time, or
   stopped at a gate nobody answered, counts as 0. One that never started, broke off with an error or
   has no check is left out, and the report says how many count ("178 of 180") and why the others do
-  not. Each configuration says how many of its trials ran out of time. The code pass rate in the tables leaves out a trial that stopped at a gate, so it can be
+  not: with more than four reasons, the three most frequent and how many trials the others hold.
+  Each configuration says how many of its trials ran out of time. The code pass rate in the tables leaves out a trial that stopped at a gate, so it can be
   higher.
 - **Quality**: the mean grade of a scorer, only when the scorer is validated and graded trials of
   every configuration. No run has one yet: the built-in judge is never validated.
@@ -871,8 +874,8 @@ configuration and the difference of two. The seed is fixed, so a report gives th
   points lower, for 46% of the cost". Without one, the cheapest of those the run cannot tell apart, and
   no sentence says which of them is best.
 - **Lowest cost option**: the cheapest with at least half of its trials right, or none.
-- The cost of a configuration is what a trial of it cost on average, with the attempts that were cut
-  before it. A cost that a trial or such an attempt did not report makes it a lower bound. Where the
+- The cost of a configuration is what a trial of it cost on average, with the attempts that were cut,
+  run again or not. A cost that a trial or such an attempt did not report makes it a lower bound. Where the
   true cost could change which one is cheapest, none is named and the report says why.
 
 **A task that failed in every configuration** is marked "Check this task": the fault may be in the

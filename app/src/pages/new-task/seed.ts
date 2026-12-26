@@ -1,5 +1,6 @@
 /** Made-up answers of the server for New task, one for each state. Every name is made up. */
 import type { OverviewResponse } from "../../../../src/ui/server/api-types.ts";
+import type { BranchesResponse } from "../../../../src/ui/server/api/branches-types.ts";
 import {
   type Refused,
   type Session,
@@ -23,8 +24,48 @@ const PERSON: Session = {
 const READ_ONLY =
   "this control room was started with --read-only: it changes nothing. Run the command in a terminal on this machine";
 
+/** Where the branches of the factory are read. */
+export const BRANCHES_PATH = "/api/factory/storefront-00000001/branches";
+
+const BRANCHES: BranchesResponse = {
+  branches: [
+    "main",
+    "nightly",
+    "release/2.0",
+    "release/2.1",
+    "release/2.1-hotfix",
+    ...Array.from({ length: 2400 }, (_, at) => `work/task-${at + 1}`),
+  ],
+};
+
 /** What a server that may start a task says of who is there. */
-export const MAY_START = new Map<string, object>([[SESSION_PATH, PERSON]]);
+export const NO_BRANCHES = new Map<string, object>([[SESSION_PATH, PERSON]]);
+
+/** The same, and what it says of the branches. */
+export const MAY_START = new Map<string, object>([
+  ...NO_BRANCHES,
+  [BRANCHES_PATH, BRANCHES],
+]);
+
+/** The same where the remote did not answer: what the machine knows of the branches. */
+export const UNASKED = new Map<string, object>([
+  ...MAY_START,
+  [
+    BRANCHES_PATH,
+    { branches: ["main"], unasked: true } satisfies BranchesResponse,
+  ],
+]);
+
+/** The same once somebody deleted `release/2.1`: a draft that names it names nothing. */
+export const BRANCH_DELETED = new Map<string, object>([
+  ...MAY_START,
+  [
+    BRANCHES_PATH,
+    {
+      branches: BRANCHES.branches.filter((name) => name !== "release/2.1"),
+    } satisfies BranchesResponse,
+  ],
+]);
 
 /** What one started with `--read-only` says. */
 export const MAY_NOT_START = new Map<string, object>([
@@ -64,10 +105,13 @@ export const START_REFUSED: Refused = {
   command: "ofs run --detach --factory storefront-00000001 -- 'Made up'",
 };
 
-export const ONE_REPOSITORY = withFactory(madeUpCard("storefront", 0));
+export const ONE_REPOSITORY = withFactory(
+  madeUpCard("storefront", 0, { defaultBranch: "main" }),
+);
 
 export const SEVERAL_REPOSITORIES = withFactory(
   madeUpCard("storefront", 0, {
+    defaultBranch: "main",
     repositories: [
       "example-org/storefront",
       "example-org/payments",
@@ -81,5 +125,8 @@ export const NO_REPOSITORY = withFactory(
 );
 
 export const LONG_NAMES = withFactory(
-  madeUpCard(LONG_NAME, 0, { repositories: [`example-org/${LONG_NAME}`] }),
+  madeUpCard(LONG_NAME, 0, {
+    repositories: [`example-org/${LONG_NAME}`],
+    defaultBranch: `release/${LONG_NAME}`,
+  }),
 );

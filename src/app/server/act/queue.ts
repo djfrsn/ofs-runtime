@@ -4,15 +4,34 @@
  * came from. It is made as whoever may start a task there. An agent's change is one of its session,
  * as on the command line: what it does to a draft is news to a person.
  */
-import type { QueueAct, QueueActed } from "../../act-queue.js";
+import {
+  isStep,
+  type QueueAct,
+  type QueueActed,
+  type QueueTarget,
+} from "../../act-queue.js";
+import { shortId } from "../../../exec/ids.js";
 import {
   commitDraft,
   discardDraft,
   renameDraft,
   seeDraft,
 } from "../../../queue/drafts.js";
-import { dropTask, moveTasks, restoreTask } from "../../../queue/edits.js";
+import {
+  dropTask,
+  moveTasks,
+  restoreTask,
+  type Target,
+} from "../../../queue/edits.js";
+import {
+  addLane,
+  deleteLane,
+  orderLanes,
+  renameLane,
+} from "../../../queue/lanes.js";
 import { readFacts } from "../../../queue/read-facts.js";
+import { pause } from "../../../queue/pause.js";
+import { giveLaneSlots, giveSlots } from "../../../queue/slot-acts.js";
 import {
   changeQueue,
   markSeen,
@@ -22,6 +41,11 @@ import {
 } from "../../../queue/write.js";
 import { RegistryError, selectFactory } from "../../../registry/registry.js";
 import { agentSession } from "../../../runtime/agent-marker.js";
+import {
+  runLimits,
+  type SlotsBeside,
+  slotsBeside,
+} from "../../../runtime/factory-slots.js";
 import { LookupError } from "../../../runtime/records.js";
 import {
   FactoryNotRunnableError,
@@ -30,54 +54,85 @@ import {
 import type { Starter } from "../access.js";
 import { ActRefused, pathless, shell } from "./refused.js";
 
-/** The words of `ofs queue` that do it, and those that say to what. */
-function wordsOf(body: QueueAct): string[] {
+/** The option of `ofs queue move` that says where to. */
+function toWords(to: QueueTarget): string[] {
+  if (isStep(to)) return [`--${to}`];
+  if ("before" in to) return ["--before", to.before];
+  return [
+    ...(to.lane === undefined ? ["--queue"] : ["--lane", to.lane]),
+    ...(to.front ? ["--front"] : []),
+  ];
+}
+
+const targetOf = (to: QueueTarget): Target =>
+  isStep(to) || "before" in to ? to : { lane: to.lane, front: to.front };
+
+/** What `ofs queue pause` and `resume` name; nothing for the whole queue. */
+function pausedWords(
+  what: Extract<QueueAct, { act: "pause" }>["what"],
+): string[] {
+  if (what === undefined) return [];
+  return "lane" in what ? ["--lane", what.lane] : [what.task];
+}
+
+type DraftAct = Extract<
+  QueueAct,
+  { act: "rename-draft" | "discard-draft" | "commit" | "seen" }
+>;
+
+/** The words after `ofs queue draft`. */
+function draftWords(body: DraftAct): string[] {
   switch (body.act) {
-    case "move": {
-      const to =
-        body.to instanceof Object
-          ? ["--before", body.to.before]
-          : [`--${body.to}`];
-      return ["move", ...body.keys, ...to];
-    }
-    case "drop":
-    case "restore":
-      return [body.act, body.key];
-    case "undo":
-      return ["undo", String(body.change)];
     case "rename-draft":
-      return ["draft", "rename", body.draft, body.name];
+      return ["rename", body.draft, body.name];
     case "discard-draft":
-      return ["draft", "discard", body.draft];
+      return ["discard", body.draft];
     case "commit":
       return [
-        "draft",
         "commit",
         body.draft,
         ...(body.lane === undefined ? [] : ["--lane", body.lane]),
         ...(body.front === true ? ["--front"] : []),
       ];
     case "seen":
-      return ["draft", "seen", body.draft];
+      return ["seen", body.draft];
   }
 }
 
-function done(writing: Writing, body: QueueAct): QueueActed {
+/** The words of `ofs queue` that do it, and those that say to what. */
+function wordsOf(body: QueueAct): string[] {
   switch (body.act) {
     case "move":
-      return changeQueue(writing, "move", (queue) =>
-        moveTasks(queue, [...new Set(body.keys)], body.to),
-      );
+      return ["move", ...body.keys, ...toWords(body.to)];
     case "drop":
-      return changeQueue(writing, "drop", (queue, writer) =>
-        dropTask(queue, writer, body.key),
-      );
     case "restore":
-      return changeQueue(writing, "restore", (queue) =>
-        restoreTask(queue, body.key),
-      );
+      return [body.act, body.key];
     case "undo":
-      return undoChange(writing, body.change);
+      return ["undo", String(body.change)];
+    case "pause":
+    case "resume":
+      return [body.act, ...pausedWords(body.what)];
+    case "add-lane":
+      return ["lane", "add", body.name];
+    case "rename-lane":
+      return ["lane", "rename", body.lane, body.name];
+    case "order-lanes":
+      return ["lane", "order", ...body.lanes];
+    case "delete-lane":
+      return ["lane", "delete", body.lane];
+    case "slots":
+      return ["slots", body.what, String(body.slots)];
+    case "lane-slots": {
+      const given = ["lane", "slots", body.lane, String(body.slots)];
+      return body.with === undefined ? given : [...given, "--with", body.with];
+    }
+    default:
+      return ["draft", ...draftWords(body)];
+  }
+}
+
+function draftDone(writing: Writing, body: DraftAct): QueueActed {
+  switch (body.act) {
     case "rename-draft":
       return changeQueue(writing, "rename-draft", (queue) =>
         renameDraft(queue, body.draft, body.name),
@@ -95,6 +150,60 @@ function done(writing: Writing, body: QueueAct): QueueActed {
       );
     case "seen":
       return markSeen(writing, (queue) => seeDraft(queue, body.draft));
+  }
+}
+
+function done(
+  writing: Writing,
+  body: QueueAct,
+  beside: () => SlotsBeside,
+): QueueActed {
+  switch (body.act) {
+    case "move":
+      return changeQueue(writing, "move", (queue) =>
+        moveTasks(queue, [...new Set(body.keys)], targetOf(body.to)),
+      );
+    case "drop":
+      return changeQueue(writing, "drop", (queue, writer) =>
+        dropTask(queue, writer, body.key),
+      );
+    case "restore":
+      return changeQueue(writing, "restore", (queue) =>
+        restoreTask(queue, body.key),
+      );
+    case "undo":
+      return undoChange(writing, body.change);
+    case "pause":
+    case "resume":
+      return changeQueue(writing, body.act, (queue, writer) =>
+        pause(queue, writer, body.what ?? {}, body.act === "pause"),
+      );
+    case "add-lane":
+      return changeQueue(writing, "add-lane", (queue) =>
+        addLane(queue, body.name, shortId("l")),
+      );
+    case "rename-lane":
+      return changeQueue(writing, "rename-lane", (queue) =>
+        renameLane(queue, body.lane, body.name),
+      );
+    case "order-lanes":
+      return changeQueue(writing, "order-lanes", (queue) =>
+        orderLanes(queue, body.lanes),
+      );
+    case "delete-lane":
+      return changeQueue(writing, "delete-lane", (queue) =>
+        deleteLane(queue, body.lane),
+      );
+    case "slots":
+      return changeQueue(writing, "slots", (queue, writer) =>
+        giveSlots(queue, writer, { ...body, beside: beside() }),
+      );
+    case "lane-slots":
+      return changeQueue(writing, "slots", (queue) =>
+        giveLaneSlots(queue, body.lane, body.slots, body.with),
+      );
+    default:
+      return draftDone(writing, body);
   }
 }
 
@@ -135,7 +244,9 @@ export async function changeQueueFor(
   try {
     const entry = await selectFactory({ env, factory: body.factory });
     const store = runtime.store(entry);
-    const { limits } = runtime.config();
+    const config = runtime.config();
+    const storeOf = (one: typeof entry) => runtime.store(one);
+    const limits = runLimits(config, storeOf);
     const writing: Writing = {
       store,
       actor: { ...starter, via: "control-room" },
@@ -144,7 +255,7 @@ export async function changeQueueFor(
       from: body.from,
       facts: await readFacts({ entry, store, limits }, () => {}),
     };
-    return done(writing, body);
+    return done(writing, body, () => slotsBeside(entry, config, storeOf));
   } catch (error) {
     throw refusalOf(error, command, runtime.home);
   } finally {

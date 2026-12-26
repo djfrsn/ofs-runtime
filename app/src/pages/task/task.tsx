@@ -73,7 +73,8 @@ import {
   type Source,
   visitRowsOf,
 } from "./rows.ts";
-import { useShownStages } from "./shown-stages.ts";
+import { RoundPill, Rounds } from "./rounds.tsx";
+import { currentVisitOf, useShownStages } from "./shown-stages.ts";
 import { Side } from "./side.tsx";
 import { foldSmall, type SmallSteps, smallStepsOf } from "./small-steps.ts";
 import { SummarySlot, taskViews } from "./slots.tsx";
@@ -222,13 +223,19 @@ function Whole(props: {
     if (!isTimeline) flushSync(() => shown.onChange("Timeline"));
   };
   const elapsed = useElapsedView({ shown: isTimeline, show: toTimeline });
-  const stages = useShownStages(task, small, shown.link, {
-    shown: isTimeline && elapsed.picked === undefined,
-    show: () => {
-      toTimeline();
-      elapsed.leave();
+  const stages = useShownStages(
+    task,
+    small,
+    shown.link,
+    currentVisitOf(entries),
+    {
+      shown: isTimeline && elapsed.picked === undefined,
+      show: () => {
+        toTimeline();
+        elapsed.leave();
+      },
     },
-  });
+  );
   const oneColumn = useOneColumn();
   const { delivery } = task;
   return (
@@ -266,6 +273,7 @@ function Whole(props: {
         marks={
           <>
             <EndPills task={task} at={{ now, cameAt }} />
+            <RoundPill task={task} />
             <StartedChip task={task} />
             {/* The facts, which have it too, are out of sight then. */}
             {oneColumn && delivery !== undefined && (
@@ -281,6 +289,7 @@ function Whole(props: {
         }
       />
       <SummarySlot views={views} />
+      <Rounds task={task} now={now} />
       <Request task={task} />
       {shown.inPlace === false ? (
         <Tabs

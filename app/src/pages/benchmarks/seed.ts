@@ -45,7 +45,7 @@ const PLAN: readonly {
   {
     name: "balanced",
     harness: "claude-code",
-    model: "model-medium",
+    model: "claude-sonnet-5-5",
     passed: [2, 2, 3, 2],
     cost: 0.2,
     ms: 265_000,
@@ -126,7 +126,7 @@ const runOf = (
     startedAt: minutesAgo(4 * DAY + 41),
     endedAt: minutesAgo(4 * DAY),
     trialsPerTask: TRIALS_PER_TASK,
-    judgeModel: "judge-large",
+    judgeModel: "claude-opus-5-5",
     configurations,
     tasks: TASKS,
     cells: cellsOf(plan),
@@ -180,7 +180,7 @@ export const SUITE: BenchSuiteView = {
   description:
     "Four changes to the checkout, each started from the commit before the change was made.",
   target: "worker implementer",
-  judgeModel: "judge-large",
+  judgeModel: "claude-opus-5-5",
   configurations: PLAN.map(({ name, harness, model }) => ({
     name,
     overrides: overridesText(harness, model),

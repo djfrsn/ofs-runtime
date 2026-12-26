@@ -229,7 +229,7 @@ it("AC9: an earlier attempt whose cost is not known makes the cost of its config
       ...report,
       trials: [earlier, ...report.trials],
     }).configurations.map(({ cost }) => cost);
-  const note = "Not known for 1 earlier attempt";
+  const note = "Not known for 1 cut attempt";
   const least = { usd: 2.35, known: false, text: "≥ $2.35", note };
   expect(costs(cut)[1]).toEqual(least);
   expect(costs(cut).map(({ known }) => known)).toEqual([true, false, true]);

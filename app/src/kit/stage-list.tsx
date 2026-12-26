@@ -6,7 +6,6 @@
 import { type ReactNode, useId, useState } from "react";
 import { firstWords } from "./first-words.ts";
 import type { LineFact } from "./line-facts.tsx";
-import { LineFold } from "./line-fold.tsx";
 import { SaysMore } from "./says-more.tsx";
 import { StateMark } from "./state-mark.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
@@ -244,18 +243,24 @@ export const StageRow = (props: {
   );
 };
 
-/** The stages before those that are listed, as one closed line that opens to their rows. */
+/** At the start of the list, how many stages came before those that are listed; a press lists them under it. */
 export const StagesBefore = (props: {
-  /** How many: "7 steps completed". */
+  /** How many: "7 earlier stages". */
   readonly text: string;
-  readonly children: ReactNode;
+  /** They are listed, each as a row of its own after this one. */
+  readonly open: boolean;
+  readonly onPress: () => void;
 }) => (
   <li className="ofs-stages-before">
-    <LineFold look="line" title={props.text}>
-      <ol className="ofs-stages" aria-label={props.text}>
-        {props.children}
-      </ol>
-    </LineFold>
+    <button
+      type="button"
+      className="ofs-stage-fold"
+      aria-expanded={props.open}
+      onClick={props.onPress}
+    >
+      <StageArrow />
+      {props.text}
+    </button>
   </li>
 );
 

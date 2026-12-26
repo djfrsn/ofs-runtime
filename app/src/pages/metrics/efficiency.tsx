@@ -3,6 +3,7 @@
  * and a completed task cost, over the tasks that finished in the range. A merge is known where a
  * factory's landing stage recorded it; where none did, the numbers say so and none is made up.
  */
+import { modelName } from "../../kit/model-name.ts";
 import { aboutCost, boundedText, isLowerBound } from "../../data/cost.ts";
 import { shownPull } from "../../data/pulls.ts";
 import { Grid, Item } from "../../kit/layout.tsx";
@@ -176,12 +177,13 @@ function pullRequestCell(row: ExpensiveData, now: string): FigureCell {
   return { kind: "pull", pull: shownPull(pull, now) };
 }
 
-function modelCell({ model, models }: ExpensiveData): FigureCell {
+function mostCell({ model, models }: ExpensiveData): FigureCell {
   if (model === undefined) return { kind: "quiet", text: "not recorded" };
   return {
     kind: "line",
-    mono: true,
-    text: model,
+    mono: modelName(model) === model,
+    text: modelName(model),
+    known: model,
     aside: models > 1 ? `+${models - 1}` : undefined,
   };
 }
@@ -195,7 +197,7 @@ const expensiveRow = (factory: string, row: ExpensiveData, now: string) => ({
       of: titledOf({ ...row, id: row.taskId }),
       to: { kind: "inside", path: taskAddress(factory, row.taskId) },
     },
-    model: modelCell(row),
+    model: mostCell(row),
     tokens: { kind: "quiet", text: usageText(row.cost) ?? "not recorded" },
     cost: { kind: "amount", text: amountText(row.cost) },
   } satisfies Record<string, FigureCell>,

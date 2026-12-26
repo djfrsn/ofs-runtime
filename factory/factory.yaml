@@ -82,14 +82,16 @@ x-ofs:
           - "src/review/policy.ts"
           - "src/proof/collect.ts"
           - "factory/factory.yaml"
-      # What pushes to main or releases it, and the checks it relies on (docs/quality.md).
+      # What pushes to main, releases it or puts it to work, and the checks it relies on (docs/quality.md).
       - tier: high
         paths:
+          - "factory/deploy/**"
           - "factory/land/**"
           - "factory/release/**"
           - ".github/workflows/**"
           - "quality/checkpoint.ts"
           - "quality/moved-tests.ts"
+          - "quality/walking-tests.ts"
           - "quality/delivery-check.ts"
           - "quality/moved-check.ts"
           - "quality/pins.ts"
@@ -812,7 +814,7 @@ blueprint:
       description: >-
         Runs when a check fails on main. It finds the landing that broke it and has it mended, or takes
         it back out when main does not build, loses data or no longer protects. After the repair landed
-        it looks whether that helped.
+        it looks whether that helped. It waits while another open repair has all of the failed tests.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it runs what failed on main once more,
@@ -820,7 +822,10 @@ blueprint:
       outputs: >-
         { "result": "revert" | "fix" | "flaky" | "green" | "helped" | "again" | "ask",
         "reason": "...", "facts": { ... }, "start": "what an implementer does first, if anything",
-        "flaky": ["what passed when it ran again"], "times": { ... } }.
+        "flaky": ["what passed when it ran again"], "waited": [{ "task": "another repair it waited
+        for", "how": "how that ended" }], "suspects": [{ "sha": "a change that landed since the last
+        tested commit", "title": "...", "pull": 12, "task": "...", "ticket": "..." }],
+        "times": { ... } }.
       x-ofs:
         run:
           shell: sh
@@ -926,4 +931,254 @@ blueprint:
           retry: { intervalSeconds: 60, timeoutSeconds: 3600 }
         documents:
           - path: test-output/release-notes.md
+      to: end
+
+    # Entered only by the task that the automation `deploys` starts for a release (docs/deploying.md), which
+    # is off. Commands and no agent turn. The loop is factory/deploy/loop.mjs; each COMMAND below is this
+    # team's own, and another team writes its own there. Every one of them can be run twice, so each stage
+    # is safe to run again after a stop.
+    deploy:
+      description: >-
+        Decides whether the release is to be put to work: not when it runs, or a newer one is there.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it compares the release of the item
+        with the one that runs and with the newest.
+      outputs: >-
+        { "result": "deploy" | "nothing", "release": "...", "from": "...", "reason": "..." }
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs take
+          timeoutSeconds: 300
+          weight: 0
+          rerun: true
+          env:
+            RUNNING: node factory/deploy/own.mjs running
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 60, timeoutSeconds: 3600 }
+      to:
+        - stage: deploy_install
+          when: The release is the newest, and does not run.
+          x-ofs:
+            when: { output: result, equals: deploy }
+        - stage: end
+          when: It runs already, or a newer one is there.
+          x-ofs:
+            when: { output: result, equals: nothing }
+
+    deploy_install:
+      description: >-
+        Installs the release beside the one that runs, and asks its code whether it changes the saved data.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it installs and builds the release
+        in a folder of its own. Nothing that runs is changed.
+      outputs: >-
+        { "result": "ok" | "failed", "said": "...", "data": "same" | "changes", "change": "..." }
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs prepare
+          timeoutSeconds: 1800
+          weight: 0
+          rerun: true
+          env:
+            COMMAND: node factory/deploy/own.mjs prepare
+      to:
+        - stage: deployed
+          when: It could not be installed. Nothing was changed, and the repair is started.
+          x-ofs:
+            when: { output: result, equals: failed }
+        - stage: deploy_data
+          when: It changes the form of the saved data.
+          x-ofs:
+            when: { output: data, equals: changes }
+        - stage: deploy_put
+          when: The saved data stays as it is.
+          x-ofs:
+            when: { output: data, equals: same }
+
+    # The version before may not open the saved data after this release did, so a person is asked. The copy is
+    # made after the answer, when the runner has stopped.
+    deploy_data:
+      description: Asks a person before a release changes the form of the saved data.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it shows what the release changes.
+      outputs: '{ "change": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/own.mjs asks
+          timeoutSeconds: 60
+          weight: 0
+          rerun: true
+          env:
+            CHANGE: "{{outputs.deploy_install.change}}"
+      gates:
+        data:
+          prompt: >-
+            This release changes the form of the saved data, as the outputs above say, and the version
+            before may not open it afterwards. Nothing was changed yet. On 'yes' no new step starts until
+            the running ones have ended (after 15 minutes they go on, and it is tried again later). Then the
+            data is copied to `releases/saved/` in the home, and the release is put to work. When a newer
+            release was made before that begins, a 'yes' changes nothing either: this one is passed over,
+            and the newer one asks again if it changes the data too. On 'no' everything stays as it is, and
+            this release is not offered again.
+          outputs: "'yes' or 'no'."
+          x-ofs:
+            answers: ["yes", "no"]
+            answeredBy: person
+      to:
+        - stage: deploy_put
+          when: A person said yes.
+          x-ofs:
+            when: { gate: data, equals: "yes" }
+        - stage: end
+          when: A person said no.
+          x-ofs:
+            when: { gate: data, equals: "no" }
+
+    deploy_put:
+      description: >-
+        Puts the release to work. The process outside the runner does it, and this stage goes on
+        under the new version.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it asks for the restart, and waits
+        until the new version runs.
+      outputs: >-
+        { "result": "ok" | "failed" | "nothing", "said": "..." }
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs put
+          timeoutSeconds: 300
+          weight: 0
+          rerun: true
+          env:
+            COMMAND: node factory/deploy/own.mjs put
+            CHANGE: "{{outputs.deploy_install.change}}"
+          exitCodes: { 0: success, 75: retry }
+          retry:
+            intervalSeconds: 5
+            timeoutSeconds: 172800
+            backoff: { factor: 1.5, maxSeconds: 60 }
+      to:
+        - stage: deploy_health
+          when: It was put to work.
+          x-ofs:
+            when: { output: result, equals: ok }
+        - stage: end
+          when: A newer release was made before this began.
+          x-ofs:
+            when: { output: result, equals: nothing }
+        - stage: deploy_back
+          when: It was not.
+          x-ofs:
+            when: { output: result, equals: failed }
+
+    deploy_health:
+      description: >-
+        Asks whether the release is healthy.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: the health check.
+      outputs: >-
+        { "result": "ok" | "failed", "said": "..." }
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs health
+          timeoutSeconds: 300
+          weight: 0
+          rerun: true
+          env:
+            COMMAND: node factory/deploy/own.mjs health
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 5, timeoutSeconds: 3600 }
+      to:
+        - stage: deployed
+          when: It is healthy.
+          x-ofs:
+            when: { output: result, equals: ok }
+        - stage: deploy_back
+          when: It is not.
+          x-ofs:
+            when: { output: result, equals: failed }
+
+    deploy_back:
+      description: >-
+        Goes back to the version before.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it asks for the version before, and
+        waits until that runs.
+      outputs: >-
+        { "result": "ok" | "failed", "said": "..." }
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs back
+          timeoutSeconds: 300
+          weight: 0
+          rerun: true
+          env:
+            COMMAND: node factory/deploy/own.mjs back
+          exitCodes: { 0: success, 75: retry }
+          retry:
+            intervalSeconds: 5
+            timeoutSeconds: 172800
+            backoff: { factor: 1.5, maxSeconds: 60 }
+      to:
+        - stage: deploy_back_health
+          when: The version before was put to work.
+          x-ofs:
+            when: { output: result, equals: ok }
+        - stage: deployed
+          when: It was not.
+          x-ofs:
+            when: { output: result, equals: failed }
+
+    deploy_back_health:
+      description: >-
+        Asks whether the version before is healthy again.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: the health check, of the version before.
+      outputs: >-
+        { "result": "ok" | "failed", "said": "..." }
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs again
+          timeoutSeconds: 300
+          weight: 0
+          rerun: true
+          env:
+            COMMAND: node factory/deploy/own.mjs health
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 5, timeoutSeconds: 3600 }
+      to: deployed
+
+    deployed:
+      description: >-
+        Writes down which version replaced which and what the health check said, and starts one
+        repair of a release that failed. It fails when no version is known to work.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it writes the record of the deploy.
+      outputs: >-
+        { "result": "runs" | "went-back", "release": "...", "from": "...", "health": "...",
+        "repair": "..." }
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/deploy/loop.mjs report
+          timeoutSeconds: 300
+          weight: 0
+          rerun: true
+        documents:
+          - path: test-output/deploy.md
       to: end

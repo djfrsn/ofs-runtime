@@ -27,7 +27,7 @@ import { type Shown, TasksBehind } from "./plugin-behind.tsx";
 import { type PluginMeasureData, pluginMeasuresQuery } from "./plugin-reads.ts";
 import { madeOf, scaleOf, sourceText } from "./plugin-words.ts";
 import { weekName } from "./spend-words.ts";
-import { shiftOf, workerCell, written } from "./words.ts";
+import { shiftOf, workerCell, written, modelCell } from "./words.ts";
 
 /** Where the tasks behind a number are listed: this tab, with the number opened. */
 function useOpening() {
@@ -227,7 +227,12 @@ function groupRows(
       return {
         id: key,
         cells: {
-          name: by === "worker" ? workerCell(key) : { kind: "mono", text: key },
+          name:
+            by === "worker"
+              ? workerCell(key)
+              : by === "model"
+                ? modelCell(key)
+                : { kind: "mono", text: key },
           ...Object.fromEntries(
             measures.map((measure) => [
               measure.id,

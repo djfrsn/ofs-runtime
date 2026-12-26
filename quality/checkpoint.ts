@@ -1,11 +1,13 @@
 /**
  * The check behind each turn of the implementer (the stage `implement` in factory/factory.yaml):
  * the quick check of the delivery (types, format, pins and the tests that hold the whole repository
- * to a rule), then the tests the change can affect, the browser tests it adds or edits and the short one of
- * each page it changes. No whole suite and no coverage: the whole gate runs once, at the landing, and the rest after it.
+ * to a rule), then the tests the change can affect, the browser tests it adds or edits, the short one of
+ * each page it changes and those that walk everything, when it can break them
+ * (quality/walking-tests.ts). No whole suite and no coverage: the whole gate runs once, at the landing, and the rest after it.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import {
   browserTestsOf,
   changedFiles,
@@ -13,9 +15,16 @@ import {
   testsReaching,
 } from "./moved-tests.ts";
 import { branchedFrom, refusal, withoutGroup } from "./test-groups.ts";
+import { walkingTestsOf } from "./walking-tests.ts";
 
 /** How many test files run at once: with it the check fits the weight factory.yaml gives it. */
 const WORKERS = "--maxWorkers=4";
+
+/**
+ * How many browser test files run at once, where the machine has two processors for each. The ones
+ * that walk everything are long, and with four at once they took half as long again.
+ */
+const BROWSER_WORKERS = 8;
 
 const env = { ...process.env };
 
@@ -54,6 +63,16 @@ function mergedOver(base: string): string | undefined {
   return ahead.status === 0 ? commit : undefined;
 }
 
+/** The text of a file at a commit; undefined when it was not there. */
+function textAt(commit: string, file: string): string | undefined {
+  const shown = spawnSync("git", ["show", `${commit}:${file}`], {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (shown.error) throw shown.error;
+  return shown.status === 0 ? shown.stdout : undefined;
+}
+
 // The base the runtime's log holds; for a run by hand, where the branch left main.
 const parted = process.env["OFS_TASK_BASE"] || branchedFrom(process.cwd());
 if (parted === undefined) {
@@ -78,10 +97,10 @@ const listed = ["--cached", "--others", "--exclude-standard"];
 const sources = [
   ...new Set(git("ls-files", "-z", ...listed, "--").split("\0")),
 ].filter((file) => /\.[cm]?[jt]sx?$/.test(file) && existsSync(file));
-const tests = testsReaching(
-  new Map(sources.map((file) => [file, readFileSync(file, "utf8")])),
-  changed,
+const texts = new Map(
+  sources.map((file) => [file, readFileSync(file, "utf8")]),
 );
+const tests = testsReaching(texts, changed);
 for (const name of [".", "app"] as const) {
   const files = tests[name].map((file) =>
     name === "." ? file : file.slice(name.length + 1),
@@ -94,10 +113,28 @@ for (const name of [".", "app"] as const) {
 const inBrowser = browserTestsOf(sources, changed);
 if (inBrowser.pages !== "all")
   env["OFS_BROWSER_PAGES"] = inBrowser.pages.join(",");
-if (inBrowser.files.length > 0)
-  npm("run", "test:browser", "--", ...inBrowser.files);
+const walking = walkingTestsOf(
+  new Map(
+    [...texts].filter(([file]) => /^test\/browser\/.*\.test\.ts$/.test(file)),
+  ),
+  changed
+    .filter((file) => file.startsWith("app/src/"))
+    .map((file) => ({
+      file,
+      before: textAt(base, file),
+      after: existsSync(file) ? readFileSync(file, "utf8") : undefined,
+    })),
+);
+const browserFiles = [...new Set([...inBrowser.files, ...walking])].toSorted();
+env["OFS_BROWSER_WORKERS"] = String(
+  Math.max(
+    1,
+    Math.min(BROWSER_WORKERS, Math.floor(availableParallelism() / 2)),
+  ),
+);
+if (browserFiles.length > 0) npm("run", "test:browser", "--", ...browserFiles);
 
 const count = tests["."].length + tests.app.length;
 console.log(
-  `the checkpoint passed: the quick check, ${count} test files near the ${changed.length} changed files, and ${inBrowser.files.length} browser test files; the landing runs the whole gate, and main the whole browser suite`,
+  `the checkpoint passed: the quick check, ${count} test files near the ${changed.length} changed files, and ${browserFiles.length} browser test files; the landing runs the whole gate, and main the whole browser suite`,
 );

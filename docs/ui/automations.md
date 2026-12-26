@@ -4,8 +4,8 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/automations/`](../../app/src/pages/automations).
 
 The page of one factory at `/<factory>/automations`: every automation of its files, what fires
-each, when it last started a task and when it is due next. One can be run now, and switched on or off on
-its own page, a self-improvement loop also in [the list of loops](improvement.md#the-loops). Nothing else is changed
+each, when it last started a task and when it is due next. One can be run now, and switched on or off, in
+the list and on its own page, a self-improvement loop also in [the list of loops](improvement.md#the-loops). Nothing else is changed
 from here, and a control for what is not built is drawn where the design has it, off, and says "Not
 built yet". It is built to the
 owner's boards `Automations`, `AutomationPoll` and `AutomationNew`.
@@ -41,7 +41,7 @@ Until a runner has taken it the card and the page say who asked, when, and what 
 refusal is said with its reason and the command. With `--read-only` the button is off and its tooltip
 has the command.
 
-**The switch "On"**, on the page of an automation, shows whether its file has it on. Pressing it opens a
+**The switch "On"**, on the card and on the page of an automation, shows whether its file has it on. Pressing it opens a
 dialog with the file and the line that is written, `enabled: true` or `enabled: false`; nothing is
 written before **Switch on** or **Switch off** is pressed there. Then it sends
 `POST /api/act/automation/switch` ([ui.md](../ui.md#acting-from-the-page)), which changes that one value,
@@ -59,8 +59,7 @@ or adds the line where the file has none, and leaves every other character as it
   toast gives the reason, and the switch stays as the file has it.
 
 The switch is a part of its own (`AutomationSwitch`, `app/src/pages/automations/switch.tsx`). The
-[loops of the Self-improvement page](improvement.md#the-loops) have it in each row; the cards of the list here do
-not. The switch of the agents' complaints there (`ComplaintsSwitch`, in the same file) does the same with
+[loops of the Self-improvement page](improvement.md#the-loops) have it in each row, the list here in each card. The switch of the agents' complaints there (`ComplaintsSwitch`, in the same file) does the same with
 `x-ofs.complaints` in `factory.yaml`, by `POST /api/act/complaints/switch`.
 
 ## The list
@@ -68,8 +67,8 @@ not. The switch of the agents' complaints there (`ComplaintsSwitch`, in the same
 The head with **New automation**, which leads to the form below. A line that says whether a runner is on
 and how many automations fire by themselves. Then one card for each automation: its picture by kind, its
 name (which leads to its page), what fires it, the first line of its text, when it
-last started a task, when it is due next, and its file. At its end are **Run now** and whether it is on,
-as its file says it. Times of day are the reader's; a schedule that is not simply "every so often" is
+last started a task, when it is due next, and its file. What stands between code marks in that line is drawn
+as code. At its end are **Run now** and [the switch](#what-it-does) **On**; one that is off names no next time. Times of day are the reader's; a schedule that is not simply "every so often" is
 shown as it is written, in UTC.
 
 A hook is not built in the runtime: such an automation is drawn with its card, quieter, and says "Not
@@ -123,7 +122,7 @@ history 538 for eight polls, the columns of the form 585 and 485. What is left:
 | Parallel tasks and Queued as meters with numbers | The same rows with empty meters, "Not built yet" | The runtime has neither limit. The limits a file does set stand above them in the same rows. |
 | Controls of the form that work, filled in, and the file drawn | The same controls, off, with an example in grey where the board has a value; the file's card with its head and a sentence | The control room writes only the file of a loop; nothing here is an automation of this factory. |
 | "Open in editor", "Create" in full ink | The kit's look of a button that is off | They do nothing yet, and say "Not built yet". |
-| A switch "Active on this machine" | On a card a pill, "On in its file" or "Off in its file"; on its page a switch "On", which writes the file | An automation is on or off in its file, for this machine only for now (D-run-now-8). |
+| A switch "Active on this machine" | A switch "On", on its card and on its page, which writes the file | An automation is on or off in its file, for this machine only for now (D-run-now-8). |
 | "Next: In 2m" | "Next: In 2m · 14:50" | The time of day, in the reader's time zone. |
 | The line about the runner and the last card on `#fcfcfd` | `#fdfdfd`, the window's colour | No token is one step from the window; one level of 255. |
 | A card that is not polled at 86% | Only its picture is quieter | Words at 86% fall under the contrast the checks require (510). |

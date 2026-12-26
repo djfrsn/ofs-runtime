@@ -24,8 +24,8 @@
 }
 
 /*
- * The workers' columns have these shares until a model's name needs more: its column then grows to
- * the name, as far as the box has the room, and the others give what they can spare.
+ * The workers' columns are as wide as this until a model without an everyday name needs more: its
+ * column then grows to the id, as far as the box has the room, and the others give what they can spare.
  */
 .kit-plain-table[data-widths="workers"] {
   table-layout: auto;
@@ -48,29 +48,35 @@
 }
 
 .kit-plain-table[data-widths="workers"] td:nth-child(4) {
-  max-width: var(--ofs-most-worker-19);
+  max-width: var(--ofs-most-worker-22);
 }
 
 .kit-plain-table[data-widths="workers"] th:nth-child(1) {
-  width: var(--ofs-share-worker-31);
+  width: var(--ofs-share-worker-35);
 }
 
-.kit-plain-table[data-widths="workers"] th:nth-child(2),
+.kit-plain-table[data-widths="workers"] th:nth-child(2) {
+  width: var(--ofs-size-worker-model);
+}
+
 .kit-plain-table[data-widths="workers"] th:nth-child(3) {
-  width: var(--ofs-share-worker-12);
+  width: var(--ofs-size-worker-harness);
 }
 
 .kit-plain-table[data-widths="workers"] th:nth-child(4) {
-  width: var(--ofs-share-worker-19);
+  width: var(--ofs-share-worker-22);
 }
 
 .kit-plain-table[data-widths="workers"] th:nth-child(5) {
-  width: var(--ofs-share-worker-8);
+  width: var(--ofs-size-worker-tasks);
 }
 
-.kit-plain-table[data-widths="workers"] th:nth-child(6),
+.kit-plain-table[data-widths="workers"] th:nth-child(6) {
+  width: var(--ofs-size-worker-quality);
+}
+
 .kit-plain-table[data-widths="workers"] th:nth-child(7) {
-  width: var(--ofs-share-worker-9);
+  width: var(--ofs-size-worker-cost);
 }
 
 .kit-plain-table[data-widths="tasks"] th:nth-child(1) {
@@ -111,7 +117,11 @@
   white-space: nowrap;
 }
 
-.kit-plain-table :is(th, td)[data-end="true"] {
+.kit-plain-table :is(th, td)[data-side="middle"] {
+  text-align: center;
+}
+
+.kit-plain-table :is(th, td)[data-side="end"] {
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
@@ -351,7 +361,10 @@
   gap: var(--ofs-space-2);
 }
 
-/* On a phone the table scrolls in its own box, and what is in a cell takes the lines it needs. */
+/*
+ * On a phone what is in a cell takes the lines it needs. The table of a worker's tasks scrolls in its
+ * own box; of the workers each is a few lines, with the name of a number before it.
+ */
 @container style(--ofs-phone: 1) {
   .kit-plain-table td {
     padding-block: var(--ofs-space-2);
@@ -369,5 +382,46 @@
 
   .kit-plain-table th {
     white-space: normal;
+  }
+
+  .kit-plain-table[data-widths="workers"],
+  .kit-plain-table[data-widths="workers"] > tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .kit-plain-table[data-widths="workers"] > thead {
+    display: none;
+  }
+
+  .kit-plain-table[data-widths="workers"] tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: var(--ofs-pad-worker-line);
+    border-block-end: var(--ofs-border-width) solid var(--ofs-line-quiet);
+    gap: var(--ofs-gap-worker-line);
+  }
+
+  .kit-plain-table[data-widths="workers"] tr:last-child {
+    border-block-end: 0;
+  }
+
+  .kit-plain-table[data-widths="workers"] td:nth-child(n) {
+    display: block;
+    overflow: visible;
+    height: auto;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+  }
+
+  .kit-plain-table[data-widths="workers"] td:first-child {
+    width: 100%;
+  }
+
+  .kit-plain-table[data-widths="workers"] td[data-side="end"]::before {
+    color: var(--ofs-ink-quiet);
+    content: attr(data-label) " ";
   }
 }

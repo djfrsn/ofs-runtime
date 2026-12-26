@@ -3,6 +3,7 @@
  * or leave, a count with a step down and a step up, a card with what the plan comes to,
  * and one with what starts it.
  */
+import { ModelWords } from "./agent-mark.tsx";
 import { type ReactNode, useId } from "react";
 import { Icon } from "./icon.tsx";
 import { StatusPill } from "./pill.tsx";
@@ -48,7 +49,9 @@ export const PlanRows = (props: {
       <span className="ofs-plan-words">
         {item.label}
         {item.detail !== undefined && (
-          <span className="ofs-plan-detail">{item.detail}</span>
+          <span className="ofs-plan-detail">
+            <ModelWords text={item.detail} />
+          </span>
         )}
         {item.off !== undefined && (
           <span className="ofs-plan-detail">{item.off}</span>

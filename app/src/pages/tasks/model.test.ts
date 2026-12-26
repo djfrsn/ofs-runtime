@@ -1,6 +1,6 @@
 /** The rules of the list, each alone: the tab of a task, what its row says, what the filters leave. */
 import { expect, test } from "vitest";
-import { PAUSED } from "../../data/doing.ts";
+import { clock, PAUSED } from "../../data/doing.ts";
 import { madeUpCost, madeUpId } from "../../data/made-up.ts";
 import { startKey } from "../../data/start.ts";
 import { type Filters, NO_FILTERS } from "./filters.ts";
@@ -27,6 +27,11 @@ const rowOf = (id: string, from = list) => {
   const found = from.find(({ task }) => task.id === id);
   if (found === undefined) throw new Error(`no task ${id}`);
   return found.row;
+};
+const rowTask = (id: string) => {
+  const found = list.find(({ task }) => task.id === id);
+  if (found === undefined) throw new Error(`no task ${id}`);
+  return found.task;
 };
 const shown = (filters: Partial<Filters>) =>
   rowsFor(list, { ...NO_FILTERS, ...filters }).map(({ text }) => text);
@@ -199,6 +204,8 @@ test("a row without a title has the first line of the request in its place, then
   expect(called({ title: "" })).toEqual(["t-1", undefined, undefined]);
 });
 
+const AGAIN = `Tries again ${clock(rowTask("t-retry").retryDueAt ?? "", EACH.now)}`;
+
 test("each state has its mark and its words", () => {
   expect(rowOf("t-held")).toMatchObject({
     mark: "held",
@@ -218,6 +225,7 @@ test("each state has its mark and its words", () => {
   expect(rowOf("t-retry").pill?.detail).toBe(
     "landing: 2 checks of the pull request are not done",
   );
+  expect(rowOf("t-retry").pill?.when).toBe(AGAIN);
   expect(rowOf("t-queued")).toMatchObject({
     mark: "queued",
     pill: { word: "Queued", detail: "Waiting for a runner slot" },

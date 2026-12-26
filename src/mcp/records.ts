@@ -4,7 +4,7 @@
  * must not run it.
  */
 import { noteActor, type Actor } from "../exec/actor.js";
-import type { BranchChoiceView } from "../exec/branch-log.js";
+import type { BranchChoiceView } from "../exec/branch-choice-types.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import type { TaskResolution } from "../exec/resolution.js";
 import { statesLine } from "../exec/states-text.js";
@@ -173,8 +173,10 @@ export interface AgentTask {
   };
   /** The task this one was started on top of (`ofs run --onto`), when it is on top of one. */
   onto?: string;
-  /** The branch it starts from and lands on; absent for a task on the default branch. */
+  /** The branch it lands on, and starts from without `startBranch`; absent on the default branch. */
   targetBranch?: string;
+  /** The branch it starts from, where it lands on another. */
+  startBranch?: string;
   /** What a model chose for its branch, and why, when the task asked for that; else absent. */
   branchChoice?: BranchChoiceView;
   /**
@@ -207,10 +209,15 @@ function stateOf({ states }: TaskSummary): Pick<AgentTask, "state"> {
 const startOf = ({
   onto,
   targetBranch,
+  startBranch,
   branchChoice,
-}: TaskSummary): Pick<AgentTask, "onto" | "targetBranch" | "branchChoice"> => ({
+}: TaskSummary): Pick<
+  AgentTask,
+  "onto" | "targetBranch" | "startBranch" | "branchChoice"
+> => ({
   ...(onto !== undefined && { onto: onto.task }),
   ...(targetBranch !== undefined && { targetBranch }),
+  ...(startBranch !== undefined && { startBranch }),
   ...(branchChoice !== undefined && { branchChoice }),
 });
 

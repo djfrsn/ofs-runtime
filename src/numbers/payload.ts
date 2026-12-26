@@ -2,6 +2,9 @@
  * Reading the payload of an event. The log is untrusted input that this version may not know
  * every type or field of, so each value is decoded where it is read, one field at a time: a field
  * of the wrong kind reads as absent and never makes the rest of the payload unreadable.
+ *
+ * An absent field is answered before the schema is asked: a parse that fails makes objects, and over a
+ * long log those of the absent fields were tens of megabytes of the control room's memory.
  */
 import { z } from "zod";
 
@@ -24,6 +27,7 @@ export type PayloadFields = z.infer<typeof Mapping>;
 
 /** The fields of `value` when it is a mapping; undefined otherwise. */
 export function mappingOf(value: unknown): PayloadFields | undefined {
+  if (value === undefined) return undefined;
   const parsed = Mapping.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }
@@ -35,6 +39,7 @@ export function fieldsOf(value: unknown): PayloadFields {
 
 /** `value` when it is a string. */
 export function textOf(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
   const parsed = Text.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }
@@ -58,18 +63,21 @@ export function takeName(
 
 /** `value` when it is a number of any kind (NaN and the infinities included). */
 export function numberOf(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
   const parsed = AnyNumber.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }
 
 /** `value` when it is a finite number. */
 export function finiteOf(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
   const parsed = Finite.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }
 
 /** `value` when it is a boolean. */
 export function flagOf(value: unknown): boolean | undefined {
+  if (value === undefined) return undefined;
   const parsed = Flag.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }

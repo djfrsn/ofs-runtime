@@ -240,8 +240,14 @@ test("the result of a run: its facts, each configuration and each task under it"
   expect(within(correct).getAllByRole("row")).toHaveLength(5);
   expect(correct.textContent).toContain("1.00");
   expect(words()).toContain(
-    "The judge (judge-large) graded 36 trials; it is not validated, so its grades are not shown.",
+    "The judge (Opus 5.5) graded 36 trials; it is not validated, so its grades are not shown.",
   );
+  // The id of a model is there on hover (AC1).
+  expect(
+    within(main())
+      .getAllByTitle("claude-opus-5-5")
+      .map((one) => one.textContent),
+  ).toContain("Opus 5.5");
   expect(correct.textContent).toContain("*");
   expect(words()).toContain(
     "At least one trial had a check that ran into its time limit.",
@@ -266,13 +272,17 @@ test("a configuration has the mark of the agent it ran, or of the model where it
   expect(marks()).toEqual([
     ["high-quality", "mo"],
     ["balanced", "claude"],
-    ["fast", "oc"],
+    ["fast", "opencode"],
   ]);
 });
 
 test("a configuration the suite's file no longer has as it ran has no mark", async () => {
   await open("result-long-names");
-  expect(marks().map(([, mark]) => mark)).toEqual([undefined, "claude", "oc"]);
+  expect(marks().map(([, mark]) => mark)).toEqual([
+    undefined,
+    "claude",
+    "opencode",
+  ]);
 });
 
 /** What a report without a verdict has no answer to, by the name of its number. */

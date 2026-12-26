@@ -66,7 +66,7 @@ sources:
     ref: main
 
 limits:
-  parallelRuns: 2            # tasks running at the same time, of all factories without a number of their own
+  parallelRuns: 2            # tasks running at the same time, of all factories together
   factories:                 # optional share per factory (by name or id)
     docs-factory: 1
 
@@ -193,14 +193,14 @@ prices:
 | `adapters` | none | Passed to `resolveAdapters`: override any field of a preset, or add an adapter (a new one must set `command`). |
 | `defaultHarness` | chosen from the environment | Harness type of the `model:` shorthand and of a role this file does not map. Wins over every variable; left out, see [Which agent the runtime uses](#which-agent-the-runtime-uses). |
 | `sources` | `[]` | Component sources (`{ git, ref?, path? }`, or `{ path }` with an absolute path) for the `extends` of every factory on this machine. They are looked in, in this order, after the factory's own `x-ofs.sources`; the first that holds the component is used ([`components.md`](components.md#sources)). |
-| `limits.parallelRuns` | `2` | How many tasks and trials of [benchmark runs](measure.md#a-queued-run) run at once, over all factories that have no [number of slots of their own](queue.md#pauses-and-slots) ([below](#what-the-limits-mean-now)). |
+| `limits.parallelRuns` | `2` | How many tasks and trials of [benchmark runs](measure.md#a-queued-run) run at once, over all factories, also those with a [number of slots of their own](queue.md#pauses-and-slots) ([below](#what-the-limits-mean-now)). |
 | `limits.factories` | `{}` | How many of those a factory may have at most, keyed by factory name or id. Ignored for a factory with its own number. |
 | `limits.work.units` | one a core | The size of the machine's work pool: the work units that heavy commands of every factory share ([`work-pool.md`](work-pool.md)). A stage's check and a command stage's command take their declared `weight` of it (default 1), and so does any command run with `ofs exec`. Whether agents are told to use that is the factory's choice ([`x-ofs.agentTests`](work-pool.md#what-agents-are-told)). A whole number, at least 1. |
 | `limits.work.weights` | `learn` | `learn`: once a command has run three times, it is charged the units it measured (processor time over wall time) when that is more than was declared; `all` and `0` are kept. `declared`: always what the factory or `--weight` says. Windows measures no processor time, so there it is always as declared. |
 | `commands.env.pass` | `[]` | Names of this machine's own environment that a command the runtime runs for a factory (a check, a gate's `openIf`, a proof command, a benchmark task's check, a command stage's `x-ofs.run`, a poll trigger's `x-ofs.poll.run` and `x-ofs.poll.claim`) may see, besides the fixed list below. An exact variable name, or a prefix ending in `*` (`NPM_CONFIG_*`). A name is passed when this machine's environment has it; one it lacks is not an error. Anything that is not a list of such strings is refused with the config's other problems. On Windows names are compared without regard to case. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
-| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. The role that writes code is `implementer`; `worker` is its older name: it is read as the same role for one version, here and in `x-role`, and `ofs validate` and `ofs doctor` warn and say what to write. A file that gives both with different values is refused with a message that names both keys (915). `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has), of which equally independent ones [take turns](review.md#reviewers-take-turns), and for every other role the agents that take its work, tried in their order, on a task nobody attends when the role's own agent is for attended work only, as Antigravity is on a person's sign-in ([`execution.md`](execution.md#an-agent-for-attended-work-only)); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. `reasoningLevel` here is the level every task of that role runs at; one task can ask for another with `ofs run --effort` ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json)). See [`review.md`](review.md). |
+| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. The role that writes code is `implementer`; `worker` is its older name: it is read as the same role for one version, here and in `x-role`, and `ofs validate` and `ofs doctor` warn and say what to write. A file that gives both with different values is refused with a message that names both keys (915). `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has), of which equally independent ones [take turns](review.md#reviewers-take-turns), and for every other role the agents that take its work, tried in their order, on a task nobody attends when the role's own agent is for attended work only, as Antigravity is on a person's sign-in ([`execution.md`](execution.md#an-agent-for-attended-work-only)); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. `reasoningLevel` here is the level every task of that role runs at; one task can ask for another with `ofs run --effort` ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---lands-in-b---caused-by-t---attach-file---detach---json)). See [`review.md`](review.md). |
 | `actor.name` | the operating system's user name | The person's name in the `actor` of the events they cause on this machine ([`events.md`](events.md#who-caused-an-event)). `OFS_ACTOR` in the environment of a command wins over it, unless it cannot be a name: then it is ignored with a warning. `actor.name` is one line of plain text, not empty; anything else is refused with the config's other problems. |
 | `resolve.auto` | `true` | The runner (`ofs start`) marks a failed or cancelled task as resolved by itself when a commit of its target branch names it or holds the work it committed, and records [a near match](cli.md#a-near-match) for a person to answer; it reads the branch from `refs/remotes/origin/<branch>` of the checkout ([`cli.md`](cli.md#resolved-by-the-runtime)). With `false` a task is resolved only with `ofs resolve`, by a person or a delegate given that command, and nothing is fetched for it; what the runtime resolved before stays. |
 | `resolve.fetchMinutes` | `5` | How many minutes apart the runner fetches the target branch of such a task from `origin`, into `refs/remotes/origin/<branch>` of the checkout. It fetches only while there is an unresolved failed or cancelled task of the last 14 days that has commits. `0` turns the fetch off: the branch is then looked at when something else moves it. A whole number, at least 0; anything else is refused with the config's other problems. |
@@ -239,13 +239,12 @@ prices:
 A factory can have a number of slots of its own, set with [`ofs queue slots`](cli.md#the-queue) and kept with its
 queue. Factories with their own number share nothing with the others.
 
-- **`limits.parallelRuns`** holds for all factories that have none, together, as it always did. It is also the
-  number their lanes split.
-- **`limits.factories`** is how much of it one of them may have.
+- **`limits.parallelRuns`** is the most that runs at once on the machine, whatever numbers the factories have. What the own
+  numbers leave of it is shared by the factories that have none, and is the number their lanes split.
+- **`limits.factories`** is how much of it one of those may have. For a factory with its own number it is ignored.
 
-Both are where a factory starts, so nothing runs more than before until somebody sets a number. A key that
-holds for nothing any more is ignored: `limits.factories` for a factory with its own number, and
-`limits.parallelRuns` once every factory has one. `ofs start` says so once, with the key.
+`ofs start` says once which key of `limits.factories` is ignored, when the own numbers are more together than
+`limits.parallelRuns`, and which factories have no slot left ([the rule](queue.md#pauses-and-slots)).
 
 ### When the config is read
 
@@ -520,8 +519,9 @@ run on the older files
   change nothing of it alone are not spoken of.
 - **Nothing is fetched** (D-missing-run-3). The remote branch is compared as it was last fetched,
   and the sentence says when that was: the last `git fetch` that found the branch as it is, or the
-  last time the branch moved here. A fetch that found nothing new and wrote no `FETCH_HEAD` leaves no
-  trace, so the true time can be later. After a fresh clone git may not know it, and the sentence says so.
+  last time the branch moved here, which a `git push` does too. A fetch that found nothing new leaves no
+  trace here when it wrote no `FETCH_HEAD` or was made in another worktree of the repository, so the
+  true time can be later. After a fresh clone git may not know it, and the sentence says so.
 - **Nothing is said** where there is nothing to compare: outside git, on a detached HEAD, on a branch
   without a remote one, when git cannot read it, and for a source such as `origin/main`, which is
   fetched for every new task.

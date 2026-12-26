@@ -232,9 +232,13 @@ test("no merge recorded: no cost is made up for one, and the cost of a completed
 test("Spend by model: an estimate is marked and not added, and turns with no cost are counted", async () => {
   await open("spend");
   const text = card("Spend by model").textContent;
-  expect(text).toContain("claude-opus-5-5$360");
-  expect(text).toContain("gpt-6.2-sol~$19.24");
-  expect(text).toContain("gpt-5.6-luna34 turns reported no cost");
+  expect(text).toContain("Opus 5.5$360");
+  expect(text).toContain("GPT-6.2 Sol~$19.24");
+  expect(text).toContain("GPT-5.6 Luna34 turns reported no cost");
+  // Its id is there on hover (AC1).
+  expect(
+    within(card("Spend by model")).getByTitle("claude-opus-5-5").textContent,
+  ).toBe("Opus 5.5");
   expect(text).toContain("Reworksent back 61×≥ $95.93");
   expect(kpi("Scorer spend").textContent).toContain("Judges scoring 85 tasks");
 });

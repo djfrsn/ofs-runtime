@@ -76,7 +76,7 @@ exactly as before. The mapping is read again for each turn and each reviewer tha
 
 A role is also how one task asks for another reasoning level: `ofs run --effort high` is the
 level of the role `implementer` for that task only, and `--effort reviewer=high` the reviewer's
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json)).
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---lands-in-b---caused-by-t---attach-file---detach---json)).
 A worker without a role is reached by no `--effort`: the level is asked for by role.
 
 The level a **review** runs at is resolved when the visit starts and recorded in its
@@ -578,7 +578,9 @@ applies.
 - **Turns.** Of the candidates that are equally independent of the author, the one that was given a
   review longest ago in this factory gets the next task, and one that was never given any comes
   before the others, in the order listed. Every `review.assigned` of the factory's log counts, a
-  later round too. A candidate that was passed over was given nothing, so it keeps its place.
+  later round too. A candidate that is passed over when the review is assigned was given
+  nothing, so it keeps its place. One that refuses in the middle was given that review, which counts
+  as its turn.
 - **A task keeps its reviewer** for all its rounds, also when another one's turn has come or a more
   independent one is free again, so that a finding is looked at by the one who made it. When the
   risk has risen, the escalation model of the same entry is the same reviewer. One that is no longer

@@ -86,9 +86,7 @@ test("AC6: the change lists its files, and one opens to its lines", async () => 
 
 test("AC6: the conversation has what was sent, what was said and each call; a long text is cut with a way to the rest", async () => {
   await open("trial-failed");
-  expect(words()).toContain(
-    "Turn 1 of Implement with claude-code model-medium",
-  );
+  expect(words()).toContain("Turn 1 of Implement with claude-code Sonnet 5.5");
   expect(words()).toContain("I did not run the tests.");
   expect(words()).toContain("the agent ended without a reply");
   await press("Show what it was sent (4,120 characters)");

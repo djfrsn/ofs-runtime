@@ -96,6 +96,10 @@
   white-space: nowrap;
 }
 
+.ofs-automation-about > code {
+  font-family: var(--ofs-font-mono);
+}
+
 .ofs-automation-facts {
   display: flex;
   min-width: 0;

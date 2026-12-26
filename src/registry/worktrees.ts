@@ -3,7 +3,7 @@
  * mapped checkout under the task's workspace folder, on a new branch — the one the task's
  * `task.created` names (`src/exec/task-branch.ts`: `ofs/<key>-<task>` for a task with a ticket
  * key, else `ofs/<task>`) — cut from the checkout's default branch tip (`origin/HEAD`, else
- * `HEAD`), from the newest commit of the branch its log names (`request.targetBranch`), or from the
+ * `HEAD`), from the newest commit of the branch its log names (`request.startBranch`), or from the
  * branch of the task this one is started on top of (`request.onto`,
  * docs/delivery.md). The user's checkout keeps its working tree and current branch: only a
  * worktree and a branch are added to it.
@@ -16,7 +16,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { TaskOnto } from "../deliver/stack-types.js";
-import type { StartAt } from "../exec/events/task.js";
+import type { StartAt } from "../exec/branch-choice-types.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { folderNames } from "../exec/scratch.js";
 import type {
@@ -28,6 +28,7 @@ import type {
 } from "../exec/workspace.js";
 import type { RepoRef } from "../model/types.js";
 import { taskBranchName } from "../exec/task-branch.js";
+import { telemetry } from "../telemetry/telemetry.js";
 import {
   git,
   gitOk,
@@ -188,7 +189,7 @@ interface NewWorktree {
   /** The task this one is on top of: its branch is where this branch starts. */
   onto?: TaskOnto;
   /** The branch the task starts from, when its log names one. */
-  targetBranch: string | undefined;
+  startBranch: string | undefined;
   /** The commit a task's branch starts at, in the repository it names (`request.startAt`). */
   startAt: StartAt | undefined;
   /** The branch is that of a new round (`request.newRound`): the worktree there is put on it. */
@@ -215,9 +216,8 @@ async function unrecordedBase(
   const { defaultBranch } = await import("./new-branch.js");
   // The landing is not in the checkout by itself, so the branch is fetched also when it is the
   // default one, which is what naming it does.
-  const targetBranch =
-    made.targetBranch ?? (await defaultBranch(made.checkout));
-  return roundBase(made, await firstBase({ ...made, targetBranch }));
+  const startBranch = made.startBranch ?? (await defaultBranch(made.checkout));
+  return roundBase(made, await firstBase({ ...made, startBranch }));
 }
 
 /** Puts the worktree the round before left on the branch of a new one. */
@@ -331,14 +331,15 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         label,
         dir,
         manifest,
-        targetBranch: request.targetBranch,
+        startBranch: request.startBranch,
         startAt: request.startAt,
         newRound: request.newRound === true,
         locks: request.locks,
       };
       if (recorded !== undefined) made.recorded = recorded;
       if (request.onto !== undefined) made.onto = request.onto;
-      prepared.push(await this.worktree(made));
+      const add = () => this.worktree(made);
+      prepared.push(await telemetry.span("git.worktree", {}, add));
     }
 
     this.prepared.set(dir, prepared);

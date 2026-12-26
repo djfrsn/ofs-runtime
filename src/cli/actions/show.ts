@@ -110,10 +110,13 @@ function artifactLines(artifacts: TaskDetail["artifacts"]): string {
 }
 
 /** The branch the task's log names, and what it is to the task; nothing on the default branch. */
-const targetLine = ({ targetBranch }: TaskDetail, what: string): string =>
+const targetLine = (
+  { targetBranch, startBranch }: TaskDetail,
+  what: string,
+): string =>
   targetBranch === undefined
     ? ""
-    : `  target branch: ${targetBranch} (${what})\n`;
+    : `  target branch: ${targetBranch} (${startBranch === undefined ? what : `lands on it; starts from ${startBranch}`})\n`;
 
 /** What a model chose for the task's branch, and why; nothing when none was asked. */
 const choiceLine = ({ branchChoice }: TaskDetail): string =>

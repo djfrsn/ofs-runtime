@@ -6,7 +6,10 @@
  */
 import type { PageBench } from "../bench.ts";
 import {
+  BRANCH_DELETED,
+  BRANCHES_PATH,
   LONG_NAMES,
+  NO_BRANCHES,
   NO_REPOSITORY,
   MAY_NOT_START,
   MAY_START,
@@ -15,6 +18,7 @@ import {
   REQUIRES_CRITERIA,
   START_REFUSED,
   STARTED,
+  UNASKED,
 } from "./seed.ts";
 
 const starts = { overview: ONE_REPOSITORY, answers: MAY_START };
@@ -23,7 +27,11 @@ export const BENCH: PageBench = new Map([
   ["empty", { name: "Nothing written", overview: ONE_REPOSITORY }],
   [
     "several-repositories",
-    { name: "Several repositories", overview: SEVERAL_REPOSITORIES },
+    {
+      name: "Several repositories",
+      overview: SEVERAL_REPOSITORIES,
+      answers: MAY_START,
+    },
   ],
   ["no-repository", { name: "No repository", overview: NO_REPOSITORY }],
   ["long-names", { name: "Long names", overview: LONG_NAMES }],
@@ -58,6 +66,51 @@ export const BENCH: PageBench = new Map([
       overview: ONE_REPOSITORY,
       answers: REQUIRES_CRITERIA,
       act: { status: 422, says: START_REFUSED },
+    },
+  ],
+  [
+    "branches-loading",
+    {
+      name: "The branches are not read yet",
+      ...starts,
+      answers: NO_BRANCHES,
+      awaited: [BRANCHES_PATH],
+      act: { status: 200, says: STARTED },
+    },
+  ],
+  [
+    "branches-unavailable",
+    {
+      name: "The branches cannot be read",
+      ...starts,
+      answers: NO_BRANCHES,
+      act: { status: 200, says: STARTED },
+    },
+  ],
+  [
+    "branches-unasked",
+    {
+      name: "The remote did not say its branches",
+      overview: ONE_REPOSITORY,
+      answers: UNASKED,
+    },
+  ],
+  [
+    "branch-deleted",
+    {
+      name: "A branch was deleted since",
+      overview: ONE_REPOSITORY,
+      answers: BRANCH_DELETED,
+      act: { status: 200, says: STARTED },
+    },
+  ],
+  [
+    "repositories-loading",
+    {
+      name: "The repositories are not known yet",
+      ...starts,
+      awaited: ["/api/overview"],
+      act: { status: 200, says: STARTED },
     },
   ],
   [

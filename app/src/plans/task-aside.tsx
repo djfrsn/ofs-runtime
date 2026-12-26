@@ -5,6 +5,7 @@ import { Icon } from "../kit/icon.tsx";
 import { taskAddress } from "../shell/address.ts";
 import { markOf, type TasksByKey } from "./draft-model.ts";
 import { editedText } from "./draft-words.tsx";
+import type { MarkId } from "./model.ts";
 import { Mark } from "./plan-parts.tsx";
 import type { DocumentData, QueuedTask } from "./queue-reads.ts";
 
@@ -24,12 +25,14 @@ export function TaskChip(props: {
   /** What it is called where the queue does not have it. */
   readonly name: string;
   readonly landed?: boolean;
+  /** How it stands, where the queue alone does not say it. */
+  readonly mark?: MarkId | undefined;
   readonly onPress: (from: HTMLElement) => void;
 }) {
-  const { task, name, landed = false, onPress } = props;
+  const { task, name, landed = false, mark, onPress } = props;
   const words = (
     <>
-      <Mark of={landed ? "done" : markOf(task)} />
+      <Mark of={landed ? "done" : (mark ?? markOf(task))} />
       <span>{task?.title ?? name}</span>
     </>
   );

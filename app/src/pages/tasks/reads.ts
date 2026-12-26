@@ -9,6 +9,7 @@ import { NamedPull } from "../../data/pulls.ts";
 import { Doing } from "../../data/doing-facts.ts";
 import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
+import { States } from "../../data/task-states.ts";
 import { CALLED } from "../../data/title.ts";
 
 const Cost = z.object({
@@ -68,6 +69,8 @@ const Task = z.object({
   blocked: z.literal(true).optional().catch(undefined),
   /** What happens in it now, where the runtime records it. */
   doing: Doing,
+  /** How far it is in the states of its factory. */
+  states: States,
   /** What the last run of its application's guarantees found. */
   guarantees: z
     .object({ kept: z.number(), broken: z.number(), error: z.number() })

@@ -49,6 +49,8 @@ const SEED = {
   "src/exec/keep.ts": "export const keep = 1;\n",
 };
 const RUN = 50;
+/** The message of the commit that broke main, as a landing writes it. */
+const LANDED = "Greet louder (#12)\n\nTicket: X-greet\n\nofs-task: t-abc123";
 const PLAIN = [onWindows("test/cli/greet.test.ts")];
 
 /** This build's `ofs` first on the path, as a command has it from a built runner. */
@@ -110,7 +112,7 @@ async function broken(what: Red[]) {
   );
   const green = refOf(remote, "refs/heads/main");
   const other = copyCheckout(join(temp("other"), "work"), SEED, remote);
-  commitAgain(other, { "broken.txt": "x\n" }, "Greet louder");
+  commitAgain(other, { "broken.txt": "x\n" }, LANDED);
   const red = putOn(remote, other);
   // The landing writes the commit as whoever the checkout names.
   appendFileSync(
@@ -159,7 +161,7 @@ async function broken(what: Red[]) {
       {
         match: ["api", comparePath(green, red)],
         stdout: JSON.stringify({
-          commits: [{ sha: red, commit: { message: "Greet louder" } }],
+          commits: [{ sha: red, commit: { message: LANDED } }],
         }),
       },
       ...pulls,
@@ -206,6 +208,7 @@ async function broken(what: Red[]) {
     tasks,
     events,
     id,
+    show: async () => (await cli(["show", id], opts)).out,
     /** Main is tested with what landed last. */
     tested: (how: Red[] | undefined) => {
       runs.unshift({
@@ -246,7 +249,7 @@ const REPAIR = [
 ];
 
 describe("factory/ when a landing broke main", BESIDE, () => {
-  it("AC4: starts one repair, first in line, and asks after two that did not help", async () => {
+  it("AC3, AC4: starts one repair, first in line, shows its suspects, and asks after two that did not help", async () => {
     const m = await broken(PLAIN);
     expect(m.stages(), JSON.stringify(m.events().at(-1))).toEqual([
       "mend",
@@ -257,6 +260,14 @@ describe("factory/ when a landing broke main", BESIDE, () => {
       key: `${m.red}:${RUN}`,
       urgent: true,
     });
+    // `ofs show` has the suspects: in the request, and as the stage recorded them.
+    const shown = await m.show();
+    expect(shown).toContain(
+      `- ${m.red} "Greet louder (#12)": pull request #12, task t-abc123, ticket X-greet`,
+    );
+    expect(shown).toContain(
+      `"suspects":[{"sha":"${m.red}","title":"Greet louder (#12)","pull":12,"task":"t-abc123","ticket":"X-greet"}]`,
+    );
     // The change stays on main, and a later look starts no second repair.
     await m.go();
     expect(m.tasks()).toHaveLength(1);

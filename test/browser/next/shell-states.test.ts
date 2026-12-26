@@ -1,3 +1,4 @@
+// @walks states words
 /**
  * The control room's frame in every state it can be in, each over its made-up server
  * (`/workbench/shell?state=<id>`), in light and in dark: the state says itself in words, axe finds

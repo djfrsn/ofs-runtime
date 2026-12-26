@@ -171,9 +171,20 @@ describe("one wait for every task of the agent", () => {
     expect(home.statuses(home.ids)).toEqual(home.ids.map(() => "waiting_gate"));
     const morning = home.asked.slice(1);
     expect(morning).toHaveLength(10);
-    // The first of them was over before the second was asked; after it they ran side by side.
+    // The first of them was over before the second was asked, although it reported that it began;
+    // after it they ran side by side.
     expect(morning.slice(0, 2).map(({ beside }) => beside)).toEqual([0, 0]);
     expect(Math.max(...morning.map(({ beside }) => beside))).toBeGreaterThan(0);
+  });
+
+  it("lets the others follow while the first still runs, once it reports the words of a thought", async () => {
+    const home = await eveningWith(3);
+    await home.parallel(3);
+    home.think("The greeting is");
+    home.clock.now = RESET + MINUTE;
+    await home.drain();
+    const [first, second] = home.asked.slice(1);
+    expect([first?.beside, second?.beside]).toEqual([0, 1]);
   });
 
   it("waits on when the agent refuses the first of them again", async () => {

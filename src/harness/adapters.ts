@@ -94,10 +94,7 @@ export interface AdapterConfig {
    * Set by a preset, not by the machine config.
    */
   textOnlyMeta?: JsonObject;
-  /**
-   * The thinking the agent sends is a summary, and the record of a turn says so. Absent where it is
-   * the text itself or nobody knows. Set by a preset, not by the machine config.
-   */
+  /** The agent sends a summary of its thinking; absent where it is the text itself or nobody knows. */
   thinking?: "summary";
   /** How the agent reports its usage limit (`limits.ts`). Set by a preset, not by the machine config. */
   limits?: LimitDialect;
@@ -202,6 +199,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       },
       systemPrompt: "prompt",
       sessionMeta: {},
+      thinking: "summary",
       limits: "codex",
       ways: { callEnds: "usage" },
     },

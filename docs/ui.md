@@ -24,8 +24,9 @@ The second line it prints says what the page does: `answers gates as sam`, `answ
 foreman-bot (delegate)`, `answers no gate, may start tasks` (started inside a coding agent's
 session that names no delegate) or `read-only`.
 
-It loads nothing from another site, and needs no network but for what it shows of a pull request:
-without one that card says so and the rest is whole. If port 7419 is taken, it stops and says
+It loads nothing from another site, and needs no network but for what it shows of a pull request
+and for the branches New task lists: without one that card says so, the list has what this machine
+last fetched, and the rest is whole. If port 7419 is taken, it stops and says
 to choose another with `--port`. Ctrl-C stops it. `ofs start --serve` serves the same page with
 the runner ([One command, and a hosted one](#one-command-and-a-hosted-one)).
 
@@ -330,7 +331,7 @@ computes a number of its own.
 | Cost | The sum of `usage.costUsd` over the task's agent turns (`turn.completed`), judge turns included. A turn that reported no cost is **not reported**, never zero; a sum says how many turns did not report. A task with no turn shows "—". |
 | Cost today / 7 days (per factory) | The same sum over the turns whose event time falls since local midnight (today), or since local midnight six days ago (7 days), up to now. |
 | Turn in flight | The task's latest `turn.started`, unless a `turn.completed` for the same session key came after it. An older unanswered announcement is a turn that died, not one still running: a task's turns are asked one at a time. It counts for nothing (not a turn, not a cost): it only says what is running now, and only on a task whose status is `running`. |
-| Run slots | Slots held in `runtime.db` by live processes, out of `limits.parallelRuns` of the machine config, and the numbers of the factories that have [their own](queue.md#pauses-and-slots). |
+| Run slots | Slots held in `runtime.db` by live processes, out of `limits.parallelRuns` of the machine config, or of the sum of the factories' [own numbers](queue.md#pauses-and-slots) when each has one and that is less. |
 | Tasks at a stage (Blueprint) | Tasks whose status is `queued`, `running`, `waiting_gate` or `waiting_retry` (a command stage waiting to be run again, [`execution.md`](execution.md#running-a-command-again-later)) and whose latest `stage.started` names that stage. A task that has started no stage is at none. |
 | Entries into a stage (Blueprint) | `stage.started` events for that stage, over every task of the factory. The ten most recent are kept with their task and visit number. |
 | Scorer pass rate (Scorers) | Of a validated scorer alone: the `score.recorded` events its agreement record covers (its rubric, a model the record names) with `passed` true, over all of them. A scorer that is not validated has no pass rate in the answer, and one with no such verdict none either, never 0%. |
@@ -429,7 +430,10 @@ workspace, in another home, is outside this task's (decision 190).
 
 Every number but the permission denials and a worker's own turns follows the split; the denials are
 always of the whole range. A worker's own turns (`src/numbers/worker-turns.ts`) are a list beside the
-groups, `workerTurns`, in the answer to `split=worker` alone. The [Workers](ui/workers.md) page shows them.
+groups, `workerTurns`, in the answer to `split=worker` alone. With
+`worker=` or `automation=` in the request too, they are the turns of the tasks that are kept, whoever took them:
+`worker=` keeps the tasks whose last stage turn that worker ran, and its turns in other tasks are left out.
+The [Workers](ui/workers.md) page shows them.
 
 ### The complaints of a factory
 
@@ -634,10 +638,14 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   changed file are as the agent left them.
   `GET /api/bench-source?factory=<id>` lists the branches of the factory's repository, with git
   commands that only read and fetch nothing; a request from another site is refused.
+  `GET /api/factory/<id>/branches` lists the branches every repository of the factory has, for
+  [New task](ui/new-task.md#the-branch). It asks each remote (`git ls-remote`), as a start does, and
+  fetches nothing; when a remote does not answer, it lists what the checkout last fetched and says so
+  (`unasked`).
   `GET /api/factory/<id>/plans` reads [the plan kept as files](#the-plan-kept-as-files) and the
   messages of the default branch's commits in the same way, and `GET /api/factory/<id>/queue` reads
-  [the queue](queue.md#reading-it) with those messages, as the two routes under it do that say what a commit
-  and what a move would do. A third serves a document of a queued task from the factory's store.
+  [the queue](queue.md#reading-it) with those messages, as the routes under it do that say what a commit,
+  a move and the end of a lane would do. Another serves a document of a queued task from the factory's store.
 - **Reads a factory's files only to draw its blueprint and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response, but for what an agent or a
@@ -879,7 +887,8 @@ an agent that sets the person's name gains nothing by it.
 lets an agent start one, and records it as an agent. So a control room that was started inside a
 coding agent's session, or as a worker of a task, may start a task though it answers no gate, and
 the task's `task.created` carries `{ kind: "agent", name: "agent", via: "control-room" }`; one a
-person started records that person. `--read-only` and an access token refuse it as they refuse an
+person started records that person. Where the runtime started the server for a task, the actor also
+has `ofTask` ([events.md](events.md#who-caused-an-event)). `--read-only` and an access token refuse it as they refuse an
 answer.
 
 **Setting a machine up is a person's alone.** `POST /api/act/register` registers a factory from a
@@ -891,8 +900,8 @@ and a worker get 403 with the command, which is stricter than the command line
 **Changing a setting of the machine is a person's alone too**: how many tasks run at once, where a
 factory is read from, and enabling or disabling a plugin for it
 ([Factory settings](ui/settings.md#what-is-changed-here)). Each change from the page is recorded in
-`$OFS_HOME/setting-changes.jsonl`, and the rest of `config.yaml` stays as it is written. The
-Dashboard's **Change** beside Parallel tasks still shows how to open the file.
+`$OFS_HOME/setting-changes.jsonl`, and the rest of `config.yaml` stays as it is written. The slots of
+a factory are a person's to set too, but they are in its queue, with their history. The Dashboard's **Change** beside Parallel tasks still shows how to open the file.
 
 **The session.** `GET /api/session` says which of these the page is (`acts`: `person` or
 `delegate` with the name, or `none` with the reason), whether it may start a task (`start`: `may`,
@@ -937,14 +946,16 @@ A refusal is `{ "error": …, "command": … }`: the reason, and where there is 
 command that gives the same answer from a terminal. No answer carries a CORS header, no cookie is
 set, `form-action 'none'` stays in the policy, and no answer names a path of this machine.
 
-Every answer that names a task has `name`, `ticket` and `standIn`, each only when it is so: `standIn`
-says that the name was derived from the request and no title has taken its place yet.
+An answer that says what a task is called has `name`, `ticket` and `standIn`, each only when it is so: `standIn`
+says that the name was derived from the request and no title has taken its place yet. Some name a task by
+its id alone, as the judge's verdicts after a label walk do.
 
 **Starting a task** is `POST /api/act/start`, behind the same checks. Its body is `factory` (the
 id), `request`, and any of `ticket`, `name`, `criteria`, `documents` and `causedBy` (the landed task
 that caused the problem, as `ofs run --caused-by` takes it; one that cannot be a cause is answered 422). `branch` is optional too: the branch the task starts from and lands on, as
-`ofs run --branch` takes it; one that does not exist is answered 422 with the names that come close, `auto` has a model choose,
-and the page has no field for it. The criteria are text, in the format of
+`ofs run --branch` takes it; one that does not exist is answered 422 with the names that come close, `auto` has a model choose.
+`landsIn` is the branch it lands on when that is another, as `ofs run --lands-in` takes it. The page
+sends both from its [branch button](ui/new-task.md#the-branch). The criteria are text, in the format of
 a criteria file ([`cli.md`](cli.md)), and never the path of one: the server opens no file a page
 names. `documents` is a list of `name` and `content`, the whole text of each file a person chose,
 under the rules of `--attach` ([`execution.md`](execution.md)); for them the body of this act alone
@@ -966,13 +977,14 @@ the factory does not have, and one that is off in its file when no person asks, 
 unknown factory 404, each with the command.
 
 **Changing the queue** is `POST /api/act/queue/<act>`, behind the same checks, for whoever may start a
-task. The acts are `move`, `drop`, `restore`, `undo`, `rename-draft`, `discard-draft`, `commit` and
-`seen`, each through the function its [`ofs queue`](cli.md#the-queue) command calls. Every body has `factory`
-(the id) and `from`, the [version](queue.md#changes) the page read, with the keys, the draft, the place or
+task. The acts are `move`, `drop`, `restore`, `undo`, `pause`, `resume`, `add-lane`, `rename-lane`,
+`order-lanes`, `delete-lane`, `slots`, `lane-slots`, `rename-draft`, `discard-draft`, `commit` and `seen`, each through the function its [`ofs queue`](cli.md#the-queue) command calls. Every body has `factory`
+(the id) and `from`, the [version](queue.md#changes) the page read, with the keys, the draft, the lane, the place or
 the number of the change it is about (`QueueAct`, `src/app/act-queue.ts`). **No act takes the text of a
 task**: a body with a field more is answered 400, an act of another name 404. What was changed since the
 page read it is not written over, but answered 409; what the queue refuses 422, an unknown factory 404, each
-with the command. What an agent's session does here is news in a draft, as from a terminal.
+with the command. What an agent's session does here is news in a draft, and it cannot set the
+factory's number of slots, both as from a terminal.
 
 **Writing an automation's file is a person's alone**, behind the same checks; a delegate, an agent's session
 and a worker get 403. The three acts go through `src/runtime/automation-file.ts`, write in the factory's folder and commit
@@ -1127,8 +1139,8 @@ and a session that is nobody are answered 403 with the command for a terminal (`
 The page reads `GET /api/runner` meanwhile (types in `src/ui/server/api/runner-types.ts`):
 `alive`, `pid` and `startedAt` of the process that holds the home, `stopping` (`after-steps` or
 `now`) once it was asked, `running` (the slots that process holds, with those of a runner that hands
-over to it), `lastActivity` (when the newest
-event of those tasks was written; absent without any), `limit`, `home` (the name of the home's
+over to it), `lastActivity` (when the newest event of those tasks was written; a benchmark's trial
+counts in `running` and not here; absent without any), `limit`, `home` (the name of the home's
 folder), and `serves`: true when
 that runner is the one that serves this control room (`ofs start --serve`: the runner's own record,
 `control-room.json`, names this server's process). It reads `runtime.db` and the stores of those
@@ -1367,7 +1379,8 @@ Builds, then drives the page (`dist/app/page`) in a real browser with Playwright
 vitest (`vitest.browser.config.ts`). Not part of `npm test`. The browser is chosen by
 `OFS_UI_BROWSER`: `chrome` (default: the installed Google Chrome; nothing is downloaded),
 `msedge`, or `chromium` (Playwright's own build: run `npx playwright install chromium` first; CI
-does this and sets `OFS_UI_BROWSER=chromium`).
+does this and sets `OFS_UI_BROWSER=chromium`). `npm run check:browser` starts that browser once and
+names it, or gives the command that installs it.
 
 The fixture home of a run is made in a folder of that run's own (`mkdtemp` under `/tmp` when the
 machine has a writable one, else the system temporary folder) and removed again when the run ends:

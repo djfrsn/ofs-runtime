@@ -1,5 +1,5 @@
 /**
- * Dragging in a draft. A row or a feature is lifted by its handle, or with a mouse anywhere on it.
+ * Dragging in a draft and in the queue. A row or a feature is lifted by its handle, or with a mouse anywhere on it.
  * A line shows where it would stand, and nothing is moved before it is dropped there. Escape puts
  * it back. The handle alone, pressed without moving, opens the menu that does the same.
  */
@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { QueueTarget } from "../../../src/app/act-queue.ts";
 import { scrollerOf } from "../kit/scroller.ts";
 import { dropTarget } from "./draft-model.ts";
 import type { Movable } from "./draft-rows.tsx";
@@ -27,7 +28,23 @@ const liftedOf = (from: HTMLElement): Movable => ({
   grip: from.querySelector<HTMLElement>("[data-grip]")?.dataset["grip"] ?? "",
 });
 
-export type DropAt = Exclude<ReturnType<typeof dropTarget>, undefined>;
+/** A list something can be dropped in: a draft, a lane, the Backlog. */
+export interface LiftPlace {
+  /** The keys that can be moved there, in their order. */
+  readonly order: readonly string[];
+  /** What a drop after its last one, or into it while it is empty, asks for. */
+  readonly end: QueueTarget;
+  /** The same of a drop on what comes next in it. */
+  readonly front?: QueueTarget;
+}
+
+/** Where a drop would go; nothing where it would change nothing. */
+interface Aim {
+  readonly to: QueueTarget | undefined;
+  /** What the line is drawn at, and on which side; `in` an empty list. */
+  readonly zone: HTMLElement;
+  readonly side: "before" | "after" | "in";
+}
 
 interface Point {
   readonly x: number;
@@ -46,34 +63,61 @@ const awayFrom = ({ x, y }: Point, element: Element) => {
   );
 };
 
-function placeAt(
+/** The nearest to the pointer; the first of those that are as near. */
+const nearest = (point: Point, all: readonly HTMLElement[]) =>
+  all
+    .map((one) => ({ one, away: awayFrom(point, one) }))
+    .toSorted((a, b) => a.away - b.away)[0]?.one;
+
+const ROWS = "[data-lift]:not([data-feature])";
+// A feature that is closed shows no row to drop beside.
+const FOR_TASKS = `${ROWS}, [data-feature][data-open="false"]`;
+const FOR_FEATURES = "[data-feature], [data-next]";
+
+/** What a drop beside a row or a feature asks for; nothing where it would change nothing. */
+function targetBeside(
+  { order, end, front }: LiftPlace,
+  moving: readonly string[],
+  zone: HTMLElement,
+  side: "before" | "after",
+): QueueTarget | undefined {
+  // Of a feature those it lists: what comes next may be of it too, and stands apart.
+  const shown = zone.dataset["shown"]?.split("\n") ?? keysOf(zone);
+  const beside = shown.at(side === "before" ? 0 : -1) ?? "";
+  const to = dropTarget(order, moving, { key: beside, side });
+  if (to === undefined) return undefined;
+  if (side === "before" && zone.dataset["next"] !== undefined)
+    return front ?? to;
+  return to === "end" ? end : to;
+}
+
+/** Where a drop of `moving` at the pointer goes. A list may be drawn in several parts, as a lane is. */
+function aimAt(
   root: HTMLElement,
   point: Point,
-  feature: boolean,
-):
-  | { readonly zone: HTMLElement; readonly side: "before" | "after" }
-  | undefined {
-  const zones = [
-    ...root.querySelectorAll<HTMLElement>(
-      feature ? "[data-feature]" : "[data-lift]:not([data-feature])",
-    ),
-    // A feature that is closed shows no row to drop beside.
-    ...(feature
-      ? []
-      : root.querySelectorAll<HTMLElement>(
-          '[data-feature][data-open="false"]',
-        )),
-  ];
-  const [zone] = zones
-    .filter((one) => keysOf(one).length > 0)
-    .map((one) => ({ one, away: awayFrom(point, one) }))
-    .toSorted((a, b) => a.away - b.away);
-  if (zone === undefined) return undefined;
-  const { top, height } = zone.one.getBoundingClientRect();
-  return {
-    zone: zone.one,
-    side: point.y < top + height / 2 ? "before" : "after",
-  };
+  moving: { readonly keys: readonly string[]; readonly feature: boolean },
+  places: ReadonlyMap<string, LiftPlace>,
+): Aim | undefined {
+  const lists = [...root.querySelectorAll<HTMLElement>("[data-place]")];
+  const list = nearest(point, lists);
+  const place = places.get(list?.dataset["place"] ?? "");
+  if (list === undefined || place === undefined) return undefined;
+  const zones = lists
+    .filter(({ dataset }) => dataset["place"] === list.dataset["place"])
+    .flatMap((one) => [
+      ...one.querySelectorAll<HTMLElement>(
+        moving.feature ? FOR_FEATURES : FOR_TASKS,
+      ),
+    ])
+    .filter((one) => keysOf(one).length > 0);
+  const zone = nearest(point, zones);
+  if (zone === undefined) return { to: place.end, zone: list, side: "in" };
+  const { top, height } = zone.getBoundingClientRect();
+  const isNext = zone.dataset["next"] !== undefined;
+  // On what comes next is before it: the rest of the list begins under it.
+  const side =
+    point.y < top + (isNext ? height : height / 2) ? "before" : "after";
+  return { to: targetBeside(place, moving.keys, zone, side), zone, side };
 }
 
 function scrollAt(scroller: Element | null, { y }: Point): void {
@@ -86,6 +130,24 @@ function scrollAt(scroller: Element | null, { y }: Point): void {
   else if (y > to - EDGE) scroller.scrollTop += STEP;
 }
 
+/** What is wider than the page scrolls at its sides, while the pointer is over it. */
+function scrollBeside(root: HTMLElement, { x, y }: Point): void {
+  const wide = root.querySelector("[data-sideways]");
+  if (wide === null) return;
+  const { left, right, top, bottom } = wide.getBoundingClientRect();
+  if (y < top || y > bottom) return;
+  if (x < left + EDGE) wide.scrollLeft -= STEP;
+  else if (x > right - EDGE) wide.scrollLeft += STEP;
+}
+
+/** Beside the pointer, and whole in the window: what comes along is said at the card's end. */
+function stand(card: HTMLElement, { x, y }: Point): void {
+  const past = card.offsetLeft + card.offsetWidth;
+  card.style.translate = `${Math.min(x, window.innerWidth - past)}px ${y}px`;
+}
+
+const prevent = (event: Event) => event.preventDefault();
+
 const stopClick = (click: MouseEvent) => {
   click.preventDefault();
   click.stopPropagation();
@@ -96,13 +158,14 @@ function followPress(given: {
   readonly root: HTMLElement;
   readonly from: HTMLElement;
   readonly press: Pressed;
-  readonly order: () => readonly string[];
+  readonly places: () => ReadonlyMap<string, LiftPlace>;
   readonly ghost: RefObject<HTMLElement | null>;
   readonly onLift: (lifted: Movable | undefined) => void;
-  readonly onStays: (stays: boolean) => void;
-  readonly onDrop: (moved: Movable, to: DropAt) => void;
+  /** Each time a drop would go elsewhere. */
+  readonly onAim: (to: QueueTarget | undefined) => void;
+  readonly onDrop: (moved: Movable, to: QueueTarget) => void;
 }): () => void {
-  const { root, from, press, order, ghost, onLift, onStays, onDrop } = given;
+  const { root, from, press, places, ghost, onLift, onAim, onDrop } = given;
   const start: Point = { x: press.clientX, y: press.clientY };
   const { pointerId } = press;
   const moved = liftedOf(from);
@@ -113,7 +176,7 @@ function followPress(given: {
   let at = start;
   let lifted = false;
   let line: HTMLElement | undefined;
-  let to: DropAt | undefined;
+  let to: QueueTarget | undefined;
   let frame = 0;
 
   const unline = () => {
@@ -122,22 +185,15 @@ function followPress(given: {
   };
   const look = () => {
     scrollAt(scroller, at);
-    if (ghost.current !== null)
-      ghost.current.style.translate = `${at.x}px ${at.y}px`;
-    const place = placeAt(root, at, feature);
-    const beside =
-      place === undefined
-        ? undefined
-        : keysOf(place.zone).at(place.side === "before" ? 0 : -1);
-    to =
-      place === undefined || beside === undefined
-        ? undefined
-        : dropTarget(order(), keys, { key: beside, side: place.side });
-    onStays(to === undefined);
+    scrollBeside(root, at);
+    if (ghost.current !== null) stand(ghost.current, at);
+    const aim = aimAt(root, at, { keys, feature }, places());
+    if (JSON.stringify(aim?.to) !== JSON.stringify(to)) onAim(aim?.to);
+    to = aim?.to;
     unline();
-    if (to !== undefined && place !== undefined) {
-      line = place.zone;
-      line.dataset["drop"] = place.side;
+    if (to !== undefined && aim !== undefined) {
+      line = aim.zone;
+      line.dataset["drop"] = aim.side;
     }
     frame = requestAnimationFrame(look);
   };
@@ -145,7 +201,9 @@ function followPress(given: {
     ended.abort();
     cancelAnimationFrame(frame);
     unline();
-    if (lifted) onLift(undefined);
+    if (!lifted) return;
+    onLift(undefined);
+    onAim(undefined);
   };
   const { signal } = ended;
   const mine = (event: PointerEvent) => event.pointerId === pointerId;
@@ -181,6 +239,8 @@ function followPress(given: {
     { signal },
   );
   window.addEventListener("pointercancel", end, { signal });
+  // On text that is selected the browser would begin a drag of its own, and cancel the pointer.
+  window.addEventListener("dragstart", prevent, { signal });
   window.addEventListener(
     "keydown",
     (event) => {
@@ -188,6 +248,10 @@ function followPress(given: {
       event.preventDefault();
       event.stopPropagation();
       end();
+      // The button is still held: what it goes over now is not selected.
+      window.addEventListener("selectstart", prevent);
+      const free = () => window.removeEventListener("selectstart", prevent);
+      window.addEventListener("pointerup", free, { once: true });
     },
     { signal, capture: true },
   );
@@ -196,24 +260,25 @@ function followPress(given: {
 
 /**
  * `root` holds what can be dragged: each has `data-lift` with its keys, one on a line, and
- * `data-name`; a feature also has `data-feature` and `data-open`.
+ * `data-name`; a feature also has `data-feature` and `data-open`, and `data-shown` with the keys it
+ * lists where those are others; what comes next in a lane has `data-next`. They stand in elements
+ * with `data-place`, the name of their list in `places`.
  */
 export function useLift(given: {
   readonly root: RefObject<HTMLElement | null>;
-  /** The keys of the draft in their order, without those that were removed. */
-  readonly order: readonly string[];
+  readonly places: ReadonlyMap<string, LiftPlace>;
   /** Whether the reader may move anything. */
   readonly may: boolean;
-  readonly onDrop: (moved: Movable, to: DropAt) => void;
+  readonly onDrop: (moved: Movable, to: QueueTarget) => void;
 }) {
-  const { root, order, may, onDrop } = given;
+  const { root, places, may, onDrop } = given;
   const [lifted, lift] = useState<Movable>();
-  const [stays, stay] = useState(false);
+  const [to, aim] = useState<QueueTarget>();
   const ghost = useRef<HTMLDivElement>(null);
-  const now = useRef({ order, onDrop });
+  const now = useRef({ places, onDrop });
   const stop = useRef<() => void>(undefined);
   useEffect(() => {
-    now.current = { order, onDrop };
+    now.current = { places, onDrop };
   });
   useEffect(() => () => stop.current?.(), []);
   const onPointerDown = (press: Pressed) => {
@@ -231,11 +296,11 @@ export function useLift(given: {
       from,
       press,
       ghost,
-      order: () => now.current.order,
+      places: () => now.current.places,
       onLift: lift,
-      onStays: stay,
-      onDrop: (moved, to) => now.current.onDrop(moved, to),
+      onAim: aim,
+      onDrop: (moved, goes) => now.current.onDrop(moved, goes),
     });
   };
-  return { lifted, stays, ghost, onPointerDown };
+  return { lifted, to, stays: to === undefined, ghost, onPointerDown };
 }

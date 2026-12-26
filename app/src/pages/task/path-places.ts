@@ -41,7 +41,8 @@ type Checkpoint = PathMarks["checkpoints"][number];
 
 /**
  * The checkpoints after each step. One of a stage that holds others stands after the last step in
- * it, and one of a small step after the step that is folded into. Where the task stopped is always
+ * it, and one of a small step after the step that is folded into; so does one of a stage that holds
+ * small steps alone. Where the task stopped is always
  * on the path, after a step it went through; any other checkpoint of a stage the path does not have
  * is left out.
  */
@@ -61,9 +62,9 @@ export function placeCheckpoints(
     if (all.includes(stage)) return stage;
     const into = foldedInto.get(stage);
     if (into !== undefined) return into;
-    return did === "stopped"
-      ? (lastInside(stage, ran, holders) ?? ran.at(-1))
-      : lastInside(stage, all, holders);
+    if (did === "stopped") return lastInside(stage, ran, holders) ?? ran.at(-1);
+    const small = lastInside(stage, [...foldedInto.keys()], holders);
+    return lastInside(stage, all, holders) ?? foldedInto.get(small ?? "");
   };
   /** After a step first its own, then that of a small step after it, then from the inside out. */
   const rank = (step: string, { stage }: Checkpoint) =>

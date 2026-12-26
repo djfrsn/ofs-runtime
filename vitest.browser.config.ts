@@ -7,11 +7,14 @@ import { ShardsByTime } from "./test/browser/shards.ts";
 // inherit it.
 process.env["TZ"] = "UTC";
 
-/** How many files run at once. Each has a server and a browser of its own, about two processors' work. */
-const WORKERS = Math.max(
-  1,
-  Math.min(4, Math.floor(availableParallelism() / 2)),
-);
+/**
+ * How many files run at once. Each has a server and a browser of its own, about two processors' work.
+ * The implementer's checkpoint says how many it wants (quality/checkpoint.ts). It is no flag of
+ * Vitest's: that would hold for the files of `ALONE` too.
+ */
+const WORKERS =
+  Number(process.env["OFS_BROWSER_WORKERS"]) ||
+  Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
 
 /**
  * The files that run one at a time, after the others: those that use the system's one clipboard, one

@@ -89,7 +89,7 @@ describe("ofs correct-models", () => {
     );
     expect(run.out).toContain("nothing was added");
     expect(run.err).toBe(
-      "note: `ofs correct-models` is an old spelling, gone in the next version; write `node scripts/correct-models.mjs <file>`\n",
+      "note: `ofs correct-models` is an old spelling, gone in the next version; write `node scripts/correct-models.mjs <file>` in a checkout of the ofs-runtime repository, after `npm run build`: an installed ofs does not have the script\n",
     );
     expect(bodies()).toEqual(before);
   });

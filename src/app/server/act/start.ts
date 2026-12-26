@@ -27,6 +27,7 @@ const runCommand = (body: StartBody) =>
     ...(body.ticket === undefined ? [] : ["--ticket", body.ticket]),
     ...(body.name === undefined ? [] : ["--name", body.name]),
     ...(body.branch === undefined ? [] : ["--branch", body.branch]),
+    ...(body.landsIn === undefined ? [] : ["--lands-in", body.landsIn]),
     ...(body.causedBy === undefined ? [] : ["--caused-by", body.causedBy]),
     "--",
     body.request,

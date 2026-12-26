@@ -8,6 +8,8 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "elapsed",
     surfaces: ["window", "card"],
+    // As wide as its time; opened, the section has a row of full size for each.
+    toScale: ".ofs-time-bar > button",
     states: [
       "section, closed",
       "section, open",

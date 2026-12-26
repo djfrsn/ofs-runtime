@@ -14,6 +14,7 @@ const MOVES: readonly MenuAction[] = [
   { label: "Move up", icon: "up", onAct: nothing },
   { label: "Move down", icon: "down", onAct: nothing },
   { label: "Move to end", icon: "bottom", onAct: nothing },
+  { label: "Pause", icon: "pause", apart: true, onAct: nothing },
 ];
 
 function Pressed({ actions }: { readonly actions: readonly MenuAction[] }) {

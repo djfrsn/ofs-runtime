@@ -1,0 +1,3 @@
+`limits.parallelRuns` in the machine's `config.yaml` now holds for all factories together, also for those with a number of slots of their own. If you gave a factory its own number (`ofs queue slots`), set `limits.parallelRuns` to at least the sum of those numbers, and more when other factories are to run tasks too: the factories without a number share only what is left. `ofs start` warns when the numbers do not fit.
+
+`ofs start --take-over` works from the version before. Tasks that runner already had running beyond the number go on to the end of their step, and the new one starts nothing until fewer run.

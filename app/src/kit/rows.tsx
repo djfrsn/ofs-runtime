@@ -4,6 +4,7 @@
  * coloured dot; a row may be a link as a whole, or open in place to say more. It sorts nothing and
  * has no pages: for that there is `Table`.
  */
+import { ModelWords } from "./agent-mark.tsx";
 import { Fragment, type ReactNode, useState } from "react";
 import { Icon } from "./icon.tsx";
 import { Link } from "./link.tsx";
@@ -29,6 +30,8 @@ interface RowsCell {
   readonly text: string | undefined;
   /** Before the text, in its line: the mark of an agent. */
   readonly before?: ReactNode;
+  /** Its identifier, where that is not its text: the title of it. */
+  readonly known?: string;
   /** Why there is a dash, as its title. */
   readonly why?: string;
   /** An identifier. */
@@ -87,7 +90,7 @@ const Under = (props: NonNullable<RowsCell["under"]>) => (
 );
 
 function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
-  const { text, before, why, mono, strong, series } = cell;
+  const { text, known, before, why, mono, strong, series } = cell;
   const { state, bare, under, of, way } = cell;
   if (text === undefined)
     return (
@@ -102,7 +105,7 @@ function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
         className="ofs-rows-text"
         data-mono={mono || undefined}
         data-strong={strong || undefined}
-        title={text}
+        title={known ?? text}
       >
         {before}
         {text}
@@ -278,7 +281,9 @@ export const RowFact = (props: {
     {props.value === undefined ? (
       <span title={props.why ?? "Not recorded"}>–</span>
     ) : (
-      <strong data-mono={props.mono || undefined}>{props.value}</strong>
+      <strong data-mono={props.mono || undefined}>
+        <ModelWords text={props.value} />
+      </strong>
     )}
     {props.after !== undefined && ` ${props.after}`}
   </span>

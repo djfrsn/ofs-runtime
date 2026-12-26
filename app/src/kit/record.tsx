@@ -11,6 +11,7 @@ import {
 import { CopyButton } from "./copy-button.tsx";
 import { addressOf, type Place } from "./place.ts";
 import "./record.css";
+import { Icon, type IconName } from "./icon.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import { RecordName, type Rename } from "./record-name.tsx";
 import { moveAmongTabs } from "./roving.ts";
@@ -311,6 +312,17 @@ export const FactNote = (props: {
 }) => (
   <span className="ofs-fact-note" title={props.detail}>
     {props.text}
+  </span>
+);
+
+/** Under a value, on a line of its own: how it came to be that. */
+export const FactReason = (props: {
+  readonly icon: IconName;
+  readonly text: string;
+}) => (
+  <span className="ofs-fact-reason">
+    <Icon name={props.icon} size="small" fine />
+    <span>{props.text}</span>
   </span>
 );
 

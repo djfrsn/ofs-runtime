@@ -315,3 +315,16 @@ test("the link of an event is an address that names the same event", () => {
     event: "e-denied1",
   });
 });
+
+test.each([
+  ["completed", 1, /^Completed in 1h 9m 43s$/],
+  ["running", 6, /^Running for \d+m \d+s$/],
+])(
+  "a visit says how it stands and how long it took so far, as its row in the timeline does: %s",
+  async (state, visit, words) => {
+    await open(`elapsed-${state}`, visit);
+    expect(document.querySelector(".ofs-visit-state")?.textContent).toMatch(
+      words,
+    );
+  },
+);

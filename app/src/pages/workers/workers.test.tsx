@@ -15,6 +15,7 @@ import { Shell } from "../../shell/shell.tsx";
 import { FACTORY } from "./seed.ts";
 import {
   bodyOf,
+  costOf,
   iconText,
   lookOfWorker,
   ruleText,
@@ -61,8 +62,9 @@ test("the list: every worker with its model, harness and stages, the numbers of 
   const rows = cells(screen.getByRole("table"));
   expect(rows[0]).toEqual([
     "ForemanChooses the stage that comes next",
-    "made-up-small",
-    "claude-code",
+    "Opus 5.6",
+    // The mark alone: its name is no text.
+    "",
     "Whole task",
     "165",
     "–Quality of Foreman: not built yet",
@@ -84,12 +86,48 @@ test("the list: every worker with its model, harness and stages, the numbers of 
     "$6.10",
   ]);
   expect(rows[6]?.[3]).toBe("Not on a stage yet");
+  // One without a mark has two letters, which are drawn, and its name.
+  expect(rows[6]?.[2]).toBe("made-up-harness");
   const link = screen.getByRole("link", {
     name: /^example\/core\/docs-writer/,
   });
   expect(link.getAttribute("href")).toBe(
     `/${FACTORY.id}/workers/example/core/docs-writer`,
   );
+});
+
+const rowOf = (name: RegExp) => {
+  const found = screen.getByRole("link", { name }).closest("tr");
+  if (found === null) throw new Error("no row");
+  return within(found);
+};
+
+test("AC1, AC3: a model is called by its name with its id as the title, and a harness by its mark, which says its name", async () => {
+  await open("list");
+  const triage = rowOf(/^Triage/);
+  const [name] = triage.getAllByTitle("gemini-helium");
+  expect(name?.textContent).toBe("Gemini Helium");
+  expect(name?.querySelector("[data-mark]")?.getAttribute("data-mark")).toBe(
+    "gemini",
+  );
+  const mark = triage.getByRole("img", { name: "Antigravity" });
+  expect(mark.querySelector('[data-mark="antigravity"]')).not.toBeNull();
+  expect(mark.tabIndex).toBe(0);
+  fireEvent.focus(mark);
+  await pass();
+  expect(screen.getByRole("tooltip").textContent).toBe("Antigravity");
+  // The maker's mark, whoever runs the model.
+  const writer = rowOf(/^example/);
+  const [model] = writer.getAllByTitle("anthropic/claude-sonnet-5-6");
+  expect(model?.textContent).toBe("Sonnet 5.6");
+  expect(model?.querySelector('[data-mark="anthropic"]')).not.toBeNull();
+  expect(writer.getByRole("img", { name: "OpenCode" })).toBeDefined();
+  // An id without such a name stands as it is.
+  expect(
+    rowOf(/^Implementer/)
+      .getAllByTitle("made-up-large")
+      .map((one) => one.textContent),
+  ).toContain("made-up-large");
 });
 
 test("New worker is drawn and off", async () => {
@@ -321,6 +359,30 @@ test("the cost of a worker is of its own turns: a lower bound, an estimate or no
   ]);
   // No turn of it in the 30 days: the only one of which there is no data.
   expect(cost("Release notes")).toEqual(["No data", "No turn in 30 days"]);
+});
+
+/** A worker's five turns, of which none reported a cost and some have no estimate either. */
+const estimatedOnly = (notReported: number) => ({
+  worker: "planner",
+  tasks: ["t-1", "t-2"],
+  turns: 5,
+  cost: { estimated: 5 - notReported, notReported },
+  each: null,
+  estimatedEach: 0.37,
+});
+
+test("an estimate that leaves turns out says how many have none", () => {
+  const note =
+    "Its own 5 turns in 2 tasks in 30 days. An estimate: none reported a cost";
+  expect(costOf(estimatedOnly(0)).note).toBe(note);
+  expect(costOf(estimatedOnly(1)).note).toBe(
+    `${note}, and 1 turn has no estimate either, so the real cost may be higher`,
+  );
+  expect(costOf(estimatedOnly(3))).toEqual({
+    text: "~$0.37",
+    unit: "per task",
+    note: `${note}, and 3 turns have no estimate either, so the real cost may be higher`,
+  });
 });
 
 test("the cost of a worker has a card of its own, and is among the scorer results while scorers are shown", async () => {

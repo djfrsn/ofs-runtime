@@ -106,6 +106,8 @@ function Standing({ task }: { readonly task: QueuedTask }) {
 
 const Bare = (props: {
   readonly editing: boolean;
+  /** It can still be written: it has not begun, and was not removed. */
+  readonly can: boolean;
   readonly onAsk: (at: HTMLElement) => void;
 }) => (
   <div className="ofs-task-bare">
@@ -114,7 +116,7 @@ const Bare = (props: {
         ? "The agent is writing the details"
         : "The request or the acceptance criteria are not written yet"}
     </p>
-    {!props.editing && (
+    {props.can && !props.editing && (
       <Button
         size="small"
         onClick={({ currentTarget }) => props.onAsk(currentTarget)}
@@ -185,6 +187,7 @@ function Contents(props: {
       <div ref={text} className="ofs-task-document" data-kind={document.kind}>
         <BigWindowTitle>{document.name}</BigWindowTitle>
         <QueuedDocument
+          key={`${key} ${document.name}`}
           path={queuedDocumentPath(factory, key, document)}
           document={document}
         />
@@ -204,7 +207,17 @@ function Contents(props: {
           {was !== undefined && <OtherChanges task={task} was={was} />}
           <TaskText
             task={task}
-            bare={<Bare editing={task.editing === true} onAsk={ask} />}
+            bare={
+              <Bare
+                editing={task.editing === true}
+                can={
+                  !gone &&
+                  !removed &&
+                  (task.state === "draft" || task.state === "queued")
+                }
+                onAsk={ask}
+              />
+            }
           />
         </div>
         {!gone && (

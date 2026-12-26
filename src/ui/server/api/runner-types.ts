@@ -17,11 +17,12 @@ export interface RunnerResponse {
   /** The tasks it runs now: the run slots its process holds, and those of a runner that hands over to it. */
   running: number;
   /**
-   * When the newest event of those tasks was written; absent while it runs none. The calls of a turn
+   * When the newest event of those tasks was written; absent while it runs none. A
+   * benchmark's trial counts in `running` and not here. The calls of a turn
    * are written when the turn ends, so during a long turn this is when the turn began.
    */
   lastActivity?: string;
-  /** How many tasks may run at once (`limits.parallelRuns`, and the factories' own numbers); absent while the machine's config is invalid. */
+  /** How many tasks may run at once (`limits.parallelRuns`, or less by the factories' own numbers); absent while the machine's config is invalid. */
   limit?: number;
   /**
    * True when the live runner is the one that serves this control room (`ofs start --serve`): the

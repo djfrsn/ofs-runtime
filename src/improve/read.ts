@@ -104,6 +104,7 @@ function logSignals(
   entry: RegisteredFactory,
   { scorers, improveScorers }: ImproveConfig,
   paths: FactoryPaths,
+  excerpts: boolean,
 ): LogSignals {
   let store: Store;
   try {
@@ -127,6 +128,7 @@ function logSignals(
     improveScorers: new Set(improveScorers),
     workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
     trusts: ({ slug, ...made }) => veil.hides(slug, made) === undefined,
+    excerpts,
   });
   return readable ? { veil, signals } : { signals: [] };
 }
@@ -145,6 +147,8 @@ export interface ReportRequest {
    * tree of a factory read from a branch.
    */
   root?: string;
+  /** `false` makes the log's signals without excerpts (`SignalOptions.excerpts`). Default: true. */
+  excerpts?: boolean;
 }
 
 export interface FactoryImproveReport extends ImproveReport {
@@ -196,7 +200,13 @@ export async function improveReport(
     request.root ?? viewedSourceFolder(entry, env),
   );
   const paths = factoryPaths({ name: entry.name, root: entry.path }, env);
-  const { veil, signals: ofLog } = logSignals(source, entry, config, paths);
+  const { veil, signals: ofLog } = logSignals(
+    source,
+    entry,
+    config,
+    paths,
+    request.excerpts ?? true,
+  );
   // Loaded here: a runner reaches this module and loads nothing of the plugin host without need.
   const { pluginSignals } = await import("./plugin-signals.js");
   const ofPlugins = pluginSignals(entry.id, env);

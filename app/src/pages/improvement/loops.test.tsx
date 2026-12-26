@@ -241,6 +241,8 @@ test("a list without a loop, or that cannot be read, says so", async () => {
   cleanup();
   // A server that does not answer for the automations.
   await open("fields-absent");
+  // It is asked once more a second later, and only then known not to answer.
+  await pass();
   expect(screen.getByRole("region", { name: "Loops" }).textContent).toContain(
     "The loops cannot be read",
   );

@@ -12,7 +12,7 @@ import type {
   ProofRunData,
   VerifyData,
 } from "./evidence-reads.ts";
-import { firstLine } from "./criteria-view.ts";
+import { plainLine } from "./criteria-view.ts";
 import { ago, between, durationText } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
@@ -70,7 +70,7 @@ export const notProvenWords = ({ criteria, notProven }: EvidenceData): string =>
       );
       return one === undefined
         ? said
-        : `“${firstLine(one.text)}”${said.slice(one.id.length)}`;
+        : `“${plainLine(one.text)}”${said.slice(one.id.length)}`;
     })
     .join(", ");
 

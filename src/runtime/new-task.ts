@@ -17,7 +17,8 @@ import {
 } from "../exec/criteria.js";
 import { parseEffort } from "../exec/effort.js";
 import type { TaskTrigger } from "../exec/events.js";
-import type { StartAt, TaskDescription } from "../exec/events/task.js";
+import type { StartAt } from "../exec/branch-choice-types.js";
+import type { TaskDescription } from "../exec/events/task.js";
 import {
   startName,
   taskNameProblem,
@@ -67,6 +68,11 @@ export interface NewTask {
    * chooses it when the task begins (`branch-choice.ts`).
    */
   targetBranch?: string | undefined;
+  /**
+   * The branch the task lands on (`ofs run --lands-in`), when that is another than the one it
+   * starts from. Not beside `auto` or `onto`, which say where the task lands.
+   */
+  landsIn?: string | undefined;
   /** The landed task that caused what this one is to mend (`cause.ts`). */
   causedBy?: CausedBy | undefined;
   /** The automation that starts this task (docs/execution.md). Never given by a person or an agent. */
@@ -126,6 +132,20 @@ function checkedEffort(given: readonly string[]): TaskDescription["effort"] {
   return Object.keys(read.effort).length === 0 ? undefined : read.effort;
 }
 
+/** Why the task cannot be given a branch to land on, or undefined. */
+function landsInProblem({
+  landsIn,
+  onto,
+  targetBranch,
+}: NewTask): string | undefined {
+  if (landsIn === undefined) return undefined;
+  if (onto !== undefined)
+    return "it cannot be given together with onto: a task on top of another lands where that one does";
+  return targetBranch === "auto"
+    ? "it cannot be given together with the branch auto: the task lands on the branch that is chosen"
+    : undefined;
+}
+
 /** What `task.created` records of the task's own fields; throws `NewTaskError` for a wrong one. */
 export function checkedNewTask(task: NewTask): TaskDescription {
   const { risk, ticket, name, trigger, branch, startAt, actor } = task;
@@ -152,6 +172,8 @@ export function checkedNewTask(task: NewTask): TaskDescription {
       "targetBranch",
       "a branch and onto cannot be given together: a task on top of another starts from that task's branch and lands where that one does",
     );
+  const landing = landsInProblem(task);
+  if (landing !== undefined) throw new NewTaskError("landsIn", landing);
   const effort = checkedEffort(task.effort ?? []);
   const criteria = checkedCriteria(task);
   const noDocuments = documentsProblem(task.documents ?? []);

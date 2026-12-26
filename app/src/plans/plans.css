@@ -293,7 +293,8 @@
   list-style: none;
 }
 
-.ofs-plans button {
+/* The queue has buttons of the kit, and rows it shares with a draft. */
+.ofs-plans button:where(:not(.ofs-queue *)) {
   box-sizing: border-box;
   border: 0;
   margin: 0;

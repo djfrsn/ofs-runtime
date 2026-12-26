@@ -1,6 +1,6 @@
 /** The first view of one worker: how it is set up, the policy, its instructions, its stages and tasks. */
 import { useQuery } from "@tanstack/react-query";
-import { AgentMark, ModelMark } from "../../kit/agent-mark.tsx";
+import { AgentMark, ModelLine } from "../../kit/agent-mark.tsx";
 import { Section } from "../../kit/card.tsx";
 import { InPlace } from "../../kit/data-state.tsx";
 import { Stack } from "../../kit/layout.tsx";
@@ -56,10 +56,7 @@ function configOf(worker: WorkerData, map: MapData): ConfigRow[] {
       label: "Model",
       value: (
         <>
-          <code>
-            <ModelMark adapter={worker.adapter} model={worker.model} />
-            {worker.model}
-          </code>
+          <ModelLine id={worker.model} adapter={worker.adapter} />
           {worker.reasoningLevel !== undefined && (
             <ConfigNote text={` · reasoning ${worker.reasoningLevel}`} />
           )}

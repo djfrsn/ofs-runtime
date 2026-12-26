@@ -85,6 +85,20 @@
   line-height: var(--ofs-line-single);
 }
 
+/* As high as the row of a stage, in a quieter voice. */
+.ofs-stages-before {
+  position: relative;
+  display: flex;
+  padding: var(--ofs-pad-stage-row);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-lead);
+}
+
+/* It has no tile to stand out before, also on a phone. */
+.ofs-stages-before > .ofs-stage-fold {
+  margin-inline-start: 0;
+}
+
 /* What opens and closes the stage: its arrow, tile and name, and all of the row but its link. */
 .ofs-stage-fold {
   display: flex;

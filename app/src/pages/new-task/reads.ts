@@ -1,6 +1,6 @@
 /**
- * What New task reads: the repositories of its factory, from the answer the frame already has
- * (`/api/overview`), and from the factory's own file whether a request needs criteria.
+ * What New task reads: the repositories of its factory and their usual branch, from the answer the
+ * frame already has (`/api/overview`); every branch there is, which the server asks the remote for; and from the factory's own file whether a request needs criteria.
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -17,6 +17,7 @@ const Factories = z.object({
       id: z.string(),
       // Absent where the server does not know, or is of a version that does not say.
       repositories: z.array(z.string()).optional(),
+      defaultBranch: z.string().optional(),
     }),
   ),
 });
@@ -28,6 +29,36 @@ export const repositoriesQuery = (ask: Ask, factory: string) =>
     select: (answer: OverviewAnswer): readonly string[] =>
       Factories.parse(answer).factories.find(({ id }) => id === factory)
         ?.repositories ?? [],
+  });
+
+/** The branch a task of `factory` starts from when none is chosen; undefined where nobody says it. */
+export const usualBranchQuery = (ask: Ask, factory: string) =>
+  queryOptions({
+    ...overviewAnswer(ask),
+    select: (answer: OverviewAnswer) =>
+      Factories.parse(answer).factories.find(({ id }) => id === factory)
+        ?.defaultBranch,
+  });
+
+const Branches = z.object({
+  branches: z.array(z.string()),
+  unasked: z.boolean().optional(),
+});
+
+export const branchesKey = (factory: string) => ["branches", factory];
+
+/** The branches of `factory`, once it is known to have a repository. No event tells of a branch. */
+export const branchesQuery = (ask: Ask, factory: string, ready: boolean) =>
+  queryOptions({
+    queryKey: branchesKey(factory),
+    enabled: ready,
+    staleTime: 0,
+    queryFn: async () => {
+      const path = `/api/factory/${encodeURIComponent(factory)}/branches`;
+      const reply = await ask(path);
+      if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
+      return Branches.parse(await reply.json());
+    },
   });
 
 /** How far a line is set in. */

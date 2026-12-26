@@ -2,13 +2,12 @@
 @import "./icon.css";
 @import "../styles/tokens/parts/now.css";
 
-/* One size whatever it says, so nothing about it moves when the thing goes on. */
+/* One width, and as high as the lines it has. */
 .ofs-now-card {
   display: block;
   box-sizing: border-box;
   width: var(--ofs-size-now-card);
   max-width: 100%;
-  height: var(--ofs-size-now-card-high);
   padding: var(--ofs-pad-now-card);
   border: var(--ofs-border-width) solid var(--ofs-line-node);
   border-radius: var(--ofs-radius-lg);

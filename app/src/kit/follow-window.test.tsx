@@ -10,6 +10,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FollowWindow } from "./follow-window.tsx";
 
@@ -252,4 +253,72 @@ test("a row that is asked for is brought to the start with the focus, also one t
   add(80);
   resize();
   expect(area().scrollTop).toBe(1080);
+});
+
+/** The list of which the first rows are put over the others by a press, and taken away by the next. */
+function Over(props: { readonly count: number; readonly over: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <FollowWindow
+      label="Timeline"
+      rows={rowsOf(props.count)}
+      shows="now"
+      turned={open}
+    >
+      {(_shown, putOver) => (
+        <ol>
+          {open && rowsOf(props.over).map((row) => <li key={`over ${row}`} />)}
+          {rowsOf(props.count).map((row) => (
+            <li key={row}>
+              <span onClick={() => putOver(() => setOpen(!open))}>{row}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </FollowWindow>
+  );
+}
+const press = (row: string) =>
+  act(async () => {
+    fireEvent.click(screen.getByText(row));
+    await Promise.resolve();
+  });
+const topOf = (row: string) =>
+  screen.getByText(row).closest("li")?.getBoundingClientRect().top;
+
+test("rows under it that are together as high as the window stay where they are, opened and closed", async () => {
+  render(<Over count={4} over={7} />);
+  const was = topOf("row 4");
+  await press("row 1");
+  expect(topOf("row 4")).toBe(was);
+  await press("row 1");
+  expect(topOf("row 4")).toBe(was);
+});
+
+test("what is put over a newest row as high as the window leaves it where it is, and it is followed on", async () => {
+  last = 400;
+  const { rerender } = render(<Over count={10} over={7} />);
+  expect(topOf("row 10")).toBe(0);
+  await press("row 8");
+  expect(document.querySelectorAll("li")).toHaveLength(17);
+  expect(topOf("row 10")).toBe(0);
+  expect(button()).toBeNull();
+  rerender(<Over count={11} over={7} />);
+  expect(topOf("row 11")).toBe(0);
+  await press("row 9");
+  expect(topOf("row 11")).toBe(0);
+  expect(button()).toBeNull();
+});
+
+test("what is put over a short newest row is in sight from its beginning, and the way back is there", async () => {
+  render(<Over count={1} over={7} />);
+  await press("row 1");
+  expect(document.querySelectorAll("li")).toHaveLength(8);
+  expect(area().scrollTop).toBe(0);
+  resize();
+  expect(area().scrollTop).toBe(0);
+  expect(button()).not.toBeNull();
+  await press("row 1");
+  expect(topOf("row 1")).toBe(0);
+  expect(button()).toBeNull();
 });

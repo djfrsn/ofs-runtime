@@ -47,7 +47,7 @@ const documentOf = (name: string, kind: "html" | "markdown" | "text") => ({
   sha256: `${kind}-of-${name}`.padEnd(64, "0"),
 });
 
-const taskOf = (task: Written): QueuedTask => ({
+export const taskOf = (task: Written): QueuedTask => ({
   request: REQUEST,
   criteria: CRITERIA,
   documents: [],
@@ -67,7 +67,7 @@ const taskOf = (task: Written): QueuedTask => ({
 });
 
 /** Each waits for what is before it, where it names that. */
-const joined = (tasks: readonly QueuedTask[]): QueuedTask[] => {
+export const joined = (tasks: readonly QueuedTask[]): QueuedTask[] => {
   const byKey = new Map(tasks.map((task) => [task.key, task]));
   return tasks.map((task) => ({
     ...task,
@@ -82,7 +82,7 @@ const joined = (tasks: readonly QueuedTask[]): QueuedTask[] => {
   }));
 };
 
-const BARE = { request: "", criteria: [], needsDetails: true };
+export const BARE = { request: "", criteria: [], needsDetails: true };
 const SHEET = documentOf("share-dialog.html", "html");
 const NOTES = documentOf("words.md", "markdown");
 
@@ -309,7 +309,7 @@ const TWO = draftsAnswer(
 );
 
 /** What the made-up server says to any act it takes. */
-const TAKES: MadeUpAct = {
+export const TAKES: MadeUpAct = {
   status: 200,
   says: { version: 42, change: 42, summary: "done", moved: [], notes: [] },
 };

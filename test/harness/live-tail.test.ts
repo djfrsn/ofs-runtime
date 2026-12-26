@@ -166,6 +166,19 @@ it("does not take an agent for thinking that never thought, or that writes or wo
   expect(begun && other.hear(begun)).toHaveLength(1);
 });
 
+it("takes an agent that sends its thinking for thinking from the start of the turn", () => {
+  const { told, hear } = thinking({}, "summary");
+  expect(told.at(-1)?.thoughts).toEqual([
+    { after: 0, at: second(0), text: "", summary: true },
+  ]);
+  // Of one that is not known to, nothing is said before its first thought.
+  expect(thinking().told).toEqual([]);
+  // What it does first ends that, and it thinks again once that is over.
+  const [begun, ended] = call("one", { kind: "read" });
+  expect(begun && hear(begun)).toEqual([]);
+  expect(ended && hear(ended)).toMatchObject([{ after: 1, text: "" }]);
+});
+
 it("keeps secrets and a private key that is being written out of a running thought", () => {
   const { hear } = thinking({ API_TOKEN: "hunter2-hunter2" });
   const text = (piece: string) => hear(thought(piece))?.at(-1)?.text;

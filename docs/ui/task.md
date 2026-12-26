@@ -35,6 +35,9 @@ On the left, from top to bottom:
   after its state, until a person answers ([below](#a-task-that-looks-finished)).
   A task a person landed has one green pill in place of both, **Finished by hand**, with the first
   seven characters of the commit where one is recorded.
+  Where the factory names states, the pill is [how far the task is in them](#the-states-of-a-task).
+- **The rounds** of a task that was opened again, where its factory names states
+  ([below](#a-task-that-was-opened-again)).
 - **The request**, one line with its first words. A press opens all of it, drawn as Markdown, in a bubble as wide as
   the column that lies over what is under the line and moves nothing; a long one scrolls in it. A second press or
   Escape closes it, and so does going on to something else with the focus. Of a task that an automation started the line says
@@ -91,7 +94,7 @@ any other ([Starting and stopping the runner](dashboard.md#starting-and-stopping
 
 On the right: a card of **facts** (status, who started it with [the mark of its kind](tasks.md#who-started-a-task), the stage under its scopes, the attempt
 under way or the attempts of the last visit, and the visits, with their limits, the gates that were
-answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, the branch, the pull request, the digest
+answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, [the branches](#the-branches), the pull request, the digest
 of the factory's files with "changed since" when they changed, the cost, the **agent time**, when it started and ended),
 and **Stages**, the task's path through the blueprint ([below](#the-path-through-the-blueprint)).
 
@@ -141,6 +144,43 @@ counts from its end. It goes on while the page is open. From an hour on "for" ha
 | Completed, Failed, Cancelled | Its end |
 | Finished by hand | When a person finished it |
 
+## The states of a task
+
+A factory may name the states its tasks reach, `Tested` or `Merged`
+([States of a task](../execution.md#states-of-a-task)). The page then says how far the task is in them, before
+all its stages (`app/src/data/task-states.ts` reads `states` of the task). The names are the
+factory's; the page adds none. A task of a factory without states, or from before it named any, has
+nothing of this, and the page has no empty place for it.
+
+**The pill** names the last state reached, then what happens now: **Tested · Waiting on you**. Before
+the first state it says only what happens now. Once the task has completed and every state its
+route needs is reached, it is the name of the last one reached alone. A task that ended well and whose mark then came back red says **Merged · Failed**. The
+[time](#the-time-of-a-state) stands after the pill. Without room the state's name is cut, never what
+happens now. The facts say the same words.
+
+**A press on the pill** lists every state with its mark and how much of what it needs is there ("0 of
+2"; **Not needed** where the task's route needs nothing of it). Escape or a press outside closes the
+list, and the focus is on the pill again. On a phone the pill is the way to the states: the card of the
+stages is under the whole page there.
+
+| Mark | The state |
+| --- | --- |
+| A check in a circle | Is reached |
+| A red cross | Has a stage or a mark that failed |
+| A yellow square | Has the stage the task is at, and the task waits on a person |
+| A ring in the colour of a run | Is begun |
+| A thin ring | Is not come to, or was left by a task that failed or was cancelled |
+
+### A task that was opened again
+
+A task in its second [round](../execution.md#rounds) or a later one has a pill **Round 2** after its state.
+Under the head the rounds before are one row that opens: **Round 1**, and at its end the states it
+reached ("Tested, merged"), or how it ended where it reached none. Opened it has each state with its mark and
+count, and what failed with its reason. Under it a row **Reopened** says why the round began and how long
+ago: the check that failed, as a link where one was given with it, or else the first words of the person's
+comment. The server reads both from the log (`rounds` of the task, `src/ui/server/api/rounds.ts`); a
+mark that came after a round ended counts for that round until the next one begins.
+
 ## The window of the timeline
 
 The timeline (`timeline.tsx`) shows the visit of the stage the task is in, with what came after that visit began; of a
@@ -152,9 +192,17 @@ comes into sight by itself. Who reads on in such a row stays where they are, as 
 - **Every row is closed but the newest**, the rows of a stage that was opened, and a message that was
   never delivered. The newest is the
   last by its time over the timeline and [the messages on their way](#a-message-to-a-worker).
-- **An earlier stage** opens from [the path](#the-path-through-the-blueprint). Where the page has one
-  column the path is out of sight, and the earlier visits are one closed row at the start of the
-  timeline, "7 steps completed", which opens to their rows, each of them closed. The head has the pull request's mark there too.
+- **The earlier stages** are one row at the start of the timeline, "7 earlier stages", which counts the
+  visits that are not shown; a [small step](#small-steps) is not counted, and with none there is no row.
+  A press brings back all of them, in order and each closed, and the row is then open and says how many
+  the next press takes away: all of them, also those that a person opened. They come above the newest stage. Where
+  that is shorter than the window, the window goes to its beginning, so the row that was pressed and the
+  stages under it are in sight. One that fills the window stays where it is on the screen, and who followed
+  it goes on following. A stage that ends while the row is open
+  stays, closed.
+- **An earlier stage** alone opens from [the path](#the-path-through-the-blueprint). It is the same state:
+  the row counts it no more, and counts it again once the path takes it away. Where the page has one
+  column the path is out of sight, under the timeline, and the head has the pull request's mark too.
 - **Who scrolled up stays** where they are when something arrives, and what they see neither closes
   nor leaves until they are back at the newest row. A button over the end of the timeline says "3 new", or is
   only an arrow while nothing is new. It leads to the newest row, at once for who asked for less
@@ -538,7 +586,8 @@ whom, and what answers at gates did to single criteria.
   row, and "Proof" over what the review found. A review of before places were recorded is shown as it was written, without
   links. The id of a criterion is not on the card: it is the title of the row, under the pointer.
 - **Before a review** the head says "Not reviewed yet", or "Not reviewed since they changed" of a
-  list that changed after the last one; each criterion stands there whole, and nothing opens. So do
+  list that changed after the last one; each criterion that nothing has judged stands there
+  whole, with nothing to open (one a proof has judged, and a removed one, is a row that opens). So do
   the proposed ones while a proposal waits at its gate, under "3 proposed, not in force until gate
   criteria is answered"; a worker that could propose none says why.
 - Under a proof plan (docs/proof.md) a proof that passed also makes a criterion met, and one that
@@ -574,6 +623,18 @@ plan, or a decision. Without it there is no tab, and the address opens the timel
 What differs from the board: a flag has no "View change" and a kept file no "Open full size"; a row has no test name (the answer has none);
 the screenshot has no picture and no "Matches"; the flag says the file and the base commit, not
 how long after the proof it changed.
+
+## The branches
+
+Metadata has the branch the task started from (**Branch**) and the one it lands in (**Lands in**),
+each in a row of its own. When a model was asked to choose (`--branch auto`), a line under the branch
+says "Agent's choice", "new" for a branch it had made, and its reason; "pending" until it has chosen,
+with no name yet; or "No agent's choice" with what was wrong, when the factory's branch was taken
+instead. Each row is there only when something recorded says its branch: the task's log, or for
+**Lands in** also the base of its last delivery and the one its factory declares. So a task on the
+default branch that nobody named has no **Branch**, and **Lands in** from its delivery on: the page
+does not guess from the branch the checkout has now. **Task branch** is the task's own branch,
+which the work is on.
 
 ## The documents
 
@@ -999,9 +1060,10 @@ has it. A level the page does not know has no bars.
 ### The name of a model
 
 The page calls a model by its everyday name, made from its id by one rule
-(`app/src/kit/model-name.ts`): `claude-sonnet-5-5` is "Sonnet 5.5", `gpt-5.6-luna` is
-"GPT-5.6 Luna", `kimi-k3` is "Kimi K3". The rule names the families it knows; an id of any other
-stays as it is.
+(`src/model/model-name.ts`, which the server uses too): `claude-sonnet-5-5` is "Sonnet 5.5",
+`gpt-5.6-luna` is "GPT-5.6 Luna", `gemini-4-carbon` is "Gemini Carbon", `kimi-k3` is "Kimi K3". The
+id is the title of the name. The rule names the families it knows; an id of any other stays as it is, and so does
+every id in a file that is shown and in a command that is copied. So it is on every page.
 
 ### What these brought to the kit
 
@@ -1222,9 +1284,10 @@ leads there. It has no row for the start, the end, or a stage that only holds ot
   task went there. A stage that ran and is ahead again stands once, among those ahead.
 - **A gate** stands after its stage once it was asked, approved ahead or passed without being
   opened; one that has the name of its stage is no row, and the stage's row is the one that waits.
-- **A checkpoint** stands after its stage: one the task stopped at or passed, and one ahead while its
-  stage is on the path. One of a stage that holds others stands after the last step listed of those,
-  and one of a [small step](#small-steps) after the step that is folded into. One whose stage is not on
+- **A checkpoint** stands after its stage: one the task stopped at or passed, and, until the task
+  has ended, one ahead while its stage is on the path. One of a stage that holds others stands after the
+  last step listed of those, and one of a [small step](#small-steps), or of a stage that holds only
+  small steps, after the step that is folded into. One whose stage is not on
   the path, as beyond the end of the steps ahead, is not listed.
 
 The dot is green for what is passed, a yellow square where the task waits or is
@@ -1236,14 +1299,26 @@ how many there are and opens them in place: "7 more". Of a task that is over the
 last it was at. The stages ahead have a line of their own after it, "3 more ahead"; one alone is
 listed. Gates and checkpoints are not counted.
 
+**Where the factory names states** the stages stand under them (`path-states.ts`), and nothing is folded to the first
+and the current one. Each state is a row with its mark, its name and its count, without the count once
+it is reached. The one the task is in is open and the others are closed; each opens and closes on a
+press, and what a person opened or closed stays so while the page is open. In a state stand the stages it needs, in the
+order of the factory's file, and its marks, which are no buttons; a mark that failed says why. A
+stage inside one that is a part of the state stands there too, and one the task's route leaves out does
+not. When such a part failed, a stage inside it that passed still says so: the stage the task failed at
+is marked, or, where none of them failed, the part has a row of its own after them. While the task mends a part that failed, that part is ahead again and
+its row says "failed" after its name. The stages of no state before the first one of a state are one row, "4 stages before Tested", which is
+open while the task is in it. One that comes later stands after the state before it.
+
 **The time of a stage** stands at the end of its row, all its visits together, where the server
 [says it](#elapsed-time).
 
 **A press on a step** the task has been at opens its stage in the timeline, every visit of it, and
-scrolls to the first; from another view it goes to the timeline first. A second press closes them.
+scrolls to the first; from another view it goes to the timeline first. A second press takes them away,
+and so does a press on a step whose stages [the row of the earlier ones](#the-window-of-the-timeline) brought back.
 An earlier stage is off the timeline then; the one the task is in stays, with its rows closed but the newest. The row of a stage has an arrow at its
-start; a press on the row of an earlier one closes that visit alone, and the focus goes to the step, or to
-the line that folds it. What was opened is the open page's, and
+start; a press on the row of an earlier one that the path opened takes that visit alone away, and the focus goes to the step, or to
+the line or the state that folds it; one that is there with all the others closes in its place. What was opened is the open page's, and
 is not kept when the page is loaded again. A step the task has not been at is no button.
 
 ### Elapsed time
@@ -1401,8 +1476,9 @@ and of **Mark resolved**; each goes when the server has taken what it was for.
 had (`POST /api/act/task/reopen`). Under them stands what runs again, from
 `/api/task/<id>/reopen`: "Runs again: Implement, Unit tests and 2 more · 1 gate", with all the stages, the gates and
 the branch in its card. Where the server says that it cannot be opened the box is off, with "Cannot be opened
-again", and the page asks again every five seconds, as the steps of the task's end may still run. Words that were
-begun while the task went on open it only after a question, which names what runs again. A cancelled task has it off too, with "Cancelled" and **Retry from** its stage. A session that may not
+again". A refusal that ends by itself (the steps of the task's end still run, or another fix of the same complaints
+does: `forNow` in the answer) is asked again every five seconds. Words that were
+begun while the task went on open it only after a question, which names what runs again, also after a reload. A cancelled task has it off too, with "Cancelled" and **Retry from** its stage. A session that may not
 open it has **Open again from a terminal**, with the command. A message the task ended before leaves its words
 in the field, under "The task has ended." An opening or a retry the server refuses has its reason there, with the
 id of the task taken out, and the command behind **Open again from a terminal** or **Retry from a terminal**.

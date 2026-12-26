@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { extensionStoreFile } from "../../src/plugins/extension-store.js";
 import { MARKUP_SCRIPT } from "../../src/ui/fixture/make-fixture-home.js";
+import { countedReport } from "../../src/ui/server/api/improve.js";
 import type {
   ImproveProposalResponse,
   ImproveResponse,
@@ -82,6 +83,21 @@ describe("GET /api/improve", () => {
     expect(r.patterns.map((p) => p.id).at(-1)).toBe(
       fx().patterns.underThreshold,
     );
+  });
+
+  it("is made of a report that holds no excerpt of the log for its signals", async () => {
+    const { signals, patterns } = await report(`?factory=${docsId()}`);
+    const entry = ui.home.registered().find(({ id }) => id === docsId());
+    if (entry === undefined) throw new Error("no such factory");
+    const made = await countedReport(ui.home, entry);
+    expect(made.patterns.map(({ id }) => id)).toEqual(
+      patterns.map(({ id }) => id),
+    );
+    const held = made.patterns
+      .filter((p) => p.rollup === undefined)
+      .flatMap((p) => p.signals);
+    expect(held).toHaveLength(signals);
+    expect(held.filter((s) => s.excerpt !== undefined)).toEqual([]);
   });
 
   it("says of each pattern what it is: counts, tasks, roll-up, open proposal, and the command for a candidate", async () => {

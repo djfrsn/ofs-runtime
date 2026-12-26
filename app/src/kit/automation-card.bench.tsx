@@ -7,8 +7,8 @@ import {
   RunnerLine,
 } from "./automation-card.tsx";
 import { Button } from "./button.tsx";
+import { Switch } from "./choice.tsx";
 import { Icon } from "./icon.tsx";
-import { PlainPill } from "./record.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
 const end = (on: boolean) => (
@@ -18,7 +18,7 @@ const end = (on: boolean) => (
       Run now
     </Button>
     <EndRule />
-    <PlainPill text={on ? "On in its file" : "Off in its file"} />
+    <Switch label="On" checked={on} onChange={() => undefined} />
   </>
 );
 
@@ -61,7 +61,7 @@ const CARDS: readonly BenchState[] = [
         name="Issues labelled ready"
         to="/storefront/automations/issues"
         fires="Poll · every 5m"
-        about="An issue of the tracker is labelled ready. Make the change it asks for."
+        about="An issue of the tracker is labelled `ready`. Make the change it asks for."
         facts={[
           { label: "Last poll", value: "3m ago · 1 new · started 1" },
           { label: "Next", value: "In 2m" },
@@ -81,7 +81,6 @@ const CARDS: readonly BenchState[] = [
         about="Score a sample of the day's tasks."
         facts={[
           { label: "Last start", value: "Never" },
-          { label: "Next", value: "Switched off in its file", tone: "warn" },
           {
             label: "Asked for",
             value: "10:41 by sam · nothing starts until a runner is on",

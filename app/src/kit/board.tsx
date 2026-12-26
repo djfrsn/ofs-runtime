@@ -16,6 +16,7 @@ import {
   useRowTip,
 } from "./row-tip.tsx";
 import { StartChip } from "./start-mark.tsx";
+import { StateMarks } from "./states.tsx";
 import { TitleWords } from "./title.tsx";
 
 export interface BoardColumn {
@@ -38,7 +39,7 @@ function Card(props: {
   readonly tip: RowTipOf;
   readonly says: boolean;
 }) {
-  const { id, to, mark, state, pill, back, start, at } = props.card;
+  const { id, to, mark, state, pill, back, start, at, states } = props.card;
   return (
     <RowTipLink
       of={props.tip}
@@ -71,6 +72,11 @@ function Card(props: {
         )}{" "}
         {start !== undefined && <StartChip start={start} />}{" "}
         {back !== undefined && <SentBack times={back} />}{" "}
+        {states !== undefined && (
+          <>
+            <StateMarks {...states} />{" "}
+          </>
+        )}
         <RowSince at={at} now={props.now} />
       </span>
     </RowTipLink>

@@ -21,7 +21,7 @@ import { SPLITS, type SplitId } from "./choices.ts";
 import type { Card, CardLink } from "./measures.ts";
 import { CANCELLED, COMPLETED, FAILED } from "./measures.ts";
 import type { GroupData, MeasureData, NumbersData } from "./reads.ts";
-import { NOT_RECORDED, workerCell, written } from "./words.ts";
+import { NOT_RECORDED, workerCell, written, modelCell } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
 /** What a card is drawn from. */
@@ -122,14 +122,16 @@ function SplitView(props: { readonly card: SplitCard; readonly shown: Shown }) {
             ? { kind: "text", text: "All tasks" }
             : chosen.by === "worker"
               ? workerCell(group.key)
-              : {
-                  kind: "mono",
-                  text: group.key,
-                  before: chosen.by === "adapter" &&
-                    group.key !== NOT_RECORDED && (
-                      <AgentMark adapter={group.key} />
-                    ),
-                },
+              : chosen.by === "model"
+                ? modelCell(group.key)
+                : {
+                    kind: "mono",
+                    text: group.key,
+                    before: chosen.by === "adapter" &&
+                      group.key !== NOT_RECORDED && (
+                        <AgentMark adapter={group.key} />
+                      ),
+                  },
         ...Object.fromEntries(
           card.listed.map(({ id, read }) => [id, figure(factory, read(group))]),
         ),

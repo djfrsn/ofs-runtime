@@ -1,4 +1,5 @@
 // @module-tag ordinary
+// @walks words
 /**
  * The line under a task's title in a real browser, over the made-up server
  * (`/workbench/shell?state=task/<id>`): the state with its time, who started the task and its

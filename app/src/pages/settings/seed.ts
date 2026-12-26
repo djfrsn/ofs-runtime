@@ -1,5 +1,6 @@
 /** Made-up answers of the server for the Settings page, one for each state. Every name is made up. */
 import type { DoctorResponse } from "../../../../src/ui/server/api/doctor-types.ts";
+import type { SlotsResponse } from "../../../../src/ui/server/api/slots-types.ts";
 import { madeUpId, minutesAgo } from "../../data/made-up.ts";
 import { UNBROKEN } from "../../kit/samples.ts";
 
@@ -20,9 +21,9 @@ const AGENTS: DoctorResponse["agents"] = [
       notPassed: ["ANTHROPIC_API_KEY"],
     },
     models: {
-      implementer: "model-large",
-      reviewer: "model-medium",
-      other: "model-medium",
+      implementer: "claude-opus-5-6",
+      reviewer: "claude-sonnet-5-5",
+      other: "claude-sonnet-5-5",
     },
   },
   {
@@ -64,7 +65,7 @@ export const SET_UP: DoctorResponse = {
       role: "implementer",
       from: "config",
       adapter: "claude-code",
-      model: "model-large",
+      model: "claude-opus-5-6",
     },
     {
       role: "reviewer",
@@ -73,10 +74,10 @@ export const SET_UP: DoctorResponse = {
       model: "model-review",
       reasoningLevel: "high",
       escalation: { model: "model-review-max" },
-      candidates: [{ adapter: "claude-code", model: "model-medium" }],
+      candidates: [{ adapter: "claude-code", model: "claude-sonnet-5-5" }],
     },
   ],
-  otherRoles: { adapter: "claude-code", model: "model-medium" },
+  otherRoles: { adapter: "claude-code", model: "claude-sonnet-5-5" },
   limits: { parallelRuns: 2 },
   delegates: [
     {
@@ -190,6 +191,41 @@ export const LONG_TEXT: DoctorResponse = {
       folder: { in: "repository", repository: UNBROKEN, path: UNBROKEN },
     },
   ],
+};
+
+/** One factory has a number of slots of its own, and two share what the machine's config says. */
+export const SLOTS: SlotsResponse = {
+  now: minutesAgo(0),
+  factories: [
+    { ...SHOP, running: 1, slots: 2, own: false, reserved: 0, version: 4 },
+    { ...DOCS, running: 0, slots: 1, own: false, reserved: 0, version: 0 },
+    { ...TRAIN, running: 1, slots: 3, own: true, reserved: 1, version: 9 },
+  ],
+  total: 5,
+};
+
+/** Each has its own, so what they shared holds for none. */
+export const OWN_SLOTS: SlotsResponse = {
+  ...SLOTS,
+  factories: SLOTS.factories.map((one) => ({ ...one, own: true })),
+  total: 6,
+};
+
+export const LONG_SLOTS: SlotsResponse = {
+  ...SLOTS,
+  factories: [
+    ...SLOTS.factories,
+    {
+      id: madeUpId("long", 3),
+      name: UNBROKEN,
+      running: 11,
+      slots: 12,
+      own: false,
+      reserved: 0,
+      version: 1,
+    },
+  ],
+  total: 15,
 };
 
 /** `/api/themes` of a server that was given a file of the person's colours. */

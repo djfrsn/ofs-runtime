@@ -3,6 +3,7 @@
  * was checked of them, the signals behind them, and beside those the answer and its history.
  */
 import { useQuery } from "@tanstack/react-query";
+import { ModelWords } from "../../kit/agent-mark.tsx";
 import { Section, Words } from "../../kit/card.tsx";
 import { Ago, CaseStatus, KindBadge } from "../../kit/case-list.tsx";
 import { Command } from "../../kit/command.tsx";
@@ -114,7 +115,11 @@ function factsOf(data: ProposalData): PairRow[] {
     { label: "Proposal", value: proposal.id, mono: true },
     { label: "Pattern", value: proposal.pattern.id, mono: true },
     { label: "Worker", value: session.worker, mono: true },
-    { label: "Model", value: session.model, note: `on ${session.adapter}` },
+    {
+      label: "Model",
+      value: <ModelWords text={session.model} />,
+      note: `on ${session.adapter}`,
+    },
   ];
   if (where.kind === "branch")
     pairs.push(

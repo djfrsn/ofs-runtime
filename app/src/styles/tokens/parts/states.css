@@ -1,0 +1,15 @@
+/* Layer 3, for one part: what `kit/states.css` alone uses. */
+:root {
+  /* From a small mark to the next, and the room of the name after them in a long list. */
+  --ofs-size-states-gap: 4px;
+  --ofs-size-states-name: 80px;
+  /* A line of the list of states, and the row that says why a record was opened again. */
+  --ofs-pad-states-line: 8px 10px;
+  --ofs-pad-states-why: 10px 14px;
+  --ofs-size-states-why: 46px;
+  /* The most of a line that what stands at its end takes. */
+  --ofs-size-states-end: 60%;
+  /* The cards of the rounds: under the head of the record, and from one to the next. */
+  --ofs-size-states-cards-over: 14px;
+  --ofs-size-states-cards-gap: 10px;
+}

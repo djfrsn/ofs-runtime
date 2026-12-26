@@ -7,7 +7,7 @@
 import { taskLabels } from "../deliver/state.js";
 import type { TaskTrigger } from "../exec/event-payloads.js";
 import { type IntervenedBy, newEvent } from "../exec/events.js";
-import type { StartAt } from "../exec/events/task.js";
+import type { StartAt } from "../exec/branch-choice-types.js";
 import { rootRunId } from "../exec/ids.js";
 import { InterventionError } from "../exec/interventions.js";
 import { everLanded } from "../exec/landed.js";

@@ -109,8 +109,12 @@ it("the old runner starts steps again when the one that took over is killed, and
   });
   // It is a runner like any other: it stops when it is asked to, and another can take over from it.
   const third = second();
-  await old.exited;
-  await third.said(/took over from the runner/);
+  expect(await old.exited, old.out).toBe(0);
+  // It had no step to end, so it may be gone before the third could say whom it took over from.
+  expect(old.out).toContain(
+    `another runner (pid ${third.pid}, version 2.0.0) takes over`,
+  );
+  await third.said(/runner started/);
   const stop = await cli(["stop"], { home });
   expect(stop.code, stop.err).toBe(0);
   expect(await third.exited).toBe(0);

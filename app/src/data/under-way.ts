@@ -38,3 +38,13 @@ export function waitOf({
       return undefined;
   }
 }
+
+/**
+ * Whether a check or a command of the task waits for its share of the machine. It holds its slot, so
+ * it counts as running, and its state is said in the words of the wait.
+ */
+export const waitsForMachine = ({
+  status,
+  doing,
+}: Pick<StandingTask, "status" | "doing">) =>
+  status === "running" && doing?.kind === "machine";

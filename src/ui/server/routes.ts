@@ -47,6 +47,7 @@ import { routes as factoryChangeRoutes } from "./api/factory-change.js";
 import { routes as landingRoutes } from "./api/landing.js";
 import { routes as poolRoutes } from "./api/pool.js";
 import { routes as runnerRoutes } from "./api/runner.js";
+import { routes as slotsRoutes } from "./api/slots.js";
 import { routes as reviewPageRoutes } from "./api/review-page.js";
 import { routes as editorRoutes } from "./api/editor.js";
 import { routes as taskCheckpointRoutes } from "./api/task-checkpoints.js";
@@ -55,6 +56,7 @@ import { routes as fileChangeRoutes } from "./api/file-change.js";
 import { routes as stepsAheadRoutes } from "./api/steps-ahead.js";
 import { routes as headlineRoutes } from "./api/headlines.js";
 import { routes as loopFormRoutes } from "./api/loop-form.js";
+import { routes as branchRoutes } from "./api/branches.js";
 import { routes as planRoutes } from "./plans/route.js";
 import { routes as queueRoutes } from "./queue/route.js";
 
@@ -123,6 +125,7 @@ const ROUTES: readonly Route[] = [
   ...factoryChangeRoutes,
   ...poolRoutes,
   ...runnerRoutes,
+  ...slotsRoutes,
   ...runUntilRoutes,
   ...commitRoutes,
   ...reviewPageRoutes,
@@ -133,6 +136,7 @@ const ROUTES: readonly Route[] = [
   ...stepsAheadRoutes,
   ...headlineRoutes,
   ...loopFormRoutes,
+  ...branchRoutes,
   ...planRoutes,
   ...queueRoutes,
 ];

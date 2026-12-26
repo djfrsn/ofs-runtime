@@ -2,6 +2,7 @@
  * The tasks behind a number of a plugin's tab: each with its value, or why it has none, and under
  * them what the values come to.
  */
+import { ModelWords } from "../../kit/agent-mark.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { ButtonLink } from "../../kit/button.tsx";
 import { MetricCard } from "../../kit/metric.tsx";
@@ -140,7 +141,11 @@ export function TasksBehind(props: {
   return (
     <MetricCard
       title={`Tasks behind ${measure.label}`}
-      under={`${row === "" ? "" : `${split === "worker" ? workerCell(row).text : row} · `}${shown.range}`}
+      under={
+        <ModelWords
+          text={`${row === "" ? "" : `${split === "worker" ? workerCell(row).text : row} · `}${shown.range}`}
+        />
+      }
       action={
         <ButtonLink
           text="Close"

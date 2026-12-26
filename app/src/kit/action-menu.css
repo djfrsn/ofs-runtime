@@ -20,6 +20,21 @@
   outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
+/* The line stands in the middle of the room between two kinds of rows. */
+.kit-action[data-apart="true"] {
+  position: relative;
+  margin-top: var(--ofs-size-action-apart);
+}
+
+.kit-action[data-apart="true"]::before {
+  position: absolute;
+  top: calc(-1 * var(--ofs-size-action-apart) / 2);
+  right: var(--ofs-space-2);
+  left: var(--ofs-space-2);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  content: "";
+}
+
 .kit-action > .kit-icon {
   flex: none;
   color: var(--ofs-ink-500);

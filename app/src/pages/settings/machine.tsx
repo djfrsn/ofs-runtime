@@ -22,12 +22,56 @@ import {
 import { OPEN_CONFIG, parallelTasks, useSettingActs } from "./acts.ts";
 import type { GroupPart, Shown } from "./parts.ts";
 import { sourceQuery } from "./reads.ts";
+import { Slots } from "./slots.tsx";
+import { isShared, slotsQuery } from "./slots-read.ts";
 import { Source } from "./source.tsx";
 import { HOME, secondsWords, sinceWords, turnWords } from "./words.ts";
 
-function LocalMachine({ doctor }: Shown) {
-  const { runner, runtime, limits, now } = doctor;
+/** How many tasks the factories without a number of slots of their own run at once, together. */
+function ParallelTasks({ limits }: Shown["doctor"]) {
   const acting = useSettingActs();
+  return (
+    <>
+      <Setting
+        label="Parallel tasks"
+        under={
+          <>
+            The factories without a number of slots of their own share it, and
+            tasks beyond it wait in the queue. A change takes effect at once,
+            for the tasks that wait already too, and no running task is stopped.
+            It is <SettingCode text="limits.parallelRuns" /> in the machine
+            config. {acting.off}
+          </>
+        }
+      >
+        {limits === undefined ? (
+          <SettingValue text="The machine config cannot be read" look="quiet" />
+        ) : (
+          <SettingStepper
+            value={limits.parallelRuns}
+            about="How many tasks run at once"
+            least="At least one task runs"
+            off={acting.off}
+            busy={acting.busy}
+            onChange={(parallelRuns) =>
+              acting.give(parallelTasks({ parallelRuns }))
+            }
+          />
+        )}
+      </Setting>
+      {acting.off !== undefined && limits !== undefined && (
+        <SettingBlock label="To change it, open the machine config in a terminal">
+          <Command look="quiet" command={OPEN_CONFIG} />
+        </SettingBlock>
+      )}
+    </>
+  );
+}
+
+function LocalMachine({ doctor }: Shown) {
+  const { runner, runtime, now } = doctor;
+  const { ask } = useServices();
+  const { data: slots } = useQuery(slotsQuery(ask));
   const running =
     runner.startedAt === undefined
       ? "The server does not say since when."
@@ -69,37 +113,7 @@ function LocalMachine({ doctor }: Shown) {
           about="opens the folder of the runtime's home"
         />
       </Setting>
-      <Setting
-        label="Parallel tasks"
-        under={
-          <>
-            Tasks beyond this wait in the queue. A change takes effect at once,
-            for the tasks that wait already too, and no running task is stopped.
-            It is <SettingCode text="limits.parallelRuns" /> in the machine
-            config. {acting.off}
-          </>
-        }
-      >
-        {limits === undefined ? (
-          <SettingValue text="The machine config cannot be read" look="quiet" />
-        ) : (
-          <SettingStepper
-            value={limits.parallelRuns}
-            about="How many tasks run at once"
-            least="At least one task runs"
-            off={acting.off}
-            busy={acting.busy}
-            onChange={(parallelRuns) =>
-              acting.give(parallelTasks({ parallelRuns }))
-            }
-          />
-        )}
-      </Setting>
-      {acting.off !== undefined && limits !== undefined && (
-        <SettingBlock label="To change it, open the machine config in a terminal">
-          <Command look="quiet" command={OPEN_CONFIG} />
-        </SettingBlock>
-      )}
+      {isShared(slots) && <ParallelTasks {...doctor} />}
       <Setting
         label="Queue tasks while offline"
         under="A task that is queued while no runner runs waits, and starts when the runner comes back. Nothing needs to be turned on for it."
@@ -231,6 +245,7 @@ export const MACHINE: GroupPart = {
   label: "Machine",
   sections: [
     { id: "local-machine", title: "Local machine", Body: LocalMachine },
+    { id: "slots", title: "Slots", Body: Slots },
     { id: "factory-source", title: "Factory source", Body: Source },
     { id: "turn-limits", title: "Turn limits", Body: TurnLimits },
     { id: "schedules", title: "Schedules", Body: Schedules },

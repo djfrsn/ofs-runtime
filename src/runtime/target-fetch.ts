@@ -7,6 +7,7 @@
 import type { SafeGit } from "../deliver/sync-git.js";
 import { trackingFetch } from "../registry/factory-source.js";
 import { repositoryAt } from "../registry/git-files.js";
+import { telemetry } from "../telemetry/telemetry.js";
 
 /** The remote whose branches are the targets, as a task branch is cut from its default branch. */
 export const REMOTE = "origin";
@@ -85,7 +86,11 @@ async function fetchTarget(
   try {
     const safe = await gitIn(dir);
     if ("refused" in safe) return safe.refused;
-    const done = await safe.git(trackingFetch(REMOTE, branch));
+    const done = await telemetry.span(
+      "git.fetch",
+      { feature: "scheduling" },
+      () => safe.git(trackingFetch(REMOTE, branch)),
+    );
     return done.code === 0 ? undefined : causeOf(done.code, done.stderr);
   } catch (error) {
     return error instanceof Error ? error.message : String(error);

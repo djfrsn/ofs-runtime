@@ -137,6 +137,24 @@ export function rerun(run) {
   }
 }
 
+/**
+ * What a commit of main says of the change it is: `{ sha, title }`, with `pull`, the number its title
+ * ends with, and `task` and `ticket` where its message has a line for them.
+ */
+export function changeOf(sha, message) {
+  const [title] = message.split("\n");
+  const pull = /\(#(\d+)\)\s*$/.exec(title)?.[1];
+  const task = /^(?:ofs-)?task[ \t]*:[ \t]*(t-[a-z0-9]{4,16})\s*$/im.exec(message)?.[1];
+  const ticket = /^ticket[ \t]*:[ \t]*(\S{1,64})\s*$/im.exec(message)?.[1];
+  return {
+    sha,
+    title: plain(title, 200),
+    ...(pull && { pull: Number(pull) }),
+    ...(task && { task }),
+    ...(ticket && { ticket: plain(ticket, 64) }),
+  };
+}
+
 // ---- What failed ----
 
 /** A job's name without its shard, and the shard. */
