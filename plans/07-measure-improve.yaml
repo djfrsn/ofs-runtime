@@ -56,8 +56,10 @@ groups:
     title: Test a proposed change with a benchmark before you ship it
   - key: X-old-signals
     title: Remove the automatic counts of old problems
-    note: Waits for your yes
+    note: Approved; starts after the experimental switch and the page fixes
     by: person
+    after:
+    - X-experimental
 releases:
 - needs:
   - scorers
