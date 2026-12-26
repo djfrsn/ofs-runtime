@@ -29,6 +29,8 @@ has severity `error`.
      machine chose ([config.md](config.md#which-agent-the-runtime-uses)), so `roles/unmapped`
      is not raised for a machine any more. `roles/partial` — roles on some workers but not on all —
      comes from the files instead, so step 5 reports it with or without a machine config.
+   - **An old name**, when that file exists too: `roles/old-name`, a warning, for the key
+     `roles.worker`, with what to write. `ofs doctor` has a line of its own for it.
    - **No stronger reviewer**, when that file exists too: `roles/no-escalation`, a warning, for each
      role that reviews and has no `escalation` here, in a factory with a rule for high risk. It says
      what to add. `ofs doctor` gives it as well, also without a config file
@@ -308,6 +310,7 @@ expanded graph.
 | `gate/rework-unknown-answer` | error | x-ofs | code (post-expansion) | A gate's `x-ofs.rework` names an answer the gate does not declare in `x-ofs.answers` (a gate that declares none has no answer to name). |
 | `gate/cancel-answer` | error | x-ofs | code (post-expansion) | A gate's `x-ofs.cancel` names an answer the gate does not declare in `x-ofs.answers`, or one its `x-ofs.rework` names too. |
 | `x-ofs/invalid-role` | error | x-ofs | code (post-expansion) | A worker's `x-role` is not a role name (letters, digits, `-`, `_`), or `x-role` and `x-ofs.role` name different roles. |
+| `x-ofs/old-role` | warning | x-ofs | code (post-expansion) | A worker's role has an old spelling: `x-ofs.role` for `x-role`, or the name `worker` for `implementer`. It means the same for one version, and the message says what to write. |
 | `x-ofs/review-without-role` | error | x-ofs | code (post-expansion) | A review stage (`x-ofs.review`) is staffed by a worker that declares no role (`x-role`). |
 | `roles/partial` | warning | x-ofs | code (post-expansion) | Some workers declare a role (`x-role`) and others do not; the others run on the adapter and model the factory files give them, not on a machine's role mapping. The message names those workers and what each runs on. Mixing is allowed, so this is a warning. |
 | `x-ofs/invalid-review` | error | x-ofs | code (post-expansion) | `x-ofs.review` on a nested scope stage, next to `x-ofs.outputSchema` (a review stage has a fixed result schema), or with an `author` that is not a worker. |

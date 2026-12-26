@@ -95,7 +95,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | factory | `x-ofs.sources` | Component sources for `extends` (git sources and paths relative to the factory root). |
 | factory | `x-ofs.permissions` | The permission policy for agent tool calls: `{ default?, mode?: extend \| replace, rules? }`, each rule with an `action` (allow or deny) and its matchers. |
 | factory | `x-ofs.risk` | `{ default?, rules?, testFiles? }`: the mechanical risk tier of a review from the task's diff (rules on `paths`, `minDiffLines`, `testFilesChanged`). See [`review.md`](review.md). |
-| worker | `x-role` (or `x-ofs.role`) | The worker's role. The machine config's `roles` maps it to an adapter and a model. See [`review.md`](review.md). |
+| worker | `x-role` | The worker's role. The machine config's `roles` maps it to an adapter and a model. See [`review.md`](review.md). |
 | worker | `x-ofs.ui` | `{ icon? }`: the icon of the worker in the control room, by name or as a picture in the worker's folder. It changes nothing a task does. See [Worker icons](#worker-icons). |
 | factory | `x-ofs.improve` | `{ minSignals?, minTasks? }`: when a pattern of signals is a candidate for `ofs improve` (defaults 3 and 2). `worker` and `maxTurns` are read and do nothing. See [`improve.md`](improve.md). |
 | factory | `x-ofs.agentTests` | `{ queue?, prompt? }`: what agents are told about running tests and builds of their own. `queue: true` (default `false`) tells them to use the machine's work pool; `prompt` replaces the default text. See [`work-pool.md`](work-pool.md#what-agents-are-told). |
@@ -211,7 +211,7 @@ A worker's icon is chosen in this order:
        icon: writer        # an icon by name, or ./icon.svg
    ```
 
-2. The one of its role: `x-role` (or `x-ofs.role`), then `workerRole`. A role with the name of an icon
+2. The one of its role: `x-role`, then `workerRole`. A role with the name of an icon
    has that icon, and five have another: `implement` has `implementer`, `review` has `reviewer`, `spec`
    has `planner`, `qa` has `tester`, `reporter` has `writer`.
 3. The robot, `worker`.

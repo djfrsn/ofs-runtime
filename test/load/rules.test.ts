@@ -23,6 +23,7 @@ import { POST_REVIEW_CASES } from "./rule-cases/post-review.js";
 import { PROPOSE_CHANGE_CASES } from "./rule-cases/propose-change.js";
 import { RESOURCE_CASES } from "./rule-cases/resources.js";
 import { REVIEW_RULES_CASES } from "./rule-cases/review-rules.js";
+import { ROLE_CASES } from "./rule-cases/roles.js";
 import { SCHEMA_CASES } from "./rule-cases/schema.js";
 import {
   allRoles,
@@ -58,6 +59,7 @@ const cases: Case[] = [
   ...COMPONENT_CASES,
   ...FACTORY_CASES,
   ...RESOURCE_CASES,
+  ...ROLE_CASES,
   ...AUTONOMY_CASES,
 ];
 

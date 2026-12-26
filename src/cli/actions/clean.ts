@@ -10,7 +10,7 @@ import { taskIdOf } from "../task-ref.js";
 type CleanSelection = Parameters<typeof cleanTasks>[1];
 
 export interface CleanFlags {
-  finished?: boolean;
+  all?: boolean;
   force?: boolean;
   json?: boolean;
 }
@@ -52,7 +52,7 @@ export function cleanAction(
     // A task id, or a ticket key of the factory the current directory chooses (403).
     if (taskId !== undefined)
       selection.taskId = await taskIdOf(runtime, taskId, runtime);
-    if (opts.finished) selection.finished = true;
+    if (opts.all) selection.finished = true;
     if (opts.force) selection.force = true;
     const cleaned = await cleanTasks(runtime, selection);
     const failed = cleaned.some((c) =>

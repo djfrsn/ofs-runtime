@@ -103,7 +103,7 @@ describe("a person at the page", () => {
     expect(twice.status).toBe(409);
     expect(refusal(twice).error).toBe(refused);
     expect(refusal(twice).command).toBe(
-      `ofs reopen ${g.taskId} --reason '${WORDS}' --to implementer`,
+      `ofs reopen ${g.taskId} --note '${WORDS}' --to implementer`,
     );
     expect(await reopenings(g)).toHaveLength(1);
   });
@@ -169,7 +169,7 @@ describe("an agent", () => {
   it("is refused without a delegate's right, at the command line and at the page", async () => {
     const s = await scratchTask("reopen-agent", "failed");
     const asAgent = (...args: string[]) =>
-      cli(["reopen", s.taskId, "--reason", WORDS, "--no-run", ...args], {
+      cli(["reopen", s.taskId, "--note", WORDS, "--no-run", ...args], {
         home: s.home,
         cwd: s.home,
         env: AGENT,
@@ -208,9 +208,9 @@ describe("ofs reopen", () => {
       cli(["reopen", s.taskId, ...args], { home: s.home, env: PERSON });
     const both = ["--from", "implement", "--to", "implementer"];
     for (const [args, words] of [
-      [["--reason", WORDS, ...both], "--from or --to, not both"],
-      [["--reason", WORDS, "--link", "https://x.test"], "only with --check"],
-      [["--from", "implement"], "--reason"],
+      [["--note", WORDS, ...both], "--from or --to, not both"],
+      [["--note", WORDS, "--link", "https://x.test"], "only with --check"],
+      [["--from", "implement"], "--note"],
     ] as const) {
       const refused = await run(...args);
       expect(refused.code, words).toBe(2);
@@ -233,7 +233,7 @@ describe("ofs reopen", () => {
       });
       expect(clean.code).not.toBe(0);
       expect(clean.err).toContain("nothing was removed");
-      const all = await cli(["clean", "--finished"], {
+      const all = await cli(["clean", "--all"], {
         home: s.home,
         env: PERSON,
       });
@@ -241,7 +241,7 @@ describe("ofs reopen", () => {
       expect(all.out).toContain(s.taskId);
       expect(all.out).toContain("held by a live process");
       const refused = await cli(
-        ["reopen", s.taskId, "--reason", WORDS, "--no-run"],
+        ["reopen", s.taskId, "--note", WORDS, "--no-run"],
         { home: s.home, env: PERSON },
       );
       expect(refused.code).not.toBe(0);

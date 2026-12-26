@@ -43,6 +43,7 @@ import { delegatesSchema } from "./delegates.js";
 import { editFile, editOf } from "./config-edit.js";
 import { replaceFile } from "./config-file.js";
 import { POLL_KEEP } from "../exec/poll-types.js";
+import { rolesAsRead, type OldName } from "./old-names.js";
 import { removedKey, removedKeys } from "./removed-keys.js";
 
 /** A configuration problem: the file cannot be read, parsed or validated. */
@@ -245,7 +246,10 @@ type FileConfig = z.output<typeof configSchema>;
 export type MachineConfig = FileConfig & {
   defaultHarness: string;
   harness: HarnessChoice;
+  /** The names in the file that work for one version, each with what to write (docs/removed.md). */
+  oldNames?: OldName[];
 };
+
 export type RoleMapping = z.output<typeof roleSchema>;
 export type RegisteredFactory = z.output<typeof factoryEntrySchema>;
 
@@ -318,10 +322,7 @@ export function readConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): MachineConfig {
   const config = withHarness(readWritten(env), withEnvFile(env));
-  const role = config.roles?.["implementer"] ?? config.roles?.["worker"];
-  if (role === undefined) return config;
-  const roles = { ...config.roles, implementer: role, worker: role };
-  return { ...config, roles };
+  return { ...config, ...rolesAsRead(config.roles) };
 }
 
 const readConfigFile = parsedOnce((text) => parseConfig(parse(text)));

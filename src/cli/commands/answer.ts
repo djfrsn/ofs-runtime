@@ -16,7 +16,7 @@ export const answerCommand: CliCommand = {
       .argument("[choice]", "one of the gate’s allowed answers")
       .option(
         "--text <text>",
-        "free text answer (or a note next to the choice)",
+        "your answer in words: the whole answer at a gate without choices, or beside the choice",
       )
       .option(
         "--criteria <file>",

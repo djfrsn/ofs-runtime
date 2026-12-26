@@ -277,7 +277,7 @@ it("AC7: what a model found is decided by a person alone, and with a reason", as
 it("AC8: a task whose file or exam is changed has passed nothing, and is checked again", async () => {
   const home = await homeWith(areaTask());
   await check(home);
-  await home.ofs(["bench", "accept", "past", "area", "--reason", "fine"]);
+  await home.ofs(["bench", "accept", "past", "area", "--note", "fine"]);
   const states = async (): Promise<TaskState[]> =>
     JSON.parse((await home.ofs(["bench", "tasks", "past", "--json"])).out);
   expect(passed(await states())).toBe(4);

@@ -118,6 +118,7 @@ function limitFactory(
 }
 
 const GATE = { gate: true, accept: "ship" };
+const BOTH_FORMS = [GATE, { accept: "ship" }];
 
 /**
  * Runs a task to its end, or to the first gate the script has no answer for: `drive` demands an
@@ -186,8 +187,8 @@ describe("the default: the task fails at the limit", () => {
 });
 
 describe("the gate the runtime opens", () => {
-  it("opens with no model turn, as the runtime's own gate", async () => {
-    const { outcome, events, agent } = await run(GATE);
+  it.each(BOTH_FORMS)("opens for %j with no model turn", async (atLimit) => {
+    const { outcome, events, agent } = await run(atLimit);
     expect(outcome.status).toBe("waiting_gate");
     const gates = opened(events);
     expect(gates).toHaveLength(1);

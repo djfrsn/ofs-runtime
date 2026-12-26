@@ -302,7 +302,7 @@ function its command calls:
 | **Yes, it's finished** | The question of a task that looks finished | `ofs resolve <task> --confirm <sha>`, at once, with the whole id of the commit on the page |
 | **No, it isn't** | The same question | `ofs resolve <task> --refuse <sha>`, at once, with the same id |
 | **Move to the present files** | The row **Definition**, for a task that runs on older files than the factory has now | `ofs accept <task>`, at once. A refusal is a toast |
-| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, with a field for the reason (`--reason`), then `ofs cancel <task>`: a runner that works on the task stops it. A person may leave the reason out; for a delegate the button of the question is off until one is written. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does. A refusal is a toast |
+| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, with a field for the reason (`--note`), then `ofs cancel <task>`: a runner that works on the task stops it. A person may leave the reason out; for a delegate the button of the question is off until one is written. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does. A refusal is a toast |
 
 Whether the session may give them is asked of the server for each (`GET /api/session/task/<task
 id>`). A person may give all of them. **A delegate's control room** may do what the same delegate

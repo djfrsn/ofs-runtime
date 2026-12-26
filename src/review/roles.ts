@@ -1,5 +1,5 @@
 /**
- * Roles: a worker declares a role in the factory (`x-role: reviewer`, or `x-ofs.role`), and the
+ * Roles: a worker declares a role in the factory (`x-role: reviewer`), and the
  * machine config maps each role to an adapter and a model (`roles:` in `$OFS_HOME/config.yaml`).
  * Factory files never name the machine's models for a role; the machine does. See docs/review.md.
  */
@@ -21,6 +21,14 @@ export type { RoleMapping };
 /** Role names: what workers declare with `x-role`, and the keys of the machine config's `roles`. */
 export const ROLE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
+/** The role that makes the change, and its older name, which means the same for one version. */
+export const IMPLEMENTER = "implementer";
+export const OLD_IMPLEMENTER = "worker";
+
+/** The name to write for a role. */
+export const roleToWrite = (role: string): string =>
+  role === OLD_IMPLEMENTER ? IMPLEMENTER : role;
+
 /** The role of the agent that checks a change after it was merged (docs/review.md). */
 const QA_ROLE = "qa";
 
@@ -29,7 +37,7 @@ function isObject(v: Json | undefined): v is JsonObject {
 }
 
 /**
- * The role a worker declares: `x-role` in its frontmatter, else `x-ofs.role`. One canonical
+ * The role a worker declares: `x-role` in its frontmatter, else its old spelling `x-ofs.role`. One canonical
  * value; the loader reports a worker whose two forms disagree.
  */
 export function workerRole(

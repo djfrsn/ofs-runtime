@@ -1,6 +1,10 @@
 /** Version selection across several component sources (§4.1). */
 import { afterAll, describe, expect, it } from "vitest";
 import { validateFactory } from "../../src/load/index.js";
+import {
+  componentSourceOptions,
+  defaultConfig,
+} from "../../src/registry/config.js";
 import { writeTestRegistry } from "../helpers/registry.js";
 import {
   cleanupFixtures,
@@ -52,6 +56,32 @@ describe("version selection (§4.1)", () => {
     expect(diagnostics.map((d) => [d.code, d.file])).toEqual([
       ["automations/unknown-stage", "automations/nightly/automation.md"],
     ]);
+  });
+
+  it("`sources` of the machine config are looked in after the factory's own, in their order", async () => {
+    const f = factory({
+      worker: "foreman",
+      start: { to: "work" },
+      stages: { work: { extends: "warp/loop@^2", to: "end" } },
+    });
+    for (const name of ["own", "one", "two"])
+      writeTestRegistry(f.path(`../${name}`));
+    const paths = ["one", "two"].map((name) => ({
+      path: f.path(`../${name}`),
+    }));
+    const options = componentSourceOptions({
+      ...defaultConfig(),
+      sources: paths,
+    });
+    const usedWith = async () => {
+      const { effective, diagnostics } = await validateFactory(f.root, options);
+      expect(diagnostics).toEqual([]);
+      return effective?.components[0]?.source;
+    };
+    f.set(F, ["x-ofs"], { sources: [{ path: "../own" }] });
+    expect(await usedWith()).toBe("path:../own");
+    f.del(F, ["x-ofs"]);
+    expect(await usedWith()).toBe("path:one");
   });
 
   it("caller sources come after the factory sources", async () => {

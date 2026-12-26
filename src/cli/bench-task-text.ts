@@ -35,7 +35,7 @@ export function taskStateText(suite: string, state: TaskState): string {
       if (found.length > 0)
         lines.push(`  ${title}`, ...found.map((gap) => `    - ${gap}`));
     lines.push(
-      `  decide: ofs bench accept ${suite} ${task} --reason "<why>"   or   ofs bench leave-out ${suite} ${task} --reason "<why>"`,
+      `  decide: ofs bench accept ${suite} ${task} --note "<why>"   or   ofs bench leave-out ${suite} ${task} --note "<why>"`,
     );
   }
   return `${lines.join("\n")}\n`;

@@ -12,7 +12,7 @@ import { taskIdOf } from "../task-ref.js";
 const COMMAND = { name: "cancel", action: "cancel a task" } as const;
 
 export interface CancelFlags {
-  reason?: string;
+  note?: string;
   /** `--as <delegate>`: cancel as a delegate this machine declares, not as a person. */
   as?: string;
 }
@@ -25,7 +25,7 @@ export function cancelAction(
   return withRuntime(context, async (runtime) => {
     const giver = commandGiver(context, runtime, COMMAND, opts.as);
     const cancellation: CancelOptions = {};
-    if (opts.reason !== undefined) cancellation.reason = opts.reason;
+    if (opts.note !== undefined) cancellation.reason = opts.note;
     // The factory's `x-ofs.finally` steps run in this process when no runner
     // holds the task, so the command can take as long as they do (docs/cli.md).
     cancellation.onFinallyStep = (step) =>

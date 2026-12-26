@@ -52,7 +52,7 @@ describe("ofs gate note: a person's note", () => {
   it("goes through the human channel: it is refused inside a coding agent's shell", async () => {
     const g = await atShipGate(temp, "channel");
     const refused = await g.run(
-      ["gate", "note", g.gateId, "--text", "looking"],
+      ["gate", "note", g.gateId, "--note", "looking"],
       { ...AGENT_SHELL, now: BASE },
     );
     expect(refused.code).toBe(2);
@@ -66,11 +66,11 @@ describe("ofs gate note: a person's note", () => {
     const g = await atShipGate(temp, "text");
     const missing = await g.run(["gate", "note", g.gateId], { now: BASE });
     expect(missing.code).toBe(2);
-    expect(missing.err).toContain("--text is required");
+    expect(missing.err).toContain("--note is required");
 
     const empty = await note(g, "   ");
     expect(empty.code).toBe(2);
-    expect(empty.err).toContain("--text is empty");
+    expect(empty.err).toContain("--note is empty");
 
     // Every way of ending a line, and the characters that rewrite a terminal's display: the note
     // is printed on the gate's own line in `ofs inbox`, and nothing in it may move the rest.
@@ -100,22 +100,22 @@ describe("ofs gate note: a person's note", () => {
     const long = await note(g, "x".repeat(201));
     expect(long.code).toBe(2);
     expect(long.err).toContain(
-      "at most 200 characters, and this --text has 201",
+      "at most 200 characters, and this --note has 201",
     );
 
     // Characters, not the units JavaScript stores them in: 201 emoji are 201 characters, not 402.
     const tooManyEmoji = await note(g, "\u{1F642}".repeat(201));
     expect(tooManyEmoji.code).toBe(2);
     expect(tooManyEmoji.err).toContain(
-      "at most 200 characters, and this --text has 201",
+      "at most 200 characters, and this --note has 201",
     );
 
     const both = await g.run(
-      ["gate", "note", g.gateId, "--text", "looking", "--clear"],
+      ["gate", "note", g.gateId, "--note", "looking", "--clear"],
       { now: BASE },
     );
     expect(both.code).toBe(2);
-    expect(both.err).toContain("--text and --clear ask for opposite things");
+    expect(both.err).toContain("--note and --clear ask for opposite things");
     expect(await payloads(g, "gate.noted")).toEqual([]);
 
     // The spaces around the text are taken off, and the note is what is left. Two hundred emoji
@@ -140,7 +140,7 @@ describe("ofs gate note: a person's note", () => {
     );
 
     const unknown = await g.run(
-      ["gate", "note", "g-nosuchgate", "--text", "looking"],
+      ["gate", "note", "g-nosuchgate", "--note", "looking"],
       { now: BASE },
     );
     expect(unknown.code).toBe(2);
@@ -213,7 +213,7 @@ describe("ofs gate note --as: a delegate's note", () => {
       "foreman-bot": { gates: [{ factory: g.factory, gate: "ship" }] },
     });
     const refused = await g.run(
-      ["gate", "note", g.gateId, "--text", "looking", "--as", "foreman-bot"],
+      ["gate", "note", g.gateId, "--note", "looking", "--as", "foreman-bot"],
       { env: { OFS_AGENT_SESSION: "1" }, interactive: false, now: BASE },
     );
     expect(refused.code).toBe(2);
@@ -258,7 +258,7 @@ describe("the note of a gate over time", () => {
     const shown = parseJson(
       z.looseObject({ gate: gateJson }),
       (
-        await g.run(["gate", "note", g.gateId, "--text", "third", "--json"], {
+        await g.run(["gate", "note", g.gateId, "--note", "third", "--json"], {
           now: BASE + 2 * MINUTE,
         })
       ).out,

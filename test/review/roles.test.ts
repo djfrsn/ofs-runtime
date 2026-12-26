@@ -212,8 +212,8 @@ describe("roles in the factory, models per machine", () => {
     const mixed = checkReviewRules(
       factory([
         foreman,
-        worker("implementer", { "x-role": "worker" }),
-        worker("reviewer", { "x-ofs": { role: "reviewer" } }),
+        worker("implementer", { "x-role": "implementer" }),
+        worker("reviewer", { "x-role": "reviewer" }),
       ]),
     );
     expect(mixed).toEqual([
@@ -227,14 +227,14 @@ describe("roles in the factory, models per machine", () => {
     expect(mixed[0]?.message).toContain("1 of 3 workers declare no role");
     expect(mixed[0]?.message).toContain("foreman on claude-code/sonnet");
     expect(mixed[0]?.message).toContain(
-      "With a role: implementer (worker), reviewer (reviewer)",
+      "With a role: implementer (implementer), reviewer (reviewer)",
     );
   });
 
   it("no warning when every worker has a role, and none when no worker has one", () => {
     const all = [
       worker("foreman", { "x-role": "foreman" }),
-      worker("implementer", { "x-role": "worker" }),
+      worker("implementer", { "x-role": "implementer" }),
       worker("reviewer", { "x-role": "reviewer" }),
     ];
     expect(checkReviewRules(factory(all))).toEqual([]);

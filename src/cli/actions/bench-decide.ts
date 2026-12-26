@@ -12,7 +12,7 @@ export async function benchDecideAction(
   context: CliContext,
   accepted: boolean,
   { suite, tasks }: { suite: string; tasks: string[] },
-  opts: { reason: string; factory?: string },
+  opts: { note: string; factory?: string },
 ): Promise<void> {
   await withRuntime(context, async (runtime) => {
     humanTerminal(context, runtime, "decide on a benchmark task");
@@ -20,7 +20,7 @@ export async function benchDecideAction(
     const states = await decideTasks(
       runtime,
       entry,
-      { suite, tasks, accepted, reason: opts.reason },
+      { suite, tasks, accepted, reason: opts.note },
       personActor(runtime),
     );
     context.io.stdout(states.map((s) => taskStateText(suite, s)).join(""));

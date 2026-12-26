@@ -1,8 +1,9 @@
 import type { NoteOptions } from "../actions/gate-note.js";
 import type { CliCommand } from "../context.js";
+import { oldOption } from "../old-option.js";
 
 /**
- * `ofs gate note <gate> --text "<text>" [--as <delegate>] [--json]` and
+ * `ofs gate note <gate> --note "<text>" [--as <delegate>] [--json]` and
  * `ofs gate note <gate> --clear [--as <delegate>] [--json]`: say on an open gate that you are
  * looking at it. It answers nothing (docs/cli.md).
  */
@@ -16,7 +17,8 @@ export const gateCommand: CliCommand = {
         "Say on an open gate that you are looking at it and what you are doing (it answers nothing and stops nobody from answering)",
       )
       .argument("<gate-id>", "the gate id, as ofs gates shows it")
-      .option("--text <text>", "what you are doing, one line")
+      .option("--note <text>", "what you are doing, one line")
+      .addOption(oldOption("--text <text>", "--note"))
       .option("--clear", "withdraw the note the gate carries now")
       .option(
         "--as <delegate>",

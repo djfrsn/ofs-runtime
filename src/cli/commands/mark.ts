@@ -1,9 +1,10 @@
 import type { MarkFlags } from "../actions/mark.js";
 import type { CliCommand } from "../context.js";
+import { oldOption } from "../old-option.js";
 
 /**
  * `ofs mark [<mark> <green|red> --commit <sha>] [--task <task> ...] [--link <url>]
- * [--reason <text>] [--factory F] [--as <delegate>] [--json]`.
+ * [--note <text>] [--factory F] [--as <delegate>] [--json]`.
  */
 export const markCommand: CliCommand = {
   register(program, context) {
@@ -20,7 +21,8 @@ export const markCommand: CliCommand = {
         "only these tasks, by id or ticket key; a red mark is on no task without it",
       )
       .option("--link <url>", "where to read more, e.g. the CI run")
-      .option("--reason <text>", "why, in one short line")
+      .option("--note <text>", "why, in one short line")
+      .addOption(oldOption("--reason <text>", "--note"))
       .option("--factory <factory>", "factory name, id or path")
       .option(
         "--as <delegate>",

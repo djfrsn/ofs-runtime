@@ -63,19 +63,19 @@ function openGate(store: Store, gateId: string, action: string): GateRecord {
 function validText(text: string, action: string): string {
   if (NOT_ONE_LINE.test(text))
     throw new GateNoteError(
-      `refusing to ${action}: a note is one line of plain text, and this --text holds a line break or a control character.`,
+      `refusing to ${action}: a note is one line of plain text, and this --note holds a line break or a control character.`,
     );
   const one = text.trim();
   if (one === "")
     throw new GateNoteError(
-      `refusing to ${action}: --text is empty, and a note says what someone is doing.`,
+      `refusing to ${action}: --note is empty, and a note says what someone is doing.`,
     );
   // Characters, not the units JavaScript stores them in: an emoji is one character here, as it is
   // for the person who typed it, and a note of 200 of them is a note of 200 characters.
   const characters = [...one].length;
   if (characters > GATE_NOTE_TEXT_MAX)
     throw new GateNoteError(
-      `refusing to ${action}: a note is at most ${GATE_NOTE_TEXT_MAX} characters, and this --text has ${characters}.`,
+      `refusing to ${action}: a note is at most ${GATE_NOTE_TEXT_MAX} characters, and this --note has ${characters}.`,
     );
   return one;
 }

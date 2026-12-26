@@ -13,7 +13,12 @@ import type {
   EffectiveWorker,
 } from "../model/types.js";
 import type { RoleMapping } from "../registry/config.js";
-import { mappedHarness, roleAdapters, workerRole } from "./roles.js";
+import {
+  mappedHarness,
+  roleAdapters,
+  roleToWrite,
+  workerRole,
+} from "./roles.js";
 type Workers = Pick<EffectiveFactory, "workers">;
 
 /** The factory as its files resolve, before any role, and what this machine makes of it. */
@@ -44,7 +49,7 @@ function adviceFor({
         ? `Give worker ${workerId} a role (\`x-role\`) and name another agent for that role`
         : "Name another agent for the role";
     const keys = adapters[harness]?.ways?.attendedUnlessKey ?? [];
-    return `${add} under \`candidates\` in the machine config ($OFS_HOME/config.yaml): \`roles.${role ?? "<role>"}: { adapter: ${harness}, model: ${model || "<model>"}, candidates: [{ adapter: <adapter>, model: <model> }] }\`. Or give ${harness} an API key to work with (${keys.join(" or ")}; docs/harness.md, "Google's terms").`;
+    return `${add} under \`candidates\` in the machine config ($OFS_HOME/config.yaml): \`roles.${role === undefined ? "<role>" : roleToWrite(role)}: { adapter: ${harness}, model: ${model || "<model>"}, candidates: [{ adapter: <adapter>, model: <model> }] }\`. Or give ${harness} an API key to work with (${keys.join(" or ")}; docs/harness.md, "Google's terms").`;
   };
 }
 

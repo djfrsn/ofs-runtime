@@ -37,17 +37,24 @@ Task and gate ids (`t-k3m9qa`, `g-x7cw2p`) are looked up across every registered
 
 ## Older names
 
-These names were changed (915). The older one stays as an alias and does the same:
+These names were changed (915, D-one-spelling-1). The older one does the same:
 
 | Name | Alias |
 | --- | --- |
 | `ofs gates` | `ofs inbox` |
 | the role `implementer`: the key `roles.implementer` of the machine config ([`config.md`](config.md)), `x-role: implementer` of a factory's worker, `ofs run --effort implementer=<level>` and `effort` of the MCP tool `start_task` | `worker` in the same places |
+| `--note <text>`, the words added to `ofs cancel`, `ofs reopen`, `ofs mark`, `ofs improve dismiss`, `ofs bench accept` and `ofs bench leave-out` | `--reason` |
+| `--note <text>` of `ofs gate note` | `--text` |
+| `ofs clean --all` | `ofs clean --finished` |
+| `--configuration` and `--trials` of `ofs bench reviewers` | `--config` and `--repeat` |
+
+An older option is not in the help and says nothing. In the machine config and in `x-role` the name
+`worker` works for one version: `ofs validate` and `ofs doctor` warn and say what to write.
 
 No other command and no MCP tool was renamed (the tool for open gates was `list_gates` already).
 
 **Not renamed**: the event types in a task's log, the field names of JSON answers and of the
-control room's API, ids, and the flags that existed. So a task's effort for the implementer is
+control room's API and ids. So a task's effort for the implementer is
 still under the key `worker` in the log and in JSON, `start_task` still answers with
 `runtimeProcess`, and `--ticket` still names the task's branch. `workers:` in a factory's files, and
 the word worker for what is defined there, are the Open Factory Spec's and stay.
@@ -957,7 +964,7 @@ once.
 
 A task cancelled with `ofs cancel` while this process works on it has its work in flight stopped
 within about a poll interval, and its run slot goes to the next task
-([`ofs cancel`](#ofs-cancel-task---reason----as-delegate)). The agent processes a task's turns started are
+([`ofs cancel`](#ofs-cancel-task---note----as-delegate)). The agent processes a task's turns started are
 stopped when the run of the task ends, also when it ends at a gate: the task's next turn loads
 its session again ([`execution.md`](execution.md#agent-processes-end-with-the-run)).
 
@@ -1445,14 +1452,14 @@ answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as foreman-bot (de
 task t-k3m9qa completed
 ```
 
-### `ofs gate note <gate-id> --text "<text>" [--as <delegate>] [--json]`, `ofs gate note <gate-id> --clear [--as <delegate>] [--json]`
+### `ofs gate note <gate-id> --note "<text>" [--as <delegate>] [--json]`, `ofs gate note <gate-id> --clear [--as <delegate>] [--json]`
 
 Says on an **open** gate that you are looking at it and what you are doing, so a gate someone is
 already checking does not look like a gate nobody has seen. It **answers nothing** and **stops
 nobody**: `ofs answer` behaves on a noted gate exactly as it does on any other, for anyone who may
 answer it.
 
-The two forms are alternatives and exactly one of them is given: `--text` writes a note, `--clear`
+The two forms are alternatives and exactly one of them is given: `--note` writes a note, `--clear`
 withdraws the one the gate carries now. Neither, or both, is a usage error. The text is one line of
 plain text, not empty, at most 200 characters: a line break of any kind, a control character, and a
 character that changes the direction of what follows are refused **as given**, and not trimmed away
@@ -1478,7 +1485,7 @@ while reads again rather than ageing it itself: the control room's gate views re
 ([`ui.md`](ui.md)), because a gate nobody touches sends no event while its note goes stale.
 
 ```console
-$ ofs gate note g-x7cw2p --text "verifying the branch, checks running"
+$ ofs gate note g-x7cw2p --note "verifying the branch, checks running"
 noted gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as human: verifying the branch, checks running
 
 $ ofs gates
@@ -2094,7 +2101,7 @@ before a task leaves it: a gate whose row says answered without the log holding 
 opened again, and the task waits there until a person answers it with `ofs answer`
 ([`execution.md`](execution.md#a-gates-answer-comes-from-the-log), decision 254).
 
-### `ofs cancel <task> [--reason "..."] [--as <delegate>]`
+### `ofs cancel <task> [--note "..."] [--as <delegate>]`
 
 Cancels a task that has not finished, a task waiting to run a command again included: no later
 run happens. Its worktree and branch are kept until `ofs clean`. A person's command, or with
@@ -2118,7 +2125,7 @@ command runs them**, so it can take as long as the steps do. A cancel given from
 control room's server runs them. Each one is printed as it runs:
 
 ```console
-$ ofs cancel t-k3m9qa --reason "superseded"
+$ ofs cancel t-k3m9qa --note "superseded"
 task t-k3m9qa in web-factory is cancelled
   finally note-the-end: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> "$OFS_HOME/ended.log"
 ```
@@ -2181,7 +2188,7 @@ task's branch, for a failed task and a cancelled one.
 A task that had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
 again; each run is logged with the end it belongs to.
 
-### `ofs reopen <task> --reason "..." [--from <stage> | --to <worker>] [--check <name> [--link <url>]] [--as <delegate>] [--no-run] [--json]`
+### `ofs reopen <task> --note "..." [--from <stage> | --to <worker>] [--check <name> [--link <url>]] [--as <delegate>] [--no-run] [--json]`
 
 Opens a **completed or failed** task again as the same task: its next *round* begins at one stage, and
 everything from that stage on runs again, its gates included. Then it continues here unless
@@ -2189,11 +2196,11 @@ everything from that stage on runs again, its gates included. Then it continues 
 ([below](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate)).
 
 ```console
-$ ofs reopen t-k3m9qa --reason "The menu is empty on Windows" --from implement --no-run
+$ ofs reopen t-k3m9qa --note "The menu is empty on Windows" --from implement --no-run
 task t-k3m9qa in web-factory is open again: round 2 begins at implement on the new branch ofs/t-k3m9qa-r2; these run again: implement, review, deliver
 ```
 
-- `--reason` is why, and its worker is given it with what the round before did.
+- `--note` is why, and its worker is given it with what the round before did.
 - `--from <stage>` is the stage to begin at. Without it, that is the stage of the worker who made the
   change. `--to <worker>` names the stage that worker had last instead.
 - `--check <name>` says that a check failed and is the reason, and `--link <url>` where to read of it.
@@ -2259,13 +2266,13 @@ until the recorded time, says so on standard error with that time, and runs the 
 exactly as `ofs run` does. A finished task whose `x-ofs.finally` steps a dead process left
 unfinished runs the steps it still owes, except one that started and never ended.
 
-### `ofs clean [<task> | --finished] [--force] [--json]`
+### `ofs clean [<task> | --all] [--force] [--json]`
 
-Removes the git worktrees of a completed, failed or cancelled task (`--finished`: of every such
+Removes the git worktrees of a completed, failed or cancelled task (`--all`: of every such
 task of every factory), with `git worktree remove`. The task branches stay in your checkouts,
 and the task's state and log stay (`ofs show`, `ofs log`). A queued, running or waiting task is
 never touched (naming one is exit 2), and neither is one whose end steps still run. While the folders
-of a task are removed it cannot be opened again. With `--finished`, a task that a live process holds is
+of a task are removed it cannot be opened again. With `--all`, a task that a live process holds is
 listed as held (`held` with `--json`), and nothing of it is removed. A worktree with uncommitted changes is kept unless
 `--force`.
 
@@ -2277,7 +2284,7 @@ failed). A folder that could not be removed is reported, makes the command exit 
 `ofs clean`.
 
 ```console
-$ ofs clean --finished
+$ ofs clean --all
 task t-k3m9qa in web-factory (completed)
   example-org/web: removed worktree /path/to/.ofs/factories/web-factory-3f9a1c2e/workspaces/t-k3m9qa/web; branch ofs/t-k3m9qa kept
   removed scratch folder /path/to/.ofs/factories/web-factory-3f9a1c2e/workspaces/t-k3m9qa/.scratch (1.4 GB)
@@ -2383,12 +2390,12 @@ the run `failed`.
 | `ofs bench candidate <task> <suite> [--factory F]` | Writes a finished task whose change landed into the suite, as [a benchmark task](measure.md#a-task-from-finished-work) |
 | `ofs bench check <suite> [--task <slug> ...] [--json] [--factory F]` | Makes the [checks](measure.md#checking-a-task) the tasks have not passed yet. It prints the number of exam runs and model calls first. Exits 1 when a check failed or could not be made |
 | `ofs bench tasks <suite> [--json] [--factory F]` | How each task stands on its checks |
-| `ofs bench accept <suite> <task...> --reason <text> [--factory F]` | Accepts a task after reading what a model found missing between its request and its exam. Human only |
-| `ofs bench leave-out <suite> <task...> --reason <text> [--factory F]` | Leaves it out of every comparison. Human only |
+| `ofs bench accept <suite> <task...> --note <text> [--factory F]` | Accepts a task after reading what a model found missing between its request and its exam. Human only |
+| `ofs bench leave-out <suite> <task...> --note <text> [--factory F]` | Leaves it out of every comparison. Human only |
 
 A suite whose folder has the name of one of these commands is named by its `name`.
 
-### `ofs bench reviewers [--config <name> ...] [--case <id> ...] [--case-dir <dir> ...] [--keys <dir>] [--repeat N] [--suite <dir>] [--repo <dir>] [--json] [--out <file.md>]`
+### `ofs bench reviewers [--configuration <name> ...] [--case <id> ...] [--case-dir <dir> ...] [--keys <dir>] [--trials N] [--suite <dir>] [--repo <dir>] [--json] [--out <file.md>]`
 
 Measures reviewer models: each configuration reviews each case (a change with one planted bug,
 or a clean control) in a new session, with the prompt a review stage builds. Catches and false
@@ -2410,13 +2417,13 @@ path on the first line, a commit of it on the second) the reviewer works in a wo
 commit and can read the code as a stage's reviewer can; without it, in an empty directory with
 the change in the prompt only. The case's id is the directory's name. Such a case needs no fixture repository, has no expected outcome (`replayed`) and counts as
 neither planted nor clean; with `--case-dir`, the suite's own cases run only when `--case` names
-them. `--repeat N` (1 to 50) reviews each case N times per configuration, each in a session of its
+them. `--trials N` (1 to 50, 1 without the flag) reviews each case N times per configuration, each in a session of its
 own. The report has one line per review: the verdict the runtime derives from the answers (marked
 when the reviewer's own was another), the blocking findings, the notes, and each criterion as met
 or not met ([`review.md`](review.md#measuring-reviewers-ofs-bench-reviewers)).
 
 ```console
-$ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --config sonnet --repeat 3
+$ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --configuration sonnet --trials 3
 ```
 
 `--rules <file>` judges by a file of review rules, as a stage with `x-ofs.review.rules` does
@@ -2697,15 +2704,15 @@ One proposal of either kind: what was found, what it asks for, the request as ap
 it, the answers, the task that makes the change, and while it waits the commands that answer it. Read-only;
 anyone may run it. Without `--factory` it is found from any folder.
 
-### `ofs improve dismiss <proposal-id> [--reason "..."] [--factory F] [--json]`
+### `ofs improve dismiss <proposal-id> [--note "..."] [--factory F] [--json]`
 
-Rejects a proposal that waits for an answer, as `ofs answer <gate> reject --text "..."` does: `--reason` is
+Rejects a proposal that waits for an answer, as `ofs answer <gate> reject --text "..."` does: `--note` is
 required, and the agent of the next proposal on the same problems is given it. The task then goes on to its
 end, here when no runner is on.
 
 An older proposal that is open is marked dismissed, with or without a reason. Either way its signals are not
 counted again. The branch and the worktree of an older one are kept (the command prints how to remove them). After applying a patch proposal by
-hand, dismiss it with `--reason applied`. Human only. Without `--factory` the proposal is found
+hand, dismiss it with `--note applied`. Human only. Without `--factory` the proposal is found
 as `compare` finds it, and when that names no single factory, in the factory of the current
 directory.
 
@@ -3055,7 +3062,7 @@ the numbers a delegate's command counts as a person's does.
 ### Saying you are looking at a gate: `ofs gate note`
 
 A **note** is not an answer: it records who is looking at an open gate and what they are doing, and
-it holds nobody back from answering ([`ofs gate note`](#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)).
+it holds nobody back from answering ([`ofs gate note`](#ofs-gate-note-gate-id---note-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)).
 Who may write one follows the two paths above — a person through the human channel, a delegate
 under a rule of its own — with two differences, because a note answers nothing (decision
 `392`): the rule's `answers` are not looked at, and a gate that declares
@@ -3460,7 +3467,7 @@ twice, a command records twice. A refusal exits with 2 and records nothing.
 
 ## Saying something of a commit
 
-### `ofs mark [<mark> <green|red> --commit <sha>] [--task <task> ...] [--link <url>] [--reason <text>] [--factory F] [--as <delegate>] [--json]`
+### `ofs mark [<mark> <green|red> --commit <sha>] [--task <task> ...] [--link <url>] [--note <text>] [--factory F] [--as <delegate>] [--json]`
 
 Says that a mark of the factory's [states](execution.md#states-of-a-task) is green or red for a
 commit. A green one goes to every task whose landed change the commit holds; a red one goes to the
@@ -3470,19 +3477,19 @@ tasks `--task` names, and to none without it ([`execution.md`](execution.md#mark
 $ ofs mark main-checks green --commit 3f1c0a9d2b44 --link https://ci.example/runs/7
 main-checks is green for commit 3f1c0a9d2b44 (https://ci.example/runs/7)
   given to t-k3m9qa, t-p7w2dn
-$ ofs mark main-checks red --commit 91be02c7aa10 --task t-q7w2zc --reason "two tests fail"
+$ ofs mark main-checks red --commit 91be02c7aa10 --task t-q7w2zc --note "two tests fail"
 main-checks is red for commit 91be02c7aa10: "two tests fail"
   given to t-q7w2zc
 ```
 
 `--task` takes a task id or a ticket key, and may name several; with a green mark each must have
-landed with the commit or before it. `--reason` is one line of at most 300 characters and `--link`
+landed with the commit or before it. `--note` is one line of at most 300 characters and `--link`
 an http address. The commit must be in this machine's checkout: the runtime does not fetch it. A
 landed task whose own commit is not known there gets no mark, and the command names it.
 
 The same command run again gives the mark to the tasks that landed since and lack it. When there is
 none, and the last thing said of that mark and commit was the same result, it records nothing and
-says so, also when only the link or the reason is another. It writes everything at once, so one that
+says so, also when only the link or the note is another. It writes everything at once, so one that
 is stopped has recorded all of it or nothing.
 
 Without arguments it lists the last 20 things that were said of commits, those on no task included.

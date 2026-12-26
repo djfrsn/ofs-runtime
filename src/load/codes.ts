@@ -16,6 +16,7 @@ import { STATE_CODES } from "./codes-states.js";
 import { POST_REVIEW_CODES } from "./codes-post-review.js";
 import { READ_ONLY_CODES } from "./codes-read-only.js";
 import { REVIEW_RULES_CODES } from "./codes-review-rules.js";
+import { ROLE_CODES } from "./codes-roles.js";
 import { WATCH_CODES } from "./codes-watch.js";
 
 export const CODES = {
@@ -30,6 +31,7 @@ export const CODES = {
   ...READ_ONLY_CODES,
   ...REVIEW_RULES_CODES,
   ...AUTONOMY_CODES,
+  ...ROLE_CODES,
   ...WATCH_CODES,
 } as const;
 

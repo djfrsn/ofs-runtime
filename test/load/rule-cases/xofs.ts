@@ -344,26 +344,6 @@ export const XOFS_CASES: Case[] = [
     expect: [],
   },
   {
-    name: "review: roles on some workers but not on all",
-    base: "full",
-    mutate: (f) =>
-      f.set(IMPL, ["x-role"], "worker").set(REVIEWER, ["x-role"], "reviewer"),
-    expect: [["roles/partial", F]],
-    warningsOnly: true,
-  },
-  {
-    name: "review: x-role is not a role name",
-    base: "full",
-    mutate: (f) => allRoles(f).set(REVIEWER, ["x-role"], "code reviewer"),
-    expect: [["x-ofs/invalid-role", REVIEWER]],
-  },
-  {
-    name: "review: x-role and x-ofs.role disagree",
-    base: "full",
-    mutate: (f) => allRoles(f).set(REVIEWER, ["x-ofs"], { role: "worker" }),
-    expect: [["x-ofs/invalid-role", REVIEWER]],
-  },
-  {
     name: "review: unknown key in a worker x-ofs",
     base: "full",
     mutate: (f) => f.set(REVIEWER, ["x-ofs"], { rol: "reviewer" }),

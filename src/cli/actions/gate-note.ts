@@ -14,7 +14,7 @@ import { json, taskName, withRuntime } from "../shared.js";
 
 /** Options of `ofs gate note`. */
 export interface NoteOptions {
-  text?: string;
+  note?: string;
   clear?: boolean;
   json?: boolean;
   /** `--as <delegate>`: note as a delegate this machine declares, not as a person. */
@@ -45,7 +45,7 @@ function recordNote(
     ).interactive;
   } else actor.delegate = opts.as;
   if (clearing) return clearNoteOfGate(runtime, gateId, actor);
-  return noteGate(runtime, gateId, opts.text ?? "", actor);
+  return noteGate(runtime, gateId, opts.note ?? "", actor);
 }
 
 /** What the command prints for a person: the gate, who noted it, and the text. */
@@ -69,15 +69,15 @@ export function gateNoteAction(
 ): Promise<void> {
   const { io } = context;
   return withRuntime(context, (runtime) => {
-    if (opts.clear === true && opts.text !== undefined)
+    if (opts.clear === true && opts.note !== undefined)
       return usage(
         context,
-        "refusing to note a gate: --text and --clear ask for opposite things; pass one of them.",
+        "refusing to note a gate: --note and --clear ask for opposite things; pass one of them.",
       );
-    if (opts.clear !== true && opts.text === undefined)
+    if (opts.clear !== true && opts.note === undefined)
       return usage(
         context,
-        "refusing to note a gate: --text is required (or --clear to withdraw the note the gate carries).",
+        "refusing to note a gate: --note is required (or --clear to withdraw the note the gate carries).",
       );
     const noted = recordNote(context, runtime, gateId, opts);
     if (opts.json) json(io, { gate: noted });

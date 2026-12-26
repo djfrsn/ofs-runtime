@@ -59,7 +59,7 @@ const GIVEN = {
     how: "failed",
     event: "task.reopened",
     body: { reason: "main is red since the merge" },
-    args: ["--reason", "main is red since the merge", "--no-run"],
+    args: ["--note", "main is red since the merge", "--no-run"],
   },
   resolve: {
     how: "failed",
@@ -271,7 +271,7 @@ describe("a delegate at the page and the same delegate at the command line", () 
     expect(again.status).toBe(409);
     expect(refusal(again)).toEqual({
       error: `task ${s.taskId} is already cancelled`,
-      command: `ofs cancel ${s.taskId} --as ${BOT} --reason superseded`,
+      command: `ofs cancel ${s.taskId} --as ${BOT} --note superseded`,
     });
     expect(await written("cancel", s)).toHaveLength(1);
     // What the refusal gives to copy is read as it is meant, words with a dash included.

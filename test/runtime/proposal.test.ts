@@ -427,7 +427,7 @@ describe.concurrent("a proposal beside another, or at another gate", () => {
     const t = await proposalFactory(temp, { rules: [PROPOSES] });
     const id = await t.ask();
     const { asked } = await t.shown(id);
-    await t.ok("improve", "dismiss", id, "--reason", "Not now.");
+    await t.ok("improve", "dismiss", id, "--note", "Not now.");
     await t.failed(2);
     await t.failed(1);
     const { out } = await t.ok("improve", "--report", "--json");

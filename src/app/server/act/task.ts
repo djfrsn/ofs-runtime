@@ -79,7 +79,7 @@ function reopeningOf(act: Reopen | Say): Reopening {
 
 /** What `ofs reopen` takes after the task. */
 function wordsOfReopen({ reason, from, worker, check }: Reopening): string[] {
-  const words = ["--reason", reason];
+  const words = ["--note", reason];
   if (from !== undefined) words.push("--from", from);
   if (worker !== undefined) words.push("--to", worker);
   if (check !== undefined) words.push("--check", check.name);
@@ -106,7 +106,7 @@ function commandOf(act: TaskAct, delegate?: string): string {
     return shell(["ofs", "reopen", act.task, ...as, ...wordsOfReopen(why)]);
   const words = ["ofs", act.act, act.task, ...as];
   if (act.act === "cancel" && act.reason !== undefined)
-    words.push("--reason", act.reason);
+    words.push("--note", act.reason);
   if (act.act === "retry" && act.note !== undefined)
     words.push("--note", act.note);
   if (act.act === "resolve") {

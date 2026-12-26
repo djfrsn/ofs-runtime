@@ -39,16 +39,19 @@ export interface ReviewerBenchDeps {
   driverFor(config: ReviewerConfig): AgentDriver;
 }
 
-/** The flags of `ofs bench reviewers`; `--config` and `--case` are read from the subcommand too. */
+/**
+ * The flags of `ofs bench reviewers`. `ofs bench` has `--configuration` and `--trials` too and takes
+ * them wherever they stand; their old names, and `--case`, reach the subcommand alone.
+ */
 export interface ReviewerBenchFlags {
-  config: string[];
+  configuration: string[];
   case: string[];
   /** Directories of plain-files cases (`src/review/bench/case.ts`). */
   caseDir?: string[];
   /** Where the keys of those cases are: `<keys>/<case>/key.json` (`src/review/bench/key.ts`). */
   keys?: string;
   /** How many times each case is reviewed per configuration. */
-  repeat?: string;
+  trials?: string;
   /** A file of review rules to judge by, in place of the default ones. */
   rules?: string;
   suite?: string;
@@ -97,13 +100,13 @@ function line(r: ReviewRecord): string {
   return `${r.config} / ${r.case}${r.run > 1 ? ` (run ${r.run})` : ""}: ${r.outcome}${r.error ? ` (${r.error})` : ""} in ${(r.durationMs / 1000).toFixed(1)} s${cost}\n`;
 }
 
-/** `--repeat <n>`: a whole number from 1 to 50; 1 without the flag. */
-function repeatOf(value: string | undefined): number {
+/** `--trials <n>`: a whole number from 1 to 50; 1 without the flag. */
+function trialsOf(value: string | undefined): number {
   if (value === undefined) return 1;
   const n = Number(value);
   if (!Number.isInteger(n) || n < 1 || n > 50)
     throw new Error(
-      `--repeat must be a whole number from 1 to 50, not ${JSON.stringify(value)}`,
+      `--trials must be a whole number from 1 to 50, not ${JSON.stringify(value)}`,
     );
   return n;
 }
@@ -160,9 +163,10 @@ export async function benchReviewersAction(
   let tempRepo: string | undefined;
   try {
     const suite = loadReviewerSuite(opts.suite ?? defaultSuiteDir());
-    const configs = pick(suite.configs, own.config, (c) => c.name, "config");
+    const named = [...opts.configuration, ...own.configuration];
+    const configs = pick(suite.configs, named, (c) => c.name, "config");
     const dirs = own.caseDir ?? [];
-    const repeat = repeatOf(own.repeat);
+    const repeat = trialsOf(opts.trials);
     // With plain-files cases the suite's own run only when `--case` names them.
     const cases =
       dirs.length > 0 && own.case.length === 0

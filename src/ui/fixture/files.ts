@@ -193,7 +193,7 @@ export function docsFactory(dir: string): string {
     "workers/planner/worker.md":
       "---\ndescription: Plans changes.\n---\nYou plan changes.\n",
     "workers/implementer/worker.md":
-      "---\ndescription: Writes documentation.\nx-role: worker\n---\nYou write documentation.\n",
+      "---\ndescription: Writes documentation.\nx-role: implementer\n---\nYou write documentation.\n",
     "workers/reviewer/worker.md":
       "---\ndescription: Reviews changes.\nx-role: reviewer\n---\nYou review changes.\n",
     "scorers/docs-quality/scorer.md": [

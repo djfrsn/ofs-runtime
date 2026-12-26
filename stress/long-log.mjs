@@ -39,7 +39,7 @@ function writeFactory(dir, visits) {
   mkdirSync(join(factory, "workers", "foreman"), { recursive: true });
   writeFileSync(
     join(factory, "workers", "foreman", "worker.md"),
-    "---\nworkerRole: foreman\nx-role: worker\n---\nYou work in a stress scenario.\n",
+    "---\nworkerRole: foreman\nx-role: implementer\n---\nYou work in a stress scenario.\n",
   );
   const work = {
     worker: "foreman",

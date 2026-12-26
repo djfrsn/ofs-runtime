@@ -509,7 +509,7 @@ fresh copy, made and graded as [a trial's](#how-a-change-is-graded) is. A task s
 check it fails, and the message names the test, the name or the file. The model is the most
 independent one the machine has of who wrote the change. Checks take no run slot.
 
-**The person decides.** `ofs bench accept <suite> <task...> --reason <text>` or `ofs bench leave-out
+**The person decides.** `ofs bench accept <suite> <task...> --note <text>` or `ofs bench leave-out
 ...`, also when the model found nothing. Agents are refused, there is no `--as`, and the MCP server
 and the control room have no way to it.
 

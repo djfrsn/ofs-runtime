@@ -71,7 +71,7 @@ export function makeHome(dir, limits) {
     join(home, "config.yaml"),
     stringify({
       adapters: { mock: adapter(dir) },
-      roles: { worker: { adapter: "mock", model: "mock-small" } },
+      roles: { implementer: { adapter: "mock", model: "mock-small" } },
       limits,
     }),
   );
@@ -163,7 +163,7 @@ export function makeFactory(dir, { name, repository, rerun, ms, hold }) {
   ])
     write(
       join(factory, "workers", worker, "worker.md"),
-      `---\n${text}\nx-role: worker\n---\nYou work in a stress scenario.\n`,
+      `---\n${text}\nx-role: implementer\n---\nYou work in a stress scenario.\n`,
     );
   return factory;
 }

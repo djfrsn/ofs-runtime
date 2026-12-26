@@ -2,6 +2,7 @@ import type { Command } from "commander";
 import type { BenchFlags, BenchRunFlags } from "../actions/bench.js";
 import type { BenchTaskFlags } from "../actions/bench-tasks.js";
 import type { CliCommand, CliContext } from "../context.js";
+import { oldOption } from "../old-option.js";
 
 const collect = (value: string, all: string[]): string[] => [...all, value];
 
@@ -125,7 +126,8 @@ function registerTasks(bench: Command, context: CliContext): void {
       .description(description)
       .argument(...SUITE)
       .argument("<task...>", "slugs of the tasks")
-      .requiredOption("--reason <text>", "why")
+      .requiredOption("--note <text>", "why")
+      .addOption(oldOption("--reason <text>", "--note"))
       .option(...FACTORY)
       .action(
         async (
@@ -141,7 +143,7 @@ function registerTasks(bench: Command, context: CliContext): void {
             context,
             accepted,
             { suite, tasks },
-            command.optsWithGlobals<{ reason: string; factory?: string }>(),
+            command.optsWithGlobals<{ note: string; factory?: string }>(),
           );
         },
       );

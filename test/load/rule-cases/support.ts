@@ -72,7 +72,7 @@ export const CHECK = [...DELIVER, "stages", "check"];
 export function allRoles(f: Fixture): Fixture {
   return f
     .set(FOREMAN, ["x-role"], "foreman")
-    .set(IMPL, ["x-role"], "worker")
+    .set(IMPL, ["x-role"], "implementer")
     .set(REVIEWER, ["x-role"], "reviewer");
 }
 

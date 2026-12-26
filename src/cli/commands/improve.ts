@@ -9,11 +9,12 @@ import type {
   ImproveDiffFlags,
 } from "../actions/improve-compare.js";
 import type { CliCommand } from "../context.js";
+import { oldOption } from "../old-option.js";
 
 /**
  * `ofs improve [--report] [--factory F] [--pattern <id>] [--task <task>] [--since <time>] [--json]`,
  * `ofs improve list [--factory F] [--json]`, `ofs improve show <proposal-id> [--factory F] [--json]`,
- * `ofs improve dismiss <proposal-id> [--reason "..."] [--factory F] [--json]`.
+ * `ofs improve dismiss <proposal-id> [--note "..."] [--factory F] [--json]`.
  * `ofs improve compare <proposal-id> [--suite <slug>] [--factory F]`, `ofs improve diff <proposal-id> [--factory F]`.
  */
 export const improveCommand: CliCommand = {
@@ -89,16 +90,17 @@ export const improveCommand: CliCommand = {
     improve
       .command("dismiss")
       .description(
-        "Dismiss an open proposal: its signals are not counted again; one that waits for an answer is rejected, which needs --reason (a person runs it)",
+        "Dismiss an open proposal: its signals are not counted again; one that waits for an answer is rejected, which needs --note (a person runs it)",
       )
       .argument(
         "<proposal-id>",
         "the proposal id, as ofs improve list shows it",
       )
       .option(
-        "--reason <text>",
+        "--note <text>",
         "why, for the record and for the next proposal on the same problems",
       )
+      .addOption(oldOption("--reason <text>", "--note"))
       .option(
         "--factory <name-or-dir>",
         "the factory (default: the factory of the current directory)",

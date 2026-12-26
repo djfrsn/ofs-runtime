@@ -127,18 +127,18 @@ export const gateJson = z.looseObject({
     .optional(),
 });
 
-/** `ofs gate note <gate> --text "..."`, from a person's terminal at `now`. */
+/** `ofs gate note <gate> --note "..."`, from a person's terminal at `now`. */
 export const note = (g: Gated, text: string, now = BASE) =>
-  g.run(["gate", "note", g.gateId, "--text", text], { now });
+  g.run(["gate", "note", g.gateId, "--note", text], { now });
 
-/** `ofs gate note <gate> --text "..." --as <delegate>`, from an agent's shell at `now`. */
+/** `ofs gate note <gate> --note "..." --as <delegate>`, from an agent's shell at `now`. */
 export const noteAs = (
   g: Gated,
   text: string,
   delegate = "foreman-bot",
   now = BASE,
 ) =>
-  g.run(["gate", "note", g.gateId, "--text", text, "--as", delegate], {
+  g.run(["gate", "note", g.gateId, "--note", text, "--as", delegate], {
     ...AGENT_SHELL,
     now,
   });

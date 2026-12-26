@@ -42,7 +42,7 @@ export interface ReviewRecord {
   adapter: string;
   model: string;
   case: string;
-  /** Which run of this configuration on this case, from 1 (`--repeat`). */
+  /** Which run of this configuration on this case, from 1 (`--trials`). */
   run: number;
   planted: boolean;
   /** True for a plain-files case: a recorded round, with no expected outcome but its key's. */

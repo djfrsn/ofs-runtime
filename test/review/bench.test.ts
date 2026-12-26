@@ -495,6 +495,6 @@ describe("ofs bench reviewers beside its results", () => {
       stderr: () => undefined,
     });
     expect(out).toContain("Usage: ofs bench reviewers [options]");
-    expect(out).toContain("--config <name>");
+    expect(out).toContain("--configuration <name>");
   });
 });

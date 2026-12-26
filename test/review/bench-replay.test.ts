@@ -1,6 +1,6 @@
 /**
  * `ofs bench reviewers` beyond the planted-bug suite: a recorded review round replayed from plain
- * files (`--case-dir`), a case reviewed several times (`--repeat`), and the report's lines per
+ * files (`--case-dir`), a case reviewed several times (`--trials`), and the report's lines per
  * review: the derived verdict, blocking findings, notes and the answer per criterion.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -237,7 +237,7 @@ describe("a case given as plain files", () => {
   });
 });
 
-describe("ofs bench reviewers --case-dir --repeat", () => {
+describe("ofs bench reviewers --case-dir --trials", () => {
   it("--rules judges by a file of rules, and names a kind of theirs in the report", async () => {
     const rules = join(temp("rules"), "rules.md");
     writeFileSync(
@@ -251,7 +251,7 @@ describe("ofs bench reviewers --case-dir --repeat", () => {
       ...NOTE_ONLY,
       findings: [{ ...NOTE_ONLY.findings[0], blocks: "missing-test" }],
     };
-    const args = ["--case-dir", caseDir(FULL), "--config", "sonnet"];
+    const args = ["--case-dir", caseDir(FULL), "--configuration", "sonnet"];
     const r = await bench(
       [...args, "--keys", join(key, ".."), "--rules", rules],
       () => done(blocking),
@@ -277,9 +277,9 @@ describe("ofs bench reviewers --case-dir --repeat", () => {
       [
         "--case-dir",
         caseDir(FULL),
-        "--config",
+        "--configuration",
         "sonnet",
-        "--repeat",
+        "--trials",
         "2",
         "--json",
         "--out",
@@ -332,13 +332,33 @@ describe("ofs bench reviewers --case-dir --repeat", () => {
     expect(r.err).toContain("sonnet / round-2 (run 2): replayed");
   });
 
-  it("refuses a --repeat that is no whole number from 1 to 50", async () => {
+  it("takes the old names of both options for the same", async () => {
+    const reviewed = async (...options: string[]) => {
+      const r = await bench(["--case-dir", caseDir(FULL), ...options], () =>
+        done(NOTE_ONLY),
+      );
+      expect(r.code, r.err).toBe(0);
+      return r.err.replaceAll(/ in [\d.]+ s/g, "").split("\n");
+    };
+    const now = await reviewed("--configuration", "sonnet", "--trials", "2");
+    expect(now.filter((line) => line !== "")).toHaveLength(2);
+    expect(await reviewed("--config", "sonnet", "--repeat", "2")).toEqual(now);
+  });
+
+  it("refuses a --trials that is no whole number from 1 to 50", async () => {
     const r = await bench(
-      ["--case-dir", caseDir(FULL), "--config", "sonnet", "--repeat", "0"],
+      [
+        "--case-dir",
+        caseDir(FULL),
+        "--configuration",
+        "sonnet",
+        "--trials",
+        "0",
+      ],
       () => done(NOTE_ONLY),
     );
     expect(r.code).toBe(1);
-    expect(r.err).toContain("--repeat must be a whole number from 1 to 50");
+    expect(r.err).toContain("--trials must be a whole number from 1 to 50");
     expect(r.calls()).toEqual([]);
   });
 });

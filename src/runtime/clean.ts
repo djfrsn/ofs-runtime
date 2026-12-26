@@ -82,9 +82,7 @@ export async function cleanTasks(
   options: { taskId?: string; finished?: boolean; force?: boolean },
 ): Promise<CleanedTask[]> {
   if ((options.taskId === undefined) === (options.finished !== true)) {
-    throw new LookupError(
-      "name a task, or pass --finished for every finished task",
-    );
+    throw new LookupError("name a task, or pass --all for every finished task");
   }
   const force: { force?: true } = options.force === true ? { force: true } : {};
   if (options.taskId !== undefined) {

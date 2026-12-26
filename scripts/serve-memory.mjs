@@ -109,7 +109,7 @@ function makeHome(dir) {
           mode: "ask",
         },
       },
-      roles: { worker: { adapter: "mock", model: "mock-small" } },
+      roles: { implementer: { adapter: "mock", model: "mock-small" } },
     }),
   );
   mkdirSync(join(dir, "mock-state"), { recursive: true });
@@ -144,11 +144,11 @@ function makeHome(dir) {
   );
   write(
     join(factory, "workers/foreman/worker.md"),
-    "---\nworkerRole: foreman\nx-role: worker\n---\nYou run the factory.\n",
+    "---\nworkerRole: foreman\nx-role: implementer\n---\nYou run the factory.\n",
   );
   write(
     join(factory, "workers/implementer/worker.md"),
-    "---\ndescription: Implements changes.\nx-role: worker\n---\nYou implement changes.\n",
+    "---\ndescription: Implements changes.\nx-role: implementer\n---\nYou implement changes.\n",
   );
   return { home, factory, go };
 }

@@ -1872,7 +1872,7 @@ factory version once: about 15 ms more for 300 tasks of 15 stage visits each, me
 
 #### Marks
 
-[`ofs mark`](cli.md#ofs-mark-mark-greenred---commit-sha---task-task----link-url---reason-text---factory-f---as-delegate---json)
+[`ofs mark`](cli.md#ofs-mark-mark-greenred---commit-sha---task-task----link-url---note-text---factory-f---as-delegate---json)
 says that a mark is green or red for a commit. No plugin and no code forge takes part: any CI or
 script on this machine can run it.
 
@@ -2701,7 +2701,7 @@ removed it.
   proof commands do not get `OFS_SCRATCH` and keep the machine's temporary folder.
 - **How long it lasts.** Until the workspace is removed. No end of a turn, a round or a run clears it,
   so a later stage, a later round and a retry find what an earlier turn left.
-  [`ofs clean`](cli.md#ofs-clean-task----finished---force---json) removes it with the task's last
+  [`ofs clean`](cli.md#ofs-clean-task----all---force---json) removes it with the task's last
   worktree, and keeps it while a worktree is kept. A benchmark trial's goes with the trial's worktree.
 - **What the runtime puts there.** Copies of the task's documents, in `documents/`
   ([above](#documents-of-a-task)); nothing for a task without any.

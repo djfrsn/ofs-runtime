@@ -63,7 +63,7 @@ export interface ImproveListFlags {
 export interface ImproveDismissFlags {
   factory?: string;
   json?: boolean;
-  reason?: string;
+  note?: string;
 }
 
 function patternLine(p: Pattern, open: Record<string, string[]>): string {
@@ -212,7 +212,7 @@ function proposalText(r: ProposalView): string {
   out.push(
     r.git
       ? `  merge the branch with git when you want it; or: ofs improve dismiss ${r.id}`
-      : `  apply the patch in the factory folder (git apply ${r.patch?.file ?? ""}); then: ofs improve dismiss ${r.id} --reason applied`,
+      : `  apply the patch in the factory folder (git apply ${r.patch?.file ?? ""}); then: ofs improve dismiss ${r.id} --note applied`,
   );
   return out.join("\n") + "\n";
 }
@@ -462,7 +462,7 @@ export function improveDismissAction(
       "dismiss a factory proposal",
     );
     if (TASK_ID_PATTERN.test(id)) {
-      const gate = rejectProposal(runtime, id, opts.reason, terminal);
+      const gate = rejectProposal(runtime, id, opts.note, terminal);
       if (opts.json) json(io, { gate });
       else
         io.stdout(
@@ -478,7 +478,7 @@ export function improveDismissAction(
     const request: DismissRequest = {};
     const factory = opts.factory ?? factoryOf(id, runtime.env);
     if (factory !== undefined) request.factory = factory;
-    if (opts.reason !== undefined) request.reason = opts.reason;
+    if (opts.note !== undefined) request.reason = opts.note;
     const record = await dismissImprovement(runtime, id, request, terminal);
     if (opts.json) json(io, record);
     else {

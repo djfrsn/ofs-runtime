@@ -1231,7 +1231,7 @@
         "role": {
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
-          "description": "The worker's role (the same as x-role). The machine config maps it to an adapter and a model (docs/review.md)."
+          "description": "The old spelling of x-role, for one version: ofs validate says what to write (docs/review.md)."
         },
         "ui": {
           "type": "object",

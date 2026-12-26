@@ -113,8 +113,10 @@ describe("a role with no mapping on this machine", () => {
   // machine chose, so a person writes no `roles` to get started. A mapping still wins.
   it("registers and validates: the role resolves by default, and a mapping to an adapter nobody has is still refused", async () => {
     const home = temp("home");
-    writeRoles(home, { worker: ANTHROPIC_ONLY["worker"]! });
-    const factory = writeReviewFactory(temp("factory"));
+    writeRoles(home, { implementer: ANTHROPIC_ONLY.worker });
+    const factory = writeReviewFactory(temp("factory"), {
+      implementerRole: "implementer",
+    });
     const reg = await cli(["register", factory], { home });
     expect(reg.code, reg.err).toBe(0);
     const mapped = await cli(["validate", factory, "--json"], { home });
@@ -177,7 +179,9 @@ describe("a role with no mapping on this machine", () => {
 describe("roles on some workers but not on all", () => {
   it("ofs doctor names the workers left on the factory harness, and is silent when every worker has a role", async () => {
     // The default test factory gives the implementer and the reviewer a role, the foreman none.
-    const { home } = await registered(temp, ANTHROPIC_ONLY);
+    const { home } = await registered(temp, ANTHROPIC_ONLY, {
+      implementerRole: "implementer",
+    });
     const doctor = await cli(["doctor", "--no-sessions"], { home });
     expect(doctor.out).toMatch(
       /ok {4}factory review-test \(review-test-[0-9a-f]{8}\): valid \(1 warning\)/,
@@ -189,6 +193,7 @@ describe("roles on some workers but not on all", () => {
 
     const all = await registered(temp, ANTHROPIC_ONLY, {
       foremanRole: "foreman",
+      implementerRole: "implementer",
     });
     const clean = await cli(["doctor", "--no-sessions"], {
       home: all.home,

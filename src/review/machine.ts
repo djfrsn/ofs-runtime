@@ -31,6 +31,14 @@ export function roleDiagnostics(
     .diagnostics;
 }
 
+/** A warning for each name in the machine config that works for one version. */
+const oldNameDiagnostics = ({ oldNames = [] }: MachineConfig): Diagnostic[] =>
+  oldNames.map(({ name, instead }) => ({
+    code: "roles/old-name",
+    severity: "warning",
+    message: `\`${name}\` in the machine config ($OFS_HOME/config.yaml) works for one version; ${instead}.`,
+  }));
+
 /**
  * What `ofs validate` checks against this machine (step 6 of docs/validation.md):
  *
@@ -38,6 +46,8 @@ export function roleDiagnostics(
  *   Without one the factory files are validated alone (as in CI); `ofs register` and every run
  *   still check the roles, and `ofs doctor` and the delivery itself check the identities
  *   (docs/delivery.md).
+ * - `roles/old-name`, by the same rule: a warning for `roles.worker`, the older name of
+ *   `roles.implementer`. `ofs doctor` has a line of its own for it.
  * - `roles/no-escalation`, by the same rule: a warning for a factory with a rule for high risk whose
  *   reviewer has no `escalation` here (`escalation.ts`). `ofs doctor` gives it without a config too.
  * - `harness/permissions-not-enforced` for every worker that can run on an adapter which never
@@ -70,6 +80,7 @@ export function validateOnMachine(
           ...mapped.diagnostics,
           ...identityDiagnostics(effective, config.identities, configPath(env)),
           ...escalationDiagnostics(effective, config),
+          ...oldNameDiagnostics(config),
         ]
       : []),
     ...permissionDiagnostics(mapped.effective, adapters, { alsoRunsOn }),

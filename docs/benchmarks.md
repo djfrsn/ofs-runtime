@@ -111,7 +111,7 @@ case given as plain files. With an **answer key** such a case is also scored: it
 planted defects, or none. Without a key it is replayed and not scored, as before.
 
 ```sh
-ofs bench reviewers --case-dir cases/retry-queue --case-dir cases/rename --keys keys --config sonnet
+ofs bench reviewers --case-dir cases/retry-queue --case-dir cases/rename --keys keys --configuration sonnet
 ```
 
 `--keys <dir>` names the folder the keys are in, one `<dir>/<case>/key.json` per case. The reviewer
@@ -179,7 +179,7 @@ that criterion not met.
 
 ### The scores
 
-Per configuration, over all its reviews (with `--repeat` each run counts). `--json` has them under
+Per configuration, over all its reviews (with `--trials` each run counts). `--json` has them under
 `key` in `configs[]`, and per review under `key` in `reviews[]`, with each defect by its id.
 
 | Score | What |

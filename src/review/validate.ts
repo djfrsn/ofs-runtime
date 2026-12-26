@@ -12,7 +12,12 @@ import type {
   Scope,
 } from "../model/types.js";
 import { checkPostReviewRules } from "./post-validate.js";
-import { ROLE_NAME, workerRole } from "./roles.js";
+import {
+  OLD_IMPLEMENTER,
+  ROLE_NAME,
+  roleToWrite,
+  workerRole,
+} from "./roles.js";
 import { rawReview } from "./settings.js";
 
 const F = "factory.yaml";
@@ -59,7 +64,26 @@ function checkWorker(worker: EffectiveWorker): Diagnostic[] {
       ),
     );
   }
-  return out;
+  return out.length > 0 ? out : checkOldRole(worker);
+}
+
+/** A role under an old spelling, which works for one version: `x-ofs.role`, or the name `worker`. */
+function checkOldRole(worker: EffectiveWorker): Diagnostic[] {
+  const role = workerRole(worker);
+  if (role === undefined) return [];
+  const x = worker.ext["x-ofs"];
+  const nested = isObject(x) && x["role"] !== undefined;
+  if (!nested && role !== OLD_IMPLEMENTER) return [];
+  const [old, at] = nested
+    ? ["x-ofs.role", "/x-ofs/role"]
+    : [`x-role: ${role}`, "/x-role"];
+  return [
+    diag(
+      "x-ofs/old-role",
+      `\`${old}\` of worker ${worker.id} is an old spelling, gone in the next version; write only \`x-role: ${roleToWrite(role)}\``,
+      workerLocation(worker, at),
+    ),
+  ];
 }
 
 function checkStages(

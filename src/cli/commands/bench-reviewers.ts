@@ -4,6 +4,7 @@ import type {
   ReviewerBenchFlags,
 } from "../actions/bench-reviewers.js";
 import type { CliCommand } from "../context.js";
+import { oldOption } from "../old-option.js";
 
 const collect = (value: string, all: string[]): string[] => [...all, value];
 
@@ -22,10 +23,13 @@ export function createBenchReviewersCommand(
           "Measure how often reviewer models catch planted bugs (and raise false alarms on clean changes)",
         )
         .option(
-          "--config <name>",
+          "--configuration <name>",
           "only this reviewer configuration (repeatable)",
           collect,
           [],
+        )
+        .addOption(
+          oldOption("--config <name>", "--configuration").argParser(collect),
         )
         .option("--case <id>", "only this case (repeatable)", collect, [])
         .option(
@@ -39,9 +43,10 @@ export function createBenchReviewersCommand(
           "the answer keys of the --case-dir cases, <dir>/<case>/key.json each: a case with a key is scored per planted defect",
         )
         .option(
-          "--repeat <n>",
+          "--trials <n>",
           "review each case this many times per configuration (default 1)",
         )
+        .addOption(oldOption("--repeat <n>", "--trials"))
         .option(
           "--rules <file>",
           "judge by this file of review rules, as a stage with x-ofs.review.rules does (default: the rules ofs ships)",

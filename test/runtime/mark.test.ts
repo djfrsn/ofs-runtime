@@ -137,7 +137,7 @@ describe("a red mark", () => {
       { mark: "main-checks", result: "red", commit: second, tasks: [] },
     ]);
 
-    await mark(s, [...red, "--task", task, "--reason", "two tests fail"]);
+    await mark(s, [...red, "--task", task, "--note", "two tests fail"]);
     expect(await s.shown(task)).toContain(
       `    Done: 0 of 2 green; main-checks is red for commit ${second.slice(0, 12)}: "two tests fail"`,
     );
@@ -228,7 +228,7 @@ it("a mark that cannot be meant is refused, and nothing is recorded", async () =
       "not an http address",
     ],
     [
-      ["main-checks", "green", "--commit", second, "--reason", "a\nb"],
+      ["main-checks", "green", "--commit", second, "--note", "a\nb"],
       "one line",
     ],
   ];

@@ -449,6 +449,8 @@ export async function checkConfigured(
   );
   for (const { name, instead } of oldVariables(host.env, config.harness, known))
     add("warn", `variable ${name}`, `works for one version; ${instead}`);
+  for (const { name, instead } of config.oldNames ?? [])
+    add("warn", `config ${name}`, `works for one version; ${instead}`);
   if (existsSync(`${host.home}/control-room.json`))
     (await import("../cli/actions/doctor-control-room.js")).addTo(
       checks,

@@ -84,3 +84,18 @@ The column "Commit" gives a command that prints the commit.
 | What | When | Commit | How to bring it back |
 | --- | --- | --- | --- |
 | `OFS_DEFAULT_HARNESS` and `OFS_USE_OPENCODE`, as ways to choose an agent program. Write the agent first in `OFS_HARNESSES`; `OFS_OPENCODE_MODEL` alone sets OpenCode up. Both old variables work for one version, and `ofs doctor` prints what to write | 2026-12-25 | `git log --diff-filter=A --oneline -- src/harness/old-variables.ts` | Revert the commit |
+
+## Second spellings
+
+One thing has one name. Each old name still does the same: an option for as long as nobody removes it,
+without a word and outside the help; a role for one version, with a warning that says what to write.
+All rows landed as one commit. The column gives a command that prints it.
+
+| What | When | Commit | How to bring it back |
+| --- | --- | --- | --- |
+| `x-ofs.role` of a worker: write `x-role` | 2026-12-25 | `git log --diff-filter=A --oneline -- test/runtime/one-spelling.test.ts` | Take the case of `x-ofs.role` out of `checkOldRole` in `src/review/validate.ts` |
+| The role name `worker`, as `x-role: worker` and as `roles.worker` in the machine's config: write `implementer` | 2026-12-25 | `git log --diff-filter=A --oneline -- test/runtime/one-spelling.test.ts` | Take the other case out of `checkOldRole`, and `oldNames` out of `rolesAsRead` in `src/registry/old-names.ts` |
+| `ofs bench reviewers --config` and `--repeat`: write `--configuration` and `--trials` | 2026-12-25 | `git log --diff-filter=A --oneline -- test/runtime/one-spelling.test.ts` | Turn the names round in `src/cli/commands/bench-reviewers.ts` |
+| `ofs clean --finished`: write `--all` | 2026-12-25 | `git log --diff-filter=A --oneline -- test/runtime/one-spelling.test.ts` | Turn the names round in `src/cli/commands/clean.ts` |
+| `--reason` of `ofs cancel`, `ofs reopen`, `ofs mark`, `ofs improve dismiss`, `ofs bench accept` and `ofs bench leave-out`: write `--note` | 2026-12-25 | `git log --diff-filter=A --oneline -- test/runtime/one-spelling.test.ts` | Turn the names round in the command's file in `src/cli/commands/` |
+| `ofs gate note --text`: write `--note` | 2026-12-25 | `git log --diff-filter=A --oneline -- test/runtime/one-spelling.test.ts` | Turn the names round in `src/cli/commands/gate.ts` |

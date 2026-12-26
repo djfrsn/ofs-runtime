@@ -106,7 +106,7 @@ async function setUpHome(
     join(home, "config.yaml"),
     stringify({
       roles: {
-        worker: { adapter: "claude-code", model: "fixture-author" },
+        implementer: { adapter: "claude-code", model: "fixture-author" },
         reviewer: {
           adapter: "codex",
           model: "fixture-reviewer",

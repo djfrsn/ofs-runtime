@@ -66,24 +66,28 @@ async function validate(home: string) {
 }
 
 describe("factory/", () => {
-  it("is valid, with nothing but the known warning about the reviewer's adapter", async () => {
+  it("is valid, with nothing but the known warnings", async () => {
     const bare = await validate(temp("home"));
     expect(bare.valid, bare.out).toBe(true);
-    expect(bare.diagnostics).toEqual([]);
+    // Its implementer still has the older name of its role, `x-role: worker`: a change of `factory/`
+    // that writes `implementer` takes the code out here and below.
+    expect(bare.diagnostics.map((d) => d.code)).toEqual(["x-ofs/old-role"]);
     // On this repository's own machine the reviewer can run on Codex, which asks for no
-    // permission, and so can whoever checks a merged change: the one warning the factory is known
-    // to carry, for each of the two, and nothing else.
+    // permission, and so can whoever checks a merged change: one warning for each of the two.
     const machine = temp("home");
+    const { worker, ...others } = MIXED;
     writeRoles(machine, {
-      ...MIXED,
+      ...others,
+      implementer: worker,
       reporter: { adapter: "claude-code", model: "haiku" },
     });
     const mapped = await validate(machine);
     expect(mapped.valid, mapped.out).toBe(true);
     expect(mapped.errors).toBe(0);
-    expect(mapped.diagnostics.map((d) => d.code)).toEqual([
+    expect(mapped.diagnostics.map((d) => d.code).toSorted()).toEqual([
       "harness/permissions-not-enforced",
       "harness/permissions-not-enforced",
+      "x-ofs/old-role",
     ]);
   });
 

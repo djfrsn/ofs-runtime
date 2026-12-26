@@ -399,7 +399,7 @@ A change is **refused** when it:
 | `scorer` | changes a scorer (any field, the rubric, the threshold `passingScore`, `x-ofs.validation`, `x-improve`), adds or removes one, or changes `scorerDefaults` |
 | `benchmark` | changes a benchmark suite or task |
 | `improve` | changes `x-ofs.improve` (the thresholds) |
-| `review` | removes or changes a stage's `x-ofs.review` or the text of the rules file it names, or changes a worker's role (`x-role`, `x-ofs.role`) |
+| `review` | removes or changes a stage's `x-ofs.review` or the text of the rules file it names, or changes a worker's role (`x-role`, or its old spelling `x-ofs.role`) |
 | `risk` | changes `x-ofs.risk` in any way (a raise is a person's change too) |
 | `proof` | removes or changes `proofPlan` or `evidence`; turns `allowUnproven` on or `mutation` off; changes `proof.setup` |
 | `structure` | changes the blueprint's graph (stages, kinds, staffing, edges, `start`, nesting), an existing `outputSchema`, `x-ofs.sources`, `x-ofs.defaults.commit`, the repositories, code forges, foreman or resolved components; removes a staffed worker |
@@ -665,7 +665,7 @@ the pattern id and a number: `p-1a2b3c4d-1`, `p-1a2b3c4d-2`, ...
 
 A merge is seen from git only when the commit itself reaches `HEAD` (a merge commit or a fast
 forward). A squash or a rebase makes another commit; dismiss the proposal then. A patch
-proposal is never seen as merged: after applying it, dismiss it (`--reason applied`). Either
+proposal is never seen as merged: after applying it, dismiss it (`--note applied`). Either
 way its signals are not counted again.
 
 `ofs improve dismiss <id>` is human-only. It marks the record and leaves the branch and the

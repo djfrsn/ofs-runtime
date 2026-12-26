@@ -1,7 +1,8 @@
 import type { ReopenFlags } from "../actions/reopen.js";
 import type { CliCommand } from "../context.js";
+import { oldOption } from "../old-option.js";
 
-/** `ofs reopen <task> --reason "..." [--from <stage> | --to <worker>] [--check <name>] [--link <url>] [--as <delegate>] [--no-run] [--json]` */
+/** `ofs reopen <task> --note "..." [--from <stage> | --to <worker>] [--check <name>] [--link <url>] [--as <delegate>] [--no-run] [--json]` */
 export const reopenCommand: CliCommand = {
   register(program, context) {
     program
@@ -10,7 +11,8 @@ export const reopenCommand: CliCommand = {
         "Open a completed or failed task again: everything from a stage on runs again as its next round; then continue it here (unless a runner runs it)",
       )
       .argument("<task>", "task id, or a ticket key only one task carries")
-      .requiredOption("--reason <text>", "why; its worker is given it")
+      .requiredOption("--note <text>", "why; its worker is given it")
+      .addOption(oldOption("--reason <text>", "--note"))
       .option(
         "--from <stage>",
         "the stage to begin at (default: the one of the worker who made the change)",

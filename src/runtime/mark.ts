@@ -75,9 +75,7 @@ function checkWords({ link, reason }: SaidOfCommit): void {
       NOT_ONE_LINE.test(reason) ||
       reason.length > REASON_MAX)
   )
-    throw usage(
-      `--reason must be one line of at most ${REASON_MAX} characters`,
-    );
+    throw usage(`--note must be one line of at most ${REASON_MAX} characters`);
   if (
     link !== undefined &&
     (NOT_ONE_LINE.test(link) ||

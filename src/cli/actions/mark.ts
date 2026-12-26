@@ -13,7 +13,8 @@ export interface MarkFlags {
   commit?: string;
   task?: string[];
   link?: string;
-  reason?: string;
+  /** `--note <text>`: why. */
+  note?: string;
   factory?: string;
   /** `--as <delegate>`. */
   as?: string;
@@ -32,7 +33,7 @@ export function markAction(
   const { io } = context;
   return withRuntime(context, async (runtime) => {
     if (mark === undefined) return list(runtime, io, flags);
-    const { commit, task: tasks = [], link, reason, as: delegate } = flags;
+    const { commit, task: tasks = [], link, note, as: delegate } = flags;
     if (result === undefined || commit === undefined)
       throw new InterventionError(
         "say what is green or red, and for which commit: ofs mark <mark> <green|red> --commit <sha>",
@@ -41,7 +42,7 @@ export function markAction(
       context.options.interactive ?? process.stdin.isTTY === true;
     const given = await giveMark(
       runtime,
-      { mark, result, commit, tasks, link, reason },
+      { mark, result, commit, tasks, link, reason: note },
       {
         interactive,
         ...(delegate !== undefined && { delegate }),

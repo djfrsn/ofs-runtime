@@ -13,7 +13,8 @@ import { continueAfter } from "./answer.js";
 const COMMAND = { name: "reopen", action: "reopen a task" } as const;
 
 export interface ReopenFlags {
-  reason: string;
+  /** `--note <text>`: why. */
+  note: string;
   from?: string;
   /** `--to <worker>`: begin at the stage this worker had last. */
   to?: string;
@@ -34,8 +35,8 @@ function usageProblem({ from, to, check, link }: ReopenFlags) {
   return undefined;
 }
 
-function reopeningOf({ reason, from, to, check, link }: ReopenFlags) {
-  const out: Reopening = { reason };
+function reopeningOf({ note, from, to, check, link }: ReopenFlags) {
+  const out: Reopening = { reason: note };
   if (from !== undefined) out.from = from;
   if (to !== undefined) out.worker = to;
   if (check !== undefined)

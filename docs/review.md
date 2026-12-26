@@ -59,11 +59,13 @@ This is the review a factory makes of its own change, before it leaves the machi
 
 ## Roles
 
-A worker declares a role with `x-role: <name>` in its `worker.md` front matter (or
-`x-ofs: { role: <name> }`; both mean the same, and naming two different roles is an error).
-A role name is letters, digits, `-` and `_`. The role that writes code is `implementer`; `worker` is
-its older name and means the same role, in a factory and in the machine config, so a factory that
-says `x-role: worker` runs on `roles.implementer` ([`cli.md`](cli.md#older-names)).
+A worker declares a role with `x-role: <name>` in its `worker.md` front matter.
+A role name is letters, digits, `-` and `_`. The role that writes code is `implementer`.
+
+Two old spellings mean the same for one version, and a warning (`x-ofs/old-role`) says what to write:
+`x-ofs: { role: <name> }`, and the name `worker` for `implementer`. A factory that says
+`x-role: worker` runs on `roles.implementer` ([`cli.md`](cli.md#older-names)). Naming two different
+roles is an error.
 
 The machine config's `roles` section maps each role to an adapter and a model
 ([`config.md`](config.md)). The mapping **replaces** the worker's harness (its `model`,
@@ -120,7 +122,7 @@ that cannot run here for another reason, an unmapped role for example, reports t
 that error:
 
 ```console
-factory.yaml:/workerDefaults warning roles/partial 1 of 3 workers declare no role (x-role) and run on the adapter and model the factory files give them, not on a role mapping of this machine: foreman on claude-code/sonnet. With a role: implementer (worker), reviewer (reviewer). Give the others a role too to choose their model per machine, or keep the mix on purpose (docs/review.md).
+factory.yaml:/workerDefaults warning roles/partial 1 of 3 workers declare no role (x-role) and run on the adapter and model the factory files give them, not on a role mapping of this machine: foreman on claude-code/sonnet. With a role: implementer (implementer), reviewer (reviewer). Give the others a role too to choose their model per machine, or keep the mix on purpose (docs/review.md).
 ```
 
 It comes from the factory files, so it does not need a machine config: a factory with roles on
@@ -998,13 +1000,13 @@ verdict a review stage derives. Scoring is code:
 - **error**: no valid result after one re-ask.
 
 ```console
-$ ofs bench reviewers --config haiku --config sonnet --out reviewers.md
+$ ofs bench reviewers --configuration haiku --configuration sonnet --out reviewers.md
 ```
 
 It reports catches / planted, false alarms / clean, time, tokens and cost per configuration, and
 one line per review: the derived verdict (marked `(corrected)` when the reviewer's own was
 another), the number of blocking findings, the number of notes, and each criterion as met or not
-met. `--repeat N` reviews each case N times. `--rules <file>` judges by a file of
+met. `--trials N` reviews each case N times. `--rules <file>` judges by a file of
 [your own rules](#your-own-rules) in place of the default.
 The shipped suite is [`examples/bench/reviewers`](../examples/bench/reviewers): `cases.yaml`
 (pinned SHAs, request, planted file and lines) and `configs.yaml` (adapter and model per
@@ -1073,7 +1075,7 @@ files in a directory. It needs no suite and no fixture repository:
 | `checkout.txt` | A repository's path on the first line (relative to the case's directory, or absolute) and a commit of it on the second: the reviewer works in a worktree of that commit |
 
 ```console
-$ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --config sonnet --repeat 3
+$ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --configuration sonnet --trials 3
 ```
 
 The directory's name is the case's id. The prompt is the one a review stage would build from the
