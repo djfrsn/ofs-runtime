@@ -115,7 +115,7 @@ const PAGES = {
   task: {
     heading: /gift message/,
     at: ({ tasks }) => `tasks/${tasks["waiting"]}`,
-    act: (page) => choose(page, "Evidence"),
+    act: (page) => choose(page, "Artifacts"),
   },
   tasks: { heading: "Tasks", act: (page) => choose(page, /^Failed/) },
   workers: {

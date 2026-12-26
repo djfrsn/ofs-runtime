@@ -11,7 +11,7 @@ const [SHIP_GATE] = WAITING.openGates;
 
 const evidencePath = (id: string) => `/api/task/${id}/evidence`;
 
-export const NOTHING: TaskEvidenceResponse = {
+const NOTHING: TaskEvidenceResponse = {
   criteria: [],
   criteriaFrom: "none",
   plan: null,
@@ -199,7 +199,7 @@ const REVIEWED_EVIDENCE: TaskEvidenceResponse = {
 };
 
 /** Given with the request, and every one met. */
-const MET_EVIDENCE: TaskEvidenceResponse = {
+export const MET_EVIDENCE: TaskEvidenceResponse = {
   ...NOTHING,
   criteria: AC.map((one, at) => ({
     ...one,

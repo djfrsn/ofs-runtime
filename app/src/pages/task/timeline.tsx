@@ -5,20 +5,21 @@
  */
 import { useMemo } from "react";
 import { queuedFor } from "../../data/doing.ts";
+import { titledOf } from "../../data/title.ts";
 import { spentText } from "../../kit/format.ts";
 import { FollowWindow } from "../../kit/follow-window.tsx";
-import { NothingYet, RecordBody, SideCard } from "../../kit/record.tsx";
+import { NothingYet, RecordBody } from "../../kit/record.tsx";
 import {
   StageList,
   StagePlace,
   StagesBefore,
   StageStrip,
 } from "../../kit/stage-list.tsx";
-import { Text } from "../../kit/text.tsx";
 import { useNarrow } from "../dashboard/narrow.ts";
 import { TimeOfStage } from "./elapsed-stage.tsx";
 import type { TaskSpent } from "./elapsed.ts";
 import type { Entry } from "./entry.ts";
+import { FactoryChanged, isOnOlderFiles } from "./factory-changed.tsx";
 import { isOnItsWay } from "./messages.ts";
 import { isStarting } from "./path.ts";
 import { onlyAnswerOf, Opened } from "./opened.tsx";
@@ -35,6 +36,7 @@ import {
 import { DetailSlot, type taskViews } from "./slots.tsx";
 import { visitOf } from "./small-steps.ts";
 import { Starting } from "./starting.tsx";
+import { Told } from "./told.tsx";
 import { durationText } from "./words.ts";
 
 /** In pixels: under it the page is one column (`--ofs-bar-two`), with the path under the timeline. */
@@ -88,6 +90,12 @@ const canOpen = (task: TaskData, n: number, entry: Entry) =>
     task.stageVisits[n - 1]?.worker !== undefined ||
     onlyAnswerOf(task, n) !== undefined);
 
+/** What a queued task waits for: the one that goes first, or else a slot of the runner. */
+const queuedText = ({ queue, runtimeAlive }: TaskData): string =>
+  queue?.first === undefined
+    ? queuedFor(runtimeAlive)
+    : `First: ${titledOf(queue.first).text}`;
+
 interface ListedProps {
   readonly entry: Entry;
   readonly shown: readonly Placed[];
@@ -113,6 +121,19 @@ function Listed(props: ListedProps) {
   );
 }
 
+/**
+ * The visit of the newest row is open until a person closes it, and so is the one the task failed
+ * in, whatever came after it: a note, or that it was settled.
+ */
+const opensByItself = (
+  task: TaskData,
+  n: number,
+  ofVisit: readonly Placed[],
+  newest: string | undefined,
+) =>
+  ofVisit.some(({ entry }) => entry.id === newest) ||
+  (task.status === "failed" && n === task.stageVisits.length);
+
 function OfVisit(props: ListedProps & { readonly n: number }) {
   const { entry, shown, shows, task, now, stages, n } = props;
   const newest = entry.id === shows.newest;
@@ -120,8 +141,7 @@ function OfVisit(props: ListedProps & { readonly n: number }) {
   const opened = stages.isOpen(n);
   const ofVisit = shown.filter((one) => visitOf(one.entry) === n);
   const close = () => stages.close(n, `path/${stage}`);
-  // The newest row is open by itself, and so is the visit it is of until a person closes that.
-  const isNewest = ofVisit.some((one) => one.entry.id === shows.newest);
+  const isNewest = opensByItself(task, n, ofVisit, shows.newest);
   const open = opened || (!stages.isShut(n) && isNewest);
   const stays = n >= shows.from;
   const fold = {
@@ -178,6 +198,8 @@ function Rows(
       {shown.map(({ entry }) => (
         <Listed key={entry.id} entry={entry} {...listed} />
       ))}
+      <FactoryChanged task={task} />
+      <Told task={task} now={now} />
     </StageList>
   );
 }
@@ -219,20 +241,16 @@ export function Timeline(
             />
           )}
           {/* The rows come last: the window opens at its end, which is the newest of them. */}
-          {completed && (
-            <SideCard title="Summary">
-              <Text
-                look="note"
-                text="Not built yet: the last stage's own summary of the work is not shown here."
-              />
-            </SideCard>
-          )}
           <DetailSlot views={views} />
           {task.status === "queued" && entries.length === 0 ? (
-            <NothingYet
-              title="Nothing has run yet"
-              text={queuedFor(task.runtimeAlive)}
-            />
+            <>
+              <NothingYet title="Nothing has run yet" text={queuedText(task)} />
+              {isOnOlderFiles(task) && (
+                <StageList label="Before it starts">
+                  <FactoryChanged task={task} />
+                </StageList>
+              )}
+            </>
           ) : (
             <Rows {...props} placed={placed} shows={seen} />
           )}

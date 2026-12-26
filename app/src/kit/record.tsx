@@ -174,6 +174,8 @@ export function SideCard(props: {
   readonly title?: string;
   /** Where the title leads: the whole of what the card is a part of. */
   readonly to?: Place | undefined;
+  /** At the end of the title's line: where from, and when. */
+  readonly beside?: ReactNode;
   readonly children: ReactNode;
 }) {
   const id = useId();
@@ -188,6 +190,9 @@ export function SideCard(props: {
           <a href={addressOf(props.to)}>{props.title}</a>
         )}
       </h2>
+      {props.beside !== undefined && (
+        <span className="ofs-side-beside">{props.beside}</span>
+      )}
       {props.children}
     </section>
   );

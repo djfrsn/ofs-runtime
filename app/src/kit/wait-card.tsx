@@ -198,10 +198,10 @@ export const WaitNote = (props: { readonly children: ReactNode }) => (
   </p>
 );
 
-/** The foot: what the waiting costs, and what a person will be able to do about it. */
+/** The foot: what the waiting costs, and what a person can do about it. */
 export const WaitFoot = (props: {
   readonly text: string;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
 }) => (
   <div className="ofs-wait-foot">
     <span>{props.text}</span>

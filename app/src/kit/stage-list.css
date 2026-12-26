@@ -498,6 +498,11 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
   min-width: 0;
 }
 
+/* What was written of the whole record stands apart from the rows, as from each other. */
+.ofs-stage-card > .ofs-side-card {
+  margin-block-start: var(--ofs-space-4);
+}
+
 .ofs-stage-strip {
   display: flex;
   flex-wrap: wrap;
@@ -626,16 +631,54 @@ button.ofs-stage-attempt-head > .ofs-stage-attempt-words {
   font-size: var(--ofs-text-micro-size);
 }
 
-.ofs-stage-attempt > button[aria-disabled] {
+.ofs-stage-attempt-turn {
+  display: flex;
   min-height: var(--ofs-size-hit);
+  align-items: center;
   margin: var(--ofs-space-1) 0 0 var(--ofs-size-stage-attempt-indent);
   padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: none;
+  color: var(--ofs-ink-700);
+  cursor: pointer;
   font: var(--ofs-text-note);
   font-weight: var(--ofs-text-label-weight);
   gap: var(--ofs-space-1);
 }
+.ofs-stage-attempt-turn:is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+}
+.ofs-stage-attempt-turn:focus-visible,
+.ofs-stage-attempt-output > pre:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+.ofs-stage-attempt-turn[aria-expanded="true"] > .kit-icon {
+  transform: rotate(90deg);
+}
+.ofs-stage-attempt-output {
+  margin: var(--ofs-space-1) 0 0 var(--ofs-size-stage-attempt-indent);
+}
+.ofs-stage-attempt-output > pre {
+  overflow: auto;
+  max-height: var(--ofs-size-stage-attempt-output);
+  margin: 0;
+  padding: var(--ofs-pad-stage-attempt-output);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-mono-note);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ofs-stage-attempt-output > p {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
 
-.ofs-stage-attempt > button[aria-disabled] > .kit-icon {
+.ofs-stage-attempt-turn > .kit-icon {
   width: var(--ofs-size-hint-icon);
   height: var(--ofs-size-hint-icon);
 }

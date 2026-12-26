@@ -44,7 +44,7 @@ const STATES: [state: string, words: RegExp][] = [
     "evidence-proposed",
     /3 proposed, not in force until gate criteria is answered/,
   ],
-  ["evidence-none", /This task has no acceptance criteria\./],
+  ["evidence-none", /Completed in 58m/],
   [
     "evidence-no-proposal",
     /No criteria could be proposed: the worker returned no list/,

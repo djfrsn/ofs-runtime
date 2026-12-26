@@ -22,9 +22,8 @@ import {
 import { Icon } from "../../kit/icon.tsx";
 import { Segments } from "../../kit/list-bar.tsx";
 import { Menu } from "../../kit/menu.tsx";
-import { Off } from "../../kit/off.tsx";
 import { useDocumentText, versionPath } from "./document-text.ts";
-import { useTaskPlace } from "./place.ts";
+import { usualSide, useTaskPlace } from "./place.ts";
 import type { DocumentData, TaskData } from "./reads.ts";
 import { ago } from "./words.ts";
 import { StageName } from "../../kit/stage-name.tsx";
@@ -131,7 +130,7 @@ function Versions(props: {
   );
 }
 
-/** Under the document: what this version is, and comparing it with another, which is not built. */
+/** Under the document: what this version is. */
 function Foot(props: {
   readonly document: DocumentData;
   readonly version: number;
@@ -152,13 +151,6 @@ function Foot(props: {
           `v${version}, an earlier version. The newest is v${newest}.`
         )}
       </span>
-      {newest > 1 && (
-        <Off
-          look="link"
-          text={`Compare with v${version === newest ? newest - 1 : newest}`}
-          about={document.name}
-        />
-      )}
     </>
   );
 }
@@ -248,7 +240,7 @@ export function DocumentView(props: {
   readonly now: string;
 }) {
   const { task, name, now } = props;
-  const [, go] = useTaskPlace(task.factory.id, task.id);
+  const [, go] = useTaskPlace(task.factory.id, task.id, usualSide(task));
   const shown = task.documents?.find((one) => one.name === name);
   return (
     <OpenDocument

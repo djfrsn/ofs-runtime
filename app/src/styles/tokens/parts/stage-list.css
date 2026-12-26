@@ -26,5 +26,8 @@
   --ofs-size-stage-attempt-indent: 22px;
   /* The room of how an attempt ended, so that the bars of its time begin under each other. */
   --ofs-size-stage-attempt-words: 100px;
+  /* What the check of an attempt printed: it scrolls by itself from this height on. */
+  --ofs-size-stage-attempt-output: 240px;
+  --ofs-pad-stage-attempt-output: 10px 12px;
   --ofs-pad-stage-settled: 10px 12px;
 }

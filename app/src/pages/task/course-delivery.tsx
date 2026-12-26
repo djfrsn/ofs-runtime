@@ -27,8 +27,15 @@ function stoppedAt(delivery: DeliveryData): SyncData | undefined {
     : undefined;
 }
 
-/** What the delivery came to: the one thing its row says; `said` where it left nothing yet. */
-export function deliveryWords(delivery: DeliveryData, said: string): string {
+/**
+ * What the delivery came to: the one thing its row says; `said` where it left nothing yet. Opened,
+ * the pull request stands under the row with its number, which the row then leaves to it.
+ */
+export function deliveryWords(
+  delivery: DeliveryData,
+  said: string,
+  opened = false,
+): string {
   const { pullRequest, pushed } = delivery;
   if (delivery.failed !== undefined) return "Delivery failed";
   const stopped = stoppedAt(delivery);
@@ -39,7 +46,7 @@ export function deliveryWords(delivery: DeliveryData, said: string): string {
       : `Update from ${base} ${stopped.outcome}`;
   }
   if (pullRequest !== undefined)
-    return `${pullRequest.action === "opened" ? "Opened" : "Updated"} PR #${pullRequest.number}`;
+    return `${pullRequest.action === "opened" ? "Opened" : "Updated"} PR${opened ? "" : ` #${pullRequest.number}`}`;
   return pushed === undefined ? said : "Pushed";
 }
 
@@ -53,7 +60,9 @@ interface BodyProps {
 
 /** The delivery's row: a look at the target that stopped it is not its failure. */
 export function DeliveryBody(props: BodyProps) {
-  const { visit, delivery, task, now } = props;
+  const { visit, delivery, task, now, fold } = props;
+  const opened = fold?.open === true;
+  const { words = "", brief = words } = visit.row ?? {};
   const stopped = stoppedAt(delivery);
   const failed = delivery.failed !== undefined;
   const halted = stopped !== undefined && !failed;
@@ -64,7 +73,7 @@ export function DeliveryBody(props: BodyProps) {
       task={task}
       now={now}
       said={{
-        words: deliveryWords(delivery, visit.row?.words ?? ""),
+        words: deliveryWords(delivery, opened ? brief : words, opened),
         facts: followedFacts(visit.followedBy),
       }}
     >
@@ -74,7 +83,7 @@ export function DeliveryBody(props: BodyProps) {
           visit={visit.visit}
           tile={updating ? "update" : "deliver"}
           {...said}
-          fold={props.fold}
+          fold={fold}
           talk={talkOf(task, visit.n)}
           end={failed ? "fail" : halted ? "stopped" : bodyEnd(visit.row?.end)}
         />

@@ -4,6 +4,7 @@ import { STATES } from "./seed.ts";
 import { ACTING_STATES } from "./seed-acting.ts";
 import { CLOSED_STATES } from "./seed-closed.ts";
 import { COMMAND_STATES } from "./seed-commands.ts";
+import { ENDED_STATES } from "./seed-ended.ts";
 import { EARLY_STATES } from "./seed-early.ts";
 import { COURSE_STATES } from "./seed-course.ts";
 import { CHANGE_STATES } from "./seed-changes.ts";
@@ -262,4 +263,5 @@ export const BENCH: PageBench = new Map([
   ...WINDOW_STATES,
   ...QUESTION_STATES,
   ...ELAPSED_STATES,
+  ...ENDED_STATES,
 ]);

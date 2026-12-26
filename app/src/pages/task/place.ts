@@ -54,12 +54,18 @@ export interface TaskPlace {
   readonly thought: string | undefined;
 }
 
-const sideWith = (view: TaskView): TaskSide =>
-  IN_ARTIFACTS.has(view) ? "artifacts" : "metadata";
+/** The tab beside the timeline: what a completed task made is what one comes for, else its facts. */
+export const usualSide = ({ status }: { readonly status: string }): TaskSide =>
+  status === "completed" ? "artifacts" : "metadata";
+
+const sideWith = (view: TaskView, usual: TaskSide): TaskSide =>
+  IN_ARTIFACTS.has(view) ? "artifacts" : usual;
 
 /** The tab that is shown beside a place: the one its address names, or the one its view opens with. */
-export const sideOf = ({ view, side }: TaskPlace): TaskSide =>
-  side ?? sideWith(view);
+export const sideOf = (
+  { view, side }: TaskPlace,
+  usual: TaskSide = "metadata",
+): TaskSide => side ?? sideWith(view, usual);
 
 const CONVERSATION = "conversation";
 const THOUGHT = "thought";
@@ -88,6 +94,7 @@ export function taskPlaceAddress(
   factory: string,
   task: string,
   place: Partial<TaskPlace> = {},
+  usual: TaskSide = "metadata",
 ): string {
   const search = new URLSearchParams();
   if (place.stage !== undefined) {
@@ -100,7 +107,8 @@ export function taskPlaceAddress(
       search.set("view", view);
       if (doc !== undefined) search.set("doc", doc);
     }
-    if (side !== undefined && side !== sideWith(view)) search.set("side", side);
+    if (side !== undefined && side !== sideWith(view, usual))
+      search.set("side", side);
   }
   const said = search.toString();
   return taskAddress(factory, task) + (said === "" ? "" : `?${said}`);
@@ -110,18 +118,28 @@ export function taskPlaceAddress(
  * Where the reader is, read again at every change of the address, and the way to another place,
  * which keeps the tab that is shown beside it unless it names one.
  */
-export function useTaskPlace(factory: string, task: string) {
+export function useTaskPlace(
+  factory: string,
+  task: string,
+  /** `usualSide` of the task, where the place is changed or its tab is shown. */
+  usual: TaskSide = "metadata",
+) {
   const { addresses } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const go = useCallback(
     (place: Partial<TaskPlace>) =>
       addresses.go(
-        taskPlaceAddress(factory, task, {
-          side: sideOf(readTaskPlace(addresses.current())),
-          ...place,
-        }),
+        taskPlaceAddress(
+          factory,
+          task,
+          {
+            side: sideOf(readTaskPlace(addresses.current()), usual),
+            ...place,
+          },
+          usual,
+        ),
       ),
-    [addresses, factory, task],
+    [addresses, factory, task, usual],
   );
   return [readTaskPlace(address), go] as const;
 }

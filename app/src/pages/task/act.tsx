@@ -54,6 +54,8 @@ export interface TaskActing {
   readonly sending: Kind | undefined;
   /** What the server said of the last command, when it did not take it. */
   readonly refused: ActRefused | undefined;
+  /** Which command that was. */
+  readonly refusedAct: Kind | undefined;
   /** Gives it; `taken` runs once the server took it and the task has been read again. */
   readonly give: (act: Given, taken?: () => void) => void;
 }
@@ -113,11 +115,15 @@ export function useTaskAct(
     // Named at the click: the page may show another task when the server answers.
     onMutate: (given) =>
       taskDraft(task, given.act, given.act === "say" ? given.to : undefined),
-    onSuccess: ({ runnerAlive }, { act }, draft) => {
+    onSuccess: ({ runnerAlive }, given, draft) => {
+      const { act } = given;
       // Here and not in `taken`: that one is not called when the page has gone on meanwhile.
       clearDraft(draft);
       // A task that goes on needs a runner; one that was ended or settled does not.
-      if (!runnerAlive && (act === "retry" || act === "accept"))
+      if (
+        !runnerAlive &&
+        (act === "retry" || act === "accept" || act === "reopen")
+      )
         toast({
           state: "warn",
           word: "Recorded",
@@ -163,6 +169,7 @@ export function useTaskAct(
         : failed instanceof ActRefused
           ? failed
           : new ActRefused("The command could not be sent."),
+    refusedAct: failed === null ? undefined : giving.variables?.act,
     give: (act, taken) => giving.mutate(act, { onSuccess: () => taken?.() }),
   };
 }
@@ -171,7 +178,7 @@ export function useTaskAct(
  * Cancels a task once it was asked for, with the reason where one is written. A delegate writes
  * one: whoever it acts for reads in the log why their work was stopped.
  */
-function CancelButton(props: {
+export function CancelButton(props: {
   readonly task: TaskData;
   readonly acting: TaskActing;
 }) {
@@ -206,13 +213,16 @@ function CancelButton(props: {
 
 const ENDED = new Set(["completed", "failed", "cancelled"]);
 
+/** Whether nothing more is done for the task unless a person says so. */
+export const hasEnded = ({ status }: TaskData) => ENDED.has(status);
+
 /**
  * Cancel, in the head of a task that has not ended. No board draws it: it is the quiet button at
  * the end of the line of the task's state.
  */
 export function HeadCancel({ task }: { readonly task: TaskData }) {
   const acting = useTaskAct(task, "toast");
-  if (ENDED.has(task.status)) return null;
+  if (hasEnded(task)) return null;
   return <CancelButton task={task} acting={acting} />;
 }
 

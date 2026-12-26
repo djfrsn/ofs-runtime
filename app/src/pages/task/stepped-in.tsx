@@ -21,6 +21,14 @@ import { ago } from "./words.ts";
 /** The first characters of a commit, as every page writes one. */
 export const shortCommit = (commit: string) => commit.slice(0, 7);
 
+/** Who cancelled a cancelled task, in words; undefined where its log does not say. */
+export const cancelledBy = (task: TaskData): string | undefined => {
+  const step = task.steppedIn?.findLast(({ kind }) => kind === "cancel");
+  return task.status !== "cancelled" || step === undefined
+    ? undefined
+    : doerOf(step).words;
+};
+
 /** The step-ins as rows, each at its own time. */
 export const stepInRows: Source = (task) =>
   (task.steppedIn ?? []).map((step, at) => ({

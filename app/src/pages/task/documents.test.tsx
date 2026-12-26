@@ -109,7 +109,7 @@ test("it opens by itself in a tab of its own, and is saved as its file", async (
   expect(file.getAttribute("download")).toBe("design.html");
 });
 
-test("an earlier version is chosen from its versions; comparing two is not built", async () => {
+test("an earlier version is chosen from its versions", async () => {
   await open("Design: the nightly index");
   await press(/^v2 · latest\s*: versions of design\.html/);
   expect(
@@ -122,10 +122,6 @@ test("an earlier version is chosen from its versions; comparing two is not built
   expect(shown().textContent).toContain(
     "v1, an earlier version. The newest is v2.",
   );
-  const compare = within(shown()).getByRole("button", {
-    name: /^Compare with v2\s*: design\.html/,
-  });
-  expect(compare.getAttribute("aria-disabled")).toBe("true");
   // Its file and its source are of that version too.
   expect(
     within(shown())

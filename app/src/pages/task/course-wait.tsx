@@ -15,8 +15,6 @@ import {
   WaitLast,
   WaitLead,
   WaitNote,
-  WaitOff,
-  WaitOutcomes,
   WaitRuns,
   WaitTile,
   WaitTiles,
@@ -52,17 +50,21 @@ const runTook = ({ durationMs, result }: RunData) =>
     : durationText(durationMs);
 
 /** How a run ended: that it succeeded, or its exit code and what the stage's map makes of it. */
-export function runWords(run: RunData): string {
+export function runEnd(run: RunData): string {
   if (run.endedAt === undefined) return "running";
-  if (run.result === "success") return joined("succeeded", runTook(run));
+  if (run.result === "success") return "succeeded";
   const code =
     run.timedOut === true
       ? "timed out"
       : run.exitCode === null || run.exitCode === undefined
         ? "no exit code"
         : `exit ${run.exitCode}`;
-  return joined(code, run.result, runTook(run));
+  return joined(code, run.result);
 }
+
+/** The same with how long it took. */
+export const runWords = (run: RunData): string =>
+  joined(runEnd(run), run.endedAt === undefined ? undefined : runTook(run));
 
 export const failed = (run: RunData) =>
   run.endedAt !== undefined &&
@@ -87,6 +89,17 @@ function runFacts(run: RunData): LineFact[] {
       : [{ label: "Exit code", value: exitCode }]),
     ...(took === undefined ? [] : [{ label: "Took", value: took }]),
   ];
+}
+
+/**
+ * What the row says while its stage is open: how long it took stands over it, and its runs under
+ * it. That it succeeded says the mark at the end of the row.
+ */
+function commandBrief(command: CommandData, said: string, reopened: boolean) {
+  const last = command.runs.at(-1);
+  if (last?.endedAt === undefined) return said;
+  if (last.result === "success") return reopened ? "Ended" : "";
+  return command.runs.length === 1 ? endWord(last) : "Ended";
 }
 
 /** What the command came to: the one thing the row of its stage says, and the rest for its card. */
@@ -256,7 +269,6 @@ function Last(props: { readonly run: RunData; readonly at: number }) {
       <SaysMore facts={facts}>
         <WaitChip end={failed(run) ? "fail" : "wait"} text={reason ?? word} />
       </SaysMore>
-      <WaitChip end="off" text="what the command saw, check by check" />
     </WaitLast>
   );
 }
@@ -290,31 +302,11 @@ function Waiting(props: WaitingProps) {
       <Tiles {...props} at={at} />
       <Runs {...props} />
       {last !== undefined && <Last run={last} at={at} />}
-      <WaitOutcomes
-        rows={[
-          {
-            when: "Each end",
-            goes: "Where the task goes after each end of the command",
-            off: true,
-          },
-        ]}
-      />
       <WaitNote>
         If the runner restarts, this wait goes on at the recorded time. One that
         came due meanwhile happens once, when the runner is back.
       </WaitNote>
-      <WaitFoot text="No agent is running. Waiting costs nothing.">
-        <WaitOff
-          look="quiet"
-          text="Stop waiting…"
-          about={`end the waiting of ${stageName(visit.stage)}`}
-        />
-        <WaitOff
-          look="plain"
-          text="Poll now"
-          about={`start the command of ${stageName(visit.stage)} now`}
-        />
-      </WaitFoot>
+      <WaitFoot text="No agent is running. Waiting costs nothing." />
     </WaitCard>
   );
 }
@@ -329,12 +321,16 @@ interface CommandProps {
 
 /** The row of a command that ended, or that is under way. */
 function Ended(props: CommandProps) {
-  const { visit, command, task } = props;
+  const { visit, command, task, fold } = props;
   const { runs } = command;
   const last = runs.at(-1);
   const bad = last !== undefined && failed(last);
   const reopened = visit.reopened !== undefined;
-  const said = commandSaid(command, visit.row?.words ?? "", reopened);
+  const { words = "", brief = words } = visit.row ?? {};
+  const said =
+    fold?.open === true
+      ? { words: commandBrief(command, brief, reopened), facts: [] }
+      : commandSaid(command, words, reopened);
   return (
     <StageSays
       live={visit.row?.live === true && last?.endedAt === undefined}
@@ -351,7 +347,7 @@ function Ended(props: CommandProps) {
           visit={visit.visit}
           tile={runs.length > 1 ? "wait" : "command"}
           {...row}
-          fold={props.fold}
+          fold={fold}
           end={bad ? "fail" : reopened ? "stopped" : bodyEnd(visit.row?.end)}
         />
       )}

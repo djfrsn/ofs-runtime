@@ -1,7 +1,7 @@
 /**
  * The box a message to a worker of a task is written in: whom it goes to over the words
  * (`reply-to.tsx`), and under them a switch for when it is sent. Enter sends and Shift+Enter breaks
- * the line. What the design has in it and the runtime cannot do yet is drawn where it will be, off.
+ * the line.
  */
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
 import { useDraft } from "./draft.ts";
@@ -11,7 +11,6 @@ import "./reply.css";
 import { RecordIcon } from "./record-icon.tsx";
 import { replyName, ReplyTo, type ReplyToProps } from "./reply-to.tsx";
 import { StateMark } from "./state-mark.tsx";
-import { Act } from "./thread.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 /** Whether the message goes into the turn that runs, or waits. */
@@ -86,6 +85,7 @@ export function ReplyForm(props: ReplyFormProps) {
     <section
       ref={box}
       className="ofs-composer ofs-reply"
+      data-off={off || undefined}
       aria-label={`Reply to ${name}`}
     >
       <ReplyTo
@@ -110,15 +110,6 @@ export function ReplyForm(props: ReplyFormProps) {
       />
       <div className="ofs-reply-foot">
         {when !== undefined && <WhenSwitch when={when} sending={sending} />}
-        <Act live={false}>
-          <button
-            type="button"
-            className="ofs-reply-tool"
-            aria-label="Add a file"
-          >
-            <RecordIcon name="add" />
-          </button>
-        </Act>
         <button
           type="button"
           className="ofs-reply-send"

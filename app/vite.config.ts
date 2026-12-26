@@ -58,6 +58,7 @@ export default defineConfig({
         "../src/app/act.ts",
         "../src/app/act-queue.ts",
         "../src/app/act-bench.ts",
+        "../src/app/act-qa.ts",
         "../src/measure/comparison.ts",
         "../src/load/json.ts",
       ],

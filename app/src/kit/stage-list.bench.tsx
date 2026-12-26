@@ -122,7 +122,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
             took="4m"
             code="npm test"
             detail="exited 1"
-            output="Show output"
+            output={{ open: true, onTurn: () => {}, text: "1 test failed" }}
           />
           <AttemptLine attempt={2} end="done" words="Accepted" took="5m" />
           <AttemptLine attempt={3} end="run" words="Running" />

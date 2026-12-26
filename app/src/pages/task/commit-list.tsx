@@ -11,7 +11,7 @@ import {
 import { stageName } from "../../kit/stage-words.ts";
 import type { CommitData } from "./changes-reads.ts";
 import { plural, shortCommit } from "./event-parts.ts";
-import { useTaskPlace } from "./place.ts";
+import { usualSide, useTaskPlace } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 import { ago } from "./words.ts";
 
@@ -58,7 +58,7 @@ export function CommitList(props: {
   readonly now: string;
 }) {
   const { task, commits, now } = props;
-  const [place, go] = useTaskPlace(task.factory.id, task.id);
+  const [place, go] = useTaskPlace(task.factory.id, task.id, usualSide(task));
   const [pressed, press] = useState(false);
   const asked = place.view === "commits";
   return (

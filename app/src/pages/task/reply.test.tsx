@@ -44,6 +44,7 @@ async function open(state: string) {
 }
 
 const main = () => screen.getByRole("main").textContent;
+const box = () => screen.getByRole("region", { name: /^Reply to/ });
 const words = () =>
   screen.getByRole<HTMLTextAreaElement>("textbox", { name: /^Message to/ });
 const send = () => screen.getByRole("button", { name: /^Sen(d|ding) the me/ });
@@ -114,7 +115,7 @@ test("while it is sent the button works, the words stay as they are, and no seco
   expect(words().value).toBe(TEXT);
 });
 
-test("a refusal leaves the words and says the server's own, once, with the command", async () => {
+test("a message the task ended before leaves its words, and says so without the id of the task or a rule", async () => {
   const server = await open("message-refused");
   write(TEXT);
   fireEvent.click(send());
@@ -122,22 +123,12 @@ test("a refusal leaves the words and says the server's own, once, with the comma
   expect(server.sent).toEqual(SENT);
   expect(words().value).toBe(TEXT);
   const said = screen.getByRole("alert").textContent;
-  expect(said).toContain("task t-run1 is already completed");
-  expect(said).toContain("ofs say t-run1 --to implement-worker");
-  expect(main().split("only a task that has not ended")).toHaveLength(2);
-  expect(words().readOnly).toBe(true);
-});
-
-test("where nothing can be sent the box is off and says why, from the server", async () => {
-  for (const [state, why] of [
-    ["complete", "task t-done1 is already completed"],
-  ] as const) {
-    await open(state);
-    expect([state, words().readOnly]).toEqual([state, true]);
-    expect(send().getAttribute("aria-disabled"), state).toBe("true");
-    expect(main(), state).toContain(why);
-    cleanup();
-  }
+  expect(said).toBe("The message was not sentThe task has ended.");
+  expect(main()).not.toContain("t-run1 is already");
+  expect(main()).not.toContain("only a task that has not ended");
+  // The same words would open the task again now.
+  expect(words().readOnly).toBe(false);
+  expect(box().textContent).toContain("Runs again: Implement");
 });
 
 test("a session that may send none has the command to copy, with the server's reason", async () => {
@@ -435,8 +426,11 @@ test("a message the server refused is still there after a reload", async () => {
   fireEvent.click(send());
   await pass();
   cleanup();
-  await open("message-refused");
-  expect(words().value).toBe(TEXT);
+  // The task has ended by now, so the draft is of the message that would open it again.
+  await open("complete-person");
+  expect(Object.keys(localStorage)).toEqual([
+    "ofs-app-draft:task:storefront-00000001:t-run1:reopen",
+  ]);
 });
 
 test("a message sent just before the task goes on to another worker does not come back in the box", async () => {

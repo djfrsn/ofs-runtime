@@ -1,5 +1,5 @@
 /** One attempt of a stage in the list of what happened: how it ended, and where its time went. */
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import {
   AttemptTime,
   TimeArrow,
@@ -10,7 +10,6 @@ import type { LineFact } from "./line-facts.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import { SaysMore } from "./says-more.tsx";
 import "./stage-list.css";
-import { Tooltip } from "./tooltip.tsx";
 
 /** How one worker of a stage, or one attempt, ended. */
 export type WorkEnd = "done" | "fail" | "run" | "paused";
@@ -66,9 +65,50 @@ function AttemptHead(props: {
   );
 }
 
+export interface AttemptOutput {
+  readonly open: boolean;
+  readonly onTurn: () => void;
+  /** Undefined until it is read. */
+  readonly text: string | undefined;
+  /** Under it, or in its place: that it is loading, or that this is its beginning. */
+  readonly note?: string | undefined;
+}
+
+function Output(props: AttemptOutput & { readonly attempt: number }) {
+  const { attempt, open, onTurn, text, note } = props;
+  const id = useId();
+  const label = `Output of attempt ${attempt}`;
+  return (
+    <>
+      <button
+        type="button"
+        className="ofs-stage-attempt-turn"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={onTurn}
+      >
+        Output
+        <span className="kit-spoken"> of attempt {attempt}</span>
+        <RecordIcon name="more" />
+      </button>
+      {open && (
+        <div id={id} className="ofs-stage-attempt-output">
+          {text !== undefined && (
+            // It scrolls by itself, so the keyboard reaches it.
+            <pre aria-label={label} tabIndex={0}>
+              {text}
+            </pre>
+          )}
+          {note !== undefined && <p>{note}</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * One attempt of a stage: its number, how it ended and how long it took, and under that what the
- * log says of its end. The way to its output is not built yet.
+ * log says of its end, and what its check printed where that is kept.
  */
 export const AttemptLine = (props: {
   readonly attempt: number;
@@ -83,8 +123,8 @@ export const AttemptLine = (props: {
   readonly detail?: string | undefined;
   /** What else is known of its end, for the card of the detail. */
   readonly facts?: readonly LineFact[] | undefined;
-  /** The words of the way to its output; without them it has none. */
-  readonly output?: string | undefined;
+  /** What its check printed, under a button that opens and closes it. */
+  readonly output?: AttemptOutput | undefined;
 }) => (
   <li className="ofs-stage-attempt" data-end={props.end}>
     <AttemptHead spent={props.spent}>
@@ -105,13 +145,7 @@ export const AttemptLine = (props: {
       </p>
     )}
     {props.output !== undefined && (
-      <Tooltip text="Not built yet">
-        <button type="button" aria-disabled="true">
-          {props.output}
-          <RecordIcon name="more" />
-          <span className="kit-spoken"> of attempt {props.attempt}</span>
-        </button>
-      </Tooltip>
+      <Output attempt={props.attempt} {...props.output} />
     )}
   </li>
 );

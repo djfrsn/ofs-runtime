@@ -236,8 +236,7 @@
   color: var(--ofs-status-warn-ink);
 }
 
-.ofs-proofs-output,
-.ofs-proofs-off {
+.ofs-proofs-output {
   padding: 0;
   border: 0;
   background: none;
@@ -252,23 +251,9 @@
 }
 
 .ofs-proofs-output:focus-visible,
-.ofs-proofs-off:focus-visible,
 .ofs-proofs-text > pre:focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: var(--ofs-focus-offset);
-}
-
-.ofs-proofs-off {
-  display: inline-flex;
-  min-height: var(--ofs-size-icon-button);
-  align-items: center;
-  padding: var(--ofs-pad-proofs-off);
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  border-radius: var(--ofs-radius-md);
-  color: var(--ofs-ink-disabled);
-  cursor: default;
-  font: var(--ofs-text-label);
-  white-space: nowrap;
 }
 
 .ofs-proofs-text {
@@ -353,11 +338,6 @@
 
 .ofs-proofs-flag p {
   margin-block-start: var(--ofs-size-nudge);
-}
-
-.ofs-proofs-flag > .ofs-proofs-off {
-  flex: none;
-  background: var(--ofs-surface-card);
 }
 
 .ofs-proofs-file {

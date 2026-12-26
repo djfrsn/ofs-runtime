@@ -198,12 +198,6 @@ a.ofs-artifact-shot:is(:hover, [data-force="hover"] *)
   outline-offset: var(--ofs-focus-offset);
 }
 
-/* Switched off: the picture cannot be opened from here. */
-button.ofs-artifact-shot {
-  color: var(--ofs-ink-disabled);
-  cursor: default;
-}
-
 /* Under a line at the foot: the ways to what the task changed. */
 .ofs-artifact-ways {
   display: flex;

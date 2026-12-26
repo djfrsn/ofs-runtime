@@ -138,26 +138,13 @@ test("a later run opens nothing: its line, which is not the newest, says what br
   expect(opener().getAttribute("aria-expanded")).toBe("true");
 });
 
-test("what the runtime cannot do is drawn off, and no answer of a gate is drawn twice", async () => {
+test("what the runtime cannot do is not drawn, and no answer of a gate is drawn twice", async () => {
   await open("guarantees-limit");
   openEarlier();
-  for (const name of [
-    /^Compare measurements ?: of search-p95$/,
-    /^Open in editor ?: the file with the guarantees$/,
-  ])
-    expect(
-      screen.getByRole("button", { name }).getAttribute("aria-disabled"),
-    ).toBe("true");
+  expect(main()).not.toMatch(
+    /Compare measurements|Open in editor|Measure again/,
+  );
   expect(main()).not.toMatch(/Accept the cost|budget of the task/);
-  cleanup();
-  await open("guarantees-unmeasured");
-  openEarlier();
-  fireEvent.click(opener());
-  expect(
-    screen
-      .getByRole("button", { name: /^Measure again ?: search-p95$/ })
-      .getAttribute("aria-disabled"),
-  ).toBe("true");
 });
 
 test("a narrow page has the rows stacked, with what broke first in the head", async () => {

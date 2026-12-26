@@ -66,7 +66,7 @@ test.each([
   ],
   [
     "cancelled",
-    "Cancelled during ImplementThe work was stopped. Commits stay on ofs/t-stop1.",
+    "Cancelled during Implement by samThe work was stopped. Commits stay on ofs/t-stop1.",
   ],
   [
     "resolved",
@@ -124,6 +124,7 @@ test("Metadata: the agent time stands after the cost, in minutes under an hour a
   expect(fact("Agent time")).toBe("46m 00s");
   cleanup();
   await open("complete");
+  fireEvent.click(screen.getByRole("tab", { name: "Metadata" }));
   expect(fact("Agent time")).toBe("1.4h");
 });
 
@@ -162,21 +163,15 @@ test("a gate this session may not answer shows the command of each answer, and o
   expect(plain.textContent).toContain("ofs answer g-ship1");
 });
 
-test("what is not built is drawn, switched off: no link, and it says so", async () => {
-  await open("running-person");
-  const control = screen.getByRole("button", { name: "Add a file" });
-  expect(control.getAttribute("aria-disabled")).toBe("true");
-  expect(control.closest("a")).toBeNull();
-  cleanup();
-  await open("complete");
-  expect(main()).not.toContain("Scorers");
-  expect(main()).toContain("SummaryNot built yet");
-});
-
-test("a cancelled task has its board's retry, and is not marked resolved from its notice", async () => {
+test("a cancelled task has its board's retry, at its notice and at its box, and is not marked resolved", async () => {
   await open("cancelled");
-  const retry = screen.getByRole("button", { name: "Retry from Implement" });
-  expect(retry.getAttribute("aria-disabled")).toBeNull();
+  const retries = screen.getAllByRole("button", {
+    name: "Retry from Implement",
+  });
+  expect(retries.map((one) => one.getAttribute("aria-disabled"))).toEqual([
+    null,
+    null,
+  ]);
   expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
 });
 

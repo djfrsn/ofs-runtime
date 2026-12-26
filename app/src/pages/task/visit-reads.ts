@@ -25,6 +25,8 @@ async function readText(ask: Ask, path: string): Promise<Text | null> {
 export interface Shown {
   readonly text: string | undefined;
   readonly note: string | undefined;
+  /** There is no text to show, and there will be none. */
+  readonly missing?: true;
 }
 
 const NOT_KEPT = "is not kept by this server";
@@ -38,10 +40,14 @@ const shown = (
   missing = NOT_KEPT,
 ): Shown => {
   if (read.isError)
-    return { text: undefined, note: `${what} could not be read.` };
+    return {
+      text: undefined,
+      note: `${what} could not be read.`,
+      missing: true,
+    };
   if (read.data === undefined) return { text: undefined, note: "Loading…" };
   if (read.data === null)
-    return { text: undefined, note: `${what} ${missing}.` };
+    return { text: undefined, note: `${what} ${missing}.`, missing: true };
   return {
     text: read.data.text,
     note: read.data.whole

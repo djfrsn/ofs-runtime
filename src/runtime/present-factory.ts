@@ -3,7 +3,11 @@
  * at all: what `ofs show` and the task's page say beside the factory's digest. It reads and writes
  * nothing of the task.
  */
-import { FactoryCopyError, taskFactory } from "../exec/factory-copy.js";
+import {
+  factoryCopy,
+  FactoryCopyError,
+  taskFactory,
+} from "../exec/factory-copy.js";
 import {
   factoryDigest,
   factorySource,
@@ -17,21 +21,28 @@ import {
   type RegisteredFactory,
 } from "../registry/config.js";
 import type { BuildOptions } from "../resolve/effective.js";
+import type { FactoryFileChange } from "./factory-change.js";
 import { type Located, locateTask, type StoreSource } from "./records.js";
 import type { TaskDetail } from "./task-detail.js";
 
 type Source = StoreSource & { env: NodeJS.ProcessEnv };
 
-/** The digest of an effective factory read from the entry's folder. */
-async function digestOf(
+/** Gives a factory read from the entry's folder that folder's files, where a command names it. */
+async function withFolder(
   entry: RegisteredFactory,
   effective: EffectiveFactory,
-): Promise<string> {
+): Promise<EffectiveFactory> {
   const { folderOf } = await import("../exec/factory-folder.js");
   const folder = folderOf(effective, entry.path, entry.path);
   if (folder !== undefined) effective.folder = folder;
-  return factoryDigest(effective);
+  return effective;
 }
+
+/** The digest of an effective factory read from the entry's folder. */
+const digestOf = async (
+  entry: RegisteredFactory,
+  effective: EffectiveFactory,
+): Promise<string> => factoryDigest(await withFolder(entry, effective));
 
 /**
  * Whether the files in the registered folder have this digest. They are not validated: files with
@@ -116,6 +127,31 @@ export async function presentDigest(
     return effective && (await digestOf(entry, effective));
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * The files that changed since the task was given its copy; none without a copy, while the present
+ * ones cannot be read or do not validate, and for a factory read from a branch, which stays on its
+ * commit.
+ */
+export async function taskFactoryChange(
+  source: Source,
+  { entry, store, task }: Located & { task: { id: string } },
+): Promise<FactoryFileChange[]> {
+  const { digest } = factoryState(store, task.id);
+  const copy = digest === undefined ? undefined : factoryCopy(store, digest);
+  if (copy === undefined || factorySource(store, task.id)?.source === "branch")
+    return [];
+  const { factoryChange } = await import("./factory-change.js");
+  try {
+    const present = await presentFiles(entry, buildOptions(source));
+    return present === undefined
+      ? []
+      : factoryChange(copy, await withFolder(entry, present));
+  } catch {
+    // As `presentDigest`: files that cannot be read are not compared.
+    return [];
   }
 }
 

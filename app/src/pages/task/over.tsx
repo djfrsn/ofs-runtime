@@ -9,20 +9,22 @@ import { LooksFinishedOver } from "./looks-finished.tsx";
 import type { TaskData } from "./reads.ts";
 import { RetryButton } from "./retry.tsx";
 import { Settled } from "./settled.tsx";
-import { shortCommit } from "./stepped-in.tsx";
+import { cancelledBy, shortCommit } from "./stepped-in.tsx";
 import { StageName } from "../../kit/stage-name.tsx";
 
 /** The board's button that runs the task again from where it stopped. */
-function Retry(props: {
+export function Retry(props: {
   readonly task: TaskData;
   readonly acting: TaskActing;
+  /** Without it, it is the main button of what it stands in. */
+  readonly look?: "secondary";
 }) {
   const { stage, id } = props.task;
   return (
     <RetryButton
       task={id}
       acting={props.acting}
-      look="primary"
+      look={props.look ?? "primary"}
       icon={<RecordIcon name="play" />}
       text={
         stage === undefined ? (
@@ -75,19 +77,23 @@ function End({ task, now }: OverProps) {
     return <Settled task={task} now={now} />;
   if (status !== "cancelled") return <Unchanged task={task} />;
   const branch = task.repositories[0]?.branch;
+  const by = cancelledBy(task);
   return (
     <>
       <Notice
         tone="quiet"
         label="Task cancelled"
         title={
-          stage === undefined ? (
-            "Cancelled"
-          ) : (
-            <>
-              Cancelled during <StageName id={stage} />
-            </>
-          )
+          <>
+            Cancelled
+            {stage !== undefined && (
+              <>
+                {" "}
+                during <StageName id={stage} />
+              </>
+            )}
+            {by !== undefined && ` by ${by}`}
+          </>
         }
         actions={<Retry task={task} acting={acting} />}
       >

@@ -281,6 +281,7 @@ describe("no answer names a folder of this machine", () => {
         `${at}/commits`,
         `${at}/steps-ahead`,
         `${at}/evidence`,
+        `${at}/factory-change`,
         `${at}/verify`,
         `${at}/editor`,
       );

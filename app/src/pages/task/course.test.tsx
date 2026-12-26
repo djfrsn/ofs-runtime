@@ -2,7 +2,13 @@
  * What the page of a task says of a delivery, a review and a command, in the frame over its
  * made-up server; its look: `test/browser/next/task-course.test.ts`.
  */
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cardOf } from "../../kit/card.testing.ts";
 import { seededServer } from "../../shell/seed.ts";
@@ -66,7 +72,8 @@ const said = (id: string) =>
   );
 
 test.each([
-  ["delivered", "DeliverruntimeOpened PR #132"],
+  // Open, its number is said once: at the pull request under the row.
+  ["delivered", "DeliverruntimeOpened PR"],
   ["delivered", "#132 Build the search index at night"],
   ["delivered", "StateOpenCI2 of 3 passed"],
   ["delivery-failed", "DeliverruntimeDelivery failed"],
@@ -92,7 +99,11 @@ test.each([
 ])("%s: the page says “%s”", async (state, words) => {
   await open(state);
   openEarlier();
-  expect(main()).toContain(words);
+  const page = main();
+  // What a completed task made is in front of its facts.
+  fireEvent.click(screen.getByRole("tab", { name: "Metadata" }));
+  await pass();
+  expect(page + main()).toContain(words);
 });
 
 test("a state of before has no course: its rows are as they were", async () => {

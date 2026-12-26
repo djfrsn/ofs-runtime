@@ -73,7 +73,7 @@ export type DigestedFactory = Pick<
  * without the raw tree it was read from (`loaded`), plus the scorer files and `scorerDefaults`,
  * which judge the task. See docs/execution.md for what is in it and what is not.
  */
-function digestedPart(factory: EffectiveFactory): DigestedFactory {
+export function digestedPart(factory: EffectiveFactory): DigestedFactory {
   // By slug, as an object: the canonical form sorts its keys, whatever order the folder was read in.
   const scorers = Object.fromEntries(
     Object.entries(factory.loaded.scorers).map(([slug, file]) => [

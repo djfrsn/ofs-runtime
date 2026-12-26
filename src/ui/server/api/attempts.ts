@@ -53,7 +53,11 @@ function attemptOf(
 }
 
 /** A check that did not pass decides the attempt, unless something already did. */
-function foldCheck(attempt: VisitAttemptView, payload: PayloadFields): void {
+function foldCheck(
+  attempt: VisitAttemptView,
+  payload: PayloadFields,
+  event: string | undefined,
+): void {
   if (payload["passed"] === true || attempt.outcome !== undefined) return;
   attempt.outcome = "check-failed";
   attempt.check = {
@@ -61,6 +65,7 @@ function foldCheck(attempt: VisitAttemptView, payload: PayloadFields): void {
     command: textOf(payload["command"]) ?? "",
     exitCode: finiteOf(payload["exitCode"]) ?? null,
     timedOut: flagOf(payload["timedOut"]) ?? false,
+    ...(event !== undefined && { event }),
   };
 }
 
@@ -106,7 +111,7 @@ export function foldAttempt(all: AttemptsByVisit, event: VisitEvent): void {
       break;
     case "check.ran":
       attempt.endedAt = event.time;
-      foldCheck(attempt, payload);
+      foldCheck(attempt, payload, event.id);
       break;
     case "output.rejected":
       attempt.endedAt = event.time;

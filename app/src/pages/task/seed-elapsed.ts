@@ -7,7 +7,7 @@ import { madeUpGate, minutesAgo } from "../../data/made-up.ts";
 import type { PageState } from "../bench.ts";
 import type { MapData } from "./reads.ts";
 import { made, task, taskPath, visit } from "./seed.ts";
-import { NOTHING } from "./seed-evidence.ts";
+import { MET_EVIDENCE } from "./seed-evidence.ts";
 import type { TaskDetailView } from "./seed-types.ts";
 
 /*
@@ -271,7 +271,7 @@ function timed(
     answers: new Map<string, object>([
       ...page.answers,
       [`${taskPath(id)}/elapsed`, elapsed],
-      [`${taskPath(id)}/evidence`, NOTHING],
+      [`${taskPath(id)}/evidence`, MET_EVIDENCE],
       // Nothing is ahead of what waits to be landed, and little of what is at work.
       [`${taskPath(id)}/steps-ahead`, { steps: [] }],
     ]),

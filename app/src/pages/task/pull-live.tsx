@@ -341,14 +341,6 @@ function PullArtifact(props: {
   return <PullEntry pull={pull} note={artifactNote(live, useOld(live))} />;
 }
 
-/** Under the pictures: what of them the page cannot do, and where each is to be seen. */
-const shotsNote = ({ shots, sheet }: ReturnType<typeof useMade>) =>
-  shots.length === 0
-    ? undefined
-    : sheet === undefined
-      ? "Not built yet: opening a picture. This task has no evidence sheet that would hold them."
-      : "Not built yet: a picture by itself. The evidence sheet holds each one.";
-
 /** What the task was given and what it left, in the column beside it: one list, by kind. */
 export function Artifacts(props: {
   readonly task: TaskData;
@@ -366,10 +358,7 @@ export function Artifacts(props: {
   if (task.delivery === undefined && listed === 0 && place.view !== "commits")
     return <ArtifactList note="No artifacts" />;
   return (
-    <ArtifactList
-      note={shotsNote(made)}
-      foot={<ChangeWays task={task} commits={commits} now={now} />}
-    >
+    <ArtifactList foot={<ChangeWays task={task} commits={commits} now={now} />}>
       {task.delivery !== undefined && (
         <>
           <ArtifactsHead text="Pull request" count={1} />

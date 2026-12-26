@@ -102,9 +102,9 @@ test("an earlier stage opens from the path with its rows open, and closes from t
   const review = step(/^Review/);
   await press(review);
   expect(stages()).toEqual([
-    "Review Completed in 4m, open",
-    "Review Visit 2 Completed in 4m, open",
-    "Review Visit 3 Completed in 8m, open",
+    "Review Completed, open",
+    "Review Visit 2 Completed, open",
+    "Review Visit 3 Completed, open",
     "Implement Visit 4 Running   12m",
   ]);
   expect(timeline().querySelectorAll(".ofs-block")).toHaveLength(3);
@@ -126,14 +126,14 @@ test("the stage the task is in is not taken away by closing it", async () => {
 test("a link to an earlier stage opens it and begins there, also when the page is open", async () => {
   const { services } = await open("window-rounds", "?open=3");
   expect(stages()).toEqual([
-    "Review Completed in 4m, open",
+    "Review Completed, open",
     "Implement Visit 4 Running   12m",
   ]);
   expect(scrolled.mock.calls).toEqual([["visit-3"]]);
   const { addresses } = services;
   act(() => addresses.go(addresses.current().replace("open=3", "open=1")));
   await pass();
-  expect(stages()[0]).toBe("Plan Completed in 6m, open");
+  expect(stages()[0]).toBe("Plan Completed, open");
   expect(scrolled.mock.calls.at(-1)).toEqual(["visit-1"]);
 });
 

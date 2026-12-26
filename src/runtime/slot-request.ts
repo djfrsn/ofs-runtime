@@ -6,7 +6,7 @@ import { type RunLimits, slotsAsked } from "./factory-slots.js";
 import type { SlotRequest } from "./slots.js";
 
 /** Whether the automation that started the task lets it go first, as its `task.created` says. */
-function goesFirst(store: Store, taskId: string): boolean {
+export function goesFirst(store: Store, taskId: string): boolean {
   return store
     .eventsOf(taskId, ["task.created"])
     .some(

@@ -18,13 +18,13 @@ export function VisitClock(props: {
   return spentText(useVisitSpent(props.task, props.n)?.seconds ?? 0);
 }
 
-/** The divided bar of an opened visit and its kinds; none for one that took no time. */
+/** The divided bar of an opened visit and its kinds; none for one kind, which is all of its time. */
 export function TimeOfStage(props: {
   readonly task: TaskData;
   readonly n: number;
 }) {
   const spent = useVisitSpent(props.task, props.n);
-  if (spent === undefined || spent.parts.length === 0) return null;
+  if (spent === undefined || spent.parts.length < 2) return null;
   return (
     <StageTime
       label={`Time of ${stageName(spent.stage ?? "")}`}

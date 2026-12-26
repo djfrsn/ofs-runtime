@@ -58,14 +58,8 @@ test.each([
     3,
     /Agent working.*8m.*: running, open the thread$/,
   ],
-  [
-    "complete",
-    "?open=1",
-    "Plan",
-    1,
-    /^Completed in 6m: completed, open the thread$/,
-  ],
-  ["failed", "", "Unit tests", 3, /22m: failed, open the thread$/],
+  ["complete", "?open=1", "Plan", 1, /^Completed: completed, open the thread$/],
+  ["failed", "", "Unit tests", 3, /^Failed: failed, open the thread$/],
 ])(
   "%s%s: the words and the mark of %s, and the row of its worker, open the thread",
   async (state, search, name, n, words) => {

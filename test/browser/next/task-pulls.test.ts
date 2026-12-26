@@ -30,7 +30,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["checks-none", /State\s+Open$/],
   ["checks-older", /State\s+Open/],
   ["checks-other", /CI\s+\d of 1 passed/],
-  ["checks-unread", /CI\s+Not read/],
+  ["checks-unread", /#132\s+State\s+Open$/],
   ["checks-stale", /passed · not up to date/],
   ["checks-kept", /passed · read 5m ago/],
   ["pull-logged", /Merged\s+CI\s+Reading…/],

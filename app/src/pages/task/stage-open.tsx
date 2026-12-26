@@ -1,12 +1,15 @@
 /** The workers of a stage of what happened, and the ways from it to the stage's own page. */
-import { AttemptLine } from "../../kit/attempt-line.tsx";
+import { useState } from "react";
+import { AttemptLine, type AttemptOutput } from "../../kit/attempt-line.tsx";
 import { StageWorkers, WorkedFor } from "../../kit/stage-list.tsx";
 import { WorkerRow, WorkersFold } from "../../kit/stage-workers.tsx";
 import { stageName } from "../../kit/stage-words.ts";
 import { useAttemptsSpent } from "./elapsed-stage.tsx";
 import { taskPlaceAddress } from "./place.ts";
+import type { AttemptRow } from "./entry.ts";
 import type { TaskData } from "./reads.ts";
 import type { Entry } from "./rows.ts";
+import { useEventText } from "./visit-reads.ts";
 
 /** The address of the thread of a visit's worker; none for a stage no worker is at. */
 export const threadOf = (task: TaskData, n: number | undefined) =>
@@ -42,6 +45,53 @@ export function talkOf(task: TaskData, n: number | undefined) {
 
 type WorkersEntry = Extract<Entry, { kind: "workers" }>;
 
+/**
+ * What the failed check of an attempt printed. Of a task that failed, that of the newest attempt is
+ * open: it is why the task stopped. One that cannot be read has no place on the line.
+ */
+function useOutput(
+  task: TaskData,
+  event: string | undefined,
+  opensByItself: boolean,
+): AttemptOutput | undefined {
+  // Until a person turns it: the task may fail while the page is open.
+  const [turned, setTurned] = useState<boolean>();
+  const open = turned ?? opensByItself;
+  const { text, note, missing } = useEventText(
+    task.id,
+    event ?? "",
+    "payload.output",
+    event !== undefined && open,
+  );
+  if (event === undefined || missing) return undefined;
+  return {
+    open,
+    onTurn: () => setTurned(!open),
+    text: text === "" ? undefined : text,
+    note: text === "" ? "It printed nothing." : note,
+  };
+}
+
+/** One attempt; the only one of its visit leaves its time to the line over the stage. */
+function Attempt(props: {
+  readonly row: AttemptRow;
+  readonly task: TaskData;
+  readonly times: ReturnType<ReturnType<typeof useAttemptsSpent>>;
+  readonly only: boolean;
+  readonly open: boolean;
+}) {
+  const { row, task, times, only } = props;
+  const { output: event, took, ...attempt } = row;
+  const output = useOutput(task, event, props.open);
+  return (
+    <AttemptLine
+      {...attempt}
+      {...(!only && { took, ...times })}
+      output={output}
+    />
+  );
+}
+
 /** A line for each attempt of a visit, with where its time went. */
 function Attempts(props: {
   readonly entry: WorkersEntry;
@@ -49,12 +99,16 @@ function Attempts(props: {
 }) {
   const { entry, task } = props;
   const spentOn = useAttemptsSpent(task, entry.n);
-  return entry.attempts.map(({ output, ...attempt }) => (
-    <AttemptLine
-      key={attempt.attempt}
-      {...attempt}
-      {...spentOn(attempt.attempt)}
-      output={output ? "Show output" : undefined}
+  const { attempts } = entry;
+  const ends = task.status === "failed" && entry.n === task.stageVisits.length;
+  return attempts.map((row) => (
+    <Attempt
+      key={row.attempt}
+      row={row}
+      task={task}
+      times={spentOn(row.attempt)}
+      only={attempts.length === 1}
+      open={ends && row === attempts.at(-1)}
     />
   ));
 }

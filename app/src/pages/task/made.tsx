@@ -25,7 +25,12 @@ import { useServices } from "../../shell/services.ts";
 import { type CourseData, courseQuery, under } from "./depth-reads.ts";
 import { plural } from "./event-parts.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
-import { type TaskPlace, taskPlaceAddress, useTaskPlace } from "./place.ts";
+import {
+  type TaskPlace,
+  taskPlaceAddress,
+  usualSide,
+  useTaskPlace,
+} from "./place.ts";
 import type { TaskData } from "./reads.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
@@ -247,7 +252,7 @@ export function MadeView(props: {
   readonly view: "review" | "sheet";
 }) {
   const { task, view } = props;
-  const [, go] = useTaskPlace(task.factory.id, task.id);
+  const [, go] = useTaskPlace(task.factory.id, task.id, usualSide(task));
   const made = useMade(task);
   const page = made[view];
   const address = under(task.id, view);

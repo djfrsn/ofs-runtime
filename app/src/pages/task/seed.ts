@@ -14,7 +14,9 @@ import {
 } from "../../data/made-up.ts";
 import { messagesPath } from "./messages.ts";
 import { aheadOf } from "./seed-ahead.ts";
+import { beyondOf } from "./seed-beyond.ts";
 import { messagesOf, older } from "./seed-reply-to.ts";
+import { THREE_ATTEMPTS, TOLD } from "./seed-told.ts";
 import type { MapData } from "./reads.ts";
 import { MAP } from "./seed-map.ts";
 
@@ -239,6 +241,11 @@ const QUEUED = task("t-queue1", {
   cost: madeUpCost(null),
   durationMs: 0,
   agentTime: madeUpTime(null),
+  queue: {
+    position: 2,
+    of: 2,
+    first: { id: "t-queue0", title: "Keep the head of a long table in sight" },
+  },
 });
 
 export const HELD = task("t-held1", {
@@ -259,8 +266,6 @@ export const HELD = task("t-held1", {
   factoryNow: "a07d33e2910c",
 });
 
-const TESTS = { name: "unit-tests", command: "npm test -- test/index" };
-
 export const FAILED = task("t-fail1", {
   status: "failed",
   stage: "unit-tests",
@@ -275,33 +280,7 @@ export const FAILED = task("t-fail1", {
       checks: [check("unit-tests", false)],
       turns: 3,
       cost: madeUpCost(0.31, { notReported: 1 }),
-      attempts: [
-        {
-          attempt: 1,
-          startedAt: minutesAgo(31),
-          endedAt: minutesAgo(27),
-          outcome: "check-failed",
-          check: { ...TESTS, exitCode: 1, timedOut: false },
-        },
-        {
-          attempt: 2,
-          startedAt: minutesAgo(27),
-          endedAt: minutesAgo(22),
-          outcome: "cut",
-          cut: {
-            limit: "stall",
-            limitSeconds: 120,
-            lastActivity: "running npm test -- test/index",
-          },
-        },
-        {
-          attempt: 3,
-          startedAt: minutesAgo(22),
-          endedAt: minutesAgo(9),
-          outcome: "check-failed",
-          check: { ...TESTS, exitCode: 1, timedOut: false },
-        },
-      ],
+      attempts: THREE_ATTEMPTS,
     }),
   ],
   cost: madeUpCost(1.69, { notReported: 1 }),
@@ -319,6 +298,15 @@ export const CANCELLED = task("t-stop1", {
   stageVisits: [visit("plan", 61, 55), visit("implement", 52, undefined)],
   answeredGates: [planGate],
   durationMs: 42 * 60_000,
+  steppedIn: [
+    {
+      kind: "cancel",
+      at: minutesAgo(20),
+      by: "human",
+      actor: { kind: "person", name: "sam", via: "cli" },
+    },
+  ],
+  stepIns: 1,
 });
 
 const RESOLVED = task("t-fixed1", {
@@ -375,11 +363,12 @@ export const COMPLETE = task("t-done1", {
   durationMs: 58 * 60_000,
   agentTime: madeUpTime(84),
   cost: madeUpCost(2.31),
+  ...TOLD,
 });
 
 /** The work was on main before the task began: no pull request, and the commit that holds it. */
 function unchanged(): TaskDetailView {
-  const { delivery: _none, ...rest } = COMPLETE;
+  const { delivery: _none, complaints: _slow, ...rest } = COMPLETE;
   return {
     ...rest,
     id: "t-done2",
@@ -481,6 +470,7 @@ export const made = (
     [messagesPath(view.id), messagesOf(view, messages)],
     [`${taskPath(view.id)}/steps-ahead`, aheadOf(view, map)],
     [MAP_PATH, map],
+    ...beyondOf(view),
   ]),
 });
 

@@ -34,6 +34,7 @@ async function open(state: string) {
 }
 
 const main = () => screen.getByRole("main").textContent;
+const pass = () => act(() => vi.advanceTimersByTimeAsync(1000));
 
 const STEPS = new Map<string, (typeof STEP_IN_STATES)[number][1]>(
   STEP_IN_STATES,
@@ -90,7 +91,11 @@ test.each([
     '.ofs-step-in button[aria-expanded="false"]',
   ))
     fireEvent.click(line);
-  expect(main()).toContain(words);
+  const page = main();
+  // What a completed task made is in front of its facts.
+  fireEvent.click(screen.getByRole("tab", { name: "Metadata" }));
+  await pass();
+  expect(page + main()).toContain(words);
 });
 
 test("a note is one line, with who left it, when and its first words in its card, and opens to all of them", async () => {

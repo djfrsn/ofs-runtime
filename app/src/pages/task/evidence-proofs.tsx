@@ -7,7 +7,6 @@ import {
   ProofFile,
   ProofFlag,
   ProofLine,
-  ProofOff,
   ProofOutputSwitch,
   ProofRow,
   ProofRun,
@@ -106,9 +105,6 @@ function Tamper(props: { readonly proof: ProofData }) {
     <ProofFlag
       key={one.file}
       title="Test file changed after the proof · flagged, not failed"
-      action={
-        <ProofOff text="View change" about={`what changed in ${one.file}`} />
-      }
     >
       <code>{one.file}</code> was {one.change}
       {proof.baseCommit !== undefined && (
@@ -157,9 +153,7 @@ function Proof(props: { readonly task: string; readonly one: Proven }) {
           path={file.path}
           name={keptName(file.path, one.id)}
           facts={fileFacts(file)}
-        >
-          <ProofOff text="Open full size" about={keptName(file.path, one.id)} />
-        </ProofFile>
+        />
       ))}
     </ProofRow>
   );

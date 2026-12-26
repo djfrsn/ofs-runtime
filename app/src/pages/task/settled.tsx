@@ -5,7 +5,6 @@
  */
 import type { ReactNode } from "react";
 import { ButtonLink } from "../../kit/button.tsx";
-import { NotBuiltButton } from "../../kit/gate-card.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Notice } from "../../kit/record.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
@@ -15,30 +14,15 @@ import type { TaskData } from "./reads.ts";
 import { shortCommit } from "./stepped-in.tsx";
 import { ago, durationText, sentence } from "./words.ts";
 
-/** The way to the pull request; without one nothing knows the address of a commit. */
-function OnGitHub({ task }: { readonly task: TaskData }) {
-  const icon = <RecordIcon name="outside" />;
-  const compare = task.found?.signal === "no-change";
-  if (compare || task.delivery === undefined)
-    return (
-      <NotBuiltButton
-        icon={icon}
-        text={compare ? "Compare on GitHub" : "Open on GitHub"}
-        about={
-          compare
-            ? "compare the task's branch with the branch that holds its work"
-            : "open the commit where the work is"
-        }
-      />
-    );
-  return (
+/** The way to the pull request; without one nothing knows the address of a commit, and there is none. */
+const onGitHub = ({ found, delivery }: TaskData): ReactNode =>
+  found?.signal === "no-change" || delivery === undefined ? undefined : (
     <ButtonLink
-      icon={icon}
+      icon={<RecordIcon name="outside" />}
       text="Open on GitHub"
-      to={{ kind: "outside", url: task.delivery.url }}
+      to={{ kind: "outside", url: delivery.url }}
     />
   );
-}
 
 /** A count of seconds as the runtime writes it, in the words of the page. */
 const inWords = (text: string) =>
@@ -177,7 +161,7 @@ export function Settled(props: {
 }) {
   const { task, now } = props;
   const { finishedByHand: hand, resolved } = task;
-  const actions = <OnGitHub task={task} />;
+  const actions = onGitHub(task);
   const end = ownEnd(task);
   if (hand !== undefined)
     return (

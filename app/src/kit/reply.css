@@ -129,6 +129,23 @@ button.ofs-reply-to:is(:hover, [aria-expanded="true"], [data-force="hover"] *) {
   color: var(--ofs-accent);
 }
 
+/* Off: it is a place, and not one to write in. */
+.ofs-reply[data-off] {
+  background: var(--ofs-surface-muted);
+  box-shadow: none;
+}
+
+/* Under the box of a task that ended: what words in it do, or what else can be done. */
+.ofs-reply-ended {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+}
+
 /* What sends stands at the end of the row. */
 .ofs-reply-foot > .ofs-reply-send {
   margin-inline-start: auto;

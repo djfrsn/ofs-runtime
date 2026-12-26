@@ -108,7 +108,7 @@ function StageEntry(props: {
               {entry.words} · <VisitClock task={task} n={entry.n} />
             </>
           ) : (
-            entry.words
+            ((fold?.open === true ? entry.brief : undefined) ?? entry.words)
           ),
         facts: entry.facts,
       }}

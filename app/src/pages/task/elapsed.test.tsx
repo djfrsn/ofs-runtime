@@ -316,7 +316,9 @@ test("a press on a stage opens every visit in the timeline, with its bar and its
       ),
     ),
   ).toBe(seconds("1h 9m 43s"));
-  expect(timeline()?.textContent).toContain("Completed in 1h 9m 43s");
+  // The line over the stage says how long it took, and its row does not say it again.
+  expect(timeline()?.textContent).toContain("Worked for 1h 9m 43s");
+  expect(timeline()?.textContent).not.toContain("Completed in 1h 9m 43s");
   const took = [...document.querySelectorAll(".ofs-stage-attempt-took")].map(
     (one) => one.textContent,
   );

@@ -163,17 +163,17 @@ test("the tab beside the task is in the address, the way back returns to it, and
 });
 
 test("an address that names the tab opens it, and another view keeps it", async () => {
-  const { services } = await open("criteria-met", "?side=artifacts");
-  expect(shown()).toEqual(["Artifacts"]);
+  const { services } = await open("criteria-met", "?side=metadata");
+  expect(shown()).toEqual(["Metadata"]);
   // The link at the criteria says the tab too, as the tabs of the views do.
   for (const link of screen.queryAllByRole("link", { name: "Evidence" }))
-    expect(link.getAttribute("href")).toMatch(/view=evidence&side=artifacts$/);
+    expect(link.getAttribute("href")).toMatch(/view=evidence&side=metadata$/);
   fireEvent.click(tab("Evidence"));
   await pass();
   expect(services.addresses.current()).toMatch(
-    /\?view=evidence&side=artifacts$/,
+    /\?view=evidence&side=metadata$/,
   );
-  expect(shown()).toEqual(["Artifacts"]);
+  expect(shown()).toEqual(["Metadata"]);
 });
 
 const at = (place: Parameters<typeof taskPlaceAddress>[2]) =>

@@ -8,7 +8,6 @@ import {
   type GuaranteeEnd,
   GuaranteeFact,
   GuaranteeFoot,
-  GuaranteeLater,
   GuaranteeProblem,
   type GuaranteeRow,
   Guarantees,
@@ -86,23 +85,6 @@ const Words = ({ words }: { readonly words: NextWords }) => (
   </>
 );
 
-/**
- * The controls of the design under a promise that was not kept; the runtime has neither. A command
- * that did not pass has no measurements to compare.
- */
-const later = (row: GuaranteeRow) =>
-  row.end === "broken" ? (
-    row.found?.marks !== undefined && (
-      <GuaranteeLater
-        icon="bars"
-        text="Compare measurements"
-        about={`of ${row.id}`}
-      />
-    )
-  ) : (
-    <GuaranteeLater icon="again" text="Measure again" about={row.id} />
-  );
-
 /** Where a finding stands: what has to be looked at comes first, and the rest as they ran. */
 const ORDER = { broken: 0, error: 1, kept: 2 };
 
@@ -126,7 +108,6 @@ function rowsOf(
               row === first && next !== undefined ? (
                 <Words words={next} />
               ) : undefined,
-            acts: later(row),
           },
         },
   );
@@ -217,11 +198,6 @@ export function GuaranteesEntry(props: {
       from={
         <>
           From <Checked run={run} />
-          <GuaranteeLater
-            link
-            text="Open in editor"
-            about="the file with the guarantees"
-          />
         </>
       }
       open={open}

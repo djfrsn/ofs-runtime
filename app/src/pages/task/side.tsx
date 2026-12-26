@@ -16,21 +16,19 @@ import {
   gatesAnswered,
   useCheckpoints,
 } from "./checkpoints.tsx";
-import { ActButton, useTaskAct } from "./act.tsx";
-import { acceptCommand } from "./commands.ts";
 import { useCourseFacts } from "./course-facts.tsx";
 import type { ElapsedView } from "./elapsed-view.ts";
 import { guaranteeFacts } from "./guarantees.tsx";
 import { firstStage, isStarting } from "./path.ts";
 import { PathCard } from "./path-card.tsx";
 import { Artifacts, PullFact } from "./pull-live.tsx";
-import { sideOf, type TaskSide, useTaskPlace } from "./place.ts";
+import { sideOf, type TaskSide, usualSide, useTaskPlace } from "./place.ts";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { EndPills, short } from "./state.tsx";
 import type { ShownStages } from "./shown-stages.ts";
 import type { SmallSteps } from "./small-steps.ts";
 import { startedBy } from "./started.tsx";
-import { settledFacts, steppedInFacts } from "./stepped-in.tsx";
+import { cancelledBy, settledFacts, steppedInFacts } from "./stepped-in.tsx";
 import { ago, costNote, costText, durationText } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
 import { useCameAt, useClock } from "../../shell/clock.ts";
@@ -89,11 +87,19 @@ function placeFacts(task: TaskData, blueprint: BlueprintData | null) {
   return rows;
 }
 
-/** A task that waits for a runner: its place among those that wait is not read yet. */
+/** A task that waits for a runner: its place among those that wait, where the server says it. */
 function queueFacts(task: TaskData): FactRow[] {
-  if (task.status !== "queued") return [];
+  const { status, queue } = task;
+  if (status !== "queued") return [];
   return [
-    { label: "Queue", value: <FactNote text="Not built yet" /> },
+    ...(queue === undefined
+      ? []
+      : [
+          {
+            label: "Queue",
+            value: `Position ${queue.position} of ${queue.of}`,
+          },
+        ]),
     {
       label: "Runner",
       value: `This machine · ${task.runtimeAlive ? "online" : "offline"}`,
@@ -258,21 +264,6 @@ function agentTimeFact(
   };
 }
 
-/** Moves the task from the files it started with to the factory's present ones (`ofs accept`). */
-function MoveToPresent({ task }: { readonly task: TaskData }) {
-  const acting = useTaskAct(task, "toast");
-  return (
-    <ActButton
-      acting={acting}
-      act={{ act: "accept" }}
-      size="small"
-      text="Move to the present files"
-      title="Move the task to the present files"
-      command={acceptCommand(task.id)}
-    />
-  );
-}
-
 /** Whether an agent works on it and no turn of its has ended: a turn's cost is known at its end. */
 const inFirstTurn = ({ turnInProgress, cost }: TaskData) =>
   turnInProgress !== undefined &&
@@ -288,12 +279,9 @@ function costFacts(task: TaskData, now: string, cameAt: number) {
         <>
           <FactCode text={short(task.factoryDigest)} />
           {task.factoryNow !== undefined && (
-            <>
-              <FactNote
-                text={` · older than the present files (${short(task.factoryNow)})`}
-              />
-              <MoveToPresent task={task} />
-            </>
+            <FactNote
+              text={` · older than the present files (${short(task.factoryNow)})`}
+            />
           )}
         </>
       ),
@@ -322,6 +310,7 @@ function costFacts(task: TaskData, now: string, cameAt: number) {
 
 /** When it began and ended. */
 function timeFacts(task: TaskData, now: string) {
+  const by = cancelledBy(task);
   const rows: FactRow[] = [
     {
       label: task.status === "queued" ? "Queued" : "Started",
@@ -335,6 +324,7 @@ function timeFacts(task: TaskData, now: string) {
       label: task.status === "cancelled" ? "Cancelled" : "Ended",
       value: (
         <span title={timeText(task.finishedAt)}>
+          {by !== undefined && `by ${by} · `}
           {ago(task.finishedAt, now)} · {durationText(task.durationMs)}
         </span>
       ),
@@ -385,7 +375,8 @@ export function Side(props: {
 }) {
   const { task, blueprint, now } = props;
   // An address that leads to anything that is opened from the list opens the list.
-  const [place, go] = useTaskPlace(task.factory.id, task.id);
+  const usual = usualSide(task);
+  const [place, go] = useTaskPlace(task.factory.id, task.id, usual);
   // The tab of the facts may be opened long after the answer came.
   const cameAt = useCameAt(now);
   const course = useCourseFacts(task, now);
@@ -395,9 +386,9 @@ export function Side(props: {
       <SideCard>
         <SideTabs
           label="About this task"
-          shown={sideOf(place)}
+          shown={sideOf(place, usual)}
           onShow={(side: TaskSide) => {
-            if (side !== sideOf(place))
+            if (side !== sideOf(place, usual))
               go({ view: place.view, doc: place.doc, side });
           }}
           tabs={[

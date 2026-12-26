@@ -311,6 +311,23 @@
   line-height: var(--ofs-line-single);
 }
 
+/* On the title's line, at its end; on the next where the line is short. */
+.ofs-side-card[data-titled]:has(> .ofs-side-beside) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.ofs-side-card[data-titled]:has(> .ofs-side-beside) > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.ofs-side-beside {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+  text-align: end;
+}
+
 /* A title that opens the whole of its card looks as one that does not, until it is pointed at. */
 .ofs-side-title > a {
   border-radius: var(--ofs-radius-sm);

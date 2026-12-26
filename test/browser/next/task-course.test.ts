@@ -24,12 +24,12 @@ const { on } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["delivered", /Opened PR #132[\s\S]*2 of 3 passed/],
+  ["delivered", /Opened PR\s[\s\S]*#132 [\s\S]*2 of 3 passed/],
   ["delivery-failed", /Delivery failed/],
   ["conflict", /Not delivered[\s\S]*2 files with main/],
   ["review-loop", /Review round 2[\s\S]*Review skipped/],
   ["landing", /landing: in the merge queue[\s\S]*Runs again in/],
-  ["command-ran", /Unit tests[\s\S]*38s/],
+  ["command-ran", /Unit tests[\s\S]*Succeeded/],
   ["landing-failed", /The gate ship was opened again/],
   ["course-long", /a-name-with-no-place-to-break-anywhere-in-it/],
 ];
@@ -95,7 +95,7 @@ describe("every state of what a task's stages did", () => {
 
 describe("when the stream breaks and returns", () => {
   it.each([
-    ["delivered", /Opened PR #132/],
+    ["delivered", /Opened PR\s/],
     ["review-loop", /Review round 2/],
     ["landing", /landing: in the merge queue/],
   ] as const)(

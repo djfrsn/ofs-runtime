@@ -34,7 +34,7 @@ const TaskOf = z.object({
 const STATES: [state: string, words: RegExp][] = [
   [
     "made",
-    /approved, 2 notes[\s\S]*4 proofs passed · 3 screenshots[\s\S]*Phone[\s\S]*Tablet[\s\S]*Desktop[\s\S]*Not built yet: a picture by itself/,
+    /approved, 2 notes[\s\S]*4 proofs passed · 3 screenshots[\s\S]*Phone[\s\S]*Tablet[\s\S]*Desktop/,
   ],
   ["made-rounds", /HTML · from Review · approved, 3 findings · 2 rounds/],
   ["made-off", /This task has no evidence sheet[\s\S]*Screenshots\s*2/],
@@ -125,20 +125,11 @@ describe("the two pages and the pictures in the list", () => {
     });
   });
 
-  it("a picture of a task without a sheet takes the focus, says that it is not built, and opens nothing", async () => {
+  it("a picture of a task without a sheet is a name and no button", async () => {
     await on("/workbench/shell?state=task/made-off", async (page) => {
       await opened(page, /Screenshots\s*2/);
-      const off = page.getByRole("button", { name: /^Desktop\s*: AC2\// });
-      expect(await off.getAttribute("aria-disabled")).toBe("true");
-      await off.focus();
-      await expect
-        .poll(() => page.getByRole("tooltip").innerText(), { timeout: 5000 })
-        .toBe("Not built yet");
-      const before = page.url();
-      await page.keyboard.press("Enter");
-      await settled(page);
-      expect(page.url()).toBe(before);
-      expect(await page.locator("iframe").count()).toBe(0);
+      expect(await page.locator(".ofs-artifact-shot").count()).toBe(2);
+      expect(await page.locator("button.ofs-artifact-shot").count()).toBe(0);
     });
   });
 });

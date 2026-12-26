@@ -9,7 +9,6 @@ import { Icon } from "./icon.tsx";
 import "./link.css";
 import "./proofs.css";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
-import { Tooltip } from "./tooltip.tsx";
 
 /** A part of the evidence under its own heading; a quiet note ends the heading's line. */
 export function EvidenceSection(props: {
@@ -163,7 +162,6 @@ export const ProofLine = (props: {
 export const ProofFlag = (props: {
   readonly title: string;
   readonly children: ReactNode;
-  readonly action?: ReactNode;
 }) => (
   <div className="ofs-proofs-flag">
     <RecordIcon name="warning" />
@@ -171,22 +169,7 @@ export const ProofFlag = (props: {
       <b>{props.title}</b>
       <p>{props.children}</p>
     </div>
-    {props.action}
   </div>
-);
-
-/** What the evidence does not serve yet, as the button it will be: switched off, and it says so. */
-export const ProofOff = (props: {
-  readonly text: string;
-  /** What it is about, read to who does not see where it stands. */
-  readonly about: string;
-}) => (
-  <Tooltip text="Not built yet">
-    <button type="button" className="ofs-proofs-off" aria-disabled="true">
-      {props.text}
-      <span className="kit-spoken">: {props.about}</span>
-    </button>
-  </Tooltip>
 );
 
 /**
@@ -200,7 +183,6 @@ export const ProofFile = (props: {
   readonly path: string;
   readonly name: string;
   readonly facts: string;
-  readonly children?: ReactNode;
 }) => (
   <div className="ofs-proofs-file">
     <div className="ofs-proofs-tile">
@@ -212,7 +194,6 @@ export const ProofFile = (props: {
       <span className="ofs-proofs-kind">{props.kind}</span>
       <b title={props.path}>{props.name}</b>
       <p>{props.facts}</p>
-      {props.children}
     </div>
   </div>
 );

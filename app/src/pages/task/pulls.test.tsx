@@ -49,13 +49,19 @@ const side = () =>
       document.body,
   ).getByRole("tabpanel");
 
-const main = () => screen.getByRole("main").textContent;
+/** The facts of the task, which stand behind what a completed one made. */
+async function facts() {
+  fireEvent.click(screen.getByRole("tab", { name: "Metadata" }));
+  await pass(0);
+  return side();
+}
 
 /** The card's words from its checks on. */
 const checks = () =>
   document.querySelector(".ofs-pull-checks")?.textContent ?? "";
 
 /** How the pull request stands, by the name of its mark in the card. */
+const main = () => screen.getByRole("main").textContent;
 const mark = () =>
   document
     .querySelector(".ofs-pull .ofs-pull-named")
@@ -97,13 +103,13 @@ test("some passed: the card has the title, the state, the count and a row for ea
 
 test("some passed: the facts and the artifacts say it too", async () => {
   await look("delivered");
-  const facts = side();
+  const said = await facts();
   expect(
-    within(facts).getByRole("link", {
+    within(said).getByRole("link", {
       name: /^Pull request 132, Checks running/,
     }),
   ).toBeDefined();
-  expect(facts.textContent).toContain("CI2/3 checks passed");
+  expect(said.textContent).toContain("CI2/3 checks passed");
   fireEvent.mouseDown(screen.getByRole("tab", { name: /^Artifacts/ }));
   fireEvent.click(screen.getByRole("tab", { name: /^Artifacts/ }));
   await pass();
@@ -138,7 +144,7 @@ test("all under way: no check passed, one waits, and the pull request is a draft
   ]);
   expect(rows()[2]).toEqual(["test", "CI", "Queued", ""]);
   expect(checks()).toContain("2 running · 1 waiting");
-  expect(main()).toContain("CI0/3 checks passed");
+  expect((await facts()).textContent).toContain("CI0/3 checks passed");
 });
 
 test("one failed: the closed line names it, and it is the first row", async () => {
@@ -155,14 +161,14 @@ test("one failed: the closed line names it, and it is the first row", async () =
     "Failed",
     "1m 34s",
   ]);
-  expect(main()).toContain("CI2/4 checks passed");
+  expect((await facts()).textContent).toContain("CI2/4 checks passed");
 });
 
 test("all passed", async () => {
   await look("checks-passed");
   expect(checks()).toContain("CI checks3/3 checks passed");
   expect(mark()).toBe("Pull request 132, Ready to merge");
-  expect(main()).toContain("CI3/3 checks passed");
+  expect((await facts()).textContent).toContain("CI3/3 checks passed");
 });
 
 test("none reported yet: it says so, and an empty description has no control", async () => {
@@ -198,7 +204,7 @@ test("a failed read with none before it: the reason, and no word of a check that
     "The checks cannot be shown: gh is not signed in to the forge on this machine.",
   );
   expect(checks()).not.toMatch(/passed/i);
-  expect(main()).toContain("CINot read");
+  expect((await facts()).textContent).toContain("CINot read");
 });
 
 test("a failed read after a good one: what was read stays, with its age and the reason", async () => {
@@ -207,7 +213,9 @@ test("a failed read after a good one: what was read stays, with its age and the 
     "This is what was read 1m ago and may have changed since: the forge could not be reached.",
   );
   expect(rows()).toHaveLength(3);
-  expect(main()).toContain("CI2/3 checks passed · not up to date");
+  expect((await facts()).textContent).toContain(
+    "CI2/3 checks passed · not up to date",
+  );
 });
 
 test("a failed read after a good one: a running check's time stays where it was read", async () => {
@@ -226,7 +234,9 @@ test("a reading from minutes ago: its age is said in each place, and nothing of 
   expect(rows()[0]).toEqual(before);
   // What was under way then is not known now, so no mark says that it still is.
   expect(mark()).toBe("Pull request 132, Open");
-  expect(main()).toContain("CI2/3 checks passed · read 5m ago");
+  expect((await facts()).textContent).toContain(
+    "CI2/3 checks passed · read 5m ago",
+  );
   fireEvent.mouseDown(screen.getByRole("tab", { name: /^Artifacts/ }));
   fireEvent.click(screen.getByRole("tab", { name: /^Artifacts/ }));
   await pass();
@@ -247,7 +257,7 @@ test("before the forge has answered: the number, the address and that it landed,
   );
   // The forge may have merged it: that is not known yet.
   expect(checks()).not.toContain("its own push");
-  expect(main()).toContain("CIReading…");
+  expect((await facts()).textContent).toContain("CIReading…");
 });
 
 test("more than fifteen: what passed beyond them and what was skipped are folded into counts", async () => {

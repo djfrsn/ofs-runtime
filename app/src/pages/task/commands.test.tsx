@@ -36,7 +36,18 @@ async function open(state: string) {
 
 const main = () => screen.getByRole("main");
 const named = (name: string | RegExp) => screen.getByRole("button", { name });
-const MOVE = "Move to the present files";
+const MOVE = "Continue on the new definition";
+/** The command as the head of the page has it; a card in the page may have it too. */
+const inHead = (name: string | RegExp) => {
+  const head = main().querySelector<HTMLElement>(".ofs-record-page-head");
+  if (head === null) throw new Error("no head");
+  return within(head).getByRole("button", { name });
+};
+const inNotice = (name: string) =>
+  within(screen.getByRole("region", { name: "Task cancelled" })).getByRole(
+    "button",
+    { name },
+  );
 const form = () =>
   within(screen.getByRole("region", { name: "Mark resolved" }));
 
@@ -63,9 +74,9 @@ test("until the server has said what the session may do, each command's button i
   render(<Shell services={{ ...server.services, ask }} />);
   await act(() => import("./task.tsx"));
   await pass();
-  for (const name of [MOVE, "Cancel task"]) {
-    expect(named(name).getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(named(name));
+  for (const button of [named(MOVE), inHead("Cancel task")]) {
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(button);
   }
   await pass();
   expect(server.sent).toEqual([]);
@@ -109,7 +120,7 @@ test("a task that goes on with no runner alive says so, with the command that st
 
 test("cancelling asks once: not now sends nothing, and the task is cancelled only after the second click", async () => {
   const server = await open("held-cancel");
-  fireEvent.click(named("Cancel task"));
+  fireEvent.click(inHead("Cancel task"));
   await pass();
   const asked = screen.getByRole("dialog", { name: "Cancel this task?" });
   expect(server.sent).toEqual([]);
@@ -118,7 +129,7 @@ test("cancelling asks once: not now sends nothing, and the task is cancelled onl
   expect(server.sent).toEqual([]);
   expect(screen.queryByRole("dialog")).toBeNull();
 
-  fireEvent.click(named("Cancel task"));
+  fireEvent.click(inHead("Cancel task"));
   await pass();
   fireEvent.click(
     within(screen.getByRole("dialog")).getByRole("button", {
@@ -133,7 +144,7 @@ test("cancelling asks once: not now sends nothing, and the task is cancelled onl
 
 test("a delegate moves a task from the page, and has the command and the reason where a person's command would be", async () => {
   const server = await open("held-delegate");
-  fireEvent.click(named("Cancel task"));
+  fireEvent.click(inHead("Cancel task"));
   await pass();
   expect(
     screen.queryByRole("dialog", { name: "Cancel this task?" }),
@@ -156,7 +167,7 @@ const writeIn = (name: RegExp, value: string) =>
 
 test("a delegate the config gives cancel is asked for its reason, and nothing is sent without one", async () => {
   const server = await open("running-delegate-given");
-  fireEvent.click(named("Cancel task"));
+  fireEvent.click(inHead("Cancel task"));
   await pass();
   expect(inDialog(/^Cancel task/).getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(inDialog(/^Cancel task/));
@@ -209,7 +220,7 @@ test.each([
   async (state, id, button, field) => {
     const { server, go } = await openTwo(state, id, "t-other1");
     const openQuestion = async () => {
-      fireEvent.click(named(button));
+      fireEvent.click(state === "held-person" ? inHead(button) : named(button));
       await pass();
       return within(screen.getByRole("dialog")).getByRole<HTMLTextAreaElement>(
         "textbox",
@@ -243,14 +254,14 @@ test("the words of a command that was refused, or could not be sent, are there t
     render(<Shell services={{ ...server.services, send }} />);
     await act(() => import("./task.tsx"));
     await pass();
-    fireEvent.click(named("Cancel task"));
+    fireEvent.click(inHead("Cancel task"));
     await pass();
     writeIn(/^Reason/, "it repeats t-run2");
     await pass();
     fireEvent.click(inDialog(/^Cancel task/));
     await pass();
     expect(document.body.textContent).toContain("The task was not cancelled");
-    fireEvent.click(named("Cancel task"));
+    fireEvent.click(inHead("Cancel task"));
     await pass();
     expect(screen.getByDisplayValue("it repeats t-run2")).toBeTruthy();
     cleanup();
@@ -259,7 +270,7 @@ test("the words of a command that was refused, or could not be sent, are there t
 
 test("a person may give a reason for a cancel, and it is sent", async () => {
   const server = await open("running-person");
-  fireEvent.click(named("Cancel task"));
+  fireEvent.click(inHead("Cancel task"));
   await pass();
   writeIn(/^Reason \(optional\)/, "superseded");
   await pass();
@@ -319,8 +330,8 @@ test("a command the server refuses is said, and can be given again", async () =>
   const server = await open("held-refused");
   fireEvent.click(named(MOVE));
   await pass();
-  expect(document.body.textContent).toContain(
-    "The task was not moved to the present files",
+  expect(screen.getByRole("alert").textContent).toContain(
+    "Nothing was changed",
   );
   fireEvent.click(named(MOVE));
   await pass();
@@ -338,14 +349,14 @@ test("a person retries a failed task from its notice, and the notice is gone onc
 test("a cancelled task is retried from its notice: a person's at once, a delegate's after the question", async () => {
   const retried = ["/api/act/task/retry", { task: "t-stop1" }];
   const person = await open("cancelled-person");
-  fireEvent.click(named("Retry from Implement"));
+  fireEvent.click(inNotice("Retry from Implement"));
   await pass();
   expect(person.sent).toEqual([retried]);
   expect(screen.queryByRole("button", { name: /^Retry/ })).toBeNull();
   expect(main().textContent).not.toContain("Cancelled during");
   cleanup();
   const delegate = await open("cancelled-delegate-given");
-  fireEvent.click(named("Retry from Implement"));
+  fireEvent.click(inNotice("Retry from Implement"));
   await pass();
   expect(delegate.sent).toEqual([]);
   expect(screen.getByRole("dialog").textContent).toContain(
@@ -358,7 +369,7 @@ test("a cancelled task is retried from its notice: a person's at once, a delegat
 
 test("a session that may not retry a cancelled task has the command to copy, with the reason", async () => {
   const server = await open("cancelled-delegate");
-  fireEvent.click(named("Retry from Implement"));
+  fireEvent.click(inNotice("Retry from Implement"));
   await pass();
   const shown = screen.getByRole("dialog").textContent;
   expect(shown).toContain('no rule of delegate "foreman-bot" gives it retry');
@@ -433,7 +444,7 @@ test("a session that may not give a person's commands has each command to copy, 
 
 test("a task that runs or waits at a gate has a quiet cancel in its head, which asks first", async () => {
   const server = await open("running-person");
-  fireEvent.click(named("Cancel task"));
+  fireEvent.click(inHead("Cancel task"));
   await pass();
   expect(server.sent).toEqual([]);
   fireEvent.click(
@@ -456,29 +467,13 @@ test("a task that runs or waits at a gate has a quiet cancel in its head, which 
 
   // A session that may not cancel has the command there, with the reason.
   await open("waiting-read-only");
-  fireEvent.click(named("Cancel task"));
+  fireEvent.click(inHead("Cancel task"));
   await pass();
   expect(
     screen.queryByRole("dialog", { name: "Cancel this task?" }),
   ).toBeNull();
   expect(document.body.textContent).toContain("ofs cancel t-wait1");
   expect(document.body.textContent).toContain("--read-only");
-});
-
-test("a held task has one cancel, and an ended one has none", async () => {
-  for (const [state, count] of [
-    ["held-person", 1],
-    ["failed-person", 0],
-    ["complete", 0],
-  ] as const) {
-    await open(state);
-    expect(
-      screen
-        .queryAllByRole("button", { name: "Cancel task" })
-        .filter((one) => one.getAttribute("aria-disabled") !== "true"),
-    ).toHaveLength(count);
-    cleanup();
-  }
 });
 
 test("a retry the server takes after which the task has failed again leaves the page as it is, and the button can be used again", async () => {

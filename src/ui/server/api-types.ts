@@ -24,6 +24,7 @@ import type { TaskDoingView } from "./api/doing-types.js";
 import type { WithPull } from "./api/named-pulls-types.js";
 import type { ListedCounts } from "./api/overview-counts-types.js";
 import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
+import type { TaskTold } from "./api/told-types.js";
 
 export type TaskStatus =
   | "queued"
@@ -513,6 +514,8 @@ export interface VisitAttemptView {
     command: string;
     exitCode: number | null;
     timedOut: boolean;
+    /** Its `check.ran`: what it printed is the text `payload.output` of that event. */
+    event?: string;
   };
   /** For `cut`: the limit that cut the turn, and the last thing the agent sent. */
   cut?: { limit: string; limitSeconds: number; lastActivity?: string };
@@ -688,7 +691,8 @@ interface QaFindingView {
 export interface TaskDetailView
   extends TaskRowView,
     StepInDetail,
-    NearMatchDetail {
+    NearMatchDetail,
+    TaskTold {
   /** How long the task's agent turns took together, judge turns included. */
   agentTime: AgentTime;
   /**

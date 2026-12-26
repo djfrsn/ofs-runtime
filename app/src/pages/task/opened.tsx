@@ -29,7 +29,7 @@ import { type CommitData, countText, filesOf } from "./changes-reads.ts";
 import { useCommits } from "./changes.tsx";
 import { reopenedBy } from "./course-fold.ts";
 import { baseName, isBlocker } from "./course-review.tsx";
-import { failed, runWords } from "./course-wait.tsx";
+import { failed, runEnd } from "./course-wait.tsx";
 import {
   type CommandData,
   courseQuery,
@@ -45,7 +45,7 @@ import { type LivePull, useLivePull } from "./pull-reads.ts";
 import { useOld, useShownPull } from "./pull-shown.ts";
 import { noCount } from "./pull-words.ts";
 import type { AnsweredGateData, TaskData, VisitData } from "./reads.ts";
-import { attemptEnd, summaryOf } from "./rows.ts";
+import { summaryOf } from "./rows.ts";
 import { useWorkerLooks } from "./worker-looks.ts";
 import { between, costText, durationText } from "./words.ts";
 
@@ -152,10 +152,9 @@ function ciFact(
   const label = "CI";
   const reading = live.pull?.reading;
   if (reading === undefined)
-    return {
-      label,
-      value: live.problem === undefined ? "Reading…" : "Not read",
-    };
+    return live.problem === undefined
+      ? { label, value: "Reading…" }
+      : undefined;
   const none = noCount(reading);
   if (none !== undefined)
     return none === "Pending" ? { label, value: none } : undefined;
@@ -294,7 +293,7 @@ function ofCommand(
   const reopened = reopenedBy(did, task);
   if (bad)
     return {
-      lead: last.reason?.trim() || sentence(runWords(last)),
+      lead: last.reason?.trim() || sentence(runEnd(last)),
       mark: "fail",
       facts,
     };
@@ -350,24 +349,10 @@ function filesFact(commits: readonly CommitData[]): BlockFact | undefined {
   };
 }
 
-/** What the worker says it did, or why its last attempt came to nothing. */
-function workLead(visit: VisitData): Pick<Said, "lead" | "mark"> {
+/** What the worker says it did. Why an attempt came to nothing stands on the line of the attempt. */
+function workLead(visit: VisitData): Pick<Said, "lead"> {
   const summary = firstWords(summaryOf(visit) ?? "");
-  if (summary !== "") return { lead: summary };
-  const last = visit.attempts?.at(-1);
-  if (last?.outcome === undefined || last.outcome === "accepted") return {};
-  const { words, code, detail } = attemptEnd(last);
-  const activity = last.cut?.lastActivity;
-  return {
-    lead: [
-      words,
-      [code, detail].filter(Boolean).join(" "),
-      activity && `last activity: ${activity}`,
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    mark: "fail",
-  };
+  return summary === "" ? {} : { lead: summary };
 }
 
 function Work(props: {

@@ -102,6 +102,8 @@ const Attempt = z.object({
       command: z.string(),
       exitCode: z.number().nullable(),
       timedOut: z.boolean(),
+      /** The event that keeps what it printed. */
+      event: z.string().optional().catch(undefined),
     })
     .optional(),
   cut: z
@@ -181,6 +183,29 @@ const StepIn = z.object({
   branch: z.string().optional(),
 });
 
+/** The summary a completed task ended with, as Markdown, and the stage that wrote it. */
+const Summary = z.object({
+  stage: z.string(),
+  at: z.string(),
+  text: z.string(),
+});
+
+/** One thing that slowed an agent down, in its own words. */
+const Complaint = z.object({
+  id: z.string(),
+  stage: z.string().optional(),
+  what: z.string(),
+  how: z.string(),
+  cost: z.string(),
+});
+
+/** The place of a queued task, from 1, and the task that goes first where that is another. */
+const Queue = z.object({
+  position: z.number(),
+  of: z.number(),
+  first: z.object({ id: z.string(), title: z.string(), ...CALLED }).optional(),
+});
+
 const Task = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   id: z.string(),
@@ -244,6 +269,10 @@ const Task = z.object({
   confirmed: Match.optional().catch(undefined),
   nearMatchSteps: z.array(NearMatchStep).optional().catch(undefined),
   startedBy: StartedBy,
+  // A server that does not say these leaves their places off the page.
+  summary: Summary.optional().catch(undefined),
+  complaints: z.array(Complaint).optional().catch(undefined),
+  queue: Queue.optional().catch(undefined),
   request: z.string(),
   failureReason: z.string().optional(),
   position: z.object({

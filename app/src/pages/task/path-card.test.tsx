@@ -79,7 +79,8 @@ test("a completed task has the stages it went through, ×2 for a repeat, and non
 test("a failed task's path ends at the step that failed, which has its own row", async () => {
   await open("path-failed");
   expect(steps().at(-1)).toBe("Note change: failed here");
-  expect(rows()).toContain("Note change");
+  // The stage it failed in is open by itself.
+  expect(rows()).toContain("Note change open");
 });
 
 test("more than four stages: the first, the current one, and a line for those between and one for those ahead", async () => {

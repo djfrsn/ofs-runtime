@@ -9,7 +9,6 @@ import { addressOf } from "./place.ts";
 import { PullNamed, type ShownPull } from "./pull-mark.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import { StageName } from "./stage-name.tsx";
-import { Tooltip } from "./tooltip.tsx";
 
 /**
  * What a task left, in the column beside it: its entries, under them a note of the rest, and at
@@ -120,7 +119,7 @@ export const ArtifactShots = (props: { readonly children: ReactNode }) => (
 /**
  * One of them: the place of the picture, and under it what it is of. The server serves no picture
  * by itself, so the place holds no picture: it leads to the page that holds it, and where there
- * is no such page it is drawn switched off and says so.
+ * is no such page it is no control and only names the picture.
  */
 export function ShotEntry(props: {
   /** What it is of, under its place: `Desktop`, or the file's name. */
@@ -142,16 +141,10 @@ export function ShotEntry(props: {
   );
   if (props.to === undefined)
     return (
-      <Tooltip text="Not built yet">
-        <button
-          type="button"
-          className="ofs-artifact-shot"
-          aria-disabled="true"
-        >
-          {drawn}
-          <span className="kit-spoken">: {props.about}</span>
-        </button>
-      </Tooltip>
+      <span className="ofs-artifact-shot" title={props.about}>
+        {drawn}
+        <span className="kit-spoken">: {props.about}</span>
+      </span>
     );
   return (
     <a

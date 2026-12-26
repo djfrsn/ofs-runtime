@@ -76,7 +76,10 @@ const logged = async (s: Scratch, type: string) =>
     .filter((event) => event.type === type)
     .map((event) => event.payload);
 const SAM = { kind: "person", name: "sam", via: "control-room" };
-const MOVE = "Move to the present files";
+const MOVE = "Continue on the new definition";
+/** The one in the head: the card of the changed files has another. */
+const cancelIn = (page: Page) =>
+  page.locator("main header").getByRole("button", { name: "Cancel task" });
 
 /** The tab beside the task that is open, once the page has loaded, which a new window does first. */
 const besideIs = (page: Page, name: string) =>
@@ -175,7 +178,7 @@ describe("a person's commands for a task, by clicks", () => {
   it("cancelling asks first, and the task is cancelled only after the second click", async () => {
     const s = await scratchTask("click-cancel", "older");
     await onTask(s, async ({ page, changing }) => {
-      await page.getByRole("button", { name: "Cancel task" }).click();
+      await cancelIn(page).click();
       const asked = page.getByRole("dialog", { name: "Cancel this task?" });
       await asked.waitFor();
       await shot(page, "cancel-asked");
@@ -193,9 +196,7 @@ describe("a person's commands for a task, by clicks", () => {
   it("a task that waits at its gate is cancelled from the head of its page, after being asked", async () => {
     const s = await scratchTask("click-cancel-gate", "gate");
     await onTask(s, async ({ page, changing, errors }) => {
-      const cancel = page
-        .locator("main header")
-        .getByRole("button", { name: "Cancel task" });
+      const cancel = cancelIn(page);
       await cancel.waitFor();
       await shot(page, "head-cancel");
       await cancel.click();
@@ -219,7 +220,7 @@ describe("a person's commands for a task, by clicks", () => {
     await onTask(
       s,
       async ({ page, changing }) => {
-        await page.getByRole("button", { name: "Cancel task" }).click();
+        await cancelIn(page).click();
         await expect
           .poll(() => page.locator("body").innerText())
           .toContain(`ofs cancel ${s.taskId}`);
@@ -255,7 +256,7 @@ describe("a person's commands for a task, by clicks", () => {
     await onTask(
       s,
       async ({ page, changing, errors }) => {
-        await page.getByRole("button", { name: "Cancel task" }).click();
+        await cancelIn(page).click();
         const asked = page.getByRole("dialog", { name: "Cancel this task?" });
         const cancel = asked.getByRole("button", { name: "Cancel task" });
         expect(await cancel.getAttribute("aria-disabled")).toBe("true");
@@ -418,7 +419,8 @@ describe("a failed task, and a server that only reads", () => {
   it("a cancelled task is retried by one click, and waits at its gate again", async () => {
     const s = await scratchTask("click-retry-cancelled", "cancelled");
     await onTask(s, async ({ page, changing, errors }) => {
-      const retry = page.getByRole("button", { name: "Retry from Implement" });
+      const notice = page.getByRole("region", { name: "Task cancelled" });
+      const retry = notice.getByRole("button", { name: /^Retry from/ });
       await retry.waitFor();
       await shot(page, "cancelled-retry");
       await retry.click();
@@ -429,7 +431,7 @@ describe("a failed task, and a server that only reads", () => {
       await expect
         .poll(() => main(page))
         .not.toContain("Cancelled during Implement");
-      await page.getByRole("button", { name: "Cancel task" }).waitFor();
+      await cancelIn(page).waitFor();
       expect(errors).toEqual([]);
       await shot(page, "cancelled-retried");
     });

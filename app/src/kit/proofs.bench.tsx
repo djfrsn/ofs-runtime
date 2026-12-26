@@ -10,7 +10,6 @@ import {
   ProofFile,
   ProofFlag,
   ProofLine,
-  ProofOff,
   ProofRow,
   ProofRun,
   ProofRuns,
@@ -74,10 +73,7 @@ const PROOFS_STATES: readonly BenchState[] = [
             name="test · npx vitest run fallback.test.ts"
           >
             {runs}
-            <ProofFlag
-              title="Test file changed after the proof · flagged, not failed"
-              action={<ProofOff text="View change" about="what changed" />}
-            >
+            <ProofFlag title="Test file changed after the proof · flagged, not failed">
               <code>test/fallback.test.ts</code> was modified after the base
               commit <code>7f3e21a</code>.
             </ProofFlag>
@@ -94,9 +90,7 @@ const PROOFS_STATES: readonly BenchState[] = [
               path="AC3/search-1440x900.png"
               name="search-1440x900.png"
               facts="1440×900 · 47 KB · image/png"
-            >
-              <ProofOff text="Open full size" about="the screenshot" />
-            </ProofFile>
+            ></ProofFile>
           </ProofRow>
         </ProofsCard>
         <ProofsWay
@@ -198,7 +192,6 @@ const PROOFS_STATES: readonly BenchState[] = [
           title="Log verified"
           pill="Matches"
           text="412 events · the state rebuilt from the log matches what the runtime reads · checked 2m ago"
-          action={<ProofOff text="Verify again" about="the comparison" />}
         >
           {foot("0 differences", "Nothing differs.")}
         </IntegrityCard>
@@ -258,10 +251,7 @@ const PROOFS_STATES: readonly BenchState[] = [
             <ProofLine tone="fail" pill="Failed">
               {LONG} {UNBROKEN}
             </ProofLine>
-            <ProofFlag
-              title={LONG}
-              action={<ProofOff text="View change" about="what changed" />}
-            >
+            <ProofFlag title={LONG}>
               <code>{UNBROKEN}</code> {LONG}
             </ProofFlag>
             <ProofFile

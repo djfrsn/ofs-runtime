@@ -332,6 +332,11 @@ const TASK_SECTION: DrawnSection = {
     "Elapsed time: failed",
     "Elapsed time: a long approval",
     "Elapsed time: an older task",
+    "Blocked: a worker needs a decision between two repositories",
+    "Completed: a message opens it again",
+    "Completed: a person reports a bug",
+    "Completed: as a delegate",
+    "Completed: it cannot be opened again",
   ],
 };
 

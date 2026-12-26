@@ -43,6 +43,7 @@ import { routes as contributionRoutes } from "./api/contributions.js";
 import { routes as pluginMeasureRoutes } from "./api/plugin-measures.js";
 import { routes as automationsRoutes } from "./api/automations.js";
 import { routes as factorySourceRoutes } from "./api/factory-source.js";
+import { routes as factoryChangeRoutes } from "./api/factory-change.js";
 import { routes as landingRoutes } from "./api/landing.js";
 import { routes as poolRoutes } from "./api/pool.js";
 import { routes as runnerRoutes } from "./api/runner.js";
@@ -119,6 +120,7 @@ const ROUTES: readonly Route[] = [
   ...automationsRoutes,
   ...landingRoutes,
   ...factorySourceRoutes,
+  ...factoryChangeRoutes,
   ...poolRoutes,
   ...runnerRoutes,
   ...runUntilRoutes,

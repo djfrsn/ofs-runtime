@@ -1,8 +1,9 @@
 /**
  * Under what happened to a task: the messages that are on their way to a worker, and the box a
- * person writes one in. It sends what `ofs say` sends. Whether the task takes a message and whom
- * it goes to is the server's answer, by the rule of that command; whether this session may send
- * one is asked as for every command of a person.
+ * person writes one in. It sends what `ofs say` sends, and of a task that has ended what `ofs
+ * reopen` does (`ended-reply.tsx`). Whether the task takes a message and whom it goes to is the
+ * server's answer, by the rule of the command; whether this session may send one is asked as for
+ * every command of a person.
  */
 import { type ReactNode, useState } from "react";
 import { ActRefused } from "../../kit/gate-card.tsx";
@@ -11,9 +12,10 @@ import { QuietLine } from "../../kit/record.tsx";
 import { ReplyForm } from "../../kit/reply.tsx";
 import { StageList } from "../../kit/stage-list.tsx";
 import { Text } from "../../kit/text.tsx";
-import { useTaskAct } from "./act.tsx";
+import { hasEnded, type TaskActing, useTaskAct } from "./act.tsx";
 import { sayCommand } from "./commands.ts";
 import { taskDraft } from "./drafts.ts";
+import { type ReplyBox, useEndedBox } from "./ended-reply.tsx";
 import type { Entry } from "./entry.ts";
 import {
   doingWords,
@@ -46,6 +48,13 @@ interface Choice {
   readonly held: boolean;
 }
 
+/** The words in the box, and the way they are sent. */
+interface Written {
+  readonly acting: TaskActing;
+  readonly text: string;
+  readonly onSent: () => void;
+}
+
 interface BoxProps extends Pick<ReplyProps, "task" | "messages" | "now"> {
   readonly choice: Choice;
   readonly onChoice: (choice: Choice) => void;
@@ -61,10 +70,10 @@ function useDraftWorker(to: string, sending: boolean) {
   return { worker: sending ? sentTo : to, onSend: () => setSentTo(to) };
 }
 
-function Box({ task, messages, now, choice, onChoice }: BoxProps) {
-  const [text, setText] = useState("");
+/** The box while the task goes on: the words go to the worker, as `ofs say` sends them. */
+function useSayBox(props: Omit<BoxProps, "now"> & Written): ReplyBox {
+  const { task, messages, choice, onChoice, acting, text } = props;
   const { held } = choice;
-  const acting = useTaskAct(task, "here");
   // Why the task takes no message comes first: the command would be refused with the same words.
   const { to, closed } = recipientOf(task, messages, choice.worker);
   // A task that takes none has nobody to choose, and nothing to say of when.
@@ -74,64 +83,101 @@ function Box({ task, messages, now, choice, onChoice }: BoxProps) {
   const may = acting.may("say");
   const barred = may === true || closed !== undefined ? undefined : may;
   const { refused } = acting;
-  const lookOf = useWorkerLooks(task.factory.id);
   const sending = acting.sending === "say";
   const draft = useDraftWorker(to, sending);
-  const send = () => {
-    draft.onSend();
-    const act = { act: "say", to, text } as const;
-    // The log says what the switch said, and nothing where there was nothing to choose.
-    const way = when?.into === true ? "into-turn" : "after-turn";
-    acting.give(when?.choice === true ? { ...act, way } : act, () =>
-      setText(""),
-    );
+  return {
+    to,
+    workers,
+    onTo: (name) => onChoice({ ...choice, worker: name }),
+    when: when && {
+      ...when,
+      onChange: when.choice
+        ? (into) => onChoice({ ...choice, held: !into })
+        : undefined,
+    },
+    keep: taskDraft(task, "say", draft.worker),
+    onSend: () => {
+      draft.onSend();
+      const act = { act: "say", to, text } as const;
+      // The log says what the switch said, and nothing where there was nothing to choose.
+      const way = when?.into === true ? "into-turn" : "after-turn";
+      acting.give(when?.choice === true ? { ...act, way } : act, props.onSent);
+    },
+    sending,
+    off: closed !== undefined || may !== true,
+    children: (
+      <>
+        {refused !== undefined && (
+          <ActRefused
+            label="The message was not sent"
+            title="The message was not sent"
+            reason={refused.message}
+            command={refused.command}
+          />
+        )}
+        {/* A refusal that says the same is not said twice. */}
+        {closed !== undefined && refused?.message !== closed && (
+          <Text look="note" text={closed} />
+        )}
+        {barred !== undefined && (
+          <CommandButton
+            text="Send from a terminal"
+            title="Send the message"
+            about={`${barred.replace(/\.$/, "")}. ${IN_TERMINAL}`}
+            command={sayCommand(
+              task.id,
+              to,
+              text,
+              when?.choice === true && held,
+            )}
+          />
+        )}
+      </>
+    ),
   };
+}
+
+/** The words in the box, and whether they were begun while the task went on. */
+const NO_WORDS = { text: "", begunBefore: false };
+
+/**
+ * One box, whether the task goes on or has ended: what is written in it stays when the task ends
+ * meanwhile, and so does what the server said of the words it did not take.
+ */
+function Box(props: BoxProps) {
+  const { task, messages, now, choice, onChoice } = props;
+  const [{ text, begunBefore }, setWords] = useState(NO_WORDS);
+  const onText = (next: string) =>
+    setWords((was) => ({
+      text: next,
+      begunBefore:
+        next !== "" && (was.text === "" ? !hasEnded(task) : was.begunBefore),
+    }));
+  const acting = useTaskAct(task, "here");
+  const lookOf = useWorkerLooks(task.factory.id);
+  const written = { acting, text, onSent: () => setWords(NO_WORDS) };
+  const say = useSayBox({ ...props, ...written });
+  const ended = useEndedBox({
+    task,
+    messages,
+    chosen: choice.worker,
+    onChoose: (worker) => onChoice({ ...choice, worker }),
+    begunBefore,
+    ...written,
+  });
+  const { workers, ...box } = hasEnded(task) ? ended : say;
   return (
     <ReplyForm
-      to={to}
+      {...box}
       workers={workers.map((one) => ({
         ...one,
         working: one.state === "working",
         doing: doingWords(one, now),
       }))}
       lookOf={lookOf}
-      onTo={(name) => onChoice({ ...choice, worker: name })}
-      when={
-        when && {
-          ...when,
-          onChange: when.choice
-            ? (into) => onChoice({ ...choice, held: !into })
-            : undefined,
-        }
-      }
       text={text}
-      keep={taskDraft(task, "say", draft.worker)}
-      onText={setText}
-      onSend={send}
-      sending={sending}
-      off={closed !== undefined || may !== true}
-    >
-      {refused !== undefined && (
-        <ActRefused
-          label="The message was not sent"
-          title="The message was not sent"
-          reason={refused.message}
-          command={refused.command}
-        />
-      )}
-      {/* A refusal that says the same is not said twice. */}
-      {closed !== undefined && refused?.message !== closed && (
-        <Text look="note" text={closed} />
-      )}
-      {barred !== undefined && (
-        <CommandButton
-          text="Send from a terminal"
-          title="Send the message"
-          about={`${barred.replace(/\.$/, "")}. ${IN_TERMINAL}`}
-          command={sayCommand(task.id, to, text, when?.choice === true && held)}
-        />
-      )}
-    </ReplyForm>
+      onText={onText}
+    />
   );
 }
 

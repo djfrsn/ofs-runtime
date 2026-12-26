@@ -39,6 +39,23 @@ export function sayCommand(
   words.push(text.trim() === "" ? "'…'" : shellWord(text));
   return words.join(" ");
 }
+/** `ofs reopen`: the words are the reason, given to the worker of the stage it begins at. */
+export const reopenCommand = (task: string, from: string, text: string) =>
+  [
+    "ofs",
+    "reopen",
+    task,
+    "--from",
+    shellWord(from),
+    // Joined, so that words that begin with a dash are not read as an option.
+    text.trim() === "" ? "--note='…'" : shellWord(`--note=${text}`),
+  ].join(" ");
+/** `ofs qa`: a check of what the task landed that found one bug, with the place of its words. */
+export const bugCommand = (
+  task: string,
+  { severity, category }: { severity: string; category: string },
+) =>
+  `ofs qa ${task} returned --found='…' --severity=${severity} --category=${category}`;
 export const START_COMMAND = "ofs start";
 
 /** `ofs answer`: the command the server gives for the answer, and the note as its text. */

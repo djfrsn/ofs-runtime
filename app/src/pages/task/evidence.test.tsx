@@ -193,12 +193,8 @@ test("Output opens what each run wrote, in place, as text", async () => {
   expect(shown.querySelector("pre")).toBeNull();
 });
 
-test("what the evidence does not serve is switched off, and the sheet opens in a tab that cannot reach back", async () => {
+test("the sheet opens in a tab that cannot reach back", async () => {
   await open("evidence-proofs");
-  for (const name of [/^View change/, /^Open full size/])
-    expect(
-      screen.getByRole("button", { name }).getAttribute("aria-disabled"),
-    ).toBe("true");
   const sheet = screen.getByRole("link", { name: /Open the evidence sheet/ });
   expect(sheet.getAttribute("href")).toBe("/api/task/t-proof1/sheet");
   expect(sheet.getAttribute("target")).toBe("_blank");
@@ -341,7 +337,8 @@ test.each([
   "%s: no id of a criterion stands on the tab, and each is the title of its row",
   async (state) => {
     await open(state);
-    expect(main()).not.toMatch(/AC\d|says the review/);
+    const tab = screen.getByRole("tabpanel", { name: "Evidence" });
+    expect(tab.textContent).not.toMatch(/AC\d|says the review/);
     expect(
       criteriaCard().querySelector("ul > li")?.getAttribute("title"),
     ).toMatch(/^AC\d$/);

@@ -1,11 +1,11 @@
 /**
  * The page of one task: its name and state, what happened to it stage by stage, under that what it
  * asks a person or the box of a message, and beside it the facts and its path through the blueprint.
- * A person acts from it (`act.tsx`, `reply.tsx`); a session that may not is shown the command to
- * copy, and what the control room cannot do yet is drawn where it will be, switched off.
+ * A person acts from it (`act.tsx`, `reply.tsx`, `bug.tsx`); a session that may not is shown the
+ * command to copy.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { PAUSED, queuedFor } from "../../data/doing.ts";
 import { isPaused } from "../../data/under-way.ts";
@@ -24,6 +24,7 @@ import { useServices } from "../../shell/services.ts";
 import { useWithRunner } from "../../shell/standing.ts";
 import type { PageProps } from "../registry.ts";
 import type { TaskCheckpointsData } from "./checkpoint-read.ts";
+import { ReportBug } from "./bug.tsx";
 import {
   answeredRows,
   checkpointRows,
@@ -43,6 +44,7 @@ import { elapsedQuery } from "./elapsed-reads.ts";
 import { ElapsedTimeline } from "./elapsed-timeline.tsx";
 import { useElapsedView, useSpentAtRead } from "./elapsed-view.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
+import { factoryChangeQuery } from "./factory-changed.tsx";
 import { guaranteeRows } from "./guarantees.tsx";
 import {
   atRest,
@@ -271,7 +273,12 @@ function Whole(props: {
             )}
           </>
         }
-        act={<HeadCancel task={task} />}
+        act={
+          <>
+            <HeadCancel task={task} />
+            <ReportBug task={task} />
+          </>
+        }
       />
       <SummarySlot views={views} />
       <Request task={task} />
@@ -374,6 +381,9 @@ function useReads(factory: string, id: string) {
   const messages = useQuery(messagesQuery(ask, factory, id));
   const ahead = useQuery(stepsAheadQuery(ask, factory, id));
   const elapsed = useQuery(elapsedQuery(ask, factory, id));
+  const changed = useQuery(
+    factoryChangeQuery(ask, id, task.data?.task ?? undefined),
+  );
   const late = [
     course,
     evidence,
@@ -383,10 +393,15 @@ function useReads(factory: string, id: string) {
     ahead,
     elapsed,
   ].some((read) => read.data === undefined && !read.isError);
+  // Asked only of a task on older files than the factory has now. Files that change while the page
+  // is open are compared under it: what a person opened there stays.
+  const [drawn, setDrawn] = useState<string>();
+  const comparing = changed.isLoading && drawn !== id;
   const waiting =
     task.data === undefined ||
     map.data === undefined ||
-    (task.data !== null && late);
+    (task.data !== null && (late || comparing));
+  if (!waiting && drawn !== id) setDrawn(id);
   return { task, map, course, evidence, messages, waiting };
 }
 

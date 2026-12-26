@@ -31,8 +31,8 @@ export interface AttemptRow {
   readonly code?: string | undefined;
   readonly detail?: string | undefined;
   readonly facts?: readonly LineFact[] | undefined;
-  /** Its output is kept, and the way to it is not built yet. */
-  readonly output: boolean;
+  /** The event that keeps what its failed check printed. */
+  readonly output?: string | undefined;
 }
 
 /** One row of the list. */
@@ -54,6 +54,8 @@ export type Entry =
       readonly visit?: number;
       /** The one thing its row says. */
       readonly words: string;
+      /** The same without its time, while the stage is open: the line over it says that. */
+      readonly brief?: string;
       /** What else is known of it, for the card of its words. */
       readonly facts?: readonly LineFact[];
       /** The task is at work in it: it says what happens now in place of its words. */

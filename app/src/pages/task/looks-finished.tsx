@@ -16,7 +16,7 @@ import {
 import { doerOf } from "../../data/who.ts";
 import { Button, ButtonLink } from "../../kit/button.tsx";
 import { timeText } from "../../kit/format.ts";
-import { ActRefused, NotBuiltButton } from "../../kit/gate-card.tsx";
+import { ActRefused } from "../../kit/gate-card.tsx";
 import type { LineFact } from "../../kit/line-facts.tsx";
 import {
   MatchAlone,
@@ -160,10 +160,8 @@ function Answers(props: {
 const Commit = (props: {
   readonly task: TaskData;
   readonly match: NearMatchData;
-  /** On a narrow page the commit has no way to it: the page of the task has. */
-  readonly narrow?: boolean;
 }) => {
-  const { task, match, narrow = false } = props;
+  const { task, match } = props;
   const when = timeText(match.committedAt);
   return (
     <MatchWith
@@ -176,16 +174,6 @@ const Commit = (props: {
       title={match.title}
       about={
         madeAfter(task, match) ? `${when} · after this task stopped` : when
-      }
-      action={
-        !narrow && (
-          <NotBuiltButton
-            look="ghost"
-            icon={<RecordIcon name="outside" />}
-            text="Open on GitHub"
-            about="open the commit that holds the work"
-          />
-        )
       }
     />
   );
@@ -336,7 +324,7 @@ function Alone(props: {
         foot={<Foot task={task} match={match} />}
         actions={<Answers plain task={task} match={match} acting={acting} />}
         refused={<Refused acting={acting} />}
-        about={<Commit narrow task={task} match={match} />}
+        about={<Commit task={task} match={match} />}
         share={<Share match={match} />}
       >
         <MatchSides narrow sides={sidesOf(match)} />

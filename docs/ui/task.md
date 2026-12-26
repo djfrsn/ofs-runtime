@@ -59,15 +59,19 @@ On the left, from top to bottom:
   answer in free words, to a gate without choices, is the answer itself, and the row says "Answered". A
   gate that waits is no row here: it is asked [under the timeline](#what-a-task-asks-a-person). What holds the task is a card too. Then come how the
   task ended (the reason of a failure, "Cancelled"), and how it was settled (below). A stage the task has not started is no row here: the path beside it
-  has it when it is ahead. A small step has no row either ([below](#small-steps)). A queued task has a card "Nothing has run yet" instead, and one that is starting a card with
+  has it when it is ahead. A small step has no row either ([below](#small-steps)). A queued task has a card "Nothing has run yet" instead, with the task that goes first where another does, and one that is starting a card with
   the stage it starts at. A completed task has one line over the list: how long it took;
-  how many stages, gates and workers are in its card.
+  how many stages, gates and workers are in its card. The stage a task failed in is open, with the output of the
+  failed check of its newest attempt; the attempts before it are closed, and each opens to its own. An attempt no check judged has none.
+- **The changed files of the factory**, in a task that has not ended and runs on older ones
+  ([below](#when-the-factorys-files-changed)).
+- **Summary and complaints**, last in a completed task ([below](#what-a-completed-task-ends-with)).
 - **What became of the application's guarantees**, right after the visit that checked them
   ([below](#the-guarantees)).
 - **When somebody stepped in** from outside the factory: a card at its time among the stages, with
   what was done, who did it, when, and the words they left. A take, a push, a merge, a rerun, a change
   of the machine's config, a change in the worktree and a note come from `ofs note`; a
-  retry and a cancel from their commands. A delegate reads "foreman-bot for sam" where the log has
+  retry and a cancel from their commands, and a cancelled task says by whom where the log has it. A delegate reads "foreman-bot for sam" where the log has
   the person. Closed it is one line that says what was done; its card has who, when and the first of the words, and it opens to all of them. A resolved task ends with **Marked resolved** (the commit and the note), or with **Found
   the work on** the branch when the runner found it, and by what. Only what somebody recorded is here:
   the factory does not notice a push, a merge or a rerun by itself. The words are drawn as plain text,
@@ -293,7 +297,7 @@ gate is no longer open (somebody else answered it, or the task ended), the reaso
 the page shows the gate as it was answered. A server that was started again has a new token, so the page asks for the session once
 more and sends the answer again before it reports a refusal.
 
-**A person's commands.** Seven buttons give a command to the server (`POST /api/act/task/...`,
+**A person's commands.** These buttons give a command to the server (`POST /api/act/task/...`,
 [`ui.md`](../ui.md#acting-from-the-page)), each through the
 function its command calls:
 
@@ -303,8 +307,8 @@ function its command calls:
 | **Mark resolved** | What a failed task asks | Opens a form over the rows: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
 | **Yes, it's finished** | The question of a task that looks finished | `ofs resolve <task> --confirm <sha>`, at once, with the whole id of the commit on the page |
 | **No, it isn't** | The same question | `ofs resolve <task> --refuse <sha>`, at once, with the same id |
-| **Move to the present files** | The row **Definition**, for a task that runs on older files than the factory has now | `ofs accept <task>`, at once. A refusal is a toast |
-| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, with a field for the reason (`--note`), then `ofs cancel <task>`: a runner that works on the task stops it. A person may leave the reason out; for a delegate the button of the question is off until one is written. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does. A refusal is a toast |
+| **Continue on the new definition** | The card of [the factory's changed files](#when-the-factorys-files-changed) | `ofs accept <task>`, at once. A refusal stands in the card |
+| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it), and the card of the factory's changed files | Asks once, with a field for the reason (`--note`), then `ofs cancel <task>`: a runner that works on the task stops it. A person may leave the reason out; for a delegate the button of the question is off until one is written. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does. A refusal is a toast |
 
 Whether the session may give them is asked of the server for each (`GET /api/session/task/<task
 id>`). A person may give all of them. **A delegate's control room** may do what the same delegate
@@ -336,20 +340,6 @@ room may rename one, in any state of the task, and no rule of a delegate is need
 that may not, the pencil opens the command to copy, with the reason. The ticket does not change: it
 names the branch.
 
-What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
-the tooltip "Not built yet":
-
-| Control | Where | What it will do |
-| --- | --- | --- |
-| A screenshot of a task that has no evidence sheet | The group **Screenshots** of the tab **Artifacts**, the first tab of the card of facts | Open the picture. Where the task has an evidence sheet, the picture leads to [the sheet that holds it](#the-review-the-evidence-sheet-and-the-screenshots) |
-| The mark before a changed file | The view of the [files a task changed](#the-commits-and-the-changed-files) | Open the lines of that file |
-| **Show output** | Under an attempt that did not end well | The output of the check or the turn. The task's answer does not carry it |
-| **Open on GitHub** | The notice of a task that was finished by hand or found, and the commit of one that looks finished | Open the commit. It is a link where the task has a pull request |
-| **Compare on GitHub** | The notice of a task found by what its branch changes | Compare its branch with the branch that has the work |
-| **Queue** | The facts of a queued task | Its place among the queued tasks, which the task's answer does not say |
-| **Add a file** in the reply | Under what happened | Attach a file |
-| **Summary** | A completed task | A card that says "Not built yet"; it stands before the rows of the timeline |
-
 **Criteria at a gate.** Where the server says an answer may change the task's criteria
 (`criteria` in `GET /api/session/gate/<gate id>`: an answer that sends the task back to work, or
 one that approves criteria the factory proposed), they are the row **Criteria**, which names that answer: each criterion a row with its id, **Change** (a field for its words, kept with **Done**)
@@ -366,16 +356,19 @@ made up for it:
 
 - **The PIN and the lock** (the boards `LockedActions` and `PinUnlock`): who may act is decided by
   who started the control room, so there is nothing to unlock.
-- **Blocked**: a task that something outside the factory blocks. The runtime has no such state.
+- **A task that something outside the factory blocks.** The runtime has no such state: **Blocked** is a worker that stopped to ask.
 - **The assessment of a gate** (what an autonomy policy would have answered, and why).
 - **The description of each answer of a gate** ("spec starts with the scope as proposed"), and the
   chips under what the stage gave ("Risk: low", "3 files"). A gate has the names of its answers only.
-- **The output of an attempt, and the sentence after its exit code** ("2 high vulnerabilities").
-  The log keeps the output as a file of its own, which the task's answer does not carry.
+- **The sentence after the exit code of an attempt** ("2 high vulnerabilities"). Its output has it.
 - **What a worker is doing now** ("Turn 3 · read …") under a stage that runs.
 - **"1 ahead"** in the pill of a queued task.
-- **The files that changed in a held task's factory**, and the commit they changed at. A hold has the
-  two digests only.
+- **The commit a factory's files changed at.** A task has the digest of its copy only.
+- **"Keep the old definition for this task"**: a task keeps its own copy of the files by itself, so there is
+  nothing to choose.
+- **What the control room cannot do yet.** Nothing on this page is drawn switched off to say that it is not
+  built: a picture by itself, a commit on its forge where no address is known, two versions of a document side
+  by side, a file in a message.
 - **More of a step-in than its record says.** The commits of a push as such, with their titles, how the checks
   of a rerun ended, where a merge went, what a setting was before and after, and who a delegate acted
   for when it recorded a take or a note: the log has the words that were left, and none of these.
@@ -389,6 +382,39 @@ Owed to the design, and not built yet:
 - **The row of tabs** is the kit's `Tabs`, whose type is 14 pixels with 16 between tabs where the
   boards have 13.5 and 22: the kit has no size for it that leaves other pages as they are. The
   Evidence tab has no count (the board's is the number of proofs).
+
+## When the factory's files changed
+
+A task goes on with the copy of the factory's files it started with. When the factory has others by now, a card
+in what happened says so while the task has not ended: "The factory changed after this task started", with the
+digest it runs on and the one the factory has. Under it is a row for each file that differs, with the lines
+put in and taken away, which opens to them, or a mark for one that is new or gone. A queued task has the card too, under "Nothing has run yet".
+
+`GET /api/task/<id>/factory-change` compares them (`src/runtime/factory-change.ts`). The copy is the
+factory as the runtime reads it and not its files, so each side is written out in the same way: a worker's
+fields and prompt under its `worker.md`, a stage's prompt under the file the blueprint names, all else under
+`factory.yaml`. So the lines show what differs in meaning, and not a comment or the order of the keys. A file
+the factory's commands use is only named, as it may hold a secret: opened, its row says that its text is not shown. No
+answer names a folder of the machine. Where the copy cannot be compared the card has no rows.
+
+The card has the two choices there are: **Continue on the new definition** and **Cancel task**. A task that
+is left alone keeps its copy.
+
+## What a completed task ends with
+
+- **Summary**: what the last stage that wrote one left in `summary` of its outputs, as Markdown, with
+  the name of the stage and how long ago. Without one there is no card.
+- **Complaints**: what slowed the task's agents down ([`complaints.md`](../complaints.md)), a row
+  for each with what it cost in the agent's words, which opens to how it went. Without any there is no card.
+- **Report a bug**, in the head of the page, asks what is wrong, how bad it is and of which kind, and records it
+  as `ofs qa <task> returned --found '<what>'` does (`POST /api/act/task/qa`). It starts nothing. A session that may not
+  has the command to copy.
+
+The task's answer carries `summary` and `complaints` (`src/ui/server/api/told.ts`), and for a queued task
+`queue`: its position, of how many, and the task that goes first (`src/ui/server/api/queue-place.ts`), which
+are the row **Queue** and the card "Nothing has run yet". The order is the one the runner takes them in, in the task's own factory.
+While the factory's [queue](../queue.md) decides whose turn it is there is no `queue`, no row and no name in the
+card: the next slot goes to a lane, by what runs when it frees.
 
 ## A task that looks finished
 
@@ -467,14 +493,11 @@ timeline](#what-a-task-asks-a-person), and its answers are the ones the runtime 
 At 1440 pixels wide the card is 775 wide with a tile of 24, and its columns begin 26, 241, 323, 445, 526
 and 607 inside it.
 
-The design has more than the runtime records or can do. Drawn switched off, with "Not built yet":
+The design has more than the runtime records or can do. Left out:
 
 - **Open in editor**: the record names the check or the stage and not the file.
 - **Compare measurements**: a finding has one number for each side, and not the single measurements.
 - **Measure again**: no command runs a check of a task by itself.
-
-Left out:
-
 - **A budget of the task**: its row in the table, the notice that a task is over it with **Accept the
   cost** and **Cancel task**, the cost as "$7.90 of $6.00", the pill of the list and the item in the
   Inbox. The runtime has no limit on what a task may cost. The kind Budget is a limit on a number of
@@ -493,7 +516,7 @@ The parts it brought to the kit are `Guarantees`, `GuaranteeTable`, `GuaranteeSt
 
 The criteria of a task are read at every moment of its life, from `GET /api/task/<id>/evidence`
 (asked for before the page is drawn, with the task and the map, so that nothing moves; a server
-without the route leaves the Evidence tab off and the timeline as it was). They are the words of
+without the route leaves the Evidence tab out and the timeline as it was). They are the words of
 `ofs show`: the list in force with its ids, who proposed it, at which gate it was approved and by
 whom, and what answers at gates did to single criteria.
 
@@ -529,7 +552,8 @@ the **Artifacts**.
 
 ## The evidence
 
-The **Evidence** view (`?view=evidence`) is, from the top:
+The **Evidence** view (`?view=evidence`) is there for a task that has any: criteria, in force or proposed, a proof
+plan, or a decision. Without it there is no tab, and the address opens the timeline. It is, from the top:
 
 - **Proofs**, only where the task runs under a proof plan (docs/proof.md): one row per proof,
   named by the first line of its criterion, its kind and its command, with the run at the base and the run at the
@@ -546,8 +570,7 @@ The **Evidence** view (`?view=evidence`) is, from the top:
   opens. The card is drawn before the answer at its final height; "Verify again" asks once more. A
   server without the route says that it does not compare.
 
-Drawn switched off ("Not built yet"): "View change" in the flag of a changed file, and "Open full
-size" on a kept file. What differs from the board: a row has no test name (the answer has none);
+What differs from the board: a flag has no "View change" and a kept file no "Open full size"; a row has no test name (the answer has none);
 the screenshot has no picture and no "Matches"; the flag says the file and the base commit, not
 how long after the proof it changed.
 
@@ -555,7 +578,7 @@ how long after the proof it changed.
 
 The card beside the task has two tabs, **Artifacts** and **Metadata**, and the address says which is
 open: `?side=artifacts` or `?side=metadata`, beside `?view=`. The tab a view opens with adds nothing:
-Metadata, and Artifacts for what is opened from its list. So a reload, the way back and a copied
+Metadata, and Artifacts for a completed task and for what is opened from its list. So a reload, the way back and a copied
 address keep the tab. A task that has no artifact says "No artifacts" there.
 
 The documents of a task are a group of the tab **Artifacts** beside it, under its pull request
@@ -586,8 +609,7 @@ tab**, which opens the document's own address, where the server lets none of its
 **Phone**, **Tablet** and **Desktop**, which show the frame 340 pixels wide with a phone's edge
 drawn, 768 pixels wide, or as wide as its place; **Design** and **Source**, the document drawn or
 the text it is written in, in the colours of HTML and never as markup; and at the end the line that
-it is sandboxed. A text document has no such row. At the foot: who made this version, and
-**Compare with v…** for a document of more than one version, which is drawn and not built.
+it is sandboxed. A text document has no such row. At the foot: who made this version.
 
 A file that a command stage listed and could not attach (`documentsLeftOut` of the task's answer)
 stands at the end of the group with the stage and the reason. It cannot be
@@ -793,8 +815,8 @@ given. A task that has none of the three has no line and no group for it.
   files of its proofs with a media type `image/…`): a place for each, side by side, and under it
   **Phone**, **Tablet** or **Desktop** by the width it was taken at (under 600, under 1024, from
   1024), or the file's name where no width is recorded. A place holds no picture: the server serves
-  no picture by itself. Each leads to the evidence sheet, which holds the picture, and a line under
-  the group says so. A task with pictures and no sheet has them switched off.
+  no picture by itself. Each leads to the evidence sheet, which holds the picture. In a task
+  with pictures and no sheet they are names that open nothing.
 
 Neither page is stored. `GET /api/task/<id>/review` writes the reviews from the task's log when it
 is asked for (`src/deliver/review-html.ts`, the document a delivery may publish with the pull
@@ -867,7 +889,7 @@ In what happened, beside that:
 - The card of facts gains Target branch, CI, Merge, Review round, "Runs again" and "Times out". A task
   whose agent is at its usage limit has "Waiting for" there: which limit, and until when.
 
-Drawn switched off with "Not built yet", because the runtime does not store it: the checks of the last run of a wait, the table of a
+Left out, because the runtime does not store it: the checks of the last run of a wait, the table of a
 wait's ends, "Stop waiting…" and "Poll now". Not built: the strip of earlier stages and "Merge queue
 rejected" of the board `RunConflict`, the end note of `RunReviewLoop`, the side rows Base and
 Validation. The board's review shows people's comments from the forge; the page shows the runtime's
@@ -1300,9 +1322,8 @@ visit and the limit as the new round counts them, the stages and gates that run 
 `{ "refused": "…" }`. It asks no forge. Where the log holds a pull request and no merge, `kept.unlessMerged` is
 true: opening the task asks the forge, and when the pull request is merged the round begins on a new branch
 and makes a new one. While the forge does not say, the act is refused. A message for a task that ended is refused, except with `reopen: true`, with
-which `POST /api/act/task/say` opens the task at that worker's stage with the words as the reason; a page
-sends it only after it has said what runs again. `POST /api/act/task/reopen` takes a `reason`, and `from`
-and `check` as the command does. No page asks for any of these yet.
+which `POST /api/act/task/say` opens the task at that worker's stage with the words as the reason. `POST /api/act/task/reopen` takes a `reason`, and `from`
+and `check` as the command does; the box of a task that has ended gives it, after it has said what runs again.
 
 The answer of `/api/task/<id>/messages` holds too:
 
@@ -1351,7 +1372,17 @@ to another worker while they stand in the box they stay in it, for that worker. 
 for its task or its gate, for the note of a gate's answer, the reason of a cancel, and the note of a retry
 and of **Mark resolved**; each goes when the server has taken what it was for.
 
-The box is off, with the reason in the sentence of `ofs say`, for a task that has ended. On a server that
+**In a task that has ended** the words open it again, as `ofs reopen` does, at the stage the chosen worker
+had (`POST /api/act/task/reopen`). Under them stands what runs again, from
+`/api/task/<id>/reopen`: "Runs again: Implement, Unit tests and 2 more · 1 gate", with all the stages, the gates and
+the branch in its card. Where the server says that it cannot be opened the box is off, with "Cannot be opened
+again", and the page asks again every five seconds, as the steps of the task's end may still run. Words that were
+begun while the task went on open it only after a question, which names what runs again. A cancelled task has it off too, with "Cancelled" and **Retry from** its stage. A session that may not
+open it has **Open again from a terminal**, with the command. A message the task ended before leaves its words
+in the field, under "The task has ended." An opening or a retry the server refuses has its reason there, with the
+id of the task taken out, and the command behind **Open again from a terminal** or **Retry from a terminal**.
+
+On a server that
 only reads, and for a delegate no rule gives `say`, it is off and **Send from a terminal** opens the
 command, for the worker and the way that are chosen, with the server's reason. A server without the read is one that takes no message.
 

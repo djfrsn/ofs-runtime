@@ -17,6 +17,10 @@ export const taskDraft = (
     ":",
   );
 
+/** Of what is wrong with the change of a completed task. */
+export const bugDraft = ({ id, factory }: Pick<TaskData, "id" | "factory">) =>
+  ["task", factory.id, id, "bug"].join(":");
+
 /** Of the note of a gate's answer, on the page of its task and in the Inbox alike. */
 export const gateDraft = (factory: string, gate: string) =>
   `gate:${factory}:${gate}:note`;

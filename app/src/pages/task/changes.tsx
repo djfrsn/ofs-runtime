@@ -21,7 +21,7 @@ import { TaskFile } from "./editor.tsx";
 import { plural } from "./event-parts.ts";
 import { ChangedFile } from "./file-change.tsx";
 import { fileChangeOf } from "./file-change-reads.ts";
-import { taskPlaceAddress, useTaskPlace } from "./place.ts";
+import { taskPlaceAddress, usualSide, useTaskPlace } from "./place.ts";
 import { type ChangesData, useLivePull } from "./pull-reads.ts";
 import type { TaskData } from "./reads.ts";
 
@@ -185,7 +185,7 @@ const TITLE = "Files changed";
 
 /** The files a task changed, in the place of its timeline, under the way back to it. */
 export function ChangeView({ task }: { readonly task: TaskData }) {
-  const [, go] = useTaskPlace(task.factory.id, task.id);
+  const [, go] = useTaskPlace(task.factory.id, task.id, usualSide(task));
   const commits = useCommits(task);
   return (
     <OpenDocument label={TITLE} onBack={() => go({ view: "timeline" })}>

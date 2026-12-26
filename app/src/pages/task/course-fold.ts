@@ -24,6 +24,7 @@ export type CoursePart = CourseVisitData & {
   readonly row?: {
     readonly end: StageEnd;
     readonly words: string;
+    readonly brief?: string;
     readonly live?: true;
   };
   /** The names of the small steps after it that have no row of their own (`small-steps.ts`). */
@@ -88,7 +89,8 @@ function withReview(
       ? [{ label: "Findings", value: (review.findings ?? []).length }]
       : [];
   const facts = [...(entry.facts ?? []), ...found];
-  return { ...entry, reviewed: true, words, facts, ...(risk && { risk }) };
+  const { brief: _, ...row } = entry;
+  return { ...row, reviewed: true, words, facts, ...(risk && { risk }) };
 }
 
 /**
@@ -107,8 +109,13 @@ function withCourse(
       : entry;
   if (entry.kind === "workers") return runtime ? undefined : entry;
   if (runtime) {
-    const { end, words, live } = entry;
-    keep({ end, words, ...(live && { live }) });
+    const { end, words, brief, live } = entry;
+    keep({
+      end,
+      words,
+      ...(brief !== undefined && { brief }),
+      ...(live && { live }),
+    });
     return undefined;
   }
   return visit.review === undefined ? entry : withReview(entry, visit.review);

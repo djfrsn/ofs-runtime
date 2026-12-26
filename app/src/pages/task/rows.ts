@@ -50,6 +50,8 @@ const ENDED = new Set(["completed", "failed", "cancelled"]);
 interface VisitEnd {
   readonly end: StageEnd;
   readonly words: string;
+  /** The words without how long it took. */
+  readonly brief?: string;
   readonly facts?: readonly LineFact[];
   /** The task is in it: its row says what happens now. */
   readonly live?: true;
@@ -150,8 +152,7 @@ function attemptRows(visit: VisitData, end: StageEnd): AttemptRow[] {
         one.endedAt === undefined
           ? undefined
           : durationText(between(one.startedAt, one.endedAt)),
-      // The design has the way to the output under a check that failed.
-      output: one.outcome === "check-failed",
+      output: one.outcome === "check-failed" ? one.check?.event : undefined,
     };
   });
 }
@@ -197,14 +198,19 @@ function visitEnd(
     return {
       end: "fail",
       words: `Failed after ${took}`,
+      brief: "Failed",
       ...(tried > 1 && {
         facts: [{ label: "Attempts", value: `${tried}` }],
       }),
     };
   if (here && task.status === "cancelled")
-    return { end: "stopped", words: `Cancelled after ${took}` };
+    return {
+      end: "stopped",
+      words: `Cancelled after ${took}`,
+      brief: "Cancelled",
+    };
   if (visit.endedAt !== undefined)
-    return { end: "done", words: `Completed in ${took}` };
+    return { end: "done", words: `Completed in ${took}`, brief: "Completed" };
   // The log has no end for it, and the task has moved on or stopped.
   return (
     (here ? openEnd(task, took, now, spent !== undefined) : undefined) ?? {
@@ -224,7 +230,7 @@ export const visitRowsOf =
     task.stageVisits.map((visit, at, all) => {
       const own = spent?.visits.find(({ n }) => n === at + 1);
       const id = `${visit.stage}/${visit.visit}`;
-      const { end, words, facts, live, counts } = visitEnd(
+      const { end, words, brief, facts, live, counts } = visitEnd(
         task,
         visit,
         at === all.length - 1,
@@ -248,6 +254,7 @@ export const visitRowsOf =
         name: visit.stage,
         visit: visit.visit,
         words,
+        ...(brief !== undefined && { brief }),
         ...(facts && { facts }),
         ...(live && { live }),
         ...(counts && { counts }),
