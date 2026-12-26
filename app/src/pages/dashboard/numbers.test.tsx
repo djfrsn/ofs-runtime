@@ -205,8 +205,8 @@ test("where no factory can be read, the top bar says that the numbers cannot be 
   ]);
   fireEvent.click(within(bar()).getByRole("button", { name: /^Shipped/ }));
   await pass();
-  expect(screen.getByRole("tooltip").textContent).toContain(
-    "The numbers of the last 30 days cannot be read.",
+  expect(screen.getByRole("tooltip").textContent).toBe(
+    "These numbers can't be read.",
   );
 });
 
@@ -216,16 +216,77 @@ test("where no factory is registered the frame says so, and there are no numbers
   expect(numbersIn(bar())).toEqual([]);
 });
 
-test("a press says what a number counts, why it is the least, and what is not in it", async () => {
+/** What each number of the top bar says when it is pressed. */
+async function saidInBar() {
+  const said: (string | null)[] = [];
+  for (const name of [/^Cost per merged PR/, /^Shipped/, /^Median time/]) {
+    fireEvent.click(within(bar()).getByRole("button", { name }));
+    await pass();
+    said.push(screen.getByRole("tooltip").textContent);
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "Escape",
+    });
+    await pass();
+  }
+  return said;
+}
+
+const COST = "Average agent cost of each PR merged in the last 30 days.";
+const SHIPPED = "PRs merged by the factory in the last 30 days.";
+const TIME =
+  "Half of the tasks completed in the last 30 days took less time than this.";
+const HIGHER = "Some turns reported no cost, so the real cost may be higher.";
+
+/** The answer of a home with one factory whose cost is whole or not, and others that cannot be read. */
+const answered = (notReported: number, notRead: number) => {
+  const overview = madeUpOverview({ factories: [madeUpCard("storefront", 0)] });
+  const plain = madeUpHeadlines(overview);
+  const numbers = madeUpNumbers(12);
+  const { mergedCost } = numbers;
+  const total = {
+    ...numbers,
+    mergedCost: {
+      ...mergedCost,
+      cost: { ...mergedCost.cost, estimated: 0, notReported },
+    },
+  };
+  return {
+    answers: new Map([["/api/headlines", { ...plain, total, notRead }]]),
+  };
+};
+
+test.each([
+  ["a whole cost", 0, 0, [COST, SHIPPED, TIME]],
+  ["a lower bound", 6, 0, [`${COST} ${HIGHER}`, SHIPPED, TIME]],
+  [
+    "a lower bound without one factory",
+    6,
+    1,
+    [COST, SHIPPED, TIME].map((text) => `${text} 1 factory isn't counted.`),
+  ],
+  [
+    "two factories that cannot be read",
+    0,
+    2,
+    [COST, SHIPPED, TIME].map((text) => `${text} 2 factories aren't counted.`),
+  ],
+] as const)(
+  "a press says what each number is, in a sentence and no heading: %s",
+  async (_name, notReported, notRead, said) => {
+    await open("one-factory", answered(notReported, notRead));
+    expect(await saidInBar()).toEqual(said);
+  },
+);
+
+test("a number on a factory's card says the same, and nothing of other factories", async () => {
   await open("cannot-be-shown");
-  fireEvent.click(
-    within(bar()).getByRole("button", { name: /^Cost per merged PR/ }),
-  );
+  const [line] = within(screen.getByRole("main")).getAllByRole("group", {
+    name: "The last 30 days of this factory",
+  });
+  if (line === undefined) throw new Error("a card has its numbers");
+  fireEvent.click(within(line).getByRole("button", { name: /^Shipped/ }));
   await pass();
-  const said = screen.getByRole("tooltip").textContent;
-  expect(said).toContain("What the turns of the merged tasks cost");
-  expect(said).toContain("it is the least it can be");
-  expect(said).toContain("1 factory cannot be read and is not counted.");
+  expect(screen.getByRole("tooltip").textContent).toBe(SHIPPED);
 });
 
 test("a page of all factories that has nothing in the top bar has none of it there", async () => {

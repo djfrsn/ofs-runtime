@@ -54,19 +54,29 @@ function sentenceOf(reason: string, level: RiskLevel): string | undefined {
   return reason;
 }
 
+/** Several reasons as one sentence: the mark says who reviews the change in another. */
+const oneSentence = (reasons: readonly string[]) => {
+  const parts = reasons.map((reason, at) => {
+    const part = reason.replace(/\.$/, "");
+    return at === 0 ? part : part.charAt(0).toLowerCase() + part.slice(1);
+  });
+  return `${parts.join("; ")}.`;
+};
+
 /** What gave the change its level: a rule, a person or an agent, or else that nothing did. */
 function whyOf({ tierReasons }: ReviewData, level: RiskLevel): string {
   const said = tierReasons
     .map((reason) => sentenceOf(reason, level))
     .filter((words) => words !== undefined);
-  if (said.length > 0) return said.join(" ");
+  const [only] = said;
+  if (only !== undefined) return said.length === 1 ? only : oneSentence(said);
   return tierReasons.includes(`the factory default is ${level}`)
     ? `No rule puts it higher, so ${USUAL}`
     : "The task's log does not say what gave it this level.";
 }
 
 const MEANS = {
-  low: "No reviewer. The checks alone decide.",
+  low: "No reviewer: the checks alone decide.",
   medium: "One reviewer, on its usual model.",
   high: "One reviewer, on a stronger model.",
 } satisfies Record<RiskLevel, string>;
@@ -80,7 +90,7 @@ export function riskOf(review: ReviewData): ShownRisk | undefined {
   if (!isLevel(tier)) return undefined;
   const means =
     tier === "high" && reviewer?.escalated === false
-      ? "One reviewer. This one had no stronger model to run on."
+      ? "One reviewer, with no stronger model to run on."
       : MEANS[tier];
   return { level: tier, means, why: whyOf(review, tier) };
 }

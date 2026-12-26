@@ -36,5 +36,4 @@ export const SPEND_PLACEHOLDER: SpendData = {
   byAutomation: [],
   byWorker: [],
   expensive: [],
-  definitions: {},
 };

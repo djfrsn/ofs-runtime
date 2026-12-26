@@ -39,8 +39,8 @@ export function workedText(days: number, completed: number): string {
 export interface Headline {
   readonly id: string;
   readonly label: string;
-  /** The ids of the server's definitions that say what it means. */
-  readonly about: readonly string[];
+  /** What it is, in a sentence; the whole definition is the server's (`src/numbers/spend.ts`). */
+  readonly about: string;
   readonly value: string | null;
   /** The value and the one of the period before, to say how far apart they are. */
   readonly compared?: readonly [now: number | null, before: number | null];
@@ -64,14 +64,10 @@ export function HeadlineCard(props: {
     item.compared?.[0] === null
       ? undefined
       : item.compared;
-  const means = item.about
-    .map((id) => data.definitions[id] ?? "")
-    .filter((text) => text !== "")
-    .join(" ");
   return (
     <Kpi
       label={item.label}
-      detail={loading ? "" : means}
+      detail={loading ? "" : item.about}
       value={item.value}
       shift={
         compared === undefined

@@ -88,7 +88,10 @@ export function costOf(cost: CostData, working = false): ShownCost {
         : "No agent has taken a turn",
     };
   if (usd !== null && notReported > 0)
-    return { text: `≥ ${moneyText(usd)}`, detail: `A lower bound: ${missing}` };
+    return {
+      text: `≥ ${moneyText(usd)}`,
+      detail: `${missing}, so the real cost may be higher`,
+    };
   if (usd !== null)
     return { text: moneyText(usd), detail: "As the agents reported it" };
   if (estimatedUsd !== null)

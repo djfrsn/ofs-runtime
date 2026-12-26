@@ -110,10 +110,10 @@ test("a cost is a lower bound, an estimate or a dash, and never $0.00", () => {
   });
   expect(costOf(madeUpCost(0.38, { notReported: 2 }))).toEqual({
     text: "≥ $0.38",
-    detail: "A lower bound: 2 turns reported no cost",
+    detail: "2 turns reported no cost, so the real cost may be higher",
   });
   expect(costOf(madeUpCost(0.38, { notReported: 1 })).detail).toBe(
-    "A lower bound: 1 turn reported no cost",
+    "1 turn reported no cost, so the real cost may be higher",
   );
   expect(
     costOf({

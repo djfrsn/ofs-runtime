@@ -11,8 +11,7 @@ import { FigureTable } from "./metric-table.tsx";
 import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 import { type PlotWeek, WeekPlot } from "./week-plot.tsx";
 
-const WHY =
-  "A turn whose adapter reports no cost is never counted as zero, so the sum is a lower bound.";
+const WHY = "Some turns reported no cost, so the real cost may be higher.";
 
 const SEEN: readonly (readonly [string, number | null, number])[] = [
   ["Oct 20", 5.04, 8],

@@ -3,7 +3,7 @@
  * and a completed task cost, over the tasks that finished in the range. A merge is known where a
  * factory's landing stage recorded it; where none did, the numbers say so and none is made up.
  */
-import { boundedText, isLowerBound } from "../../data/cost.ts";
+import { aboutCost, boundedText, isLowerBound } from "../../data/cost.ts";
 import { shownPull } from "../../data/pulls.ts";
 import { Grid, Item } from "../../kit/layout.tsx";
 import { MetricNote } from "../../kit/metric.tsx";
@@ -44,6 +44,9 @@ import {
 /** How many of the numbers are the board's; the ones after them have a row of their own. */
 const ON_THE_BOARD = 3;
 
+const PER_THOUSAND =
+  "How many merged PRs $1,000 pays for at the current cost per PR.";
+
 const NO_MERGE = "No merge is recorded in this range.";
 
 function headlines(data: SpendData): Headline[] {
@@ -54,7 +57,11 @@ function headlines(data: SpendData): Headline[] {
     {
       id: "mergedCost",
       label: "Cost per merged PR",
-      about: ["mergedCost", "merged"],
+      about: aboutCost(
+        "Average agent cost of each PR merged in this range.",
+        merged.each,
+        merged.cost,
+      ),
       value: eachText(merged.each, merged.cost),
       compared: [merged.each, previous?.merged.each ?? null],
       note: none ? "No merge recorded" : undefined,
@@ -64,7 +71,10 @@ function headlines(data: SpendData): Headline[] {
     {
       id: "mergedPerThousand",
       label: "PRs merged per $1K",
-      about: ["mergedPerThousand"],
+      about:
+        merged.perThousand !== null && isLowerBound(merged.cost)
+          ? `${PER_THOUSAND} Some turns reported no cost, so the real number may be lower.`
+          : PER_THOUSAND,
       value: boundedText(
         merged.perThousand === null
           ? null
@@ -79,14 +89,16 @@ function headlines(data: SpendData): Headline[] {
     {
       id: "agentHours",
       label: "Agent hours / merged PR",
-      about: ["agentHours"],
+      about: "Average agent working time behind each merged PR.",
       value: merged.agentMsEach === null ? null : hoursText(merged.agentMsEach),
       note: "Agent turn time behind each merge",
     },
     {
       id: "agentTime",
       label: "Agent hours",
-      about: ["agentTime"],
+      // What a turn without a time does to it is on its chip: a third sentence is too many.
+      about:
+        "Total agent working time in this range. Agents working at the same time each count in full.",
       value: agentTimeText(agentTime),
       note: workedText(agentTime.days, done),
       caveat: timeCaveatOf(agentTime),
@@ -94,7 +106,11 @@ function headlines(data: SpendData): Headline[] {
     {
       id: "completedCost",
       label: "Cost per completed task",
-      about: ["completedCost"],
+      about: aboutCost(
+        "Average agent cost of each task completed in this range.",
+        completed.each,
+        completed.cost,
+      ),
       value: eachText(completed.each, completed.cost),
       compared: [completed.each, previous?.completed.each ?? null],
       note:

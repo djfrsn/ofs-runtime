@@ -13,6 +13,8 @@ import type { Package } from "./moved-tests.ts";
 /** Each test by its path from the repository's root, with the rule it holds. */
 export const REPOSITORY_RULES = {
   "app/src/data/keys.test.ts": "no two files of the page share a read's key",
+  "app/src/kit/tooltip-words.test.ts":
+    "every tooltip of the page is two plain sentences at the most",
   "app/src/kit/values.test.ts": "every value of the page is a token",
   "app/src/page-source.test.ts": "the page loads nothing from elsewhere",
   "app/src/pages/registry.test.tsx": "each folder is a page, listed nowhere",

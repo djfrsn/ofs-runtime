@@ -106,9 +106,10 @@ same functions. Beside each is a line with a point for every day: the number ove
 end with that day. Where there was nothing to measure the cost and the time have a gap, and Shipped
 is 0.
 
-Pointing at a number, the keyboard on it, or a press says what it counts, and why it is the least it
-can be where it has a "≥". Those in the top bar say too how many factories cannot be read and are not
-counted.
+Pointing at a number, the keyboard on it, or a press says in one sentence what it is. A second is there
+only when it applies: where the cost has a "≥", that the real cost may be higher; in the top bar, where
+factories cannot be read, how many are not counted, which then stands on all three and in place of the
+sentence about the cost.
 
 | It says | When |
 | --- | --- |

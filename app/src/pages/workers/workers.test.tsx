@@ -303,7 +303,7 @@ test("the cost of a worker is of its own turns: a lower bound, an estimate or no
   cleanup();
   await open("worker-warned");
   expect(card("Spend").textContent).toContain(
-    "Cost≥ $0.42per taskIts own 240 turns in 154 tasks in 30 days. At least this: 7 turns reported no cost",
+    "Cost≥ $0.42per taskIts own 240 turns in 154 tasks in 30 days. 7 turns reported no cost, so the real cost may be higher",
   );
   cleanup();
   await open("list");
@@ -313,7 +313,7 @@ test("the cost of a worker is of its own turns: a lower bound, an estimate or no
   ]);
   expect(cost("Reviewer")).toEqual([
     "≥ $0.42",
-    "Its own 240 turns in 154 tasks in 30 days. At least this: 7 turns reported no cost",
+    "Its own 240 turns in 154 tasks in 30 days. 7 turns reported no cost, so the real cost may be higher",
   ]);
   expect(cost("Planner")).toEqual([
     "~$0.37",

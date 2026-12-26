@@ -29,7 +29,6 @@ const Headlines = z.object({
   total: Headline.nullable(),
   factories: z.array(Headline.extend({ id: z.string() })),
   notRead: z.number(),
-  definitions: z.record(z.string(), z.string()),
 });
 
 export type HeadlineData = z.infer<typeof Headline>;

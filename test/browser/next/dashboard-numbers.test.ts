@@ -108,7 +108,10 @@ describe("the numbers of the last 30 days", () => {
               "getComputedStyle(document.activeElement).outlineStyle",
             ),
           ).toBe("solid");
-          await page.getByRole("tooltip").getByText("How many tasks").waitFor();
+          await page
+            .getByRole("tooltip")
+            .getByText("PRs merged by the factory")
+            .waitFor();
           await settled(page);
           mkdirSync(SHOTS, { recursive: true });
           await page.screenshot({

@@ -153,12 +153,7 @@ test("Agent hours: the time of the range, over its days and completed tasks, wit
   expect(kpi("Agent hours").textContent).toBe(
     "Agent hoursAbout Agent hours≥ 119.1hover 65 days · 128 tasks completed12 turns recorded no time",
   );
-  screen.getByRole("button", { name: "About Agent hours" }).focus();
-  await pass();
-  expect(document.body.textContent).toContain(
-    "every agent turn that returned in the range, judge turns included",
-  );
-  // The words the runtime sends say which turns are counted, and whose time it is.
+  // The runtime's own words, in the documents and the answer, say which turns are counted, and whose time it is.
   expect(SPEND_DEFINITIONS.agentTime).toMatch(
     /every agent turn that returned in the range.*tasks that finished and of tasks that did not, judge turns included.*not an estimate of how long a person/,
   );
@@ -259,18 +254,66 @@ test("Spend by model: a row under an alias says that its version is not recorded
   expect(namesVersion("opus[1m]")).toBe(false);
 });
 
-test("the words of a number are the server's: the page writes no definition of its own", async () => {
-  const server = await open("efficiency");
-  expect(server).toBeDefined();
-  screen.getByRole("button", { name: "About Cost per merged PR" }).focus();
-  await pass();
-  // The made-up server's words, which are not the runtime's: the page shows what it is sent.
-  expect(document.body.textContent).toContain(
-    "divided by the number of merged tasks. A completed task counts as a merged pull request when",
-  );
-  expect(Object.keys(SPEND_DEFINITIONS)).toEqual(
-    expect.arrayContaining(["mergedCost", "merged", "completedCost"]),
-  );
+/** What each number of the tab says of itself, by its label. */
+async function saidOf() {
+  const said: Record<string, string | null> = {};
+  for (const name of groups()) {
+    within(kpi(name))
+      .getByRole("button", { name: `About ${name}` })
+      .focus();
+    await pass();
+    said[name] = screen.getByRole("tooltip").textContent;
+  }
+  return said;
+}
+
+const HIGHER = "Some turns reported no cost, so the real cost may be higher.";
+const SPEND =
+  "Reported cost of all agent work in this range, including unfinished tasks.";
+const DAILY = "Spend divided by the days in this range, including today.";
+const SCORERS = "The part of the spend used by scorers.";
+const EACH_MERGED = "Average agent cost of each PR merged in this range.";
+const PER_THOUSAND =
+  "How many merged PRs $1,000 pays for at the current cost per PR.";
+
+test("Spend: a number says what it is in a sentence, and one more where it has a ≥", async () => {
+  await open("spend");
+  expect(await saidOf()).toEqual({
+    "Reported spend": `${SPEND} ${HIGHER}`,
+    "Daily average": `${DAILY} ${HIGHER}`,
+    "Scorer spend": `${SCORERS} ${HIGHER}`,
+  });
+  cleanup();
+  await open("spend-whole");
+  expect(await saidOf()).toEqual({
+    "Reported spend": SPEND,
+    "Daily average": DAILY,
+    "Scorer spend": SCORERS,
+  });
+});
+
+test("Efficiency: a number says what it is, and which way it may be wrong where some cost is missing", async () => {
+  const rest = {
+    "Agent hours / merged PR":
+      "Average agent working time behind each merged PR.",
+    "Agent hours":
+      "Total agent working time in this range. Agents working at the same time each count in full.",
+  };
+  const completed = "Average agent cost of each task completed in this range.";
+  await open("efficiency");
+  expect(await saidOf()).toEqual({
+    ...rest,
+    "Cost per merged PR": `${EACH_MERGED} ${HIGHER}`,
+    "PRs merged per $1K": `${PER_THOUSAND} Some turns reported no cost, so the real number may be lower.`,
+    "Cost per completed task": `${completed} ${HIGHER}`,
+  });
+  cleanup();
+  // No number of a merge is shown, so nothing is said of how far it is off.
+  await open("efficiency-no-merge");
+  expect(await saidOf()).toMatchObject({
+    "Cost per merged PR": EACH_MERGED,
+    "PRs merged per $1K": PER_THOUSAND,
+  });
 });
 
 test("money as it is written", () => {

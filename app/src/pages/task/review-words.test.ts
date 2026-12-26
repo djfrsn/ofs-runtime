@@ -43,7 +43,7 @@ const computed = (
 test("each level says who reviews a change of it", () => {
   const means = (tier: string, escalated?: boolean) =>
     riskOf(review(tier, [], escalated))?.means;
-  expect(means("low")).toBe("No reviewer. The checks alone decide.");
+  expect(means("low")).toBe("No reviewer: the checks alone decide.");
   expect(means("medium")).toBe("One reviewer, on its usual model.");
   expect(means("high", true)).toBe("One reviewer, on a stronger model.");
   // The factory names no stronger model: none is claimed.
@@ -82,6 +82,17 @@ test("why a change has its level, from the reasons the runtime writes", () => {
   expect(
     computed([], { model: [{ stage: "implement", value: "high" }] })?.why,
   ).toBe("The agent at Implement put it at high, up from medium.");
+});
+
+test("several reasons are one sentence, so that a risk says two at the most", () => {
+  expect(
+    computed([
+      { tier: "high", paths: ["package.json"] },
+      { tier: "high", minDiffLines: 500 },
+    ])?.why,
+  ).toBe(
+    "It changes package.json, which this factory lists as high risk; it changes 512 lines (500 or more), which this factory lists as high risk.",
+  );
 });
 
 test("a reason the page does not know is said as it is, and none at all is said too", () => {

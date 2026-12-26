@@ -2,7 +2,7 @@
  * The few numbers a place leads with, each with its line over the same days: in a bar (`bar`), a
  * label over its number, in a bar they share with more (`slim`), which is one line at any width, or
  * in one line of a card (`line`), a label before it. Pointing at one, the
- * keyboard on it, or a press says what it counts. Each keeps its place from the start, so nothing
+ * keyboard on it, or a press says what it is. Each keeps its place from the start, so nothing
  * moves when the numbers come.
  */
 import { Sparkline } from "./sparkline.tsx";
@@ -24,7 +24,7 @@ export interface TrendNumber {
   readonly line?: readonly (number | null)[];
   /** The line in words. */
   readonly lineWords?: string;
-  /** What it counts. */
+  /** What it is, in a sentence. */
   readonly about: string;
 }
 
@@ -32,7 +32,7 @@ const One = (props: { readonly one: TrendNumber; readonly range: string }) => {
   const { label, short, value, none, count, line, lineWords, about } =
     props.one;
   return (
-    <Tooltip title={label} text={about} stays>
+    <Tooltip text={about} side="bottom" stays>
       <button
         type="button"
         className="ofs-trend-number"

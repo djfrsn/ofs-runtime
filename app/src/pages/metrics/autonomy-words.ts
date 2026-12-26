@@ -10,7 +10,7 @@ import type { DayData, NamedData } from "./reads.ts";
 
 /** What each number means, in a sentence or two; the whole definition is in `docs/ui.md`. */
 export const MEANS = {
-  done: "The share of the tasks that ended which completed with nobody stepping in. A failed or a cancelled task counts against it.",
+  done: "The share of ended tasks that completed with nobody stepping in. Failed and cancelled tasks count against it.",
   needed:
     "Times a person had to step in because the factory was stuck, such as retrying a failed task or merging by hand.",
   minds:

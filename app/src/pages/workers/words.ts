@@ -122,7 +122,7 @@ export function costOf(
       note:
         missing === 0
           ? note
-          : `${note}. At least this: ${counted(missing, "turn", "turns")} reported no cost`,
+          : `${note}. ${counted(missing, "turn", "turns")} reported no cost, so the real cost may be higher`,
     };
   }
   return estimatedEach === null

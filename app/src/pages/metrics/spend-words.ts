@@ -5,7 +5,7 @@
  * runtime estimated is said beside it, marked `~`.
  */
 import type { Caveat } from "../../kit/metric.tsx";
-import { boundedText } from "../../data/cost.ts";
+import { boundedText, COST_MAY_BE_HIGHER } from "../../data/cost.ts";
 import { hoursText, moneyOf, tokensText } from "../../kit/format.ts";
 import type { AgentTimeData, CostData } from "./spend-reads.ts";
 
@@ -67,13 +67,10 @@ function leftOut(cost: CostData): string | undefined {
   return parts.length === 0 ? undefined : parts.join(" · ");
 }
 
-const WHY =
-  "A turn whose adapter reports no cost is never counted as zero, so the sum is a lower bound. Where the turn's model has a price, the runtime estimates its cost from its tokens; an estimate is said beside the sum and never added to it.";
-
 /** The chip under a number that is a lower bound. */
 export function caveatOf(cost: CostData): Caveat | undefined {
   const text = leftOut(cost);
-  return text === undefined ? undefined : { text, detail: WHY };
+  return text === undefined ? undefined : { text, detail: COST_MAY_BE_HIGHER };
 }
 
 /** The sentence under all the cards. */
@@ -109,8 +106,7 @@ export function timeCaveatOf({
   if (notRecorded === 0) return undefined;
   return {
     text: `${turnsOf(notRecorded)} recorded no time`,
-    detail:
-      "The runtime records no time for a scorer's turn, and older logs have none for any turn. A turn without a time is never counted as zero, so the sum is a lower bound.",
+    detail: "Some turns recorded no time, so the real time may be higher.",
   };
 }
 

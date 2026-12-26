@@ -2,7 +2,7 @@
  * The Spend tab of Metrics, laid out as the design's board of it: what the agents' turns of the
  * range reported as their cost, for each day, by week and by model, with the scorers' turns apart.
  */
-import { boundedText } from "../../data/cost.ts";
+import { aboutCost, boundedText } from "../../data/cost.ts";
 import { moneyOf } from "../../kit/format.ts";
 import { Grid } from "../../kit/layout.tsx";
 import { MetricNote, MetricPair } from "../../kit/metric.tsx";
@@ -43,7 +43,11 @@ function headlines(data: SpendData, withScorers: boolean): Headline[] {
     {
       id: "spend",
       label: "Reported spend",
-      about: ["spend"],
+      about: aboutCost(
+        "Reported cost of all agent work in this range, including unfinished tasks.",
+        spend.usd,
+        spend,
+      ),
       value: reportedText(spend),
       compared: [spend.usd, previous?.spend.usd ?? null],
       caveat: caveatOf(spend),
@@ -52,7 +56,11 @@ function headlines(data: SpendData, withScorers: boolean): Headline[] {
     {
       id: "dailyAverage",
       label: "Daily average",
-      about: ["dailyAverage"],
+      about: aboutCost(
+        "Spend divided by the days in this range, including today.",
+        dailyUsd,
+        spend,
+      ),
       value: boundedText(dailyUsd === null ? null : moneyOf(dailyUsd), spend),
       note:
         days === 0
@@ -64,7 +72,11 @@ function headlines(data: SpendData, withScorers: boolean): Headline[] {
     all.push({
       id: "scorerSpend",
       label: "Scorer spend",
-      about: ["scorerSpend"],
+      about: aboutCost(
+        "The part of the spend used by scorers.",
+        scorers.cost.usd,
+        scorers.cost,
+      ),
       value: reportedText(scorers.cost),
       note:
         judged === 0

@@ -86,7 +86,7 @@ export function Filters(props: {
 const HeadEnd = () => (
   <Tooltip
     stays
-    text="How the tasks of this factory ended and what they needed. Counts come from each task's log on this machine."
+    text="How the tasks of this factory ended and what they needed."
   >
     <IconButton
       framed

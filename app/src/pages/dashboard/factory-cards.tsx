@@ -3,6 +3,7 @@
  * work, with what stops it when it cannot; and one row for those that cannot be shown.
  */
 import type { ReactNode } from "react";
+import { COST_MAY_BE_HIGHER } from "../../data/cost.ts";
 import { Banner } from "../../kit/banner.tsx";
 import { ButtonLink } from "../../kit/button.tsx";
 import { Divider, Section } from "../../kit/card.tsx";
@@ -115,7 +116,7 @@ function CostLine({
         {(isLowerBound(today) || isLowerBound(week)) && (
           <Hint
             text="Lower bounds: some turns report no cost"
-            detail="Some turns report no cost, so these are the least it can be."
+            detail={COST_MAY_BE_HIGHER}
           />
         )}
       </Facts>

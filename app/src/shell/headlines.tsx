@@ -1,11 +1,11 @@
 /**
  * The three numbers of the last 30 days, written for every place that shows them: over all
  * factories in the Dashboard's top bar, and of one factory in the top bar of its pages and at the
- * end of its card. The server says them and what they count; they are those of the Metrics page,
- * and written as it writes them. One request is made for all of them.
+ * end of its card. They are those of the Metrics page, and written as it writes them. What each is
+ * stands here in a sentence; its whole definition is the server's. One request is made for all.
  */
 import { useQuery } from "@tanstack/react-query";
-import { boundedText, isLowerBound } from "../data/cost.ts";
+import { aboutCost, boundedText } from "../data/cost.ts";
 import {
   type HeadlineData,
   type HeadlinesData,
@@ -44,7 +44,7 @@ const LOADING = allThree({ value: undefined, about: "Loading" });
 const NOT_AVAILABLE = allThree({
   value: "not available",
   none: true,
-  about: "The numbers of the last 30 days cannot be read.",
+  about: "These numbers can't be read.",
 });
 
 /** A line with the first and the last value it has, in words. */
@@ -59,26 +59,29 @@ function lineOf(
   return { line, lineWords: `from ${written(first)} to ${written(last)}` };
 }
 
-const LEAST =
-  "Some of these turns reported no cost, so it is the least it can be.";
+/** What each number is. */
+const MEANS = {
+  mergedCost: "Average agent cost of each PR merged in the last 30 days.",
+  shipped: "PRs merged by the factory in the last 30 days.",
+  ttcMedian:
+    "Half of the tasks completed in the last 30 days took less time than this.",
+};
 
-/** The three numbers of one factory, or of all; `also` is said of each with what it counts. */
-function numbersOf(
-  one: HeadlineData,
-  definitions: HeadlinesData["definitions"],
-  also = "",
-): TrendNumber[] {
+/** The three numbers of one factory, or of all without `notRead` factories. */
+function numbersOf(one: HeadlineData, notRead = 0): TrendNumber[] {
   const { shipped, mergedCost, medianMs, completed, days } = one;
   const { each, cost } = mergedCost;
-  const about = (id: string, more = "") =>
-    [definitions[id], more, definitions["headlineLine"], also]
-      .filter((words) => words)
-      .join("\n\n");
+  // Two sentences at the most: what is missing altogether is said before what is only too low.
+  const about = (id: keyof typeof MEANS) =>
+    notRead === 0 ? MEANS[id] : `${MEANS[id]} ${withoutWords(notRead)}`;
   const costText = boundedText(each === null ? null : moneyOf(each), cost);
   return [
     {
       ...COST,
-      about: about("mergedCost", costText && isLowerBound(cost) ? LEAST : ""),
+      about:
+        notRead === 0
+          ? aboutCost(MEANS.mergedCost, each, cost)
+          : about("mergedCost"),
       ...(costText === null
         ? { value: shipped === 0 ? "none merged" : "not recorded", none: true }
         : {
@@ -91,7 +94,7 @@ function numbersOf(
     },
     {
       ...SHIPPED,
-      about: about("merged"),
+      about: about("shipped"),
       value: numberText(shipped),
       ...lineOf(
         days.map((day) => day.shipped),
@@ -118,12 +121,10 @@ function numbersOf(
 }
 
 /** A total that some factory is missing from says so. */
-function withoutWords(notRead: number): string {
-  if (notRead === 0) return "";
-  return notRead === 1
-    ? "1 factory cannot be read and is not counted."
-    : `${numberText(notRead)} factories cannot be read and are not counted.`;
-}
+const withoutWords = (notRead: number) =>
+  notRead === 1
+    ? "1 factory isn't counted."
+    : `${numberText(notRead)} factories aren't counted.`;
 
 /** The numbers `pick` takes from the server's answer. */
 function useNumbers(
@@ -138,8 +139,7 @@ function useNumbers(
 /** Over all factories together, in a bar. */
 export function TotalNumbers() {
   const numbers = useNumbers(
-    ({ total, definitions, notRead }) =>
-      total && numbersOf(total, definitions, withoutWords(notRead)),
+    ({ total, notRead }) => total && numbersOf(total, notRead),
   );
   return (
     <TrendNumbers
@@ -158,12 +158,12 @@ export function FactoryNumbers(props: {
   readonly look: "line" | "slim";
 }) {
   const { factory, look } = props;
-  const numbers = useNumbers(({ factories, definitions }) => {
+  const numbers = useNumbers(({ factories }) => {
     const one = factories.find(({ id }) => id === factory);
     if (one === undefined) return undefined;
     // The bar draws no line along the floor where nothing finished.
     const flat = look === "slim" && one.completed === 0;
-    return numbersOf(flat ? { ...one, days: [] } : one, definitions);
+    return numbersOf(flat ? { ...one, days: [] } : one);
   });
   return (
     <TrendNumbers

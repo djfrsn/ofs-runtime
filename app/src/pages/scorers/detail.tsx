@@ -77,7 +77,7 @@ function OnFailed({ scorer }: { readonly scorer: ScorerData }) {
   return (
     <ScoreKpi
       label="Agreement"
-      info="How often you were on the judge's side of the passing score, on the tasks the judge failed. Agreement on tasks it passed decides nothing: nearly all work passes."
+      info="How often you agreed with the judge on the tasks it failed."
       value={agreement === undefined ? null : shareWords(agreement.failed)}
       note={
         agreement === undefined
@@ -95,7 +95,7 @@ function Graded({ scorer }: { readonly scorer: ScorerData }) {
     return (
       <ScoreKpi
         label="Tasks graded"
-        info="How many tasks this scorer graded, all time. What it said of them is hidden until it is validated."
+        info="How many tasks this scorer has ever graded."
         value={scorer.graded.toLocaleString("en-US")}
         note="Its grades are hidden until it is validated"
       />
@@ -123,7 +123,7 @@ function Numbers({ scorer }: { readonly scorer: ScorerData }) {
         <Card>
           <ScoreKpi
             label="All-time scorer cost"
-            info="What this scorer's judge calls cost, those that gave no verdict and those of a second judgement too."
+            info="What this scorer has cost so far, including gradings that gave no verdict."
             value={costValue(scorer.cost)}
             note={costNote(scorer.cost)}
           />
@@ -136,7 +136,7 @@ function Numbers({ scorer }: { readonly scorer: ScorerData }) {
           ) : (
             <ScoreKpi
               label="Labels done"
-              info="How many of the tasks it graded have your label, under its rubric as it is now."
+              info="How many of the tasks it graded you have labelled under its current rubric."
               value={String(scorer.labelled)}
               unit={`of ${scorer.minSamples}`}
               note="Those on tasks it failed decide"

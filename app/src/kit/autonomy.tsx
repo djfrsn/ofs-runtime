@@ -4,7 +4,7 @@
  * place when there is nothing to count. What is counted and does not weigh on the first number is
  * on a quiet ground and says "Not counted".
  */
-import { type ReactNode, useId, useRef } from "react";
+import { type ReactNode, useId } from "react";
 import { type DataState, InPlace, READY } from "./data-state.tsx";
 import { Icon } from "./icon.tsx";
 import { addressOf, type Place } from "./place.ts";
@@ -25,14 +25,11 @@ function Labelled(props: {
   readonly children: ReactNode;
 }) {
   const { name, about, children } = props;
-  const line = useRef<HTMLSpanElement>(null);
   return (
-    <span className="ofs-autonomy-label" ref={line}>
+    <span className="ofs-autonomy-label">
       {children}
       <Tooltip
         text={about.text}
-        title={name}
-        under={line}
         stays
         {...(about.open !== undefined && { open: about.open })}
       >

@@ -113,8 +113,6 @@ const Spend = Period.extend({
     }),
   ),
   expensive: z.array(Expensive),
-  /** What each number means, by its id, in the server's words. */
-  definitions: z.record(z.string(), z.string()),
 });
 
 export type SpendData = z.infer<typeof Spend>;

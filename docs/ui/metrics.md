@@ -36,7 +36,7 @@ stands a tab for each group of measures of a plugin that is enabled for the fact
   work between interrupts** is how many tasks ended for each one that failed or needed a person.
   Compared, each of the other three says how far it is from the period before, green for the better
   and red for the worse, with an arrow and the words "up" and "down" for who does not see the
-  colour. The icon after a label says in a sentence or two what the number means.
+  colour. The icon after a label says what the number is, in a sentence or two.
 - **Fewer than 30 tasks** and a line over the numbers says that one task moves the share by so many
   points, with a link to a wider range. The share, the mean and the chart are then grey, and no
   count is divided by the tasks.
@@ -176,7 +176,8 @@ types in `spend-types.ts`), whose every number is summed in
 [`src/numbers/spend-report.ts`](../../src/numbers/spend-report.ts) from what
 [`spend.ts`](../../src/numbers/spend.ts) folds of each task: its `turn.completed` events (cost,
 tokens, model, worker, kind, time taken), its `deliver.pull_request` and its merge. The answer carries
-the definition of each number, which the icon after a label shows; the page words none of its own.
+the whole definition of each number (`definitions`), for who reads the API. The icon after a label says the page's own
+sentence of what the number is, and one more where it has a `≥` or a `≤` for a cost that some turns did not report.
 The range, the automation, the worker and the tab are kept in the address (`?tab=efficiency&range=30d&worker=reviewer`).
 
 **Cost is what was reported, and a lower bound where something was not.** As everywhere in the
@@ -237,7 +238,7 @@ does not say, or estimate, how long a person would have taken.
 
 A turn with no recorded duration is never taken as zero. Older logs have none, and neither has the turn of
 a scorer (`ofs score`) today, whose time is therefore not in the total. The number is then written
-`≥ 119.1h`, and a chip says `12 turns recorded no time`. When no turn has a time the card says "Not
+`≥ 119.1h`, and a chip says `12 turns recorded no time`, and when it is pointed at that the real time may be higher; the icon after the label does not. When no turn has a time the card says "Not
 recorded", and a range without a turn also says "No turn in this range", with the completed tasks when there are any.
 
 The answer has it as `agentTime`:
