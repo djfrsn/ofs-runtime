@@ -77,6 +77,7 @@ groups:
     note: Data, protection or ordinary
   - key: X-merge-then-test
     title: 'Merge first, keep testing after: the switch itself, as a 20-task trial'
+    done: true
   - key: X-releases
     title: Each tested version is released by itself
     after:
