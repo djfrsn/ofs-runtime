@@ -419,9 +419,11 @@ describe("the slots", () => {
         const { x, y } = await middle(page, ".ofs-slots-line");
         const bar = await page.locator(".ofs-slots-bar").boundingBox();
         if (bar === null) throw new Error("no bar");
-        await page.mouse.move(x, y);
+        // A press beside the line, not on what is drawn of it, takes hold of it too.
+        const from = x + 13;
+        await page.mouse.move(from, y);
         await page.mouse.down();
-        await page.mouse.move(x + (bar.width * lanes) / 4, y, { steps: 4 });
+        await page.mouse.move(from + (bar.width * lanes) / 4, y, { steps: 4 });
       };
       await pull(-2);
       expect(await between(page)).toBe("Main 0, Side 4");

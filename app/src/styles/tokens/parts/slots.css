@@ -15,6 +15,10 @@
   --ofs-size-slots-hit: -13px; /* a press beside a lent slot is one on it */
   --ofs-pad-slots-part: 0 2px;
   --ofs-size-slots-line: 12px;
+  --ofs-size-slots-line-reach: calc(
+    (var(--ofs-size-slots-line) - var(--ofs-size-hit)) /
+    2
+  );
   --ofs-size-slots-line-drawn: 4px;
   --ofs-size-slots-kept-gap: 4px;
   --ofs-size-slots-kept-first: 9px;

@@ -162,7 +162,7 @@
   inset: var(--ofs-size-slots-hit) 0;
 }
 
-/* The line between two lanes; what a hand hits is wider than what is drawn. */
+/* The line between two lanes. */
 .ofs-slots-line {
   position: relative;
   z-index: 1;
@@ -178,6 +178,38 @@
 
 .ofs-slots-line[data-off] {
   cursor: default;
+}
+
+/*
+ * What a hand hits is wider than the space of the line, and lies over the ends of the slots beside it.
+ * A lent slot under it is still hit under the bar.
+ */
+button.ofs-slots-line {
+  width: var(--ofs-size-hit);
+  margin-inline: var(--ofs-size-slots-line-reach);
+}
+
+/* With an empty lane between them two lines stand closer than that: each has its own space alone. */
+.ofs-slots-line:has(+ .ofs-slots-part[hidden] + .ofs-slots-line),
+.ofs-slots-line + .ofs-slots-part[hidden] + .ofs-slots-line {
+  width: var(--ofs-size-slots-line);
+  margin-inline: 0;
+}
+
+/* The focus is drawn around the space of the line, not around all that is hit. */
+.ofs-slots-line:is(:focus-visible, [data-force="focus"] *) {
+  outline: none;
+}
+
+.ofs-slots-line:is(:focus-visible, [data-force="focus"] *)::after {
+  position: absolute;
+  width: var(--ofs-size-slots-line);
+  border-radius: var(--ofs-radius-sm);
+  margin-inline: auto;
+  content: "";
+  inset: 0;
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
 }
 
 .ofs-slots-line::before {

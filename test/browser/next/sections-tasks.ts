@@ -13,6 +13,13 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "slots-bar",
     surfaces: PAPER,
+    // To scale are a lent slot, which is as wide as its share of the bar, and two lines with an empty
+    // lane between them, which stand closer than 28 pixels. Every other line is of full size.
+    toScale: [
+      ".ofs-slots-cell[data-is=lent]",
+      ".ofs-slots-line:has(+ .ofs-slots-part[hidden] + .ofs-slots-line)",
+      ".ofs-slots-line + .ofs-slots-part[hidden] + .ofs-slots-line",
+    ].join(", "),
     states: [
       "In use, free and lent",
       "Slots kept for other work",
