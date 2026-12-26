@@ -59,6 +59,7 @@ groups:
     note: Approved
     after:
     - X-sidebar-counts
+    dropped: true
   - key: X-complaints-rank
     title: 'Sort agents'' complaints: a kind, one row per problem, worst first'
   - key: X-complaints-page
