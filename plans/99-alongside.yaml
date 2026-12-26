@@ -14,7 +14,7 @@ groups:
     done: true
   - key: X-server-memory
     title: 'The page server reads the event log in pages: under 450 MB on a long history'
-    note: Owner's go 12-26; cause found by the architect
+    note: shipped, in the landing
     done: true
   - key: X-slot-first
     title: Accepted work goes first for a run slot
