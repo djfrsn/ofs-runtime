@@ -68,7 +68,7 @@ groups:
     - X-complaints-rank
     - X-repeated-loop
     - X-experimental
-    note: Drawing chosen
+    note: 'On hold: one list of problems is being designed'
   - key: X-repeated-loop
     title: The loop “Repeated problems” watches only what is worth a proposal, with a switch
     after:
