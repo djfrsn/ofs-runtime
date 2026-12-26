@@ -55,9 +55,9 @@ adapters:
     args: [--acp]
     capabilities: { loadSession: true, permissionRequests: true, mcp: { stdio: true } }
 
-# The harness type that a worker's `model: <id>` shorthand selects. Optional: left out, the
-# runtime chooses it from the environment ("Which agent the runtime uses", below), and
-# `ofs register` never writes it.
+# The harness type that a worker's `model: <id>` shorthand selects. Optional, for a machine that
+# sets no variable: it wins over every one. Left out, the runtime chooses from the environment
+# ("Which agent the runtime uses", below), and `ofs register` never writes it.
 defaultHarness: claude-code
 
 # Component sources for `extends`, looked in after a factory's own `x-ofs.sources`.
@@ -270,26 +270,30 @@ A worker that names no harness, and a role this file does not map, run on one ag
 machine is set up for. A person says which by the variable that agent needs anyway, in the shell
 or in the env file, and writes nothing else (decisions 772 and -2).
 
+**To choose, list your agents in `OFS_HARNESSES`: the first is the default.** With
+`OFS_HARNESSES=codex,claude-code`, Codex makes the change and Claude Code reviews it.
+
 The choice, first match wins:
 
-1. `defaultHarness` in this file.
-2. `OFS_DEFAULT_HARNESS=<adapter>` in the environment.
-3. The first agent of `OFS_HARNESSES` whose program is on this machine. The variable lists the
+1. `defaultHarness` in this file, for a machine that sets no variable. When `OFS_HARNESSES` is
+   set too, `defaultHarness` wins: its agent makes the change, and the agents of the list are
+   still set up for the review.
+2. The first agent of `OFS_HARNESSES` whose program is on this machine. The variable lists the
    agents you have, by name and separated by commas (`OFS_HARNESSES=claude-code,codex`), and is
    how an agent you signed in to with its own login is named, since no variable shows a login.
    The first makes the change and the next reviews it. A name that is no adapter fails
    `ofs doctor` (decision 775).
-4. The first agent, in the order `claude-code`, `codex`, `opencode`, that one of its variables
+3. The first agent, in the order `claude-code`, `codex`, `opencode`, that one of its variables
    names (set and not empty). Such an agent that the list does not hold comes after the list.
-5. `claude-code`, as before there was a choice: the agent a person signed in to with its own
+4. `claude-code`, as before there was a choice: the agent a person signed in to with its own
    login needs no variable.
 
 | Agent | Named when one of these is set | Its model variable |
 | --- | --- | --- |
 | `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`; `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` only on a machine whose `adapters.claude-code.stripEnv` keeps them | `OFS_CLAUDE_CODE_MODEL`, optional |
 | `codex` | `CODEX_API_KEY`; `OPENAI_API_KEY` only when `adapters.codex.stripEnv` keeps it | `OFS_CODEX_MODEL`, optional |
-| `opencode` | `OFS_USE_OPENCODE=1`, a variable of the runtime's own | `OFS_OPENCODE_MODEL`, **required** |
-| `antigravity` | None: name it in `OFS_HARNESSES` or `OFS_DEFAULT_HARNESS` | `OFS_ANTIGRAVITY_MODEL`, optional |
+| `opencode` | `OFS_OPENCODE_MODEL` | `OFS_OPENCODE_MODEL`, **required** |
+| `antigravity` | None: name it in `OFS_HARNESSES` | `OFS_ANTIGRAVITY_MODEL`, optional |
 
 - Only the names are looked at: whether a variable is set, never what it holds. A variable the
   adapter's `stripEnv` removes before the agent starts does not count
@@ -302,9 +306,9 @@ The choice, first match wins:
   name. A further agent counts as set up only when its program is here (it would be given the
   review); one that is not is named as not used on `ofs doctor`'s `config` line.
 - **OpenCode is for a model you serve yourself**, today: nobody is known to use it for anything
-  else with this runtime. It is chosen only by `OFS_USE_OPENCODE` (or by name), it has no
-  default model, so `OFS_OPENCODE_MODEL` names the one to use (`ofs models opencode` lists what
-  it offers) and `ofs doctor` fails without it, and it reviews another agent's change only when
+  else with this runtime. It has no default model, so `OFS_OPENCODE_MODEL` names the one to use
+  (`ofs models opencode` lists what it offers), and that variable alone sets it up. Listed in
+  `OFS_HARNESSES` without it, OpenCode is not used, and `ofs doctor` says so. It reviews another agent's change only when
   it is the only other agent set up.
 - **Antigravity** is chosen only by name. It uses its own sign-in, which no variable shows, and a
   `GEMINI_API_KEY` in the environment does not set it up by itself
@@ -361,7 +365,7 @@ Which agent and model each role gets, by what is set up:
 | Claude Code and Antigravity | `claude-code` `opus` | `antigravity` `gemini-4-neon` | `claude-code` `sonnet` |
 | Claude Code, Codex and OpenCode | `claude-code` `opus` | `codex` `gpt-6.3-astra` | `claude-code` `sonnet` |
 
-With `OFS_DEFAULT_HARNESS=codex` and Claude Code set up too, the two change places: `codex`
+With `OFS_HARNESSES=codex,claude-code`, the two change places: `codex`
 `gpt-6.3-astra` makes the change and `claude-code` `sonnet` reviews it. Where a person maps
 `implementer` to an agent under `roles`, the default reviewer is another agent than that one.
 
@@ -394,11 +398,9 @@ config sets is applied as written. The names the file holds (never a value) are 
 # ~/.ofs/.env, one of:
 CLAUDE_CODE_OAUTH_TOKEN=...     # Claude Code, from `claude setup-token`
 CODEX_API_KEY=...               # Codex
-OFS_USE_OPENCODE=1              # OpenCode, with the model you serve:
-OFS_OPENCODE_MODEL=...          #   a name from `ofs models opencode`
-OFS_HARNESSES=claude-code,codex # agents signed in with their own logins: the first makes the change
+OFS_OPENCODE_MODEL=...          # OpenCode, with the model you serve: a name from `ofs models opencode`
+OFS_HARNESSES=codex,claude-code # to choose among several, or signed in with their own logins: the first makes the change
 OFS_HARNESSES=antigravity       # Antigravity alone, signed in with its own login
-OFS_DEFAULT_HARNESS=codex       # to choose among several, whatever their order
 ANTHROPIC_API_KEY=...           # an API key as the only credential: kept for the agent, billed by use
 ```
 

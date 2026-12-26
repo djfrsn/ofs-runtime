@@ -76,3 +76,11 @@ The column gives the commit in the history of `main`, or a command that prints i
 | `ofs ui --host <address>`, from the help and the documents: `ofs ui` listens on this machine only. For a network write `ofs start --serve --host <address>` | 2026-12-25 | `25a6bed30e62fa7be71ec7bbb6ee81f95a5d05d5` | Take `.hideHelp()` from the option in `src/cli/commands/ui.ts`. The commit holds other changes too |
 | `ofs ui --next`, from the help and the documents: write `ofs ui` | 2026-12-25 | `25a6bed30e62fa7be71ec7bbb6ee81f95a5d05d5` | As for `--host` |
 | `ofs ui --classic`, from the help and the documents: write `ofs ui`. The page it opened was removed before, by `7b8bbc8051108229a933567d2009e8b98214c5e3` | 2026-12-25 | `25a6bed30e62fa7be71ec7bbb6ee81f95a5d05d5` | It has a use only with the page, which is in the history before that earlier commit |
+
+## Second ways to choose the agent program
+
+The column "Commit" gives a command that prints the commit.
+
+| What | When | Commit | How to bring it back |
+| --- | --- | --- | --- |
+| `OFS_DEFAULT_HARNESS` and `OFS_USE_OPENCODE`, as ways to choose an agent program. Write the agent first in `OFS_HARNESSES`; `OFS_OPENCODE_MODEL` alone sets OpenCode up. Both old variables work for one version, and `ofs doctor` prints what to write | 2026-12-25 | `git log --diff-filter=A --oneline -- src/harness/old-variables.ts` | Revert the commit |

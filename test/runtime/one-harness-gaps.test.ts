@@ -46,7 +46,7 @@ describe.skipIf(process.platform === "win32")(
       const { calls, created } = await runSample(
         home,
         agents,
-        "OFS_HARNESSES is set",
+        "detected: OFS_HARNESSES is set",
       );
       expect(ranOn(calls)).toEqual([
         ["plan", "claude-code", "sonnet"],
@@ -66,7 +66,7 @@ describe.skipIf(process.platform === "win32")(
       const { checks, created } = await runSample(
         home,
         ["claude-code"],
-        "ANTHROPIC_API_KEY is set",
+        "detected: ANTHROPIC_API_KEY is set",
       );
       expect(created?.by).toBe("ANTHROPIC_API_KEY");
       expect(

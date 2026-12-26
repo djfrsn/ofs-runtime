@@ -196,7 +196,7 @@ const configSchema = z
       .default({}),
     /** Adapter overrides and additions, passed to `resolveAdapters`. */
     adapters: z.record(z.string().min(1), z.unknown()).optional(),
-    /** Harness type selected by the `model:` shorthand. */
+    /** Harness type selected by the `model:` shorthand, for who sets no variable; it wins over every one. */
     defaultHarness: z.string().min(1).optional(),
     /** Component sources for `extends`, consulted after a factory's own `x-ofs.sources`. */
     sources: z.array(z.record(z.string(), z.unknown())).default([]),

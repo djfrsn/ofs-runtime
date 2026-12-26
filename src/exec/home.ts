@@ -63,7 +63,7 @@ const ENV_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
 
 /**
  * The environment with the home's env file under it: `$OFS_HOME/.env`, the one place a person
- * writes what an agent needs (a token, `OFS_USE_OPENCODE=1`: docs/config.md). A name the real
+ * writes what an agent needs (a token, `OFS_HARNESSES=codex`: docs/config.md). A name the real
  * environment already has is never replaced, `OFS_HOME` is never read from the file, and a line
  * that is not `NAME=value` is skipped. Nothing is expanded. The values go where the environment
  * goes (to the agents) and nowhere else: never to a log, an event or a message.

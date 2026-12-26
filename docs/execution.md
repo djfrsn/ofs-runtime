@@ -265,7 +265,7 @@ What it does not cover:
   permission rules of the machine, `commands.env.pass`, limits. They are the
   machine owner's. One exception: a worker that names only a `model` gets its
   adapter type from the harness the machine chose while the factory is resolved,
-  so changing that choice (`defaultHarness`, `OFS_DEFAULT_HARNESS`, or setting up an agent that
+  so changing that choice (`defaultHarness`, `OFS_HARNESSES`, or setting up an agent that
   comes earlier in the order) changes the digest of such a factory, and reaches its open tasks
   with `ofs accept`;
 - files a factory only names by path, but for the ones [kept for its

@@ -354,7 +354,8 @@ variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it check
 version, that `git` runs, which agent the runtime chose and why (on the `config` line:
 `harness: codex (detected: CODEX_API_KEY is set)`, the name of the variable and never its value;
 a further agent whose variable is set and that cannot be used is named as not used; a chosen name
-that is no adapter of this machine, and OpenCode chosen without `OFS_OPENCODE_MODEL`, are failures), that each adapter's command is installed (a missing
+that is no adapter of this machine is a failure), whether an old variable that chose the agent is still set, a
+warning with what to write in its place ([`removed.md`](removed.md)), that each adapter's command is installed (a missing
 adapter that no factory uses is a warning: one signed-in agent is enough), that each registered factory is still valid and
 runnable here, and that each of its repositories has a checkout that is a git work tree.
 A factory that declares a delivery (`x-ofs.deliver`) gets one line more, `<factory> delivery`:
@@ -440,7 +441,7 @@ does not stop the others; an adapter whose program was not found is left out, be
 above it already says so. When the adapter that fails is the harness the runtime chose with no
 variable of yours naming it (the default, or a `defaultHarness` line in the config) and another
 agent's program is installed here, the line adds that one signed-in agent is enough and the line
-that makes that agent the one used: `OFS_DEFAULT_HARNESS=<agent>` in `$OFS_HOME/.env`. `--offline`, for a machine with no network,
+that makes that agent the one used: `OFS_HARNESSES=<agent>` in `$OFS_HOME/.env`. `--offline`, for a machine with no network,
 skips the whole check, and with it every other check that leaves this machine (the table
 above).
 

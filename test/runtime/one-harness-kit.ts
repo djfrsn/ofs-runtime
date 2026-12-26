@@ -133,8 +133,8 @@ export function mock(env: Record<string, string>) {
 const ENV_LINE = {
   "claude-code": "CLAUDE_CODE_OAUTH_TOKEN=made-up-for-the-test",
   codex: 'export CODEX_API_KEY="made-up-for-the-test"',
-  // OpenCode is for a model a person serves: the switch, and the model's name.
-  opencode: "OFS_USE_OPENCODE=1\nOFS_OPENCODE_MODEL=local/made-up-model",
+  // OpenCode is for a model a person serves: the model's name.
+  opencode: "OFS_OPENCODE_MODEL=local/made-up-model",
   // Signed in by its own login, which no variable shows.
   antigravity: "OFS_HARNESSES=antigravity",
 } satisfies Record<string, string>;
@@ -295,7 +295,7 @@ async function expectReady(
   // It says which agent it chose and which variable said so, by name.
   const [first] = agents;
   expect(report.checks.find((c) => c.check === "config")?.detail).toContain(
-    `harness: ${first} (detected: ${why ?? `${first ? variableOf(first) : ""} is set`})`,
+    `harness: ${first} (${why ?? `detected: ${first ? variableOf(first) : ""} is set`})`,
   );
   expect(doctor.out).not.toContain("made-up-for-the-test");
   // The agents that come as programs and are not installed are said to be missing without
@@ -321,7 +321,11 @@ const createdSchema = z.looseObject({
   type: z.string(),
   payload: z.looseObject({
     harness: z
-      .object({ type: z.string(), source: z.string(), by: z.string() })
+      .object({
+        type: z.string(),
+        source: z.string(),
+        by: z.string().optional(),
+      })
       .optional(),
   }),
 });

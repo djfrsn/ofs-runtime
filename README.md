@@ -65,8 +65,9 @@ The runtime is generic: it holds no workflow of its own. The factory files decid
 - No configuration but one file, and that only when the agent is not Claude Code on its own
   login. The runtime uses the agent whose variable it finds, in the environment or in
   `~/.ofs/.env`: Claude Code (`CLAUDE_CODE_OAUTH_TOKEN`), then Codex (`CODEX_API_KEY`), then
-  OpenCode (`OFS_USE_OPENCODE=1` with `OFS_OPENCODE_MODEL`, for a model you serve yourself); `OFS_DEFAULT_HARNESS=codex` names one outright, which is also
-  the line for an agent you signed in to with its own login. With two agents set up, the change
+  OpenCode (`OFS_OPENCODE_MODEL`, the model you serve yourself). To choose the agent, or to name
+  one you signed in to with its own login, list your agents: `OFS_HARNESSES=codex,claude-code`.
+  The first of the list is the default. With two agents set up, the change
   is made on the first and reviewed on the other. The change is made on the agent's flagship
   model and every other role runs on a cost-efficient one. `ofs doctor` says which agent was chosen and
   which variable said so. [`docs/config.md`](docs/config.md#which-agent-the-runtime-uses) has
