@@ -1,5 +1,5 @@
 /**
- * A machine whose factory puts releases of the runtime itself to work, for `own-factory-deploys.test.ts`:
+ * A machine whose factory puts releases of the runtime itself to work, for `own-factory-deploys*.test.ts`:
  * a scratch home, a bare repository with the releases as tags, a checkout that holds the deploy stages, the
  * automation and the scripts of this repository's own factory, and `keep.mjs` as a real process. A release is
  * this build with another version number. What `npm ci` would install and build is put there by a stand-in

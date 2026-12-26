@@ -26,8 +26,8 @@ another (decisions 570 to 575).
 | `linux-checks`      | Types, format, pins and the floor                                                                 | One Linux runner    |
 | `linux-app-tests`   | The page's tests                                                                                  | Two Linux runners   |
 | `linux-app`         | The rest of the app package's check, `check:app`                                                  | One Linux runner    |
-| `linux-tests`       | The root tests                                                                                    | Four Linux runners  |
-| `linux-report`      | The time of the four runners' tests as one                                                        | One Linux runner    |
+| `linux-tests`       | The root tests                                                                                    | Five Linux runners  |
+| `linux-report`      | The time of the five runners' tests as one                                                        | One Linux runner    |
 | **`test`**          | Nothing itself: it fails unless the five above succeeded                                          | Required check      |
 | `windows-checks`    | Types, format, pins, the floor and the build                                                      | One Windows runner  |
 | `windows-app-tests` | The page's tests                                                                                  | Two Windows runners |
@@ -76,7 +76,7 @@ node quality/time.ts weights vitest-report.json
 ```
 
 To run one runner's share: `npx vitest run --shard=2/6` (on Windows, the share of a Windows
-runner; elsewhere the weights are the Linux ones, so use `--shard=2/4` for a Linux runner's).
+runner; elsewhere the weights are the Linux ones, so use `--shard=2/5` for a Linux runner's).
 
 **Coverage is held at the landing.** `npm run check` measures it, for `src` and for the page, against
 the floors of `vitest.config.ts` and `app/vitest.config.ts`; the landing runs that once, on what it is

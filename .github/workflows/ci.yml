@@ -35,7 +35,7 @@ concurrency:
 # the push of main tests that.
 jobs:
   # The gate on Linux (docs/quality.md) in parts that run side by side: everything of
-  # `npm run check` but the tests here and in `linux-app`, the root tests on four runners in
+  # `npm run check` but the tests here and in `linux-app`, the root tests on five runners in
   # `linux-tests`, their time as one suite in `linux-report`, the page's tests on two
   # in `linux-app-tests`. `test` gathers them all. They run on a push to main as well: the watch on
   # main reads their result there.
@@ -120,7 +120,7 @@ jobs:
         if: always()
         run: npm --prefix app run build
 
-  # The root tests, their files dealt to four runners by the time each took on CI
+  # The root tests, their files dealt to five runners by the time each took on CI
   # (test/helpers/shards-by-time.ts, test/weights/linux.json). Without coverage, which the landing
   # holds to its floor (docs/quality.md, "Coverage is held at the landing").
   linux-tests:
@@ -128,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
