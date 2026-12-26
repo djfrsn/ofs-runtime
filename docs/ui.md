@@ -404,6 +404,70 @@ groups, `workerTurns`, in the answer to `split=worker` alone. The [Workers](ui/w
 the object `ofs complaints --json` prints ([`complaints.md`](complaints.md#the-list)). A factory that
 is not registered is a 404. No page shows it yet.
 
+### The plan kept as files
+
+A person can keep a plan as files until the runtime plans by itself: `plans/*.yaml` on a branch
+`plans` of the repository the factory's folder is in. `GET /api/factory/<id>/plans` gives them with
+how far each task is (types in `src/ui/server/plans/types.ts`). No page shows it yet. It reads the
+checkout's copy of the remote's branch, `refs/remotes/origin/plans`, as last fetched: it fetches
+nothing and checks nothing out. Without that branch `plans` is `null` in the answer. There is no setting.
+
+```yaml
+plan: search
+goal: Search that finds things
+paused: Until the new year        # optional
+groups:
+- group: index
+  title: The index
+  tasks:
+  - key: X-index                  # the ticket of the task that does it
+    title: Build the index
+  - key: X-swap
+    title: Swap it when it is whole
+    note: At night
+    after: [X-index]              # keys, of any plan
+  - key: old-work
+    title: Work from before tasks had keys
+    landed: [12, 14]              # pull requests
+  - key: words
+    title: Choose the words
+    by: person                    # `done: true` ends it
+releases:
+- needs: [index]                  # groups, or keys of tasks
+  when: tested
+  raises: middle
+```
+
+`dropped: true` marks a task that was decided against. Other fields are ignored. The plans come in the
+order of their files' names. A file that is no such plan, or is over 256 KiB, is in `unread` with the
+reason, and the others are given. All text of a file is data, to be drawn as text.
+
+The state of a task is worked out for each answer and stored nowhere. The first of these that holds:
+
+| State | When |
+| --- | --- |
+| `done` | A commit of the default branch has the line `Ticket: <key>`, or every pull request in `landed` is on it (a commit's subject ends with `(#12)` or begins with `Merge pull request #12`), or the file says `done` |
+| `dropped` | The file says so. It is in no count, and nothing waits for it |
+| `running` | A task of this factory with that ticket has not ended |
+| `waiting` | A task in `after` is not done; `waitsFor` names those that are not |
+| `person` | The file says `by: person` |
+| `not-started` | Otherwise |
+
+The line is `Ticket:` whatever tracker the factory names. A task that is done or running names the
+task of this factory (`task`) and its pull requests (`pulls`), where there are any. The default branch
+is what `origin/HEAD` names in the checkout, else `origin/main` or `origin/master`. A release is `met`
+when every group and task it needs is done.
+
+The files and the commits are read once for each commit the branches name and kept in the server's
+memory. With 300 tasks and 3,000 commits the first answer took 456 ms and the next ones 6 ms (one
+run on 2026-12-25, on a busy Mac). While a page is connected the server looks at each check of the
+logs whether a branch moved, or every two seconds where only git can read the checkout's branches, and
+announces it on the event stream as `plans`, with the factory's id. A change of a task is announced by its events.
+
+**To remove it:** delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-home.ts` and
+this section, and take out what names them: the route in `routes.ts`, the watch in `live.ts`, and the
+kind `plans` in `app/src/data/live.ts`, its test and `stale.ts`.
+
 ### The polls of a trigger
 
 The Automations page reads them, by the two routes [its document](ui/automations.md) describes. Both
@@ -499,6 +563,8 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   changed file are as the agent left them.
   `GET /api/bench-source?factory=<id>` lists the branches of the factory's repository, with git
   commands that only read and fetch nothing; a request from another site is refused.
+  `GET /api/factory/<id>/plans` reads [the plan kept as files](#the-plan-kept-as-files) and the
+  messages of the default branch's commits in the same way.
 - **Reads a factory's files only to draw its blueprint and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response, but for what an agent or a

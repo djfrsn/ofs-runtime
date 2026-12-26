@@ -156,6 +156,11 @@ export function followLive(options: {
       if (changed !== undefined)
         onStale([{ factory: changed.factoryId, kind: "bench" }]);
     });
+    stream.addEventListener("plans", (event) => {
+      const changed = dataOf(event, Polls);
+      if (changed !== undefined)
+        onStale([{ factory: changed.factoryId, kind: "plans" }]);
+    });
     // A factory became readable: which one, the message does not say.
     stream.addEventListener("factories", () => onStale([EVERYTHING]));
     stream.addEventListener("error", failed);

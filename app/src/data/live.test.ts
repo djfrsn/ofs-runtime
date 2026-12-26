@@ -122,6 +122,7 @@ const KEYS = {
   "shop plugin": { factory: SHOP, kind: "plugin:example.qa" },
   "shop plugins": { factory: SHOP, kind: "plugins" },
   "shop bench": { factory: SHOP, kind: "bench" },
+  "shop plans": { factory: SHOP, kind: "plans" },
   "docs tasks": { factory: DOCS, kind: "tasks" },
   "all gates": { factory: "*", kind: "gates" },
 } satisfies Record<string, LiveKey>;
@@ -154,6 +155,7 @@ test("an event marks the queries of its keys stale, and no other", async () => {
   expect(await since("polls", { factoryId: SHOP })).toEqual(["shop polls"]);
   expect(await since("plugins", { factoryId: SHOP })).toEqual(["shop plugins"]);
   expect(await since("bench", { factoryId: SHOP })).toEqual(["shop bench"]);
+  expect(await since("plans", { factoryId: SHOP })).toEqual(["shop plans"]);
   expect(await since("bench", { wrong: "message" })).toEqual([]);
   expect(await since("append", { wrong: "message" })).toEqual([]);
   marks.mark([{ factory: SHOP, kind: "plugin:example.qa" }]);

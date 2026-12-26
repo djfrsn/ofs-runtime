@@ -8,7 +8,8 @@
  * is sent as `turn`: `{ factoryId, taskId }`. What plugins handed the host is kept beside the log and written a moment after
  * an event, so a change of that store's files is sent as `plugins`: `{ factoryId }`. Benchmarks have
  * a store of their own: when its files change it is looked into, and a new event of a run or of a
- * task's check is sent as `bench`: `{ factoryId }`. A comment line every 15 s keeps the connection open.
+ * task's check is sent as `bench`: `{ factoryId }`. When a branch that a plan or its landed work is read from moves,
+ * `plans` is sent: `{ factoryId }` (`plans/watch.ts`). A comment line every 15 s keeps the connection open.
  */
 import { statSync } from "node:fs";
 import type { ServerResponse } from "node:http";
@@ -19,6 +20,7 @@ import { benchFolder, withStore } from "../../runtime/bench-read.js";
 import type { LiveAppend, LivePolls, LiveTurnChange } from "./api-types.js";
 import type { UiContext } from "./context.js";
 import { startStream } from "./http.js";
+import { PlansWatch } from "./plans/watch.js";
 
 /** What changes the page of a benchmark run or of a suite; not every event of each trial's own task. */
 const BENCH_EVENTS = [
@@ -70,6 +72,7 @@ export class LiveHub {
   /** For each factory: the size and the time of its extension store's files at the last check. */
   private readonly extensions = new Map<string, string>();
   private readonly benches = new Map<string, BenchLook>();
+  private readonly plans: PlansWatch;
   private timer: NodeJS.Timeout | undefined;
   private ping: NodeJS.Timeout | undefined;
 
@@ -79,6 +82,10 @@ export class LiveHub {
   constructor(ctx: UiContext, pollMs: number) {
     this.ctx = ctx;
     this.pollMs = pollMs;
+    this.plans = new PlansWatch(ctx, (factoryId) => {
+      const message: LivePolls = { factoryId };
+      this.send(`event: plans\ndata: ${JSON.stringify(message)}\n\n`);
+    });
   }
 
   connect(res: ServerResponse): void {
@@ -114,6 +121,7 @@ export class LiveHub {
     // Of every factory: one that never ran a task has no log of its own, and may have benchmarks.
     for (const entry of this.ctx.home.registered())
       this.benches.set(entry.id, this.lookAtBench(entry).look);
+    this.plans.look();
   }
 
   private extensionMark(factoryId: string): string {
@@ -212,6 +220,7 @@ export class LiveHub {
   /** One check of every factory's log. Exposed for tests. */
   poll(): void {
     try {
+      this.plans.look();
       for (const entry of this.ctx.home.registered()) this.announceBench(entry);
       for (const entry of this.ctx.home.factories()) {
         const store = this.ctx.home.store(entry);

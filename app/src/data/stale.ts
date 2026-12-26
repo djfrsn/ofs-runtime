@@ -17,6 +17,8 @@ type LiveKind =
   | "plugins"
   /** Its benchmark runs and the checks of its benchmark tasks, which have a store of their own. */
   | "bench"
+  /** The branches its plan, and what landed of it, are read from. */
+  | "plans"
   /** Which factories there are and what their files say: marked only with everything. */
   | "factories"
   | `task:${string}`

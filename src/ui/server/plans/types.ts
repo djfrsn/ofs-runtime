@@ -1,0 +1,79 @@
+/** The answer of `GET /api/factory/<id>/plans` (`route.ts`). */
+import type { TaskStatus } from "../../../exec/store.js";
+
+type PlanTaskState =
+  | "done"
+  /** A task of this factory with that ticket has not ended. */
+  | "running"
+  /** For the tasks in `waitsFor`. */
+  | "waiting"
+  /** For a person, who does it. */
+  | "person"
+  | "not-started"
+  /** Decided against: nothing waits for it, and it is in no count. */
+  | "dropped";
+
+export interface PlanPull {
+  number: number;
+  /** Absent where the forge is one whose addresses are not known here. */
+  url?: string;
+}
+
+export interface PlanTaskView {
+  key: string;
+  title: string;
+  note?: string;
+  /** A person does it, whatever its state is. */
+  byPerson?: true;
+  state: PlanTaskState;
+  /** The keys of `after` that are not done; only of a task that waits for them. */
+  waitsFor?: string[];
+  /** The task of this factory that does it or did it; only of one that is done or running. */
+  task?: { id: string; status: TaskStatus };
+  /** Its pull requests; only of one that is done or running, where any is known. */
+  pulls?: PlanPull[];
+}
+
+/** Tasks that were dropped are in none of the three. */
+export interface PlanCount {
+  done: number;
+  running: number;
+  total: number;
+}
+
+export interface PlanGroupView {
+  group: string;
+  title?: string;
+  count: PlanCount;
+  tasks: PlanTaskView[];
+}
+
+interface PlanReleaseView {
+  /** Groups, or keys of tasks. */
+  needs: string[];
+  when?: string;
+  raises?: string;
+  /** Everything in `needs` is done. */
+  met: boolean;
+}
+
+export interface PlanView {
+  /** The name of its file, in the folder `plans` of the branch. */
+  file: string;
+  plan: string;
+  goal: string;
+  /** Why it is paused; `true` where the file does not say. */
+  paused?: string | true;
+  count: PlanCount;
+  groups: PlanGroupView[];
+  releases: PlanReleaseView[];
+}
+
+export interface PlansResponse {
+  now: string;
+  factory: { id: string; name: string };
+  /** In the order of the files' names; `null` when the repository has no branch `plans`. */
+  plans: PlanView[] | null;
+  /** The files that cannot be read as a plan, each with the reason. */
+  unread: { file: string; reason: string }[];
+}
