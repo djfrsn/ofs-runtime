@@ -456,6 +456,16 @@ describe("signals from a fixture log", () => {
     expect(commandClass("FOO=1 /usr/bin/rm -rf /tmp/x")).toBe("rm");
     expect(commandClass("  ")).toBe("(empty command)");
   });
+
+  it("finds the same signals without their excerpts when nobody shows them", () => {
+    const log = fixtureLog();
+    const whole = extractSignals(log, OPTS);
+    expect(whole.some((s) => s.excerpt !== undefined)).toBe(true);
+    const counted = extractSignals(log, { ...OPTS, excerpts: false });
+    expect(counted).toEqual(
+      whole.map(({ excerpt: _excerpt, ...signal }) => signal),
+    );
+  });
 });
 
 const plain = (r: ReturnType<typeof buildReport>) =>

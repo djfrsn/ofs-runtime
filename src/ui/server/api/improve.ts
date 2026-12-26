@@ -171,6 +171,13 @@ function candidateRule(report: FactoryImproveReport): string {
   return `A pattern is a candidate with at least ${minSignals} signal${minSignals === 1 ? "" : "s"} from ${minTasks} different task${minTasks === 1 ? "" : "s"} (x-ofs.improve).`;
 }
 
+/** The report as the page needs it: it shows patterns and counts, so no excerpt is made of the log. */
+export const countedReport = (
+  home: UiContext["home"],
+  entry: RegisteredFactory,
+): Promise<FactoryImproveReport> =>
+  improveReport(home, entry, home.env, { excerpts: false });
+
 async function improve(ctx: UiContext, url: URL): Promise<ImproveResponse> {
   const entry = pick(ctx, url);
   const factories = ctx.home
@@ -190,7 +197,7 @@ async function improve(ctx: UiContext, url: URL): Promise<ImproveResponse> {
       proposals: [],
     };
   }
-  const report = await improveReport(ctx.home, entry, ctx.home.env);
+  const report = await countedReport(ctx.home, entry);
   const response: ImproveResponse = {
     now: ctx.nowIso(),
     factories,

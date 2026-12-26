@@ -81,10 +81,11 @@ function sender(w: Walk, taskId: string, stageName: string): SentOutput {
   return sent;
 }
 
-/** Starts a signal of `kind` at `e`, in stage `stage`. */
+/** Starts a signal of `kind` at `e`, in stage `stage`; without its excerpt when `excerpts` is false. */
 function baseOf(
   e: SignalEvent,
   stage: string | undefined,
+  excerpts: boolean,
 ): (kind: SignalKind, extra?: SignalFields) => Signal {
   return (kind: SignalKind, extra: SignalFields = {}): Signal => {
     const s: Signal = {
@@ -100,7 +101,9 @@ function baseOf(
     return Object.assign(
       s,
       Object.fromEntries(
-        Object.entries(extra).filter(([, v]) => v !== undefined),
+        Object.entries(extra).filter(
+          ([name, v]) => v !== undefined && (excerpts || name !== "excerpt"),
+        ),
       ),
     );
   };
@@ -111,7 +114,8 @@ function foldOutputAccepted(w: Walk, { e, p, stage }: At): void {
     const accepted: AcceptedOutput = { id: e.id };
     const visit = numberOf(p["visit"]);
     if (visit !== undefined) accepted.visit = visit;
-    const text = outputsText(p["outputs"]);
+    const text =
+      w.options.excerpts === false ? undefined : outputsText(p["outputs"]);
     if (text !== undefined) accepted.text = text;
     w.lastOutput.set(`${e.taskId}|${stage}`, accepted);
   }
@@ -419,6 +423,7 @@ export function extractSignals(
   events: Iterable<SignalEvent>,
   options: SignalOptions,
 ): Signal[] {
+  const excerpts = options.excerpts ?? true;
   const w: Walk = {
     options,
     out: [],
@@ -432,7 +437,12 @@ export function extractSignals(
   for (const e of events) {
     const p = fieldsOf(e.payload);
     const stage = e.stage ?? w.stageOf.get(e.taskId);
-    SIGNAL_FOLDS.get(e.type)?.(w, { e, p, stage, base: baseOf(e, stage) });
+    SIGNAL_FOLDS.get(e.type)?.(w, {
+      e,
+      p,
+      stage,
+      base: baseOf(e, stage, excerpts),
+    });
   }
   return w.out;
 }

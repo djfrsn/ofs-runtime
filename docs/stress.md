@@ -170,9 +170,9 @@ scenario is not done before somebody has seen it break this way.
 ## Where the limits come from
 
 They were measured on one Mac only (30 cores, Node 24.18.1), shared with other work: its load
-average was 25 to 37. No run on GitHub's runners has been measured yet. A limit there must hold on 4 slower
+average was 25 to 37. The runs on GitHub's runners are not in the table, but for one of `long-log-memory`. A limit there must hold on 4 slower
 cores, so each has a margin of three times or more over what was measured, except for memory, which does not
-depend on the speed of the machine. Lower them when the workflow has shown a week of numbers.
+depend on the speed of the machine (it does on the system). Lower them when the workflow has shown a week of numbers.
 
 | Guarantee | Measured | Limit | Why this limit |
 | --- | --- | --- | --- |
@@ -180,7 +180,7 @@ depend on the speed of the machine. Lower them when the workflow has shown a wee
 | `list-start-time` | 142 to 173 ms | 700 ms | 684 ms was the median when every command loaded every module |
 | `task-time` | 1.1 to 1.3 s | 5 s | Ten processes started one after another, on slower cores |
 | `idle-memory` | 164 to 165 MB | 260 MB | Half as much again |
-| `long-log-memory` | 390 to 404 MB in ten runs | 450 MB | What the owner asked for. A server that read the log all at once reached 1,009 MB |
+| `long-log-memory` | 333 to 352 MB in six checks (D-long-log-1, D-long-log-2); 390 to 404 MB before | 450 MB | What the owner asked for. A server that read the log all at once reached 1,009 MB. The server takes more on GitHub's runners: 466 MB on 2026-12-26, when it was 400 MB on the Mac |
 | `many-tasks` | At most 6 at once of 6; 24 to 30 s | The slots; 240 s | The slots are exact. The time is only a stop for one that hangs |
 | `killed-runner` | 90 s, and 277 s at 90 tasks and 20 kills when a task was stuck | 420 s | The kills and the 160 s to end, twice |
 | `killed-agents` | None left, three times in a row | None left after 10 s | A command of a stage has 2 s to end ([`execution.md`](execution.md)) |

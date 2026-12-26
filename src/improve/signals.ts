@@ -149,4 +149,9 @@ export interface SignalOptions {
    * inside it. Without it, a path is inside when it has the segment `/workspaces/<task>/`.
    */
   workspaceOf?: (taskId: string) => readonly string[];
+  /**
+   * `false` for a reader that shows no text of the signals: they are found and grouped the same, and
+   * have no `excerpt`. In a long log those of thousands of signals are tens of megabytes.
+   */
+  excerpts?: boolean;
 }
