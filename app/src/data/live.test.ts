@@ -113,6 +113,7 @@ async function reading(follows: Record<string, LiveKey>) {
 
 const KEYS = {
   "shop tasks": { factory: SHOP, kind: "tasks" },
+  "shop ends": { factory: SHOP, kind: "ends" },
   "shop gates": { factory: SHOP, kind: "gates" },
   "shop proposals": { factory: SHOP, kind: "proposals" },
   "shop task 1": { factory: SHOP, kind: "task:t-1" },
@@ -144,6 +145,7 @@ test("an event marks the queries of its keys stale, and no other", async () => {
   ).toEqual(["shop proposals", "shop task 1", "shop tasks"]);
   expect(await since("append", { ...event, type: "task.completed" })).toEqual([
     "all gates",
+    "shop ends",
     "shop gates",
     "shop proposals",
     "shop task 1",

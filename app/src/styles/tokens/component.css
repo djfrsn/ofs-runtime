@@ -381,7 +381,8 @@
  * What the top bar has room for beside the numbers of a page, asked for as `--ofs-phone` is: under
  * the first width not for all of it, under the second the numbers have a line of their own, and
  * under the third each of them is narrow there. Under the second the page of a record has one column
- * too (`ONE_COLUMN` of `pages/task/timeline.tsx` is the same number).
+ * too (`ONE_COLUMN` of `pages/task/timeline.tsx` is the same number). The last two are for a sidebar
+ * that was opened by hand in a window that has it as a rail, and takes its width from the bar.
  */
 @media (width < 1332px) {
   :root {
@@ -398,6 +399,18 @@
 @media (width < 900px) {
   :root {
     --ofs-bar-narrow: 1;
+  }
+}
+
+@media (width < 1100px) {
+  :root {
+    --ofs-bar-rail: 1;
+  }
+}
+
+@media (width < 860px) {
+  :root {
+    --ofs-bar-least: 1;
   }
 }
 

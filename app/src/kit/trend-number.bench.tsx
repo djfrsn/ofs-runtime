@@ -51,14 +51,22 @@ const NONE = withValues((at) => ({
   about: "Why there is no number.",
 }));
 
-const drawn = (look: "bar" | "line", numbers: readonly TrendNumber[]) => () => (
-  <TrendNumbers
-    label="The last 30 days"
-    look={look}
-    range="30d"
-    numbers={numbers}
-  />
-);
+const LONG = withValues((at) => ({
+  value: ["≥ $12,345", "1,204", "12d 14h"][at],
+  line: RISING,
+  lineWords: "up",
+  about: "A number as long as they come.",
+}));
+
+const drawn =
+  (look: "bar" | "slim" | "line", numbers: readonly TrendNumber[]) => () => (
+    <TrendNumbers
+      label="The last 30 days"
+      look={look}
+      range="30d"
+      numbers={numbers}
+    />
+  );
 
 const STATES: readonly BenchState[] = [
   { name: "In a bar", draw: drawn("bar", NUMBERS) },
@@ -66,6 +74,10 @@ const STATES: readonly BenchState[] = [
   { name: "In a bar, focus", force: "focus", draw: drawn("bar", NUMBERS) },
   { name: "In a bar, loading", draw: drawn("bar", NOT_YET) },
   { name: "In a bar, no number", draw: drawn("bar", NONE) },
+  { name: "In a slim bar", draw: drawn("slim", NUMBERS) },
+  { name: "In a slim bar, loading", draw: drawn("slim", NOT_YET) },
+  { name: "In a slim bar, no number", draw: drawn("slim", NONE) },
+  { name: "In a slim bar, long numbers", draw: drawn("slim", LONG) },
   { name: "In a line", draw: drawn("line", NUMBERS) },
   { name: "In a line, focus", force: "focus", draw: drawn("line", NUMBERS) },
   { name: "In a line, loading", draw: drawn("line", NOT_YET) },

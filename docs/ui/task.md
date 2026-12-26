@@ -126,8 +126,8 @@ comes into sight by itself. Who reads on in such a row stays where they are, as 
 - **By the keyboard** the timeline is one stop, where the arrows, Page Up, Page Down, Home and End
   scroll it. The button comes after what is in it, and the path after the box of a reply.
 
-In the top bar the page says where the reader is: the factory, **Tasks** (the way back), and the
-task's name. The window's title begins with the task's name too. A row of the Tasks list opens this
+In the top bar the page says where the reader is: **Tasks** (the way back) and the task's name, whole
+at the pointer and the focus where it is cut. The factory is not named there. The window's title begins with the task's name too. A row of the Tasks list opens this
 page. It is a page of its own, with an entry of its own (`page.ts` of its folder: the list's id, and
 `of: "task"`), and gives
 the steps through `crumbs`, as the page of a proposal does; the frame asks for them at every

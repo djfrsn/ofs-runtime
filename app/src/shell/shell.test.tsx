@@ -420,7 +420,8 @@ test("the page of one task is another than its list's, and its steps, which may 
   render(<Shell services={server.services} pages={taskPages} />);
   expect(where()).toEqual(["Task t-1"]);
   await pass();
-  expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
+  // The sidebar says the factory, and the window's title does: the way to a task leaves it out.
+  expect(where()).toEqual(["Tasks", "Fix t-1"]);
   expect(document.title).toBe("(2) Fix t-1 · storefront · ofs control room");
   expect(screen.getByText("One task")).toBeTruthy();
   const bar = screen.getByRole("navigation", { name: "Where you are" });
@@ -435,7 +436,7 @@ test("the page of one task is another than its list's, and its steps, which may 
   expect(heading()).toBe("Tasks");
   act(() => addresses.replace("/storefront-00000001/tasks/t-1"));
   await pass();
-  expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
+  expect(where()).toEqual(["Tasks", "Fix t-1"]);
   expect(errors.mock.calls).toEqual([]);
   errors.mockRestore();
 });

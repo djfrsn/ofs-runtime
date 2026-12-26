@@ -20,6 +20,7 @@ import { Popover } from "../../kit/overlay.tsx";
 import { CountPill } from "../../kit/pill.tsx";
 import { Text } from "../../kit/text.tsx";
 import { pageAddress } from "../../shell/address.ts";
+import { FactoryNumbers } from "../../shell/headlines.tsx";
 import { LiveFact } from "../../shell/live-words.tsx";
 import { StartRunner, StopRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
@@ -34,14 +35,15 @@ import {
 } from "./looks-finished.tsx";
 import { useNarrow } from "./narrow.ts";
 import { type NeedRow, needsOf } from "./needs.ts";
-import { FactoryNumbers } from "./numbers.tsx";
 import { type DashboardData, dashboardQuery, isSeveral } from "./reads.ts";
 import { RetryRow } from "./retry-row.tsx";
 import { type Hold, useStill } from "./still.ts";
 
-export { Top } from "./numbers.tsx";
+export { TotalNumbers as Top } from "../../shell/headlines.tsx";
 
-const numbersOf = (factory: string) => <FactoryNumbers factory={factory} />;
+const numbersOf = (factory: string) => (
+  <FactoryNumbers factory={factory} look="line" />
+);
 
 const fixesOf = (factory: string) => <Fixes factory={factory} />;
 

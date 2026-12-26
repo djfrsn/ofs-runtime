@@ -228,10 +228,9 @@ test("a press says what a number counts, why it is the least, and what is not in
   expect(said).toContain("1 factory cannot be read and is not counted.");
 });
 
-test("a page that has nothing in the top bar has none of it there", async () => {
-  const server = seededServer("tasks/one-of-each");
-  if (server === undefined) throw new Error("no such state");
-  render(<Shell services={server.services} />);
+test("a page of all factories that has nothing in the top bar has none of it there", async () => {
+  await open("one-of-each");
+  fireEvent.click(screen.getByRole("link", { name: "All tasks" }));
   await pass();
   expect(within(bar()).queryAllByRole("group")).toEqual([]);
 });

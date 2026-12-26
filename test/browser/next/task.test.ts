@@ -474,7 +474,7 @@ describe("over the fixture home", () => {
     const name = clicked?.heading ?? "";
     expect(clicked).toEqual({
       path: `/${shop}/tasks/${id}`,
-      steps: ["storefront", "Tasks", name],
+      steps: ["Tasks", name],
       window: `(3) ${name} · storefront · ofs control room`,
       heading: name,
       gate: 1,

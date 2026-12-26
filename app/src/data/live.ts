@@ -63,6 +63,7 @@ function keysOfEvent(event: z.infer<typeof Append>): LiveKey[] {
   // A task that is cancelled or that ends takes its open gates with it.
   if (type.startsWith("gate.") || type.startsWith("task."))
     keys.push({ factory, kind: "gates" });
+  if (ENDED.has(type)) keys.push({ factory, kind: "ends" });
   if (ofProposals(type)) keys.push({ factory, kind: "proposals" });
   return keys;
 }

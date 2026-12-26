@@ -130,7 +130,10 @@ test("the group is a tab after the runtime's own, with every kind of card", asyn
     "Reverted",
     "Cost of previews",
   ]);
-  expect(screen.getAllByRole("img", { name: /^Trend: / }).length).toBe(7);
+  expect(
+    within(screen.getByRole("main")).getAllByRole("img", { name: /^Trend: / })
+      .length,
+  ).toBe(7);
 });
 
 test("without the plugin there is no such tab, and the page asks for nothing more but the list", async () => {

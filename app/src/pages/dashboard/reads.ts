@@ -1,6 +1,6 @@
 /**
  * What the Dashboard reads: the answer the frame already has (`/api/overview`), with more of its
- * fields, so the two never disagree; and the numbers of the last 30 days (`/api/headlines`).
+ * fields, so the two never disagree.
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -133,49 +133,3 @@ export const dashboardQuery = (ask: Ask) =>
  */
 export const isSeveral = ({ factories, problems }: DashboardData) =>
   factories.length + problems.length > 1;
-
-const Headline = z.object({
-  shipped: z.number(),
-  mergedCost: z.object({
-    each: z.number().nullable(),
-    cost: z.object({ estimated: z.number(), notReported: z.number() }),
-  }),
-  medianMs: z.number().nullable(),
-  completed: z.number(),
-  days: z.array(
-    z.object({
-      shipped: z.number(),
-      mergedCost: z.number().nullable(),
-      medianMs: z.number().nullable(),
-    }),
-  ),
-});
-
-const Headlines = z.object({
-  /** Over every factory that can be read; null when none can. */
-  total: Headline.nullable(),
-  factories: z.array(Headline.extend({ id: z.string() })),
-  notRead: z.number(),
-  definitions: z.record(z.string(), z.string()),
-});
-
-export type HeadlineData = z.infer<typeof Headline>;
-export type HeadlinesData = z.infer<typeof Headlines>;
-
-/** The numbers of the last 30 days, of all factories by one request. */
-export const headlinesQuery = (ask: Ask, ready: boolean) =>
-  queryOptions({
-    queryKey: ["headlines"],
-    enabled: ready,
-    queryFn: async () => {
-      const reply = await ask("/api/headlines");
-      if (!reply.ok) throw new Error(`/api/headlines answered ${reply.status}`);
-      return Headlines.parse(await reply.json());
-    },
-    meta: {
-      follows: [
-        { factory: "*", kind: "tasks" },
-        { factory: "*", kind: "factories" },
-      ],
-    },
-  });

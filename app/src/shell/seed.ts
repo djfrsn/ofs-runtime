@@ -14,7 +14,6 @@ import type { OpenStream } from "../data/live.ts";
 import {
   madeUpCard,
   madeUpGate,
-  madeUpHeadlines,
   madeUpId,
   madeUpOverview,
   minutesAgo,
@@ -25,6 +24,8 @@ import { BENCHES } from "../pages/benches.ts";
 import type { PluginPage } from "./navigation.ts";
 import { keptAddresses } from "./kept-addresses.ts";
 import type { Allowed, Notice } from "./notices.ts";
+import type { SeedNumbers } from "./seed-headlines.ts";
+import { headlinesIn, NUMBER_STATES } from "./seed-headlines.ts";
 import type { Services } from "./services.ts";
 
 /** A factory of a state: its name, with what differs from one that is ready. */
@@ -67,6 +68,8 @@ interface Seed {
   /** Whether the server has the routes of the frame; an older one has not. */
   readonly frame: boolean;
   readonly pluginPages: readonly PluginPage[];
+  /** What it says of the numbers of 30 days, where that is not each factory's plain ones. */
+  readonly numbers?: SeedNumbers;
   /** The state of a page: what the server says of it. */
   readonly page?: PageState;
 }
@@ -121,7 +124,10 @@ const RUNNER: RunnerResponse = {
 type Difference = Partial<Seed> & { readonly name: string };
 
 /** The states of the frame, by the id in the address. */
-export const SEEDS: ReadonlyMap<string, Difference> = new Map([
+export const SEEDS: ReadonlyMap<string, Difference> = new Map<
+  string,
+  Difference
+>([
   ["runner-alive", { name: "Runner online" }],
   ["runner-not-alive", { name: "Runner offline", runtimeAlive: false }],
   [
@@ -205,6 +211,7 @@ export const SEEDS: ReadonlyMap<string, Difference> = new Map([
       pluginPages: [{ id: "example.qa/qa-cycles", title: "QA cycles" }],
     },
   ],
+  ...NUMBER_STATES,
   ["loading", { name: "Not answered yet", answers: "not yet" }],
   [
     "unavailable",
@@ -314,7 +321,7 @@ const statesOf = (seed: Seed) => ({
 /** What it answers of the frame and of every factory's numbers; undefined for any other path. */
 function alwaysOf(seed: Seed, overview: OverviewResponse, path: string) {
   if (path === RUNNER_PATH) return seed.runner;
-  if (path === "/api/headlines") return madeUpHeadlines(overview);
+  if (path === "/api/headlines") return headlinesIn(seed.numbers, overview);
   if (!seed.frame) return undefined;
   if (path === "/api/frame") return frameOf(seed, overview);
   return path === "/api/frame/factories" ? statesOf(seed) : undefined;
@@ -432,7 +439,7 @@ export function seededServer(
       toOpen = 0;
       return new Response(JSON.stringify(overview));
     }
-    const always = alwaysOf(seed, overview, pathname);
+    const always = await alwaysOf(seed, overview, pathname);
     if (always !== undefined) return new Response(JSON.stringify(always));
     if (pathname === "/api/frame/proposals") {
       // In the state of a page, as many as the page's own report lists.

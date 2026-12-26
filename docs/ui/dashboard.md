@@ -95,7 +95,8 @@ answered the page has the words for several.
 
 **Cost per merged PR**, **Shipped** (how many pull requests were merged) and **Median time to
 completion** stand in the top bar over every factory together, and with several factories at the end
-of each factory's card for that factory alone, also of one that something stops. They are the numbers
+of each factory's card for that factory alone, also of one that something stops. The pages of a factory
+have [the same three](../ui.md#the-page) in their top bar. They are the numbers
 of the [Metrics page](metrics.md) set to 30 days, with "≥" where that page has it, and come from the
 same functions. Beside each is a line with a point for every day: the number over the seven days that
 end with that day. Where there was nothing to measure the cost and the time have a gap, and Shipped
@@ -112,7 +113,8 @@ counted.
 | `not recorded` | There were some, and no record says the cost or the time |
 | `not available` | The server's answer cannot be read, as from a server older than the page, or none of the factories can be read |
 
-One request, `GET /api/headlines`, brings all of them, after the page's own answer. Each has its place
+One request, `GET /api/headlines`, brings all of them, after the page's own answer; it is made again
+when a task ended and once a minute. Each has its place
 from the start, so nothing moves when they come. The server reads each factory's log once and after
 that only what is new. What the costs are made of it reads a slice at a time, with other requests
 answered in between.

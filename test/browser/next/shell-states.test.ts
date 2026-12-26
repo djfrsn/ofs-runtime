@@ -29,7 +29,11 @@ const STATES: [state: string, part: string, words: RegExp][] = [
   ["runner-not-alive", ".shell-top", /Runner offline/],
   ["runner-works", ".shell-top", /Runner online/],
   ["runner-rests", ".shell-top", /Runner online/],
-  ["live", ".shell-top", /^storefront Tasks Runner online/],
+  [
+    "live",
+    ".shell-top",
+    /^storefront Tasks Cost per merged PR .* Runner online/,
+  ],
   ["paused", ".shell-live", /^Paused since 10:42 · retrying$/],
   ["never-connected", ".shell-live", /^Never connected · retrying$/],
   ["dashboard", ".shell-where", /^Dashboard$/],
@@ -55,6 +59,10 @@ const STATES: [state: string, part: string, words: RegExp][] = [
   ["not-found", "main", /There is no page at this address/],
   ["plugin-page", ".shell-pages", /Quality/],
   ["plugin-view", ".shell-pages", /Metrics QA cycles from the plugin/],
+  ["nothing-finished", ".shell-top", /none merged 30d.* 0 30d.*none completed/],
+  ["numbers-long", ".shell-top", /≥ \$12,345 30d.* 1,204 30d.* 12d 14h 30d/],
+  ["numbers-awaited", ".shell-top", /Median time to completion loading Runner/],
+  ["numbers-not-available", ".shell-top", /(not available 30d.*){3}/],
   ["loading", "main", /Loading the (factories|tasks)|not built yet/],
   ["unavailable", "main", /The control room's server does not answer/],
 ];

@@ -75,10 +75,35 @@ At the foot is the first letter and the name of who is here: the actor name the 
 would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
 user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
 
-**The top bar** says the factory and the page, or the page alone on the Dashboard and on All tasks; on the Dashboard
-[three numbers of the last 30 days](ui/dashboard.md#the-numbers-of-30-days); then whether a
+**The top bar** says the factory and the page, or the page alone on the Dashboard and on All tasks;
+then, on the Dashboard and on every page of a factory, three numbers of the last 30 days; then whether a
 runner is online, which opens what that means and the command that starts one; then the runtime's
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
+On the page of a task the way to it begins with the list ("Tasks / Add gift messages") and does not
+name the factory, which the sidebar and the window's title say. A step that has no room is cut, and is
+whole while it is pointed at or has the keyboard's focus.
+
+**The three numbers** are the cost per merged PR, the merged pull requests (Shipped) and the median
+time to completion: of all factories together on the Dashboard, and on every page of a factory of
+that factory alone, the figures of its card on the Dashboard and of its Metrics page set to 30 days.
+[The numbers of 30 days](ui/dashboard.md#the-numbers-of-30-days) says what each counts and the words
+that stand where there is no number; a factory whose records cannot be read has "not available" three times. On
+a factory's page they are one line at every width, and what gives way to them is the way to the page:
+
+| The window | A factory's three numbers |
+| --- | --- |
+| 1220 pixels wide or more | The label over the number, its line and "30d". No line where nothing completed in the 30 days |
+| Narrower | "Cost per PR", "Shipped" and "Median time" over the numbers, with no line and no "30d"; also under 1332 while the page is paused |
+| Under 900 while the page is paused | None |
+| Under 860 with the sidebar opened, and under 1100 while the page is paused too | None |
+| A phone (under 640) | None |
+
+Each has its place from the start, as wide as the longest it may say, so nothing moves when they come. They
+are asked for when everything the page waits for has its first answer, by one request for all
+factories (`GET /api/headlines`), so going to another factory asks nothing. An open page asks again when a task of any factory ends, when
+its stream connects again or a factory becomes readable, and otherwise once a minute while the tab is
+seen. Over a factory of 300 merged tasks with 20 turns each the server took 123 ms for the first
+answer after it started, which reads the logs, and 1 to 6 ms for each of the next 29.
 
 Until the record of a task has arrived, it goes there and in the window's title by what the lists that
 were read call it: its name if one of them has it, else the first line of its request.
@@ -99,7 +124,7 @@ those that exists.
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
 built yet", and lead nowhere: the search beside the Dashboard.
 
-The frame reads three routes of its own besides `/api/overview`, all only after the overview has
+Besides `/api/overview` and the three numbers the frame reads three routes of its own, all only after the overview has
 answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
 actor name and the recent tasks; about a millisecond), `GET /api/frame/proposals?factory=<id>` (how
 many proposals of the factory of the address await an answer: the number beside Self-improvement)

@@ -8,6 +8,8 @@ import type { Query, QueryClient } from "@tanstack/react-query";
 /** What a change is of. */
 type LiveKind =
   | "tasks"
+  /** That a task ended, for what counts only those that did. */
+  | "ends"
   | "gates"
   | "proposals"
   | "polls"

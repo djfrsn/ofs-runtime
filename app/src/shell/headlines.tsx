@@ -1,19 +1,19 @@
 /**
- * The three numbers of the last 30 days: over all factories in the top bar, and of each factory at
- * the end of its card where there are several. The server says them and what they count; they are
- * those of the Metrics page, and written as it writes them. One request is made for all of them.
+ * The three numbers of the last 30 days, written for every place that shows them: over all
+ * factories in the Dashboard's top bar, and of one factory in the top bar of its pages and at the
+ * end of its card. The server says them and what they count; they are those of the Metrics page,
+ * and written as it writes them. One request is made for all of them.
  */
 import { useQuery } from "@tanstack/react-query";
-import { boundedText, isLowerBound } from "../../data/cost.ts";
-import { durationText, moneyOf, numberText } from "../../kit/format.ts";
-import { type TrendNumber, TrendNumbers } from "../../kit/trend-number.tsx";
-import { useServices } from "../../shell/services.ts";
+import { boundedText, isLowerBound } from "../data/cost.ts";
 import {
-  dashboardQuery,
   type HeadlineData,
   type HeadlinesData,
   headlinesQuery,
-} from "./reads.ts";
+} from "../data/headlines.ts";
+import { durationText, moneyOf, numberText } from "../kit/format.ts";
+import { type TrendNumber, TrendNumbers } from "../kit/trend-number.tsx";
+import { useServices } from "./services.ts";
 
 const RANGE = "30d";
 
@@ -125,24 +125,18 @@ function withoutWords(notRead: number): string {
     : `${numberText(notRead)} factories cannot be read and are not counted.`;
 }
 
-/**
- * The numbers `pick` takes from the server's answer. They are asked for once the page's own answer
- * is there, so they hold nothing up; that answer is the same one for every place that asks.
- */
+/** The numbers `pick` takes from the server's answer. */
 function useNumbers(
   pick: (data: HeadlinesData) => TrendNumber[] | null | undefined,
 ): readonly TrendNumber[] {
   const { ask } = useServices();
-  const page = useQuery(dashboardQuery(ask));
-  const { data, isError } = useQuery(
-    headlinesQuery(ask, page.data !== undefined),
-  );
+  const { data, isError } = useQuery(headlinesQuery(ask));
   if (data !== undefined) return pick(data) ?? NOT_AVAILABLE;
-  return isError || page.isLoadingError ? NOT_AVAILABLE : LOADING;
+  return isError ? NOT_AVAILABLE : LOADING;
 }
 
-/** Over all factories together, in the top bar. */
-export function Top() {
+/** Over all factories together, in a bar. */
+export function TotalNumbers() {
   const numbers = useNumbers(
     ({ total, definitions, notRead }) =>
       total && numbersOf(total, definitions, withoutWords(notRead)),
@@ -157,16 +151,24 @@ export function Top() {
   );
 }
 
-/** Of one factory, on a line of its card. */
-export function FactoryNumbers({ factory }: { readonly factory: string }) {
+/** Of one factory. */
+export function FactoryNumbers(props: {
+  readonly factory: string;
+  /** On a line of its card, or in the top bar of its pages. */
+  readonly look: "line" | "slim";
+}) {
+  const { factory, look } = props;
   const numbers = useNumbers(({ factories, definitions }) => {
     const one = factories.find(({ id }) => id === factory);
-    return one && numbersOf(one, definitions);
+    if (one === undefined) return undefined;
+    // The bar draws no line along the floor where nothing finished.
+    const flat = look === "slim" && one.completed === 0;
+    return numbersOf(flat ? { ...one, days: [] } : one, definitions);
   });
   return (
     <TrendNumbers
       label="The last 30 days of this factory"
-      look="line"
+      look={look}
       range={RANGE}
       numbers={numbers}
     />

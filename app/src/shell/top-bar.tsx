@@ -1,12 +1,16 @@
 /** The top bar: where the reader is, whether the runner is alive, and the runtime's version. */
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { LiveState } from "../data/live.ts";
 import type { OverviewData } from "../data/reads.ts";
 import { Popover } from "../kit/overlay.tsx";
 import { StateMark } from "../kit/state-mark.tsx";
 import { Text } from "../kit/text.tsx";
+import { isCut } from "../kit/title.tsx";
+import { Tooltip } from "../kit/tooltip.tsx";
 import type { Crumb } from "../pages/registry.ts";
+import { FactoryNumbers } from "./headlines.tsx";
 import { RunnerPopoverBody } from "./runner-popover.tsx";
+import type { FactoryName } from "./sidebar.tsx";
 import "./top-bar.css";
 
 /** What the server last said of the runner. */
@@ -78,9 +82,43 @@ function NotLive({ live }: { readonly live: LiveState | undefined }) {
   );
 }
 
+/** A step's name. One without room is cut, and whole while the pointer or the focus is on it. */
+function StepName(props: {
+  readonly label: string;
+  readonly to?: string | undefined;
+}) {
+  const { label, to } = props;
+  const name = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const drawn = name.current;
+    if (drawn === null) return;
+    const measure = () => setCut(isCut(drawn));
+    measure();
+    if (!("ResizeObserver" in window)) return;
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(drawn);
+    return () => sizes.disconnect();
+  }, [label, to]);
+  return (
+    <Tooltip text={label} when={isCut}>
+      {to === undefined ? (
+        // A stop of the keyboard only while there is more to read than is seen.
+        <span ref={name} tabIndex={cut ? 0 : undefined}>
+          {label}
+        </span>
+      ) : (
+        <a href={to}>{label}</a>
+      )}
+    </Tooltip>
+  );
+}
+
 export function TopBar(props: {
-  /** The name of the factory the page is of; undefined for a page of no one factory. */
-  readonly factory: string | undefined;
+  /** The factory the page is of; undefined for a page of no one factory. */
+  readonly factory: FactoryName | undefined;
+  /** The page is of one of its tasks: the way to it begins with the tasks, not with the factory. */
+  readonly ofTask: boolean;
   /** The name of the page. */
   readonly page: string;
   /** The steps after the factory's, where the page has places of its own, in place of its name. */
@@ -103,9 +141,9 @@ export function TopBar(props: {
     <header className="shell-top">
       <nav aria-label="Where you are" className="shell-where">
         <ol className="shell-crumbs">
-          {factory !== undefined && (
-            <li className="shell-crumb" title={factory}>
-              {factory}
+          {factory !== undefined && !props.ofTask && (
+            <li className="shell-crumb">
+              <StepName label={factory.name} />
             </li>
           )}
           {steps.map(({ label, known, to }, at) => (
@@ -113,15 +151,20 @@ export function TopBar(props: {
               key={label}
               className="shell-crumb"
               aria-current={at === steps.length - 1 ? "page" : undefined}
-              title={known ?? label}
+              title={known}
             >
-              {to === undefined ? label : <a href={to}>{label}</a>}
+              <StepName label={label} to={to} />
             </li>
           ))}
         </ol>
       </nav>
       <NotLive live={live} />
       {own !== false && <div className="shell-top-own">{own}</div>}
+      {factory !== undefined && (
+        <div className="shell-top-numbers">
+          <FactoryNumbers factory={factory.id} look="slim" />
+        </div>
+      )}
       <RunnerState data={data} failed={failed} />
       {version !== undefined && (
         <span className="shell-version" title="The version of the runtime">

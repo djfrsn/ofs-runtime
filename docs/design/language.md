@@ -194,7 +194,7 @@ They take plain data, and each stands on the window or on a card.
 | `MetricCard` | A card of a page of measures: a heading, a line under it, at the end of the heading's line a choice, and a quiet foot. Inside it `Figures` (numbers side by side), `Shares` (one bar of the parts of a whole, with each part's count and share), `BarRows` (counts by name, each with a bar against the largest), `FigureTable` (a few rows of numbers, no order to choose and no pages) or `OpeningRows` (a name, its count, and behind the row a few of what was counted). `MetricNote` is one line under all cards. A link of the design that is not built is `NotBuiltWords`, dotted, with the tooltip | For many rows: a `Table`. For a number over time: a `Chart` |
 | `FilterRow` | What a page of measures is narrowed by, as pills in one row (`FilterPill`: its name, a dot, what is chosen, and a menu), and at the end of the row the range. A pill that is `notBuilt` is off and says so. `Segments` is a choice of a few ways to cut one card, all of them in sight | For the filters of a list of things: the Tasks page's. For views of a page: `Tabs` |
 | `LinkList` | Things that wait, each row a link: the mark of its state, its name alone, its state in words, where it stands (`place`), how it began (`start`, a `Chip`), what it belongs to (`of`, left out where all belong to the same), and how long ago, with the full time as the title. After the link stands the button that acts on it, where the page gives one (`act`); a row without one has it switched off, not built yet. A long name is cut; its title is `title`, all it is known by, or the name. A long list scrolls in place. `narrow` puts what stands beside the name under it. With none it is one line of text | For things that are sorted, compared or paged: a `Table` |
-| `TrendNumbers` | The two or three numbers a place leads with, each with its small line over the same days. As `bar` the label stands over its number, for the top bar; as `line` before it, for the last line of a card, with the range said once at the end. Pointing at one, the keyboard on it or a press says what it counts. A number that is not here yet keeps its place, and one that does not exist is a word with no line (`none`) | For the numbers of a page of measures: `Kpi`. For a figure with no line: a `Stat` |
+| `TrendNumbers` | The two or three numbers a place leads with, each with its small line over the same days. As `bar` the label stands over its number, for the Dashboard's top bar; `slim` is that in one line at any width, for the top bar of a factory's pages: each number has the same room whatever it says, and where its place sets `--ofs-trend-short` it has the short label and neither line nor range; as `line` before it, for the last line of a card, with the range said once at the end. Pointing at one, the keyboard on it or a press says what it counts. A number that is not here yet keeps its place, and one that does not exist is a word with no line (`none`) | For the numbers of a page of measures: `Kpi`. For a figure with no line: a `Stat` |
 | `PageHead`, `FactLine` | The head of a page that draws its own, because it has places of its own in the top bar: the way back over the title when it is one thing, the title, what the page is about, what stands beside the title, and under them lines of small facts with a point between two, an icon before the first and a state or a kind before that (`parted` sets a point after them) | On a page whose title the frame draws: `about` and `Action` of its module |
 | `WithAside` | A column of cards with narrower cards beside it (300 wide, 24 apart), which go under it where there is no room | For parts of equal weight: `Split` or `Grid` |
 | `CaseList`, `CasesDone`, `KindBadge`, `CaseStatus` | Cases that each have a page, a row each in a `Section` of `rows`: a tile for its kind, its name as the link, its state in a pill of 20, a line with the kind's badge and what it is made of, a line for how it came to be and how long ago, and at the end a button of 32 that leads to the page. `CasesDone` is a card of the ones that are over, closed until it is asked for; its rows rise into place | For rows with one line: `LinkList` |
@@ -330,7 +330,7 @@ Every page stands in one frame, [`app/src/shell/`](../../app/src/shell): a sideb
 bar, and the page area under it.
 
 - **Sizes**: the sidebar is `size-sidebar` wide, or `size-rail` when it is collapsed; the top bar is
-  `size-topbar` high, and higher where a page has something in it and the window is under 1220 pixels
+  `size-topbar` high, and higher where a page has something of its own in it (the Dashboard's totals) and the window is under 1220 pixels
   wide (`--ofs-bar-two`): that then stands on a second line; a row of the navigation is `size-nav-row` high, and the head of a factory `size-nav-head`. The sidebar is on
   `surface-sidebar`; the top bar and the page are on `surface-window`, with a hairline at their left
   and one under the top bar.
@@ -367,10 +367,13 @@ bar, and the page area under it.
   a window under 1100 pixels wide the sidebar is collapsed until it is opened there, which is not
   remembered.
 - **On a phone** (a window under 640 pixels wide) the rail stays, and an opened sidebar lies over the page and
-  is a rail again at the next address. The top bar says the factory over the name of the page, and
+  is a rail again at the next address. The top bar says the factory over the name of the page ("Tasks"
+  over the title of a task), has no numbers of a factory, and
   leaves out the version, which is in the settings. See "A window of a phone" below.
 - **The top bar** says the factory and the page, or the page alone where the page is of no one
-  factory. At its right is a pill that says whether a runner is online, with a green dot in a ring
+  factory. The way to a task leaves the factory out ("Tasks / its title"). On every page of a factory
+  its three numbers of the last 30 days stand before the runner, in one line; the way to the page is
+  cut to make room for them, and a step that is cut is whole while it is pointed at or focused. At its right is a pill that says whether a runner is online, with a green dot in a ring
   of the same green, or a grey dot; pressed, it says more and shows the command that starts one.
   Then the runtime's version. While the page's own stream is not connected, words
   before the pill say so ("Paused since 10:42 · retrying", "Never connected · retrying"), and the
@@ -405,7 +408,8 @@ refreshes it. No event tells that a runner died or a proposal was made, so the r
 for every 30 seconds and the proposals every minute. The frame's own reads are `/api/frame` (the
 version, who is here, the tasks that changed last), `/api/frame/proposals` (how many proposals of
 the factory await an answer) and `/api/frame/factories` (the branch and the state of each factory).
-All are asked for only once the overview has answered. The last loads every factory's files, so it
+All are asked for only once the overview has answered. The three numbers (`/api/headlines`) come last: when
+no read of the page is without its first answer (`after-page.ts`). The last loads every factory's files, so it
 is asked for again only when the stream connects again or a factory becomes readable, and otherwise every five minutes.
 
 ### A window of a phone
