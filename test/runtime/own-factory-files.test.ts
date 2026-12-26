@@ -325,6 +325,7 @@ it("brings no task but one of the automation after-landing to a stage that measu
   );
   expect(Object.fromEntries(starts)).toEqual({
     "after-landing": "broken",
+    deploys: "deploy",
     "failed-grades": "propose",
     issues: undefined,
     "qa-after-merge": undefined,

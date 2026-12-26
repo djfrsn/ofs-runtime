@@ -587,6 +587,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/proof.md`](docs/proof.md) | Proof plans, evidence the runtime collects, the evidence sheet |
 | [`docs/delivery.md`](docs/delivery.md) | The push and the pull request the runtime opens, and what a person sets up for it |
 | [`docs/releasing.md`](docs/releasing.md) | How every tested version of this repository is released by itself, and how to put another release system in its place |
+| [`docs/deploying.md`](docs/deploying.md) | How a factory puts the newest release of an application to work, checks that it is healthy and goes back when it is not, and how this repository's factory does it for the runtime itself |
 | [`docs/review-loop.md`](docs/review-loop.md) | The review loop from people: the wait on the pull request, the fix plan approved at a gate, the update push |
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): its page, numbers, acting and security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |

@@ -2,7 +2,7 @@
 
 Every version of this repository whose tests are all green on main is released by itself. Nobody starts
 a release, and main waits for none. What each version holds is in its notes; [`status.md`](status.md) has
-the versions that were made by hand.
+the versions that were made by hand. How a release is then put to work is in [`deploying.md`](deploying.md).
 
 ## When
 
