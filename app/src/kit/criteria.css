@@ -112,7 +112,8 @@
   outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
-.ofs-acceptance-row .kit-icon {
+/* The arrow and the mark of the line, and no icon of what an opened row holds. */
+.ofs-acceptance-row :is(summary, .ofs-acceptance-plain) > .kit-icon {
   margin-block-start: var(--ofs-size-criteria-drop);
   stroke-width: var(--ofs-size-icon-line-fine);
 }

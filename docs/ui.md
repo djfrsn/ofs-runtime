@@ -422,7 +422,10 @@ workspace, in another home, is outside this task's (decision 190).
 
 Every number but the permission denials and a worker's own turns follows the split; the denials are
 always of the whole range. A worker's own turns (`src/numbers/worker-turns.ts`) are a list beside the
-groups, `workerTurns`, in the answer to `split=worker` alone. The [Workers](ui/workers.md) page shows them.
+groups, `workerTurns`, in the answer to `split=worker` alone. With
+`worker=` or `automation=` in the request too, they are the turns of the tasks that are kept, whoever took them:
+`worker=` keeps the tasks whose last stage turn that worker ran, and its turns in other tasks are left out.
+The [Workers](ui/workers.md) page shows them.
 
 ### The complaints of a factory
 

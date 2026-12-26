@@ -193,6 +193,26 @@ test("Output opens what each run wrote, in place, as text", async () => {
   expect(shown.querySelector("pre")).toBeNull();
 });
 
+test("Output and what the plan leaves out say a criterion's words without the marks of its Markdown", async () => {
+  const text =
+    "- Given `__init__` and `src/**` are [named](https://example.com), then it is **whole**";
+  const words = "Given __init__ and src/** are named, then it is whole";
+  await open("evidence-proofs", async (path, reply) => {
+    if (!path.endsWith("/evidence")) return reply;
+    const said = await reply.json();
+    const [first, ...rest] = said.criteria;
+    return Response.json({
+      ...said,
+      criteria: [{ ...first, text }, ...rest, { id: "AC9", text }],
+      notProven: ["AC9: nobody can run it"],
+    });
+  });
+  screen.getByRole("button", { name: `Output of the proof of: ${words}` });
+  expect(main()).toContain(
+    `The plan proves nothing for “${words}”: nobody can run it.`,
+  );
+});
+
 test("the sheet opens in a tab that cannot reach back", async () => {
   await open("evidence-proofs");
   const sheet = screen.getByRole("link", { name: /Open the evidence sheet/ });

@@ -31,8 +31,8 @@ each worker of the map, in the map's order:
   the split, which put a whole task and all its cost under the worker of the last stage turn. The
   title of the cost says what it is of: "Its own 311 turns in 165 tasks in 30 days". Where some of
   the turns reported no cost it is a lower bound and is written `≥ $0.42`; where none did, it is the
-  runtime's estimate, `~$0.37`, or "Not reported" without one. Only a worker with no turn in the 30
-  days has "No data", in both.
+  runtime's estimate, `~$0.37`, or "Not reported" without one. Where some turns have no estimate
+  either, the title says how many. Only a worker with no turn in the 30 days has "No data", in both.
 - **Quality**: off. Nothing records a quality per worker.
 
 Under the table two cards tell a stage of the Blueprint from a worker, as on the board.

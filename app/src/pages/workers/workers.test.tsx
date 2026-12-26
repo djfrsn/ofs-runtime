@@ -15,6 +15,7 @@ import { Shell } from "../../shell/shell.tsx";
 import { FACTORY } from "./seed.ts";
 import {
   bodyOf,
+  costOf,
   iconText,
   lookOfWorker,
   ruleText,
@@ -321,6 +322,30 @@ test("the cost of a worker is of its own turns: a lower bound, an estimate or no
   ]);
   // No turn of it in the 30 days: the only one of which there is no data.
   expect(cost("Release notes")).toEqual(["No data", "No turn in 30 days"]);
+});
+
+/** A worker's five turns, of which none reported a cost and some have no estimate either. */
+const estimatedOnly = (notReported: number) => ({
+  worker: "planner",
+  tasks: ["t-1", "t-2"],
+  turns: 5,
+  cost: { estimated: 5 - notReported, notReported },
+  each: null,
+  estimatedEach: 0.37,
+});
+
+test("an estimate that leaves turns out says how many have none", () => {
+  const note =
+    "Its own 5 turns in 2 tasks in 30 days. An estimate: none reported a cost";
+  expect(costOf(estimatedOnly(0)).note).toBe(note);
+  expect(costOf(estimatedOnly(1)).note).toBe(
+    `${note}, and 1 turn has no estimate either, so the real cost may be higher`,
+  );
+  expect(costOf(estimatedOnly(3))).toEqual({
+    text: "~$0.37",
+    unit: "per task",
+    note: `${note}, and 3 turns have no estimate either, so the real cost may be higher`,
+  });
 });
 
 test("the cost of a worker has a card of its own, and is among the scorer results while scorers are shown", async () => {

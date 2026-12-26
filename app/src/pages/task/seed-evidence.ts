@@ -4,6 +4,7 @@ import { LONG } from "../../kit/samples.ts";
 import type { TaskEvidenceResponse } from "../../../../src/ui/server/api/evidence-types.ts";
 import type { PageState } from "../bench.ts";
 import { PROOF_STATES } from "./seed-evidence-proofs.ts";
+import { REMOVED, withEditor } from "./seed-editor.ts";
 import { AC, FIVE, ONE, SEVEN, withPlaces } from "./seed-evidence-rows.ts";
 import { COMPLETE, made, planGate, task, visit, WAITING } from "./seed.ts";
 
@@ -233,7 +234,15 @@ const listed = (
 const LONG_EVIDENCE: TaskEvidenceResponse = {
   ...MET_EVIDENCE,
   criteria: [
-    { id: "AC1", text: LONG, review: { met: true, evidence: LONG } },
+    {
+      id: "AC1",
+      text: LONG,
+      review: {
+        met: true,
+        evidence: LONG,
+        places: [{ file: "src/index/night.ts", line: 31 }],
+      },
+    },
     { id: "AC2", text: `${LONG}-${LONG}`.replaceAll(" ", "-") },
   ],
   history: [],
@@ -370,11 +379,22 @@ export const EVIDENCE_STATES: readonly (readonly [string, PageState])[] = [
   ],
   [
     "evidence-long",
-    state(
-      "Evidence: long text",
-      done("t-crit9"),
-      LONG_EVIDENCE,
-      "?view=evidence",
+    // The workspace is gone, so the place leads to the forge.
+    withEditor(
+      state(
+        "Evidence: long text",
+        done("t-crit9"),
+        LONG_EVIDENCE,
+        "?view=evidence",
+      ),
+      "t-crit9",
+      [
+        {
+          file: "src/index/night.ts",
+          why: REMOVED,
+          forge: "https://github.com/example/demo-app/pull/12/files#diff-0f",
+        },
+      ],
     ),
   ],
   ...PROOF_STATES,

@@ -125,13 +125,18 @@ export function costOf(
           : `${note}. ${counted(missing, "turn", "turns")} reported no cost, so the real cost may be higher`,
     };
   }
-  return estimatedEach === null
-    ? { text: "Not reported", note: `${note}. None reported a cost` }
-    : {
-        text: `~${moneyText(estimatedEach)}`,
-        unit: "per task",
-        note: `${note}. An estimate: none reported a cost`,
-      };
+  if (estimatedEach === null)
+    return { text: "Not reported", note: `${note}. None reported a cost` };
+  const without = cost.notReported;
+  const partial =
+    without === 0
+      ? ""
+      : `, and ${counted(without, "turn has", "turns have")} no estimate either, so the real cost may be higher`;
+  return {
+    text: `~${moneyText(estimatedEach)}`,
+    unit: "per task",
+    note: `${note}. An estimate: none reported a cost${partial}`,
+  };
 }
 
 const counted = (count: number, one: string, many: string) =>

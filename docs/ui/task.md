@@ -543,7 +543,8 @@ whom, and what answers at gates did to single criteria.
   row, and "Proof" over what the review found. A review of before places were recorded is shown as it was written, without
   links. The id of a criterion is not on the card: it is the title of the row, under the pointer.
 - **Before a review** the head says "Not reviewed yet", or "Not reviewed since they changed" of a
-  list that changed after the last one; each criterion stands there whole, and nothing opens. So do
+  list that changed after the last one; each criterion that nothing has judged stands there
+  whole, with nothing to open (one a proof has judged, and a removed one, is a row that opens). So do
   the proposed ones while a proposal waits at its gate, under "3 proposed, not in force until gate
   criteria is answered"; a worker that could propose none says why.
 - Under a proof plan (docs/proof.md) a proof that passed also makes a criterion met, and one that

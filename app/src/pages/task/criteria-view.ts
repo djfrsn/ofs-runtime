@@ -47,6 +47,16 @@ export const firstLine = (text: string): string =>
   text.trim();
 
 /**
+ * That line without the marks of its Markdown, for a place that is drawn or read out as words. What
+ * stands in a code span is kept as it is: `__init__` and `src/**` are names there.
+ */
+export const plainLine = (text: string): string =>
+  firstLine(text)
+    .replace(/^(?:(?:[#>]+|[-*+]|\d+[.)])\s+)+/, "")
+    .replaceAll(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replaceAll(/`([^`]+)`|\*\*|__/g, (_mark, code?: string) => code ?? "");
+
+/**
  * Whether the line of a row says all of a criterion: it has one line, and no link, which a line that
  * is pressed to open the row is drawn without.
  */
