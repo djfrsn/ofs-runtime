@@ -4,8 +4,10 @@
  * are the crowded ones of each page, over its made-up server (`/workbench/shell?state=<page>/<id>`);
  * that every state is drawn, and the colours, are the tests of the pages themselves.
  *
- * All states load one after another in one page and are read once, in light: a width does not
- * depend on a colour. What is wrong is collected, so one run names every state that has a fault.
+ * Each page of the control room is a test of its own, so a test's time grows with the states of its
+ * page and not with every state there is. The states of a page load one after another in one
+ * browser page and are read once, in light: a width does not depend on a colour. What is wrong is
+ * collected, so one run names every state that has a fault.
  */
 import type { Page } from "playwright";
 import { expect, it } from "vitest";
@@ -77,6 +79,11 @@ const STATES = [
   "settings/long-text-gates",
 ];
 
+/** The pages the states are of: what stands before the slash. */
+const PAGES = new Set(
+  STATES.map((state) => state.slice(0, state.indexOf("/"))),
+);
+
 /**
  * What is wrong with the page as it is drawn. A box that scrolls sideways by itself (a table, a
  * file, the drawing of the Blueprint) may hold what is wider than it, so what is in one is not
@@ -147,17 +154,21 @@ const faultsOf = async (page: Page, state: string): Promise<string[]> => {
   return page.evaluate<string[]>(FAULTS);
 };
 
-it("reads well on every page: nothing is cut off and no word is broken to letters", async () => {
-  await on(
-    `/workbench/shell?state=${STATES[0] ?? ""}`,
-    async (page) => {
-      const found: Record<string, string[]> = {};
-      for (const state of STATES) {
-        const faults = await faultsOf(page, state);
-        if (faults.length > 0) found[state] = faults;
-      }
-      expect(found).toEqual({});
-    },
-    { before: (page) => page.setViewportSize(PHONE) },
-  );
-});
+it.each([...PAGES])(
+  "reads well on the page %s: nothing is cut off and no word is broken to letters",
+  async (name) => {
+    const states = STATES.filter((state) => state.startsWith(`${name}/`));
+    await on(
+      `/workbench/shell?state=${states[0] ?? ""}`,
+      async (page) => {
+        const found: Record<string, string[]> = {};
+        for (const state of states) {
+          const faults = await faultsOf(page, state);
+          if (faults.length > 0) found[state] = faults;
+        }
+        expect(found).toEqual({});
+      },
+      { before: (page) => page.setViewportSize(PHONE) },
+    );
+  },
+);
