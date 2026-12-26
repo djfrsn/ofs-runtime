@@ -38,6 +38,7 @@ groups:
     after:
     - X-page-question
     - X-hover-card
+    done: true
   - key: X-page-parity
     title: 'Every state as drawn: finished, failed, cancelled, held, queued, blocked'
     after:
