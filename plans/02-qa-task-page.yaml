@@ -50,6 +50,7 @@ groups:
     note: Drawn
     after:
     - X-page-parity
+    done: true
   - key: X-states-page
     title: Status and path grouped by Tested, Merged, Done; round 2 of a reopened task
     after:
