@@ -1,0 +1,15 @@
+plan: uat
+goal: Your testing
+groups:
+- group: uat
+  tasks:
+  - key: uat
+    title: Try the factory out and tell me what’s wrong
+    by: person
+  - key: X-uat-fixes
+    title: What you found is fixed
+releases:
+- needs:
+  - uat
+  when: tested
+  raises: middle

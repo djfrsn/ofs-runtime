@@ -1,0 +1,20 @@
+plan: skills
+goal: Skills, as the spec has them
+groups:
+- group: skills
+  tasks:
+  - key: a-factorys-skill-files
+    title: A factory’s skill files are found and listed
+    done: true
+  - key: X-skills-design
+    title: 'A design for you: which agents get which skills, and what that costs'
+  - key: X-skills-given
+    title: Agents can use the skills of the factory and of their worker
+    note: On every agent program we support
+  - key: X-skills-shown
+    title: Skills shown with their worker, and which ones a task used
+releases:
+- needs:
+  - skills
+  when: tested
+  raises: middle

@@ -1,0 +1,63 @@
+plan: measure-improve
+goal: Finish scorers, benchmarks and self-improvement
+paused: Paused on December 25. What is built stays, behind the experimental switch
+groups:
+- group: scorers
+  title: 'Scorers: grade finished work'
+  tasks:
+  - key: X-score-code
+    title: The judge reads the code itself
+  - key: X-score-trust
+    title: Grades stay hidden until you and the scorer agree
+  - key: X-score-quality
+    title: A quality scorer comes with every factory
+  - key: X-score-sampling
+    title: Scoring runs by itself on 1 task in 5
+  - key: label-20-tasks
+    title: Label 20 tasks for the quality scorer
+    by: person
+  - key: X-grades-used
+    title: Trusted grades feed benchmarks and self-improvement
+- group: benchmarks
+  title: 'Benchmarks: compare agent setups on your own past work'
+  tasks:
+  - key: X-bench-fair
+    title: 'Fair trials: an agent’s sandbox hides the answers'
+  - key: X-bench-queue
+    title: Runs wait in a queue and use only free places
+  - key: X-bench-checks
+    title: Five checks before a task counts
+  - key: X-bench-verdict
+    title: 'The verdict: best, most efficient, cheapest, or too close to call'
+  - key: X-bench-start
+    title: Start and follow a run from the page, and open any trial
+  - key: X-bench-isolation
+    title: 'Close the last gap: an agent could read earlier trials in an open control room'
+    note: Before scores are relied on
+  - key: X-bench-candidates
+    title: About 20 candidate tasks, checked and ready to choose from
+  - key: choose-benchmark
+    title: Choose the benchmark tasks and start the first comparison
+    by: person
+- group: self-improvement
+  title: 'Self-improvement: the factory proposes, you decide'
+  tasks:
+  - key: X-complaints
+    title: Agents report what slowed them down
+  - key: X-loop-items
+    title: Loops that watch for repeated problems
+  - key: X-propose-stage
+    title: Proposals you approve, send back or reject
+  - key: X-loop-form
+    title: A form for making your own loop
+  - key: X-loops-list
+    title: The list of loops, each with its switch
+  - key: X-improve-bench
+    title: Test a proposed change with a benchmark before you ship it
+releases:
+- needs:
+  - scorers
+  - benchmarks
+  - self-improvement
+  when: tested
+  raises: middle

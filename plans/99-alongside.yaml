@@ -1,0 +1,32 @@
+plan: alongside
+goal: Alongside, in no fixed order
+groups:
+- group: checks
+  title: Speed and trust in the checks
+  tasks:
+  - key: X-app-shards
+    title: Page tests split over two machines
+  - key: X-browser-missing
+    title: The ship gate says when a check never ran
+  - key: time-alarms-off-and
+    title: Time alarms off, and the budget check after each landing off
+    note: Landed 25 Dec. The two old alarms are closed
+    done: true
+- group: reviewers
+  title: Choosing reviewers
+  tasks:
+  - key: sonnet-and-gemini-neon
+    title: Sonnet and Gemini Neon tested on 20 outside pull requests
+    note: Sonnet found 14 of 23 serious bugs, Neon 6
+    done: true
+  - key: the-reviewer-test-for
+    title: The reviewer test for Sol
+    note: Sonnet stays, Sol only in an emergency
+    done: true
+- group: yours
+  title: Yours, whenever you like
+  tasks:
+  - key: risk-questions
+    title: Say go or no on the risk questions
+    note: I’d build it after the cleanup
+    by: person

@@ -1,0 +1,8 @@
+plan: one-point-zero
+goal: Version 1.0
+groups:
+- group: one-point-zero
+  tasks:
+  - key: release-1
+    title: Release 1.0
+    by: person

@@ -1,0 +1,28 @@
+plan: guarantees
+goal: Guarantees page and hill climbing
+groups:
+- group: guarantees-page
+  title: Guarantees
+  tasks:
+  - key: X-guarantees-fit
+    title: Fits the new task page
+  - key: X-guarantees-less
+    title: Shows less, in plain words
+  - key: X-guarantees-act
+    title: Switched-off buttons work, such as Measure again
+  - key: X-guarantees-limit
+    title: A notice when a task is over its spending limit
+- group: hill-climbing
+  title: Hill climbing
+  tasks:
+  - key: pick-hill-drawing
+    title: Pick one of the three hill climbing drawings, A, B or C
+    by: person
+  - key: X-hill-climbing
+    title: Build it
+releases:
+- needs:
+  - guarantees-page
+  - hill-climbing
+  when: tested
+  raises: middle

@@ -1,0 +1,65 @@
+plan: cleanup
+goal: Cleanup
+groups:
+- group: choices
+  title: The 13 choices you made
+  tasks:
+  - key: X-factory-kept
+    title: A task keeps the factory files it started with
+  - key: X-small-removals
+    title: Unused settings and commands go
+    note: 11 removed, each easy to bring back
+  - key: X-setup-in-repo
+    title: Setup steps start in the repository
+  - key: X-agent-choice
+    title: One way to choose the agent, in place of four
+    note: Choice 8, on the PC
+  - key: X-landing-says
+    title: A landing stage says that it lands
+    note: Choice 9
+    after:
+    - X-merge-then-test
+  - key: X-unused-page-code
+    title: 4,200 lines of page code that nothing shows are gone
+  - key: X-sizes-moved
+    title: Sizes used only once move to where they are used
+    note: Choice 11
+  - key: splitting-ofs-resolve-and
+    title: Splitting ofs resolve, and dropping GitHub’s merge queue
+    note: 'Choices 12 and 13: you said no'
+    dropped: true
+- group: no-lock-in
+  title: 'No lock-in: our opinions are defaults you can replace'
+  tasks:
+  - key: X-review-rules
+    title: What sends work back from a review is a file in the factory
+  - key: two-removed-settings-are
+    title: Two removed settings are back
+    landed:
+    - 488
+  - key: X-start-branch
+    title: Start a task from any branch, and land there
+  - key: X-agent-branch
+    title: Leave the branch to the agent, who may make one
+    after:
+    - X-start-branch
+  - key: X-epic-blueprints
+    title: 'Two example blueprints: land on a long branch, and pick changes from it into pull requests'
+    after:
+    - X-start-branch
+- group: survey
+  title: Safe cleanup, no decision needed
+  tasks:
+  - key: X-task-record
+    title: One record for each task, described once
+  - key: X-quiet-options
+    title: Options that do nothing go, or say so
+  - key: X-survey-items
+    title: Smaller items from the four code surveys
+releases:
+- needs:
+  - choices
+  - no-lock-in
+  - survey
+  when: tested
+  raises: middle

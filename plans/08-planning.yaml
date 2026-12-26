@@ -1,0 +1,23 @@
+plan: planning
+goal: 'Planning: a big request becomes a plan of tasks'
+groups:
+- group: planning
+  tasks:
+  - key: X-plan-engine
+    title: Make a plan and decide, with the engine that runs it
+  - key: X-plan-run
+    title: Run a plan and follow it on its page
+  - key: X-plan-priority
+    title: Priority, due date and daily budget
+  - key: X-plan-change
+    title: Change a plan while it runs, or keep it for later
+  - key: X-plan-test
+    title: Test the whole, then turn it on
+    note: Includes the spending limit, off by default
+  - key: X-plan-templates
+    title: Templates and artifacts
+releases:
+- needs:
+  - planning
+  when: tested
+  raises: middle

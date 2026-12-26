@@ -1,0 +1,150 @@
+plan: qa-task-page
+goal: QA, and the task page as designed
+groups:
+- group: task-page
+  title: The task page
+  tasks:
+  - key: X-page-folds
+    title: Lists fold the same way, and risk is clear at a glance
+  - key: X-pull-mark
+    title: Pull request marks with their checks
+  - key: X-page-evidence
+    title: One row for each criterion, unmet first
+  - key: X-page-messages
+    title: Messages are readable and fold when long
+  - key: X-page-path
+    title: A shorter path through the stages
+  - key: X-page-files
+    title: Changed files open in place
+  - key: titles-written-by-a
+    title: Titles written by a small model
+    landed:
+    - 413
+    - 450
+  - key: X-page-window
+    title: Only the timeline scrolls, and it opens on the current stage
+  - key: X-page-question
+    title: A question to you sits where the message box is
+  - key: X-say-when
+    title: A message can wait until the turn ends
+  - key: X-page-send
+    title: Message any worker, now or after its turn
+    after:
+    - X-page-question
+    - X-say-when
+  - key: X-task-fixes
+    title: Your seven fixes from today
+    after:
+    - X-page-question
+    - X-hover-card
+    - X-experimental
+  - key: X-page-parity
+    title: 'Every state as drawn: finished, failed, cancelled, held, queued, blocked'
+    after:
+    - X-page-send
+    - X-task-fixes
+  - key: X-earlier-stages
+    title: A button in the timeline that brings back the earlier stages, closed
+    note: Waits for the drawing
+    after:
+    - X-page-parity
+  - key: X-states-page
+    title: Status and path grouped by Tested, Merged, Done; round 2 of a reopened task
+    after:
+    - X-page-parity
+    - X-task-states
+    - X-task-reopen
+- group: merged-to-running
+  title: From merged to running
+  tasks:
+  - key: X-test-groups
+    title: 'Merge first, keep testing after: every test file names its group'
+    note: Data, protection or ordinary
+  - key: X-merge-then-test
+    title: 'Merge first, keep testing after: the switch itself, as a 20-task trial'
+  - key: X-releases
+    title: Each tested version is released by itself
+    after:
+    - X-merge-then-test
+  - key: X-deploys
+    title: The newest release is put to work by itself, and taken back when it is not healthy
+    after:
+    - X-releases
+  - key: X-task-states
+    title: The runtime sums many stages up in the states a factory names
+  - key: X-task-reopen
+    title: A finished task can be opened again, as round 2
+    after:
+    - X-start-branch
+    - X-task-states
+  - key: X-version-done
+    title: A version is marked done in one place, and what is wrong goes back with a note
+    after:
+    - X-states-page
+    - X-releases
+- group: qa
+  title: 'QA: check work again after it lands'
+  tasks:
+  - key: X-qa-record
+    title: Bugs are recorded against the task that caused them
+  - key: numbers-on-what-the
+    title: Numbers on what the reviewer blocks, and why
+    landed:
+    - 409
+    - 411
+  - key: X-qa-agent
+    title: A second agent tries to break a landed change
+  - key: X-history-properties
+    title: 'Generated tests of a task’s history: hundreds of odd sequences, one rule'
+  - key: X-check-cost
+    title: A weekly look at what checking costs, in place of the alarms; switched off
+  - key: X-qa-first-ten
+    title: First ten checks, started by hand
+  - key: X-red-names-task
+    title: A red test on main names the task that caused it
+  - key: X-reviewer-weak-spots
+    title: Weak spots of the reviewer become proposals
+  - key: X-qa-page
+    title: The QA page
+- group: core-pages
+  title: Every core page
+  tasks:
+  - key: X-branch-page
+    title: The branch button in New task
+    after:
+    - X-agent-branch
+  - key: X-experimental
+    title: One switch hides scorers, benchmarks and self-improvement
+  - key: X-hover-card
+    title: The hover card says what a task is doing right now
+  - key: X-factory-numbers
+    title: Each factory’s own three numbers in its top bar
+  - key: X-sidebar-counts
+    title: Running and waiting counts in the sidebar, with a list of what runs
+    after:
+    - X-experimental
+  - key: X-wide-screen
+    title: Pages stand in the middle of a large screen, and a document can fill the page
+    after:
+    - X-hover-card
+    - X-factory-numbers
+  - key: X-page-polish
+    title: Your remarks from today, in one batch
+    after:
+    - X-page-send
+  - key: X-fewer-words
+    title: Labels and marks in place of sentences, on every page
+  - key: X-core-pages-walk
+    title: 'Each core page walked as a user: what is in the way, what can go'
+    note: A list for you to decide on
+    after:
+    - X-task-fixes
+    - X-page-send
+releases:
+- needs:
+  - task-page
+  - merged-to-running
+  - qa
+  - core-pages
+  when: tested
+  raises: middle

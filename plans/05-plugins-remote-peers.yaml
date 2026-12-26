@@ -1,0 +1,18 @@
+plan: plugins-remote-peers
+goal: Plugins, remote access and peer to peer
+groups:
+- group: plugins-remote-peers
+  tasks:
+  - key: X-qa-plugin
+    title: Outside QA tools report through a plugin
+  - key: X-remote-design
+    title: One design for remote runners, linked factories and a hub
+  - key: X-remote-runners
+    title: Remote access and runners on other machines
+  - key: X-peers
+    title: Factories work together without a hub
+releases:
+- needs:
+  - plugins-remote-peers
+  when: tested
+  raises: middle

@@ -1,0 +1,20 @@
+plan: up-to-date
+goal: Bring both factories up to date
+groups:
+- group: up-to-date
+  tasks:
+  - key: the-mac-and-the
+    title: The Mac and the PC run today’s code
+    done: true
+  - key: the-pc-lands-its
+    title: The PC lands its own work
+    done: true
+  - key: highrisk-changes-get-the
+    title: High-risk changes get the stronger review
+    landed:
+    - 464
+    - 468
+  - key: the-pc-factory-starts
+    title: The PC factory starts with the computer
+    note: Not yet proven by a real restart
+    done: true
