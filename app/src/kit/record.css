@@ -259,6 +259,13 @@
     calc(var(--ofs-border-width) - var(--ofs-space-2)) auto;
 }
 
+/* On a phone its quiet buttons have less room at their ends: two stand beside a short ticket. */
+@container style(--ofs-phone: 1) {
+  .ofs-record-page-act > .kit-button[data-look="ghost"] {
+    padding-inline: var(--ofs-space-2);
+  }
+}
+
 /* The line of the state is as wide as the head, so its act stands at the head's end. */
 .ofs-record-page-marks:has(> .ofs-record-page-act) {
   align-self: stretch;

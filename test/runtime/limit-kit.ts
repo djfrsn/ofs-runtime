@@ -112,6 +112,9 @@ export async function limitedHome(
   let running = 0;
   /** The words of the thought each turn reports at its start; without any it only says that it began. */
   let thinks = "";
+  /** Ends the first turn that thinks: the next one was asked. Before that turn there is none. */
+  let followed: (() => void) | undefined;
+  let holdsFirst = false;
   const rest = scriptTable(sampleRules());
 
   const answer = async (turn: TurnRequest): Promise<FakeReply> => {
@@ -127,7 +130,15 @@ export async function limitedHome(
       { after: 0, at: new Date(at).toISOString(), text: thinks },
     ];
     turn.onToolCalls?.([], () => ({ output: new Map(), thoughts }));
+    followed?.();
     try {
+      // Not a time: on a busy machine the runner looks for other work later than any that is chosen.
+      if (holdsFirst) {
+        holdsFirst = false;
+        await new Promise<void>((resolve) => {
+          followed = resolve;
+        });
+      }
       // Long enough for the runner to look for other work meanwhile.
       await new Promise((resolve) => setTimeout(resolve, 10));
       if (refused) throw refusal(agent, limit);
@@ -174,9 +185,13 @@ export async function limitedHome(
     clock,
     asked,
     limit: (agent: string, limit: Limit) => limits.set(agent, limit),
-    /** From now on each turn reports a thought with these words as it begins. */
+    /**
+     * From now on each turn reports a thought with these words as it begins, and the first of them
+     * runs until another turn is asked beside it: where none ever is, the test runs out of time.
+     */
     think: (words: string) => {
       thinks = words;
+      holdsFirst = true;
     },
     /** How many tasks run at once on the machine. */
     parallel: (parallelRuns: number) =>
