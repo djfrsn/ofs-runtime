@@ -256,7 +256,7 @@ groups:
     note: Owner 12-26; the look took 25 s
   - key: X-linux-shards
     title: Linux test shards well under their time limit
-    note: 'Architect''s finding 12-26: 239 of 240 s'
+    note: Done by the architect session outside the factory (owner 12-26)
   - key: X-reply-menu-test
     title: Worker menu test of the message box passes every time
     note: Failed one run in two under load for three agents, 12-26
