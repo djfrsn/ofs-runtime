@@ -48,6 +48,7 @@ groups:
     title: 'Two example blueprints: land on a long branch, and pick changes from it into pull requests'
     after:
     - X-start-branch
+    done: true
   - key: X-refused-commands
     title: Harmless commands of agents are no longer refused
     done: true
