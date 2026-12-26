@@ -394,7 +394,7 @@ describe("a lane that is deleted", () => {
     q.add("X-a", MAIN);
     removeLane(q, "Main");
     expect(q.view().lanes).toEqual([]);
-    expect(q.view().pool).toEqual({ slots: 2, tasks: [] });
+    expect(q.view().pool).toMatchObject({ slots: 2, tasks: [] });
     q.add("X-b", {});
     q.add("X-c", {});
     q.move(["X-a"], { lane: undefined, front: false });
@@ -429,7 +429,7 @@ const slots = (q: Opened, what: Parameters<typeof setSlots>[1], n: number) =>
 describe("slots", () => {
   it("AC11: are kept for benchmarks, automations and repairs, 0 when never set", () => {
     const q = twoLanes();
-    expect(q.view().slots).toEqual({
+    expect(q.view().slots).toMatchObject({
       total: 2,
       tasks: 2,
       benchmarks: 0,
@@ -441,7 +441,7 @@ describe("slots", () => {
     slots(q, "automations", 2);
     slots(q, "repairs", 1);
     q.again();
-    expect(q.view().slots).toEqual({
+    expect(q.view().slots).toMatchObject({
       total: 8,
       tasks: 4,
       benchmarks: 1,

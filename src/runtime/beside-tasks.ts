@@ -72,6 +72,16 @@ export class BesideTasks {
     for (const one of this.upkeep) one.look(entry, store);
   }
 
+  /** Fetches the factory's default branch for queued tasks that wait until others land there. */
+  fetch(
+    { entry, store }: { entry: RegisteredFactory; store: Store },
+    config: MachineConfig,
+    atOnce: boolean,
+  ): void {
+    if (this.mayStart(BESIDE))
+      this.work.fetchDefault(entry.path, { entry, store, config }, atOnce);
+  }
+
   /** What of it runs for no poll and no benchmark. */
   private get rest(): boolean {
     const { deliveries } = this.options;

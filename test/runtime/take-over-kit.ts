@@ -25,6 +25,7 @@ import { mockAdapterSetting } from "../harness/helpers.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import {
   cli,
+  type FactoryFiles,
   personEnv,
   present,
   taskIdFrom,
@@ -34,7 +35,7 @@ import {
 
 const built = useBuiltCli("quick");
 export const temp = useTemp();
-const FACTORY = "handed-factory";
+export const FACTORY = "handed-factory";
 
 /** How long a killed runner's task is held for it. */
 const LEASE_MS = 1000;
@@ -85,9 +86,10 @@ export let home: string;
 export let oldBuild: string;
 export let newBuild: string;
 
-/** A check that waits for the file that `change.txt` names, unless it says `none`. */
+/** A check that waits for the file that `change.txt` names, unless it says `none`; `fail` fails it. */
 const CHECK = `import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const go = readFileSync("change.txt", "utf8").trim();
+if (go === "fail") process.exit(1);
 if (go !== "none") {
   writeFileSync(go + ".checks", "");
   while (!existsSync(go)) await new Promise((r) => setTimeout(r, 5));
@@ -99,8 +101,17 @@ interface Limits {
   work?: { units: number };
 }
 
+interface HomeOptions
+  extends Pick<FactoryFiles, "reportXOfs" | "factoryExtra"> {
+  /** The folder the factory is written to, such as one in a repository. */
+  folder?: string;
+}
+
 /** A home whose factory's agent writes `change.txt` and is held where the request says so. */
-export async function homeWith(limits: Limits): Promise<void> {
+export async function homeWith(
+  limits: Limits,
+  { folder = temp("factory"), ...files }: HomeOptions = {},
+): Promise<string> {
   home = temp("home");
   oldBuild = entryOf("1.0.0");
   newBuild = entryOf("2.0.0");
@@ -112,7 +123,8 @@ export async function homeWith(limits: Limits): Promise<void> {
       limits,
     }),
   );
-  const dir = writeFactory(temp("factory"), {
+  const dir = writeFactory(folder, {
+    ...files,
     name: FACTORY,
     repositories: [],
     implementerExtra: "x-role: worker\n",
@@ -136,11 +148,14 @@ export async function homeWith(limits: Limits): Promise<void> {
   );
   const registered = await cli(["register", dir], { home });
   expect(registered.code, registered.err).toBe(0);
+  return dir;
 }
 
 /** Gives each test of the file such a home. */
 export const useHome = (limits: Limits): void =>
-  beforeEach(() => homeWith(limits));
+  beforeEach(async () => {
+    await homeWith(limits);
+  });
 
 interface Task {
   id: string;
@@ -167,7 +182,7 @@ export async function queue(name: string, check = "none"): Promise<Task> {
 }
 
 /** The task's events, read by a process that runs nothing. */
-export async function eventsOf({ id }: Task): Promise<OfsEvent[]> {
+export async function eventsOf({ id }: Pick<Task, "id">): Promise<OfsEvent[]> {
   const runtime = openRuntime({ env: personEnv({ OFS_HOME: home }) });
   try {
     const entry = present(runtime.factories()[0], "the factory");

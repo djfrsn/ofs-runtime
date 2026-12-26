@@ -74,6 +74,7 @@ const RUNTIME_ONLY = new Set([
   "session.configured",
   "turn.corrected",
   "slot.waited",
+  "queue.started",
   "turn.limited",
 ]);
 

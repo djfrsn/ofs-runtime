@@ -1,6 +1,7 @@
 /** The queue in words, as `ofs queue` prints it for a person. */
 import { actorText } from "../../exec/actor.js";
 import type { QueueChange } from "../../exec/queue-record.js";
+import type { LaneRuns } from "../../queue/lane-views.js";
 import type {
   QueueDraftView,
   QueueTaskView,
@@ -14,26 +15,44 @@ const plural = (n: number, word: string): string =>
 const isOver = ({ state }: QueueTaskView): boolean =>
   state === "landed" || state === "dropped";
 
+/** How a task stands that is no longer planned; undefined for one that is. */
+function overText({
+  state,
+  taskId,
+  removed,
+}: QueueTaskView): string | undefined {
+  if (removed === true) return "removed";
+  if (state === "queued" || state === "draft") return undefined;
+  if (state === "landed" || state === "dropped") return state;
+  const as = `${state} as ${taskId ?? "a task"}`;
+  return state === "started" ? as : `${as}: retry that, or put this back`;
+}
+
+/** What is new of a task. */
+function newsText({ news, was }: QueueTaskView): string | undefined {
+  return news ?? (was === undefined ? undefined : "changed");
+}
+
 /** How a task stands, in words; the first that holds it back leads. */
 function standing(task: QueueTaskView): string {
-  const { state, taskId, waitsFor, removed, news, was } = task;
-  if (removed === true) return "removed";
-  if (state === "started") return `started as ${taskId ?? "a task"}`;
-  if (state === "landed" || state === "dropped") return state;
-  const waits = waitsFor
+  const over = overText(task);
+  if (over !== undefined) return over;
+  const waits = task.waitsFor
     .filter(({ landed, dropped }) => !landed && dropped !== true)
     .map(({ key }) => key);
-  const words = [
-    ...(task.editing === true ? ["agent editing"] : []),
-    ...(task.paused ? ["paused"] : []),
-    ...(task.needsDetails ? ["needs details"] : []),
-    ...(waits.length > 0 ? [`waits for ${waits.join(", ")}`] : []),
-    ...(news === undefined ? [] : [news]),
-    ...(news === undefined && was !== undefined ? ["changed"] : []),
-    ...(task.byPerson ? ["a person does it"] : []),
-    ...(task.canStart ? ["can start"] : []),
+  const words: [boolean, string | undefined][] = [
+    [task.editing === true, "agent editing"],
+    [task.paused, "paused"],
+    [task.needsDetails, "needs details"],
+    [waits.length > 0, `waits for ${waits.join(", ")}`],
+    [true, newsText(task)],
+    [task.byPerson, "a person does it"],
+    [task.on !== null, `on ${task.on}`],
+    [task.canStart, task.held ?? "can start"],
   ];
-  return words.join(", ");
+  return words
+    .flatMap(([holds, word]) => (holds ? (word ?? []) : []))
+    .join(", ");
 }
 
 function rows(view: QueueView, keys: readonly string[]): string[] {
@@ -64,19 +83,56 @@ function draftLine(draft: QueueDraftView): string {
   ].join(", ");
 }
 
+/** What a lane runs and which of its tasks is next, under its name. */
+function runLines({ running, lent, next }: LaneRuns): string[] {
+  const lines: string[] = [];
+  if (running.length > 0)
+    lines.push(
+      `  running: ${running.join(", ")}${lent > 0 ? ` (${lent} in ${lent === 1 ? "a slot" : "slots"} lent to it)` : ""}`,
+    );
+  if (next !== null) {
+    const { key, task, why } = next;
+    const name = [key, task].filter((one) => one !== null).join(" as ");
+    lines.push(`  next: ${name}: ${why}`);
+  }
+  return lines;
+}
+
+function nextFreeLine(nextFree: QueueView["nextFree"]): string[] {
+  if (nextFree === null) return [];
+  if ("other" in nextFree)
+    return [`next free slot: ${nextFree.other}, which wait for one`];
+  const { lane, why } = nextFree;
+  const how = why === "owed" ? "is owed one" : "is lent one";
+  return [`next free slot: ${lane ?? "the queue"}, which ${how}`];
+}
+
 export function listText(factory: string, view: QueueView): string {
-  const { slots, lanes, pool, backlog, drafts } = view;
+  const { slots, lanes, pool, unplanned, backlog, drafts, nextFree } = view;
   const lines = [
     `queue of ${factory}, version ${view.version}${view.paused ? ", paused" : ""}`,
-    `${plural(slots.total, "slot")}: ${slots.tasks} for tasks, ${slots.benchmarks} for benchmarks, ${slots.automations} for automations, ${slots.repairs} for repairs`,
+    `${plural(slots.total, "slot")}: ${slots.tasks} for tasks, ${slots.benchmarks} for benchmarks, ${slots.automations} for automations, ${slots.repairs} for repairs; ${slots.used} in use`,
+    ...nextFreeLine(nextFree),
   ];
   if (pool !== undefined)
-    lines.push("", "Queue (no lanes)", ...rows(view, pool.tasks));
+    lines.push(
+      "",
+      "Queue (no lanes)",
+      ...runLines(pool),
+      ...rows(view, pool.tasks),
+    );
   for (const lane of lanes)
     lines.push(
       "",
       `${lane.name}  ${plural(lane.slots, "slot")}${lane.paused ? ", paused" : ""}`,
+      ...runLines(lane),
       ...rows(view, lane.tasks),
+    );
+  if (unplanned !== undefined)
+    lines.push(
+      "",
+      `${unplanned.name}  ${plural(unplanned.slots, "slot")}, started outside the queue`,
+      ...runLines(unplanned),
     );
   lines.push("", "Backlog", ...rows(view, backlog));
   if (drafts.length > 0) lines.push("", "Drafts", ...drafts.map(draftLine));

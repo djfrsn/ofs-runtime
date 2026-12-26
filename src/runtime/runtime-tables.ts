@@ -14,7 +14,7 @@ import { DatabaseSync } from "node:sqlite";
  * and it does not. That test sees no change of what the code does with a row, such as who may take
  * a slot or a lease: raise it for one by hand.
  */
-export const BESIDE_FORMAT = 1;
+export const BESIDE_FORMAT = 2;
 
 /** Who waits for a run slot, and whose slot goes first (`slots.ts`). */
 const QUEUE_TABLES = `

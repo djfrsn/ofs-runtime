@@ -21,17 +21,14 @@ import { trialTaskName } from "../measure/trial.js";
 import { endTask } from "../measure/trial-drive.js";
 import { keptRecord } from "../measure/trial-keep.js";
 import type { AgentDriver } from "../model/types.js";
-import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import type { RegisteredFactory } from "../registry/config.js";
 import { eventsOfEnd, finishRun, judgedAgain } from "./bench-end.js";
+import { placeFor, type Places } from "./bench-places.js";
 import { planSource } from "./bench-source.js";
+import { slotsAsked } from "./factory-slots.js";
 import { benchKey } from "./handover.js";
 import type { Runtime } from "./runtime.js";
-import {
-  shareOf,
-  type SlotAsker,
-  type SlotRequest,
-  type WaitedSlot,
-} from "./slots.js";
+import type { SlotRequest, WaitedSlot } from "./slots.js";
 
 /** What the runner gives each of its benchmark runs. */
 export interface RunnerSide {
@@ -50,14 +47,6 @@ export interface RunnerSide {
 export interface Look {
   run: LiveRun;
   state: BenchRunState;
-}
-
-/** What the trials of a look ask for their places with. */
-interface Places {
-  asker: SlotAsker;
-  /** The trials that got none, by the key they asked with. */
-  waits: Set<string>;
-  limits: MachineConfig["limits"];
 }
 
 /** What the trials run with, once the plan's factory was read. */
@@ -174,8 +163,9 @@ export class LiveRun {
   private judgeOpen(
     { work }: Ready,
     { state, unjudged }: { state: BenchRunState; unjudged: BenchAttempt[] },
-    { asker, waits, limits }: Places,
+    places: Places,
   ): boolean {
+    const { waits } = places;
     for (const attempt of unjudged) {
       const { index, judgeWaitsFor: agent = "" } = attempt;
       if (this.trials.has(index)) continue;
@@ -183,8 +173,8 @@ export class LiveRun {
       if (turn === "wait") continue;
       const asked = unjudged.some((other) => this.trials.has(other.index));
       if (turn === "try" && asked) continue;
-      const request = this.request(attempt, state.now, limits);
-      const slot = asker.tryAcquire(request);
+      const request = this.request(attempt, state.now, places);
+      const slot = placeFor(request, places);
       if (slot === undefined) {
         waits.add(`${request.factoryId}/${request.taskId}`);
         return false;
@@ -230,7 +220,7 @@ export class LiveRun {
   ): void {
     if (!now || status === "cancelling") return;
     if (next === undefined || places === undefined) return;
-    const request = this.request(next, now, places.limits);
+    const request = this.request(next, now, places);
     places.asker.tryAcquire({ ...request, limit: 0 });
     places.waits.add(`${request.factoryId}/${request.taskId}`);
   }
@@ -281,12 +271,13 @@ export class LiveRun {
   private startSome(
     work: BenchWork,
     { state, group }: { state: BenchRunState; group: BenchTrialState[] },
-    { asker, waits, limits }: Places,
+    places: Places,
   ): boolean {
+    const { waits } = places;
     const slots: { cell: BenchCell; slot: WaitedSlot }[] = [];
     for (const cell of group) {
-      const request = this.request(cell, state.now, limits);
-      const slot = asker.tryAcquire(request);
+      const request = this.request(cell, state.now, places);
+      const slot = placeFor(request, places);
       if (slot === undefined) {
         waits.add(`${request.factoryId}/${request.taskId}`);
         break;
@@ -308,17 +299,18 @@ export class LiveRun {
   private request(
     { configuration, task, trial }: BenchCell,
     now: boolean,
-    limits: MachineConfig["limits"],
+    { limits, kept }: Places,
   ): SlotRequest {
-    const request: SlotRequest = {
-      factoryId: this.entry.id,
+    const { entry, runtime } = this;
+    // One in a slot that is kept goes first for the slot alone.
+    const inKept =
+      kept === undefined ? { last: true } : { urgent: true, slotOnly: true };
+    return {
+      factoryId: entry.id,
       taskId: `${this.runId}/${configuration}/${task}/${trial}`,
-      limit: limits.parallelRuns,
-      ...(now ? { urgent: true } : { last: true }),
+      ...slotsAsked(entry, runtime.store(entry), limits),
+      ...(now ? { urgent: true } : inKept),
     };
-    const share = shareOf(this.entry, limits);
-    if (share !== undefined) request.share = share;
-    return request;
   }
 
   private launch(work: BenchWork, cell: BenchCell, slot: WaitedSlot): void {

@@ -3,6 +3,7 @@
  * The queue as the control room's server reads it: `GET /api/factory/<id>/queue`, and the tab Plans
  * once the queue holds the plans (docs/queue.md).
  */
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cli, useTemp } from "../runtime/helpers.js";
@@ -54,6 +55,22 @@ describe("GET /api/factory/<id>/queue", () => {
       version: 1,
       pool: { tasks: ["X-b"] },
       tasks: [{ key: "X-b", waitsFor: [{ key: "X-a", landed: true }] }],
+    });
+    const criteria = join(temp("criteria"), "c.md");
+    writeFileSync(criteria, "- It is there");
+    await s.queue("set", "X-b", "--request", "Do it", "--criteria", criteria);
+    expect(await read()).toMatchObject({
+      slots: { used: 0, own: false },
+      nextFree: { lane: null, why: "owed" },
+      pool: {
+        running: [],
+        lent: 0,
+        next: {
+          key: "X-b",
+          ready: true,
+          why: "no runner is there to start it (ofs start)",
+        },
+      },
     });
   });
 });

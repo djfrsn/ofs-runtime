@@ -115,7 +115,7 @@ text of an answer, the reason of a failure or a cancel, the note of a resolution
 and every path of the machine. Such text can hold anything, and what is once published is hard to
 take back.
 
-Also left out, and possible later as an optional field or a new type: who started the task, the
+Also left out, and possible later as an optional field or a new type: who started the task, that the queue started it (`queue.started`), the
 key of the item an automation started it for, a retry, the answers a gate declares, a
 delivery that failed, a new name of the task (`task.renamed`), what was found in its change after the merge (`qa.recorded`, [`ofs qa`](review.md#what-was-found-after-the-merge)) and the task of an agent that looks for it (`qa.asked`, `qa.assigned`), a mark it was given (`mark.given`, [`ofs mark`](execution.md#marks)), a correction of a past turn's model (`turn.corrected`), and what was done to a task from outside the factory (`task.intervened`,
 [`ofs note`](cli.md#recording-what-was-done-from-outside)). That last one is mostly

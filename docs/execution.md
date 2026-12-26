@@ -2079,8 +2079,9 @@ opens it to write.
 
 **Tasks that go first.** With `urgent: true` (a boolean, default `false`; anything else is an
 error of `ofs validate`) the tasks the trigger starts go first: such a task gets the next free
-run slot before every ordinary task of every factory on the machine, whichever process asks
-(`ofs start`, `ofs run`, `ofs resume`), and its commands get the next free units of the work
+run slot before every ordinary task of every factory that shares its slots, whichever process asks
+(`ofs start`, `ofs run`, `ofs resume`), or at once one of those
+[its factory keeps for repairs](queue.md#pauses-and-slots), and its commands get the next free units of the work
 pool. Nothing that runs is stopped. Of two such tasks the one that began to wait first gets the
 slot, and in the pool they take turns as others do. What it can and cannot do to the other tasks is in [work-pool.md](work-pool.md#a-task-that-goes-first). It is
 for work that others wait for, such as mending a branch no change can land on. The setting is
@@ -2392,8 +2393,11 @@ running steps. It keeps a row of its own beside the lock, with its heartbeat, un
   it has ended; the others go on in the new runner. The deliveries, the search and the upkeep wait
   together for the last of theirs.
 - **The limits** hold for the two together, without a share for either. The run slots
-  (`limits.parallelRuns` and a factory's share) and the work pool are rows of `runtime.db` that every
+  (a factory's own number, or `limits.parallelRuns` and a factory's share) and the work pool are rows of `runtime.db` that every
   process of the home counts.
+- **The queue.** A queued task is started in the one transaction that creates its task, and only while the
+  queue still has it waiting, so of two runners one starts it ([queue.md](queue.md#which-task-starts)). A pause and
+  the state of each task are in the store and hold for the new one.
 - **When the old runner dies**, the leases of its tasks run out and the new one takes them over, as
   after any runner that died. **When the new one dies** while the old one still has steps, the old one
   takes the lock back and starts steps again: once the new one's process is gone and its last
@@ -2414,7 +2418,7 @@ running steps. It keeps a row of its own beside the lock, with its heartbeat, un
 - **It is refused**, before anything is written, when the two builds have different formats of the
   state store or of the events: the new build would change the store under the old runner. So it is
   when their `BESIDE_FORMAT` differs ([`runtime-tables.ts`](../src/runtime/runtime-tables.ts)): one
-  number for the tables of `runtime.db` both use (slots, waiters, the work pool, the lock) and for how
+  number for the tables of `runtime.db` both use (slots, waiters, the work pool, the lock), for who may take a slot and for how
   long a heartbeat and a lease hold. Each runner writes all three down when it starts; one that did
   not is of an older build and is refused too. A plain `ofs start` beside a runner that still hands over is held to the same.
 - **The record.** `runner.handover` ([events.md](events.md#runners)) goes into the log of each task

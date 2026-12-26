@@ -60,10 +60,20 @@ const taskSchema = z.object({
   feature: content.feature.default(null),
   note: content.note.default(null),
   state: z
-    .enum(["draft", "queued", "started", "landed", "dropped"])
+    .enum([
+      "draft",
+      "queued",
+      "started",
+      "landed",
+      "failed",
+      "cancelled",
+      "dropped",
+    ])
     .default("draft"),
-  /** The task of the factory that does it. */
+  /** The task of the factory that does it, or that failed or was cancelled. */
   taskId: z.string().nullable().default(null),
+  /** The newest task of its key that had failed or was cancelled when it was queued: it says nothing of it. */
+  past: z.string().nullable().default(null),
   paused: z.boolean().default(false),
   /** A person does it, no agent. Only an import says so. */
   byPerson: z.boolean().default(false),
@@ -87,6 +97,7 @@ export type QueueTask = z.infer<typeof taskSchema>;
 const laneSchema = z.object({
   /** `null` for the pool: the one lane of a queue without lanes. */
   name: z.string().nullable().default(null),
+  /** For tasks. The pool has all of the factory's, and none are written for it. */
   slots: z.number().default(0),
   paused: z.boolean().default(false),
   tasks: z.array(z.string()).default([]),
@@ -132,10 +143,13 @@ export type Reserved = (typeof RESERVED)[number];
 /** As `limits.parallelRuns` is when a machine sets none. */
 const FIRST_SLOTS = 2;
 
+/** The lane that tasks started outside the queue count in; a person may add it to give it slots. */
+export const UNPLANNED = "Unplanned";
+
 const queueSchema = z.object({
   paused: z.boolean().default(false),
-  /** All slots of the factory; the reserved ones are among them. */
-  total: z.number().default(FIRST_SLOTS),
+  /** The number a person gave the factory; `null`: what the machine's config gives it. */
+  total: z.number().nullable().default(null),
   benchmarks: z.number().default(0),
   automations: z.number().default(0),
   repairs: z.number().default(0),
@@ -150,8 +164,12 @@ const queueSchema = z.object({
 
 export type Queue = Omit<
   z.infer<typeof queueSchema>,
-  "lanes" | "drafts" | "plans"
+  "lanes" | "drafts" | "plans" | "total"
 > & {
+  /** All slots of the factory; the reserved ones are among them. */
+  total: number;
+  /** The number is the factory's own; else it is the machine's (`facts.ts` puts it here). */
+  own: boolean;
   /** Never empty: a queue without lanes has the pool. */
   lanes: Lane[];
   drafts: Draft[];
@@ -199,21 +217,28 @@ export function fieldsOf(rows: readonly QueueField[]): Fields {
 
 const POOL = "pool";
 
-export function queueOf(fields: Fields): Queue {
+/** `first`: the number of slots of a factory that has none of its own. */
+export function queueOf(fields: Fields, first = FIRST_SLOTS): Queue {
   const of = (thing: string) => Object.fromEntries(fields.get(thing) ?? []);
-  const { lanes, drafts, plans, ...rest } = queueSchema.parse(of("queue"));
-  const first =
-    lanes.length === 0 ? { slots: rest.total - reservedOf(rest) } : {};
+  const { lanes, drafts, plans, total, ...rest } = queueSchema.parse(
+    of("queue"),
+  );
+  const reserved = reservedOf(rest);
+  const all = total ?? Math.max(first, reserved + 1);
   const tasks = new Map<string, QueueTask>();
   for (const thing of fields.keys())
     if (thing.startsWith("task:"))
       tasks.set(thing.slice("task:".length), taskSchema.parse(of(thing)));
   return {
     ...rest,
+    total: all,
+    // What is kept for other work comes out of a number of the factory's own.
+    own: total !== null || reserved > 0,
     // Until a lane was added or deleted only what differs from an empty pool is written.
-    lanes: (lanes.length === 0 ? [POOL] : lanes).map((id) =>
-      newLane(id, laneSchema.parse({ ...first, ...of(`lane:${id}`) })),
-    ),
+    lanes: (lanes.length === 0 ? [POOL] : lanes).map((id) => {
+      const lane = newLane(id, laneSchema.parse(of(`lane:${id}`)));
+      return lane.name === null ? { ...lane, slots: all - reserved } : lane;
+    }),
     drafts: drafts.map((id) =>
       newDraft(id, draftSchema.parse(of(`draft:${id}`))),
     ),
@@ -239,19 +264,23 @@ function said(
 }
 
 export function flat(queue: Queue): Fields {
-  const { lanes, drafts, plans, tasks, ...rest } = queue;
+  const { lanes, drafts, plans, tasks, total, own, ...rest } = queue;
   const fields: Fields = new Map();
   fields.set(
     "queue",
     said(queueSchema, {
       ...rest,
+      total: own ? total : null,
       lanes: lanes.map(({ id }) => id),
       drafts: drafts.map(({ id }) => id),
       plans: plans.map(({ name }) => name),
     }),
   );
   for (const lane of lanes)
-    fields.set(`lane:${lane.id}`, said(laneSchema, lane));
+    fields.set(
+      `lane:${lane.id}`,
+      said(laneSchema, lane.name === null ? { ...lane, slots: 0 } : lane),
+    );
   for (const draft of drafts)
     fields.set(`draft:${draft.id}`, said(draftSchema, draft));
   for (const plan of plans)

@@ -127,8 +127,17 @@ function assertWaiting(key: string, task: QueueTask): void {
   throw new QueueError(
     task.removed !== null
       ? `${key} was removed from its draft: restore it first`
-      : `${key} ${task.state === "started" ? `has started${task.taskId === null ? "" : ` as ${task.taskId}`}` : `was ${task.state}`} and can no longer be moved or changed`,
+      : `${key} ${stateWords(key, task)}`,
   );
+}
+
+/** Why a task that began or ended is not moved or changed. */
+function stateWords(key: string, { state, taskId }: QueueTask): string {
+  const as = taskId === null ? "" : ` as ${taskId}`;
+  if (state === "failed" || state === "cancelled")
+    return `${state === "failed" ? "" : "was "}${state}${as}: retry that task, or put it back with ofs queue put-back ${key} before it is moved or changed`;
+  const did = state === "started" ? `has started${as}` : `was ${state}`;
+  return `${did} and can no longer be moved or changed`;
 }
 
 // ---------------------------------------------------------------------------
@@ -383,6 +392,17 @@ export function dropTask(queue: Queue, writer: Writer, key: string): Done {
   queue.tasks.set(key, { ...task, removed });
   const { draft } = place;
   return { summary: `removed ${key} from the draft ${draft.name}`, draft };
+}
+
+/** Queues a task again that failed or was cancelled, where it stands: it may start once more. */
+export function putBack(queue: Queue, key: string): Done {
+  const task = taskNamed(queue, key);
+  if (task.state !== "failed" && task.state !== "cancelled")
+    throw new QueueError(
+      `${key} did not fail and was not cancelled, so there is nothing to put back`,
+    );
+  queue.tasks.set(key, { ...task, state: "queued", taskId: null });
+  return { summary: `put ${key} back: it can start again`, task: key };
 }
 
 /**

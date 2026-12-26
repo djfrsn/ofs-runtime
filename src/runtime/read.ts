@@ -471,12 +471,9 @@ export class ReadHome implements StoreSource {
     return repos;
   }
 
-  /** Run slots in use and the limit, and whether an `ofs start` process is alive. */
-  machine(): MachineStatus & { limit: number } {
-    return {
-      ...readMachineStatus(this.env, { now: this.now }),
-      limit: this.config().limits.parallelRuns,
-    };
+  /** Run slots in use and who waits for one, and whether an `ofs start` process is alive. */
+  machine(): MachineStatus {
+    return readMachineStatus(this.env, { now: this.now });
   }
 
   close(): void {

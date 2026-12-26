@@ -56,6 +56,7 @@ const KIND_OF_TYPE = new Map<string, VisitEventKind>([
   ["step.committed", "runtime"],
   ["work.stopped", "runtime"],
   ["slot.waited", "runtime"],
+  ["queue.started", "runtime"],
   ["visit.counted", "runtime"],
   ["turn.corrected", "runtime"],
   ["workspace.prepared", "runtime"],

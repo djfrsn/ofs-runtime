@@ -3617,8 +3617,9 @@ what to write.
 
 ### `ofs queue <command> [--factory F] [--json] [--from <version>]`
 
-The tasks that are planned and not started: in lanes, in the Backlog and in drafts. What each of these
-is, and what a change does to the order, is in [`queue.md`](queue.md). Nothing here starts a task.
+The tasks that are planned: in lanes, in the Backlog and in drafts. What each of these
+is, and what a change does to the order, is in [`queue.md`](queue.md). No command here starts a task: `ofs start`
+does, [each in its turn](queue.md#which-task-starts).
 
 ```console
 $ ofs queue lane add Search
@@ -3639,9 +3640,10 @@ order now: X-index, X-page, X-help
 version 5
 $ ofs queue list
 queue of shop-factory, version 5
-2 slots: 2 for tasks, 0 for benchmarks, 0 for automations, 0 for repairs
+2 slots: 2 for tasks, 0 for benchmarks, 0 for automations, 0 for repairs; 0 in use
 
 Search  2 slots
+  next: X-index: it has no request or no criterion
   X-index  Build the index  (needs details)
   X-page  The page of results  (needs details, waits for X-index)
   X-help  The help page  (needs details)
@@ -3652,7 +3654,7 @@ Backlog
 
 | Command | What it does |
 | --- | --- |
-| `list` | The lanes, the Backlog and the drafts. `--json` has every task in full |
+| `list` | The lanes, the Backlog and the drafts; for each lane what runs, which task is next and why it has not started, and who gets the next free slot. `--json` has every task in full |
 | `show <key> [--document <name>]` | One task in full, or the text of one of its documents |
 | `add <key> --title <text>` | Adds a task to the end of `--lane <lane>`, to its `--front`, or to the `--backlog` |
 | `set <key>` | Changes what the options name, and nothing else |
@@ -3660,10 +3662,11 @@ Backlog
 | `move <key...>` | Moves tasks together: `--top`, `--up`, `--down`, `--end`, `--before <key>`, `--lane <lane> [--front]`, `--queue [--front]` (the only lane, or the queue without lanes) or `--backlog` |
 | `drop <key>` | Decides against a queued task, or removes one from its draft |
 | `restore <key>` | Brings back a task removed from its draft, or gives a changed one the text it had |
+| `put-back <key>` | Lets a task that failed or was cancelled start again, as a new task. For a person |
 | `pause [<key>]`, `resume [<key>]` | The whole queue, a lane (`--lane <lane>`) or a task |
 | `lane add <name>`, `rename <lane> <name>`, `delete <lane>`, `order <lane...>` | The lanes. `order` names each once |
 | `lane slots <lane> <number>` | Gives a lane so many slots; the others share the rest |
-| `slots <what> <number>` | `total`, `benchmarks`, `automations` or `repairs` |
+| `slots <what> <number>` | `total`, the most of the factory's work that runs at once, or how many of those are kept for `benchmarks`, `automations` or `repairs`. Either gives the factory [a number of its own](queue.md#pauses-and-slots) |
 | `draft new <name> [--about <text>]`, `rename <draft> <name>`, `show <draft>` | Makes a draft, names it anew, shows it with what is new, changed and removed |
 | `draft add <draft> <key> --title <text>` | Adds a task to a draft. `set`, `attach`, `move` and `drop` work on it as on any other |
 | `draft commit <draft> [--lane <lane>] [--front]` | Puts its tasks in a lane, in their order, and closes it |
@@ -3681,8 +3684,8 @@ as `ofs run` reads it), `--after <key>`, `--files <path>`, `--branch <name>`,
 `--after`, `--files` and `--attach` may be given several times. With `set`, an empty text empties the
 field, and `--after` and `--files` give the whole list anew. `<key>` is the ticket the task will have.
 
-**A person and an agent may use every command**, and the history says which of them it was; `draft
-done` alone is an agent's. A person may leave out `--from`. An agent gives it with every write but
+**A person and an agent may use every command** but two, and the history says which of them it was: `draft
+done` is an agent's, and `put-back` a person's. A person may leave out `--from`. An agent gives it with every write but
 `draft new`, `draft done`, `draft seen` and `import`: it is the version its last read or write printed. When
 the queue was changed since, the command names each change, writes nothing and exits with 2.
 

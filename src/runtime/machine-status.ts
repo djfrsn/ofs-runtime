@@ -19,6 +19,7 @@ import {
   slotRowsSchema,
 } from "./machine-rows.js";
 import { HEARTBEAT, presenceAt } from "./presence.js";
+import { waitingIn } from "./slots.js";
 
 /** The runner, with its build's version when it wrote one down. */
 interface ShownRunner extends RuntimeProcessInfo {
@@ -33,6 +34,8 @@ export interface MachineStatus {
   present: boolean;
   /** Live slot holders (stale ones left out). */
   slots: SlotHolder[];
+  /** The tasks a live process waits for a slot for. */
+  waiting: ReturnType<typeof waitingIn>;
   runtimeProcess?: ShownRunner;
   /** The runners that hand over, the oldest first, also those that are silent. */
   handingOver: LeavingRunner[];
@@ -47,7 +50,8 @@ export function readMachineStatus(
   timing: MachineTiming = {},
 ): MachineStatus {
   const file = join(ofsHome(env), "runtime.db");
-  if (!existsSync(file)) return { present: false, slots: [], handingOver: [] };
+  if (!existsSync(file))
+    return { present: false, slots: [], waiting: [], handingOver: [] };
   const staleMs = timing.staleMs ?? HEARTBEAT.staleMs;
   const presenceOf = presenceAt((timing.now ?? Date.now)(), staleMs);
   const db = new DatabaseSync(file, { readOnly: true, timeout: 2000 });
@@ -64,7 +68,11 @@ export function readMachineStatus(
           .filter((s) => presenceOf(s.pid, s.heartbeatAt) === "alive")
       : [];
     const handingOver = leavingRunners(db, presenceOf);
-    const out: MachineStatus = { present: true, slots, handingOver };
+    const waiting =
+      has("urgent_waiters") && has("waiters")
+        ? waitingIn(db, (pid, at) => presenceOf(pid, at) !== "alive")
+        : [];
+    const out: MachineStatus = { present: true, slots, waiting, handingOver };
     const r = has("processes")
       ? processRowSchema.parse(
           db.prepare("SELECT * FROM processes WHERE name = 'start'").get(),

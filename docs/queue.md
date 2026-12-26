@@ -1,11 +1,12 @@
 # The queue
 
-The queue of a factory holds the work that is planned and not started: every task with its whole
+The queue of a factory holds the work that is planned: every task with its whole
 request, its acceptance criteria and its documents, in the order it is to be done. A person and their
 agents write it with [`ofs queue`](cli.md#the-queue), and the control room reads it.
 
-**The queue starts nothing yet.** The runner does not read it: lanes, slots and pauses say what is
-meant to happen, and `ofs run` starts a task as before. The control room has no page that changes it.
+**The runner starts what is in it.** While `ofs start` runs, each slot that frees goes to
+[the next ready task](#which-task-starts) of the lane whose turn it is. `ofs run` starts a task by hand as
+before. The control room has no page that changes the queue.
 
 | File | What it does |
 | --- | --- |
@@ -13,10 +14,13 @@ meant to happen, and `ofs run` starts a task as before. The control room has no 
 | `src/queue/model.ts` | What a queue holds, and how it is made of fields |
 | `src/queue/order.ts`, `slots.ts` | The rule of the order; the sums of the slots |
 | `src/queue/edits.ts`, `lanes.ts`, `drafts.ts`, `undo.ts` | What can be done with it (pure) |
-| `src/queue/facts.ts`, `read-facts.ts` | What has started and landed |
+| `src/queue/facts.ts`, `read-facts.ts` | What has started, ended and landed |
+| `src/queue/choose.ts`, `load.ts` | Who gets the next free slot (pure); what runs and what is ready |
+| `src/runtime/queue-desk.ts`, `give-slots.ts` | The runner's side: whose turn it is, and the start |
+| `src/runtime/factory-slots.ts` | How many tasks a factory may run at once |
 | `src/queue/history.ts` | Which changes are about a task |
 | `src/queue/write.ts` | The one way it is written |
-| `src/queue/view.ts` | The one way it is read, for the command and the control room |
+| `src/queue/view.ts`, `lane-views.ts` | The one way it is read, for the command and the control room |
 | `src/queue/import.ts`, `export.ts`, `documents.ts` | Plans kept as files, YAML, documents |
 | `src/queue/plans.ts` | The queue as the tab Plans reads it |
 
@@ -25,22 +29,24 @@ meant to happen, and `ofs run` starts a task as before. The control room has no 
 A task has a **key**, which is the ticket its task will carry, and a title. The rest may come later:
 request, criteria, documents (`.html`, `.htm`, `.md`, `.txt`, with the limits of `ofs run --attach`), the keys it waits
 for (`after`), the files it expects to change, the branch it starts from and lands on, the machine that
-does it (`on`), the feature it is grouped by, and a note.
+does it (`on`), the feature it is grouped by, and a note. The machine is named by its host name, whatever
+its capitals and without what follows the first dot. A task for another machine does not start on this one.
 
-A task without a request or without a criterion **needs details**: it can be planned and moved, and is never
-said to be ready to start.
+A task without a request or without a criterion **needs details**: it can be planned and moved, and does
+not start.
 
 | State | When |
 | --- | --- |
 | `draft` | It is in a draft |
 | `queued` | It stands in a lane or in the Backlog |
-| `started` | A task of the factory carries its key as ticket and did not fail and was not cancelled |
+| `started` | A task of the factory carries its key as ticket, whether the runner or a person started it, and did not fail and was not cancelled. One that failed and was [resolved](cli.md#resolved-by-the-runtime) counts too |
+| `failed`, `cancelled` | That task did. It does not start again by itself: a person retries the task (`ofs retry`), or puts the key back in the queue (`ofs queue put-back <key>`), and then a new task is started for it |
 | `landed` | A commit of the default branch has the line `Ticket: <key>`; or all pull requests an import listed for it are on that branch; or the import said it was done |
 | `dropped` | It was decided against. Nothing waits for it |
 
-`started` and `landed` are worked out at every read. The next write records them, as a change of the runtime's. When a
-task that did the work fails or is cancelled, its key is queued again. A key that has started or
-ended can no longer be moved or changed. An `after` may name a key the queue does not have: it is
+All but `draft`, `queued` and `dropped` are worked out at every read. The runner and the next write record them, as a change of the
+runtime's. What failed or was cancelled before its key was queued, or put back, says nothing of it. A key that
+has started or ended can no longer be moved or changed. An `after` may name a key the queue does not have: it is
 waited for until a commit names it.
 
 ## Lanes, the pool and the Backlog
@@ -68,13 +74,70 @@ started or ended is shown in the lane beside it.
 ## Pauses and slots
 
 The queue, a lane and a task are paused each by itself. A task can start only when none of the three
-is; resuming one leaves the others as they are.
+is; resuming one leaves the others as they are. A pause starts nothing new and stops nothing that runs, and a
+paused lane lends its slots. A pause is in the store, so it holds after a restart and a takeover. It is about
+queued tasks: one that has started goes on, and `ofs run` starts one all the same.
 
-The factory has a number of slots, 2 until it is set. Some can be kept for benchmarks, automations and
-repairs, none until they are set. The rest is for tasks, never less than one, and the lanes share all
+**The factory's number.** A factory has a number of slots: the most of its work that runs at once. Until a
+person sets it (`ofs queue slots total`) it is what the machine's config gives the factory,
+[`limits.parallelRuns` or its part of `limits.factories`](config.md#what-the-limits-mean-now), and the
+factories without a number of their own share `limits.parallelRuns` as before. One with its own number shares with no other.
+
+Some slots can be kept for benchmarks, automations and
+repairs, none until they are set. Keeping one makes the factory's number its own, as it is then. The rest is for tasks, never less than one, and the lanes share all
 of it: setting one lane's number, or the factory's, divides what is left among the others in the ratio
-they have. A new lane takes one slot from the lane with the most, or has none when that lane has only one. These
-numbers are the queue's own; they do not change [`limits.parallelRuns`](config.md).
+they have. A new lane takes one slot from the lane with the most, or has none when that lane has only one. A
+lane with no slots runs only in slots that are lent to it.
+
+With a higher number, ready tasks start at the runner's next look. With a lower one nothing is stopped, and nothing starts
+until fewer run than it says. A task that waits for a person's answer, for a time or for a usage limit holds no slot.
+
+## Which task starts
+
+A queued task is **ready** when it stands in a lane, has its details, is not paused, is not marked as
+done by a person, is for this machine, and everything it waits for has landed. Nothing in a draft or in the Backlog is.
+
+A free slot goes to the first of these that has something ready:
+
+1. A repair, which is a task of an automation with [`x-ofs.poll.urgent`](execution.md#poll-triggers), and the
+   next step of a task whose gate was answered or whose command asked to be run again
+   ([Work that was accepted](work-pool.md#work-that-was-accepted)). Among them the one that began to wait first.
+2. Benchmarks, and then tasks of other automations, that run fewer than the slots kept for them.
+3. The lanes, by the rule below.
+4. Tasks of automations, and then trials of benchmarks, that have no slot of their own left.
+
+Among the lanes:
+
+- A lane is **owed** a slot while it runs fewer tasks than it has slots and has one ready. The lane that was
+  owed one the longest is first. Of those owed since the same time it is the one that uses the smallest part of its
+  slots, and then the one that stands first.
+- When no lane is owed one, the slot is **lent** to the ready lane that uses the smallest part of its slots. A slot kept for
+  benchmarks or automations that they do not use is lent as well.
+- **A slot kept for repairs is never lent.** It stays free, so that a repair starts at once. With none
+  kept, a repair takes the next slot that frees.
+- In a lane, a task that has started and waits for a slot goes before the queued ones. Of those the first that is
+  ready starts, so one that waits holds back none behind it.
+
+**A task that was started outside the queue** (`ofs run`, an agent's `start_task`) and carries no key of it
+counts in the lane "Unplanned", which has no slots: it gets what is lent. A person who adds a lane of
+that name gives it slots. This order holds once a slot is kept for other work or a task of a lane is queued or has
+started and not landed. Until then tasks get their slots in the order they were created, as in a factory without a queue.
+
+**A start** is what `ofs run` would do: the request, the criteria one by one, the documents and the
+branch as the queue has them, the title as the name, and the key as the ticket. It is done in the one
+transaction that creates the task, and only if the queue still has the task as it was read. So two runners never both
+start it, also during [a takeover](execution.md#a-runner-that-takes-over), and a runner that is stopped halfway
+has started it or has not. The task's log has [`queue.started`](events.md#the-queue): the lane, why it was its turn, and how many slots
+were in use. `ofs show` prints it.
+
+**When it cannot be started**, such as when the factory's files have an error, the runner says so, leaves
+it alone for a minute, and goes on with the others; `ofs queue list` has the reason. While git cannot
+say what has landed, nothing of the queue starts.
+
+**What a task waits for** has landed when the checkout's copy of the default branch has it. While a queued task waits,
+the runner fetches that branch every `resolve.fetchMinutes`
+([`config.md`](config.md)), and once at the moment the task it waits for ends. With `0` it fetches nothing, and
+somebody has to.
 
 ## Drafts
 
@@ -94,7 +157,7 @@ until the commit.
 **A commit** puts the tasks at the end of a lane or at its front, in their order, and closes the draft. Tasks
 that were removed are deleted then. A commit is not stopped by an agent that is still writing, by changes
 nobody saw or by tasks that need details: it says so. A write to a closed draft is refused with the keys its tasks are queued under.
-Undoing the commit opens the draft again, as long as none of its tasks has started.
+Undoing the commit opens the draft again, as long as none of its tasks has started or ended.
 
 ## Changes
 
@@ -114,14 +177,16 @@ that stayed in one lane is left as it now is. It is refused when a field it woul
 was changed since.
 
 The tables are in the factory's `state.db`, beside the log of its tasks. They are not events: no task
-exists yet that an event could belong to. The texts of documents are blobs of the store.
+exists yet that an event could belong to. The start is one, of the task it made. The texts of documents are blobs of the store.
 
 ## Reading it
 
 `ofs queue list --json` and `GET /api/factory/<id>/queue` give the same (`QueueView` in `src/queue/view.ts`),
 the route with the time and the factory beside it. It has the version, the slots, the lanes or the pool, the
 Backlog, the open drafts, and every task with where it stands, what it waits for and whether that has landed,
-and whether it can start. The text of a document is not in it; `ofs queue show <key> --document <name>`
+and whether it can start. Each lane has the tasks that run, how many of them are in lent slots, and the
+task that is next with why it has not started. `nextFree` is the lane, or the other work, that gets the next slot
+that frees. `unplanned` is there while tasks outside the queue run or wait and no lane has that name. The text of a document is not in it; `ofs queue show <key> --document <name>`
 prints one. The live stream announces a change as `plans`.
 
 **The tab Plans** reads the queue once a task is queued or a lane has a name, and [the branch

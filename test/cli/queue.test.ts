@@ -167,7 +167,7 @@ describe("ofs queue", () => {
     await q.ok("drop", "X-c");
     const { lanes, slots, ...rest } = await q.list();
     expect(slots).toMatchObject({ total: 6, tasks: 5, repairs: 1 });
-    expect(lanes).toEqual([
+    expect(lanes).toMatchObject([
       { name: "Other", slots: 1, paused: true, tasks: ["X-c"] },
       { name: "Main", slots: 4, paused: false, tasks: ["X-b", "X-a"] },
     ]);
@@ -200,6 +200,9 @@ describe("ofs queue", () => {
       return JSON.parse(out);
     };
     const { version } = await written("draft", "new", "Search");
+    const back = await agent("put-back", "X-a", "--from", String(version));
+    expect(back.code).toBe(2);
+    expect(back.err).toContain("is for a person to say");
     const add = ["draft", "add", "Search", "X-a", "--title", "A"];
     const without = await agent(...add);
     expect(without.code).toBe(2);

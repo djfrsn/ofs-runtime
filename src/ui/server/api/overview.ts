@@ -11,6 +11,7 @@ import { noteActor } from "../../../exec/actor.js";
 import { gateNoteView } from "../../../exec/gate-note.js";
 import type { Store, TaskRecord } from "../../../exec/store.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
+import { slotLimit } from "../../../runtime/factory-slots.js";
 import type { MachineStatus } from "../../../runtime/machine-status.js";
 import {
   answerableGates,
@@ -376,7 +377,10 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
   held.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
   return {
     now: ctx.nowIso(),
-    machine: machineView(machine),
+    machine: machineView({
+      ...machine,
+      limit: slotLimit(home.config(), (entry) => home.tryStore(entry)),
+    }),
     gates,
     failed,
     held,

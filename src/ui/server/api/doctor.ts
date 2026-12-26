@@ -25,6 +25,8 @@ import type {
   MachineConfig,
   RegisteredFactory,
 } from "../../../registry/config.js";
+import { shareOf } from "../../../registry/limits-config.js";
+import { numbersOf } from "../../../runtime/factory-slots.js";
 import type { UiContext } from "../context.js";
 import { bounded, doctorChecks } from "../doctor-read.js";
 import { refuseOtherSites } from "../http.js";
@@ -148,16 +150,20 @@ function folderOf(
   return { in: "elsewhere" };
 }
 
-function factoriesOf(config: MachineConfig, home: string) {
+function factoriesOf(config: MachineConfig, machine: UiContext["home"]) {
   return config.factories.map((entry) => {
     const factory: DoctorResponse["factories"][number] = {
       id: entry.id,
       name: entry.name,
-      folder: folderOf(entry, config, home),
+      folder: folderOf(entry, config, machine.home),
     };
     if (entry.source !== undefined) factory.branch = entry.source.branch;
-    const limit =
-      config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
+    const { own, total } = numbersOf(
+      entry,
+      machine.tryStore(entry),
+      config.limits,
+    );
+    const limit = own ? total : shareOf(entry, config.limits);
     if (limit !== undefined) factory.limit = limit;
     return factory;
   });
@@ -234,7 +240,7 @@ function setUp(ctx: UiContext): DoctorResponse {
   answer.otherRoles = defaultTarget(config, "foreman", named);
   answer.limits = { parallelRuns: config.limits.parallelRuns };
   answer.delegates = delegatesOf(config);
-  answer.factories = factoriesOf(config, ctx.home.home);
+  answer.factories = factoriesOf(config, ctx.home);
   return answer;
 }
 

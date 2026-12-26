@@ -10,6 +10,7 @@
 import { basename } from "node:path";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { readControlRoomState } from "../../../runtime/control-room-state.js";
+import { slotLimit } from "../../../runtime/factory-slots.js";
 import type { SlotHolder } from "../../../runtime/machine.js";
 import { readMachineStatus } from "../../../runtime/machine-status.js";
 import { readStopAsked } from "../../../runtime/stop-asked.js";
@@ -60,7 +61,7 @@ function runner(ctx: UiContext): RunnerResponse {
   let factories: readonly RegisteredFactory[] = [];
   try {
     const config = ctx.home.config();
-    answer.limit = config.limits.parallelRuns;
+    answer.limit = slotLimit(config, (entry) => ctx.home.storeOrNone(entry));
     factories = config.factories;
   } catch {
     // A config that is invalid has no limit to say, and no factory whose log could be read; whether

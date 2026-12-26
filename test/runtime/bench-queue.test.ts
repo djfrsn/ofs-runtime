@@ -169,6 +169,38 @@ describe("the places trials take", () => {
     expect(running(bench, runId)).toEqual(["large/t01#1"]);
   });
 
+  it("that a factory keeps for benchmarks are filled before its queued tasks, and lent while no trial wants one", async () => {
+    const bench = await benchHome(temp, {
+      places: 2,
+      configurations: ["small"],
+    });
+    const queue = async (...args: string[]) => {
+      const { code, err } = await bench.cli(["queue", ...args]);
+      expect(code, err).toBe(0);
+    };
+    await queue("slots", "total", "2");
+    await queue("slots", "benchmarks", "1");
+    for (let n = 0; n < 4; n += 1) await realTask(bench);
+    bench.start();
+    await soon(() => expect(bench.turns).toHaveLength(2));
+    expect(bench.asked).toEqual(["task/implement", "task/implement"]);
+    const runId = await bench.queue();
+    await looks();
+    // Nothing that runs is stopped for it; the next that frees is its own, and only that one.
+    expect(bench.asked).toHaveLength(2);
+    bench.turns[0]?.end();
+    await soon(() => expect(running(bench, runId)).toEqual(["small/t01#1"]));
+    await looks();
+    expect(running(bench, runId)).toHaveLength(1);
+    bench.turns[0]?.end();
+    await soon(() =>
+      expect(
+        bench.asked.filter((one) => one === "task/implement"),
+      ).toHaveLength(3),
+    );
+    expect(running(bench, runId)).toHaveLength(1);
+  });
+
   it("are the first free ones for a run that a person starts now, and no running task is stopped", async () => {
     const bench = await benchHome(temp, { places: 1 });
     // The place gets free while the run is still being read.

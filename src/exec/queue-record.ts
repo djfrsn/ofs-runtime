@@ -1,6 +1,7 @@
 /**
  * The queue of a factory as its store keeps it (docs/queue.md): the fields it has now, every change
- * of them, and which agents' sessions write a draft at this moment. What the fields mean is in
+ * of them, which agents' sessions write a draft at this moment, and since when each lane is owed a
+ * slot. What the fields mean is in
  * `src/queue/`. No state of a task is read from here, so like the poll log it is outside the
  * migrations: a store opened read-only that has no such table reads as one with an empty queue.
  */
@@ -37,6 +38,10 @@ export const QUEUE_RECORD_TABLES = `
     task TEXT,
     at INTEGER NOT NULL,
     PRIMARY KEY (draft, session)
+  );
+  CREATE TABLE IF NOT EXISTS queue_owed (
+    lane TEXT PRIMARY KEY,
+    since INTEGER NOT NULL
   );
 `;
 
@@ -131,13 +136,13 @@ export class QueueRecord {
     this.assertWritable = assertWritable;
   }
 
-  private has(): boolean {
+  private has(table = "queue_changes"): boolean {
     return (
       this.db
         .prepare(
           "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
         )
-        .get("queue_changes") !== undefined
+        .get(table) !== undefined
     );
   }
 
@@ -150,15 +155,39 @@ export class QueueRecord {
     return Number(row?.["seq"]);
   }
 
-  fields(): QueueField[] {
+  /** Every field, or those of one thing. */
+  fields(thing?: string): QueueField[] {
     if (!this.has()) return [];
     return z
       .array(fieldRow)
       .parse(
         this.db
-          .prepare("SELECT thing, field, value, at FROM queue_fields")
-          .all(),
+          .prepare(
+            "SELECT thing, field, value, at FROM queue_fields WHERE ? IS NULL OR thing = ?",
+          )
+          .all(thing ?? null, thing ?? null),
       );
+  }
+
+  /** Since when each lane that is owed a slot is owed it (`src/queue/choose.ts`), by its id. */
+  owed(): Map<string, number> {
+    if (!this.has("queue_owed")) return new Map();
+    return new Map(
+      this.db
+        .prepare("SELECT lane, since FROM queue_owed")
+        .all()
+        .map(({ lane, since }) => [String(lane), Number(since)]),
+    );
+  }
+
+  /** Writes down which lanes are owed a slot now, inside the caller's transaction. */
+  setOwed(lanes: ReadonlyMap<string, number>): void {
+    this.assertWritable();
+    this.db.exec("DELETE FROM queue_owed");
+    const put = this.db.prepare(
+      "INSERT INTO queue_owed (lane, since) VALUES (?, ?)",
+    );
+    for (const [lane, since] of lanes) put.run(lane, since);
   }
 
   /** Those after change `after`, oldest first. */

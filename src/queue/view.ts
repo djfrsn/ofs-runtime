@@ -4,8 +4,18 @@
  * and began, and writes nothing.
  */
 import type { Store } from "../exec/store.js";
+import { usedOf } from "./choose.js";
 import { newsOf } from "./drafts.js";
 import { type Facts, hasLanded, observe } from "./facts.js";
+import {
+  type LaneRuns,
+  laneRuns,
+  type MachineView,
+  type NextFree,
+  nextFreeOf,
+  NO_MACHINE,
+} from "./lane-views.js";
+import { loadOf, type QueueLoad, whyNotStart } from "./load.js";
 import {
   type Draft,
   fieldsOf,
@@ -15,6 +25,7 @@ import {
   type Queue,
   queueOf,
   type QueueTask,
+  type Reserved,
   taskSlots,
 } from "./model.js";
 import { editingNow } from "./write.js";
@@ -40,10 +51,12 @@ export type QueueTaskView = Omit<QueueTask, "removed" | "isNew" | "was"> & {
   waitsFor: WaitView[];
   needsDetails: boolean;
   /**
-   * It stands in a lane, has its details, waits for nothing, and is not paused by itself, with its
-   * lane or with the queue.
+   * It stands in a lane, has its details, waits for nothing, is for this machine, and is not paused
+   * by itself, with its lane or with the queue. A runner starts it when it is its turn.
    */
   canStart: boolean;
+  /** Why the runner leaves it alone for a while, such as that it could not be started. */
+  held?: string;
   /** Since its draft was last marked as seen, or since it was queued. */
   news?: "new" | "changed" | "removed";
   removed?: true;
@@ -54,7 +67,7 @@ export type QueueTaskView = Omit<QueueTask, "removed" | "isNew" | "was"> & {
   editedAt?: string;
 };
 
-interface QueueLaneView {
+interface QueueLaneView extends LaneRuns {
   name: string;
   slots: number;
   paused: boolean;
@@ -85,10 +98,19 @@ export interface QueueView {
     benchmarks: number;
     automations: number;
     repairs: number;
+    /** The factory's number is its own; else it follows the machine's config. */
+    own: boolean;
+    /** The slots in use, and those of them that other work has. */
+    used: number;
+    running: Record<Reserved, number>;
   };
+  /** Who gets the next slot that frees; `null`: nothing is ready. */
+  nextFree: NextFree | null;
   lanes: QueueLaneView[];
   /** The queue while it has no lanes. */
   pool?: Omit<QueueLaneView, "name" | "paused">;
+  /** The tasks that were started outside the queue, while no lane has that name and there are some. */
+  unplanned?: Omit<QueueLaneView, "paused" | "tasks">;
   backlog: string[];
   drafts: QueueDraftView[];
   tasks: QueueTaskView[];
@@ -96,7 +118,7 @@ export interface QueueView {
 
 /** The queue of a store with what the facts say of it; nothing is written. */
 function readQueue(store: Store | undefined, facts: Facts): Queue {
-  const queue = queueOf(fieldsOf(store?.queue.fields() ?? []));
+  const queue = queueOf(fieldsOf(store?.queue.fields() ?? []), facts.slots);
   observe(queue, facts);
   return queue;
 }
@@ -126,21 +148,6 @@ function waitsOf(queue: Queue, facts: Facts, task: QueueTask): WaitView[] {
   });
 }
 
-function canStart(
-  queue: Queue,
-  task: QueueTask,
-  place: Place | undefined,
-  waitsFor: readonly WaitView[],
-): boolean {
-  if (task.state !== "queued" || place?.kind !== "lane") return false;
-  if (queue.paused || place.lane.paused || task.paused) return false;
-  return (
-    !needsDetails(task) &&
-    !task.byPerson &&
-    waitsFor.every(({ landed, dropped }) => landed || dropped === true)
-  );
-}
-
 function draftView(
   queue: Queue,
   draft: Draft,
@@ -161,15 +168,46 @@ function draftView(
   return { id, name, about, tasks, groups, news };
 }
 
-export function queueView(store: Store | undefined, facts: Facts): QueueView {
+export function queueView(
+  store: Store | undefined,
+  facts: Facts,
+  machine: MachineView = NO_MACHINE,
+): QueueView {
   // One state of the store for all of its reads.
   return store === undefined
-    ? viewOf(store, facts)
-    : store.snapshot(() => viewOf(store, facts));
+    ? viewOf(store, facts, machine)
+    : store.snapshot(() => viewOf(store, facts, machine));
 }
 
-function viewOf(store: Store | undefined, facts: Facts): QueueView {
+/** The lanes with what they run. Tasks outside the queue have one of their own, where there are some. */
+function lanesView(
+  queue: Queue,
+  facts: Facts,
+  load: QueueLoad,
+  machine: MachineView,
+): Pick<QueueView, "lanes" | "pool" | "unplanned"> {
+  const view: ReturnType<typeof lanesView> = { lanes: [] };
+  for (const of of load.lanes) {
+    const lane = queue.lanes.find(({ id }) => id === of.id);
+    const { tasks = [], paused = false } = lane ?? {};
+    const runs = laneRuns({ queue, facts, load }, of, { tasks }, machine);
+    const { name, slots } = of;
+    if (name === null) view.pool = { slots, tasks, ...runs };
+    else if (lane !== undefined)
+      view.lanes.push({ name, slots, paused, tasks, ...runs });
+    else if (runs.running.length > 0 || runs.next !== null)
+      view.unplanned = { name, slots, ...runs };
+  }
+  return view;
+}
+
+function viewOf(
+  store: Store | undefined,
+  facts: Facts,
+  machine: MachineView,
+): QueueView {
   const queue = readQueue(store, facts);
+  const load = loadOf(queue, facts, store, machine);
   const editing = store === undefined ? [] : editingNow(store);
   const editedAt = new Map<string, number>();
   for (const { thing, at } of store?.queue.fields() ?? [])
@@ -184,8 +222,10 @@ function viewOf(store: Store | undefined, facts: Facts): QueueView {
       ...rest,
       waitsFor,
       needsDetails: needsDetails(task),
-      canStart: canStart(queue, task, place, waitsFor),
+      canStart: whyNotStart(queue, facts, key).is === "ready",
     };
+    const held = view.canStart ? machine.held?.(key) : undefined;
+    if (held?.is === "held" && held.text !== undefined) view.held = held.text;
     if (place !== undefined) view.place = spotOf(queue, place, key);
     const news = newsOf(task);
     if (news !== null) view.news = news;
@@ -202,10 +242,18 @@ function viewOf(store: Store | undefined, facts: Facts): QueueView {
   const view: QueueView = {
     version: store?.queue.version() ?? 0,
     paused: queue.paused,
-    slots: { total, tasks: taskSlots(queue), benchmarks, automations, repairs },
-    lanes: queue.lanes.flatMap(({ name, slots, paused, tasks: keys }) =>
-      name === null ? [] : [{ name, slots, paused, tasks: keys }],
-    ),
+    slots: {
+      total,
+      tasks: taskSlots(queue),
+      benchmarks,
+      automations,
+      repairs,
+      own: queue.own,
+      used: usedOf(load),
+      running: load.running,
+    },
+    nextFree: nextFreeOf(load),
+    ...lanesView(queue, facts, load, machine),
     backlog: queue.backlog,
     drafts: queue.drafts
       .filter(({ committed }) => committed === null)
@@ -222,7 +270,5 @@ function viewOf(store: Store | undefined, facts: Facts): QueueView {
       }),
     tasks,
   };
-  const pool = queue.lanes.find(({ name }) => name === null);
-  if (pool !== undefined) view.pool = { slots: pool.slots, tasks: pool.tasks };
   return view;
 }

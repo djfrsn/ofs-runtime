@@ -16,7 +16,7 @@ import { registerFactory } from "../../src/registry/registry.js";
 import { startTask, type StartOptions } from "../../src/runtime/api.js";
 import { MachineState } from "../../src/runtime/machine.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
-import { slotRequestOf } from "../../src/runtime/slots.js";
+import { slotRequestOf } from "../../src/runtime/slot-request.js";
 import { connect, homeEnv } from "../mcp/helpers.js";
 import {
   cli,

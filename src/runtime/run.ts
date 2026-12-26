@@ -9,10 +9,13 @@ import type { OfsEvent } from "../exec/events.js";
 import { finallySteps } from "../exec/finally-steps.js";
 import { limitWaitOf, limitWords } from "../exec/limit-wait.js";
 import type { GateRecord, Store, TaskStatus } from "../exec/store.js";
-import type { RegisteredFactory } from "../registry/config.js";
+import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import { runLimits } from "./factory-slots.js";
+import { QueueDesk } from "./queue-desk.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 import { sleep } from "./sleep.js";
-import { SlotAsker, slotRequestOf, type WaitedSlot } from "./slots.js";
+import { slotRequestOf } from "./slot-request.js";
+import { SlotAsker, type SlotRequest, type WaitedSlot } from "./slots.js";
 import { whyNot } from "./why-not.js";
 
 /**
@@ -134,6 +137,20 @@ async function acquireSlot(
   }
 }
 
+/**
+ * Whether the task may ask for a slot now: one that goes first may, and any other when the queue of
+ * its factory says that it is its turn. A queue that cannot be read holds back nothing.
+ */
+async function mayAsk(
+  desk: QueueDesk,
+  at: { entry: RegisteredFactory; store: Store },
+  { taskId, urgent }: SlotRequest,
+  config: MachineConfig,
+): Promise<boolean> {
+  if (urgent === true) return true;
+  return await desk.isTurnOf(at, taskId, config).catch(() => true);
+}
+
 /** Asks at every poll interval until there is a slot, or the run is stopped. */
 async function askForSlot(
   runtime: Runtime,
@@ -142,18 +159,24 @@ async function askForSlot(
   hooks: RunHooks,
 ): Promise<WaitedSlot | undefined> {
   const store = runtime.store(factory);
+  const desk = new QueueDesk(runtime);
   let told = false;
   for (;;) {
-    const { limits } = runtime.config();
+    const config = runtime.config();
+    const limits = runLimits(config, (entry) => runtime.store(entry));
     const request = slotRequestOf(factory, store, taskId, limits);
-    const { share } = request;
-    const held = asker.tryAcquire(request);
+    const { share, limit: most, counts = () => true } = request;
+    const asks = await mayAsk(desk, { entry: factory, store }, request, config);
+    // When it is not its turn it takes its place in the line, and no slot.
+    const held = asker.tryAcquire(asks ? request : { ...request, limit: 0 });
     if (held) return held;
     if (hooks.signal?.aborted) return undefined;
     if (!told) {
       told = true;
-      const busy = runtime.machine.slots();
-      const limit = `${limits.parallelRuns} at a time${share !== undefined ? `, ${share} for ${factory.name}` : ""}`;
+      const busy = runtime.machine
+        .slots()
+        .filter(({ factoryId }) => counts(factoryId));
+      const limit = `${most} at a time${share !== undefined ? `, ${share} for ${factory.name}` : ""}`;
       hooks.onWait?.(
         `waiting for a free run slot (${busy.length} task${busy.length === 1 ? "" : "s"} running; limit ${limit})`,
       );

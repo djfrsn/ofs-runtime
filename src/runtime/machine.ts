@@ -2,8 +2,8 @@
  * Machine-wide coordination between runners on one `$OFS_HOME`, in a small SQLite
  * database (`$OFS_HOME/runtime.db`, every change in a `BEGIN IMMEDIATE` transaction):
  *
- * - **Run slots.** At most `limits.parallelRuns` tasks run at the same time on the machine, and
- *   at most a factory's share for one factory. A runner holds a slot only while it runs a task
+ * - **Run slots.** At most a factory's own number of tasks run at the same time, and at most
+ *   `limits.parallelRuns` of all factories without one (`factory-slots.ts`). A runner holds a slot only while it runs a task
  *   (a task waiting at a gate holds none). Each slot names its process and is kept alive by a
  *   heartbeat; a slot whose process is gone, or whose heartbeat stopped, is taken over. Who may
  *   take one, and which tasks go first, is in `slots.ts`.
@@ -56,7 +56,7 @@ import {
   freeSlot,
   leaveQueue,
   takeSlot,
-  waitsForSlot,
+  waitingIn,
   type SlotRequest,
 } from "./slots.js";
 import { lookBack, takeBack, type TakenBack } from "./take-back.js";
@@ -278,11 +278,11 @@ export class MachineState {
     }
   }
 
-  /** Whether a live process waits for a slot for the task. */
-  waitsForSlot(factoryId: string, taskId: string): boolean {
-    return waitsForSlot(this.db, { factoryId, taskId }, (pid, heartbeatAt) =>
-      this.stale(pid, heartbeatAt),
-    );
+  /** The tasks of a factory that a live process waits for a slot for. */
+  waiting(factoryId: string): string[] {
+    return waitingIn(this.db, (pid, at) => this.stale(pid, at))
+      .filter((one) => one.factoryId === factoryId)
+      .map(({ taskId }) => taskId);
   }
 
   // -------------------------------------------------------------------------

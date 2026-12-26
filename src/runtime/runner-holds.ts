@@ -108,6 +108,33 @@ export class RunnerHolds {
   }
 }
 
+/** What is set aside of a factory's queue: one task of it, by its key, or all of them. */
+export const queueKey = (factoryId: string, key?: string): string =>
+  taskKey(factoryId, key === undefined ? "queue" : `queue:${key}`);
+
+/** Everything a hold that keeps a queued task can be on. */
+export const queueKeys = (factoryId: string, key: string): string[] => [
+  scope(factoryId),
+  queueKey(factoryId),
+  queueKey(factoryId, key),
+];
+
+const readHolds = (holds: string | undefined): z.infer<typeof toldSchema> =>
+  holds === undefined
+    ? {}
+    : (toldSchema.safeParse(JSON.parse(holds)).data ?? {});
+
+/** What a runner holds back of a queue, by the `holds` of its row. */
+export function heldInQueue(
+  holds: string | undefined,
+  factoryId: string,
+  key: string,
+): Hold | undefined {
+  const told = readHolds(holds);
+  const on = queueKeys(factoryId, key).find((one) => told[one] !== undefined);
+  return on === undefined ? undefined : { is: "held", ...told[on] };
+}
+
 /** What the live runners say of a task: that it waits for a slot, or that `ofs start` holds it. */
 function toldOf(
   machine: MachineState,
@@ -115,10 +142,10 @@ function toldOf(
   taskId: string,
   files: string | undefined,
 ): WhyNot | undefined {
-  if (machine.waitsForSlot(factoryId, taskId)) return { is: "slot" };
+  if (machine.waiting(factoryId).includes(taskId)) return { is: "slot" };
   const start = machine.runtimeProcess();
-  if (start?.alive !== true || start.holds === undefined) return undefined;
-  const told = toldSchema.safeParse(JSON.parse(start.holds)).data ?? {};
+  if (start?.alive !== true) return undefined;
+  const told = readHolds(start.holds);
   for (const key of keysOf(factoryId, taskId, files)) {
     const hold = told[key];
     if (hold !== undefined) return { is: "held", ...hold };

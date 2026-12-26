@@ -8,6 +8,7 @@ import { type EventRow, type Say, obj } from "./event-parts.ts";
 import { SAYS_BENCH } from "./event-words-bench.ts";
 import { SAYS_DOCUMENT } from "./event-words-document.ts";
 import { SAYS_FLOW } from "./event-words-flow.ts";
+import { SAYS_QUEUE } from "./event-words-queue.ts";
 import { SAYS_SCORE } from "./event-words-score.ts";
 import { SAYS_WORK } from "./event-words-work.ts";
 
@@ -17,6 +18,7 @@ export { sizeText, usageText } from "./event-parts.ts";
 const SAYS: ReadonlyMap<string, Say> = new Map(
   Object.entries({
     ...SAYS_FLOW,
+    ...SAYS_QUEUE,
     ...SAYS_SCORE,
     ...SAYS_WORK,
     ...SAYS_DOCUMENT,

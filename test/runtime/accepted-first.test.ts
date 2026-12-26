@@ -14,7 +14,7 @@ import { readConfig, updateConfig } from "../../src/registry/config.js";
 import { findFactory } from "../../src/registry/registry.js";
 import { MachineState } from "../../src/runtime/machine.js";
 import type { DriverFactory } from "../../src/runtime/runtime.js";
-import { slotRequestOf } from "../../src/runtime/slots.js";
+import { slotRequestOf } from "../../src/runtime/slot-request.js";
 import {
   cli,
   closeBeforeRemoval,

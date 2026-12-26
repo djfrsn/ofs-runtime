@@ -31,6 +31,7 @@ import type { FindingsPayloadMap } from "./events/findings.js";
 import type { ComplaintPayloadMap } from "./events/complaint.js";
 import type { ImprovementPayloadMap } from "./events/improvement.js";
 import type { QaPayloadMap } from "./events/qa.js";
+import type { QueuePayloadMap } from "./events/queue.js";
 
 // The pieces the payloads are built from live next door; every reader takes them from here.
 export * from "./event-payloads.js";
@@ -88,6 +89,7 @@ export interface PayloadMap
     ComplaintPayloadMap,
     ImprovementPayloadMap,
     QaPayloadMap,
+    QueuePayloadMap,
     MarkPayloadMap {}
 
 export type EventType = keyof PayloadMap;

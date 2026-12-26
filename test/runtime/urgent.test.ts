@@ -124,6 +124,39 @@ describe("a run slot, for a task that goes first", () => {
     expect(two.asker.tryAcquire(urgent)).toBeDefined();
   });
 
+  it("AC6: that its factory keeps for repairs is given to a repair at once, and to no other", () => {
+    const { one, two } = machines();
+    const mine = { limit: 2, keep: 1, counts: (id: string) => id === "f-1" };
+    const running = one.asker.tryAcquire(ask("t-a", mine));
+    expect(running).toBeDefined();
+    expect(one.asker.tryAcquire(ask("t-b", mine))).toBeUndefined();
+    // One that goes first for the slot alone is no repair.
+    const answered = ask("t-c", { ...mine, urgent: true, slotOnly: true });
+    expect(one.asker.tryAcquire(answered)).toBeUndefined();
+    const repair = ask("t-mend", { ...mine, urgent: true });
+    expect(two.asker.tryAcquire(repair)).toBeDefined();
+    // It is used now, so a second repair takes the next that frees, after the one that waits.
+    const next = ask("t-next", { ...mine, urgent: true });
+    expect(two.asker.tryAcquire(next)).toBeUndefined();
+    running?.release();
+    expect(two.asker.tryAcquire(next)).toBeUndefined();
+    expect(one.asker.tryAcquire(answered)).toBeDefined();
+  });
+
+  it("of a factory with a number of its own does not count for the others, nor theirs for it", () => {
+    const { one } = machines();
+    const own = { limit: 1, counts: (id: string) => id === "f-1" };
+    const shared = {
+      factoryId: "f-2",
+      limit: 1,
+      counts: (id: string) => id !== "f-1",
+    };
+    expect(one.asker.tryAcquire(ask("t-a", own))).toBeDefined();
+    expect(one.asker.tryAcquire(ask("t-b", shared))).toBeDefined();
+    expect(one.asker.tryAcquire(ask("t-c", own))).toBeUndefined();
+    expect(one.asker.tryAcquire(ask("t-d", shared))).toBeUndefined();
+  });
+
   it("is free for the others once the urgent task is not asked for any more", () => {
     const { clock, one, two } = machines();
     const urgent = ask("t-urgent", { urgent: true });

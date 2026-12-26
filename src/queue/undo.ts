@@ -80,9 +80,9 @@ function mergedForCommit(
     return { ...fields.parse(now ?? {}), ...fields.parse(diff.old ?? {}) };
   }
   if (diff.field !== "state") return undefined;
-  if (now === "started" || now === "landed")
+  if (now !== "queued" && now !== "dropped")
     throw new QueueError(
-      `${key} has ${now}, so the commit can no longer be taken back`,
+      `${key} ${now === "started" || now === "landed" ? "has" : "was started and"} ${String(now)}, so the commit can no longer be taken back`,
     );
   return diff.old;
 }
@@ -139,7 +139,7 @@ function placesBack(queue: Queue, change: QueueChange): void {
 }
 
 /** The queue with the change taken back, where something else was changed since. */
-function merged(fields: Fields, change: QueueChange): Queue {
+function merged(fields: Fields, change: QueueChange, slots: number): Queue {
   for (const diff of change.diffs) {
     const now = valueOf(fields, diff);
     if (isList(diff)) continue;
@@ -163,7 +163,7 @@ function merged(fields: Fields, change: QueueChange): Queue {
       put(fields, diff, value);
     }
   }
-  const queue = queueOf(fields);
+  const queue = queueOf(fields, slots);
   placesBack(queue, change);
   const sum = queue.lanes.reduce((all, lane) => all + lane.slots, 0);
   if (sum !== taskSlots(queue)) {
@@ -200,7 +200,10 @@ export function undo(queue: Queue, change: QueueChange): Undone {
       `the order was changed again after change ${change.seq}, so it cannot be taken back: move the tasks instead`,
     );
   if (untouched) for (const diff of change.diffs) put(fields, diff, diff.old);
-  const back = untouched ? queueOf(fields) : merged(fields, change);
+  const { total } = queue;
+  const back = untouched
+    ? queueOf(fields, total)
+    : merged(fields, change, total);
   // A draft is not paused, and what was dropped from the queue is marked removed in it.
   for (const { tasks } of back.drafts)
     for (const key of tasks) {

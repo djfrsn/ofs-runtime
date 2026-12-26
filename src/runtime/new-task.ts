@@ -10,7 +10,11 @@ import {
   type DocumentCandidate,
 } from "../documents/attach.js";
 import type { Actor } from "../exec/actor.js";
-import { criteriaOfEntries, parseCriteria } from "../exec/criteria.js";
+import {
+  criteriaOf,
+  criteriaOfEntries,
+  parseCriteria,
+} from "../exec/criteria.js";
 import { parseEffort } from "../exec/effort.js";
 import type { TaskTrigger } from "../exec/events.js";
 import type { StartAt, TaskDescription } from "../exec/events/task.js";
@@ -46,6 +50,8 @@ export interface NewTask {
   effort?: readonly string[] | undefined;
   /** The acceptance criteria, one in each entry; an empty list gives none. */
   criteria?: readonly string[] | undefined;
+  /** Each entry of `criteria` is one criterion, also when its text is a list: a queued task's are. */
+  criteriaAsGiven?: boolean | undefined;
   /** The acceptance criteria as the text of a criteria file, in place of the list. */
   criteriaText?: string | undefined;
   /** Documents attached to the task (docs/execution.md). */
@@ -99,11 +105,12 @@ export class NewTaskError extends LookupError {
 
 function checkedCriteria({
   criteria = [],
+  criteriaAsGiven = false,
   criteriaText: text,
 }: NewTask): TaskDescription["criteria"] {
   if (text === undefined && criteria.length === 0) return undefined;
-  const read =
-    text === undefined ? criteriaOfEntries(criteria) : parseCriteria(text);
+  const ofList = criteriaAsGiven ? criteriaOf : criteriaOfEntries;
+  const read = text === undefined ? ofList(criteria) : parseCriteria(text);
   if (read.criteria !== undefined) return read.criteria;
   const form = text === undefined ? "list" : "text";
   throw new NewTaskError(

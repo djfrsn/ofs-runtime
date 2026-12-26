@@ -1,6 +1,7 @@
 /** The work of `ofs start`; `src/cli/commands/start.ts` declares the command. */
 import { AGENT_SESSION_MARKER } from "../../harness/env.js";
 import { commandActor } from "../../runtime/actor.js";
+import { slotLimit } from "../../runtime/factory-slots.js";
 import { runStartLoop } from "../../runtime/start.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -144,7 +145,7 @@ function runnerAction(context: CliContext, opts: StartFlags): Promise<void> {
               : undefined,
           onHeld: () =>
             io.stdout(
-              `runner started: ${config.factories.length} factor${config.factories.length === 1 ? "y" : "ies"}, up to ${config.limits.parallelRuns} tasks at a time${opts.drain ? " (drain)" : ""}\n`,
+              `runner started: ${config.factories.length} factor${config.factories.length === 1 ? "y" : "ies"}, up to ${slotLimit(config, (entry) => runtime.store(entry))} tasks at a time${opts.drain ? " (drain)" : ""}\n`,
             ),
           deliveries: (log, wake) =>
             new DeliveryPump({ env, log, wake, limits, rule }),

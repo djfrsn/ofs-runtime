@@ -37,6 +37,8 @@ interface Wanted {
 interface FetchPlan {
   /** The least time between the starts of two fetches of one branch. */
   everyMs: number;
+  /** Does not wait for the interval. */
+  atOnce?: boolean;
   now: number;
   gitIn: (dir: string) => Promise<SafeGit>;
   /** Called when a fetch has ended. */
@@ -140,7 +142,8 @@ export class TargetFetch {
     this.running.set(repo.commonDir, run);
   }
 
-  private waits(key: string, { now, everyMs }: FetchPlan): boolean {
+  private waits(key: string, { now, everyMs, atOnce }: FetchPlan): boolean {
+    if (atOnce === true) return false;
     const last = this.last.get(key);
     return last !== undefined && now - last < everyMs;
   }

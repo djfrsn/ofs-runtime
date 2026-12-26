@@ -8,17 +8,11 @@ import { type Actor, RUNTIME_ACTOR } from "../exec/actor.js";
 import { TaskBusyError } from "../exec/errors.js";
 import type { RunOutcome } from "../exec/executor.js";
 import { FactoryCopyError } from "../exec/factory-copy.js";
-import { leaseHeld } from "../exec/lease.js";
-import { oneTryEach } from "../exec/limit-wait.js";
-import {
-  TERMINAL_STATUSES,
-  type Store,
-  type TaskRecord,
-} from "../exec/store.js";
-import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import { TERMINAL_STATUSES, type TaskRecord } from "../exec/store.js";
+import type { RegisteredFactory } from "../registry/config.js";
 import { becomeRunner } from "./become-runner.js";
-import { taskFinallySteps } from "./finally.js";
 import type { HandedTo, RunnerBuild } from "./handover.js";
+import type { Startable } from "./give-slots.js";
 import { lastSteps } from "./last-steps.js";
 import { NO_FOLLOWER, type LogFollower } from "./log-follower.js";
 import type { StopHow } from "./machine.js";
@@ -28,7 +22,7 @@ import { runOnBuild } from "./run-on-build.js";
 import { notLoaded, RunnerHolds, taskKey } from "./runner-holds.js";
 import { brokenFactories, filesOf, setAside } from "./set-aside.js";
 import { sleep } from "./sleep.js";
-import { SlotAsker, slotRequestOf, type WaitedSlot } from "./slots.js";
+import { SlotAsker, type WaitedSlot } from "./slots.js";
 import { aborted, stepCount, type StopSide, watchStop } from "./stop.js";
 import {
   noteHandovers,
@@ -36,7 +30,7 @@ import {
   OldRunners,
   thisBuild,
 } from "./taking-over.js";
-import { whyNot, type WhyNot } from "./why-not.js";
+import { looks } from "./start-look.js";
 
 export interface StartLoopOptions {
   /** Takes over from the runner of this home, when one is alive, as whoever asks for it. */
@@ -68,43 +62,6 @@ export interface StartLoopResult {
   errors: number;
   /** `ofs stop --now` ended the loop: work it left behind must not keep the process alive. */
   quit: boolean;
-}
-
-/**
- * Tasks a runner should run now, in creation order: queued, answered and interrupted
- * ones, those whose wait for a command stage (`x-ofs.run.retry`) or a limit is over, and finished
- * ones whose `x-ofs.finally` steps a dead process left unfinished. A task waiting for a due time
- * that has not come is not one: `whyNot` says so, and the loop looks again at the next poll. A
- * finished task found to owe nothing is settled in the store: no runner reads it again.
- */
-function runnableTasks(
-  store: Store,
-  held: (task: TaskRecord) => WhyNot | undefined,
-): TaskRecord[] {
-  const out: TaskRecord[] = [];
-  const settled: string[] = [];
-  // Read before the tasks: an end written after this is not settled by this look.
-  const seq = store.maxSeq();
-  for (const task of store.tasksToLookAt()) {
-    const { is } = whyNot(store, task.id, {
-      steps: () => taskFinallySteps(store, task.id),
-      runner: () => held(task),
-    });
-    if (is === "ready") out.push(task);
-    // Not while a runner still has it, which may have steps of the end to record.
-    else if (
-      is === "finished" &&
-      held(task) === undefined &&
-      !leaseHeld(store, task.id)
-    )
-      settled.push(task.id);
-  }
-  try {
-    if (settled.length > 0) store.settleEnds(settled, seq);
-  } catch {
-    // Another process holds the store: the next look finds the same tasks and settles them.
-  }
-  return out;
 }
 
 const describeTask = (entry: RegisteredFactory, task: TaskRecord) =>
@@ -188,54 +145,6 @@ const followerOf = (
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/** A task that could run now, if it had a slot. */
-interface Ready {
-  entry: RegisteredFactory;
-  store: Store;
-  task: TaskRecord;
-}
-
-type Startable = Pick<Ready, "entry" | "task">;
-
-/** What `giveSlots` asks and changes of the loop. */
-interface SlotLoop {
-  asker: SlotAsker;
-  limits: MachineConfig["limits"];
-  /** Reads whether this runner was asked to stop. */
-  look: () => void;
-  stop: AbortSignal;
-  held: (entry: RegisteredFactory, task: TaskRecord) => WhyNot | undefined;
-  launch: (at: Startable, slot: WaitedSlot) => void;
-}
-
-/**
- * Asks for a slot for each ready task, those that go first (`slots.ts`) before the others of
- * every factory, and starts each that gets one. Returns how many still wait for one.
- */
-function giveSlots(ready: readonly Ready[], loop: SlotLoop): number {
-  const asks = oneTryEach(ready).map(({ entry, store, task }) => ({
-    entry,
-    task,
-    request: slotRequestOf(entry, store, task.id, loop.limits),
-  }));
-  const waits = new Set<string>();
-  for (const { entry, task, request } of [
-    ...asks.filter((ask) => ask.request.urgent === true),
-    ...asks.filter((ask) => ask.request.urgent !== true),
-  ]) {
-    loop.look();
-    if (loop.stop.aborted) break;
-    // A run may have ended, or been set aside, while the list was read.
-    if (loop.held(entry, task) !== undefined) continue;
-    const slot = loop.asker.tryAcquire(request);
-    if (slot === undefined) waits.add(taskKey(entry.id, task.id));
-    else loop.launch({ entry, task }, slot);
-  }
-  // A task that is not ready any more (cancelled, run by another process) keeps no place.
-  loop.asker.keep(waits);
-  return waits.size;
-}
-
 /** Runs the task until it waits, ends or is stopped, and logs how that went. */
 async function runTask(
   ctx: FailureContext,
@@ -261,33 +170,6 @@ async function runTask(
   } catch (error) {
     reportFailure(ctx, { entry, task, key }, error);
   }
-}
-
-/** What `readyOf` asks of the loop. */
-interface Looks {
-  runtime: Runtime;
-  beside: BesideTasks;
-  broken: ReturnType<typeof brokenFactories>;
-  held: SlotLoop["held"];
-}
-
-/** The tasks of the factory that could run now. Its triggers and other work are looked at too. */
-async function readyOf(
-  { runtime, beside, broken, held }: Looks,
-  config: MachineConfig,
-  entry: RegisteredFactory,
-): Promise<Ready[]> {
-  let store: Store;
-  try {
-    store = runtime.store(entry);
-  } catch (error) {
-    broken.skip(entry, messageOf(error));
-    return [];
-  }
-  // What it queues is picked up below, within the same limits as every other task.
-  await beside.look(entry, store, config);
-  const tasks = runnableTasks(store, (task) => held(entry, task));
-  return tasks.map((task) => ({ entry, store, task }));
 }
 
 /** How long something broken is left alone: the delay, or for good under `--drain`. */
@@ -351,33 +233,27 @@ export async function runStartLoop(
     const deliveries = followerOf(options, log, wakeLoop);
     const beside = new BesideTasks(runtime, { on, old, deliveries });
     besides.push(beside);
-    const { bench } = beside;
-    const looks = { runtime, beside, broken, held };
     // A step that a runner which hands over still runs may leave the next one to this.
     const idle = (pending: number) =>
       besides.every(({ busy }) => !busy) &&
       inFlight.size + pending === 0 &&
       !old.any;
 
-    const slots = {
+    const look = looks({
       ...side,
+      runtime,
       asker,
+      holds,
+      holdMs,
+      log,
       held,
-      launch: (at: Startable, slot: WaitedSlot) => launch(side, at, slot),
-    };
+      broken,
+      beside,
+      launch: (at, slot) => launch(side, at, slot),
+    });
     while (!side.stop.aborted) {
-      const config = runtime.config();
       old.look();
-      // Every factory is read before a slot is given: a task that goes first may be of any.
-      const ready: Ready[] = [];
-      for (const entry of config.factories) {
-        if (side.stop.aborted) break;
-        if (broken.skipped(entry)) continue;
-        ready.push(...(await readyOf(looks, config, entry)));
-      }
-      bench.first(config);
-      const pending = giveSlots(ready, { ...slots, limits: config.limits });
-      bench.rest(config);
+      const { ready, pending } = await look();
       holds.publish();
       // After the slots, so that no run waits for it; a task that got none is titled all the same.
       for (const { entry, task } of ready) runtime.writeTitle(entry, task.id);

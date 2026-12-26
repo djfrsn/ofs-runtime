@@ -34,9 +34,15 @@ function writtenWork(work: Work): WrittenWork | undefined {
 
 const DEFAULT_PARALLEL_RUNS = 2;
 
+/** A registered factory, as `limits.factories` names it. */
+interface Named {
+  id: string;
+  name: string;
+}
+
 export const limitsSchema = z
   .object({
-    /** Tasks running at the same time on this machine, across all factories. */
+    /** Tasks running at the same time, across the factories that have no number of their own (docs/queue.md). */
     parallelRuns: z.number().int().min(1).default(DEFAULT_PARALLEL_RUNS),
     /** Optional per-factory share of `parallelRuns`, keyed by factory id or name. */
     factories: z.record(z.string().min(1), z.number().int().min(1)).default({}),
@@ -45,6 +51,16 @@ export const limitsSchema = z
   .strict();
 
 type Limits = z.infer<typeof limitsSchema>;
+
+/** How many of the shared slots the factory may have; undefined: all of them. */
+export const shareOf = (
+  { id, name }: Named,
+  { factories }: Limits,
+): number | undefined => factories[id] ?? factories[name];
+
+/** The slots the config gives a factory that has no number of its own. */
+export const configuredSlots = (entry: Named, limits: Limits): number =>
+  Math.min(limits.parallelRuns, shareOf(entry, limits) ?? limits.parallelRuns);
 
 /** The limits as written: an empty per-factory share and an unchanged pool are left out. */
 export interface WrittenLimits {

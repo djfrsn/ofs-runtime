@@ -117,6 +117,12 @@ function declareTasks(queue: Command, declare: Declare): void {
   );
   declare(
     queue,
+    "put-back <key>",
+    "Let a task that failed or was cancelled start again, as a new task",
+    "putBack",
+  );
+  declare(
+    queue,
     "pause [key]",
     "Pause the queue, a lane or a task",
     "pause",
@@ -221,7 +227,7 @@ function declareDrafts(queue: Command, declare: Declare): void {
   );
 }
 
-/** `ofs queue <command>`: the tasks that are planned and not started (docs/queue.md). */
+/** `ofs queue <command>`: the tasks that are planned, which `ofs start` starts in their turn (docs/queue.md). */
 export const queueCommand: CliCommand = {
   register(program, context) {
     const declare: Declare = (parent, words, about, call) => {
@@ -247,7 +253,7 @@ export const queueCommand: CliCommand = {
     const queue = program
       .command("queue")
       .description(
-        "The tasks that are planned and not started: lanes, the Backlog and drafts",
+        "The tasks that are planned, which ofs start starts in their turn: lanes, the Backlog and drafts",
       );
     declare(
       queue,

@@ -1,6 +1,6 @@
 /**
  * The slots of a factory: those kept for other work and those of the lanes always add up to the
- * factory's number, and tasks keep at least one. Nothing uses them yet.
+ * factory's number, and tasks keep at least one. Which task gets a free one is in `choose.ts`.
  */
 import {
   type Lane,
@@ -41,7 +41,20 @@ function whole(count: number, least: number): void {
     throw new QueueError(`slots are a whole number of at least ${least}`);
 }
 
-/** Sets the factory's number, or how many of it are kept for other work; the lanes keep their ratio. */
+/**
+ * Gives a factory without a number of its own the one the machine's config has for it now. The lanes
+ * keep their ratio.
+ */
+export function followConfig(queue: Queue, configured: number): void {
+  if (!queue.own) queue.total = configured;
+  const sum = queue.lanes.reduce((all, lane) => all + lane.slots, 0);
+  if (sum !== taskSlots(queue)) share(queue);
+}
+
+/**
+ * Sets the factory's number, or how many of it are kept for other work; the lanes keep their ratio.
+ * Either makes the number the factory's own: slots cannot be kept in what other factories use too.
+ */
 export function setSlots(
   queue: Queue,
   what: "total" | Reserved,
@@ -49,6 +62,7 @@ export function setSlots(
 ): void {
   whole(count, what === "total" ? 1 : 0);
   queue[what] = count;
+  queue.own = true;
   if (taskSlots(queue) < 1)
     throw new QueueError(
       `tasks keep at least one slot: the factory would have ${queue.total}, and ${queue.total - taskSlots(queue)} of them would be kept for other work`,

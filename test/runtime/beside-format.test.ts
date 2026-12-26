@@ -20,7 +20,11 @@ import { useTemp } from "./helpers.js";
 const temp = useTemp();
 
 /** What each number stood for. One that was released is never edited: a change adds the next. */
-const AGREED = new Map([[1, "dcd99ba3db546b51"]]);
+const AGREED = new Map([
+  [1, "dcd99ba3db546b51"],
+  // Who may take a slot of a factory with a number of its own.
+  [2, "dcd99ba3db546b51"],
+]);
 
 /** Every table and index of the database, without what is only layout. */
 function tablesOf(file: string, like = "%"): string[] {

@@ -1,6 +1,8 @@
 /**
  * Why a task does not run now: the one place that says so. `ofs run`, `ofs resume` and the start
- * loop decide by it what to start, and `ofs show` prints what it says (`runner-holds.ts`).
+ * loop decide by it what to start, and `ofs show` prints what it says (`runner-holds.ts`). A task that
+ * is only planned is asked about here too: the queue says what of its own keeps it (`load.ts`), and
+ * `ofs queue list` prints that.
  */
 import { factoryState } from "../exec/factory-digest.js";
 import {
@@ -37,13 +39,31 @@ export type WhyNot =
   | { is: "running" }
   /** Every slot it could take is taken. */
   | { is: "slot" }
-  | Hold;
+  | Hold
+  | Unstarted;
+
+/** What keeps a planned task from being started, by what the queue says of it. */
+export type Unstarted =
+  /** It stands in a draft, in the Backlog or nowhere, or it was dropped. */
+  | { is: "aside" }
+  /** The task that did it failed or was cancelled, and a person has not put it back. */
+  | { is: "ended"; as: "failed" | "cancelled"; taskId: string | null }
+  | { is: "paused"; what: "queue" | "lane" | "task" }
+  /** It has no request or no criterion. */
+  | { is: "details" }
+  | { is: "person" }
+  /** Another machine does it. */
+  | { is: "machine"; on: string; here: string }
+  /** These have not landed. */
+  | { is: "after"; keys: string[] };
 
 interface Asked {
   /** The `x-ofs.finally` steps the task's end may owe; asked only of a task that ended. */
   steps?: () => readonly FinallyStep[];
   /** What a runner knows beside the store, asked only of a task that nothing else keeps. */
   runner?: () => WhyNot | undefined;
+  /** For a task that is only planned, what of its own keeps it, as the queue says; no store is read. */
+  planned?: { own: Unstarted | undefined };
 }
 
 /**
@@ -90,10 +110,13 @@ function ownReason(
 
 /** Ready, or why the task does not run now: its own reason first, then the runner that has it. */
 export function whyNot(
-  store: Store,
+  store: Store | undefined,
   taskId: string,
-  { steps, runner }: Asked = {},
+  { steps, runner, planned }: Asked = {},
 ): WhyNot {
+  if (planned !== undefined)
+    return planned.own ?? runner?.() ?? { is: "ready" };
+  if (store === undefined) return { is: "finished" };
   const task = store.getTask(taskId);
   if (!task) return { is: "finished" };
   const own = ownReason(store, task, steps);

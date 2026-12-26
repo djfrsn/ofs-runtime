@@ -11,6 +11,7 @@ import type { Done, Writer } from "./edits.js";
 import { type Facts, observe } from "./facts.js";
 import {
   diffsOf,
+  type Fields,
   fieldsOf,
   flat,
   type Queue,
@@ -29,6 +30,7 @@ export type ChangeKind =
   | "set"
   | "restore"
   | "move"
+  | "put-back"
   | "drop"
   | "pause"
   | "resume"
@@ -96,21 +98,25 @@ function assertNewest(w: Writing, kind: ChangeKind | "seen"): void {
   );
 }
 
-/** Records what the facts say, so that a change starts from what is true. */
-function noteFacts(w: Writing): Queue {
+/** Records what the facts say, so that a change starts from what is true. Inside a transaction. */
+export function noteFacts(w: Pick<Writing, "store" | "facts">): Queue {
   const { store, facts } = w;
   const before = fieldsOf(store.queue.fields());
   const queue = queueOf(before);
   const old = flat(queue);
   const found = observe(queue, facts);
-  if (found.length === 0) return queue;
+  const diffs = diffsOf(old, flat(queue));
+  if (diffs.length === 0) return queue;
   const text = found.map((key) => `${key} ${queue.tasks.get(key)?.state}`);
   store.queue.add(
     {
       actor: RUNTIME_ACTOR,
       kind: "found",
-      summary: `found ${text.join(", ")}`,
-      diffs: diffsOf(old, flat(queue)),
+      summary:
+        text.length === 0
+          ? `gave the lanes their part of ${queue.total} slots`
+          : `found ${text.join(", ")}`,
+      diffs,
       aside: true,
       undoes: null,
     },
@@ -125,16 +131,26 @@ interface Kept {
   undoes?: number;
 }
 
+/** What failed or was cancelled before a task was queued says nothing of it: it can start. */
+function forgetEnded(before: Fields, next: Queue, { ended }: Facts): void {
+  for (const [key, task] of next.tasks) {
+    if (task.state !== "queued") continue;
+    if (before.get(`task:${key}`)?.get("state") === "queued") continue;
+    next.tasks.set(key, { ...task, past: ended.get(key)?.id ?? null });
+  }
+}
+
 /** Keeps `next` and what `done` says of it, where it differs from `before`. */
 function keep(
   w: Writing,
-  before: ReturnType<typeof flat>,
+  before: Fields,
   next: Queue,
   done: Done,
   kept: Kept,
 ): Written {
   const { store, actor } = w;
   const named = done.moved ?? [];
+  forgetEnded(before, next, w.facts);
   if (kept.kind === "import" || kept.kind === "undo") observe(next, w.facts);
   const moved = [...new Set([...named, ...settle(next)])];
   const diffs = diffsOf(before, flat(next));

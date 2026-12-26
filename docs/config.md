@@ -66,7 +66,7 @@ sources:
     ref: main
 
 limits:
-  parallelRuns: 2            # tasks running at the same time on this machine, all factories together
+  parallelRuns: 2            # tasks running at the same time, of all factories without a number of their own
   factories:                 # optional share per factory (by name or id)
     docs-factory: 1
 
@@ -193,8 +193,8 @@ prices:
 | `adapters` | none | Passed to `resolveAdapters`: override any field of a preset, or add an adapter (a new one must set `command`). |
 | `defaultHarness` | chosen from the environment | Harness type of the `model:` shorthand and of a role this file does not map. Wins over every variable; left out, see [Which agent the runtime uses](#which-agent-the-runtime-uses). |
 | `sources` | `[]` | Component sources (`{ git, ref?, path? }`, or `{ path }` with an absolute path) for the `extends` of every factory on this machine. They are looked in, in this order, after the factory's own `x-ofs.sources`; the first that holds the component is used ([`components.md`](components.md#sources)). |
-| `limits.parallelRuns` | `2` | Machine-wide limit on running tasks and trials of [benchmark runs](measure.md#a-queued-run) together (see below). |
-| `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
+| `limits.parallelRuns` | `2` | How many tasks and trials of [benchmark runs](measure.md#a-queued-run) run at once, over all factories that have no [number of slots of their own](queue.md#pauses-and-slots) ([below](#what-the-limits-mean-now)). |
+| `limits.factories` | `{}` | How many of those a factory may have at most, keyed by factory name or id. Ignored for a factory with its own number. |
 | `limits.work.units` | one a core | The size of the machine's work pool: the work units that heavy commands of every factory share ([`work-pool.md`](work-pool.md)). A stage's check and a command stage's command take their declared `weight` of it (default 1), and so does any command run with `ofs exec`. Whether agents are told to use that is the factory's choice ([`x-ofs.agentTests`](work-pool.md#what-agents-are-told)). A whole number, at least 1. |
 | `limits.work.weights` | `learn` | `learn`: once a command has run three times, it is charged the units it measured (processor time over wall time) when that is more than was declared; `all` and `0` are kept. `declared`: always what the factory or `--weight` says. Windows measures no processor time, so there it is always as declared. |
 | `commands.env.pass` | `[]` | Names of this machine's own environment that a command the runtime runs for a factory (a check, a gate's `openIf`, a proof command, a benchmark task's check, a command stage's `x-ofs.run`, a poll trigger's `x-ofs.poll.run` and `x-ofs.poll.claim`) may see, besides the fixed list below. An exact variable name, or a prefix ending in `*` (`NPM_CONFIG_*`). A name is passed when this machine's environment has it; one it lacks is not an error. Anything that is not a list of such strings is refused with the config's other problems. On Windows names are compared without regard to case. |
@@ -233,6 +233,19 @@ prices:
   step an answered gate released, or to run the command of a stage again after it waited
   ([work-pool.md](work-pool.md#work-that-was-accepted)). How long a task waited for its slot is in
   its log (`slot.waited`, [events.md](events.md#runners)).
+
+### What the limits mean now
+
+A factory can have a number of slots of its own, set with [`ofs queue slots`](cli.md#the-queue) and kept with its
+queue. Factories with their own number share nothing with the others.
+
+- **`limits.parallelRuns`** holds for all factories that have none, together, as it always did. It is also the
+  number their lanes split.
+- **`limits.factories`** is how much of it one of them may have.
+
+Both are where a factory starts, so nothing runs more than before until somebody sets a number. A key that
+holds for nothing any more is ignored: `limits.factories` for a factory with its own number, and
+`limits.parallelRuns` once every factory has one. `ofs start` says so once, with the key.
 
 ### When the config is read
 

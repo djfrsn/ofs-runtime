@@ -41,6 +41,7 @@ import { messageThread } from "../exec/message-ahead.js";
 import type { ThreadEntry } from "../exec/message-log.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import { type QaCheck, taskQa } from "../exec/qa.js";
+import { startedByQueue, type StartedByQueue } from "../exec/queue-log.js";
 import { taskRefusals, type TaskRefusals } from "../exec/refusals.js";
 import { gateApproval, taskRunTo, type RunTo } from "../exec/run-to.js";
 import { taskRounds, type TaskRound, workEvents } from "../exec/rounds.js";
@@ -97,7 +98,7 @@ interface TaskPosition {
   stage?: string;
 }
 
-export interface TaskDetail extends TaskSummary {
+export interface TaskDetail extends TaskSummary, StartedByQueue {
   position: TaskPosition;
   openGates: GateSummary[];
   gates: GateSummary[];
@@ -452,6 +453,7 @@ export function taskDetail(
     ...nothingDelivered(store, summary),
     ...noStates(store, summary),
     ...roundsOf(store, task.id, now),
+    ...startedByQueue(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
   const runTo = taskRunTo(store, task.id);

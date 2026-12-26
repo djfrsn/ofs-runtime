@@ -273,8 +273,22 @@ export class FoundWork {
     return due;
   }
 
+  /**
+   * Fetches the default branch of the repository `dir` is in, for queued tasks that wait until
+   * another has landed there: at the same interval, or `atOnce`.
+   */
+  fetchDefault(dir: string, at: LookAt, atOnce: boolean): void {
+    if (this.stop.aborted) return;
+    const target = targetIn(dir, undefined);
+    if (target !== undefined) this.fetch([{ dir, target }], at, atOnce);
+  }
+
   /** Starts a fetch of each target whose interval has passed (`resolve.fetchMinutes`). */
-  private fetch(places: readonly Place[], at: LookAt): void {
+  private fetch(
+    places: readonly Pick<Place, "dir" | "target">[],
+    at: LookAt,
+    atOnce = false,
+  ): void {
     const everyMs = at.config.resolve.fetchMinutes * 60_000;
     if (everyMs === 0) return;
     for (const { dir, target } of places)
@@ -282,6 +296,7 @@ export class FoundWork {
         { dir, branch: target.branch },
         {
           everyMs,
+          atOnce,
           now: at.store.now(),
           gitIn: (folder) =>
             fetchGitIn(

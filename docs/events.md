@@ -194,7 +194,7 @@ Module: [`runner.ts`](../src/exec/events/runner.ts).
 | Type | Payload | When |
 | --- | --- | --- |
 | `runner.started` | `runner`, `takeover?: { previousRunner }` | first step of a `run` call that does work: with its commit, so after the `turn.started` or `command.started` of that step, and before a setup step or a check runs; or at once when it took over a stale lease |
-| `slot.waited` | `waitedMs` | the task waited for a run slot of the machine before this run (`limits.parallelRuns` or its factory's share was used up, or a task that goes first was before it). Written with `runner.started`, and only when it waited. Counted by the process that runs the task, from its first ask, so the time a queued task spends while no process asks for it is not in it. Not in a deterministic trace |
+| `slot.waited` | `waitedMs` | the task waited for a run slot of the machine before this run (`limits.parallelRuns`, its factory's share or its factory's own number was used up, a task that goes first was before it, or it was not its turn in [the queue](queue.md#which-task-starts)). Written with `runner.started`, and only when it waited. Counted by the process that runs the task, from its first ask, so the time a queued task spends while no process asks for it is not in it. Not in a deterministic trace |
 | `runner.stopped` | `runner`, `status`, `branchTip?` (the commit the task's branch was at, when git's files say it; the next run compares it, [`delivery.md`](delivery.md#what-the-runtime-notices)) | a `run` call that did work returns normally. Missing after a crash |
 | `runner.handover` | `from: { pid, version }`, `to: { pid, version }`, `steps` (the tasks the old runner ran a step of), `died?: true` | `ofs start --take-over`: another runner took over while this task was at work: the old runner held it, or it was `running`. Once a handover for each such task, written by the new runner, or by the next one when that died before it wrote it. With `died`: `from` had taken over from `to` and died, so `to` starts steps again; `to` writes it, and `steps` are the tasks `from` ran a step of ([execution.md](execution.md#a-runner-that-takes-over)). Status and position unchanged. Not in a deterministic trace |
 | `error` | `during` (phase), `message`, `cut?` | the driver or workspace provider threw. Position unchanged |
@@ -863,6 +863,14 @@ output of its one `gh` process goes through the runtime's credential scrub first
 
 There is no cache column for a posting, so `rebuildTaskState` and `ofs verify` have nothing new to
 compare: the log is the only place it is written.
+
+### The queue
+
+Module: [`queue.ts`](../src/exec/events/queue.ts).
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `queue.started` | `key` (in the queue, and the ticket of the task), `lane` (`null` in a queue without lanes), `why` (`owed`: the lane ran fewer tasks than its slots; `lent`: no lane was owed one; `reserved`: lent, out of the slots kept for other work), `by` (what put the lane before the others: `alone`, only it had a ready task; `longest`, owed the longest; `least`, used the least of its slots; `place`, it stands first), `running` and `slots` (the lane's, without this task), `used` and `total` (the factory's) | the runner started the task from [the queue](queue.md#which-task-starts). Written right after `task.created`, in the same transaction. A later change of the queue changes none of it. Not in a deterministic trace |
 
 ### The work pool
 

@@ -239,7 +239,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs bench <suite>`, `bench list`, `show`, `now`, `cancel`, `report` | Queues a benchmark that compares configurations; `ofs start` runs it where tasks leave room. For a person. |
 | `ofs bench candidate`, `check`, `tasks`, `accept`, `leave-out` | Turns a finished task into a benchmark task and checks it; a comparison takes only tasks that passed. Accepting one is for a person. |
 | `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
-| `ofs queue <command>` | The tasks that are planned and not started, each with its request, criteria and documents: lanes, the Backlog and drafts. Starts nothing. |
+| `ofs queue <command>` | The tasks that are planned, each with its request, criteria and documents: lanes, the Backlog and drafts. `ofs start` starts them in their turn. |
 | `ofs complaints [<group>]` | What agents said slowed them down, similar complaints as one group, the worst first. Reads only. |
 | `ofs complaints fix <group>`, `dismiss <group>`, `take-out <complaint>` | Starts one task that fixes a group, puts it away until a new complaint comes in, or takes one complaint out of its group. For a person. |
 | `ofs reviews` | How long a factory's reviews take, what they cost, what they find and how often approved work was sent back, by reviewer model and risk tier. Reads only. |
@@ -549,7 +549,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   the runtime bundles no browser.
 - **A reviewer on Codex or OpenCode** is limited by that agent's own sandbox, as above.
 - **One stage at a time per task.** Several tasks run in parallel, within the machine's limit
-  (`limits.parallelRuns`, default 2).
+  (`limits.parallelRuns`, default 2) or the factory's own number (`ofs queue slots total`).
 - **A stage is an agent turn or one command.** A command stage (`x-ofs.run`) runs a command and
   can ask to be run again later, which is how a wait is written, but there is nothing else
   between those two kinds of stage. Its commands, and the `x-ofs.finally` steps, run as you,

@@ -46,7 +46,16 @@ export function openQueue(dir: string) {
   let store = open();
   const landed = new Set<string>();
   const begun = new Map<string, string>();
-  const facts: Facts = { tickets: landed, pulls: new Set(), begun };
+  const ended: Map<string, { id: string; state: "failed" | "cancelled" }> =
+    new Map();
+  const facts: Facts = {
+    tickets: landed,
+    pulls: new Set(),
+    begun,
+    ended,
+    slots: 2,
+    here: "this-machine",
+  };
   let ids = 0;
 
   const writing = (session?: string, from?: number): Writing => ({
@@ -68,6 +77,8 @@ export function openQueue(dir: string) {
     },
     landed,
     begun,
+    ended,
+    facts,
     writing,
     act,
     /** The store closed and opened again, as another process finds it. */

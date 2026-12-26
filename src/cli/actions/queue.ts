@@ -23,6 +23,7 @@ import {
   moveTasks,
   openDraft,
   pause,
+  putBack,
   restoreTask,
   setTask,
   taskNamed,
@@ -38,6 +39,7 @@ import {
   orderLanes,
   renameLane,
 } from "../../queue/lanes.js";
+import { machineOf } from "../../queue/lane-views.js";
 import { type Queue, QueueError, RESERVED } from "../../queue/model.js";
 import { readFacts } from "../../queue/read-facts.js";
 import { setLaneSlots, setSlots } from "../../queue/slots.js";
@@ -56,6 +58,7 @@ import { unlinkedFolder } from "../../registry/git.js";
 import { selectFactory } from "../../registry/registry.js";
 import { commandActor } from "../../runtime/actor.js";
 import { agentSession } from "../../runtime/agent-marker.js";
+import { runLimits } from "../../runtime/factory-slots.js";
 import { readPlans, readTips } from "../../ui/server/plans/read.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -194,6 +197,13 @@ const WRITES = {
       (queue) =>
         restoreTask(queue, key),
   ),
+  putBack: change("put-back", ({ args: [key = ""], writing: { session } }) => {
+    if (session !== undefined)
+      throw new QueueError(
+        `whether ${key} starts again is for a person to say, as with ofs retry`,
+      );
+    return (queue) => putBack(queue, key);
+  }),
   pause: paused(true),
   resume: paused(false),
   slots: change("slots", ({ args: [what, text] }) => {
@@ -204,8 +214,12 @@ const WRITES = {
       );
     const slots = count(text, "the number of slots");
     return (queue) => {
+      const { own, total } = queue;
       setSlots(queue, named, slots);
-      return { summary: `set the slots of ${named} to ${slots}` };
+      const summary = `set the slots of ${named} to ${slots}`;
+      if (own || named === "total") return { summary };
+      const note = `the factory has a number of slots of its own from now on, ${total}, and no longer shares limits.parallelRuns with other factories`;
+      return { summary, notes: [note] };
     };
   }),
   laneAdd: change(
@@ -381,8 +395,18 @@ export function queueAction(
   if (isRead(call))
     return withReadHome(context, flags.factory, async (entry, home) => {
       const store = home.storeOrNone(entry);
+      const { limits } = home.config();
       const view = async () =>
-        queueView(store, await readFacts(entry, store, notice));
+        queueView(
+          store,
+          await readFacts({ entry, store, limits }, notice),
+          machineOf(
+            home.machine(),
+            entry,
+            store,
+            runLimits(home.config(), (one) => home.tryStore(one)),
+          ),
+        );
       const { text, value } = await READS[call]({
         args,
         flags,
@@ -407,7 +431,10 @@ export function queueAction(
       actor: commandActor(runtime),
       session: agentSession(env),
       from: flags.from === undefined ? undefined : count(flags.from, "--from"),
-      facts: await readFacts(entry, store, notice),
+      facts: await readFacts(
+        { entry, store, limits: runtime.config().limits },
+        notice,
+      ),
     };
     const written = await WRITES[call]({ args, flags, cwd, entry, writing });
     if (flags.json === true) json(io, written);

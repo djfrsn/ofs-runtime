@@ -217,14 +217,15 @@ What one such task **can** do to the others:
 - While a command of it is short of units, no other task's command that has waited less than 30
   minutes starts. The units that come free add up for it and may stand idle until it has enough;
   for one of weight `all` that is until everything that runs has ended.
-- It takes one run slot, the next that is free, before every ordinary task of every factory. For
-  a slot there is no 30-minute bound.
+- It takes one run slot, the next that is free, before every ordinary task of every factory that
+  shares its slots. For a slot there is no 30-minute bound. A factory can keep slots free for such tasks
+  ([`queue.md`](queue.md#pauses-and-slots)), and then one starts at once.
 
 What it **cannot** do:
 
 - Stop or slow down by rule anything that runs. It waits until units, or a slot, are given back.
-- Go beyond the size of the pool, the machine's `limits.parallelRuns` or its factory's share. One
-  whose factory has used its share keeps no slot free.
+- Go beyond the size of the pool, the machine's `limits.parallelRuns` or its factory's share or
+  [own number](queue.md#pauses-and-slots). One whose factory has used its share keeps no slot free.
 - Keep its place when it asks for nothing. While none of its commands waits, the order is the one
   above, as if there were no such task; when its process ends, or has not asked for its slot for
   60 s, the slot is free for the others.

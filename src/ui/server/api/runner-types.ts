@@ -21,7 +21,7 @@ export interface RunnerResponse {
    * are written when the turn ends, so during a long turn this is when the turn began.
    */
   lastActivity?: string;
-  /** How many tasks may run at once (`limits.parallelRuns`); absent while the machine's config is invalid. */
+  /** How many tasks may run at once (`limits.parallelRuns`, and the factories' own numbers); absent while the machine's config is invalid. */
   limit?: number;
   /**
    * True when the live runner is the one that serves this control room (`ofs start --serve`): the
