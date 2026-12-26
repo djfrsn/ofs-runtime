@@ -1,13 +1,19 @@
 /* Layer 3, for one part: what `kit/stage-open.css` alone uses. */
 :root {
   /*
-   * A stage opened in place, under its workers: the room around its lines, the height of one line
-   * (a line that is still asked for keeps that height), and the room between the lines.
+   * What happened in a stage, under its row: where the block stands and the room in it, the line of
+   * what came of it, the rows of facts with their label, and a finding.
    */
-  --ofs-pad-glance: 4px 0 10px 18px;
-  --ofs-size-glance-line: 18px;
-  --ofs-size-glance-gap: 5px;
-  --ofs-size-glance-icon-line: 2.2px;
-  --ofs-size-glance-lock-line: 1.7px;
-  --ofs-size-glance-link-gap: 3px;
+  --ofs-gap-block-row: 0 8px 12px 50px;
+  --ofs-gap-block-row-phone: 0 0 12px 22px;
+  --ofs-pad-block: 5px 8px 6px;
+  --ofs-size-block-line: 20px;
+  --ofs-size-block-lead-line: 21px;
+  --ofs-size-block-mark-drop: -2px;
+  --ofs-size-block-facts-top: 3px;
+  --ofs-size-block-label: 64px;
+  --ofs-size-block-finding: 22px;
+  --ofs-size-block-place: 50%;
+  --ofs-size-block-ring: 9px;
+  --ofs-size-block-ring-room: 2.5px;
 }

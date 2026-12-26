@@ -52,7 +52,7 @@ button.ofs-reply-to:is(:hover, [aria-expanded="true"], [data-force="hover"] *) {
   white-space: nowrap;
 }
 
-:is(.ofs-reply-to, .ofs-reply-worker) > :is(.kit-agent-mark, .kit-agent-tile) {
+.ofs-reply-model > :is(.kit-agent-mark, .kit-agent-tile) {
   width: var(--ofs-size-reply-mark);
   height: var(--ofs-size-reply-mark);
   flex: none;
@@ -104,10 +104,16 @@ button.ofs-reply-to:is(:hover, [aria-expanded="true"], [data-force="hover"] *) {
 }
 
 .ofs-reply-model {
-  overflow: hidden;
+  display: flex;
   min-width: 0;
   flex: 1;
+  align-items: center;
   color: var(--ofs-ink-quiet);
+  gap: var(--ofs-size-reply-gap);
+}
+
+.ofs-reply-model > span:last-child {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

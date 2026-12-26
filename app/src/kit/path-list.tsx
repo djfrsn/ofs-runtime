@@ -2,7 +2,8 @@
  * The way a record took and has ahead, in a card beside what happened to it (`SideCard`): its steps
  * in their order, each with where the record stands to it. Its styles are the record's.
  */
-import { LineFold } from "./line-fold.tsx";
+import { useId, useState } from "react";
+import { MoreBetween } from "./more-between.tsx";
 import "./record.css";
 
 /** Where a step of a path stands: passed, where the record is now (and how), or still ahead. */
@@ -94,8 +95,8 @@ const steps = (all: readonly PathStep[]) =>
 
 /**
  * The steps of a record in their order, each with where the record stands to it. Of more than four
- * stages the first and the last are listed, and one line between them opens the rest: it says how
- * many they are and where the record is.
+ * stages the first and the last are listed, and one line between them opens the rest in place:
+ * it says how many they are and where the record is.
  */
 export function PathList(props: {
   readonly steps: readonly PathStep[];
@@ -103,6 +104,8 @@ export function PathList(props: {
   readonly where?: string | undefined;
 }) {
   const { steps: all, where } = props;
+  const [open, setOpen] = useState(false);
+  const id = useId();
   const count = all.filter(({ after }) => after !== true).length;
   const last = all.findLastIndex(({ after }) => after !== true);
   if (count <= MOST_STAGES) return <ol className="ofs-path">{steps(all)}</ol>;
@@ -110,13 +113,17 @@ export function PathList(props: {
     <ol className="ofs-path">
       {steps(all.slice(0, 1))}
       <li className="ofs-path-rest">
-        <LineFold
-          look="line"
-          title={`${count - 2} more stages`}
+        <MoreBetween
+          count={count - 2}
+          what="stages"
           says={where && `· ${where}`}
-        >
-          <ol className="ofs-path">{steps(all.slice(1, last))}</ol>
-        </LineFold>
+          open={open}
+          controls={id}
+          onPress={() => setOpen(!open)}
+        />
+        <ol id={id} className="ofs-path" hidden={!open}>
+          {open && steps(all.slice(1, last))}
+        </ol>
       </li>
       {steps(all.slice(last))}
     </ol>

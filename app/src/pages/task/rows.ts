@@ -70,7 +70,7 @@ function openEnd(task: TaskData, took: string): VisitEnd | undefined {
 }
 
 /** How an attempt ended, in the words of its line, and what the log says of that end. */
-function attemptEnd(
+export function attemptEnd(
   one: AttemptData,
 ): Pick<AttemptRow, "end" | "words" | "code" | "detail"> {
   switch (one.outcome) {
@@ -138,7 +138,7 @@ function attemptRows(visit: VisitData, end: StageEnd): AttemptRow[] {
 }
 
 /** What the worker of a visit said it did: the summary of the attempt that was accepted. */
-const summaryOf = (visit: VisitData) =>
+export const summaryOf = (visit: VisitData) =>
   (visit.attempts ?? []).findLast(({ summary }) => summary !== undefined)
     ?.summary;
 
@@ -243,7 +243,6 @@ export const visitRows: Source = (task, now) =>
         id: `workers/${id}`,
         n: at + 1,
         visit,
-        text: `Launched ${plural(Math.max(1, attempts.length), "worker")}`,
         workers: [
           {
             name: visit.worker,
@@ -289,6 +288,7 @@ export const gateRows: Source = (task, now) =>
         answer: gate.choice ?? "Answered",
         by: answeredBy(gate, now),
         note: gate.text?.trim() === "" ? undefined : gate.text,
+        gate,
       } as const,
     ],
   }));

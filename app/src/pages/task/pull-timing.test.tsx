@@ -13,6 +13,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Ask } from "../../data/reads.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { PullOfState } from "./pull-card.testing.tsx";
 import { PullLive } from "./pull-live.tsx";
 
 let seen: DocumentVisibilityState = "visible";
@@ -38,9 +39,10 @@ const look = (state: DocumentVisibilityState) =>
   });
 
 /**
- * Opens the page and gives the count of its reads of the forge since; `down` makes them fail.
+ * Opens the page, or the card of its pull request alone, and gives the count of its reads of the
+ * forge since; `down` makes them fail.
  */
-async function open(state: string, says?: Ask) {
+async function open(state: string, says?: Ask, card = false) {
   const server = seededServer(`task/${state}`);
   if (server === undefined) throw new Error(`no state ${state}`);
   const forge = { reads: 0, down: false, says: says ?? server.services.ask };
@@ -52,7 +54,10 @@ async function open(state: string, says?: Ask) {
       ? Promise.resolve(new Response("{}", { status: 500 }))
       : forge.says(path, ...rest);
   };
-  render(<Shell services={{ ...server.services, ask }} />);
+  const services = { ...server.services, ask };
+  render(
+    card ? <PullOfState services={services} /> : <Shell services={services} />,
+  );
   // The page's own code is loaded in real time, which no fake timer passes.
   await act(() => import("./task.tsx"));
   await pass(500);
@@ -62,6 +67,8 @@ async function open(state: string, says?: Ask) {
   forge.reads = 0;
   return forge;
 }
+
+const openCard = (state: string) => open(state, undefined, true);
 
 const checks = () =>
   document.querySelector(".ofs-pull-checks")?.textContent ?? "";
@@ -92,7 +99,7 @@ test("while a check is under way it is read again every 12 seconds", async () =>
 });
 
 test("a reading from minutes ago is on the page at once, and the new one takes its place when it came", async () => {
-  const forge = await open("checks-kept");
+  const forge = await openCard("checks-kept");
   expect(checks()).toContain("read 5m ago");
   const time = firstTime();
   await pass(1000);
@@ -102,7 +109,7 @@ test("a reading from minutes ago is on the page at once, and the new one takes i
   const fresh = seededServer("task/delivered");
   if (fresh === undefined) throw new Error("no state delivered");
   forge.says = fresh.services.ask;
-  await pass(250);
+  await pass(500);
   expect(checks()).toContain("read 4s ago");
   expect(checks()).not.toContain("5m ago");
   expect(
@@ -164,7 +171,7 @@ test("a merged one is not read again when its tab is seen again", async () => {
 });
 
 test("a running check's time counts on each second, and a screen reader is not told", async () => {
-  await open("delivered");
+  await openCard("delivered");
   expect(firstTime()).toBe("2m 14s");
   await pass(3000);
   expect(firstTime()).toBe("2m 17s");
@@ -176,7 +183,7 @@ test("a running check's time counts on each second, and a screen reader is not t
 });
 
 test("when the control room's server stops answering, what was read stays and says so", async () => {
-  const forge = await open("delivered");
+  const forge = await openCard("delivered");
   forge.down = true;
   await pass(14_000);
   expect(checks()).toContain("the control room's server did not answer");

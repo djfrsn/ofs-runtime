@@ -66,18 +66,12 @@ const said = (id: string) =>
 
 test.each([
   ["delivered", "DeliverruntimeCompleted in 1m · opened PR #132"],
-  ["delivered", "Update from main"],
-  ["delivered", "Pushed to the task's own branch, now at 7c2e9a1"],
-  ["delivered", "Open pull request #132"],
-  ["delivered", "example-org/storefront · ofs/t-pull1 → main"],
-  ["delivered", "CI checks2/3 checks passed7c2e9a1 · read 4s ago"],
+  ["delivered", "#132 Build the search index at night"],
+  ["delivered", "StateOpenCI2 of 3 passed"],
   ["delivery-failed", "DeliverruntimeDelivery failed"],
-  ["conflict", "Conflict in 2 files: src/search/index.ts, src/search/swap.ts"],
-  ["conflict", "Sent back to implement-worker at Implement"],
   ["conflict", "Review round 2"],
   ["review-loop", "ReviewChanges requested · 3 findings"],
-  ["review-loop", "ReviewChanges requestedGPT-5.6 Luna1 blocker3 findings"],
-  ["delivered", "ReviewApprovedgpt-terra0 findings"],
+  ["delivered", "ReviewApproved · 0 findings"],
   ["review-loop", "Review skipped"],
   ["landing", "landing: in the merge queue"],
   ["landing", "Runs again in1m "],
@@ -93,7 +87,6 @@ test.each([
   ["landing", "Runs againin 1m · every 2m"],
   ["landing", "Times outin 1h 3"],
   ["limited", "Waiting forclaude-code has reached its weekly limit until Thu"],
-  ["landing-failed", "the gate ship was opened again"],
   ["landing-failed", "The landing failed: the merge queue dropped"],
 ])("%s: the page says “%s”", async (state, words) => {
   await open(state);
@@ -124,7 +117,7 @@ test("a delivery and a command take the place of their stage's row and its worke
   ]);
 });
 
-test("each review of several has its line before the rows of its visit, and its card after them", () => {
+test("each review of several has its line before the rows of its visit, and no row of its own beside them", () => {
   const rows = said("review-loop");
   const first = rows.indexOf("round review");
   expect(rows.slice(first, first + 5)).toEqual([
@@ -132,7 +125,7 @@ test("each review of several has its line before the rows of its visit, and its 
     "worked",
     "stage review: Changes requested · 3 findings",
     "workers",
-    "course review",
+    "worked",
   ]);
   expect(rows.filter((row) => row === "round review")).toHaveLength(3);
   expect(rows).toContain("stage review: Visit 3 · Review skipped");
@@ -140,14 +133,9 @@ test("each review of several has its line before the rows of its visit, and its 
   expect(said("delivered")).not.toContain("round review");
 });
 
-test("a review after a conflict is of its resolution, and a command before a reopened gate says so", () => {
+test("a command before a reopened gate says so", () => {
   const parts = (id: string) =>
     rowsOf(id).flatMap((row) => (row.kind === "course" ? [row.visit] : []));
-  expect(
-    parts("conflict")
-      .filter((part) => part.review && part.part === undefined)
-      .map((part) => part.resolution ?? false),
-  ).toEqual([false, true]);
   expect(
     parts("landing-failed").find((part) => part.stage === "land")?.reopened,
   ).toBe("ship");
@@ -165,7 +153,6 @@ test("a delivery that a conflict stopped names the small step after it too", () 
       visit={{ ...visit, followedBy: "then Note change" }}
       task={task}
       now={now}
-      open={false}
     />,
   );
   expect(document.querySelector(".ofs-body-words")?.textContent).toBe(

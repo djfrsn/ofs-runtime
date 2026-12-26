@@ -59,6 +59,7 @@ function Held(props: {
         <ReplyForm
           to="implement-worker"
           workers={[]}
+          lookOf={() => ({ icon: "worker" })}
           onTo={() => undefined}
           text={text}
           keep={keep}

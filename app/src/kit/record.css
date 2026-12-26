@@ -570,12 +570,9 @@ button.ofs-path-step:is(:hover, [data-force="hover"] *, [aria-expanded="true"])
   background: var(--ofs-status-held);
 }
 
-/* The steps the line opens are steps of the same list: they stand where the others do, and what
-   holds them reaches as far as their fill does. */
-.ofs-path > .ofs-path-rest > .ofs-line-fold,
-.ofs-path > .ofs-path-rest .ofs-line-fold-body[id] {
-  margin: 0 calc(-1 * var(--ofs-size-path-reach));
-  padding: 0 var(--ofs-size-path-reach);
+/* The steps the line opens are steps of the same list: they stand where the others do. */
+.ofs-path-rest > .ofs-more-between {
+  font: var(--ofs-text-note);
 }
 
 /* What stops the record, over both columns. */

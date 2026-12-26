@@ -468,7 +468,7 @@
     white-space: normal;
   }
 
-  .ofs-body-tile {
+  .ofs-body-row > .ofs-body-tile {
     margin-inline-start: calc(
       -1 *
       (var(--ofs-size-body-tile) + var(--ofs-size-disclosure-gap))

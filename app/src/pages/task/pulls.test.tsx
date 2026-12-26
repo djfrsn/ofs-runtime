@@ -15,6 +15,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { openEarlier } from "./earlier.testing.ts";
+import { PullOfState } from "./pull-card.testing.tsx";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -30,13 +31,14 @@ async function open(state: string) {
   render(<Shell services={server.services} />);
   // The page's own code is loaded in real time, which no fake timer passes.
   await act(() => import("./task.tsx"));
-  await pass();
+  render(<PullOfState services={server.services} />);
+  // Less than a second, so that what was read is as old as the server says.
+  await pass(900);
 }
 
-/** The page with the line of the checks opened. */
+/** The page, and the card with the line of the checks opened. */
 async function look(state: string) {
   await open(state);
-  openEarlier();
   fireEvent.click(screen.getByRole("button", { name: "CI checks" }));
 }
 
@@ -79,7 +81,9 @@ const rows = (name = "Checks") =>
 
 test("some passed: the card has the title, the state, the count and a row for each", async () => {
   await look("delivered");
-  expect(screen.getByText("Build the search index at night")).toBeDefined();
+  expect(document.querySelector(".ofs-pull")?.textContent).toContain(
+    "Build the search index at night",
+  );
   expect(mark()).toBe("Pull request 132, Checks running");
   expect(checks()).toContain("CI checks2/3 checks passed");
   expect(checks()).toContain("1 running · GitHub Actions");
@@ -280,6 +284,7 @@ test("landed by the runtime: it says so, though the forge calls it closed", asyn
 
 test("a server without this read: the card says that, and the page is whole", async () => {
   await look("conflict");
+  openEarlier();
   expect(checks()).toContain("does not read the forge");
-  expect(main()).toContain("Sent back to implement-worker at Implement");
+  expect(main()).toContain("Update from main · conflict");
 });

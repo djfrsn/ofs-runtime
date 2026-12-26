@@ -13,7 +13,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import { openEarlier } from "./earlier.testing.ts";
+import { firstReviewAsked } from "./review-asked.testing.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -33,7 +33,7 @@ async function open(
   const asked: string[] = [];
   const ask = async (path: string) => {
     asked.push(path);
-    return answer(path) ?? server.services.ask(path);
+    return answer(path) ?? firstReviewAsked(server.services.ask)(path);
   };
   render(<Shell services={{ ...server.services, ask }} />);
   await act(() => import("./task.tsx"));
@@ -45,12 +45,9 @@ async function open(
 const unfold = (name: RegExp | string) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
-/** The first review of that state; its blocker is open with it. */
+/** The review in the question of that state; its blocker is open with it. */
 const unfoldReview = async () => {
-  openEarlier();
-  const [first] = screen.getAllByRole("button", { name: "Review" });
-  if (first === undefined) throw new Error("no review");
-  fireEvent.click(first);
+  unfold("Review");
   // The way to a file is asked for when there is one to show.
   await pass();
 };

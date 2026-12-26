@@ -41,21 +41,22 @@ On the left, from top to bottom:
 - **What happened, stage by stage**, of the stage the task is in ([the window](#the-window-of-the-timeline)): for each visit of a stage a line "Worked for 4m 2s", the stage
   with what became of it ("Completed in 4m 2s", "Failed after 22m", "Visit 2 · …"; while it is at work the
   state of the task and what happens in it, in the words of [its card in the list](tasks.md#the-card-of-a-row)),
-  and under it the worker that ran it with what the worker said it did (the summary of its accepted
+  and under it, while it is closed, the worker that ran it with what the worker said it did (the summary of its accepted
   output; what it ran on, its turns, its checks and its cost are the line's title, and the line
   itself where there is no summary). A stage is named as a person reads it: `unit-tests` and
   `early_result` are "Unit tests" and "Early result", here, in every other place that names a stage,
   and on the other pages. The identifier of the factory's file is the title of the name, and stands
   as it is in an address, a command and a filter. A stage has the icon and the tint of its kind, by its name:
-  triage and review, spec (also plan, design), implement (also build, fix), security; any other has
-  a cube on a grey tile. Where a visit took more than one attempt, or its one attempt did not end
+  triage, review, spec (also plan, design), implement (also build, fix), security; any other has
+  a cube on a grey tile. A stage a review was recorded in has the eye of a review, whatever its name. Opened,
+  a stage shows [what happened in it](#what-a-stage-did-delivery-review-waiting-conflict). Where a visit took more than one attempt, or its one attempt did not end
   well, each attempt has a line in place of the worker's: its number, how it ended (**Accepted**,
   **Check failed** with the command and its exit code, **Output rejected** with the reason, **Turn
   cut** with the limit and the last activity), and how long it took. A gate
   that was answered is a row in its place: its name, the answer, who gave it and how long it waited. The
-  note written with the answer is a part of that row, drawn as Markdown: open while the row is the
-  newest entry, and closed to its first words after that; a press on the row opens and closes it. An
-  answer in free words, to a gate without choices, is such a note, and the row says "Answered". A
+  row opens to the question, the answer and the note, drawn as Markdown: open while the row is the
+  newest entry, and closed to the note's first words after that. An
+  answer in free words, to a gate without choices, is the answer itself, and the row says "Answered". A
   gate that waits is no row here: it is asked [under the timeline](#what-a-task-asks-a-person). What holds the task is a card too. Then come how the
   task ended (the reason of a failure, "Cancelled"), and how it was settled (below). A stage the task has not started is no row here: the path beside it
   has it when it is ahead. A small step has no row either ([below](#small-steps)). A queued task has a card "Nothing has run yet" instead, and one that is starting a card with
@@ -805,21 +806,35 @@ control room: it is a document of its own.
 ## What a stage did: delivery, review, waiting, conflict
 
 `GET /api/task/<id>/course` answers, for each visit, what its delivery, its review or its command
-did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. In what happened:
+did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn.
 
-- **A delivery** is one row marked `runtime`, its steps (update from the base with the commits and
-  what merged, push, open or update the pull request, a failed step with its reason), and
-  the pull request's card ([below](#the-pull-request-live)). A conflict shows the failed merge with its
-  files and the card "Sent back to <worker> at <stage>".
-- **A review** is the runtime's own review, on [one line](#one-line-for-each-list): the verdict, the
-  risk of the change as [three bars](#the-risk-of-a-change), who reviewed it (the agent's logo and
-  the model's everyday name, here and on no finding), how many findings block and how many there
-  are. Opened, it has a line for each finding (**Blocks** or its severity, its first sentence, the
-  file and line), of which those that block are open, the criteria, how far the reviewer is from the
-  author, and where it was posted on the pull request or why that failed. A finding of a review that
+**An opened stage** shows what the task recorded of it, never what its name suggests. One look serves
+all five kinds: what came of it, a row for each fact, then who did it. A fact that is not recorded
+has no row.
+
+| Recorded | Shown, in this order |
+| --- | --- |
+| A review | The verdict, the criteria met, how many findings and how many block, the findings with those that block first, the reviewer's model, the cost |
+| A delivery | The pull request by its number and title, its state, its checks ([below](#the-pull-request-live)), and with how many files it conflicted; without a pull request, why |
+| A command | Why it failed, each output it wrote that is one value (`{"passed": 214}`), and how often it ran where that was more than once |
+| A person's answer | The question, the answer, the note, who answered |
+| Anything else | What the agent said it did, the files its commits changed, the model, the worker, the cost |
+
+The whole block is one link to the stage's page, lit under the pointer. A worker with an icon of its
+own is that icon, which says the worker's name on hover, on focus and to a screen reader; one on the
+robot, which any worker may have, keeps its name. More than four findings are the first and the last,
+with "3 more" between them, which opens the rest in place. At the end of the row of a stage whose
+worker had a turn, an icon leads to the stage's page with `conversation=open` in the address, which
+asks it to show the conversation at once.
+
+In what happened, beside that:
+
+- **A delivery** and a command are one row each, marked `runtime`. The row of a delivery that a
+  conflict stopped says so.
+- **A review** says its verdict and how many findings it has on its stage's row, with the
+  risk of the change as [three bars](#the-risk-of-a-change). A finding of a review that
   does not say what it blocks is counted, and called no blocker. From the second review on a line
-  says "Review round N". A review that was skipped because the risk is low has no card: the bars
-  stand on the row of its stage. One whose log names no level says why it was skipped.
+  says "Review round N". One that was skipped says why when it is opened.
 - **A command that ran once** says no more than its time when it succeeded, and that only from a second
   on: the check mark of its row says the rest. One that failed says its exit code and what the stage
   makes of it.
@@ -827,13 +842,12 @@ did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. 
   in the words of [its card in the list](tasks.md#the-card-of-a-row), its note as the headline ("landing:
   in the merge queue"), when it is started again (counted down each second, in place), when it
   times out, how often it ran, the last of its runs. Landing is on no board; it is drawn in the
-  grammar of the board `RunWaitStage`. When a landing failed and the ship gate is open again, a note
-  after the command points to the gate, and the reason is in what the gate presents.
+  grammar of the board `RunWaitStage`. When a landing failed and the ship gate is open again, the
+  opened command names the gate, and the reason is in what the gate presents.
 - The card of facts gains Target branch, CI, Merge, Review round, "Runs again" and "Times out". A task
   whose agent is at its usage limit has "Waiting for" there: which limit, and until when.
 
-Drawn switched off with "Not built yet", because the runtime does not store it: who a change
-conflicted with, "What the reviewer sees", the checks of the last run of a wait, the table of a
+Drawn switched off with "Not built yet", because the runtime does not store it: the checks of the last run of a wait, the table of a
 wait's ends, "Stop waiting…" and "Poll now". Not built: the strip of earlier stages and "Merge queue
 rejected" of the board `RunConflict`, the end note of `RunReviewLoop`, the side rows Base and
 Validation. The board's review shows people's comments from the forge; the page shows the runtime's
@@ -841,53 +855,47 @@ review, with no person's initial.
 
 ### The pull request, live
 
-The card of the last delivery to a pull request shows it as the forge has it: its mark with its
-number and state, its title, and a line each for the description and for the checks, which says how
-many passed and names one that failed, and opens to a row for each check with its state and its
-time. The mark, the ring and the count are those of the lists of tasks, here, in the facts "Pull
+The opened stage of a delivery shows the pull request as the forge has it: its mark with its number
+and title, its state, and "2 of 3 passed" of its checks. A gate's question has the checks as a line
+that opens to a row for each, with its state and its time. The mark, the ring and the count are those of the lists of tasks, here, in the facts "Pull
 request" and "CI" and in the tab **Artifacts**. Who reads it, when, and as whom:
-[The one read of the forge](../ui.md#the-one-read-of-the-forge). The card of an earlier delivery
-has the mark and no checks.
+[The one read of the forge](../ui.md#the-one-read-of-the-forge). The block of an earlier delivery
+says its state and no checks.
 
 - **Order.** The required ones first, a failed one of them on top; then the others, a failed one of
   those first. What passed beyond 15 rows and what was skipped are folded into a count. A skipped check is
   in no "2/3". One that has not reported is **Pending**. A job that ran again counts once, by its newest attempt.
-- **Age.** The line of the checks names the commit the checks are of and says how long ago they were read. A
+- **Age.** A reading that is too old to be taken for how it stands says "read 5m ago". A
   running check's time counts on in its place; a screen reader hears the count of checks when it
   changes and no seconds.
-- **Another commit.** When the task has pushed a newer commit than the forge answers for, the card
-  names both and shows no check. When the newest commit is one the task did not push, its checks are
-  shown, and the card says whose they are.
-- **A read that failed.** What was read last stays, with its age and "not up to date" on the line and
-  the reason in it, and no time counts on. What was under way when it was read is counted as not
-  read, here and where a reading is only old. With nothing read before, the card says why there is none. Nothing that was not read is called
-  passed.
-- **Landed.** The forge calls a pull request merged that a direct landing landed, and the card says
+- **Another commit.** When the task has pushed a newer commit than the forge answers for, the checks
+  are "Pending": none of the older commit stands for the newer one.
+- **A read that failed.** What was read last stays, with "not up to date" after it. What was under
+  way when it was read is counted as not read, here and where a reading is only old. With nothing
+  read before, it says "Not read". Nothing that was not read is called passed.
+- **Landed.** The forge calls a pull request merged that a direct landing landed, and the page says
   so. Where the forge calls it closed all the same
   ([delivery.md](../delivery.md#landing-on-the-factorys-own-check)), the log knows that it landed,
-  so its mark says "Merged" and the opened checks say how it landed, with the commit. The commit it landed as is the task's own, also when
+  so it says "Merged". The commit it landed as is the task's own, also when
   the pull request's branch was moved to it. The pull request's own checks of
   that commit, which are skipped as a rule, are left out where it has others.
 
-What differs from the board `RunDelivery`: the order (the board has the checks as they are declared),
-the commit and the age at the end of the line, and the words after a check's name, which are the
-step a running or failed job is at or the workflow it is of; the board shows the job's command and a
-count of its tests, which the forge does not give.
+The commit the checks are of, the description and the steps of a delivery are not on the timeline.
 
 ### One line for each list
 
-The checks, the description, a review, its findings and criteria, a stage's workers, the runs of a
-step, the criteria in what happened, a note or another step-in, the sections of a visit, the
-changed files and a path of more than four stages fold in one way (`LineFold`). The closed line says what is inside. The whole line opens and
+The rows of a question, a finding in them, the criteria in what happened, a note or another
+step-in, the sections of a visit and the changed files fold in one way (`LineFold`). The closed line says what is inside. The whole line opens and
 closes it, so do Enter and Space, and a link on it leads where it says. Its arrow points right while
 it is closed and down while it is open. All are closed when the page opens, but the newest row and the stage an address
-names; an opened review has the findings that block open. What is open and higher than 360 px has a
+names; the findings that block are open in an opened review of a question. What is open and higher than 360 px has a
 strip at its end that closes it: what stands under it stays where it is on the screen, and the focus
 goes back to the line. Not folded so: the card of the [guarantees](#the-guarantees), a criterion in [their card](#the-acceptance-criteria), the output of a
 proof in the Evidence view, the rows of the activity, a row of the changed files and a local commit
 in [the drop-down of the commits](#the-commits-and-the-changed-files), and a [message](#a-message-to-a-worker) and
-the note of an answer, which are open while they are the newest entry and close when something newer
-comes.
+an answer, which are open while they are the newest entry and close when something newer
+comes; and the middle of a long path or of a review's findings, whose "3 more" has a pair of arrows, up
+and down, and shows the rest between the first and the last (`MoreBetween`).
 
 ### The risk of a change
 
@@ -919,10 +927,8 @@ stays as it is.
 - **From the timeline**: what became of a stage, its time and its mark, and the name of its worker lead to
   the visit's page, for a stage that runs and one that has ended. A press anywhere else on the row opens
   and closes the stage. A stage that no worker was at has no such link.
-- **Opened in place** (the board `RunStageOpen`): "Launched 1 worker" opens the visit at a glance
-  (adapter, model, visit n of the limit, a line a check, turns, tokens, cost); how many requests were
-  denied, with their commands while the pointer or the focus is on it, and the number of commits come from `GET /api/task/<id>/visit/<n>` when it is opened, into a line
-  kept for them. "Worked for …" and "Open stage" lead to the visit's own page.
+- **Opened in place** the stage shows [what happened in it](#what-a-stage-did-delivery-review-waiting-conflict),
+  as one link to the visit's own page. "Worked for …" leads there too.
 - **The visit's page** (the boards `StageLive`, `StageLive_Open` and `StageLive_Done`) is at
   `?stage=<n>`, `n` being the visit's place among the task's visits. It has a card of what the visit
   came to (the checks run by run with their output, the requests that were denied, a shell command in the colours of its words, the commits, the
@@ -1008,7 +1014,7 @@ held, blue where it runs, red where it failed, grey where it was cancelled, and 
 ahead.
 
 **Of more than four stages** the first and the last are listed, and one line between them opens the
-rest: "5 more stages · at Scoping". It says where the task is, or how it ended. Gates and
+rest: "5 more · at Scoping". It says where the task is, or how it ended. Gates and
 checkpoints are not counted.
 
 **A press on a step** the task has been at opens its stage in the timeline, every visit of it, and
@@ -1048,7 +1054,8 @@ command under them.
 
 **Whom it goes to** is the name at the head of the box, with what that worker is doing beside it:
 "Working now", "Worked 24m ago" or "Not started". The name is a menu of every worker of the task's
-blueprint, each with the mark of its agent, the everyday name of its model and what it is doing. Until
+blueprint, each with its icon, the mark of its agent, the everyday name of its model and what it is doing.
+A worker is named as a stage is, `lifecycle-worker` as "Lifecycle worker"; its id is the title, and stands as it is in a command. Until
 a person chooses one, the box writes to the worker of the agent stage the task entered last, and before an
 agent has worked to the first worker whose agent has a stage. Words that stand in the box stay in it for the
 worker that is chosen. That choice, and the switch below, stay as they are while the page of the task is open,

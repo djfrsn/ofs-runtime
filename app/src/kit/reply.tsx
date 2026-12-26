@@ -9,7 +9,7 @@ import "./gate-card.css";
 import "./thread.css";
 import "./reply.css";
 import { RecordIcon } from "./record-icon.tsx";
-import { ReplyTo, type ReplyToProps } from "./reply-to.tsx";
+import { replyName, ReplyTo, type ReplyToProps } from "./reply-to.tsx";
 import { StateMark } from "./state-mark.tsx";
 import { Act } from "./thread.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -65,6 +65,7 @@ function WhenSwitch(props: {
 
 export function ReplyForm(props: ReplyFormProps) {
   const { to, when, text, sending, off, onSend } = props;
+  const name = replyName(to);
   const box = useRef<HTMLElement>(null);
   const ready = !off && !sending && text.trim() !== "";
   const draft = useDraft<HTMLTextAreaElement>(props.keep, (event) =>
@@ -85,11 +86,12 @@ export function ReplyForm(props: ReplyFormProps) {
     <section
       ref={box}
       className="ofs-composer ofs-reply"
-      aria-label={`Reply to ${to}`}
+      aria-label={`Reply to ${name}`}
     >
       <ReplyTo
         to={to}
         workers={props.workers}
+        lookOf={props.lookOf}
         onTo={props.onTo}
         sending={sending}
         box={box}
@@ -98,8 +100,8 @@ export function ReplyForm(props: ReplyFormProps) {
       <textarea
         {...draft}
         className="ofs-reply-text"
-        aria-label={`Message to ${to}`}
-        placeholder={`Message ${to}…`}
+        aria-label={`Message to ${name}`}
+        placeholder={`Message ${name}…`}
         rows={2}
         value={text}
         readOnly={off || sending}

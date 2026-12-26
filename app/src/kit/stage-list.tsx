@@ -5,7 +5,6 @@
  */
 import { type ReactNode, useId, useState } from "react";
 import { After } from "./after.tsx";
-import { AgentText } from "./agent-text.tsx";
 import { firstWords } from "./first-words.ts";
 import { LineFold } from "./line-fold.tsx";
 import { StateMark } from "./state-mark.tsx";
@@ -14,7 +13,7 @@ import { RiskMark, type ShownRisk } from "./risk-mark.tsx";
 import "./stage-list.css";
 import { Tooltip } from "./tooltip.tsx";
 import { StageName } from "./stage-name.tsx";
-import { stageName } from "./stage-words.ts";
+import { stageName, workerName } from "./stage-words.ts";
 
 export const StageList = (props: {
   readonly label: string;
@@ -145,6 +144,50 @@ export interface StageFold {
   readonly onPress: () => void;
 }
 
+/** The arrow at the start of a stage's row that opens: down while it is open. */
+const StageArrow = () => (
+  <span className="ofs-stage-arrow">
+    <RecordIcon name="more" />
+  </span>
+);
+
+/** The part of a stage's row that opens and closes it: its arrow and what names it. */
+export const StageOpener = (props: {
+  readonly name: string;
+  /** What became of it, for who does not see the mark at the row's end. */
+  readonly says: string;
+  readonly fold: StageFold;
+  readonly children: ReactNode;
+}) => (
+  <button
+    type="button"
+    className="ofs-stage-fold"
+    // Its words stand beside it, and may be a link of their own.
+    aria-label={`${stageName(props.name)}: ${props.says}`}
+    aria-expanded={props.fold.open}
+    onClick={props.fold.onPress}
+  >
+    <StageArrow />
+    {props.children}
+  </button>
+);
+
+/** At the end of a stage's row: the way to its page with the conversation of its worker open. */
+export const StageTalk = (props: {
+  readonly name: string;
+  readonly to: string;
+}) => (
+  <Tooltip text="Conversation">
+    <a
+      className="ofs-stage-talk"
+      href={props.to}
+      aria-label={`Open the conversation of ${stageName(props.name)}`}
+    >
+      <RecordIcon name="conversation" />
+    </a>
+  </Tooltip>
+);
+
 /** A stage: its tile, its name, and in words what became of it. */
 export const StageRow = (props: {
   readonly name: string;
@@ -152,14 +195,16 @@ export const StageRow = (props: {
   readonly end: StageEnd;
   /** Without it the stage has the cube of any stage on a neutral tile. */
   readonly look?: StageLook | undefined;
-  /** How risky the change is, where the stage's own card does not say it. */
+  /** How risky the change is that was reviewed in it. */
   readonly risk?: ShownRisk | undefined;
   /** The address of its worker's thread; a stage without a worker has none. */
   readonly to?: string | undefined;
   /** With it a press on the row, but for its link, opens and closes the stage. */
   readonly fold?: StageFold | undefined;
+  /** The address of the conversation of its worker. */
+  readonly talk?: string | undefined;
 }) => {
-  const { name, words, end, to, fold } = props;
+  const { name, words, end, to, fold, talk } = props;
   const named = (
     <>
       <StageTile look={props.look} />
@@ -171,35 +216,16 @@ export const StageRow = (props: {
       {fold === undefined ? (
         named
       ) : (
-        <button
-          type="button"
-          className="ofs-stage-fold"
-          // Its words are a link of their own, beside it.
-          aria-label={`${stageName(name)}: ${END_WORD[end]}`}
-          aria-expanded={fold.open}
-          onClick={fold.onPress}
-        >
-          <StageArrow />
+        <StageOpener name={name} says={END_WORD[end]} fold={fold}>
           {named}
-        </button>
+        </StageOpener>
       )}
       <StageSaid words={words} end={end} to={to} />
       {props.risk !== undefined && <RiskMark risk={props.risk} />}
+      {talk !== undefined && <StageTalk name={name} to={talk} />}
     </li>
   );
 };
-
-/** The arrow at the start of a stage's row that opens: down while it is open. */
-export const StageArrow = () => (
-  <span className="ofs-stage-arrow">
-    <RecordIcon name="more" />
-  </span>
-);
-
-/** The row of one of the runtime's own stages that is open, which is a button. */
-export const StageOpened = (props: { readonly children: ReactNode }) => (
-  <li className="ofs-stage-opened">{props.children}</li>
-);
 
 /** The stages before those that are listed, as one closed line that opens to their rows. */
 export const StagesBefore = (props: {
@@ -221,48 +247,16 @@ export const StagePlace = (props: { readonly id: string }) => (
   <li id={props.id} className="ofs-stage-place" aria-hidden="true" />
 );
 
-/**
- * The workers a stage ran, under its row. With `more` the line opens the stage in place: what is
- * in `more` stands under the workers then. Without it the line is drawn switched off.
- */
+/** The workers a stage ran, or its attempts, under its row: a line each. */
 export const StageWorkers = (props: {
-  readonly text: string;
+  /** What the lines are, for who does not see the row over them: "Workers of Plan". */
+  readonly label: string;
   readonly children: ReactNode;
-  /** The stage at a glance, shown while the line is open. */
-  readonly more?: ReactNode;
-  /** Open at first. */
-  readonly open?: boolean | undefined;
-}) => {
-  const { more, open = false } = props;
-  const workers = <ul>{props.children}</ul>;
-  return (
-    <li className="ofs-stage-workers">
-      {more === undefined ? (
-        <>
-          <Tooltip text="Not built yet">
-            <button type="button" aria-disabled="true">
-              <RecordIcon name="worker" />
-              {props.text}
-              <RecordIcon name="more" />
-              <span className="kit-spoken">: open the stage</span>
-            </button>
-          </Tooltip>
-          {workers}
-        </>
-      ) : (
-        <LineFold
-          look="line"
-          lead={<RecordIcon name="worker" />}
-          title={props.text}
-          open={open}
-          always={workers}
-        >
-          <div className="ofs-stage-more">{more}</div>
-        </LineFold>
-      )}
-    </li>
-  );
-};
+}) => (
+  <li className="ofs-stage-workers">
+    <ul aria-label={props.label}>{props.children}</ul>
+  </li>
+);
 
 /** One worker of a stage: whether its work stood, its name, and one line about it. */
 export const WorkerLine = (props: {
@@ -276,12 +270,12 @@ export const WorkerLine = (props: {
 }) => (
   <li className="ofs-stage-worker" data-end={props.end}>
     <WorkMark end={props.end} />
-    <code>
+    <code title={props.name}>
       {props.to === undefined ? (
-        props.name
+        workerName(props.name)
       ) : (
         <a href={props.to}>
-          {props.name}
+          {workerName(props.name)}
           <span className="kit-spoken">: open the thread</span>
         </a>
       )}
@@ -336,21 +330,21 @@ export const AttemptLine = (props: {
 );
 
 /**
- * A gate that was answered: its name, the answer, who gave it and when. The note written with the
- * answer is a part of the row: open while the row is the newest, and its first words after that.
+ * A gate that was answered: its name, the answer, who gave it and when. The row opens to what was
+ * asked and answered, and is open while it is the newest; closed it has the note's first words.
  */
 export function GateLine(props: {
   readonly name: string;
   readonly answer: string;
   readonly by: string;
-  /** The note as it was written, and as it is to be read. */
-  readonly note?:
-    | { readonly text: string; readonly drawn: ReactNode }
-    | undefined;
+  /** The note as it was written. */
+  readonly note?: string | undefined;
   /** Nothing happened since. */
   readonly newest?: boolean;
+  /** What the row opens to; without it, it does not open. */
+  readonly children?: ReactNode;
 }) {
-  const { name, note, newest = false } = props;
+  const { name, note, newest = false, children } = props;
   const id = useId();
   // What a person chose holds until the row is the newest no more.
   const [chosen, setChosen] = useState({ newest, open: newest });
@@ -364,7 +358,7 @@ export function GateLine(props: {
       <span className="ofs-stage-answer">{props.answer}</span>{" "}
       <span className="ofs-stage-by">{props.by}</span>{" "}
       {note !== undefined && !open && (
-        <span className="ofs-stage-gate-first">{firstWords(note.text)}</span>
+        <span className="ofs-stage-gate-first">{firstWords(note)}</span>
       )}
       <span className="ofs-stage-end">
         <RecordIcon name="done" />
@@ -372,7 +366,7 @@ export function GateLine(props: {
       </span>
     </>
   );
-  if (note === undefined)
+  if (children === undefined)
     return (
       <li className="ofs-stage-gate" title={name}>
         <div className="ofs-stage-gate-row">{line}</div>
@@ -392,8 +386,8 @@ export function GateLine(props: {
         {line}
       </button>
       {open && (
-        <div id={id} className="ofs-stage-gate-note">
-          <AgentText>{note.drawn}</AgentText>
+        <div id={id} className="ofs-stage-gate-more">
+          {children}
         </div>
       )}
     </li>

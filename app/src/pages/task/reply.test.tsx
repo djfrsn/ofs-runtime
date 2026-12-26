@@ -96,7 +96,7 @@ test("Enter sends the words to the worker the box names, and they show where the
   expect(server.sent).toEqual(SENT);
   expect(words().value).toBe("");
   expect(main()).toContain(
-    `${TEXT}sam →to implement-worker · waiting for the turn to take it`,
+    `${TEXT}sam →to Implement worker · waiting for the turn to take it`,
   );
 });
 
@@ -176,16 +176,16 @@ test("a delegate the machine config gives say writes in the box as a person does
 test("the menu has every worker with its model and what it is doing, and one that is chosen gets the message", async () => {
   const server = await open("message-sent");
   expect((await openMenu()).map((one) => one.textContent)).toEqual([
-    "plan-workerOpus 5.6Worked 55m ago",
-    "implement-workerOpus 5.6Working now",
-    "unit-tests-workerOpus 5.6Not started",
-    "review-workerGPT-5.6 SolNot started",
-    "deliver-workerHaiku 5.5Not started",
+    "Plan workerOpus 5.6Worked 55m ago",
+    "Implement workerOpus 5.6Working now",
+    "Unit tests workerOpus 5.6Not started",
+    "Review workerGPT-5.6 SolNot started",
+    "Deliver workerHaiku 5.5Not started",
   ]);
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   await pass();
-  await choose("review-worker");
-  expect(words().getAttribute("aria-label")).toBe("Message to review-worker");
+  await choose("Review worker");
+  expect(words().getAttribute("aria-label")).toBe("Message to Review worker");
   expect(document.activeElement).toBe(words());
   write(TEXT);
   fireEvent.keyDown(words(), { key: "Enter" });
@@ -199,7 +199,7 @@ test("the menu has every worker with its model and what it is doing, and one tha
 test("words that are written stay for the worker that is chosen after them", async () => {
   await open("message-sent");
   write(TEXT);
-  await choose("review-worker");
+  await choose("Review worker");
   expect(words().value).toBe(TEXT);
 });
 
@@ -226,18 +226,18 @@ test("the switch cannot be turned on for a worker in no turn or whose agent take
   for (const [state, worker, why] of [
     [
       "message-sent",
-      "plan-worker",
-      "plan-worker isn't working now: sent at its next turn, in Plan",
+      "Plan worker",
+      "Plan worker isn't working now: sent at its next turn, in Plan",
     ],
     [
       "message-sent",
-      "review-worker",
-      "review-worker isn't working now: sent at its first turn, in Review",
+      "Review worker",
+      "Review worker isn't working now: sent at its first turn, in Review",
     ],
     [
       "message-takes-none",
       undefined,
-      "The agent of implement-worker takes no message during a turn: sent when this turn ends",
+      "The agent of Implement worker takes no message during a turn: sent when this turn ends",
     ],
     [
       "message-no-runner",
@@ -260,10 +260,10 @@ test("the switch cannot be turned on for a worker in no turn or whose agent take
 
 test("a message that waits says what for: the turn's end, or a worker that isn't working", async () => {
   for (const [state, why] of [
-    ["message-held", "sam →to implement-worker · waiting for the turn to end"],
+    ["message-held", "sam →to Implement worker · waiting for the turn to end"],
     [
       "message-not-working",
-      "sam →to review-worker · waiting · review-worker isn't working now",
+      "sam →to Review worker · waiting · Review worker isn't working now",
     ],
   ] as const) {
     await open(state);
@@ -278,7 +278,7 @@ test("a message to a worker the task never reached is in sight once the task end
   await open("message-never");
   // Sent in the first stage, which is out of the timeline by itself.
   expect(happened().textContent).toContain(
-    "sam →to review-worker · not delivered, the task ended",
+    "sam →to Review worker · not delivered, the task ended",
   );
 });
 
@@ -294,7 +294,7 @@ test("a message that has not arrived says that it waits, and one the agent has t
   expect(older?.textContent).toMatch(/received$/);
   expect(older?.dataset["stand"]).toBe("arrived");
   expect(newest?.textContent).toContain(
-    "sam →to implement-worker · waiting for the turn to take it, else for its next prompt",
+    "sam →to Implement worker · waiting for the turn to take it, else for its next prompt",
   );
   expect(newest?.dataset["stand"]).toBe("waits");
   // Each has a shape of its own beside its words.
@@ -319,7 +319,7 @@ test("a message that is delivered changes without a reload, and goes among what 
   ).toBeNull();
   const said = [...happened().children].at(-1);
   expect(said?.textContent).toBe(
-    `${TEXT}sam →to implement-worker · delivered now`,
+    `${TEXT}sam →to Implement worker · delivered now`,
   );
   expect(said?.querySelector("[data-icon='check']")).not.toBeNull();
 });
@@ -479,7 +479,7 @@ test("a message sent just before the task goes on to another worker does not com
   for (const stream of streams)
     stream.dispatchEvent(new MessageEvent("append", { data }));
   await pass();
-  screen.getByRole("textbox", { name: "Message to review-worker" });
+  screen.getByRole("textbox", { name: "Message to Review worker" });
   // Until the server has it, the words are kept, for the worker they were sent to.
   expect(Object.keys(localStorage)).toEqual([
     "ofs-app-draft:task:storefront-00000001:t-run1:say:implement-worker",

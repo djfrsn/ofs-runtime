@@ -76,6 +76,8 @@ const AnsweredGate = z.object({
   id: z.string(),
   stage: z.string(),
   gate: z.string(),
+  /** What was asked; absent from a server that does not say it. */
+  question: z.string().optional().catch(undefined),
   openedAt: z.string(),
   answeredAt: z.string().optional(),
   choice: z.string().optional(),
@@ -343,7 +345,19 @@ const Blueprint = z.object({
   stages: z.array(Stage),
 });
 
-const MapAnswer = z.object({ blueprint: Blueprint.optional() });
+/** A worker of the factory, with the icon the server chose for it. */
+const MapWorker = z.object({
+  id: z.string(),
+  icon: z
+    .object({ name: z.string(), picture: z.string().optional() })
+    .optional()
+    .catch(undefined),
+});
+
+const MapAnswer = z.object({
+  blueprint: Blueprint.optional(),
+  workers: z.array(MapWorker).optional().catch(undefined),
+});
 
 export type BlueprintData = z.infer<typeof Blueprint>;
 /** Of the map's answer, what this page reads. */
@@ -367,19 +381,36 @@ export const taskQuery = (ask: Ask, factory: string, id: string) =>
     },
   });
 
-/**
- * The blueprint of the task's factory as its files are now; null where it cannot be read or does
- * not validate, and then the page has no path and no stage that is not started. A task's events do
- * not change it.
- */
-export const blueprintQuery = (ask: Ask, factory: string) =>
+/** The factory of a task as its files are now: its blueprint and its workers, read as one. */
+const mapQuery = (ask: Ask, factory: string) =>
   queryOptions({
     queryKey: ["task", "blueprint", factory],
     queryFn: async () => {
       const reply = await ask(`/api/factory/${encodeURIComponent(factory)}`);
       if (!reply.ok) return null;
       const read = MapAnswer.safeParse(await reply.json());
-      return read.success ? (read.data.blueprint ?? null) : null;
+      return read.success ? read.data : null;
     },
     retry: false,
   });
+
+type MapRead = z.infer<typeof MapAnswer> | null;
+
+const blueprintIn = (map: MapRead) => map?.blueprint ?? null;
+const workersIn = (map: MapRead) => map?.workers;
+
+/**
+ * The blueprint of the task's factory as its files are now; null where it cannot be read or does
+ * not validate, and then the page has no path and no stage that is not started. A task's events do
+ * not change it.
+ */
+export const blueprintQuery = (ask: Ask, factory: string) => ({
+  ...mapQuery(ask, factory),
+  select: blueprintIn,
+});
+
+/** The workers of the task's factory; undefined from a server that does not name them. */
+export const mapWorkersQuery = (ask: Ask, factory: string) => ({
+  ...mapQuery(ask, factory),
+  select: workersIn,
+});

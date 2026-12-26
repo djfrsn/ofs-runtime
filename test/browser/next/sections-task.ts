@@ -234,6 +234,7 @@ const TASK_SECTION: DrawnSection = {
     "A command stage that ran once",
     "A landing that failed: the gate is open again",
     "Long text in what the stages did",
+    "A stage of each kind, with names that say nothing",
     "Path: completed, sent back once",
     "Path: running, with more than four stages",
     "Path: running, and ahead is what ran before",

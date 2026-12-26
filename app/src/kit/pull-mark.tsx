@@ -103,7 +103,8 @@ const SIGNS = {
   closed: null,
 } satisfies Record<PullState, ReactNode>;
 
-const Sign = ({ state }: { readonly state: PullState }) => (
+/** The mark alone, on a line that says in words how it stands. */
+export const PullSign = ({ state }: { readonly state: PullState }) => (
   <span className="ofs-pull-mark-sign" data-state={state} aria-hidden="true">
     <svg className="kit-icon" viewBox="0 0 24 24">
       <path d={PATHS[state]} />
@@ -261,7 +262,7 @@ function PullWords({ pull }: { readonly pull: ShownPull }) {
   return (
     <>
       <span className="ofs-pull-pop-head">
-        <Sign state={state} />
+        <PullSign state={state} />
         <b>{STATES[state]}</b> <span>#{number}</span>{" "}
         {looks.length > 0 && <Tally looks={looks} />}
       </span>{" "}
@@ -303,7 +304,7 @@ export function PullMark(props: {
   const name = `Pull request ${number}, ${STATES[state]}`;
   const drawn = (
     <>
-      <Sign state={state} />
+      <PullSign state={state} />
       <span>#{number}</span>
     </>
   );

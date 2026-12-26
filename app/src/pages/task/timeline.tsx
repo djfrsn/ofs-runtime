@@ -17,6 +17,7 @@ import { useNarrow } from "../dashboard/narrow.ts";
 import type { Entry } from "./entry.ts";
 import { isOnItsWay } from "./messages.ts";
 import { isStarting } from "./path.ts";
+import { onlyAnswerOf, Opened } from "./opened.tsx";
 import type { BlueprintData, TaskData } from "./reads.ts";
 import { Row } from "./row.tsx";
 import { tookWords } from "./rows.ts";
@@ -53,34 +54,68 @@ interface TimelineProps {
   readonly stages: ShownStages;
 }
 
-/** One row; of a visit that was opened it is open, and the visit's first says where it is. */
-function Listed(props: {
+/** A command that waits to run again has a card of its own in place of its row. */
+const isWaiting = (entry: Entry) =>
+  entry.kind === "course" && entry.visit.command?.wait !== undefined;
+
+/** The row of a stage, under which what happened in it is shown. */
+const isHead = (entry: Entry) =>
+  entry.kind === "stage" ||
+  (entry.kind === "course" &&
+    entry.visit.part === undefined &&
+    !isWaiting(entry));
+
+/** Whether the task recorded anything of a visit that this row of it could open to. */
+const canOpen = (task: TaskData, n: number, entry: Entry) =>
+  !isWaiting(entry) &&
+  (entry.kind === "course" ||
+    (entry.kind === "stage" && entry.reviewed === true) ||
+    task.stageVisits[n - 1]?.worker !== undefined ||
+    onlyAnswerOf(task, n) !== undefined);
+
+interface ListedProps {
   readonly entry: Entry;
   readonly shown: readonly Placed[];
   readonly shows: Shows;
   readonly task: TaskData;
   readonly now: string;
   readonly stages: ShownStages;
-}) {
-  const { entry, shown, shows, task, now, stages } = props;
+}
+
+/** One row; of a visit that was opened it is open, and the visit's first says where it is. */
+function Listed(props: ListedProps) {
+  const { entry, shows, task, now } = props;
   const n = visitOf(entry);
+  return n === undefined ? (
+    <Row
+      entry={entry}
+      task={task}
+      now={now}
+      newest={entry.id === shows.newest}
+    />
+  ) : (
+    <OfVisit {...props} n={n} />
+  );
+}
+
+function OfVisit(props: ListedProps & { readonly n: number }) {
+  const { entry, shown, shows, task, now, stages, n } = props;
   const newest = entry.id === shows.newest;
-  if (n === undefined)
-    return <Row entry={entry} task={task} now={now} newest={newest} />;
-  const { stage = "", worker } = task.stageVisits[n - 1] ?? {};
+  const { stage = "" } = task.stageVisits[n - 1] ?? {};
   const opened = stages.isOpen(n);
   const ofVisit = shown.filter((one) => visitOf(one.entry) === n);
   const close = () => stages.close(n, `path/${stage}`);
   // The newest row is open by itself, and so is the visit it is of until a person closes that.
-  const open =
-    opened ||
-    (!stages.isShut(n) && ofVisit.some((one) => one.entry.id === shows.newest));
+  const isNewest = ofVisit.some((one) => one.entry.id === shows.newest);
+  const open = opened || (!stages.isShut(n) && isNewest);
   const stays = n >= shows.from;
   const fold = {
     open,
     onPress: () =>
       stays ? stages.turn(n, !open) : opened ? close() : stages.press([n]),
   };
+  // An opened one with nothing to show still has what closes it.
+  const folds = opened || canOpen(task, n, entry);
   return (
     <>
       {opened && ofVisit[0]?.entry === entry && (
@@ -91,9 +126,9 @@ function Listed(props: {
         task={task}
         now={now}
         newest={newest && !stages.isShut(n)}
-        {...(opened && { onClose: close })}
-        {...((opened || worker !== undefined) && { fold })}
+        {...(folds && { fold })}
       />
+      {open && isHead(entry) && <Opened task={task} n={n} />}
     </>
   );
 }

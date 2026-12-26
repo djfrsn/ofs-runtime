@@ -7,7 +7,7 @@ import { PullChecks, PullWords } from "./pull-checks.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import { ReviewCriteria } from "./review-round.tsx";
 import { StepMore } from "./stage-body.tsx";
-import { StageWorkers } from "./stage-list.tsx";
+import { StageRow } from "./stage-list.tsx";
 
 /** The line an icon is drawn with. */
 const lineOf = (root: ParentNode) =>
@@ -18,17 +18,20 @@ const criteria = (open: boolean) => (
     list
   </CriteriaOpener>
 );
-const workers = (open: boolean) => (
-  <StageWorkers text="1 worker" more="glance" open={open}>
-    {null}
-  </StageWorkers>
+const row = (open: boolean) => (
+  <StageRow
+    name="plan"
+    words="Completed"
+    end="done"
+    fold={{ open, onPress: () => undefined }}
+  />
 );
 
 const PARTS = {
   "the criteria, closed": criteria(false),
   "the criteria, open": criteria(true),
-  "a stage, closed": workers(false),
-  "a stage, open": workers(true),
+  "a stage, closed": row(false),
+  "a stage, open": row(true),
   "a pull request's description": <PullWords>words</PullWords>,
   "folded checks": <PullChecks tally="No checks">rows</PullChecks>,
   "any list": <LineFold title="Notes">notes</LineFold>,

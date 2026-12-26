@@ -125,6 +125,11 @@ const CommandRun = z.object({
 const CommandBody = z.object({
   command: z.string(),
   runs: z.array(CommandRun),
+  /** What it wrote as its outputs, each that is one value; absent from an older server. */
+  results: z
+    .array(z.object({ name: z.string(), value: z.string() }))
+    .optional()
+    .catch(undefined),
   /** Absent from a server that does not say it. */
   committed: z.boolean().optional().catch(undefined),
   wait: z

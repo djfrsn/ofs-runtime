@@ -27,10 +27,7 @@ const { on, served, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  [
-    "stage-open",
-    /Ran on claude-code · opus · visit 1 of 4[\s\S]*1 request denied/,
-  ],
+  ["stage-open", /Lifecycle worker\s+·/],
   [
     "visit",
     /passed · 1 failed before[\s\S]*Load 19 more[\s\S]*unknown event kind, shown as sent/,
@@ -53,7 +50,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["event-missing", /This task has no event e-none/],
   ["events-all", /All events of this task[\s\S]*Stage\s+Review\s+ended/],
   ["visit-old-server", /Implement[\s\S]*Not available/],
-  ["stage-open-old-server", /Ran on claude-code · opus · visit 1 of 4/],
+  ["stage-open-old-server", /Lifecycle worker\s+·/],
   ["visit-long-names", /A stage with a name that does not fit/],
 ];
 
@@ -121,78 +118,42 @@ const at1332 = (
   });
 
 describe("a stage opened in place", () => {
-  it("opens under its line with a move of its own, moves nothing above it, and what comes late takes the room that was kept", async () => {
-    await at1332("stage-open", ".ofs-stage-more", async (page) => {
-      // The first is open by the address, and the newest row. The first is closed, and opened again.
-      expect(await page.locator(".ofs-stage-more").count()).toBe(2);
-      await page.locator(".ofs-stage-workers button").first().click();
-      await expect.poll(() => page.locator(".ofs-stage-more").count()).toBe(1);
-      await settled(page);
-      const above =
-        "main h1, .ofs-record-page-marks, .ofs-request, .ofs-stage-strip, .ofs-record-page-side .ofs-side-card, .ofs-fact-row";
+  it("opens under its row, moves nothing above it, and closed again leaves everything where it was", async () => {
+    await at1332("stage-open", ".ofs-block", async (page) => {
+      // The newest stage stays in the list when it is closed.
+      const newest = page.locator(".ofs-stage-fold").last();
+      const blocks = await page.locator(".ofs-block").count();
+      const press = async (count: number) => {
+        await newest.click();
+        await expect.poll(() => page.locator(".ofs-block").count()).toBe(count);
+        await settled(page);
+      };
+      await press(blocks - 1);
+      const above = "main h1, .ofs-request, .ofs-stage-row";
       const was = await boxesOf(page, above);
-      expect(was.length).toBeGreaterThan(8);
-      const [button] = await boxesOf(page, ".ofs-stage-workers button");
-      const rows = await boxesOf(page, ".ofs-stage-row");
-      // Opened by a click in the page, and looked at from the first frame on: how see-through
-      // the new part is, how high, and what moves it.
-      const seen = await page.evaluate<
-        { opacity: number; height: number; moves: string[] }[]
-      >(`new Promise((resolve) => {
-        const seen = [];
-        document.querySelector('.ofs-stage-workers button').click();
-        const look = () => {
-          const part = document.querySelector('.ofs-stage-more')?.parentElement;
-          if (part) seen.push({
-            opacity: Number(getComputedStyle(part).opacity),
-            height: Math.round(part.getBoundingClientRect().height),
-            moves: part.getAnimations().map((a) => a.animationName + ' ' + a.effect.getComputedTiming().duration),
-          });
-          if (seen.length < 60 && !(seen.length > 3 && seen.at(-1).opacity === 1)) requestAnimationFrame(look);
-          else resolve(seen);
-        };
-        requestAnimationFrame(look);
-      })`);
-      expect(seen[0]?.moves).toEqual(["ofs-line-fold-in 160"]);
-      // It was seen on its way in, and it ended wholly there.
-      expect(seen.some(({ opacity }) => opacity < 1)).toBe(true);
-      expect(seen.at(-1)?.opacity).toBe(1);
-      await settled(page);
-      expect(await page.locator(".ofs-stage-more").count()).toBe(2);
-      expect(
-        await page
-          .locator(".ofs-stage-workers button")
-          .first()
-          .getAttribute("aria-expanded"),
-      ).toBe("true");
+      expect(was.length).toBeGreaterThan(2);
+      await press(blocks);
+      const now = await boxesOf(page, above);
+      // The list is seen from its end: what is over the new block goes up with the list, as one.
+      const [first] = was;
+      const moved = (now[0]?.y ?? 0) - (first?.y ?? 0);
+      expect(now.map(({ x, width, height }) => [x, width, height])).toEqual(
+        was.map(({ x, width, height }) => [x, width, height]),
+      );
+      expect(moved).toBe(0);
+      await press(blocks - 1);
       expect(await boxesOf(page, above)).toEqual(was);
-      expect((await boxesOf(page, ".ofs-stage-workers button"))[0]).toEqual(
-        button,
-      );
-      expect((await boxesOf(page, ".ofs-stage-row"))[0]).toEqual(rows[0]);
-      // What is under it went down by its height, and by nothing more once the visit was read.
-      const [more] = await boxesOf(page, ".ofs-stage-more");
-      const after = await boxesOf(page, ".ofs-stage-row");
-      expect((after[1]?.y ?? 0) - (rows[1]?.y ?? 0)).toBe(more?.height);
-      expect(new Set(seen.map(({ height }) => height))).toEqual(
-        new Set([Math.round(more?.height ?? 0)]),
-      );
-      // Closed again, everything is where it was.
-      await page.locator(".ofs-stage-workers button").first().click();
-      await expect.poll(() => page.locator(".ofs-stage-more").count()).toBe(1);
-      await settled(page);
-      expect(await boxesOf(page, ".ofs-stage-row")).toEqual(rows);
     });
   });
 
-  it("its link, and the line of how long the stage worked, lead to the stage's own page", async () => {
-    await at1332("stage-open", ".ofs-stage-more", async (page) => {
+  it("its block, and the line of how long the stage worked, lead to the stage's own page", async () => {
+    await at1332("stage-open", ".ofs-block", async (page) => {
       expect(
         await page
           .getByRole("link", { name: "Worked for 21m 5s" })
           .getAttribute("href"),
       ).toMatch(/\?stage=4$/);
-      await page.getByRole("link", { name: "Open stage" }).first().click();
+      await page.getByRole("link", { name: "Open Implement" }).first().click();
       await page.locator(".ofs-visit-card").waitFor();
       expect(await page.locator(".ofs-visit-head").innerText()).not.toMatch(
         /visit \d/,

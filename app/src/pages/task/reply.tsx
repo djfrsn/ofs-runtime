@@ -26,6 +26,7 @@ import { isStarting } from "./path.ts";
 import type { TaskData } from "./reads.ts";
 import { Row } from "./row.tsx";
 import { CommandButton, IN_TERMINAL } from "./state.tsx";
+import { useWorkerLooks } from "./worker-looks.ts";
 
 interface ReplyProps {
   readonly task: TaskData;
@@ -73,6 +74,7 @@ function Box({ task, messages, now, choice, onChoice }: BoxProps) {
   const may = acting.may("say");
   const barred = may === true || closed !== undefined ? undefined : may;
   const { refused } = acting;
+  const lookOf = useWorkerLooks(task.factory.id);
   const sending = acting.sending === "say";
   const draft = useDraftWorker(to, sending);
   const send = () => {
@@ -92,6 +94,7 @@ function Box({ task, messages, now, choice, onChoice }: BoxProps) {
         working: one.state === "working",
         doing: doingWords(one, now),
       }))}
+      lookOf={lookOf}
       onTo={(name) => onChoice({ ...choice, worker: name })}
       when={
         when && {

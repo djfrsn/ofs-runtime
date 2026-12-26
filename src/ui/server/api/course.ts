@@ -23,7 +23,12 @@ import { criterionProof } from "../../../review/places.js";
 import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import type { Route } from "../routes.js";
-import { COMMAND, type Fold, madeCommit } from "./course-command.js";
+import {
+  COMMAND,
+  type Fold,
+  madeCommit,
+  takeResults,
+} from "./course-command.js";
 import type {
   CourseDeliveryView,
   CourseFindingView,
@@ -409,6 +414,7 @@ export function foldCourse(
       visit.command.committed = true;
     return;
   }
+  takeResults(visit, event, payload);
   const delivery = DELIVERY.get(event.type);
   const command = COMMAND.get(event.type);
   const review = REVIEW.get(event.type);

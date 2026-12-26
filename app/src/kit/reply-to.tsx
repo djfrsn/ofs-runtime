@@ -8,7 +8,13 @@ import { AgentMark } from "./agent-mark.tsx";
 import "./menu.css";
 import { RecordIcon } from "./record-icon.tsx";
 import "./reply.css";
+import { workerName } from "./stage-words.ts";
 import { StateMark } from "./state-mark.tsx";
+import { WorkerIcon, type WorkerLook } from "./worker-icon.tsx";
+
+/** How whom a message goes to is named; where no worker is known the words for that stay. */
+export const replyName = (to: string) =>
+  to.includes(" ") ? to : workerName(to);
 
 /** A worker a message can go to. */
 interface ReplyWorker {
@@ -32,37 +38,38 @@ const Doing = ({ working, doing }: Pick<ReplyWorker, "working" | "doing">) => (
   </span>
 );
 
-const To = (props: {
-  readonly to: string;
-  readonly worker?: ReplyWorker | undefined;
-}) => (
+const To = (props: { readonly to: string; readonly look: WorkerLook }) => (
   <>
-    <Mark adapter={props.worker?.adapter} />
     <span>To</span>
+    <WorkerIcon look={props.look} size={16} />
     <span className="ofs-reply-name" title={props.to}>
-      {props.to}
+      {replyName(props.to)}
     </span>
   </>
 );
 
 const Choice = (props: {
   readonly worker: ReplyWorker;
+  readonly look: WorkerLook;
   readonly onClick: () => void;
 }) => {
   const { name, adapter, model, working, doing } = props.worker;
   return (
     <Menu.RadioItem
       value={name}
-      label={name}
+      label={replyName(name)}
       closeOnClick
       className="ofs-reply-worker"
       onClick={props.onClick}
     >
-      <Mark adapter={adapter} />
+      <WorkerIcon look={props.look} size={16} />
       <span className="ofs-reply-name" title={name}>
-        {name}
+        {replyName(name)}
       </span>
-      <span className="ofs-reply-model">{model}</span>
+      <span className="ofs-reply-model">
+        <Mark adapter={adapter} />
+        <span>{model}</span>
+      </span>
       <Doing working={working} doing={doing} />
     </Menu.RadioItem>
   );
@@ -73,6 +80,8 @@ export interface ReplyToProps {
   readonly to: string;
   /** Everybody it can go to; without any the name is no menu. */
   readonly workers: readonly ReplyWorker[];
+  /** How each is drawn before its name. */
+  readonly lookOf: (name: string) => WorkerLook;
   readonly onTo: (name: string) => void;
 }
 
@@ -86,14 +95,14 @@ export function ReplyTo(
     readonly words: RefObject<HTMLElement | null>;
   },
 ) {
-  const { to, workers, onTo, sending, box, words } = props;
+  const { to, workers, lookOf, onTo, sending, box, words } = props;
   const place = useRef<HTMLDivElement>(null);
   const chose = useRef(false);
   if (workers.length === 0)
     return (
       <div className="ofs-reply-head">
         <span className="ofs-reply-to">
-          <To to={to} />
+          <To to={to} look={lookOf(to)} />
         </span>
       </div>
     );
@@ -108,7 +117,7 @@ export function ReplyTo(
         }}
       >
         <Menu.Trigger className="ofs-reply-to">
-          <To to={to} worker={worker} />
+          <To to={to} look={lookOf(to)} />
           <RecordIcon name="unfold" />
         </Menu.Trigger>
         {/* Beside its button: it may not stand outside the page's landmarks. */}
@@ -133,6 +142,7 @@ export function ReplyTo(
                   <Choice
                     key={one.name}
                     worker={one}
+                    look={lookOf(one.name)}
                     onClick={() => {
                       chose.current = true;
                     }}

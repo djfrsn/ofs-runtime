@@ -86,7 +86,7 @@ test("more than four stages: the first, the last, and one row that says how many
   expect(steps()).toEqual(["Plan: passed", "Deliver: ahead"]);
   const rest = step(/^4 more stages/);
   expect(card().querySelector(".ofs-path-rest")?.textContent).toBe(
-    "4 more stages· at Scoping",
+    "4 more stages · at Scoping",
   );
   expect(rest.getAttribute("aria-expanded")).toBe("false");
   await press(rest);

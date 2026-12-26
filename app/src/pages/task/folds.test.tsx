@@ -1,6 +1,6 @@
 /**
- * The lists of a task's page as one line each, and what a review says at a glance, over its made-up
- * server. How the part itself opens and closes: `kit/line-fold.test.tsx`.
+ * The lists of a task's page as one line each, the stages before the one it is in, and the risk on
+ * the row of a review, over its made-up server. How the part itself opens and closes: `kit/line-fold.test.tsx`.
  */
 import {
   act,
@@ -37,30 +37,22 @@ const lineOf = (button: HTMLElement | undefined) =>
 
 const buttons = (name: string) => screen.getAllByRole("button", { name });
 
-/** The first review of the state with three of them: one blocker and two smaller findings. */
-async function openReview() {
+test("the stages before are closed rows, and what each shows is there once it is opened", async () => {
   await open("review-loop");
   openEarlier();
-  const [review] = buttons("Review");
-  const card = review?.closest("li");
-  if (review === undefined || !card) throw new Error("no review");
-  return { review, card };
-}
-
-test("in the stages before every list is one closed line that says what is in it", async () => {
-  await open("delivered");
-  openEarlier();
-  const folds = [
-    ...document.querySelectorAll(
-      ".ofs-stages-before .ofs-stages .ofs-line-fold",
-    ),
-  ];
-  expect(folds.length).toBeGreaterThan(2);
-  expect(folds.map((fold) => fold.getAttribute("data-open"))).toEqual(
-    folds.map(() => "false"),
+  const before = document.querySelector<HTMLElement>(".ofs-stages-before");
+  if (before === null) throw new Error("no stages before");
+  expect(before.querySelectorAll(".ofs-stage-row").length).toBeGreaterThan(3);
+  expect(before.querySelectorAll(".ofs-block")).toHaveLength(0);
+  const [review] = within(before).getAllByRole("button", {
+    name: "Review: completed",
+  });
+  if (review === undefined) throw new Error("no review");
+  fireEvent.click(review);
+  await pass();
+  expect(document.querySelector(".ofs-block-lead")?.textContent).toBe(
+    "Changes requested",
   );
-  expect(lineOf(buttons("CI checks")[0])).toContain("2/3 checks passed");
-  expect(lineOf(buttons("Review")[0])).toContain("Approvedgpt-terra0 findings");
 });
 
 test.each([
@@ -90,33 +82,10 @@ test("the commits and the files a task changed are a line each, with how many th
   expect(ways.textContent).toMatch(/Commits\d.*Files changed5\+142/);
 });
 
-test("a review's closed line has its verdict, its blockers and all of its findings", async () => {
-  const { review } = await openReview();
-  expect(review.getAttribute("aria-expanded")).toBe("false");
-  expect(lineOf(review)).toBe(
-    "ReviewChanges requestedGPT-5.6 Luna1 blocker3 findings",
-  );
-});
-
-test("an opened review has only its blocker open", async () => {
-  const { review, card } = await openReview();
-  fireEvent.click(review);
-  await pass();
-  const findings = [...card.querySelectorAll(".ofs-round-finding button")];
-  expect(
-    findings.map((one) => [one.textContent, one.getAttribute("aria-expanded")]),
-  ).toEqual([
-    ["BlocksThe old index is deleted before the new one is whole.", "true"],
-    ["MediumThe swap is not covered by a test.", "false"],
-    ["LowThe page still names the old job.", "false"],
-  ]);
-  expect(card.textContent).toContain("index.ts:42");
-  expect(card.textContent).toContain("A search between the two finds nothing.");
-});
-
-test("the bars say the level to a screen reader, and on focus what it means and why", async () => {
-  const { card } = await openReview();
-  const bars = within(card).getByRole("img", { name: /^High risk\. / });
+test("the bars on a review's row say the level to a screen reader, and on focus what it means and why", async () => {
+  await open("review-loop");
+  openEarlier();
+  const bars = screen.getByRole("img", { name: /^High risk\. / });
   expect(bars.textContent).toBe("");
   expect(bars.querySelectorAll("[data-on=true]")).toHaveLength(3);
   fireEvent.focus(bars);
@@ -126,30 +95,10 @@ test("the bars say the level to a screen reader, and on focus what it means and 
   expect(words).toContain(
     "It changes package.json, which this factory lists as high risk.",
   );
-  // On the card of the review, and on its row in the question.
+  // On the row of the review, and on its row in the question.
   for (const medium of screen.getAllByRole("img", { name: /^Medium risk\. / }))
     expect(medium.querySelectorAll("[data-on=true]")).toHaveLength(2);
-});
-
-test("a change of low risk has no card: its mark stands on the row of the review", async () => {
-  await open("review-loop");
-  openEarlier();
-  expect(buttons("Review")).toHaveLength(2);
   const low = screen.getByRole("img", { name: /^Low risk\. / });
   expect(low.querySelectorAll("[data-on=true]")).toHaveLength(1);
   expect(low.closest("li")?.textContent).toContain("Review skipped");
-  expect(low.closest(".ofs-round-card")).toBeNull();
-});
-
-test("who reviewed is on the review's line once, by its everyday name, and on no finding", async () => {
-  const { review, card } = await openReview();
-  fireEvent.click(review);
-  await pass();
-  expect(within(card).getAllByRole("img", { name: "Codex" })).toHaveLength(1);
-  expect(within(card).getAllByText("GPT-5.6 Luna")).toHaveLength(1);
-  // A model without an everyday name is its id.
-  const [, second] = buttons("Review");
-  expect(second?.closest("li")?.querySelector(".kit-ran-on")?.textContent).toBe(
-    "gpt-terra",
-  );
 });

@@ -260,7 +260,7 @@ test("whom a message goes to and when are still as they were chosen after a ques
     await pass();
   };
   fireEvent.click(during());
-  await choose(/^review-worker/);
+  await choose(/^Review worker/);
   const words = box();
   if (words === null) throw new Error("no box");
   fireEvent.change(words, { target: { value: TYPED } });
@@ -268,10 +268,10 @@ test("whom a message goes to and when are still as they were chosen after a ques
   await say(made({ ...WAITING, id: RUNNING.id }).answers);
   expect(box()).toBeNull();
   await say(made(RUNNING).answers);
-  expect(box()?.getAttribute("aria-label")).toBe("Message to review-worker");
+  expect(box()?.getAttribute("aria-label")).toBe("Message to Review worker");
   expect(box()?.value).toBe(TYPED);
 
-  await choose(/^implement-worker/);
+  await choose(/^Implement worker/);
   expect(during().getAttribute("aria-checked")).toBe("false");
   fireEvent.click(screen.getByRole("button", { name: "Send the message" }));
   await pass();

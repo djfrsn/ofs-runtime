@@ -1,11 +1,11 @@
 /**
- * What a visit did beyond its one line, as rows of what happened: a delivery with its steps and its
- * pull request, a review with its findings, a command with its runs and what it waits for.
+ * What a visit did beyond its one line, as rows of what happened: a delivery's row, a command's row
+ * or what it waits for, and the line over a review.
  */
 import { RoundLine } from "../../kit/review-round.tsx";
 import { DeliveryBody } from "./course-delivery.tsx";
 import type { CoursePart } from "./course-fold.ts";
-import { ReviewBody } from "./course-review.tsx";
+import type { StageFold } from "../../kit/stage-list.tsx";
 import { CommandBody } from "./course-wait.tsx";
 import type { CourseData } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
@@ -31,12 +31,9 @@ export function CourseBody(props: {
   readonly visit: CoursePart;
   readonly task: TaskData;
   readonly now: string;
-  /** Its card is open at first. */
-  readonly open: boolean;
-  /** The visit was opened: what closes it. */
-  readonly onClose?: (() => void) | undefined;
+  readonly fold?: StageFold | undefined;
 }) {
-  const { visit, task, now, open, onClose } = props;
+  const { visit, task, now, fold } = props;
   if (visit.part === "round")
     return (
       <RoundLine
@@ -51,7 +48,7 @@ export function CourseBody(props: {
         delivery={visit.delivery}
         task={task}
         now={now}
-        onClose={onClose}
+        fold={fold}
       />
     );
   if (visit.command !== undefined)
@@ -61,12 +58,8 @@ export function CourseBody(props: {
         command={visit.command}
         task={task}
         now={now}
-        onClose={onClose}
+        fold={fold}
       />
-    );
-  if (visit.review !== undefined)
-    return (
-      <ReviewBody visit={visit} review={visit.review} task={task} open={open} />
     );
   return null;
 }

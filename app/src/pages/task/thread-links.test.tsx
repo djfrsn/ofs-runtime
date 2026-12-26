@@ -67,19 +67,25 @@ test.each([
   ],
   ["failed", "", "Unit tests", 3, /22m: failed, open the thread$/],
 ])(
-  "%s%s: the words and the mark of %s, and its worker's name, open the thread",
+  "%s%s: the words and the mark of %s, and its worker's name once it is closed, open the thread",
   async (state, search, name, n, words) => {
     const addresses = await open(state, search);
-    const links = within(row(name)).getAllByRole("link");
-    expect(links).toHaveLength(1);
-    const [link] = links;
+    const [link, talk, ...more] = within(row(name)).getAllByRole("link");
+    expect(more).toEqual([]);
     expect(link?.textContent).toMatch(words);
     const thread = new RegExp(`/tasks/t-\\w+\\?stage=${n}$`);
     expect(link?.getAttribute("href")).toMatch(thread);
+    expect(talk?.getAttribute("href")).toBe(
+      `${link?.getAttribute("href")}&conversation=open`,
+    );
     // A stage that was tried more than once lists its attempts, not a name.
-    if (state !== "failed") {
+    if (state === "running") {
+      const own = within(list()).getByRole("button", {
+        name: `${name}: running`,
+      });
+      await press(own);
       const worker = within(list()).getByRole("link", {
-        name: new RegExp(`^${name}-worker ?: open the thread$`, "i"),
+        name: new RegExp(`^${name} worker ?: open the thread$`, "i"),
       });
       expect(worker.getAttribute("href")).toBe(link?.getAttribute("href"));
     }
@@ -98,23 +104,19 @@ test.each([
     const addresses = await open(state, search);
     const at = addresses.current();
     const fold = () => within(list()).queryByRole("button", { name });
-    const workers = () =>
-      within(list()).queryAllByRole("button", {
-        name: /^Launched/,
-        expanded: true,
-      }).length;
-    const before = workers();
+    const blocks = () => list().querySelectorAll(".ofs-block").length;
+    const before = blocks();
     expect(fold()?.getAttribute("aria-expanded")).toBe("true");
     const own = fold();
     if (own !== null) await press(own);
-    expect(workers()).toBe(before - 1);
+    expect(blocks()).toBe(before - 1);
     const shut = fold();
     // An earlier stage is gone from the list again; the one the task is in stays, closed.
     if (shut !== null) {
       expect(shut.getAttribute("aria-expanded")).toBe("false");
       await press(shut);
       expect(fold()?.getAttribute("aria-expanded")).toBe("true");
-      expect(workers()).toBe(before);
+      expect(blocks()).toBe(before);
     }
     expect(addresses.current()).toBe(at);
   },
@@ -130,7 +132,9 @@ test("a stage that no worker is at has nothing that leads to a thread", async ()
   openEarlier();
   await pass();
   // A command of the runtime's is a row of another look, which opens in place.
-  const commands = [...list().querySelectorAll(".ofs-body-row")];
+  const commands = [
+    ...list().querySelectorAll('.ofs-body-row:has([data-tile="command"])'),
+  ];
   expect(commands.length).toBeGreaterThan(0);
   for (const one of commands) expect(one.querySelector("a")).toBeNull();
 });

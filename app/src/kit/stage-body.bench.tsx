@@ -197,7 +197,8 @@ const STAGE_BODY_STATES: readonly BenchState[] = [
           tile="deliver"
           words="Completed in 44s"
           end="done"
-          onClose={nothing}
+          fold={{ open: true, onPress: nothing }}
+          talk="#stage"
         />
       </StageList>
     ),

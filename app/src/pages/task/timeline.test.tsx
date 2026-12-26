@@ -105,7 +105,7 @@ test("an earlier stage opens from the path with its rows open, and closes from t
     "Review Visit 3 · Completed in 8m, open",
     "Implement Visit 4 · Running   12m",
   ]);
-  expect(folds().slice(0, 3)).toEqual([true, true, true]);
+  expect(timeline().querySelectorAll(".ofs-block")).toHaveLength(3);
   expect(scrolled.mock.calls).toEqual([["visit-3"]]);
   await press(review);
   expect(stages()).toEqual(["Implement Visit 4 · Running   12m"]);

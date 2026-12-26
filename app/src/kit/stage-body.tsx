@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { LineFold } from "./line-fold.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-body.css";
-import { StageArrow, StageOpened } from "./stage-list.tsx";
+import { type StageFold, StageOpener, StageTalk } from "./stage-list.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import { StageName } from "./stage-name.tsx";
 
@@ -45,42 +45,42 @@ export const RuntimeRow = (props: {
   readonly words: ReactNode;
   readonly end: BodyEnd;
   readonly tile: keyof typeof TILE;
-  /** The stage was opened: a press on its row closes it. */
-  readonly onClose?: (() => void) | undefined;
+  /** With it a press on the row opens and closes the stage. */
+  readonly fold?: StageFold | undefined;
+  /** The address of the conversation of a worker that had a part in it. */
+  readonly talk?: string | undefined;
 }) => {
-  const { end, onClose } = props;
-  const row = (
+  const { name, end, fold, talk } = props;
+  const named = (
     <>
       <span className="ofs-body-tile" data-tile={props.tile}>
         <RecordIcon name={TILE[props.tile]} />
       </span>
-      <StageName id={props.name} className="ofs-body-name" />
+      <StageName id={name} className="ofs-body-name" />
+    </>
+  );
+  return (
+    <li
+      className={
+        fold === undefined ? "ofs-body-row" : "ofs-body-row ofs-stage-row"
+      }
+      data-end={end}
+      data-folds={fold?.open}
+    >
+      {fold === undefined ? (
+        named
+      ) : (
+        <StageOpener name={name} says={END_WORD[end]} fold={fold}>
+          {named}
+        </StageOpener>
+      )}
       <RuntimeChip />
       <span className="ofs-body-words">{props.words}</span>
       {end === "done" && <RecordIcon name="done" />}
       {end === "fail" && <RecordIcon name="cross" />}
       <span className="kit-spoken">: {END_WORD[end]}</span>
-    </>
-  );
-  if (onClose === undefined)
-    return (
-      <li className="ofs-body-row" data-end={end}>
-        {row}
-      </li>
-    );
-  return (
-    <StageOpened>
-      <button
-        type="button"
-        className="ofs-body-row"
-        data-end={end}
-        aria-expanded="true"
-        onClick={onClose}
-      >
-        <StageArrow />
-        {row}
-      </button>
-    </StageOpened>
+      {talk !== undefined && <StageTalk name={name} to={talk} />}
+    </li>
   );
 };
 

@@ -24,13 +24,13 @@ const { on } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["delivered", /Completed in 1m · opened PR #132[\s\S]*View on GitHub/],
+  ["delivered", /Completed in 1m · opened PR #132[\s\S]*2 of 3 passed/],
   ["delivery-failed", /Delivery failed/],
-  ["conflict", /Sent back to\s+implement-worker\s+at Implement/],
+  ["conflict", /Not delivered[\s\S]*2 files with main/],
   ["review-loop", /Review round 2[\s\S]*Review skipped/],
   ["landing", /landing: in the merge queue[\s\S]*Runs again in/],
   ["command-ran", /Unit tests[\s\S]*38s/],
-  ["landing-failed", /the gate\s+ship\s+was opened again/],
+  ["landing-failed", /The gate ship was opened again/],
   ["course-long", /a-name-with-no-place-to-break-anywhere-in-it/],
 ];
 
@@ -43,7 +43,7 @@ async function axeFinds(page: Page): Promise<string[]> {
 
 /** The parts of the kit that say what a visit did. */
 const PARTS =
-  ".ofs-body-row, .ofs-body-steps, .ofs-body-note, .ofs-body-back, .ofs-pull, .ofs-wait, .ofs-wait-tile, .ofs-round-card, .ofs-round-line, .ofs-stage-row";
+  ".ofs-body-row, .ofs-block, .ofs-wait, .ofs-wait-tile, .ofs-round-line, .ofs-stage-row";
 
 type Box = Record<"x" | "y" | "width" | "height", number>;
 
@@ -80,7 +80,7 @@ describe("every state of what a task's stages did", () => {
           });
           expect(await axeFinds(page)).toEqual([]);
           const wider = await page.evaluate<number[]>(
-            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-pull, .ofs-wait, .ofs-round-card, .ofs-body-back')].map((e) => e.scrollWidth - e.clientWidth)",
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-block, .ofs-wait')].map((e) => e.scrollWidth - e.clientWidth)",
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
           // Nothing says "run" for a task; a stage runs, and a command is started again.

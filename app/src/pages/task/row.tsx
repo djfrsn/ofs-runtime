@@ -17,10 +17,11 @@ import type { Entry } from "./entry.ts";
 import { Hold } from "./gate.tsx";
 import { GuaranteesEntry } from "./guarantees.tsx";
 import { NearMatchRow } from "./looks-finished.tsx";
+import { OpenedAnswer } from "./opened.tsx";
 import type { TaskData } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
 import { StageSays } from "./stage-now.tsx";
-import { threadOf, Worked, Workers } from "./stage-open.tsx";
+import { talkOf, threadOf, Worked, Workers } from "./stage-open.tsx";
 import { SettledRow, StepIn } from "./stepped-in.tsx";
 
 /** An entry that is one line, or a message: all of it is in the entry. */
@@ -29,9 +30,10 @@ function Line(props: {
     Entry,
     { kind: "answered" | "message" | "closed" | "event" }
   >;
+  readonly task: TaskData;
   readonly newest: boolean;
 }) {
-  const { entry, newest } = props;
+  const { entry, task, newest } = props;
   switch (entry.kind) {
     case "answered":
       return (
@@ -40,15 +42,10 @@ function Line(props: {
           answer={entry.answer}
           by={entry.by}
           newest={newest}
-          note={
-            entry.note === undefined
-              ? undefined
-              : {
-                  text: entry.note,
-                  drawn: <Markdown text={entry.note} inCard />,
-                }
-          }
-        />
+          note={entry.note}
+        >
+          <OpenedAnswer task={task} gate={entry.gate} />
+        </GateLine>
       );
     case "message":
       return (
@@ -91,13 +88,11 @@ export function Row(props: {
   readonly now: string;
   /** Nothing happened since. */
   readonly newest: boolean;
-  /** The row is of a stage that was opened: what closes that. */
-  readonly onClose?: (() => void) | undefined;
-  /** Whether the stage it is of is open, and what a press on the stage's row does. */
+  /** Whether the stage it is of is open, and what a press on the stage's row does about it. */
   readonly fold?: StageFold | undefined;
 }) {
-  const { entry, task, now, newest, onClose, fold } = props;
-  const open = newest || onClose !== undefined;
+  const { entry, task, now, newest, fold } = props;
+  const open = newest || fold?.open === true;
   // What a row begins with it has again when that changes: open as the newest, closed after that.
   const key = String(open);
   switch (entry.kind) {
@@ -113,14 +108,15 @@ export function Row(props: {
             </StageSays>
           }
           end={entry.end}
-          look={stageLook(entry.name)}
+          look={stageLook(entry.name, entry.reviewed)}
           risk={entry.risk}
           to={threadOf(task, entry.n)}
+          talk={talkOf(task, entry.n)}
           fold={fold}
         />
       );
     case "workers":
-      return <Workers key={key} entry={entry} task={task} open={open} />;
+      return <Workers entry={entry} task={task} open={open} />;
     case "criteria":
       return (
         <CriteriaEntry
@@ -133,14 +129,7 @@ export function Row(props: {
       );
     case "course":
       return (
-        <CourseBody
-          key={key}
-          open={open}
-          visit={entry.visit}
-          task={task}
-          now={now}
-          onClose={onClose}
-        />
+        <CourseBody visit={entry.visit} task={task} now={now} fold={fold} />
       );
     case "guarantees":
       return (
@@ -176,6 +165,6 @@ export function Row(props: {
     case "passed":
       return <AheadLine entry={entry} task={task} />;
     default:
-      return <Line entry={entry} newest={newest} />;
+      return <Line entry={entry} task={task} newest={newest} />;
   }
 }

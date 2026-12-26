@@ -123,6 +123,8 @@ export interface CourseCommandRunView {
 export interface CourseCommandView {
   command: string;
   runs: CourseCommandRunView[];
+  /** What the command wrote as its outputs, each that is one value, in its order (`{"passed": 214}`). */
+  results?: { name: string; value: string }[];
   /** A commit was made in the visit: of what the command left in the worktrees, or by the command. */
   committed: boolean;
   /** The last run asked to be run again: the visit waits. Absent once a later run began. */

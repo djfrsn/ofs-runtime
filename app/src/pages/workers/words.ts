@@ -27,7 +27,15 @@ export const workerAddress = (factory: string, worker: string) =>
 /** What is drawn for a worker of the factory: its own picture, or the icon the server chose. */
 export const lookOfWorker = (
   factory: string,
-  { id, icon }: WorkerData,
+  {
+    id,
+    icon,
+  }: {
+    readonly id: string;
+    readonly icon?:
+      | (Partial<NonNullable<WorkerData["icon"]>> & { readonly name: string })
+      | undefined;
+  },
 ): WorkerLook => ({
   icon: icon?.name ?? "worker",
   picture:

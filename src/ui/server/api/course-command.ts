@@ -4,6 +4,7 @@
  */
 import type { VisitEvent } from "../../../numbers/index.js";
 import {
+  fieldsOf,
   finiteOf,
   flagOf,
   textOf,
@@ -87,6 +88,34 @@ export const COMMAND = new Map<string, Fold<CourseCommandView>>([
     },
   ],
 ]);
+
+/** Most results of a command that are listed, and the longest value of one. */
+const MAX_RESULTS = 12;
+const MAX_RESULT = 200;
+
+/** Takes a command's accepted outputs that are one value each; a list, an object and an empty text are left out. */
+export function takeResults(
+  { command }: CourseVisitView,
+  event: VisitEvent,
+  payload: PayloadFields,
+): void {
+  if (command === undefined || event.type !== "output.accepted") return;
+  const results = Object.entries(fieldsOf(payload["outputs"]))
+    .map(([name, output]) => ({
+      name,
+      value: String(
+        textOf(output) ?? finiteOf(output) ?? flagOf(output) ?? "",
+      ).trim(),
+    }))
+    .filter(({ value }) => value !== "")
+    .slice(0, MAX_RESULTS)
+    .map(({ name, value }) => ({
+      name,
+      value:
+        value.length > MAX_RESULT ? `${value.slice(0, MAX_RESULT)}…` : value,
+    }));
+  if (results.length > 0) command.results = results;
+}
 
 /** Whether the event says that a commit was made in the visit: the runtime's, or the command's own. */
 export function madeCommit(

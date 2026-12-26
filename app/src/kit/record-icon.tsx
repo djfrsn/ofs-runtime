@@ -28,6 +28,7 @@ const DRAWN = {
   send: "M12 19V5M6 11l6-6 6 6",
   add: "M12 5v14M5 12h14",
   minus: "M5 12h14",
+  conversation: "M4 5.5h16v11H9.5L5.5 20v-3.5H4z",
   // The stages of the design, each with a mark of its own.
   triage:
     "M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7",

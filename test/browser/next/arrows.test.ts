@@ -32,7 +32,6 @@ const IN_PLACE = [
   ],
   ["line-fold", "Closed", ".ofs-line-fold-line > button"],
   ["review-round", "changes requested, closed", ".ofs-round-card button"],
-  ["stage-open", "closed", ".ofs-stage-workers button"],
   ["stage-body", "a command, and one that waits", ".ofs-body-more button"],
   [
     "commit-menu",

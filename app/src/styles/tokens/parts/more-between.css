@@ -1,0 +1,6 @@
+/* Layer 3, for one part: what `kit/more-between.css` alone uses. */
+:root {
+  /* The line of what opens the middle of a list, and the room in it. */
+  --ofs-size-more-between: 22px;
+  --ofs-size-more-between-gap: 5px;
+}

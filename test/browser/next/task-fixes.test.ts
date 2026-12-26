@@ -166,10 +166,12 @@ describe("what leads on", () => {
       const row = page.locator(".ofs-stage-row").last();
       const links = [
         page.getByRole("link", { name: "Stages", exact: true }),
-        row.getByRole("link"),
+        row.locator("a.ofs-stage-said"),
         page.locator(".ofs-stage-worker a"),
       ];
       for (const [n, link] of links.entries()) {
+        // The name of the worker is under the row of a stage that is closed.
+        if (n === 2) await page.locator(".ofs-stage-fold").last().click();
         expect(await underlined(link)).toBe(false);
         await link.hover();
         expect(await underlined(link)).toBe(true);

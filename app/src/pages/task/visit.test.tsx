@@ -22,7 +22,6 @@ import {
 import { readAddress, taskAddress } from "../../shell/address.ts";
 import { readTaskPlace, taskPlaceAddress } from "./place.ts";
 import { DEPTH } from "./seed-visit-depth.ts";
-import { checkGlance } from "./stage-open.tsx";
 import { nearLimit } from "./visit-side.tsx";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -151,17 +150,7 @@ test("the place of a visit is read from the address and written to it", () => {
   );
 });
 
-test("how a check went, in the words of the stage opened in place", () => {
-  expect(checkGlance({ name: "a", passed: true })).toBe("passed");
-  expect(
-    checkGlance({ name: "a", passed: true, runs: 2, failedBefore: true }),
-  ).toBe("passed after failing once · tried twice");
-  expect(
-    checkGlance({ name: "a", passed: true, runs: 4, failedBefore: true }),
-  ).toBe("passed after failing · tried 4 times");
-  expect(checkGlance({ name: "a", passed: false, runs: 3 })).toBe(
-    "failed · tried 3 times",
-  );
+test("a time that is none stays as it was written", () => {
   expect(clockText("not a time")).toBe("not a time");
 });
 
@@ -328,32 +317,6 @@ test("a server without the visit's own read still draws the visit, and says what
   const main = screen.getByRole("main");
   expect(main.textContent).toContain("Implement");
   expect(main.textContent).toMatch(/not (available|kept)/i);
-});
-
-test("a stage opened in place says what the task's own answer knows, then what the visit adds", async () => {
-  await open("stage-open");
-  const main = screen.getByRole("main");
-  expect(main.textContent).toContain(
-    "Ran on claude-code · opus · visit 1 of 4",
-  );
-  expect(main.textContent).toContain("passed after failing once · tried twice");
-  expect(main.textContent).toContain("1 request denied");
-  // Which one is behind the words, for the pointer and the keyboard.
-  expect(main.textContent).not.toContain("npm install @example");
-  fireEvent.click(
-    within(main).getByRole("button", { name: "1 request denied" }),
-  );
-  await pass();
-  expect(screen.getByRole("tooltip").textContent).toBe(
-    "npm install @example/push-notifications",
-  );
-  expect(main.textContent).toContain("2 commits");
-  // The newest row is open too, as on every page.
-  expect(
-    within(main)
-      .getAllByRole("link", { name: /open stage/i })
-      .map((link) => link.getAttribute("href")?.split("?")[1]),
-  ).toEqual(["stage=4", "stage=6"]);
 });
 
 test("the events stay when the list is switched to all of the task's and back", async () => {

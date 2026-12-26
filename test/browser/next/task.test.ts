@@ -96,7 +96,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["long-names", /a-task-with-a-name-that-does-not-fit/],
   ["fields-absent", /Unit tests\s+: passed/],
   ["path-sent-back", /Completed in 12m · then Note change/],
-  ["path-scoping", /4 more stages\s+· at Scoping/],
+  ["path-scoping", /4 more[\s\S]{0,20}· at Scoping/],
   ["path-again", /Review\s+: ahead/],
   ["path-blocked", /Ask for help\s+: is here/],
   ["path-failed", /Note change\s+: failed here/],
@@ -205,18 +205,13 @@ describe("the design's sizes, in a window 1332 wide", () => {
       expect(marks.y - name.y).toBe(35);
       const [worked] = await find(".ofs-stage-worked");
       const [row] = await find(".ofs-stage-row");
-      const [workers] = await find(".ofs-stage-workers .ofs-line-fold-line");
-      const [worker] = await find(".ofs-stage-worker");
-      // The line of the workers takes 24 of the list, and its button is the 28 a person can press.
-      expect([
-        worked?.height,
-        row?.height,
-        workers?.height,
-        worker === undefined || workers === undefined
-          ? undefined
-          : worker.y - workers.y,
-        worker?.height,
-      ]).toEqual([27, 38, 28, 26, 29]);
+      expect([worked?.height, row?.height]).toEqual([27, 38]);
+      // What an opened stage shows stands under the stage's name.
+      const [block, title] = await Promise.all([
+        firstOf(find(".ofs-block")),
+        firstOf(find(".ofs-stage-name")),
+      ]);
+      expect(Math.abs(block.x + 8 - title.x)).toBeLessThanOrEqual(1);
       const pills = await find(".ofs-record-page-marks > .kit-pill");
       expect(pills.map(({ height }) => height)).toEqual([22]);
       // A row of facts is 33 high, and 34 where its value is in the type of code.

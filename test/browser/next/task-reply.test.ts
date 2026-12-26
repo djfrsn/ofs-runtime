@@ -88,7 +88,7 @@ describe("the box of a message to a worker", () => {
       await chip(page).and(page.locator(":focus")).waitFor();
       await page.keyboard.press("Enter");
       const reviewer = page.getByRole("menuitemradio", {
-        name: /^review-worker/,
+        name: /^Review worker/,
       });
       await menu.waitFor();
       await page.keyboard.type("rev");
@@ -97,7 +97,7 @@ describe("the box of a message to a worker", () => {
         .not.toBeNull();
       await page.keyboard.press("Enter");
       const words = page.getByRole("textbox", {
-        name: "Message to review-worker",
+        name: "Message to Review worker",
       });
       await words.and(page.locator(":focus")).waitFor();
       await look(page, `reviewer-${width}`);
@@ -114,7 +114,7 @@ describe("the box of a message to a worker", () => {
       await expect.poll(() => tip.innerText()).toBe("Sent when this turn ends");
       await look(page, `held-${width}`);
       await chip(page).click();
-      await page.getByRole("menuitemradio", { name: /^review-worker/ }).click();
+      await page.getByRole("menuitemradio", { name: /^Review worker/ }).click();
       await tip.waitFor({ state: "detached" });
       // From the words, by the keyboard alone.
       await page.keyboard.press("Tab");
@@ -122,7 +122,7 @@ describe("the box of a message to a worker", () => {
       await expect
         .poll(() => tip.innerText())
         .toBe(
-          "review-worker isn't working now: sent at its first turn, in Review",
+          "Review worker isn't working now: sent at its first turn, in Review",
         );
       await page.keyboard.press("Space");
       expect(await during(page).getAttribute("aria-checked")).toBe("false");
@@ -132,7 +132,7 @@ describe("the box of a message to a worker", () => {
 
   it("a message says that its worker isn't working, that it waits for the turn's end, and that it was not delivered", async () => {
     for (const [state, words] of [
-      ["message-not-working", "waiting · review-worker isn't working now"],
+      ["message-not-working", "waiting · Review worker isn't working now"],
       ["message-held", "waiting for the turn to end"],
       ["message-never", "not delivered, the task ended"],
     ] as const)

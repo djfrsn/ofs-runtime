@@ -1,98 +1,160 @@
+/** What an opened stage shows: one look for each kind of what a task records of one. */
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
+import { StageList, StageRow } from "./stage-list.tsx";
 import {
-  StageList,
-  StageRow,
-  StageWorkers,
-  WorkedFor,
-  WorkerLine,
-} from "./stage-list.tsx";
-import {
-  GlanceLate,
-  GlanceLine,
-  GlanceTotals,
-  StageGlance,
+  BlockFail,
+  type BlockFinding,
+  BlockModel,
+  BlockPerson,
+  BlockSize,
+  BlockWorker,
+  StageBlock,
+  type StageBlockProps,
+  StageBlockRow,
 } from "./stage-open.tsx";
 
-const glance = (late: "there" | "waiting" | "none") => (
-  <StageGlance>
-    <GlanceLine text="Ran on claude-code · Opus 5.6 · visit 1 of 4" />
-    <GlanceLine
-      mark="ok"
-      code="npm test"
-      text="passed after failing once · tried twice"
+const nothing = () => undefined;
+
+const MODEL = <BlockModel adapter="claude-code" model="claude-opus-5-6" />;
+const WORKER = (
+  <BlockWorker id="lifecycle-worker" look={{ icon: "lifecycle" }} />
+);
+const ROBOT = <BlockWorker id="odd-jobs" look={{ icon: "worker" }} />;
+
+const finding = (at: number, blocks = false): BlockFinding => ({
+  id: String(at),
+  title: `The new index is read before it is whole, case ${at}`,
+  place: `index.ts:${at * 14}`,
+  blocks,
+});
+
+const Under = (props: { on: string; what: string; block: StageBlockProps }) => (
+  <StageList label={`${props.what}, on ${props.on}`}>
+    <StageRow
+      name={props.block.name}
+      words="Completed in 4m 2s"
+      end="done"
+      to="#thread"
+      talk="#conversation"
+      fold={{ open: true, onPress: nothing }}
     />
-    <GlanceLine mark="fail" code="npm audit" text="failed" />
-    {late === "there" && (
-      <GlanceLate>
-        <GlanceLine
-          mark="lock"
-          text="1 request denied"
-          more="npm install @example/push-notifications"
-        />
-      </GlanceLate>
-    )}
-    {late === "waiting" && <GlanceLine waiting="Reading what was denied" />}
-    {late === "none" && (
-      <GlanceLate>
-        <GlanceLine
-          mark="lock"
-          text="Denied requests are not kept by this server"
-        />
-      </GlanceLate>
-    )}
-    <GlanceTotals
-      text="14 turns · 412k in / 38k out tokens · $0.61 · 2 commits"
-      link="Open stage"
-      to="#stage"
-    />
-  </StageGlance>
+    <StageBlockRow to="#stage" {...props.block} />
+  </StageList>
 );
 
-function Opens(props: { surface: string; open: boolean }) {
-  return (
-    <StageList label={`A stage that opens, on ${props.surface}`}>
-      <WorkedFor text="Worked for 21m 5s" to="#stage" />
-      <StageRow name="implement" words="Completed in 21m 5s" end="done" />
-      <StageWorkers
-        text="Launched 1 worker"
-        more={glance("there")}
-        open={props.open}
-      >
-        <WorkerLine
-          name="lifecycle-worker"
-          text="Implement: toggle, flag and settings copy"
-          end="done"
-        />
-      </StageWorkers>
-      <StageRow name="review" words="Completed in 5m 40s" end="done" />
-    </StageList>
-  );
-}
+const under = (name: string, block: StageBlockProps): BenchState => ({
+  name,
+  draw: (surface) => <Under on={surface} what={name} block={block} />,
+});
 
 const STATES: readonly BenchState[] = [
+  under("agent work", {
+    name: "implement",
+    lead: "Built the index at night and swapped the two when the new one is whole",
+    facts: [
+      {
+        label: "Files",
+        value: (
+          <>
+            5<BlockSize added={142} removed={18} />
+          </>
+        ),
+      },
+    ],
+    by: { model: MODEL, worker: WORKER, cost: "$0.96" },
+  }),
+  under("agent work, by a worker on the robot", {
+    name: "tidy",
+    lead: "Failed: the check did not pass",
+    mark: "fail",
+    by: { model: MODEL, worker: ROBOT, cost: "$0.12" },
+  }),
+  under("review", {
+    name: "review",
+    lead: "Changes requested",
+    mark: "fail",
+    facts: [
+      { label: "Criteria", value: "2 of 3 met" },
+      {
+        label: "Findings",
+        value: (
+          <>
+            5 · <BlockFail>1 blocking</BlockFail>
+          </>
+        ),
+      },
+    ],
+    findings: [finding(1, true), ...[2, 3, 4, 5].map((at) => finding(at))],
+    by: { model: <BlockModel model="gpt-terra" />, cost: "$0.31" },
+  }),
+  under("review, nothing found", {
+    name: "review",
+    lead: "Approved",
+    mark: "ok",
+    facts: [{ label: "Criteria", value: "3 of 3 met" }],
+    by: { model: <BlockModel model="gpt-terra" /> },
+  }),
+  under("delivery", {
+    name: "deliver",
+    lead: `#${132} Build the search index at night`,
+    pull: "open",
+    facts: [
+      { label: "State", value: "Open" },
+      { label: "CI", value: "27 of 27 passed", mark: "ok" },
+      { label: "Conflict", value: "2 files with main", mark: "fail" },
+    ],
+  }),
+  under("command", {
+    name: "land",
+    lead: "The change fails the tests on the newest main",
+    mark: "fail",
+    facts: [
+      { label: "Passed", value: "214" },
+      { label: "Failed", value: "3" },
+      { label: "Runs", value: "3 over 14m" },
+    ],
+  }),
+  under("answer", {
+    name: "plan",
+    lead: "Is this the plan to build?",
+    facts: [
+      { label: "Answer", value: "Approve" },
+      { label: "Note", value: "Keep it to the index." },
+    ],
+    by: { person: <BlockPerson name="sam" /> },
+  }),
   {
-    name: "closed",
-    draw: (surface) => <Opens surface={surface} open={false} />,
-  },
-  { name: "open", draw: (surface) => <Opens surface={surface} open /> },
-  { name: "open, the late line asked for", draw: () => glance("waiting") },
-  { name: "open, the late line not kept", draw: () => glance("none") },
-  {
-    name: "long text",
+    name: "without a page to open",
     draw: () => (
-      <StageGlance>
-        <GlanceLine text={LONG} />
-        <GlanceLine mark="fail" code={UNBROKEN} text={LONG} />
-        <GlanceLate>
-          <GlanceLine mark="lock" text="1 request denied" more={UNBROKEN} />
-        </GlanceLate>
-        <GlanceTotals text={LONG} link="Open stage" to="#stage" />
-      </StageGlance>
+      <StageBlock
+        name="implement"
+        lead="Built the index at night"
+        by={{ model: MODEL, worker: WORKER, cost: "$0.96" }}
+      />
     ),
   },
+  under("long text", {
+    name: UNBROKEN,
+    lead: LONG,
+    mark: "fail",
+    facts: [
+      { label: "Passed", value: UNBROKEN },
+      { label: UNBROKEN, value: LONG },
+    ],
+    findings: [
+      { id: "1", title: LONG, place: `${UNBROKEN}.ts:120456`, blocks: true },
+      { id: "2", title: UNBROKEN, place: "a.ts", blocks: false },
+    ],
+    by: {
+      model: <BlockModel model={UNBROKEN} />,
+      worker: <BlockWorker id={UNBROKEN} look={{ icon: "worker" }} />,
+      person: <BlockPerson name={UNBROKEN} />,
+      cost: "$1,204.00",
+    },
+  }),
 ];
 
 export const SECTIONS: readonly BenchSection[] = [
-  { id: "stage-open", title: "StageGlance", states: STATES },
+  { id: "stage-open", title: "StageBlock", states: STATES },
 ];

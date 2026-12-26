@@ -1,4 +1,3 @@
-import { Markdown } from "../markdown.tsx";
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { PlainPill } from "./record.tsx";
@@ -16,6 +15,7 @@ import {
   WorkedFor,
   WorkerLine,
 } from "./stage-list.tsx";
+import { BlockPerson, StageBlock } from "./stage-open.tsx";
 import { StepInLine, StepInWords } from "./step-in.tsx";
 import { StageName } from "./stage-name.tsx";
 
@@ -25,7 +25,19 @@ Two things I care about:
 
 - The old index is there until the new one is whole.
 - A build that fails says so in the morning.`;
-const NOTE = { text: NOTE_TEXT, drawn: <Markdown text={NOTE_TEXT} inCard /> };
+/** What an answer opens to: the page gives it the block of a stage. */
+const ANSWERED = (
+  <StageBlock
+    name="ship"
+    to="#stage"
+    lead="Is this the plan to build?"
+    facts={[
+      { label: "Answer", value: "Approve" },
+      { label: "Note", value: NOTE_TEXT },
+    ]}
+    by={{ person: <BlockPerson name="sam" /> }}
+  />
+);
 
 /** In the page a press closes the stage; here the row stays, to be looked at. */
 const nothing = () => undefined;
@@ -38,7 +50,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
       <StageList label={`What happened, on ${surface}`}>
         <WorkedFor text="Worked for 4m 2s" />
         <StageRow name="plan" words="Completed in 4m 2s" end="done" />
-        <StageWorkers text="Launched 1 worker">
+        <StageWorkers label="Workers of the stage">
           <WorkerLine
             name="planner"
             text="claude / sonnet · 2 turns"
@@ -56,7 +68,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         />
         <StageRow name="review" words="Waiting on you · 2m" end="wait" />
         <StageRow name="check" words="Failed after 3m" end="fail" />
-        <StageWorkers text="Launched 1 worker">
+        <StageWorkers label="Workers of the stage">
           <WorkerLine
             name="checker"
             text="check unit-tests failed"
@@ -79,15 +91,19 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
           name="approve-plan"
           answer="approve"
           by="by sam · 1h 4m ago"
-          note={NOTE}
-        />
+          note={NOTE_TEXT}
+        >
+          {ANSWERED}
+        </GateLine>
         <GateLine
           name="ship"
           answer="approve"
           by="by sam · just now"
-          note={NOTE}
+          note={NOTE_TEXT}
           newest
-        />
+        >
+          {ANSWERED}
+        </GateLine>
       </StageList>
     ),
   },
@@ -101,7 +117,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
           end="fail"
           look={{ icon: "security", hue: "security" }}
         />
-        <StageWorkers text="Launched 2 workers">
+        <StageWorkers label="Workers of the stage">
           <AttemptLine
             attempt={1}
             end="fail"
@@ -161,6 +177,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
           words="Completed in 4m 2s · then Note change"
           end="done"
           to={THREAD}
+          talk={THREAD}
           fold={{ open: true, onPress: nothing }}
         />
         <StageRow name="review" words="Running for 8m" end="run" />
@@ -188,16 +205,13 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
       <StageList label={`Long, on ${surface}`}>
         <WorkedFor text={LONG} />
         <StageRow name={UNBROKEN} words="Completed in 4m" end="done" />
-        <StageWorkers text={LONG}>
+        <StageWorkers label={LONG}>
           <WorkerLine name={UNBROKEN} text={LONG} end="done" />
         </StageWorkers>
         <GateLine name={UNBROKEN} answer={LONG} by="by sam" />
-        <GateLine
-          name={UNBROKEN}
-          answer="approve"
-          by="by sam"
-          note={{ text: LONG, drawn: LONG }}
-        />
+        <GateLine name={UNBROKEN} answer="approve" by="by sam" note={LONG}>
+          {LONG}
+        </GateLine>
         <EventLine icon="cross" text={LONG} fail from={UNBROKEN} />
       </StageList>
     ),

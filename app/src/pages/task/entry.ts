@@ -7,6 +7,7 @@ import type { StageEnd, WorkEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { FindingsData } from "./guarantee-reads.ts";
 import type {
+  AnsweredGateData,
   HoldData,
   ResolvedData,
   NearMatchStepData,
@@ -53,8 +54,10 @@ export type Entry =
       /** The task is at work in it: it says what happens now in place of its words, after `before`. */
       readonly live?: { readonly before: string };
       readonly end: StageEnd;
-      /** How risky the change is, on the row of a review nobody had to make. */
+      /** How risky the change is, on the row of its review. */
       readonly risk?: ShownRisk;
+      /** A review was recorded in it, whatever its name is. */
+      readonly reviewed?: true;
     }
   /** A line that opens to the task's acceptance criteria, where they came or changed. */
   | { readonly kind: "criteria"; readonly id: string; readonly text: string }
@@ -66,7 +69,6 @@ export type Entry =
       /** The visit they worked in: its place among the task's visits, from 1. */
       readonly n: number;
       readonly visit: VisitData;
-      readonly text: string;
       readonly workers: readonly Worker[];
       readonly attempts: readonly AttemptRow[];
     }
@@ -91,6 +93,7 @@ export type Entry =
       readonly by: string;
       /** The note written with it, as Markdown. */
       readonly note?: string | undefined;
+      readonly gate: AnsweredGateData;
     }
   /** A message to a worker, at the time it was sent, and whether it arrived. */
   | ({

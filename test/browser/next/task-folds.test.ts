@@ -1,5 +1,5 @@
 /**
- * The lists of a task's page as one line each, and a review at a glance, in a real browser over the
+ * The lists of a task's page as one line each, and the risk on a review's row, in a real browser over the
  * made-up server (`/workbench/shell?state=task/<id>`): closed and open, in light, in dark and on a
  * phone, where axe finds nothing and nothing is wider than it is seen; what opens a line; that one
  * closed from its end leaves the page where the person was; and the words of the risk. Every test
@@ -40,14 +40,16 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: join(SHOTS, `next-folds-${name}.png`) });
 };
 
-const opened = async (page: Page, width: number, height = 2600) => {
+const opened = async (
+  page: Page,
+  width: number,
+  height = 2600,
+  part = ".ofs-stages",
+) => {
   await page.setViewportSize({ width, height });
-  await page.locator(".ofs-line-fold").first().waitFor();
+  await page.locator(part).first().waitFor();
   await settled(page);
 };
-
-/** The first review of `review-loop`: one blocker and two smaller findings. */
-const review = (page: Page) => page.locator(".ofs-round-card").first();
 
 const LOOKS = [
   ["light", "light", 1332],
@@ -65,10 +67,10 @@ describe("the lists of a task's page", () => {
           `/workbench/shell?state=task/${state}`,
           async (page) => {
             await opened(page, width);
-            // The newest row alone is open: of these states it is one that folds.
+            // The newest row alone is open, and what it shows of its stage folds nothing.
             expect(
               await page.locator('.ofs-line-fold[data-open="true"]').count(),
-            ).toBe(["step-in-note", "review-loop"].includes(state) ? 1 : 0);
+            ).toBe(0);
             await shot(page, `${state}-closed-${look}`);
             expect(await axeFinds(page)).toEqual([]);
             expect(await wider(page)).toEqual([]);
@@ -113,9 +115,12 @@ it("a step-in is a card as wide as the request, with its words under its title",
 
 describe("a line that opens", () => {
   it("opens by a press at its far end, and by Enter and by Space", async () => {
-    await on("/workbench/shell?state=task/delivered", async (page) => {
-      await opened(page, 1332);
-      const line = page.locator(".ofs-pull-checks .ofs-line-fold-line").first();
+    await on("/workbench/shell?state=task/changes-files", async (page) => {
+      await opened(page, 1332, 2600, ".ofs-line-fold");
+      const line = page
+        .getByRole("region", { name: "Files changed" })
+        .locator(".ofs-line-fold-line")
+        .first();
       const button = line.locator("button");
       const isOpen = () => button.getAttribute("aria-expanded");
       const box = await line.boundingBox();
@@ -133,40 +138,16 @@ describe("a line that opens", () => {
     });
   });
 
-  it("closed from its end, a long one leaves what is under it where it was", async () => {
-    await on("/workbench/shell?state=task/checks-many", async (page) => {
-      await opened(page, 1332, 700);
-      await page.getByRole("button", { name: "CI checks" }).click();
-      const end = page.getByRole("button", {
-        name: /^Close CI checks, from its end/,
-      });
-      await end.scrollIntoViewIfNeeded();
-      await settled(page);
-      await shot(page, "long");
-      const bottom = () =>
-        page.evaluate<number>(
-          "document.querySelector('.ofs-pull-checks > .ofs-line-fold').getBoundingClientRect().bottom",
-        );
-      const was = await bottom();
-      await end.click();
-      await settled(page);
-      expect(Math.abs((await bottom()) - was)).toBeLessThanOrEqual(1);
-      expect(
-        await page.evaluate("document.activeElement.textContent"),
-      ).toContain("CI checks");
-      await shot(page, "long-closed");
-    });
-  });
-
   it("moves nothing under reduced motion", async () => {
     await on(
-      "/workbench/shell?state=task/delivered",
+      "/workbench/shell?state=task/changes-files",
       async (page) => {
-        await opened(page, 1332);
+        await opened(page, 1332, 2600, ".ofs-line-fold");
+        await page.getByRole("region", { name: "Files changed" }).waitFor();
         expect(
           await movesOf(
             page,
-            "document.querySelector('.ofs-pull-checks button').click()",
+            "document.querySelector('.ofs-line-fold-line button').click()",
           ),
         ).toEqual([]);
       },
@@ -175,22 +156,7 @@ describe("a line that opens", () => {
   });
 });
 
-describe("a review at a glance", () => {
-  it("opened, only its blocker is open", async () => {
-    await on("/workbench/shell?state=task/review-loop", async (page) => {
-      await opened(page, 1332);
-      await openEarlier(page);
-      expect(
-        await review(page)
-          .locator(".ofs-round-finding button")
-          .evaluateAll((all) =>
-            all.map((one) => one.getAttribute("aria-expanded")),
-          ),
-      ).toEqual(["true", "false", "false"]);
-      await shot(page, "review");
-    });
-  });
-
+describe("the risk of a review", () => {
   it.each(LOOKS)(
     "%s: the bars say in words what the level means and why, on focus and under the pointer",
     async (look, colorScheme, width) => {
@@ -227,15 +193,4 @@ describe("a review at a glance", () => {
       );
     },
   );
-
-  it("the logo names the harness", async () => {
-    await on("/workbench/shell?state=task/review-loop", async (page) => {
-      await opened(page, 1332);
-      await openEarlier(page);
-      await review(page).getByRole("img", { name: "Codex" }).hover();
-      await expect
-        .poll(() => page.getByRole("tooltip").allInnerTexts())
-        .toEqual(["Codex"]);
-    });
-  });
 });

@@ -12,7 +12,7 @@ import { followsWork } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
 import type { Entry } from "./entry.ts";
 import type { Source } from "./rows.ts";
-import { stageName } from "../../kit/stage-words.ts";
+import { stageName, workerName } from "../../kit/stage-words.ts";
 import { ago } from "./words.ts";
 
 const Message = z.object({
@@ -133,7 +133,7 @@ function waitsFor(
   const worker = workers.find(({ name }) => name === to);
   const working =
     worker === undefined ? inTurn(task, to) : worker.state === "working";
-  if (!working) return ` · ${to} isn't working now`;
+  if (!working) return ` · ${workerName(to)} isn't working now`;
   return way === "after-turn" || worker?.takesMessageInTurn === false
     ? " for the turn to end"
     : " for the turn to take it, else for its next prompt";
@@ -186,7 +186,7 @@ export const messageRows =
             message.deliveredAt === undefined && !ENDED.has(task.status),
           text: message.text,
           from: message.from,
-          to: message.to,
+          to: workerName(message.to),
           ...standOf(task, message, workers, now),
         } as const,
       ],
@@ -265,9 +265,11 @@ export function whenOf(
   if (state === "working")
     return {
       ...waits,
-      words: `The agent of ${name} takes no message during a turn: sent when this turn ends`,
+      words: `The agent of ${workerName(name)} takes no message during a turn: sent when this turn ends`,
     };
-  const why = runnerAlive ? `${name} isn't working now` : "No runner is alive";
+  const why = runnerAlive
+    ? `${workerName(name)} isn't working now`
+    : "No runner is alive";
   const turn = state === "not-started" ? "first" : "next";
   const [stage] = stages;
   // Which of several stages comes next is not known.

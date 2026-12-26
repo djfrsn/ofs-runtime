@@ -1,21 +1,10 @@
 /**
- * A command stage among what happened: its row and what it left in the log, the runs of one that
- * was run more than once, and the card of one that waits to be run again.
+ * A command stage among what happened: its row, and the card of one that waits to be run again.
+ * What it did stands under its row when that is opened (`opened.tsx`).
  */
-import { isPaused } from "../../data/doing.ts";
 import { timeText } from "../../kit/format.ts";
-import { Link } from "../../kit/link.tsx";
-import {
-  RuntimeRow,
-  StageLog,
-  StageNote,
-  StageStep,
-  StageSteps,
-  StepLine,
-  StepMore,
-  StepOff,
-  StepRun,
-} from "../../kit/stage-body.tsx";
+import { RuntimeRow } from "../../kit/stage-body.tsx";
+import type { StageFold } from "../../kit/stage-list.tsx";
 import {
   WaitBar,
   WaitCard,
@@ -30,7 +19,6 @@ import {
   WaitTile,
   WaitTiles,
 } from "../../kit/wait-card.tsx";
-import { taskAddress } from "../../shell/address.ts";
 import { useClock } from "../../shell/clock.ts";
 import { bodyEnd } from "./course-delivery.tsx";
 import type { CoursePart } from "./course-fold.ts";
@@ -74,7 +62,7 @@ export function runWords(run: RunData): string {
   return joined(code, run.result, runTook(run));
 }
 
-const failed = (run: RunData) =>
+export const failed = (run: RunData) =>
   run.endedAt !== undefined &&
   run.result !== "success" &&
   run.result !== "retry";
@@ -253,85 +241,12 @@ function Waiting(props: WaitingProps) {
   );
 }
 
-/** The way to what a run wrote: the event that ended it, where the log has one. */
-function Log(props: { readonly run: RunData; readonly task: TaskData }) {
-  const { run, task } = props;
-  const took = runTook(run);
-  return (
-    <StageLog
-      way={
-        run.event === undefined ? (
-          <StepOff text="Log" about="the output of the command" />
-        ) : (
-          <Link
-            small
-            text="Log"
-            to={{
-              kind: "inside",
-              path: taskAddress(task.factory.id, task.id, run.event),
-            }}
-          />
-        )
-      }
-      text={`${took === undefined ? "" : ` · ${took}`} · stays in the log, no agent sees it`}
-    />
-  );
-}
-
 interface CommandProps {
   readonly visit: CoursePart;
   readonly command: CommandData;
   readonly task: TaskData;
   readonly now: string;
-  readonly onClose?: (() => void) | undefined;
-}
-
-/** A command that was started several times: from when, how the last time ended, and each of them. */
-function Times({ visit, command, task }: CommandProps) {
-  const { runs } = command;
-  const first = runs[0];
-  const last = runs.at(-1);
-  if (runs.length < 2 || first === undefined || last === undefined) return null;
-  const live = last.endedAt === undefined;
-  const paused = live && isPaused(task);
-  const said = (run: RunData) =>
-    paused && run === last ? "paused" : runWords(run);
-  return (
-    <StageSteps
-      label={`The runs of ${stageName(visit.stage)}, visit ${visit.n}`}
-    >
-      <StageStep
-        end={paused ? "skip" : live ? "live" : failed(last) ? "fail" : "done"}
-        title={
-          <>
-            Ran <code>{command.command}</code> {runs.length} times
-          </>
-        }
-        took={
-          last.endedAt === undefined
-            ? paused
-              ? "paused"
-              : "live"
-            : durationText(between(first.startedAt, last.endedAt))
-        }
-      >
-        <StepLine>
-          From {clock(first.startedAt)} · the last time: {said(last)}
-          {last.reason !== undefined && ` · ${last.reason}`}
-        </StepLine>
-        <StepMore text={`Show all ${runs.length} times`}>
-          {runs.map((run) => (
-            <StepRun
-              key={run.run}
-              name={`Run ${run.run}`}
-              text={`${clock(run.startedAt)} · ${said(run)}${run.reason === undefined ? "" : ` · ${run.reason}`}`}
-              fail={failed(run)}
-            />
-          ))}
-        </StepMore>
-      </StageStep>
-    </StageSteps>
-  );
+  readonly fold?: StageFold | undefined;
 }
 
 const endedWords = (visit: CoursePart, command: CommandData) =>
@@ -344,44 +259,34 @@ const endedWords = (visit: CoursePart, command: CommandData) =>
     visit.followedBy,
   );
 
-/** A command that ended: its row, the times it was started, its log, and why it ended so. */
+/** The row of a command that ended, or that is under way. */
 function Ended(props: CommandProps) {
   const { visit, command, task } = props;
   const { runs } = command;
   const last = runs.at(-1);
   const bad = last !== undefined && failed(last);
-  const reopened = visit.reopened !== undefined;
   return (
-    <>
-      <RuntimeRow
-        name={visit.stage}
-        tile={runs.length > 1 ? "wait" : "command"}
-        words={
-          <StageSays
-            live={last?.endedAt === undefined ? visit.row?.live : undefined}
-            task={task}
-            now={props.now}
-          >
-            {endedWords(visit, command)}
-          </StageSays>
-        }
-        onClose={props.onClose}
-        end={bad ? "fail" : reopened ? "stopped" : bodyEnd(visit.row?.end)}
-      />
-      <Times {...props} />
-      {last?.endedAt !== undefined && <Log run={last} task={task} />}
-      {last?.reason !== undefined && runs.length === 1 && (
-        <StageNote icon="cross" fail={bad}>
-          {last.reason}
-        </StageNote>
-      )}
-      {reopened && (
-        <StageNote icon="cross" fail>
-          After this command ended, the gate <b>{visit.reopened}</b> was opened
-          again. Why is in what the gate presents, below.
-        </StageNote>
-      )}
-    </>
+    <RuntimeRow
+      name={visit.stage}
+      tile={runs.length > 1 ? "wait" : "command"}
+      words={
+        <StageSays
+          live={last?.endedAt === undefined ? visit.row?.live : undefined}
+          task={task}
+          now={props.now}
+        >
+          {endedWords(visit, command)}
+        </StageSays>
+      }
+      fold={props.fold}
+      end={
+        bad
+          ? "fail"
+          : visit.reopened !== undefined
+            ? "stopped"
+            : bodyEnd(visit.row?.end)
+      }
+    />
   );
 }
 

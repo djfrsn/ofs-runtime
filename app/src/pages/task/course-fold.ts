@@ -1,8 +1,8 @@
 /**
  * Where the course of a task's visits meets the rows of what happened. A visit the runtime worked
  * itself (a delivery, a command) gives up its stage's row and its worker's line to the body the
- * course draws, a review says its verdict in its stage's row, and a task with more than one
- * review has a line over each. Without a course no row changes.
+ * course draws, a review says its verdict in its stage's row and has no body of its own, and a
+ * task with more than one review has a line over each. Without a course no row changes.
  */
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CourseVisitData, ReviewData } from "./depth-reads.ts";
@@ -27,8 +27,6 @@ export type CoursePart = CourseVisitData & {
   readonly when?: string;
   /** The gate that is open again after this command ended. */
   readonly reopened?: string;
-  /** The review is of a merge that was resolved by hand. */
-  readonly resolution?: boolean;
 };
 
 type CourseEntry = Extract<Entry, { kind: "course" }>;
@@ -53,7 +51,7 @@ const byRuntime = (visit: CourseVisitData) =>
  * The gate a command's end opened again: the visit after it is of a stage whose gate waits now and
  * was answered before the command began.
  */
-function reopenedBy(visit: CourseVisitData, task: TaskData) {
+export function reopenedBy(visit: CourseVisitData, task: TaskData) {
   const { command } = visit;
   if (command === undefined || command.wait !== undefined) return undefined;
   const next = task.stageVisits[visit.n];
@@ -65,19 +63,6 @@ function reopenedBy(visit: CourseVisitData, task: TaskData) {
       Date.parse(gate.openedAt) < Date.parse(visit.startedAt),
   );
   return open !== undefined && before ? open.gate : undefined;
-}
-
-/** A delivery met a conflict before this review, and no review was made since: it is of the resolution. */
-function ofResolution(visit: CourseVisitData, all: readonly CourseVisitData[]) {
-  if (visit.review === undefined) return false;
-  const before = all.filter((one) => one.n < visit.n);
-  const conflict = before.findLast((one) =>
-    one.delivery?.syncs.some(({ outcome }) => outcome === "conflict"),
-  );
-  return (
-    conflict !== undefined &&
-    !before.some((one) => one.n > conflict.n && one.review !== undefined)
-  );
 }
 
 /** A part of the course while it is put together. */
@@ -115,10 +100,10 @@ function withCourse(
       ? reviewWords(visit.review)
       : undefined;
   const again = /^Visit \d+ · /.exec(entry.words)?.[0] ?? "";
-  if (said === undefined) return entry;
-  const risk =
-    visit.review?.skipped === undefined ? undefined : riskOf(visit.review);
-  return { ...entry, words: again + said, ...(risk && { risk }) };
+  const reviewed = visit.review !== undefined && { reviewed: true as const };
+  if (said === undefined) return { ...entry, ...reviewed };
+  const risk = visit.review && riskOf(visit.review);
+  return { ...entry, ...reviewed, words: again + said, ...(risk && { risk }) };
 }
 
 /** The visits of the course by their number, and the last row of each, after which its course stands. */
@@ -164,13 +149,13 @@ export function foldCourse(
     if (row !== undefined) part.row = row;
     const reopened = reopenedBy(visit, task);
     if (reopened !== undefined) part.reopened = reopened;
-    if (ofResolution(visit, visits)) part.resolution = true;
     return { kind: "course", id, visit: part };
   };
   for (const entry of entries) {
     if (entry.kind === "course") {
       // One whose visit has no row of its own stays where its time put it.
-      if (!last.has(entry.visit.n)) out.push(body(entry));
+      if (!last.has(entry.visit.n) && byRuntime(entry.visit))
+        out.push(body(entry));
       continue;
     }
     const mine = numbered(entry) ? course.get(entry.n ?? 0) : undefined;
@@ -182,7 +167,7 @@ export function foldCourse(
     line(visit);
     const kept = withCourse(entry, visit, (row) => rows.set(visit.n, row));
     if (kept !== undefined) out.push(kept);
-    if (last.get(visit.n) === entry) out.push(body(mine));
+    if (last.get(visit.n) === entry && byRuntime(visit)) out.push(body(mine));
   }
   return out;
 }

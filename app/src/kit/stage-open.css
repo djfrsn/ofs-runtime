@@ -1,127 +1,234 @@
 @import "./kit.css";
 @import "../styles/tokens/parts/stage-open.css";
 
-.ofs-glance {
-  display: flex;
+/* Under the name of the stage, past its arrow and its tile. */
+.ofs-block-row {
   min-width: 0;
-  flex-direction: column;
-  padding: var(--ofs-pad-glance);
-  color: var(--ofs-ink-500);
-  font: var(--ofs-text-note);
-  font-variant-numeric: var(--ofs-numeric-in-place);
-  gap: var(--ofs-size-glance-gap);
-  line-height: var(--ofs-size-glance-line);
+  margin: var(--ofs-gap-block-row);
 }
 
-.ofs-glance-line,
-.ofs-glance-totals {
-  display: flex;
+.ofs-block {
+  position: relative;
   min-width: 0;
-  min-height: var(--ofs-size-glance-line);
-  align-items: center;
+  padding: var(--ofs-pad-block);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-size-block-line);
+  overflow-wrap: anywhere;
+}
+
+.ofs-block[data-opens] {
+  cursor: pointer;
+}
+
+.ofs-block[data-opens]:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+/* The one link lies over all of the block; what has words or a work of its own lies over it. */
+.ofs-block-link {
+  position: absolute;
+  border-radius: var(--ofs-radius-md);
+  inset: 0;
+}
+
+.ofs-block-link:focus-visible,
+[data-force="focus"] .ofs-block-link {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-border-width));
+}
+
+.ofs-block :is(a:not(.ofs-block-link), button, [tabindex="0"]) {
+  position: relative;
+  z-index: 1;
+}
+
+.ofs-block-lead {
+  display: -webkit-box;
+  overflow: hidden;
   margin: 0;
+  -webkit-box-orient: vertical;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  -webkit-line-clamp: 2;
+  line-height: var(--ofs-size-block-lead-line);
+}
+
+.ofs-block-mark {
+  margin-inline-end: var(--ofs-size-count-gap);
+  color: var(--ofs-status-ok);
+}
+
+.ofs-block-mark[data-mark="fail"] {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-block :is(.ofs-block-mark, .ofs-block-person) > .kit-icon {
+  width: var(--ofs-size-mark-square);
+  height: var(--ofs-size-mark-square);
+  flex: none;
+  stroke-width: var(--ofs-size-icon-line);
+  vertical-align: var(--ofs-size-block-mark-drop);
+}
+
+.ofs-block-lead > .ofs-pull-mark-sign {
+  margin-inline-end: var(--ofs-size-count-gap);
+  vertical-align: var(--ofs-size-block-mark-drop);
+}
+
+.ofs-block-facts {
+  display: grid;
+  margin: 0;
+  gap: var(--ofs-border-width);
+}
+
+.ofs-block-lead + .ofs-block-facts {
+  margin-top: var(--ofs-size-block-facts-top);
+}
+
+.ofs-block-facts > div {
+  display: grid;
+  gap: 0 var(--ofs-space-3);
+  grid-template-columns: var(--ofs-size-block-label) minmax(0, 1fr);
+}
+
+.ofs-block-facts dt {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-block-facts dd {
+  min-width: 0;
+  margin: 0;
+}
+
+/* A note keeps the lines it was written in. */
+.ofs-block-facts dd p {
+  white-space: pre-line;
+}
+
+.ofs-block-added {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-block-fail {
+  color: var(--ofs-status-fail-ink);
+}
+
+.ofs-block-findings {
+  padding: 0;
+  margin: var(--ofs-size-nudge) 0 var(--ofs-border-width);
+  list-style: none;
+}
+
+.ofs-block-findings > li {
+  display: flex;
+  min-height: var(--ofs-size-block-finding);
+  align-items: center;
+}
+
+.ofs-block-finding {
   gap: var(--ofs-size-count-gap);
 }
 
-/* Each part gives way only where the line is too short for all of them, and is cut there. */
-.ofs-glance-line > :is(span:not(.kit-tooltip-place), code) {
+.ofs-block-finding > .ofs-block-mark {
+  display: flex;
+  flex: none;
+  margin: 0;
+}
+
+/* As wide as the mark of one that blocks, so that the titles stand under each other. */
+.ofs-block-ring {
+  box-sizing: border-box;
+  width: var(--ofs-size-block-ring);
+  height: var(--ofs-size-block-ring);
+  flex: none;
+  border: var(--ofs-size-icon-line) solid var(--ofs-ink-500);
+  border-radius: var(--ofs-radius-pill);
+  margin: var(--ofs-size-block-ring-room);
+}
+
+.ofs-block-finding-title {
   overflow: hidden;
   min-width: 0;
-  flex: 0 1 auto;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ofs-glance-totals > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.ofs-glance-line > .kit-icon {
-  width: var(--ofs-size-hint-icon);
-  height: var(--ofs-size-hint-icon);
+/* Half of the line at the most: a longer place wraps in it and the title stays to be read. */
+.ofs-block-finding > code {
+  max-width: var(--ofs-size-block-place);
   flex: none;
-  color: var(--ofs-status-ok);
-  stroke-width: var(--ofs-size-glance-icon-line);
-}
-
-.ofs-glance-line[data-mark="fail"] > .kit-icon {
-  color: var(--ofs-status-fail-mark);
-}
-
-.ofs-glance-line[data-mark="lock"] > .kit-icon {
-  color: var(--ofs-ink-500);
-  stroke-width: var(--ofs-size-glance-lock-line);
-}
-
-.ofs-glance-line > code {
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-mono-note);
-  line-height: var(--ofs-size-glance-line);
-}
-
-/* Words with more behind them: they read as the line does, and answer to the pointer. The
-   target is as high as every other; the margin takes the extra back, so the line stays put. */
-.ofs-glance-more {
-  min-block-size: var(--ofs-size-hit);
-  margin-block: calc((var(--ofs-size-glance-line) - var(--ofs-size-hit)) / 2);
-  padding: 0;
-  border: 0;
-  border-radius: var(--ofs-radius-xs);
-  background: none;
-  color: inherit;
-  cursor: default;
-  font: inherit;
-}
-
-.ofs-glance-more:is(:hover, :focus-visible, [data-force="hover"] *) {
-  color: var(--ofs-ink-900);
-}
-
-.ofs-glance-more:focus-visible {
-  outline: var(--ofs-focus-ring);
-  outline-offset: var(--ofs-focus-offset);
-}
-
-.ofs-glance-totals {
-  flex-wrap: wrap;
-  gap: var(--ofs-space-1) var(--ofs-space-3);
-}
-
-.ofs-glance-totals > a {
-  display: inline-flex;
-  align-items: center;
   margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-block-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  gap: 0 var(--ofs-size-count-gap);
+}
+
+:is(.ofs-block-lead, .ofs-block-facts, .ofs-block-findings) + .ofs-block-by {
+  margin-top: var(--ofs-space-1);
+}
+
+.ofs-block-by > span,
+.ofs-block-worker,
+.ofs-block-person {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-block-by .kit-ran-on {
+  color: inherit;
+  font-weight: inherit;
+}
+
+/* The icon alone is as large as what a hand must hit; the line keeps its height and its room. */
+.ofs-block-worker[role="img"] {
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
+  justify-content: center;
   border-radius: var(--ofs-radius-xs);
-  color: var(--ofs-accent);
-  cursor: pointer;
-  font-weight: var(--ofs-text-label-weight);
-  gap: var(--ofs-size-glance-link-gap);
-  text-decoration: none;
+  margin-block: calc(-1 * var(--ofs-space-1));
+  margin-inline: calc(-1 * var(--ofs-size-count-gap));
 }
 
-.ofs-glance-totals > a:is(:hover, [data-force="hover"] *) {
-  text-decoration: underline;
-}
-
-.ofs-glance-totals > a:focus-visible {
+.ofs-block-worker[role="img"]:focus-visible {
   outline: var(--ofs-focus-ring);
-  outline-offset: var(--ofs-focus-offset);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
-.ofs-glance-totals > a > .kit-icon {
-  width: var(--ofs-size-hint-icon);
-  height: var(--ofs-size-hint-icon);
-  stroke-width: var(--ofs-size-glance-lock-line);
-}
+@container style(--ofs-phone: 1) {
+  .ofs-block-row {
+    margin: var(--ofs-gap-block-row-phone);
+  }
 
-/* What was asked for when the stage was opened comes in without moving a line. */
-.ofs-glance-late {
-  animation: ofs-glance-late var(--ofs-duration-popup) var(--ofs-ease);
-}
+  /* Nothing in a finding is cut: its place stands under its words. */
+  .ofs-block-finding {
+    flex-wrap: wrap;
+  }
 
-@keyframes ofs-glance-late {
-  from {
-    opacity: 0;
+  .ofs-block-finding-title {
+    flex: 1;
+    white-space: normal;
+  }
+
+  .ofs-block-finding > code {
+    max-width: none;
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    padding-inline-start: calc(
+      var(--ofs-size-mark-square) +
+      var(--ofs-size-count-gap)
+    );
   }
 }

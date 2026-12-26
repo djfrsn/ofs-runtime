@@ -70,8 +70,10 @@ const answer = (newest: boolean) => (
     answer="approve"
     by="by sam"
     newest={newest}
-    note={{ text: "Keep **it** small.", drawn: <em>the note</em> }}
-  />
+    note="Keep **it** small."
+  >
+    <em>the note</em>
+  </GateLine>
 );
 
 const row = () => screen.getByRole("button", { name: /^ship approve/ });
@@ -93,7 +95,7 @@ test("the note of an answer is open while its row is the newest, and its first w
   screen.getByText("the note");
 });
 
-test("an answer without a note is a row that does not open", () => {
+test("an answer with nothing to open to is a row that does not open", () => {
   render(<GateLine name="ship" answer="approve" by="by sam" newest />);
   expect(screen.queryByRole("button")).toBeNull();
 });

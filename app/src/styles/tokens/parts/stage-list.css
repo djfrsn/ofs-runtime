@@ -9,17 +9,15 @@
    */
   --ofs-pad-worked: 6px 0;
   --ofs-pad-stage-row: 7px 0;
-  --ofs-pad-stage-workers: 4px 0 4px 2px;
   --ofs-pad-stage-event: 6px 0 6px 2px;
   --ofs-size-stage-rule: 11px;
-  --ofs-pad-stage-more: 2px 0 6px;
   --ofs-pad-stage-worker: 6px 0 6px 18px;
   --ofs-size-stage-worker-gap: 9px;
   --ofs-pad-gate-row: 8px 12px;
-  /* The arrow of an answer with a note, and the note under the gate's name. */
+  /* The arrow of a row that opens, and what an answered gate opens to, under its name. */
   --ofs-size-stage-arrow: 14px;
-  --ofs-size-gate-note: 74ch;
-  --ofs-pad-gate-note: 2px 12px 12px 70px;
+  --ofs-size-gate-more: 88ch;
+  --ofs-pad-gate-more: 0 4px 8px 62px;
   --ofs-pad-stage-strip: 8px 12px;
   /* An attempt of a stage under its workers, and how far what the log says of it stands in. */
   --ofs-pad-stage-attempt: 8px 0 8px 18px;

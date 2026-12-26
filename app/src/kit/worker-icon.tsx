@@ -54,6 +54,10 @@ export interface WorkerLook {
   readonly picture?: string | undefined;
 }
 
+/** Whether the robot is drawn for it, which says nothing of which worker it is. */
+export const isRobot = ({ icon, picture }: WorkerLook) =>
+  picture === undefined && (icon === "worker" || !BY_NAME.has(icon));
+
 export const WorkerIcon = (props: {
   readonly look: WorkerLook;
   /** The icons are drawn on a grid of 16: at any other size their pixels would blur. */

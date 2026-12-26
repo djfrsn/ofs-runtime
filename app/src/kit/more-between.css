@@ -1,0 +1,37 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/more-between.css";
+
+/* As high as what a hand must hit, and its line as high as the others: the margin takes the rest back. */
+.ofs-more-between {
+  position: relative;
+  display: inline-flex;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  margin-block: calc((var(--ofs-size-more-between) - var(--ofs-size-hit)) / 2);
+  background: none;
+  color: var(--ofs-ink-quiet);
+  cursor: pointer;
+  font: inherit;
+  gap: var(--ofs-size-more-between-gap);
+  text-align: start;
+}
+
+.ofs-more-between:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-more-between:focus-visible,
+[data-force="focus"] .ofs-more-between {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-more-between > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+  flex: none;
+  stroke-width: var(--ofs-size-icon-line);
+}

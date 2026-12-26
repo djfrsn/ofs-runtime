@@ -290,7 +290,7 @@ describe("a message to a worker, written on the page", () => {
   it("Enter sends what was typed, line break included, and the page shows it waiting; Shift+Enter only breaks the line", async () => {
     const s = await scratchTask("click-say", "older");
     await onTask(s, async ({ page, changing, errors }) => {
-      const box = page.getByRole("textbox", { name: "Message to implementer" });
+      const box = page.getByRole("textbox", { name: "Message to Implementer" });
       const send = page.getByRole("button", { name: "Send the message" });
       expect(await send.getAttribute("aria-disabled")).toBe("true");
       await box.click();
@@ -304,15 +304,15 @@ describe("a message to a worker, written on the page", () => {
       await sent.waitFor();
       await expect.poll(() => box.inputValue()).toBe("");
       expect(changing).toEqual([`POST ${TASK_ACT_PATH}/say`]);
-      expect(await sent.innerText()).toMatch(/sam\s*→\s*to\s*implementer/);
+      expect(await sent.innerText()).toMatch(/sam\s*→\s*to\s*Implementer/);
       expect(errors).toEqual([]);
       await shot(page, "say-queued");
       // To another worker than the one that worked last: chosen in the menu, which leads to the words.
-      await page.getByRole("button", { name: "To implementer" }).click();
-      await page.getByRole("menuitemradio", { name: /^foreman/ }).click();
-      await page.getByRole("textbox", { name: "Message to foreman" }).fill("B");
+      await page.getByRole("button", { name: "To Implementer" }).click();
+      await page.getByRole("menuitemradio", { name: /^Foreman/ }).click();
+      await page.getByRole("textbox", { name: "Message to Foreman" }).fill("B");
       await page.keyboard.press("Enter");
-      await page.getByText("waiting · foreman isn't working now").waitFor();
+      await page.getByText("waiting · Foreman isn't working now").waitFor();
     });
     expect(await logged(s, "message.sent")).toEqual([
       expect.objectContaining({
@@ -329,7 +329,7 @@ describe("a message to a worker, written on the page", () => {
   it("a task that ended while the words were written refuses them: they stay, with the server's reason", async () => {
     const s = await scratchTask("click-say-late", "older");
     await onTask(s, async ({ page }) => {
-      const box = page.getByRole("textbox", { name: "Message to implementer" });
+      const box = page.getByRole("textbox", { name: "Message to Implementer" });
       await box.fill("One more thing.");
       // The page is told nothing of it: it still shows a task that goes on.
       await page.route("**/api/task/**", (route) => route.abort());

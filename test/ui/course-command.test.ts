@@ -1,6 +1,7 @@
-/** Whether a command's visit made a commit, as the page of a task reads it (`course-command.ts`). */
+/** What a command's visit says of itself, as the page of a task reads it (`course-command.ts`). */
 import { expect, it } from "vitest";
 import type { VisitEvent } from "../../src/numbers/index.js";
+import type { PayloadFields } from "../../src/numbers/payload.js";
 import { foldCourse } from "../../src/ui/server/api/course.js";
 import type { CourseVisitView } from "../../src/ui/server/api/course-types.js";
 
@@ -55,4 +56,39 @@ it("says of a command whether a commit was made in its visit, by the runtime or 
     event(2, "stage.ended", "work", { visit: 1, headCommit: "bbb" }),
   ]);
   expect(agent?.command).toBeUndefined();
+});
+
+it("lists of a command's outputs each that is one value, and of no other visit's", () => {
+  const visit = (outputs: PayloadFields, command: boolean) => [
+    event(1, "stage.started", "odd-name", { visit: 1 }),
+    ...(command
+      ? [event(2, "command.started", "odd-name", { command: "tally", run: 1 })]
+      : []),
+    event(3, "output.accepted", "odd-name", { outputs }),
+    event(4, "stage.ended", "odd-name", { visit: 1 }),
+  ];
+  const resultsOf = (outputs: PayloadFields, command = true) =>
+    fold(visit(outputs, command))[0]?.command?.results;
+  expect(
+    resultsOf({
+      passed: 214,
+      clean: false,
+      suite: " unit ",
+      note: " ",
+      files: ["a.ts"],
+      by: { name: "x" },
+    }),
+  ).toEqual([
+    { name: "passed", value: "214" },
+    { name: "clean", value: "false" },
+    { name: "suite", value: "unit" },
+  ]);
+  expect(resultsOf({ files: [] })).toBeUndefined();
+  expect(resultsOf({ passed: 1 }, false)).toBeUndefined();
+  const many = Object.fromEntries(
+    Array.from({ length: 13 }, (_, at) => [`n${at}`, "x".repeat(201)]),
+  );
+  const cut = resultsOf(many);
+  expect(cut).toHaveLength(12);
+  expect(cut?.[0]?.value).toBe(`${"x".repeat(200)}…`);
 });

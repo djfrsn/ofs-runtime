@@ -188,7 +188,7 @@ describe("the window of a task's timeline", () => {
       await page.locator("main h1").waitFor();
       await settled(page);
       await expectFirstOpened(page);
-      expect(await page.locator(".ofs-stage-more").count()).toBe(2);
+      expect(await page.locator(".ofs-block").count()).toBe(2);
     });
   });
 
