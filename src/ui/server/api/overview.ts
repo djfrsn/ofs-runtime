@@ -11,6 +11,7 @@ import { noteActor } from "../../../exec/actor.js";
 import { gateNoteView } from "../../../exec/gate-note.js";
 import type { Store, TaskRecord } from "../../../exec/store.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
+import type { MachineStatus } from "../../../runtime/machine-status.js";
 import {
   answerableGates,
   gateSummary,
@@ -25,6 +26,7 @@ import type {
   GateNoteView,
   GateView,
   HeldTaskView,
+  MachineView,
   OverviewResponse,
   TaskStartView,
 } from "../api-types.js";
@@ -250,6 +252,22 @@ function filesCheck(
   return check;
 }
 
+function machineView({
+  slots,
+  limit,
+  runtimeProcess,
+  handingOver: old,
+}: MachineStatus & { limit: number }): MachineView {
+  const view: MachineView = {
+    slotsUsed: slots.length,
+    limit,
+    runtimeAlive: runtimeProcess?.alive ?? false,
+  };
+  if (old.length > 0)
+    view.handingOver = old.reduce((n, { steps }) => n + steps, 0);
+  return view;
+}
+
 async function overview(ctx: UiContext): Promise<OverviewResponse> {
   const { home } = ctx;
   // First, and all at once: what follows reads the stores in one step.
@@ -356,11 +374,7 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
   held.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
   return {
     now: ctx.nowIso(),
-    machine: {
-      slotsUsed: machine.slots.length,
-      limit: machine.limit,
-      runtimeAlive,
-    },
+    machine: machineView(machine),
     gates,
     failed,
     held,

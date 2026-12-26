@@ -11,14 +11,29 @@
  *   Other commands read its heartbeat to know whether one is alive.
  * - **The request to stop.** `ofs stop` writes it for the process that holds the lock, and that
  *   process looks for it: a signal would end a process at once on Windows.
+ * - **A runner that hands over.** While another one takes over from it, it keeps a row beside the
+ *   lock until its running steps have ended (`handover.ts`).
  */
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { actorIn, type Actor } from "../exec/actor.js";
 import { ofsHome } from "../exec/home.js";
+import {
+  besideRefusal,
+  forgetGone,
+  handedOver,
+  type HandedTo,
+  handOver,
+  type LeavingRunner,
+  leavingRunners,
+  type RunnerBuild,
+  RUNNERS_TABLE,
+  writeBuild,
+  writeStop,
+} from "./handover.js";
 import {
   freeSlot,
   leaveQueue,
@@ -70,11 +85,15 @@ export interface Held {
 export type StopHow = "after-steps" | "now";
 
 /** The `ofs start` lock as its holder has it. */
-interface HeldRuntime extends Held {
+export interface HeldRuntime extends Held {
   /** What `ofs stop` asked of this process so far. */
   stopAsked(): StopHow | undefined;
   /** Who asked it; undefined when nobody did, or the request does not say. */
   stopActor(): Actor | undefined;
+  /** The runner that took over from this one; undefined while none did. */
+  handedTo(): HandedTo | undefined;
+  /** Says what this runner still does beside its tasks, once its loop has ended. */
+  stillDoes(keys: readonly string[]): void;
 }
 
 /** What came of asking the runner to stop. */
@@ -87,16 +106,36 @@ type StopAsked =
   | { kind: "stalled"; pid: number }
   /** It runs a version that does not look for the request. */
   | { kind: "deaf"; pid: number }
-  /** The request is written; `steps` is how many steps the process ran then. */
-  | { kind: "asked"; pid: number; owner: string; steps: number };
+  /**
+   * The request is written; `steps` is how many steps the process ran then. `others` are the runners
+   * that hand over to it, which were asked too; their steps are in `steps`.
+   */
+  | (RunnerId & { kind: "asked"; steps: number; others: RunnerId[] });
+
+interface RunnerId {
+  pid: number;
+  owner: string;
+}
 
 /** Where a process that was asked to stop is. `silent`: it exists, but its heartbeat stopped. */
 type StopProgress = "running" | "silent" | "dead" | "released";
 
-/** The `ofs start` lock: held, or not taken because a live process (the holder) has it. */
+/**
+ * The `ofs start` lock: held, not taken because a live process (the holder) has it, or `refused`:
+ * this build cannot run beside a runner that is alive.
+ */
 interface RuntimeLock {
   held?: HeldRuntime;
   holder?: RuntimeProcessInfo;
+  refused?: string;
+}
+
+/** What a process asks for the lock with. */
+interface LockAsk {
+  /** Its build. Without one, no other runner can take over from it. */
+  build?: RunnerBuild;
+  /** Takes over from a live runner, as whoever asks for it. */
+  takeOver?: { actor: Actor } | undefined;
 }
 
 /** A row of `slots` (every column NOT NULL), read as a `SlotHolder`. */
@@ -120,11 +159,12 @@ const slotRowSchema = z
     }),
   );
 
-const slotRowsSchema = z.array(slotRowSchema);
+export const slotRowsSchema = z.array(slotRowSchema);
 
 /** The `start` row of `processes` (every column NOT NULL), when there is one. */
-const processRowSchema = z
+export const processRowSchema = z
   .object({
+    owner: z.coerce.string(),
     pid: z.coerce.number(),
     started_at: z.coerce.number(),
     heartbeat_at: z.coerce.number(),
@@ -141,6 +181,15 @@ const stopRowSchema = z
 
 /** Who asked, as JSON in `stop_actors`: a table of its own, so an older `runtime.db` needs no change. */
 const stopActorRowSchema = z.object({ actor: z.string() }).optional();
+
+/** Busy or closed: what is not written now is written with the next change, or goes stale. */
+function tried<T>(write: () => T): T | undefined {
+  try {
+    return write();
+  } catch {
+    return undefined;
+  }
+}
 
 export class MachineState {
   readonly staleMs: number;
@@ -174,6 +223,7 @@ export class MachineState {
       CREATE TABLE IF NOT EXISTS stop_requests (owner TEXT PRIMARY KEY, how TEXT);
       CREATE TABLE IF NOT EXISTS stop_actors (owner TEXT PRIMARY KEY, actor TEXT NOT NULL);
       ${QUEUE_TABLES}
+      ${RUNNERS_TABLE}
     `);
     return new MachineState(db, timing);
   }
@@ -284,12 +334,50 @@ export class MachineState {
     };
   }
 
-  /** Takes the `ofs start` lock, or returns undefined (with the holder) when a live process holds it. */
-  acquireRuntimeLock(): RuntimeLock {
+  /** The live runners that hand over, the oldest first. */
+  leaving(): LeavingRunner[] {
+    return leavingRunners(this.db, (pid, beat) => this.stale(pid, beat));
+  }
+
+  /** The logs of the tasks say that this runner handed over. */
+  handoverNoted(owner: string): void {
+    this.db.prepare("UPDATE runners SET noted = 1 WHERE owner = ?").run(owner);
+  }
+
+  private startOwner(): string {
+    return ownerRowSchema.parse(
+      this.db.prepare("SELECT owner FROM processes WHERE name = 'start'").get(),
+    ).owner;
+  }
+
+  /**
+   * Takes the `ofs start` lock. A live process that holds it keeps it (`holder`), unless this one
+   * takes over: then that process is asked to stop after its running steps. Refused, before anything
+   * is written, when this build cannot run beside a runner that is alive.
+   */
+  acquireRuntimeLock({ build, takeOver }: LockAsk = {}): RuntimeLock {
     const owner = randomUUID();
-    const holder = this.tx(() => {
+    const none = this.tx((): RuntimeLock | undefined => {
       const current = this.runtimeProcess();
-      if (current?.alive) return current;
+      const holder = current?.alive ? current : undefined;
+      if (holder !== undefined && takeOver === undefined) return { holder };
+      const from = holder && { pid: holder.pid, owner: this.startOwner() };
+      const leaving = this.leaving();
+      for (const one of [...leaving, ...(from ? [from] : [])]) {
+        const refused = build && besideRefusal(this.db, one, build);
+        if (refused !== undefined) return { refused };
+      }
+      if (from !== undefined) {
+        const { version = "" } = build ?? {};
+        writeStop(this.db, {
+          owner: from.owner,
+          how: "after-steps",
+          actor: takeOver?.actor,
+        });
+        handOver(this.db, from, { pid: process.pid, version });
+      }
+      // What was asked of a process that is gone is dropped.
+      forgetGone(this.db, this.leaving());
       const now = this.now();
       this.db
         .prepare(
@@ -298,34 +386,37 @@ export class MachineState {
              started_at = excluded.started_at, heartbeat_at = excluded.heartbeat_at`,
         )
         .run(owner, process.pid, now, now);
-      // The row says that this process looks for a request; one for an earlier process is dropped.
-      this.db.exec("DELETE FROM stop_requests; DELETE FROM stop_actors");
+      // The row says that this process looks for a request.
       this.db
         .prepare("INSERT INTO stop_requests (owner, how) VALUES (?, NULL)")
         .run(owner);
+      if (build !== undefined) writeBuild(this.db, owner, build);
       return undefined;
     });
-    if (holder) return { holder };
+    return none ?? { held: this.held(owner) };
+  }
+
+  /** The lock as this process holds it, also after another runner took over from it. */
+  private held(owner: string): HeldRuntime {
     const timer = this.heartbeat(
-      "UPDATE processes SET heartbeat_at = ? WHERE owner = ? AND name = 'start'",
+      "UPDATE processes SET heartbeat_at = ? WHERE owner = ?",
       owner,
     );
     return {
-      held: {
-        stopAsked: () => this.stopAsked(owner),
-        stopActor: () => this.stopActor(owner),
-        release: () => {
-          clearInterval(timer);
-          try {
-            this.db
-              .prepare(
-                "DELETE FROM processes WHERE name = 'start' AND owner = ?",
-              )
-              .run(owner);
-          } catch {
-            // closed: the heartbeat goes stale
-          }
-        },
+      stopAsked: () => this.stopAsked(owner),
+      stopActor: () => this.stopActor(owner),
+      handedTo: () => tried(() => handedOver(this.db, owner)),
+      stillDoes: (keys) =>
+        void tried(() =>
+          this.db
+            .prepare("UPDATE runners SET busy = ? WHERE owner = ?")
+            .run(JSON.stringify(keys), owner),
+        ),
+      release: () => {
+        clearInterval(timer);
+        tried(() =>
+          this.db.prepare("DELETE FROM processes WHERE owner = ?").run(owner),
+        );
       },
     };
   }
@@ -359,103 +450,44 @@ export class MachineState {
   }
 
   /**
-   * Asks the live runner to stop. A request to stop at once is never weakened. `actor` is
-   * kept when this request changes what was asked: the first one, or one that asks for more.
+   * Asks the live runner to stop, and those that hand over to it. A request to stop at once is
+   * never weakened (`writeStop`). When the runner is gone and one that handed over to it still ends
+   * its steps, that one is the runner that was asked.
    */
   askToStop(how: StopHow, actor?: Actor): StopAsked {
     return this.tx((): StopAsked => {
+      const asked: RunnerId[] = this.leaving();
+      for (const { owner } of asked) writeStop(this.db, { owner, how, actor });
       const current = this.runtimeProcess();
-      if (current === undefined) return { kind: "none" };
-      const { pid } = current;
-      if (!pidAlive(pid)) return { kind: "gone", pid };
-      if (!current.alive) return { kind: "stalled", pid };
-      const { owner } = ownerRowSchema.parse(
-        this.db
-          .prepare("SELECT owner FROM processes WHERE name = 'start'")
-          .get(),
-      );
-      const before = this.stopAsked(owner);
-      const written = this.db
-        .prepare(
-          "UPDATE stop_requests SET how = CASE WHEN how = 'now' THEN how ELSE ? END WHERE owner = ?",
-        )
-        .run(how, owner);
-      if (Number(written.changes) === 0) return { kind: "deaf", pid };
-      const more = before === "after-steps" && how === "now";
-      if (actor !== undefined && (before === undefined || more))
-        this.db
-          .prepare("REPLACE INTO stop_actors (owner, actor) VALUES (?, ?)")
-          .run(owner, JSON.stringify(actor));
-      const steps = this.slots().filter((s) => s.pid === pid).length;
-      return { kind: "asked", pid, owner, steps };
+      if (current !== undefined && pidAlive(current.pid)) {
+        const { pid } = current;
+        if (!current.alive) return { kind: "stalled", pid };
+        const owner = this.startOwner();
+        if (!writeStop(this.db, { owner, how, actor }))
+          return { kind: "deaf", pid };
+        asked.unshift({ pid, owner });
+      }
+      const [first, ...others] = asked.map(({ pid, owner }) => ({
+        pid,
+        owner,
+      }));
+      if (first === undefined)
+        return current === undefined
+          ? { kind: "none" }
+          : { kind: "gone", pid: current.pid };
+      const pids = new Set(asked.map(({ pid }) => pid));
+      const steps = this.slots().filter((s) => pids.has(s.pid)).length;
+      return { kind: "asked", ...first, steps, others };
     });
   }
 
   /** Where the process that holds or held the lock as `owner` is. */
   stopProgress(owner: string): StopProgress {
     const row = processRowSchema.parse(
-      this.db
-        .prepare("SELECT * FROM processes WHERE name = 'start' AND owner = ?")
-        .get(owner),
+      this.db.prepare("SELECT * FROM processes WHERE owner = ?").get(owner),
     );
     if (row === undefined) return "released";
     if (!pidAlive(row.pid)) return "dead";
     return this.stale(row.pid, row.heartbeat_at) ? "silent" : "running";
-  }
-}
-
-/** What `readMachineStatus` reports: live run slots and whether an `ofs start` process is alive. */
-export interface MachineStatus {
-  /** False when `runtime.db` does not exist yet (nothing has run on this home). */
-  present: boolean;
-  /** Live slot holders (stale ones left out). */
-  slots: SlotHolder[];
-  runtimeProcess?: RuntimeProcessInfo;
-}
-
-/**
- * Reads `runtime.db` read-only (no folder, no table, no pragma, no write): the live run slots and
- * the `ofs start` process. A missing file or table reads as empty.
- */
-export function readMachineStatus(
-  env: NodeJS.ProcessEnv = process.env,
-  timing: MachineTiming = {},
-): MachineStatus {
-  const file = join(ofsHome(env), "runtime.db");
-  if (!existsSync(file)) return { present: false, slots: [] };
-  const staleMs = timing.staleMs ?? 60_000;
-  const now = (timing.now ?? Date.now)();
-  const stale = (pid: number, heartbeatAt: number) =>
-    !pidAlive(pid) || heartbeatAt < now - staleMs;
-  const db = new DatabaseSync(file, { readOnly: true, timeout: 2000 });
-  try {
-    const has = (name: string) =>
-      db
-        .prepare(
-          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-        )
-        .get(name) !== undefined;
-    const slots: SlotHolder[] = has("slots")
-      ? slotRowsSchema
-          .parse(db.prepare("SELECT * FROM slots ORDER BY acquired_at").all())
-          .filter((s) => !stale(s.pid, s.heartbeatAt))
-      : [];
-    const out: MachineStatus = { present: true, slots };
-    const r = has("processes")
-      ? processRowSchema.parse(
-          db.prepare("SELECT * FROM processes WHERE name = 'start'").get(),
-        )
-      : undefined;
-    if (r) {
-      out.runtimeProcess = {
-        pid: r.pid,
-        startedAt: r.started_at,
-        heartbeatAt: r.heartbeat_at,
-        alive: !stale(r.pid, r.heartbeat_at),
-      };
-    }
-    return out;
-  } finally {
-    db.close();
   }
 }

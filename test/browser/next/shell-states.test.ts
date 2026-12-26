@@ -29,6 +29,7 @@ const STATES: [state: string, part: string, words: RegExp][] = [
   ["runner-not-alive", ".shell-top", /Runner offline/],
   ["runner-works", ".shell-top", /Runner online/],
   ["runner-rests", ".shell-top", /Runner online/],
+  ["runner-hands-over", ".shell-top", /Handing over, 2 steps left/],
   [
     "live",
     ".shell-top",

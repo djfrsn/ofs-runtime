@@ -49,11 +49,28 @@ function activityOf(runner: RunnerData | null | undefined): Fact[] {
   ];
 }
 
+/** `2 steps left`, of a runner that another one took over from. */
+export const stepsLeft = (steps: number) =>
+  `${steps} ${steps === 1 ? "step" : "steps"} left`;
+
+/** What a runner that another one took over from still has to end; no row while none does. */
+const handingOverOf = (steps: number | undefined): Fact[] =>
+  steps === undefined
+    ? []
+    : [
+        {
+          label: "Handing over",
+          value: stepsLeft(steps),
+          title:
+            "The runner before this one ends the steps it has, starts no other, and exits.",
+        },
+      ];
+
 export function RunnerPopoverBody({ data }: { readonly data: OverviewData }) {
   const { ask } = useServices();
   const runner = useQuery(runnerQuery(ask)).data;
   const settings = useSettingsAddress(data);
-  const { runtimeAlive: alive, slotsUsed, limit } = data.machine;
+  const { runtimeAlive: alive, slotsUsed, limit, handingOver } = data.machine;
   const waiting = data.gates.length;
   const rows: readonly Fact[] = [
     {
@@ -61,6 +78,7 @@ export function RunnerPopoverBody({ data }: { readonly data: OverviewData }) {
       value: runner?.alive === true ? processWords(runner) : "",
       code: true,
     },
+    ...handingOverOf(handingOver),
     ...activityOf(runner),
     {
       label: "Queue",

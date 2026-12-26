@@ -1,4 +1,6 @@
 /** The work of `ofs start`; `src/cli/commands/start.ts` declares the command. */
+import { AGENT_SESSION_MARKER } from "../../harness/env.js";
+import { commandActor } from "../../runtime/actor.js";
 import { runStartLoop } from "../../runtime/start.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -8,6 +10,23 @@ import type { Supervised } from "./supervise.js";
 
 export interface StartFlags extends ServeFlags {
   drain?: boolean;
+  takeOver?: boolean;
+}
+
+/**
+ * An agent the runtime started may not stop the runner that runs it, nor put another in its place:
+ * a stop would wait for that agent's own turn, and the turn for the stop. True when it was refused.
+ */
+export function refusedInAgent(
+  { io, options, setExitCode }: CliContext,
+  what: string,
+): boolean {
+  if (!(options.env ?? process.env)[AGENT_SESSION_MARKER]) return false;
+  io.stderr(
+    `error: an agent of a running task cannot ${what} the runner that runs it (${AGENT_SESSION_MARKER} is set); say in your result that a restart is needed\n`,
+  );
+  setExitCode(EXIT.usage);
+  return true;
 }
 
 /** Prints why `--serve` cannot do what was asked. */
@@ -67,6 +86,16 @@ export async function startAction(
   context: CliContext,
   opts: StartFlags,
 ): Promise<void> {
+  if (opts.takeOver === true) {
+    if (refusedInAgent(context, "take over from")) return;
+    if (opts.serve === true) {
+      refused(
+        context,
+        "--take-over goes without --serve: the control room holds no step and is not handed over; serve it with ofs ui (docs/cli.md, ofs start --take-over)",
+      );
+      return;
+    }
+  }
   const plan = await servePlan(context, opts);
   if (plan === null) return;
   const room = plan && (await controlRoom(context, plan));
@@ -104,13 +133,19 @@ function runnerAction(context: CliContext, opts: StartFlags): Promise<void> {
       io.closed?.addEventListener("abort", stop, { once: true });
       try {
         const config = runtime.config();
-        io.stdout(
-          `runner started: ${config.factories.length} factor${config.factories.length === 1 ? "y" : "ies"}, up to ${config.limits.parallelRuns} tasks at a time${opts.drain ? " (drain)" : ""}\n`,
-        );
         const { pluginLimits: limits, deliveryRule: rule } = context.options;
         const { DeliveryPump } = await import("../../plugins/pump.js");
         const env = context.options.env ?? process.env;
         const result = await runStartLoop(runtime, {
+          build: context.options.build,
+          takeOver:
+            opts.takeOver === true
+              ? { actor: commandActor(runtime) }
+              : undefined,
+          onHeld: () =>
+            io.stdout(
+              `runner started: ${config.factories.length} factor${config.factories.length === 1 ? "y" : "ies"}, up to ${config.limits.parallelRuns} tasks at a time${opts.drain ? " (drain)" : ""}\n`,
+            ),
           deliveries: (log, wake) =>
             new DeliveryPump({ env, log, wake, limits, rule }),
           drain: opts.drain === true,

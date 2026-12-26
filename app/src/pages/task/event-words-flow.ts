@@ -182,6 +182,14 @@ export const SAYS_FLOW = {
     ),
   "runner.stopped": (p) =>
     plain("power", "Runner stopped", ...quiet(str(p["status"]))),
+  "runner.handover": (p) =>
+    plain(
+      "power",
+      "Another runner took over",
+      ...quiet(
+        `version ${str(obj(p["from"])["version"])} to ${str(obj(p["to"])["version"])}`,
+      ),
+    ),
   error: (p) =>
     failed(
       "warning",

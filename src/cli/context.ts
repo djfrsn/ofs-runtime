@@ -2,6 +2,7 @@ import type { Command } from "commander";
 import type { PluginLimits } from "../plugins/connection.js";
 import type { Supervision } from "./actions/supervise.js";
 import type { DeliveryRule } from "../plugins/extension-store.js";
+import type { RunnerBuild } from "../runtime/handover.js";
 import type { RuntimeOptions } from "../runtime/runtime.js";
 
 export interface CliIO {
@@ -25,6 +26,8 @@ export interface CliOptions {
   columns?: number;
   /** How `ofs start --serve` starts and restarts the control room's process (tests: a built entry, short waits). */
   serve?: Supervision;
+  /** What this build says it is to a runner that is alive (tests: another build). */
+  build?: RunnerBuild;
   /** The deadlines and sizes a plugin is held to. Default `PLUGIN_LIMITS`. */
   pluginLimits?: PluginLimits;
   /** How deliveries to plugins are bounded and retried. Default `DELIVERY_RULE`. */

@@ -7,7 +7,8 @@
  * Read-only, and nothing here is needed: what cannot be read is left out.
  */
 import type { LiveWork } from "../exec/times-fold.js";
-import { pidAlive, readMachineStatus, type SlotHolder } from "./machine.js";
+import { pidAlive, type SlotHolder } from "./machine.js";
+import { readMachineStatus } from "./machine-status.js";
 import {
   allEntries,
   hasWorkTables,

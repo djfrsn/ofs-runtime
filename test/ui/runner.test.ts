@@ -7,6 +7,7 @@ import { rootRunId } from "../../src/exec/ids.js";
 import { Store } from "../../src/exec/store.js";
 import { MachineState } from "../../src/runtime/machine.js";
 import { FIXTURE_NOW } from "../../src/ui/fixture/make-fixture-home.js";
+import type { OverviewResponse } from "../../src/ui/server/api-types.js";
 import type { RunnerResponse } from "../../src/ui/server/api/runner-types.js";
 import {
   FIXTURE_HOOK_MS,
@@ -98,6 +99,48 @@ it("names the home's folder alone, and when a task the runner works on last did 
     expect(await runner()).not.toHaveProperty("lastActivity");
   } finally {
     lock.held?.release();
+    machine.close();
+  }
+});
+
+it("the overview counts the steps of a runner that hands over, while it is alive, and a stop asks both", async () => {
+  const handingOver = async () =>
+    (await json<OverviewResponse>(ui.server.port, "/api/overview")).machine
+      .handingOver;
+  const entry = ui.home.registered().find((e) => e.name === "storefront");
+  if (entry === undefined) throw new Error("the fixture has no storefront");
+  const machine = MachineState.open(fixture.env, { now: () => FIXTURE_NOW });
+  const build = { version: "1.0.0", store: 1, events: 1 };
+  const old = machine.acquireRuntimeLock({ build });
+  const slot = machine.tryAcquireSlot({
+    factoryId: entry.id,
+    taskId: idOf(fixture.manifest.tasks, "kickback"),
+    limit: 2,
+  });
+  try {
+    expect(await handingOver()).toBeUndefined();
+    const actor = { kind: "person", name: "alex", via: "cli" } as const;
+    const next = machine.acquireRuntimeLock({
+      build: { ...build, version: "2.0.0" },
+      takeOver: { actor },
+    });
+    expect(await handingOver()).toBe(1);
+    expect(old.held?.stopAsked()).toBe("after-steps");
+    expect(old.held?.stopActor()).toEqual(actor);
+    expect(next.held?.stopAsked()).toBeUndefined();
+    // A stop from the page asks the runner and the one that hands over to it.
+    expect(machine.askToStop("now")).toMatchObject({
+      kind: "asked",
+      others: [{ pid: process.pid }],
+    });
+    expect(old.held?.stopAsked()).toBe("now");
+    expect(next.held?.stopAsked()).toBe("now");
+    old.held?.release();
+    expect(await handingOver()).toBeUndefined();
+    expect((await runner()).alive).toBe(true);
+    next.held?.release();
+  } finally {
+    slot?.release();
     machine.close();
   }
 });

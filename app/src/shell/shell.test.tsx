@@ -86,20 +86,21 @@ test("a state that does not exist is said so", () => {
 test.each([
   ["runner-alive", "Runner online"],
   ["runner-not-alive", "Runner offline"],
+  ["runner-hands-over", "Handing over, 2 steps left"],
   ["loading", "Runner loading"],
   ["unavailable", "Runner unavailable"],
 ])("the top bar in the state %s says %j", async (state, words) => {
   await open(state);
   await pass(3000);
-  expect(screen.getByRole("button", { name: /^Runner/ }).textContent).toBe(
-    words,
+  expect(screen.getByRole("button", { name: words }).className).toBe(
+    "shell-runner",
   );
 });
 
 /** The rows of the runner's popover: what each is called, what it says and what the pointer is told. */
 async function runnerRows(state: string) {
   await open(state);
-  fireEvent.click(screen.getByRole("button", { name: /^Runner/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^(Runner|Handing)/ }));
   await pass();
   const rows = screen
     .getByRole("dialog", { name: "Local runner" })
@@ -119,6 +120,11 @@ test("the runner's popover says when a task it works on last did something, and 
   const rows = await runnerRows("runner-works");
   expect(rows.get("Last activity")).toEqual(["3m ago", "2026-01-15 10:39:00"]);
   expect(rows.get("Data")).toEqual([".ofs", ".ofs"]);
+});
+
+test("the popover says how many steps a runner that hands over still has", async () => {
+  const rows = await runnerRows("runner-hands-over");
+  expect(rows.get("Handing over")?.[0]).toBe("2 steps left");
 });
 
 test("with no activity the popover has no row for it, and a server that names no home is said to name none", async () => {

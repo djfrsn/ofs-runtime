@@ -65,6 +65,7 @@ export interface TextLogOptions {
 const RUNTIME_ONLY = new Set([
   "runner.started",
   "runner.stopped",
+  "runner.handover",
   "error",
   "work.stopped",
   "step.committed",

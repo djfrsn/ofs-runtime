@@ -52,6 +52,8 @@ interface Seed {
   readonly gates: number;
   readonly proposals: number;
   readonly runtimeAlive: boolean;
+  /** The steps a runner that hands over still runs. */
+  readonly handingOver?: number;
   /** What the server says of the runner beside that; without it the server is an older one. */
   readonly runner?: RunnerResponse;
   readonly stream: "live" | "paused" | "never";
@@ -127,6 +129,14 @@ export const SEEDS: ReadonlyMap<string, Difference> = new Map<
     },
   ],
   ["runner-rests", { name: "Runner online: it runs no task", runner: RUNNER }],
+  [
+    "runner-hands-over",
+    {
+      name: "Handing over, 2 steps left",
+      runner: RUNNER,
+      handingOver: 2,
+    },
+  ],
   ["live", { name: "Live" }],
   ["paused", { name: "Paused and retrying", stream: "paused" }],
   ["never-connected", { name: "Never connected", stream: "never" }],
@@ -255,7 +265,12 @@ function overviewOf(seed: Seed): OverviewResponse {
   }));
   const factories = all.filter(({ hidden }) => !hidden).map(({ card }) => card);
   return madeUpOverview({
-    machine: { slotsUsed: 2, limit: 4, runtimeAlive: seed.runtimeAlive },
+    machine: {
+      slotsUsed: 2,
+      limit: 4,
+      runtimeAlive: seed.runtimeAlive,
+      ...(seed.handingOver !== undefined && { handingOver: seed.handingOver }),
+    },
     gates: factories.flatMap((card, place) =>
       Array.from({ length: card.openGates }, (_, at) =>
         madeUpGate(card, place === 0 ? `open${at}` : `open${place}-${at}`, {

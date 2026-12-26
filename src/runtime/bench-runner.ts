@@ -31,14 +31,21 @@ export class BenchRunner {
   private readonly stores = new Map<string, Known>();
   /** Why a factory's benchmark store could not be read, as last said. */
   private readonly unread = new Map<string, string>();
+  /** Whether a runner that hands over still runs trials of the run: they are not lost. */
+  private readonly elsewhere: (key: string) => boolean;
   private live: LiveRun[] = [];
   /** The runs of this look with their state, the oldest first. */
   private looks: Look[] = [];
   /** Trials that asked for a slot in this look and got none. */
   private waits = new Set<string>();
 
-  constructor(runtime: Runtime, options: RunnerSide) {
+  constructor(
+    runtime: Runtime,
+    options: RunnerSide,
+    elsewhere: (key: string) => boolean = () => false,
+  ) {
     this.runtime = runtime;
+    this.elsewhere = elsewhere;
     this.options = options;
     this.asker = new SlotAsker(runtime.machine);
     options.quit.addEventListener("abort", () => {
@@ -49,6 +56,11 @@ export class BenchRunner {
   /** Trials that run at this moment. */
   get running(): number {
     return this.live.reduce((sum, run) => sum + run.running, 0);
+  }
+
+  /** The runs with something under way here, by their `benchKey`. */
+  get keys(): string[] {
+    return this.live.filter((run) => run.busy).map((run) => run.key);
   }
 
   /** What keeps a runner that drains from ending: a run that waits for a limit does not. */
@@ -63,6 +75,7 @@ export class BenchRunner {
     const registered = new Set(config.factories.map(({ id }) => id));
     const looks = this.live
       .filter((run) => registered.has(run.entry.id))
+      .filter((run) => !this.elsewhere(run.key))
       .map((run) => run.look())
       .filter((look) => look !== undefined);
     this.live = this.live.filter((run) => !run.over);

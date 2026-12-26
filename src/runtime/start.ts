@@ -4,7 +4,7 @@
  * and runs them within the machine's parallel limit. One such process per `$OFS_HOME` (a lock
  * with a heartbeat in `runtime.db`).
  */
-import { RUNTIME_ACTOR } from "../exec/actor.js";
+import { type Actor, RUNTIME_ACTOR } from "../exec/actor.js";
 import { TaskBusyError } from "../exec/errors.js";
 import type { RunOutcome } from "../exec/executor.js";
 import { FactoryCopyError } from "../exec/factory-copy.js";
@@ -17,19 +17,17 @@ import {
 } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { taskFinallySteps } from "./finally.js";
-import { BenchRunner } from "./bench-runner.js";
-import { FoundWork } from "./found-work.js";
+import type { HandedTo, RunnerBuild } from "./handover.js";
 import { NO_FOLLOWER, type LogFollower } from "./log-follower.js";
-import type { StopHow } from "./machine.js";
-import { OldResults } from "./old-results.js";
+import type { HeldRuntime, StopHow } from "./machine.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
+import { BesideTasks } from "./beside-tasks.js";
 import { runnable } from "./run.js";
 import { runOnBuild } from "./run-on-build.js";
 import { sleep } from "./sleep.js";
 import { SlotAsker, slotRequestOf, type WaitedSlot } from "./slots.js";
-import { ComplaintSorter } from "./sort-complaints.js";
 import { aborted, stepCount, watchStop } from "./stop.js";
-import { PollScheduler } from "./triggers.js";
+import { noteHandovers, OldRunners, thisBuild } from "./taking-over.js";
 
 export class RuntimeBusyError extends Error {
   readonly pid: number;
@@ -40,7 +38,16 @@ export class RuntimeBusyError extends Error {
   }
 }
 
+/** This build cannot run beside a runner that is alive; nothing was changed. */
+export class RunnerRefusedError extends Error {}
+
 export interface StartLoopOptions {
+  /** Takes over from the runner of this home, when one is alive, as whoever asks for it. */
+  takeOver?: { actor: Actor } | undefined;
+  /** Called once this process is the runner, before anything runs. */
+  onHeld?: () => void;
+  /** What this build is, for a runner that is alive (tests: another build). */
+  build?: RunnerBuild | undefined;
   /** Exit when nothing is runnable and nothing runs. */
   drain?: boolean;
   /** One line per thing that happens (a task picked up, finished, failed, skipped). */
@@ -196,13 +203,19 @@ function outcomeText(outcome: RunOutcome): string {
   // Only a stop ends a run whose task could go on.
   const status =
     outcome.status === "running" || outcome.status === "queued"
-      ? "stopped; the next start goes on from its last committed step"
+      ? "stopped; the next runner goes on from its last committed step"
       : outcome.status;
   return `${status}${outcome.failureReason ? `: ${outcome.failureReason}` : ""}${gate ? ` at gate ${gate.gate} (${gate.id})` : ""}`;
 }
 
-/** What the log says when `ofs stop` asks, with `steps` running. */
-function askedText(how: StopHow, steps: number): string {
+/** What the log says when `ofs stop` asks, or another runner takes over, with `steps` running. */
+function askedText(
+  how: StopHow,
+  steps: number,
+  to: HandedTo | undefined,
+): string {
+  if (how !== "now" && to !== undefined)
+    return `another runner (pid ${to.pid}, version ${to.version}) takes over: no new step starts here; waiting for ${stepCount(steps)} to end`;
   return how === "now"
     ? "ofs stop --now: quitting at once"
     : `ofs stop: no new step starts; waiting for ${stepCount(steps)} to end`;
@@ -247,6 +260,8 @@ const taskKey = (entry: RegisteredFactory, task: TaskRecord) =>
 interface SlotLoop {
   asker: SlotAsker;
   limits: MachineConfig["limits"];
+  /** Reads whether this runner was asked to stop. */
+  look: () => void;
   stop: AbortSignal;
   held: (entry: RegisteredFactory, task: TaskRecord) => boolean;
   launch: (
@@ -271,6 +286,7 @@ function giveSlots(ready: readonly Ready[], loop: SlotLoop): number {
     ...asks.filter((ask) => ask.request.urgent === true),
     ...asks.filter((ask) => ask.request.urgent !== true),
   ]) {
+    loop.look();
     if (loop.stop.aborted) break;
     // A run may have ended, or been set aside, while the list was read.
     if (loop.held(entry, task)) continue;
@@ -283,36 +299,42 @@ function giveSlots(ready: readonly Ready[], loop: SlotLoop): number {
   return waits.size;
 }
 
-/** What is done for a factory beside its tasks, from its own store. */
-const upkeepOf = (
-  runtime: Runtime,
-  on: ConstructorParameters<typeof ComplaintSorter>[1],
-) => [new ComplaintSorter(runtime, on), new OldResults(runtime, on.wake)];
+/** Becomes the runner of this home, or throws why it cannot. */
+function becomeRunner(
+  { machine }: Runtime,
+  { takeOver, build = thisBuild() }: StartLoopOptions,
+): HeldRuntime {
+  const lock = machine.acquireRuntimeLock({ build, takeOver });
+  if (lock.refused !== undefined) throw new RunnerRefusedError(lock.refused);
+  if (!lock.held) throw new RuntimeBusyError(lock.holder?.pid ?? 0);
+  return lock.held;
+}
 
 export async function runStartLoop(
   runtime: Runtime,
   options: StartLoopOptions = {},
 ): Promise<StartLoopResult> {
   const log = options.log ?? (() => undefined);
-  const lock = runtime.machine.acquireRuntimeLock();
-  if (!lock.held) throw new RuntimeBusyError(lock.holder?.pid ?? 0);
+  const lock = becomeRunner(runtime, options);
   runtime.configFile.onNotice = log;
   const inFlight = new Map<string, Promise<void>>();
   const asker = new SlotAsker(runtime.machine);
   const blockedUntil = new Map<string, number>();
   const result: StartLoopResult = { runs: 0, errors: 0, quit: false };
-  const retryDelayMs = options.retryDelayMs ?? 60_000;
   let wake: (() => void) | undefined;
   const watch = watchStop({
-    asked: lock.held.stopAsked,
-    askedBy: lock.held.stopActor,
+    asked: lock.stopAsked,
+    askedBy: lock.stopActor,
     signal: options.signal,
     everyMs: runtime.pollMs,
-    onAsked: (how) => log(askedText(how, inFlight.size + bench.running)),
+    onAsked: (how) =>
+      log(askedText(how, inFlight.size + bench.running, lock.handedTo())),
   });
 
   /** How long something broken is left alone: the delay, or for good under `--drain`. */
-  const holdMs = options.drain ? Number.POSITIVE_INFINITY : retryDelayMs;
+  const holdMs = options.drain
+    ? Number.POSITIVE_INFINITY
+    : (options.retryDelayMs ?? 60_000);
   const broken = brokenFactories(log, holdMs);
 
   /** Holds a task back: until the next look after the delay, or for good under `--drain`. */
@@ -320,16 +342,14 @@ export async function runStartLoop(
     blockedUntil.set(key, until);
   const failures: FailureContext = { runtime, log, broken, result, block };
   const wakeLoop = () => wake?.();
-  const polls = new PollScheduler(runtime, log, wakeLoop);
-  const work = new FoundWork(runtime, log, wakeLoop, watch.stop);
-  const deliveries = followerOf(options, log, wakeLoop);
+  const old = new OldRunners(runtime);
   const on = { ...watch, log, wake: wakeLoop, holdMs };
-  const bench = new BenchRunner(runtime, on);
-  const upkeep = upkeepOf(runtime, on);
-  const beside = [polls, work, bench, ...upkeep];
-  const others = [...beside, deliveries];
+  const deliveries = followerOf(options, log, wakeLoop);
+  const beside = new BesideTasks(runtime, { on, old, deliveries });
+  const { bench } = beside;
+  // A step that a runner which hands over still runs may leave the next one to this.
   const idle = (pending: number) =>
-    others.every(({ busy }) => busy === 0) && inFlight.size + pending === 0;
+    !beside.busy && inFlight.size + pending === 0 && !old.any;
 
   const launch = (
     entry: RegisteredFactory,
@@ -386,21 +406,20 @@ export async function runStartLoop(
       broken.skip(entry, messageOf(error));
       return [];
     }
-    // Poll triggers that are due start polls in the background, and schedules that are due queue
-    // their task here; each task is picked up below within the same limits as every other task.
-    await polls.look(entry, store).catch((error: unknown) => {
-      log(`triggers of ${entry.name}: ${messageOf(error)}`);
-    });
-    work.look(entry, store, config);
-    deliveries.look(entry, store.maxSeq());
-    for (const one of upkeep) one.look(entry, store);
+    // What it queues is picked up below, within the same limits as every other task.
+    await beside.look(entry, store, config);
     const tasks = runnableTasks(store, (task) => held(entry, task));
     return tasks.map((task) => ({ entry, store, task }));
   };
 
+  const slots = { ...watch, asker, held, launch };
+
   try {
+    options.onHeld?.();
+    noteHandovers(runtime, log);
     while (!watch.stop.aborted) {
       const config = runtime.config();
+      old.look();
       // Every factory is read before a slot is given: a task that goes first may be of any.
       const ready: Ready[] = [];
       for (const entry of config.factories) {
@@ -408,10 +427,8 @@ export async function runStartLoop(
         if (broken.skipped(entry)) continue;
         ready.push(...(await readyOf(config, entry)));
       }
-      const { limits } = config;
-      const { stop } = watch;
       bench.first(config);
-      const pending = giveSlots(ready, { asker, limits, stop, held, launch });
+      const pending = giveSlots(ready, { ...slots, limits: config.limits });
       bench.rest(config);
       // After the slots, so that no run waits for it; a task that got none is titled all the same.
       for (const { entry, task } of ready) runtime.writeTitle(entry, task.id);
@@ -426,16 +443,18 @@ export async function runStartLoop(
     }
     // No slot is asked for any more, while the steps that run may take long to end.
     asker.end();
-    const settling = beside.map((other) => other.settle());
-    const ended = Promise.all(settling).then(() =>
-      Promise.allSettled(inFlight.values()),
-    );
+    // Said now, and again with each thing that ends.
+    wake = () => lock.stillDoes(beside.keys);
+    wake();
+    const ended = beside
+      .settle()
+      .then(() => Promise.allSettled(inFlight.values()));
     result.quit = await endWork(runtime, ended, watch.quit);
   } finally {
     asker.end();
-    await Promise.all([deliveries.end(), bench.end()]);
+    await beside.end();
     watch.end();
-    lock.held.release();
+    lock.release();
   }
   return result;
 }

@@ -19,6 +19,7 @@ import {
   type DriverFactory,
   type Runtime,
 } from "../../src/runtime/runtime.js";
+import { RUNTIME_ACTOR } from "../../src/exec/actor.js";
 import { runStartLoop } from "../../src/runtime/start.js";
 import { passChecks, writeSuite } from "./bench-suite-kit.js";
 import {
@@ -47,17 +48,20 @@ interface Auto {
 
 interface RunnerOptions {
   drain?: boolean;
+  /** Takes over from the runner that is alive. */
+  takeOver?: boolean;
 }
 
 /** A runner, as `ofs start` is one: `stop` ends it, and `lines` is what it logged. */
 function startRunner(
   runtime: Runtime,
-  { drain, endAll }: RunnerOptions & { endAll: () => void },
+  { drain, takeOver, endAll }: RunnerOptions & { endAll: () => void },
 ) {
   const stop = new AbortController();
   const lines: string[] = [];
   const ended = runStartLoop(runtime, {
     ...(drain !== undefined && { drain }),
+    ...(takeOver === true && { takeOver: { actor: RUNTIME_ACTOR } }),
     log: (line) => lines.push(line),
     signal: stop.signal,
   });

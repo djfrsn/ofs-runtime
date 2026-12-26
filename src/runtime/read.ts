@@ -28,7 +28,7 @@ import {
   type RegisteredFactory,
 } from "../registry/config.js";
 import { viewedSourceFolder } from "../registry/git.js";
-import { readMachineStatus, type MachineStatus } from "./machine.js";
+import { readMachineStatus, type MachineStatus } from "./machine-status.js";
 import {
   allStores,
   answerableGates,

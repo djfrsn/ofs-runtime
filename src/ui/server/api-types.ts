@@ -226,6 +226,8 @@ export interface MachineView {
   limit: number;
   /** An `ofs start` process holds the lock and its heartbeat is fresh. */
   runtimeAlive: boolean;
+  /** How many steps the runners that hand over still run; absent while none does. */
+  handingOver?: number;
 }
 
 export interface OverviewResponse {

@@ -17,6 +17,7 @@ import {
   readAutomations,
 } from "../load/poll.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import { pollKey } from "./handover.js";
 import { describePoll } from "./poll-lines.js";
 import { PollRunner } from "./poll-run.js";
 import type { Runtime } from "./runtime.js";
@@ -42,6 +43,8 @@ export class PollScheduler {
   private readonly runtime: Runtime;
   private readonly log: (line: string) => void;
   private readonly onDone: () => void;
+  /** Asked right before something starts: whether this runner may still start it, by its `pollKey`. */
+  private readonly mayStart: (key: string) => boolean;
   private readonly polls: PollRunner;
   private readonly known = new Map<string, Known>();
   /** Why a factory's triggers could not be read, as last said, so it is said once. */
@@ -54,16 +57,23 @@ export class PollScheduler {
     runtime: Runtime,
     log: (line: string) => void,
     onDone: () => void,
+    mayStart: (key: string) => boolean = () => true,
   ) {
     this.runtime = runtime;
     this.log = log;
     this.onDone = onDone;
+    this.mayStart = mayStart;
     this.polls = new PollRunner(runtime, log);
   }
 
   /** Polls still running. */
   get busy(): number {
     return this.running.size;
+  }
+
+  /** The polls that run, by their `pollKey`. */
+  get keys(): string[] {
+    return [...this.running.keys()];
   }
 
   /** Waits for every poll that is running. */
@@ -120,6 +130,7 @@ export class PollScheduler {
     name: string,
     why: Reason,
   ): Promise<void> {
+    if (!this.mayStart(pollKey(entry.id, name))) return;
     try {
       this.say(
         await startAutomation(
@@ -142,9 +153,10 @@ export class PollScheduler {
     ask: AutomationAsk | undefined,
   ): void {
     const now = store.now();
-    const key = `${entry.id}/${trigger.automation}`;
+    const key = pollKey(entry.id, trigger.automation);
     if (this.running.has(key)) return;
     if (ask === undefined && !this.pollDue(key, store, trigger, now)) return;
+    if (!this.mayStart(key)) return;
     const run = this.polls
       .run(entry, store, { trigger, ask }, now)
       .then((ran) => {
@@ -230,7 +242,7 @@ export class PollScheduler {
   ): void {
     const firing = new Set(polls.filter(firesItself).map((t) => t.automation));
     store.automations.armOnly(firing);
-    const factory = `${entry.id}/`;
+    const factory = pollKey(entry.id, "");
     for (const key of this.armed.keys())
       if (key.startsWith(factory) && !firing.has(key.slice(factory.length)))
         this.armed.delete(key);

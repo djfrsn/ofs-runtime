@@ -14,6 +14,7 @@ import { runCommand } from "./run.js";
 import {
   restartCommand,
   startCommand,
+  statusCommand,
   stopCommand,
   triggersCommand,
 } from "./start.js";
@@ -63,6 +64,7 @@ export const commands: readonly CliCommand[] = [
   modelsCommand,
   runCommand,
   startCommand,
+  statusCommand,
   stopCommand,
   restartCommand,
   gatesCommand,

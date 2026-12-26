@@ -10,10 +10,8 @@
 import { basename } from "node:path";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { readControlRoomState } from "../../../runtime/control-room-state.js";
-import {
-  readMachineStatus,
-  type SlotHolder,
-} from "../../../runtime/machine.js";
+import type { SlotHolder } from "../../../runtime/machine.js";
+import { readMachineStatus } from "../../../runtime/machine-status.js";
 import { readStopAsked } from "../../../runtime/stop-asked.js";
 import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
@@ -49,7 +47,9 @@ function lastActivityOf(
 
 function runner(ctx: UiContext): RunnerResponse {
   const { env, now } = ctx.home;
-  const { slots, runtimeProcess } = readMachineStatus(env, { now });
+  const { slots, runtimeProcess, handingOver } = readMachineStatus(env, {
+    now,
+  });
   const answer: RunnerResponse = {
     now: ctx.nowIso(),
     home: basename(ctx.home.home),
@@ -70,7 +70,9 @@ function runner(ctx: UiContext): RunnerResponse {
   const { pid } = runtimeProcess;
   answer.pid = pid;
   answer.startedAt = new Date(runtimeProcess.startedAt).toISOString();
-  const held = slots.filter((slot) => slot.pid === pid);
+  // A runner that hands over is stopped with this one, and its steps are cut or waited for alike.
+  const pids = new Set([pid, ...handingOver.map((old) => old.pid)]);
+  const held = slots.filter((slot) => pids.has(slot.pid));
   answer.running = held.length;
   const lastActivity = lastActivityOf(ctx, held, factories);
   if (lastActivity !== undefined) answer.lastActivity = lastActivity;

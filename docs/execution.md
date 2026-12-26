@@ -2353,6 +2353,40 @@ deliveries, the one that pushes second is refused.
 - A git lock file the runtime cannot tell to be dead fails the task instead
   ([Git locks](#git-locks)).
 
+### A runner that takes over
+
+`ofs start --take-over` ([cli.md](cli.md#moving-to-a-new-build-ofs-start---take-over)) moves the
+tasks to a runner of another build, or of the same, while steps run. In one transaction of
+`runtime.db` the new process gets the runner's lock, and the old one is asked to stop after its
+running steps. It keeps a row of its own beside the lock, with its heartbeat, until it has exited.
+
+- **The old runner** is asked what `ofs stop` asks. It ends the steps it is in, commits them, gives
+  up the tasks and exits. A step is what one commit closes, such as an agent's turn, a check or a
+  command stage. A benchmark's trial is cut before its next step, as by `ofs stop`, and the new
+  runner runs that trial again.
+- **The new runner** needs no word from the old one for a task. The lease keeps every task with one
+  runner and is given up when the step has ended, so the next step starts at the new runner's next
+  look, when a run slot is free. Each task keeps the factory files it started with.
+- **What has no lease** is the polls and schedules, benchmark runs, deliveries to plugins, the search
+  for landed work and the upkeep. The new runner begins none of it until the old one's loop has ended
+  and has written down what of it still runs there. A poll or a benchmark run named there waits until
+  it has ended; the others go on in the new runner. The deliveries, the search and the upkeep wait
+  together for the last of theirs.
+- **The limits** hold for the two together, without a share for either. The run slots
+  (`limits.parallelRuns` and a factory's share) and the work pool are rows of `runtime.db` that every
+  process of the home counts.
+- **When the old runner dies**, the leases of its tasks run out and the new one takes them over, as
+  after any runner that died. **When the new one dies**, the old one still ends its steps and exits.
+  The tasks then wait for the next `ofs start`, which needs no `--take-over` and may begin while the
+  old one still ends its steps.
+- **It is refused**, before anything is written, when the two builds have different formats of the
+  state store or of the events: the new build would change the store under the old runner. Each
+  runner writes its formats down when it starts; one that did not is of an older build and is refused
+  too. A plain `ofs start` beside a runner that still hands over is held to the same.
+- **The record.** `runner.handover` ([events.md](events.md#runners)) goes into the log of each task
+  that the old runner worked on or that was `running`, with both versions. When no task was at work,
+  no log has it. The version is the package's, so two builds of one version read the same.
+
 ### An agent at its usage limit
 
 An agent that has used up its plan, or was asked too often, refuses every turn until

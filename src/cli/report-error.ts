@@ -19,7 +19,7 @@ import { HumanOnlyError } from "../runtime/human.js";
 import { LookupError } from "../runtime/records.js";
 import { TaskRunError } from "../runtime/run.js";
 import { FactoryNotRunnableError } from "../runtime/runtime.js";
-import { RuntimeBusyError } from "../runtime/start.js";
+import { RunnerRefusedError, RuntimeBusyError } from "../runtime/start.js";
 import type { CliIO } from "./context.js";
 import { EXIT } from "./exit.js";
 import { formatDiagnostic } from "./format.js";
@@ -36,6 +36,7 @@ const USAGE_ERRORS = [
   HumanOnlyError,
   DelegateError,
   RuntimeBusyError,
+  RunnerRefusedError,
   WorkspaceError,
   ImproveError,
   MeasureError,

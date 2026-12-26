@@ -9,7 +9,7 @@ import { isCut } from "../kit/title.tsx";
 import { Tooltip } from "../kit/tooltip.tsx";
 import type { Crumb } from "../pages/registry.ts";
 import { FactoryNumbers } from "./headlines.tsx";
-import { RunnerPopoverBody } from "./runner-popover.tsx";
+import { RunnerPopoverBody, stepsLeft } from "./runner-popover.tsx";
 import type { FactoryName } from "./sidebar.tsx";
 import "./top-bar.css";
 
@@ -35,13 +35,18 @@ function RunnerState(props: {
 }) {
   const { data, failed } = props;
   const runner = runnerOf(data, failed);
+  const left = data?.machine.handingOver;
+  const words =
+    left === undefined || runner !== "online"
+      ? WORDS[runner]
+      : `Handing over, ${stepsLeft(left)}`;
   return (
     <Popover
       title="Local runner"
       trigger={
         <button type="button" className="shell-runner" data-runner={runner}>
           <span className="shell-runner-mark" />
-          <span className="shell-runner-word">{WORDS[runner]}</span>
+          <span className="shell-runner-word">{words}</span>
         </button>
       }
     >

@@ -84,8 +84,9 @@ the number of its tasks that wait for a person on it; what runs is not said ther
 
 **The top bar** says the factory and the page, or the page alone on the Dashboard and on All tasks;
 then, on the Dashboard and on every page of a factory, three numbers of the last 30 days; then whether a
-runner is online, which opens what that means and the command that starts one; then the runtime's
-version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
+runner is online, which opens what that means and the command that starts one, and which reads
+"Handing over, 2 steps left" while another runner [takes over](execution.md#a-runner-that-takes-over);
+then the runtime's version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 On the page of a task the way to it begins with the list ("Tasks / Add gift messages") and does not
 name the factory, which the sidebar and the window's title say. A step that has no room is cut, and is
 whole while it is pointed at or has the keyboard's focus.
@@ -1095,7 +1096,8 @@ and a session that is nobody are answered 403 with the command for a terminal (`
 
 The page reads `GET /api/runner` meanwhile (types in `src/ui/server/api/runner-types.ts`):
 `alive`, `pid` and `startedAt` of the process that holds the home, `stopping` (`after-steps` or
-`now`) once it was asked, `running` (the slots that process holds), `lastActivity` (when the newest
+`now`) once it was asked, `running` (the slots that process holds, with those of a runner that hands
+over to it), `lastActivity` (when the newest
 event of those tasks was written; absent without any), `limit`, `home` (the name of the home's
 folder), and `serves`: true when
 that runner is the one that serves this control room (`ofs start --serve`: the runner's own record,

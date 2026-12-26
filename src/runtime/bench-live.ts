@@ -24,6 +24,7 @@ import type { AgentDriver } from "../model/types.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { eventsOfEnd, finishRun, judgedAgain } from "./bench-end.js";
 import { planSource } from "./bench-source.js";
+import { benchKey } from "./handover.js";
 import type { Runtime } from "./runtime.js";
 import {
   shareOf,
@@ -101,6 +102,11 @@ export class LiveRun {
     this.store = store;
     this.runId = runId;
     this.options = options;
+  }
+
+  /** Its name among what a runner that hands over still does. */
+  get key(): string {
+    return benchKey(this.entry.id, this.runId);
   }
 
   get running(): number {

@@ -1,4 +1,5 @@
 import type { StartFlags } from "../actions/start.js";
+import type { StatusFlags } from "../actions/status.js";
 import type { StopFlags } from "../actions/stop.js";
 import type { TriggerRunFlags } from "../actions/trigger-run.js";
 import type { TriggersFlags } from "../actions/triggers.js";
@@ -27,7 +28,7 @@ function serveOptions(command: Command): Command {
     );
 }
 
-/** `ofs start [--drain]`: the runner for every registered factory. */
+/** `ofs start [--drain] [--take-over]`: the runner for every registered factory. */
 export const startCommand: CliCommand = {
   register(program, context) {
     serveOptions(
@@ -36,7 +37,11 @@ export const startCommand: CliCommand = {
         .description(
           "Run queued, answered and interrupted tasks of every registered factory, within the parallel limit",
         )
-        .option("--drain", "exit when nothing is runnable"),
+        .option("--drain", "exit when nothing is runnable")
+        .option(
+          "--take-over",
+          "take over from the runner that is alive: it ends the steps it has and exits, and this one takes every later step",
+        ),
     ).action(async (opts: StartFlags) => {
       const { startAction } = await import("../actions/start.js");
       await startAction(context, opts);
@@ -59,6 +64,22 @@ export const stopCommand: CliCommand = {
       .action(async (opts: StopFlags) => {
         const { stopAction } = await import("../actions/stop.js");
         await stopAction(context, opts);
+      });
+  },
+};
+
+/** `ofs status [--json]`: the runner of this `$OFS_HOME`. Reads only. */
+export const statusCommand: CliCommand = {
+  register(program, context) {
+    program
+      .command("status")
+      .description(
+        "Show whether a runner is alive, how many tasks it runs, and whether one is handing over to it (reads only)",
+      )
+      .option("--json", "print as JSON")
+      .action(async (opts: StatusFlags) => {
+        const { statusAction } = await import("../actions/status.js");
+        statusAction(context, opts);
       });
   },
 };

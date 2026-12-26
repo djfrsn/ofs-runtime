@@ -58,6 +58,14 @@ test("a rename says the new name, or that it was taken away, and who did it", ()
   );
 });
 
+test("a runner that took over says from which version to which", () => {
+  const from = { pid: 11, version: "1.0.0" };
+  const to = { pid: 12, version: "2.0.0" };
+  expect(said("runner.handover", { from, to, steps: 1 })).toBe(
+    "Another runner took over · version 1.0.0 to 2.0.0",
+  );
+});
+
 test("the choice of a branch says which, what it was cut from and why, or what was wrong", () => {
   expect(
     said("branch.making", { branch: "epic/gifts", from: "main", why: "Long." }),

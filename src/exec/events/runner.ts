@@ -21,7 +21,17 @@ export interface RunnerPayloadMap {
    */
   "slot.waited": { waitedMs: number };
   /**
-   * `actor`: who asked for the stop (`ofs stop`), when one ended this run before its task did.
+   * Another runner took over (`ofs start --take-over`) while this task was at work: the build that
+   * finishes the steps it had, `steps` of them on the machine, and the one that takes every later
+   * step. `version` is the package's.
+   */
+  "runner.handover": {
+    from: { pid: number; version: string };
+    to: { pid: number; version: string };
+    steps: number;
+  };
+  /**
+   * `actor`: who asked for the stop (`ofs stop`, `ofs start --take-over`), when one ended this run before its task did.
    * `branchTip`: the commit the task's branch was at when this run let go of it; absent for a task
    * without one git worktree and in a log written before it was recorded.
    */

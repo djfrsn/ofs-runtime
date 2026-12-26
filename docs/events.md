@@ -196,13 +196,14 @@ Module: [`runner.ts`](../src/exec/events/runner.ts).
 | `runner.started` | `runner`, `takeover?: { previousRunner }` | first step of a `run` call that does work: with its commit, so after the `turn.started` or `command.started` of that step, and before a setup step or a check runs; or at once when it took over a stale lease |
 | `slot.waited` | `waitedMs` | the task waited for a run slot of the machine before this run (`limits.parallelRuns` or its factory's share was used up, or a task that goes first was before it). Written with `runner.started`, and only when it waited. Counted by the process that runs the task, from its first ask, so the time a queued task spends while no process asks for it is not in it. Not in a deterministic trace |
 | `runner.stopped` | `runner`, `status`, `branchTip?` (the commit the task's branch was at, when git's files say it; the next run compares it, [`delivery.md`](delivery.md#what-the-runtime-notices)) | a `run` call that did work returns normally. Missing after a crash |
+| `runner.handover` | `from: { pid, version }`, `to: { pid, version }`, `steps` (the tasks the old runner ran a step of) | `ofs start --take-over`: another runner took over while this task was at work: the old runner held it, or it was `running`. Once a handover for each such task, written by the new runner, or by the next one when that died before it wrote it ([execution.md](execution.md#a-runner-that-takes-over)). Status and position unchanged. Not in a deterministic trace |
 | `error` | `during` (phase), `message`, `cut?` | the driver or workspace provider threw. Position unchanged |
 | `work.stopped` | `during` (the phase whose work was stopped: `turn`, `checks`, `command`, `gates`, `edges`), `reason` (`cancelled`, `quit`), `message?` (what the stopped work ended with, for example the driver's error of the cancelled turn) | the runner stopped the agent turn or the command in flight, because the task was cancelled while it worked on it (after `task.cancelled`) or because `ofs start` was told to quit at once with `ofs stop --now` ([execution.md](execution.md#a-cancel-while-a-runner-works)). Status and position unchanged. Not in a deterministic trace |
 
 | Type | Whose [`actor`](#who-caused-an-event) |
 | --- | --- |
 | `runner.started` | who began this run: `ofs run`, `ofs resume` (which writes no other event of its own), the command that answered or retried and then went on, `ofs bench`, or the runtime when `ofs start` picked the task up |
-| `runner.stopped` | who asked `ofs stop`, when that request ended this run; none on any other end |
+| `runner.stopped` | who asked `ofs stop` or `ofs start --take-over`, when that request ended this run; none on any other end |
 
 `cut` is set when the error is a turn the runtime cut (docs/harness.md), so a
 reader can tell a stalled agent from one that hit a hard limit without reading

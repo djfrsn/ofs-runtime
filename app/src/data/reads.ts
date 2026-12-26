@@ -27,6 +27,8 @@ const Overview = z.object({
     slotsUsed: z.number(),
     limit: z.number(),
     runtimeAlive: z.boolean(),
+    /** The steps a runner that hands over still runs; absent while none does. */
+    handingOver: z.number().optional(),
   }),
   gates: z.array(Gate),
   /** Tasks no runner has taken yet; an older server does not say. */
@@ -92,6 +94,8 @@ const everyFactory = (kind: LiveKey["kind"]): LiveKey => ({
 
 /** A runner that stops, and a proposal that is made or merged, write no event: asked again by time. */
 const RUNNER_MS = 30_000;
+/** While a runner hands over, the page counts its steps down. */
+const HANDING_OVER_MS = 2000;
 const PROPOSALS_MS = 60_000;
 
 /** Not checked yet: whoever selects from it checks the fields it uses. */
@@ -109,6 +113,10 @@ export const overviewAnswer = (ask: Ask) =>
     meta: { follows: [everyFactory("tasks"), everyFactory("gates")] },
   });
 
+const HandingOver = z.object({
+  machine: z.object({ handingOver: z.number() }),
+});
+
 const selectOverview = (answer: OverviewAnswer) => Overview.parse(answer);
 
 /** The factories, the runner and every open gate. */
@@ -116,7 +124,8 @@ export const overviewQuery = (ask: Ask) =>
   queryOptions({
     ...overviewAnswer(ask),
     select: selectOverview,
-    refetchInterval: RUNNER_MS,
+    refetchInterval: ({ state }) =>
+      HandingOver.safeParse(state.data).success ? HANDING_OVER_MS : RUNNER_MS,
   });
 
 /** How many proposals of a factory await an answer. */

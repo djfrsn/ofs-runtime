@@ -14,7 +14,7 @@ export interface RunnerResponse {
    * `now` to quit at once (`ofs stop --now`). Absent when nothing was asked of it.
    */
   stopping?: "after-steps" | "now";
-  /** The tasks it runs now: the run slots its process holds. */
+  /** The tasks it runs now: the run slots its process holds, and those of a runner that hands over to it. */
   running: number;
   /**
    * When the newest event of those tasks was written; absent while it runs none. The calls of a turn

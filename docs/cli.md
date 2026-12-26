@@ -943,7 +943,8 @@ The runner: one long-running process for every registered factory. It picks up q
 whose gate has been answered, tasks left running by a process that died (once their lease
 expired), tasks whose waiting command stage is due to run again, and finished tasks whose
 `x-ofs.finally` steps a dead process left unfinished — within the parallel limit. One per
-`$OFS_HOME`: a second one exits with code 2. Its heartbeat tells `answer` and `retry` that a
+`$OFS_HOME`: a second one exits with code 2, unless it
+[takes over](#moving-to-a-new-build-ofs-start---take-over). Its heartbeat tells `answer` and `retry` that a
 runner will continue the task. `--drain` exits when nothing is runnable, which a task
 waiting for a time that has not come is not. A task whose run stops with an error is not retried
 for a minute (with `--drain`, not again in this process). Each task runs on the factory files it
@@ -1043,6 +1044,52 @@ control room: http://10.0.0.5:7419/ (answers only with the access token)
 runner started: 2 factories, up to 2 tasks at a time
 ```
 
+#### Moving to a new build: `ofs start --take-over`
+
+```console
+$ ofs start --take-over
+runner started: 1 factory, up to 6 tasks at a time
+took over from the runner (pid 41234, version 0.2.9): it ends 3 running steps and starts no other
+```
+
+Run it from the new build while the old runner works. The old one is asked to stop after its running
+steps, as [`ofs stop`](#ofs-stop---now) asks it: it ends and commits the steps it is in, starts no
+other, and exits by itself after the last. This process is the runner from that moment: it takes
+every other step, also the next step of a task whose step the old runner has just ended. So no task
+waits for the longest step of another one. [`execution.md`](execution.md#a-runner-that-takes-over)
+says how the two share the limits, and what happens when either dies.
+
+- **It is refused** (exit code 2), and nothing is changed, when the two builds have other formats of
+  the state store or of the event log, or when the old runner is of a build from before this option.
+  The way is then `ofs stop`, then `ofs start`, or `ofs restart`.
+- Without a runner it just starts. With `--drain` it ends only once the old runner has ended too.
+- While both are alive, [`ofs status`](#ofs-status---json) and the control room's top bar say that one
+  hands over and how many steps it still has. `ofs stop` and `ofs stop --now` ask both and wait for
+  both.
+- An agent of a running task is refused it, as `ofs stop` is.
+
+**The control room is moved by hand.** It is a process of its own and holds no step, so it can be
+stopped and started at any time: end the old `ofs ui` with Ctrl-C and start `ofs ui` from the new
+build, on the same port. `--take-over` is refused together with `--serve`. A control room that the
+old runner serves (`ofs start --serve`) goes on until that runner has exited, and ends with it: start
+`ofs ui` from the new build then, or before that on another `--port`.
+
+### `ofs status [--json]`
+
+Whether a runner is alive, its process and version, since when it runs, how many tasks it runs a step
+of and whether it was asked to stop. While another runner hands over to it, a second line says so,
+with the steps that one still has: the tasks it runs a step of, and its polls. It only reads, and
+exits 0 also when no runner is alive.
+
+```console
+$ ofs status
+runner online (pid 41980, version 0.3.0, since 2026-03-01T10:00:00.000Z): 4 tasks running
+handing over, 1 step left: the runner before it (pid 41234, version 0.2.9) ends them, starts no other, and exits
+```
+
+With `--json`: `alive`, `pid`, `version`, `startedAt`, `running`, `stopping` (`after-steps` or `now`;
+absent when nothing was asked), and `handingOver`, a list of `pid`, `version` and `steps`.
+
 ### `ofs stop [--now]`
 
 Asks the runner of this `$OFS_HOME` (`ofs start`, also one the MCP server or the control room's
@@ -1090,7 +1137,9 @@ that step's time limit.
 
 `ofs stop`, and then this command becomes the runner, as [`ofs start`](#ofs-start---drain---serve---port-n---host-address)
 with the same options. It is the one command to run after the runtime itself was updated: the
-running steps end on the old version and the tasks go on with the new one. Like `ofs start` it
+running steps end on the old version and the tasks go on with the new one. Every task waits
+meanwhile for the longest running step; with
+[`ofs start --take-over`](#moving-to-a-new-build-ofs-start---take-over) none does. Like `ofs start` it
 keeps running, so a script or an agent runs it in the background. When nothing ran it just starts.
 
 With `--serve` the new process serves the control room too, with `--read-only` if that is given; a `--serve` that would be refused is

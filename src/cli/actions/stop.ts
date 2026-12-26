@@ -1,6 +1,5 @@
 /** The work of `ofs stop` and `ofs restart`; `src/cli/commands/start.ts` declares them. */
 import { controlRoomGone } from "../../runtime/control-room-state.js";
-import { AGENT_SESSION_MARKER } from "../../harness/env.js";
 import type { Runtime } from "../../runtime/runtime.js";
 import {
   stepCount,
@@ -10,7 +9,12 @@ import {
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withRuntime } from "../shared.js";
-import { servePlan, startAction, type StartFlags } from "./start.js";
+import {
+  refusedInAgent,
+  servePlan,
+  startAction,
+  type StartFlags,
+} from "./start.js";
 
 export interface StopFlags {
   now?: boolean;
@@ -72,24 +76,11 @@ async function stop(
   return stopped;
 }
 
-/**
- * An agent the runtime started may not stop it: the stop would wait for that agent's own turn,
- * and the turn for the stop.
- */
-function refusedInAgent({ io, options, setExitCode }: CliContext): boolean {
-  if (!(options.env ?? process.env)[AGENT_SESSION_MARKER]) return false;
-  io.stderr(
-    `error: an agent of a running task cannot stop or restart the runner that runs it (${AGENT_SESSION_MARKER} is set); say in your result that a restart is needed\n`,
-  );
-  setExitCode(EXIT.usage);
-  return true;
-}
-
 export async function stopAction(
   context: CliContext,
   opts: StopFlags,
 ): Promise<void> {
-  if (refusedInAgent(context)) return;
+  if (refusedInAgent(context, "stop or restart")) return;
   await withRuntime(context, async (runtime) =>
     (await stop(context.io, runtime, opts.now === true))
       ? EXIT.ok
@@ -101,7 +92,7 @@ export async function restartAction(
   context: CliContext,
   opts: StartFlags,
 ): Promise<void> {
-  if (refusedInAgent(context)) return;
+  if (refusedInAgent(context, "stop or restart")) return;
   // A --serve that is refused is refused while the old process still runs.
   if ((await servePlan(context, opts)) === null) return;
   let stopped = false;

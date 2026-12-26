@@ -121,26 +121,35 @@ export async function stopRuntimeProcess(
     commandActor(runtime),
   );
   if (asked.kind !== "asked") return asked;
-  const { pid, owner, steps } = asked;
+  const { pid, steps } = asked;
+  const waited = [{ pid, owner: asked.owner }, ...asked.others];
   options.onAsked({ pid, steps });
   const began = Date.now();
   // Counted in looks, not in time: after a machine slept the heartbeat is old for a moment.
   const patience = Math.ceil(machine.staleMs / everyMs);
   let quietLooks = 0;
   let quit = options.now;
+  let died = false;
   while (quietLooks <= patience) {
-    const at = machine.stopProgress(owner);
-    // Kept once seen: the next runner drops the request.
-    quit ||= machine.stopAsked(owner) === "now";
-    // A runtime in this same process (an embedder) is gone with its lock.
-    const exited = pid === process.pid || !pidAlive(pid);
-    if (at === "dead" || (at === "released" && exited)) {
+    const left = waited.filter((one) => {
+      const at = machine.stopProgress(one.owner);
+      // Kept once seen: the next runner drops the request.
+      quit ||= machine.stopAsked(one.owner) === "now";
+      died ||= at === "dead";
+      // A runtime in this same process (an embedder) is gone with its lock.
+      const exited = one.pid === process.pid || !pidAlive(one.pid);
+      return at !== "dead" && !(at === "released" && exited);
+    });
+    if (left.length === 0) {
       const ms = Date.now() - began;
       return quit
         ? { kind: "quit", pid, steps, ms, overtaken: !options.now }
-        : { kind: "stopped", pid, steps, ms, died: at === "dead" };
+        : { kind: "stopped", pid, steps, ms, died };
     }
-    quietLooks = at === "running" ? 0 : quietLooks + 1;
+    const runs = left.some(
+      ({ owner }) => machine.stopProgress(owner) === "running",
+    );
+    quietLooks = runs ? 0 : quietLooks + 1;
     await sleep(everyMs).done;
   }
   return { kind: "silent", pid };
