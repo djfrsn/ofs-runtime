@@ -6,7 +6,8 @@ const GROUP = "the group's id, as ofs complaints shows it";
 
 /**
  * `ofs complaints [<group>] [--factory F] [--json]`,
- * `ofs complaints dismiss <group> [--reason "..."]`, `ofs complaints fix <group>`.
+ * `ofs complaints dismiss <group> [--reason "..."]`, `ofs complaints take-out <complaint>`,
+ * `ofs complaints fix <group>`.
  */
 export const complaintsCommand: CliCommand = {
   register(program, context) {
@@ -47,6 +48,28 @@ export const complaintsCommand: CliCommand = {
           context,
           group,
           command.optsWithGlobals<ComplaintsFlags & { reason?: string }>(),
+        );
+      });
+
+    complaints
+      .command("take-out")
+      .description(
+        "Take one complaint out of its group, into one of its own (a person runs it)",
+      )
+      .argument("<complaint>", "its id, as ofs complaints <group> shows it")
+      .option(
+        "--factory <name-or-dir>",
+        "the factory (default: the factory of the current directory)",
+      )
+      .option("--json", "print as JSON")
+      .action(async (complaint: string, _own: unknown, command: Command) => {
+        const { takeOutAction } = await import(
+          "../actions/complaints-decide.js"
+        );
+        await takeOutAction(
+          context,
+          complaint,
+          command.optsWithGlobals<ComplaintsFlags>(),
         );
       });
 

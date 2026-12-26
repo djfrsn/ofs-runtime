@@ -71,14 +71,14 @@ export class LimitedDriver implements AgentDriver {
 
   /**
    * Whether the turn may be asked now; throws `AgentLimitError` when its task has to wait. A title
-   * is not worth the try: it is not written while a limit stands.
+   * or a sorting of complaints is not worth the try: neither is asked for while a limit stands.
    */
   admit(turn: LimitedTurn): Admitted {
     const { agentLimits } = this.store;
     const agent = this.limitKey(turn.worker);
     const wait = agentLimits.standing(agent);
     if (wait === undefined) return "free";
-    if (turn.kind !== "title") {
+    if (turn.kind !== "title" && turn.kind !== "sort") {
       if (askedForByPerson(this.store, turn.taskId, wait.since)) return "try";
       const may = agentLimits.take(agent, turn.taskId);
       if (may !== "wait") return may;

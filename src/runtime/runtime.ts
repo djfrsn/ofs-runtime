@@ -72,8 +72,9 @@ export interface RuntimeOptions {
   /** Builds each factory's agent driver. Default: an `AcpAgentDriver`. Tests inject the fake agent. */
   driverFactory?: DriverFactory;
   /**
-   * Whether a model writes the title of a task nobody named (`title.ts`). Default: only without a
-   * `driverFactory`, since a script that plays a task's agents expects the turns of the task. */
+   * Whether a small model writes the title of a task nobody named (`title.ts`) and sorts complaints
+   * (`sort-complaints.ts`). Default: only without a `driverFactory`, since a script that plays a
+   * task's agents expects the turns of the task. */
   titles?: boolean;
   /** Current directory for factory selection. Default `process.cwd()`. */
   cwd?: string;
@@ -99,6 +100,8 @@ export class Runtime {
   readonly forge: ForgeFetch | undefined;
   readonly cwd: string;
   readonly pollMs: number;
+  /** Whether a small model may be asked beside the tasks' work (`titles`). */
+  readonly asksSmallModel: boolean;
   readonly machine: MachineState;
   /** Reads the machine config, and says when the file cannot be used. */
   readonly configFile: ConfigReader;
@@ -118,6 +121,7 @@ export class Runtime {
 
   constructor(options: RuntimeOptions = {}) {
     this.options = options;
+    this.asksSmallModel = options.titles ?? options.driverFactory === undefined;
     this.env = options.env ?? process.env;
     this.forge = options.forge;
     this.cwd = options.cwd ?? process.cwd();
@@ -311,8 +315,7 @@ export class Runtime {
     taskId: string,
     prepared?: FactoryRuntime,
   ): void {
-    const { titles, driverFactory } = this.options;
-    if (!(titles ?? driverFactory === undefined)) return;
+    if (!this.asksSmallModel) return;
     this.titles ??= import("./title.js").then((m) => new m.Titles(this));
     void this.titles
       .then((all) => all.write({ entry, taskId, prepared }))

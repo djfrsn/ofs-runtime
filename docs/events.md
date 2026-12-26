@@ -850,9 +850,15 @@ Module: [`complaint.ts`](../src/exec/events/complaint.ts). What they mean: [`com
 
 | Type | Payload |
 | --- | --- |
-| `complaint.reported` | `visit`, `what` (what slowed the agent down), `how` (how to see it again), `cost` (in the agent's words). Written when the turn's result is accepted, before the stage's checks run, at most two for a visit |
+| `complaint.reported` | `visit`, `what` (what slowed the agent down), `how` (how to see it again), `cost` (in the agent's words), `kind?` (one of [the list](complaints.md#kinds); absent for "something else"). Written when the turn's result is accepted, before the stage's checks run, at most two for a visit |
 | `complaint.dismissed` | `group` (its id), `reason?`, `by`, `channel`, `interactive?`, `actor?` (who dismissed it, as under [Who caused an event](#who-caused-an-event)). In the log of the task whose complaint was the group's newest, also when that task has ended |
 | `complaint.fix_started` | `group`, `by`, `channel`, `interactive?`, `actor?` (who asked for the fix). In the log of the task that was started, written in the transaction that creates it |
+| `complaint.taken_out` | `complaint` (the id of its `complaint.reported`), `from`, `group` (the groups it was in and is in now), `by`, `channel`, `interactive?`, `actor?`. In the log of the task that complained |
+| `complaint.sort_started` | `complaints` (the ids of the events a small model is given), `left` (how many more wait). Written before the model is asked, in the log of the task whose complaint is the newest. Without one of the next two after it, the sorting runs or its runner was stopped |
+| `complaint.sorted` | `groups` (`[{ group, title?, weight, reason, complaints }]`: `title` for a new group, `weight` `high` / `medium` / `low`, `complaints` the ids it put there), `prompt`, `reply`, `durationMs`, `usage?`. The model is in the envelope |
+| `complaint.sort_failed` | `reason`, and `prompt`, `reply`, `durationMs` and `usage?` when the model answered |
+
+The three of a sorting change no state of the task and count in neither its cost nor its time.
 
 ### The policy of a gate
 
@@ -882,7 +888,7 @@ Every human action is an event with who, where and the exact words. By area:
 
 - Graph: kickbacks (`edge.chosen` with `kickback: true`).
 
-- [Complaints](#complaints): `complaint.dismissed`, `complaint.fix_started`.
+- [Complaints](#complaints): `complaint.dismissed`, `complaint.fix_started`, `complaint.taken_out`.
 
 ## Who caused an event
 

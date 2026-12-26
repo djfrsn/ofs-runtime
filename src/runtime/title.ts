@@ -15,12 +15,11 @@ import {
   type PayloadMap,
 } from "../exec/events.js";
 import { rootRunId, shortId } from "../exec/ids.js";
-import { AgentLimitError, LimitedDriver } from "../exec/limited-driver.js";
+import { AgentLimitError } from "../exec/limited-driver.js";
 import { TERMINAL_STATUSES, type NewTurn, type Store } from "../exec/store.js";
 import { wantsTitle } from "../exec/title-log.js";
 import { reportedContext } from "../exec/turn-cost.js";
-import { describeError, HarnessError } from "../harness/errors.js";
-import { MemorySessionTable } from "../harness/session-table.js";
+import { describeError } from "../harness/errors.js";
 import type {
   AgentDriver,
   EffectiveWorker,
@@ -30,6 +29,11 @@ import type { RegisteredFactory } from "../registry/config.js";
 import type { FactoryRuntime } from "./factory-runtime.js";
 import { pidAlive } from "./machine.js";
 import type { Runtime } from "./runtime.js";
+import {
+  inEmptyFolder,
+  mayBeOfTheModel,
+  unattendedWorkers,
+} from "./small-model.js";
 import { titleAgent, type TitleAgent } from "./title-model.js";
 import {
   readTitle,
@@ -174,11 +178,6 @@ function settleTitle({ store, taskId }: Writing, event: NewEvent): void {
   });
 }
 
-/** An error that may be of the model asked for: the account does not have it, or the agent refused it. */
-const mayBeOfTheModel = (error: unknown): boolean =>
-  error instanceof HarnessError &&
-  (error.code === "config" || error.code === "protocol");
-
 /** Asks for the title, at most twice, and records what came of it. An abort decides nothing: the turns that returned stay recorded. */
 async function writeOne(writing: Writing): Promise<void> {
   const { taskId, agent, signal } = writing;
@@ -231,20 +230,11 @@ async function writeOne(writing: Writing): Promise<void> {
   }
 }
 
-/** The workers whose agents may write the task's title: of a task nobody attends, not every one (`attended.ts`). */
-function workersFor(
-  { store, effective, roles }: FactoryRuntime,
-  taskId: string,
-): Record<string, EffectiveWorker> {
-  const unattended = roles?.().unattended;
-  if (unattended === undefined || !isUnattended(store, taskId))
-    return effective.workers;
-  return Object.fromEntries(
-    Object.entries(unattended.workers).filter(([, { harness }]) =>
-      unattended.mayRun(harness.type),
-    ),
-  );
-}
+/** The workers whose agents may write the task's title: of a task nobody attends, not every one. */
+const workersFor = (prepared: FactoryRuntime, taskId: string) =>
+  isUnattended(prepared.store, taskId)
+    ? unattendedWorkers(prepared)
+    : prepared.effective.workers;
 
 /** The process that wrote the claim, while it lives. */
 function claimedBy(file: string): number | undefined {
@@ -387,24 +377,9 @@ export class Titles {
       this.runtime.env,
     );
     if (!task || !agent || !createDriver || signal.aborted) return;
-    // A process that died may have left it.
-    rmSync(cwd, { recursive: true, force: true });
-    mkdirSync(cwd);
-    // Its own driver: the sessions are of no use to the task, and the process ends with the title.
-    const own = createDriver(new MemorySessionTable());
-    const driver = new LimitedDriver(own, store);
     const { request } = task;
-    try {
-      await writeOne({ store, taskId, request, agent, driver, cwd, signal });
-    } finally {
-      await driver.close();
-      // On Windows a folder stays in use for a moment after its process ended.
-      rmSync(cwd, {
-        recursive: true,
-        force: true,
-        maxRetries: 5,
-        retryDelay: 100,
-      });
-    }
+    await inEmptyFolder(prepared, createDriver, cwd, (driver) =>
+      writeOne({ store, taskId, request, agent, driver, cwd, signal }),
+    );
   }
 }

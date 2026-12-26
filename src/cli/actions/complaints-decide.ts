@@ -1,5 +1,9 @@
-/** The work of `ofs complaints dismiss` and `ofs complaints fix`, which a person runs; `src/cli/commands/complaints.ts` declares them. */
-import { dismissComplaints, fixComplaints } from "../../runtime/human.js";
+/** The work of `ofs complaints dismiss`, `take-out` and `fix`, which a person runs; `src/cli/commands/complaints.ts` declares them. */
+import {
+  dismissComplaints,
+  fixComplaints,
+  takeComplaintOut,
+} from "../../runtime/human.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { humanTerminal } from "../human-terminal.js";
@@ -23,6 +27,31 @@ export function dismissComplaintsAction(
         done.changed
           ? `dismissed ${group}; it is back when a new complaint of it comes in\n`
           : `${group} is dismissed already (${done.group.dismissed?.at ?? ""})\n`,
+      );
+    return EXIT.ok;
+  });
+}
+
+export function takeOutAction(
+  context: CliContext,
+  complaint: string,
+  flags: ComplaintsFlags,
+): Promise<void> {
+  return withRuntime(context, async (runtime) => {
+    const terminal = humanTerminal(
+      context,
+      runtime,
+      "take a complaint out of its group",
+    );
+    const request =
+      flags.factory === undefined ? {} : { factory: flags.factory };
+    const done = await takeComplaintOut(runtime, complaint, request, terminal);
+    if (flags.json) json(context.io, done);
+    else
+      context.io.stdout(
+        done.changed
+          ? `took ${complaint} out of ${done.from}; it is ${done.group} now\n`
+          : `${complaint} is alone in ${done.from} already\n`,
       );
     return EXIT.ok;
   });

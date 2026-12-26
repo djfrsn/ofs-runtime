@@ -239,8 +239,8 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs bench <suite>`, `bench list`, `show`, `now`, `cancel`, `report` | Queues a benchmark that compares configurations; `ofs start` runs it where tasks leave room. For a person. |
 | `ofs bench candidate`, `check`, `tasks`, `accept`, `leave-out` | Turns a finished task into a benchmark task and checks it; a comparison takes only tasks that passed. Accepting one is for a person. |
 | `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
-| `ofs complaints [<group>]` | What agents said slowed them down, similar complaints as one group. Reads only. |
-| `ofs complaints fix <group>`, `dismiss <group>` | Starts one task that fixes a group, or puts it away until a new complaint comes in. For a person. |
+| `ofs complaints [<group>]` | What agents said slowed them down, similar complaints as one group, the worst first. Reads only. |
+| `ofs complaints fix <group>`, `dismiss <group>`, `take-out <complaint>` | Starts one task that fixes a group, puts it away until a new complaint comes in, or takes one complaint out of its group. For a person. |
 | `ofs reviews` | How long a factory's reviews take, what they cost, what they find and how often approved work was sent back, by reviewer model and risk tier. Reads only. |
 | `ofs numbers` | Time, cost and agent hours of a factory, by the place its turns and commands ran at. Reads only. |
 | `ofs qa` | Record what was found in a task's change after it was merged, list it, or start a task for it. `ofs qa check` has a second agent look for it. |
@@ -482,7 +482,7 @@ automation, and one that removes or weakens a gate, a check, a limit, a permissi
 tells the agent why: [`docs/improve.md`](docs/improve.md).
 
 An agent whose work is done may also say what slowed it down: a flaky test, a slow script, a document
-that is wrong. `ofs complaints` lists these, similar ones as one group, and a person starts a task
+that is wrong. `ofs complaints` lists these, similar ones as one group and the worst first, and a person starts a task
 that fixes one with `ofs complaints fix <group>` or puts it away with `dismiss`. Nothing starts by
 itself, and one line in `factory.yaml` turns it off: [`docs/complaints.md`](docs/complaints.md).
 

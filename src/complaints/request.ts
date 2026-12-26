@@ -29,18 +29,11 @@ function reportText(report: ReportView, number: number): string[] {
   ];
 }
 
-/** In one line, what the group is about: a name, or the first line of the newest report. */
-export function groupTitle(group: GroupView): string {
-  if (group.about.kind !== "text") return group.about.name;
-  const first = group.complaints.at(-1)?.what.split("\n")[0]?.trim() ?? "";
-  return first.length > 100 ? `${first.slice(0, 99)}…` : first;
-}
-
 export function fixRequest(group: GroupView): string {
   const shown = group.complaints.slice(-MOST_REPORTS);
   const older = group.complaints.length - shown.length;
   return [
-    `Fix what slowed down earlier tasks: ${groupTitle(group)}`,
+    `Fix what slowed down earlier tasks: ${group.title}`,
     "",
     `Agents reported this ${plural(group.reports, "time")} in ${plural(group.tasks, "task")} when their own work was done (complaints ${group.id}). Find the cause and fix it. When it does not happen any more, say so and change nothing.`,
     "",

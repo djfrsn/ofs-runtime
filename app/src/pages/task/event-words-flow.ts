@@ -352,6 +352,31 @@ export const SAYS_FLOW = {
       " dismissed",
       ...quiet(who(p), str(p["reason"])),
     ),
+  "complaint.taken_out": (p) =>
+    plain(
+      "info",
+      "Complaint taken out of ",
+      { code: str(p["from"]) ?? "" },
+      ...quiet(who(p)),
+    ),
+  "complaint.sort_started": (p) =>
+    plain(
+      "info",
+      "Sorting the factory's complaints",
+      ...quiet(`${list(p["complaints"]).length} new`),
+    ),
+  "complaint.sorted": (p) =>
+    plain(
+      "info",
+      "The factory's complaints sorted",
+      ...quiet(plural(list(p["groups"]).length, "group")),
+    ),
+  "complaint.sort_failed": (p) =>
+    plain(
+      "info",
+      "The factory's complaints not sorted",
+      ...quiet(str(p["reason"])),
+    ),
   "complaint.fix_started": (p) =>
     plain(
       "play",

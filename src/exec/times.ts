@@ -165,12 +165,13 @@ interface Fold {
 /**
  * Events that are not the task's work. Written after its run: scores, judge turns and their
  * sessions, and corrections of what a turn's event says. Written beside it: the title a model
- * gives the task.
+ * gives the task, and the sorting of the factory's complaints.
  * A judge turn that names a visit was asked while the task ran, by the policy of a gate.
  */
 function isTaskWork(event: OfsEvent): boolean {
   if (event.type.startsWith("score.") || event.type.startsWith("bench."))
     return false;
+  if (event.type.startsWith("complaint.sort")) return false;
   if (event.type === "turn.corrected" || isTitleEvent(event)) return false;
   if (event.type === "turn.started" || event.type === "turn.completed")
     return event.payload.kind !== "judge" || event.payload.visit !== undefined;

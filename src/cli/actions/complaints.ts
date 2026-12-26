@@ -5,8 +5,9 @@ import {
   type ComplaintList,
   type FixView,
   type GroupView,
+  type SortingView,
 } from "../../complaints/read.js";
-import { groupTitle } from "../../complaints/request.js";
+import { costTotalsText } from "../../exec/turn-cost.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withReadHome } from "../read-home.js";
@@ -38,7 +39,11 @@ export function fixText({ state, status, taskId }: FixView): string {
 function groupLines(group: GroupView): string[] {
   const { id, reports, tasks, costs, firstAt, lastAt, dismissed, fix } = group;
   const lines = [
-    `${id}  ${plural(reports, "report")}, ${plural(tasks, "task")}  ${groupTitle(group)}`,
+    `${id}  ${plural(reports, "report")}, ${plural(tasks, "task")}  ${group.title}`,
+    `    kind: ${group.kind.label}`,
+    ...(group.weight === undefined
+      ? []
+      : [`    slows the work: ${group.weight} (${group.reason ?? ""})`]),
     `    cost: ${costs.map((cost) => cost.replace(/\s+/g, " ")).join("; ")}`,
     `    first ${firstAt}, last ${lastAt}`,
   ];
@@ -50,7 +55,25 @@ function groupLines(group: GroupView): string[] {
   return lines;
 }
 
-function listText({ factory, asked, groups, away }: ComplaintList): string {
+/** When and by what the list was sorted last, what waits, and what all sortings cost. */
+function sortingLines({ waiting, cost, last }: SortingView): string[] {
+  if (last === undefined) return [];
+  const { at, state, reason, adapter, model } = last;
+  const how = {
+    sorted: "sorted",
+    failed: `not sorted (${reason ?? ""})`,
+    unfinished: "sorting begun",
+  }[state];
+  const by = adapter === undefined ? "" : ` by ${adapter}/${model ?? "?"}`;
+  const cent =
+    cost.turns === 0 ? "" : `; all sortings: ${costTotalsText(cost)}`;
+  return [
+    `${how} ${at}${by}${waiting === 0 ? "" : `, ${waiting} not sorted yet`}${cent}`,
+  ];
+}
+
+function listText(list: ComplaintList): string {
+  const { factory, asked, groups, away, sorting } = list;
   const lines = [
     groups.length === 0
       ? `no complaints in ${factory.name}`
@@ -62,11 +85,12 @@ function listText({ factory, asked, groups, away }: ComplaintList): string {
     lines.push(
       `${plural(away, "group")} dismissed, not shown until a new complaint comes in`,
     );
+  lines.push(...sortingLines(sorting));
   if (asked === false)
     lines.push("its agents are not asked (x-ofs.complaints: false)");
   if (groups.length > 0)
     lines.push(
-      "one group: ofs complaints <group>; a person decides: ofs complaints fix <group>, or dismiss <group>",
+      "one group: ofs complaints <group>; a person decides: ofs complaints fix <group>, dismiss <group>, or take-out <complaint>",
     );
   return `${lines.join("\n")}\n`;
 }
@@ -76,11 +100,13 @@ const indented = (label: string, text: string): string =>
 
 function groupText(group: GroupView): string {
   const lines = groupLines(group);
-  for (const { task, stage, at, what, how, cost } of group.complaints) {
+  for (const report of group.complaints) {
+    const { eventId, kind, task, stage, at, what, how, cost } = report;
     const labels = [task.ticket, task.name].filter(Boolean).join(", ");
     lines.push(
       "",
       `  ${task.id}${labels === "" ? "" : ` (${labels})`}${stage === undefined ? "" : `, stage ${stage}`}, ${at}`,
+      `    complaint: ${eventId}, ${kind.label}`,
       indented("what", what),
       indented("see it again", how),
       indented("cost", cost),

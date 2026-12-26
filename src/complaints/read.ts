@@ -5,13 +5,14 @@
  * resolved); writes nothing.
  */
 import { complaintsAsked } from "../exec/complaints.js";
-import type { Complaint } from "../exec/events/complaint.js";
+import type { Complaint, ComplaintWeight } from "../exec/events/complaint.js";
 import { landedOf } from "../exec/landed.js";
 import {
   TERMINAL_STATUSES,
   type Store,
   type TaskStatus,
 } from "../exec/store.js";
+import { sumTurnCosts, type TurnCostTotals } from "../exec/turn-cost.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import { viewedSourceFolder } from "../registry/git.js";
 import {
@@ -27,13 +28,22 @@ import {
   COMPLAINT_EVENTS,
   GROUP_ID,
   groupComplaints,
+  titleOf,
+  type ComplaintEvent,
   type Dismissal,
   type EventGroup,
 } from "./groups.js";
+import { kindNamed, type ComplaintKind } from "../exec/complaint-kinds.js";
+import { endedSortings, lastSorting } from "./sort.js";
 
 /** One complaint, with the task whose agent made it. */
-export interface ReportView extends Complaint {
+/** A kind, as a list shows it. */
+type KindView = Pick<ComplaintKind, "id" | "label">;
+
+export interface ReportView extends Omit<Complaint, "kind"> {
   eventId: string;
+  /** The one its agent gave, else "something else". */
+  kind: KindView;
   at: string;
   task: { id: string; ticket?: string; name?: string };
   stage?: string;
@@ -55,6 +65,13 @@ export interface FixView {
 export interface GroupView {
   id: string;
   about: About;
+  /** The kind its agents gave; "something else" when none of them gave one. */
+  kind: KindView;
+  /** What it is about, in one line: a small model's words once it is sorted. */
+  title: string;
+  /** How much it slows the work, and why in one line; absent until it is sorted. */
+  weight?: ComplaintWeight;
+  reason?: string;
   /** How often it was reported, and in how many tasks. */
   reports: number;
   tasks: number;
@@ -71,14 +88,35 @@ export interface GroupView {
   fix?: FixView;
 }
 
+/** How the factory's complaints were sorted. */
+export interface SortingView {
+  /** Complaints that no model has placed yet. */
+  waiting: number;
+  /** What every sorting so far cost. */
+  cost: TurnCostTotals;
+  /** The last time a model was asked; `unfinished`: it runs, or the runner was stopped in it. */
+  last?: {
+    at: string;
+    state: "sorted" | "failed" | "unfinished";
+    /** Why it failed. */
+    reason?: string;
+    adapter?: string;
+    model?: string;
+  };
+}
+
 export interface ComplaintList {
   factory: FactoryRef;
   /** Whether the factory's agents are asked (`x-ofs.complaints`); absent when its files cannot be read. */
   asked?: boolean;
-  /** Most reported first, then the one reported last. Without those that are put away. */
+  /**
+   * What slows the work most first, then what the most tasks met, then the one reported last; what
+   * no model has weighed comes after the rest. Without those that are put away.
+   */
   groups: GroupView[];
   /** How many groups are put away. */
   away: number;
+  sorting: SortingView;
 }
 
 function fixView(
@@ -99,16 +137,20 @@ function fixView(
   };
 }
 
-function groupView(
-  store: Store,
-  { id, about, reports, dismissed, away, fixes }: EventGroup,
-): GroupView {
+const kindView = (kind: string | undefined): KindView => {
+  const { id, label } = kindNamed(kind);
+  return { id, label };
+};
+
+function groupView(store: Store, group: EventGroup): GroupView {
+  const { id, about, reports, dismissed, away, fixes } = group;
   const complaints = reports.map((event): ReportView => {
-    const { what, how, cost } = event.payload;
+    const { what, how, cost, kind } = event.payload;
     const task = { id: event.taskId, ...storedLabels(store, event.taskId) };
     const view: ReportView = {
       eventId: event.id,
       at: event.time,
+      kind: kindView(kind),
       task,
       what,
       how,
@@ -121,6 +163,8 @@ function groupView(
   const view: GroupView = {
     id,
     about,
+    kind: kindView(group.kind),
+    title: titleOf(group),
     reports: reports.length,
     tasks: new Set(reports.map(({ taskId }) => taskId)).size,
     costs: [...new Set(complaints.map(({ cost }) => cost))],
@@ -129,6 +173,8 @@ function groupView(
     complaints,
     away,
   };
+  if (group.weight !== undefined) view.weight = group.weight;
+  if (group.reason !== undefined) view.reason = group.reason;
   if (dismissed !== undefined) view.dismissed = dismissed;
   // One fix runs at a time, and an older one may be retried after a newer one ended: the one
   // started or retried last says how the group stands.
@@ -143,16 +189,52 @@ function groupView(
   return view;
 }
 
-/** Every group of the factory's log, those put away too: most reported first, then the newest. */
-function complaintGroups(store: Store): GroupView[] {
-  return groupComplaints(store.factoryEventsOf(COMPLAINT_EVENTS))
+const RANK = { high: 0, medium: 1, low: 2 } satisfies Record<
+  ComplaintWeight,
+  number
+>;
+const rankOf = ({ weight }: GroupView): number =>
+  weight === undefined ? 3 : RANK[weight];
+
+/** Every group of the factory's log, those put away too: the worst first (`ComplaintList.groups`). */
+function complaintGroups(
+  store: Store,
+  events: readonly ComplaintEvent[] = store.factoryEventsOf(COMPLAINT_EVENTS),
+): GroupView[] {
+  return groupComplaints(events)
     .map((group) => groupView(store, group))
     .toSorted(
       (a, b) =>
-        b.reports - a.reports ||
+        rankOf(a) - rankOf(b) ||
+        b.tasks - a.tasks ||
         b.lastAt.localeCompare(a.lastAt) ||
         a.id.localeCompare(b.id),
     );
+}
+
+/** How the sortings went, from the same events as the groups. */
+function sortingView(events: readonly ComplaintEvent[]): SortingView {
+  const turns = endedSortings(events).filter(
+    ({ payload }) => payload.reply !== undefined,
+  );
+  const view: SortingView = {
+    waiting: groupComplaints(events).reduce(
+      (sum, { unsorted }) => sum + unsorted.size,
+      0,
+    ),
+    cost: sumTurnCosts(turns.map(({ payload }) => payload.usage)),
+  };
+  const { started, ended } = lastSorting(events);
+  if (started === undefined) return view;
+  const { adapter, model } = ended ?? started;
+  view.last = { at: started.time, state: "unfinished" };
+  if (ended !== undefined)
+    view.last.state = ended.type === "complaint.sorted" ? "sorted" : "failed";
+  if (ended?.type === "complaint.sort_failed")
+    view.last.reason = ended.payload.reason;
+  if (adapter !== undefined) view.last.adapter = adapter;
+  if (model !== undefined) view.last.model = model;
+  return view;
 }
 
 /** The group of the factory's list that `id` names. */
@@ -197,13 +279,22 @@ export async function complaintList(
   env: NodeJS.ProcessEnv,
 ): Promise<ComplaintList> {
   const store = storeOf(source, entry);
-  const all =
-    store === undefined ? [] : store.snapshot(() => complaintGroups(store));
+  const { all, sorting } =
+    store === undefined
+      ? { all: [], sorting: sortingView([]) }
+      : store.snapshot(() => {
+          const events = store.factoryEventsOf(COMPLAINT_EVENTS);
+          return {
+            all: complaintGroups(store, events),
+            sorting: sortingView(events),
+          };
+        });
   const groups = all.filter(({ away }) => !away);
   const list: ComplaintList = {
     factory: factoryRef(entry),
     groups,
     away: all.length - groups.length,
+    sorting,
   };
   const asked = await askedIn(entry, env);
   if (asked !== undefined) list.asked = asked;

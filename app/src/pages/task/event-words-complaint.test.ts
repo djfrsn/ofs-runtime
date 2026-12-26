@@ -19,6 +19,21 @@ test("a complaint shows what happened, what it cost and how to see it again", ()
   expect(rowOf(event("complaint.reported", payload))?.quote).toBe(payload.what);
 });
 
+test("a sorting says what it was given and what came of it, and a complaint taken out its group", () => {
+  expect(
+    said("complaint.sort_started", { complaints: ["e-1", "e-2"] }),
+  ).toContain("2 new");
+  expect(said("complaint.sorted", { groups: [{ group: GROUP }] })).toContain(
+    "1 group",
+  );
+  expect(said("complaint.sort_failed", { reason: "no answer" })).toContain(
+    "no answer",
+  );
+  const taken = said("complaint.taken_out", { from: GROUP, by: "alex", actor });
+  for (const text of [GROUP, "taken out", "alex"])
+    expect(taken).toContain(text);
+});
+
 test("a dismissal and a fix name the group and the person", () => {
   const by = { group: GROUP, by: "alex", channel: "cli", actor };
   const dismissed = said("complaint.dismissed", { ...by, reason: "known" });

@@ -26,6 +26,7 @@ import { runnable } from "./run.js";
 import { runOnBuild } from "./run-on-build.js";
 import { sleep } from "./sleep.js";
 import { SlotAsker, slotRequestOf, type WaitedSlot } from "./slots.js";
+import { ComplaintSorter } from "./sort-complaints.js";
 import { aborted, stepCount, watchStop } from "./stop.js";
 import { PollScheduler } from "./triggers.js";
 
@@ -317,7 +318,9 @@ export async function runStartLoop(
   const deliveries = followerOf(options, log, wakeLoop);
   const on = { ...watch, log, wake: wakeLoop, holdMs };
   const bench = new BenchRunner(runtime, on);
-  const others = [polls, work, deliveries, bench];
+  const complaints = new ComplaintSorter(runtime, on);
+  const beside = [polls, work, bench, complaints];
+  const others = [...beside, deliveries];
   const idle = (pending: number) =>
     others.every(({ busy }) => busy === 0) && inFlight.size + pending === 0;
 
@@ -383,6 +386,7 @@ export async function runStartLoop(
     });
     work.look(entry, store, config);
     deliveries.look(entry, store.maxSeq());
+    complaints.look(entry, store);
     const tasks = runnableTasks(store, (task) => held(entry, task));
     return tasks.map((task) => ({ entry, store, task }));
   };
@@ -415,7 +419,7 @@ export async function runStartLoop(
     }
     // No slot is asked for any more, while the steps that run may take long to end.
     asker.end();
-    const settling = [polls, work, bench].map((other) => other.settle());
+    const settling = beside.map((other) => other.settle());
     const ended = Promise.all(settling).then(() =>
       Promise.allSettled(inFlight.values()),
     );

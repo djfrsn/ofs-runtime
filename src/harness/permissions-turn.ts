@@ -29,7 +29,7 @@ import {
  * the task's scratch folder and the machine's temporary folder (the turn of a review stage, of a
  * delivering stage or of a read-only one). `read-only`: read and search inside the
  * workspace, nothing else (a turn that picks an edge, decides a gate or judges). A turn that
- * writes a task's title has everything it needs in its prompt and may not even read.
+ * writes a task's title or sorts complaints has everything it needs in its prompt and may not even read.
  */
 type TurnAccess = "full" | "no-changes" | "read-only";
 
@@ -53,7 +53,11 @@ const READ_ONLY_KINDS: ReadonlySet<TurnKind> = new Set([
   "gate",
   "judge",
   "title",
+  "sort",
 ]);
+/** A turn that has all it needs in its prompt and may not even read. */
+export const isTextOnly = (kind: TurnKind): kind is "title" | "sort" =>
+  kind === "title" || kind === "sort";
 const CHANGE_KINDS = new Set(["edit", "delete", "move"]);
 const READ_KINDS = new Set(["read", "search"]);
 /** Matches a request whose every path is inside the workspace (the policy's own `location` test). */
@@ -66,6 +70,7 @@ const WHY = {
   judge:
     "a judge's turn only reads: it does not change files, run commands or use other tools",
   title: "a turn that writes a task's title uses no tools",
+  sort: "a turn that sorts complaints uses no tools",
 } satisfies Record<Exclude<TurnKind, "stage">, string>;
 const REVIEW_WHY =
   "a review stage's turn does not change files: it reports findings and the implementer makes the changes";
@@ -104,7 +109,7 @@ function turnDenial(
       ? noChangesWhy(turn)
       : undefined;
   if (turn.kind === "stage") return undefined;
-  if (turn.kind === "title") return WHY.title;
+  if (isTextOnly(turn.kind)) return WHY[turn.kind];
   return READ_KINDS.has(query.kind) && inside() ? undefined : WHY[turn.kind];
 }
 

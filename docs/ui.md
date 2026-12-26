@@ -401,7 +401,8 @@ groups, `workerTurns`, in the answer to `split=worker` alone. The [Workers](ui/w
 ### The complaints of a factory
 
 `GET /api/complaints?factory=<id>` gives what the factory's agents said slowed them down, as groups:
-the object `ofs complaints --json` prints ([`complaints.md`](complaints.md#the-list)). A factory that
+the object `ofs complaints --json` prints ([`complaints.md`](complaints.md#the-list)), with the `kind`, `title`,
+`weight`, `reason` and `tasks` of each, and in `sorting` when they were sorted, what waits and what it cost. A factory that
 is not registered is a 404. No page shows it yet.
 
 ### The plan kept as files

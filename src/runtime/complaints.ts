@@ -1,8 +1,13 @@
 /**
- * What a person decides about a group of complaints (docs/complaints.md): put it away, or start the
- * one task that fixes it. Not guarded here: `human.ts` wraps both with the human-only guard, and
+ * What a person decides about a group of complaints (docs/complaints.md): put it away, take one
+ * complaint out of it, or start the one task that fixes it. Not guarded here: `human.ts` wraps them with the human-only guard, and
  * only the CLI imports that module.
  */
+import {
+  COMPLAINT_EVENTS,
+  groupComplaints,
+  groupIdOf,
+} from "../complaints/groups.js";
 import {
   groupNamed,
   type FixView,
@@ -16,10 +21,10 @@ import type { Store } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import { runtimeProcessAlive, startTask } from "./api.js";
 import { chooseFactory } from "./choose-factory.js";
-import { factoryRef, type FactoryRef } from "./records.js";
+import { factoryRef, LookupError, type FactoryRef } from "./records.js";
 import type { Runtime } from "./runtime.js";
 
-/** Who decided, as the two events carry it. */
+/** Who decided, as the events carry it. */
 const decidedBy = ({ by, channel, interactive, actor }: Who) => {
   const out: Omit<PayloadMap["complaint.fix_started"], "group"> = {
     by,
@@ -65,6 +70,47 @@ export async function dismissGroup(
       group: groupNamed(store, id, entry.name),
       changed: true,
     };
+  });
+}
+
+export interface TakenOut {
+  factory: FactoryRef;
+  complaint: string;
+  /** The group it was in. */
+  from: string;
+  /** The group it is in now. */
+  group: string;
+  /** False when it was alone in its group already: nothing was written. */
+  changed: boolean;
+}
+
+/** Takes one complaint out of its group, into one of its own, where no later sorting moves it. */
+export async function takeOut(
+  runtime: Runtime,
+  complaint: string,
+  options: { factory?: string; who: Who },
+): Promise<TakenOut> {
+  const entry = await chooseFactory(runtime, options.factory);
+  const store = runtime.store(entry);
+  return store.transaction(() => {
+    const found = groupComplaints(store.factoryEventsOf(COMPLAINT_EVENTS)).find(
+      ({ reports }) => reports.some(({ id }) => id === complaint),
+    );
+    const report = found?.reports.find(({ id }) => id === complaint);
+    if (found === undefined || report === undefined)
+      throw new LookupError(
+        `no complaint ${complaint} in ${entry.name} (ofs complaints <group> shows the id of each)`,
+      );
+    const from = found.id;
+    const factory = factoryRef(entry);
+    if (found.reports.length === 1)
+      return { factory, complaint, from, group: from, changed: false };
+    const group = groupIdOf(`taken ${complaint} ${from}`);
+    const payload = { complaint, from, group, ...decidedBy(options.who) };
+    store.append(report.taskId, [newEvent("complaint.taken_out", payload)], {
+      runId: rootRunId(report.taskId),
+    });
+    return { factory, complaint, from, group, changed: true };
   });
 }
 

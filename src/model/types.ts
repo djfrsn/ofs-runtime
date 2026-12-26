@@ -287,14 +287,14 @@ export function turnLimits(settings: TurnSettings): TurnLimits {
 export type TurnKind =
   /** Do the work of a leaf stage and return its outputs. */
   | "stage"
-  /** Scope worker: pick one of the allowed edges. */
+  /** Scope worker: pick one of the allowed edges, or decide whether a conditional gate opens. */
   | "edge"
-  /** Scope worker: decide whether a conditional gate opens. */
   | "gate"
   /** LLM judge (scorers, benchmark success criteria). */
   | "judge"
-  /** Write the title of a task nobody named, beside its work (`src/runtime/title.ts`). */
-  | "title";
+  /** Beside the tasks' work: title a task nobody named, or sort complaints (`src/runtime/small-model.ts`). */
+  | "title"
+  | "sort";
 
 export interface TurnRequest {
   taskId: string;
