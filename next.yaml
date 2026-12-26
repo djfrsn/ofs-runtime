@@ -78,8 +78,8 @@ lanes:
   area: Planning
   tasks:
   - X-queue-store
-  - X-task-pause
   - X-queue-runner
   - X-queue-details
   - X-queue-order
   - X-queue-check
+  - X-task-pause
