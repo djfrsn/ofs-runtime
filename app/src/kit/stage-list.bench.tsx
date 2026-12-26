@@ -206,9 +206,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
     name: "the stages before",
     draw: (surface) => (
       <StageList label={`What came before, on ${surface}`}>
-        <StagesBefore text="7 steps completed">
-          <StageRow name="plan" words="Completed in 4m 2s" end="done" />
-        </StagesBefore>
+        <StagesBefore text="7 earlier stages" open={false} onPress={nothing} />
         <StageRow name="review" words="Running for 8m" end="run" />
       </StageList>
     ),

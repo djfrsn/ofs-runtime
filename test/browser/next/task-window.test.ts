@@ -39,6 +39,11 @@ const newest = (page: Page) => page.locator(".ofs-window-newest");
 const step = (page: Page, name: RegExp) =>
   page.getByRole("region", { name: "Stages" }).getByRole("button", { name });
 
+const earlierRow = (page: Page) => page.locator(".ofs-stages-before button");
+const stageRows = (page: Page) => page.locator(".ofs-stage-row");
+const newestAt = async (page: Page) =>
+  (await stageRows(page).last().boundingBox())?.y;
+
 /** A number of the element that is the window or the page area. */
 const measure = (page: Page, part: string, words: string) =>
   page.evaluate<number>(
@@ -209,11 +214,68 @@ describe("the window of a task's timeline", () => {
   });
 });
 
+describe("the row of the earlier stages", () => {
+  it("the earlier stages come over a stage shorter than the window, which stays and is followed", async () => {
+    await on("/workbench/shell?state=task/running", async (page) => {
+      await page.setViewportSize(WIDE);
+      await page.locator("main h1").waitFor();
+      await settled(page);
+      const was = await newestAt(page);
+      await shoot(page, "earlier-closed");
+      await earlierRow(page).click();
+      expect(await stageRows(page).count()).toBe(3);
+      expect(await newestAt(page)).toBe(was);
+      await settled(page);
+      expect(await newestAt(page)).toBe(was);
+      expect(await newest(page).count()).toBe(0);
+      // Also in a window of another height.
+      await page.setViewportSize({ width: 1440, height: 860 });
+      await settled(page);
+      expect(await newestAt(page)).toBe(was);
+      await wheel(page, -5000);
+      await shoot(page, "earlier-open");
+      await newest(page).click();
+      await expect.poll(() => newestAt(page)).toBe(was);
+      // Taken away from the path, they leave no room behind that the newest is out of sight in.
+      await step(page, /^Plan/).click();
+      await step(page, /^Implement/).click();
+      await settled(page);
+      expect(await stageRows(page).count()).toBe(1);
+      expect(await newestAt(page)).toBe(was);
+      expect(await left(page)).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it("by the keyboard the row over a long stage opens and closes, and the stage under it stays", async () => {
+    await at(WIDE, async (page) => {
+      await page.getByRole("tab", { name: "Timeline" }).focus();
+      await reach(page, ".ofs-window");
+      await reach(page, ".ofs-stages-before button");
+      await settled(page);
+      await expectRing(earlierRow(page), page, "::after");
+      const was = await newestAt(page);
+      await page.keyboard.press("Enter");
+      await settled(page);
+      expect(await stageRows(page).count()).toBe(8);
+      expect(await earlierRow(page).getAttribute("aria-expanded")).toBe("true");
+      expect(await newestAt(page)).toBe(was);
+      await page.keyboard.press("Enter");
+      await settled(page);
+      expect(await stageRows(page).count()).toBe(1);
+      expect(await earlierRow(page).getAttribute("aria-expanded")).toBe(
+        "false",
+      );
+      expect(await newestAt(page)).toBe(was);
+      await expectRing(earlierRow(page), page, "::after");
+    });
+  });
+});
+
 describe("the window on a phone, by the keyboard and with less movement", () => {
   it("on a phone the earlier stages are one closed row, and nothing scrolls sideways", async () => {
     await at(PHONE, async (page) => {
       await wheel(page, -5000);
-      const line = page.getByRole("button", { name: "7 steps completed" });
+      const line = page.getByRole("button", { name: "7 earlier stages" });
       await expect.poll(() => line.isVisible()).toBe(true);
       expect(await line.getAttribute("aria-expanded")).toBe("false");
       await shoot(page, "phone");

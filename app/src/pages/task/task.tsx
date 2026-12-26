@@ -73,7 +73,7 @@ import {
   type Source,
   visitRowsOf,
 } from "./rows.ts";
-import { useShownStages } from "./shown-stages.ts";
+import { currentVisitOf, useShownStages } from "./shown-stages.ts";
 import { Side } from "./side.tsx";
 import { foldSmall, type SmallSteps, smallStepsOf } from "./small-steps.ts";
 import { SummarySlot, taskViews } from "./slots.tsx";
@@ -222,13 +222,19 @@ function Whole(props: {
     if (!isTimeline) flushSync(() => shown.onChange("Timeline"));
   };
   const elapsed = useElapsedView({ shown: isTimeline, show: toTimeline });
-  const stages = useShownStages(task, small, shown.link, {
-    shown: isTimeline && elapsed.picked === undefined,
-    show: () => {
-      toTimeline();
-      elapsed.leave();
+  const stages = useShownStages(
+    task,
+    small,
+    shown.link,
+    currentVisitOf(entries),
+    {
+      shown: isTimeline && elapsed.picked === undefined,
+      show: () => {
+        toTimeline();
+        elapsed.leave();
+      },
     },
-  });
+  );
   const oneColumn = useOneColumn();
   const { delivery } = task;
   return (

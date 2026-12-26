@@ -148,25 +148,116 @@ test("a link to a stage the task never had opens on the current one", async () =
   expect(scrolled).not.toHaveBeenCalled();
 });
 
-test("without the path in sight the earlier stages are one closed line with their number", async () => {
-  vi.stubGlobal("innerWidth", 390);
-  await open("window-rounds");
-  const [line] = within(timeline()).getAllByRole("button");
-  expect(line?.textContent).toBe("7 steps completed");
-  expect(line?.getAttribute("aria-expanded")).toBe("false");
-  expect(stages()).toEqual(["Implement Visit 4 Running   12m"]);
-  if (line !== undefined) await press(line);
-  expect(stages()).toHaveLength(8);
+const earlier = () =>
+  within(timeline()).queryByRole("button", { name: /earlier stages?$/ });
+/** What the row of the earlier stages says, and whether it is open. */
+const rowSays = () => {
+  const row = earlier();
+  return row === null
+    ? undefined
+    : `${row.textContent}${row.getAttribute("aria-expanded") === "true" ? ", open" : ""}`;
+};
+async function pressEarlier() {
+  const row = earlier();
+  if (row === null) throw new Error("no row of the earlier stages");
+  await press(row);
+}
+/** The row of a stage in the timeline; `at` of a repeated one. */
+const stage = (name: RegExp, at = 0) => {
+  const row = within(timeline()).getAllByRole("button", { name })[at];
+  if (row === undefined) throw new Error("no such stage");
+  return row;
+};
+const CURRENT = "Implement Visit 4 Running   12m";
+
+test.each([1440, 390])(
+  "%i wide, a row at the start brings the earlier stages back in order and closed, and takes them away",
+  async (width) => {
+    vi.stubGlobal("innerWidth", width);
+    await open("window-rounds");
+    expect(rowSays()).toBe("7 earlier stages");
+    expect(within(timeline()).getAllByRole("button")[0]).toBe(earlier());
+    expect(stages()).toEqual([CURRENT]);
+    await pressEarlier();
+    expect(rowSays()).toBe("7 earlier stages, open");
+    const closed = [
+      "Plan Completed",
+      "Implement Completed",
+      "Review Completed",
+      "Implement Visit 2 Completed",
+      "Review Visit 2 Completed",
+      "Implement Visit 3 Completed",
+      "Review Visit 3 Completed",
+      CURRENT,
+    ];
+    const words = () => stages().map((row) => row.replace(/ in .*$/, ""));
+    expect(words()).toEqual(closed);
+    // Each opens by itself, and closes in its place.
+    await press(stage(/^Review: /, 1));
+    expect(stages().filter((row) => row.endsWith(", open"))).toHaveLength(1);
+    expect(stages()[4]).toMatch(/^Review Visit 2 .*, open$/);
+    await press(stage(/^Review: /, 1));
+    expect(words()).toEqual(closed);
+    await press(stage(/^Plan: /));
+    await pressEarlier();
+    expect(stages()).toEqual([CURRENT]);
+    expect(rowSays()).toBe("7 earlier stages");
+    // What was open when they were taken away is closed again.
+    await pressEarlier();
+    expect(words()).toEqual(closed);
+  },
+);
+
+test("one stage before is said as one, and a task without has no such row", async () => {
+  await open("path-scoping");
+  expect(rowSays()).toBe("1 earlier stage");
+  cleanup();
+  await open("limited");
+  expect(stages()).toHaveLength(1);
+  expect(rowSays()).toBeUndefined();
 });
 
-test("one step before is said as one, and beside the path there is no such line", async () => {
-  vi.stubGlobal("innerWidth", 390);
+test("the number is of the stages that are not shown, whether the path or the row brought them", async () => {
+  await open("window-rounds");
+  await press(step(/more stages/));
+  const review = step(/^Review/);
+  await press(review);
+  expect(rowSays()).toBe("4 earlier stages");
+  await pressEarlier();
+  expect(rowSays()).toBe("7 earlier stages, open");
+  expect(stages()).toHaveLength(8);
+  // The path says of each that it is there, and takes it away.
+  expect(step(/^Plan/).getAttribute("aria-expanded")).toBe("true");
+  await press(review);
+  expect(rowSays()).toBe("3 earlier stages");
+  expect(stages()).toHaveLength(5);
+  // One that the path brings back is one of all again: closed, it stays.
+  await press(review);
+  expect(rowSays()).toBe("7 earlier stages, open");
+  await press(stage(/^Review: /));
+  expect(stages()).toHaveLength(8);
+  await press(review);
+  await pressEarlier();
+  expect(stages()).toHaveLength(8);
+  await pressEarlier();
+  expect(rowSays()).toBe("7 earlier stages");
+  expect(review.getAttribute("aria-expanded")).toBe("false");
+});
+
+test("a link to an earlier stage opens it, and the row takes it away with the others", async () => {
+  await open("window-rounds", "?open=3");
+  expect(rowSays()).toBe("6 earlier stages");
+  await pressEarlier();
+  expect(stages().filter((row) => row.endsWith(", open"))).toHaveLength(1);
+  await pressEarlier();
+  expect(stages()).toEqual([CURRENT]);
+});
+
+test("once the path brought back every earlier stage there is no such row", async () => {
   await open("path-scoping");
-  within(timeline()).getByRole("button", { name: "1 step completed" });
-  cleanup();
-  vi.stubGlobal("innerWidth", 1440);
-  await open("path-scoping");
-  expect(timeline().textContent).not.toContain("completed");
+  await press(step(/^Plan/));
+  expect(stages()).toHaveLength(2);
+  expect(rowSays()).toBeUndefined();
 });
 
 test("the request is one line under the name, outside the timeline, and opens in full", async () => {

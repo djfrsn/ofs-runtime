@@ -40,10 +40,12 @@ const buttons = (name: string) => screen.getAllByRole("button", { name });
 test("the stages before are closed rows, and what each shows is there once it is opened", async () => {
   await open("review-loop");
   openEarlier();
-  const before = document.querySelector<HTMLElement>(".ofs-stages-before");
-  if (before === null) throw new Error("no stages before");
+  const before = screen.getByRole("list", {
+    name: "What happened, stage by stage",
+  });
   expect(before.querySelectorAll(".ofs-stage-row").length).toBeGreaterThan(3);
-  expect(before.querySelectorAll(".ofs-block")).toHaveLength(0);
+  // Of the stage the task is in alone.
+  expect(before.querySelectorAll(".ofs-block")).toHaveLength(1);
   const [review] = within(before).getAllByRole("button", {
     name: "Review: completed",
   });

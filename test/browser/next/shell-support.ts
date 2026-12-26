@@ -99,18 +99,22 @@ export async function boxOf(page: Page, selector: string) {
   return box;
 }
 
+/** In pixels: a narrower page has the task's path under its timeline, out of sight. */
+const ONE_COLUMN = 1220;
+
 /**
  * Opens the stages before the one a task is in, as a person does: by the steps of its path, and
- * where the path is out of sight by the line that stands for them. By the path their rows are open
- * too; by the line each of them is closed. By the keyboard, so that a focus after it shows.
+ * where the path is out of sight by the row at the timeline's start. By the path their rows are open
+ * too; by that row each of them is closed. By the keyboard, so that a focus after it shows.
  */
 export async function openEarlier(page: Page): Promise<void> {
   await page.locator(".ofs-stages").first().waitFor();
   await settled(page);
-  const line = page.getByRole("button", { name: /^\d+ steps? completed$/ });
+  const row = page.getByRole("button", { name: /^\d+ earlier stages?$/ });
   const rest = page.locator(".ofs-path-rest button[aria-expanded=false]");
-  if ((await line.count()) > 0) await line.press("Enter");
-  else {
+  if ((page.viewportSize()?.width ?? 0) < ONE_COLUMN) {
+    if ((await row.count()) > 0) await row.press("Enter");
+  } else {
     // Those between the first and the current one, and those ahead, where one may have run before.
     for (const fold of (await rest.all()).toReversed())
       await fold.press("Enter");

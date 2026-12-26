@@ -68,7 +68,7 @@ export function PathCard(props: {
               : {
                   ...step,
                   time: seconds === undefined ? undefined : spentText(seconds),
-                  open: visits.some(stages.isOpen),
+                  open: visits.some(stages.isShown),
                   onPress: () => {
                     elapsed.close();
                     stages.press(visits);

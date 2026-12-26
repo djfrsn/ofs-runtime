@@ -1,13 +1,14 @@
 /**
  * What happened to a task, in a window of its own: the stage the task is in, and the earlier ones
- * a person opened. The newest row is open and every other is closed, but for those of a stage that
+ * a person brought back; its first row says how many there are, and brings them back or takes them
+ * away. The newest row is open and every other is closed, but for those of a stage that
  * was opened. While a person reads further up, what they see neither closes nor leaves.
  */
 import { useMemo } from "react";
 import { queuedFor } from "../../data/doing.ts";
 import { titledOf } from "../../data/title.ts";
 import { spentText } from "../../kit/format.ts";
-import { FollowWindow } from "../../kit/follow-window.tsx";
+import { FollowWindow, type PutOver } from "../../kit/follow-window.tsx";
 import { NothingYet, RecordBody } from "../../kit/record.tsx";
 import {
   StageList,
@@ -27,6 +28,7 @@ import type { BlueprintData, TaskData } from "./reads.ts";
 import { Row } from "./row.tsx";
 import { tookFacts } from "./rows.ts";
 import {
+  currentVisitOf,
   type Placed,
   placedOf,
   type ShownStages,
@@ -134,20 +136,26 @@ const opensByItself = (
   ofVisit.some(({ entry }) => entry.id === newest) ||
   (task.status === "failed" && n === task.stageVisits.length);
 
+/** A press on the row of a visit: one the path alone brought back goes away, any other stays there closed. */
+function turnRow(
+  { stages, shows, task }: ListedProps,
+  n: number,
+  open: boolean,
+): void {
+  if (n >= shows.from || stages.isAmongAll(n)) stages.turn(n, open);
+  else stages.close(n, `path/${task.stageVisits[n - 1]?.stage ?? ""}`);
+}
+
 function OfVisit(props: ListedProps & { readonly n: number }) {
   const { entry, shown, shows, task, now, stages, n } = props;
   const newest = entry.id === shows.newest;
-  const { stage = "" } = task.stageVisits[n - 1] ?? {};
   const opened = stages.isOpen(n);
   const ofVisit = shown.filter((one) => visitOf(one.entry) === n);
-  const close = () => stages.close(n, `path/${stage}`);
   const isNewest = opensByItself(task, n, ofVisit, shows.newest);
   const open = opened || (!stages.isShut(n) && isNewest);
-  const stays = n >= shows.from;
   const fold = {
     open,
-    onPress: () =>
-      stays ? stages.turn(n, !open) : opened ? close() : stages.press([n]),
+    onPress: () => turnRow(props, n, !open),
   };
   // An opened one with nothing to show still has what closes it.
   const folds = opened || canOpen(task, n, entry);
@@ -175,25 +183,21 @@ function Rows(
   props: Omit<TimelineProps, "entries"> & {
     readonly placed: readonly Placed[];
     readonly shows: Shows;
+    readonly putOver: PutOver;
   },
 ) {
-  const { task, blueprint, placed, shows, now, stages } = props;
-  const oneColumn = useOneColumn();
+  const { task, blueprint, placed, shows, now, stages, putOver } = props;
   const { shown, earlier } = splitAt(placed, shows.from, stages);
   const listed = { shown, shows, task, now, stages };
-  const steps = new Set(earlier.map(({ visit }) => visit)).size;
   return (
     <StageList label="What happened, stage by stage">
       {isStarting(task) && <Starting task={task} blueprint={blueprint} />}
-      {/* Beside the path the steps of it open them; without it in sight this line does. */}
-      {oneColumn && steps > 0 && (
+      {earlier.count > 0 && (
         <StagesBefore
-          text={`${steps.toLocaleString("en-US")} ${steps === 1 ? "step" : "steps"} completed`}
-        >
-          {earlier.map(({ entry }) => (
-            <Listed key={entry.id} entry={entry} {...listed} />
-          ))}
-        </StagesBefore>
+          text={`${earlier.count.toLocaleString("en-US")} earlier ${earlier.count === 1 ? "stage" : "stages"}`}
+          open={earlier.open}
+          onPress={() => putOver(() => stages.turnAll(!earlier.open))}
+        />
       )}
       {shown.map(({ entry }) => (
         <Listed key={entry.id} entry={entry} {...listed} />
@@ -213,7 +217,7 @@ export function Timeline(
     [entries],
   );
   const shows: Shows = {
-    from: placed.at(-1)?.visit ?? 1,
+    from: currentVisitOf(entries),
     newest: entries.at(-1)?.id,
   };
   const completed = task.status === "completed";
@@ -228,7 +232,7 @@ export function Timeline(
       turned={stages.opened}
       at={stages.at}
     >
-      {(seen) => (
+      {(seen, putOver) => (
         <RecordBody>
           {completed && (
             <StageStrip
@@ -252,7 +256,7 @@ export function Timeline(
               )}
             </>
           ) : (
-            <Rows {...props} placed={placed} shows={seen} />
+            <Rows {...props} placed={placed} shows={seen} putOver={putOver} />
           )}
         </RecordBody>
       )}

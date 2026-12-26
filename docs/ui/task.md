@@ -151,9 +151,15 @@ comes into sight by itself. Who reads on in such a row stays where they are, as 
 - **Every row is closed but the newest**, the rows of a stage that was opened, and a message that was
   never delivered. The newest is the
   last by its time over the timeline and [the messages on their way](#a-message-to-a-worker).
-- **An earlier stage** opens from [the path](#the-path-through-the-blueprint). Where the page has one
-  column the path is out of sight, and the earlier visits are one closed row at the start of the
-  timeline, "7 steps completed", which opens to their rows, each of them closed. The head has the pull request's mark there too.
+- **The earlier stages** are one row at the start of the timeline, "7 earlier stages", which counts the
+  visits that are not shown; a [small step](#small-steps) is not counted, and with none there is no row.
+  A press brings back all of them, in order and each closed, and the row is then open and says how many
+  the next press takes away: all of them, also those that a person opened. The newest stage stays where it
+  is on the screen, so they come above it, and who followed it goes on following. A stage that ends while the row is open
+  stays, closed.
+- **An earlier stage** alone opens from [the path](#the-path-through-the-blueprint). It is the same state:
+  the row counts it no more, and counts it again once the path takes it away. Where the page has one
+  column the path is out of sight, under the timeline, and the head has the pull request's mark too.
 - **Who scrolled up stays** where they are when something arrives, and what they see neither closes
   nor leaves until they are back at the newest row. A button over the end of the timeline says "3 new", or is
   only an arrow while nothing is new. It leads to the newest row, at once for who asked for less
@@ -1215,10 +1221,11 @@ listed. Gates and checkpoints are not counted.
 [says it](#elapsed-time).
 
 **A press on a step** the task has been at opens its stage in the timeline, every visit of it, and
-scrolls to the first; from another view it goes to the timeline first. A second press closes them.
+scrolls to the first; from another view it goes to the timeline first. A second press takes them away,
+and so does a press on a step whose stages [the row of the earlier ones](#the-window-of-the-timeline) brought back.
 An earlier stage is off the timeline then; the one the task is in stays, with its rows closed but the newest. The row of a stage has an arrow at its
-start; a press on the row of an earlier one closes that visit alone, and the focus goes to the step, or to
-the line that folds it. What was opened is the open page's, and
+start; a press on the row of an earlier one that the path opened takes that visit alone away, and the focus goes to the step, or to
+the line that folds it; one that is there with all the others closes in its place. What was opened is the open page's, and
 is not kept when the page is loaded again. A step the task has not been at is no button.
 
 ### Elapsed time

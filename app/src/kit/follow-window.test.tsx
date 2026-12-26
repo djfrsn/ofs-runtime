@@ -10,6 +10,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FollowWindow } from "./follow-window.tsx";
 
@@ -252,4 +253,78 @@ test("a row that is asked for is brought to the start with the focus, also one t
   add(80);
   resize();
   expect(area().scrollTop).toBe(1080);
+});
+
+/** The list of which the first rows are put over the others by a press, and taken away by the next. */
+function Over(props: { readonly count: number; readonly over: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <FollowWindow
+      label="Timeline"
+      rows={rowsOf(props.count)}
+      shows="now"
+      turned={open}
+    >
+      {(_shown, putOver) => (
+        <ol>
+          {open && rowsOf(props.over).map((row) => <li key={`over ${row}`} />)}
+          {rowsOf(props.count).map((row) => (
+            <li key={row}>
+              <span onClick={() => putOver(() => setOpen(!open))}>{row}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </FollowWindow>
+  );
+}
+const press = (row: string) =>
+  act(async () => {
+    fireEvent.click(screen.getByText(row));
+    await Promise.resolve();
+  });
+const topOf = (row: string) =>
+  screen.getByText(row).closest("li")?.getBoundingClientRect().top;
+/** As high as the rows, or as the window made the list. */
+const highAsMade = () =>
+  stub("scrollHeight", () => {
+    const list = area().querySelector<HTMLElement>(".ofs-window-list");
+    return Math.max(
+      HIGH,
+      document.querySelectorAll("li").length * ROW,
+      Number.parseFloat(list?.style.minHeight ?? "") || 0,
+    );
+  });
+
+test("what is put over the newest row leaves it where it is, and it is followed on", async () => {
+  highAsMade();
+  const { rerender } = render(<Over count={10} over={7} />);
+  expect(topOf("row 10")).toBe(200);
+  await press("row 8");
+  expect(document.querySelectorAll("li")).toHaveLength(17);
+  expect(topOf("row 10")).toBe(200);
+  expect(button()).toBeNull();
+  rerender(<Over count={11} over={7} />);
+  expect(topOf("row 11")).toBe(200);
+  await press("row 9");
+  expect(topOf("row 11")).toBe(200);
+  expect(button()).toBeNull();
+});
+
+test("a list shorter than the window has room made under it, until what was put over it is gone", async () => {
+  highAsMade();
+  const { rerender } = render(<Over count={1} over={7} />);
+  const list = area().querySelector<HTMLElement>(".ofs-window-list");
+  expect(topOf("row 1")).toBe(0);
+  await press("row 1");
+  expect(topOf("row 1")).toBe(0);
+  expect(button()).toBeNull();
+  // The next one comes under it, and nothing moves while there is room.
+  rerender(<Over count={2} over={7} />);
+  expect(topOf("row 1")).toBe(0);
+  resize();
+  expect(topOf("row 1")).toBe(0);
+  await press("row 1");
+  expect(topOf("row 1")).toBe(0);
+  expect(list?.style.minHeight).toBe("");
 });
