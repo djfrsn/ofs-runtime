@@ -12,6 +12,9 @@ groups:
     title: Time alarms off, and the budget check after each landing off
     note: Landed 25 Dec. The two old alarms are closed
     done: true
+  - key: X-server-memory
+    title: 'The page server reads the event log in pages: under 450 MB on a long history'
+    note: Owner's go 12-26; cause found by the architect
 - group: reviewers
   title: Choosing reviewers
   tasks:
