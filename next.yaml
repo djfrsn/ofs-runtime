@@ -15,6 +15,7 @@ lanes:
   - X-conversation-results
   - X-conversation-entries
   - X-results-gaps
+  - X-codex-results
   - X-conversation-thinking
   - X-last-thought
   - X-page-header
