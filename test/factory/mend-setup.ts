@@ -40,6 +40,9 @@ const Outputs = z.looseObject({
   start: z.string().optional(),
   flaky: z.array(z.string()).default([]),
   waited: z.array(z.object({ task: z.string(), how: z.string() })).optional(),
+  suspects: z
+    .array(z.looseObject({ sha: z.string(), title: z.string() }))
+    .optional(),
   facts: z
     .looseObject({
       landing: z
@@ -48,7 +51,6 @@ const Outputs = z.looseObject({
       failures: z.array(
         z.looseObject({ system: z.string(), name: z.string() }),
       ),
-      suspects: z.array(z.string()).optional(),
       found: z.string().optional(),
     })
     .optional(),

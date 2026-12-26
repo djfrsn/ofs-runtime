@@ -19,6 +19,7 @@
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import {
+  changeOf,
   failuresOf,
   HOST,
   mainRunsPath,
@@ -74,10 +75,28 @@ export function brokenOf(runs, failures) {
 function landingsOf({ run, before }) {
   if (before === undefined) return [];
   const { commits } = answer(HOST, [comparePath(before.head_sha, run.head_sha)], "");
-  return (commits ?? []).map(({ sha, commit }) => ({
-    sha,
-    title: plain(commit.message.split("\n")[0], 200),
-  }));
+  return (commits ?? []).map(({ sha, commit }) => changeOf(sha, commit.message));
+}
+
+/** One landing, with the pull request, the task and the ticket its commit names. */
+function lineOf({ sha, title, pull, task, ticket }) {
+  const names = [pull && `pull request #${pull}`, task && `task ${task}`, ticket && `ticket ${ticket}`];
+  const known = names.filter(Boolean).join(", ");
+  return `- ${sha} "${title}"${known && `: ${known}`}`;
+}
+
+/** What landed since the last tested commit: the cause when it is one change, else the suspects. */
+function landedText(landings) {
+  if (landings.length === 0)
+    return "The cause is not known: which changes landed since the last tested commit could not be told.";
+  const listed = landings.slice(-LANDINGS).map(lineOf);
+  const more = landings.length - LANDINGS;
+  if (more > 0) listed.unshift(`- ${more} older ones, which are not listed here`);
+  const what =
+    landings.length === 1
+      ? "one change, so it is the cause"
+      : `${landings.length} changes. Each is a suspect, and which one is the cause is not known here`;
+  return `Landed since the last tested commit: ${what}:\n\n${listed.join("\n")}`;
 }
 
 /** The item of one repair. */
@@ -86,11 +105,6 @@ export function itemOf(broken, landings) {
   const more = failures.length - FAILURES;
   const names = failures.slice(0, FAILURES).map(({ system, name }) => `- ${plain(name, 300)} (${system})`);
   if (more > 0) names.push(`- and ${more} more, which the run lists`);
-  const listed = landings.slice(-LANDINGS).map(({ sha, title }) => `- ${sha} "${title}"`);
-  const landed = {
-    0: "The landings since the last tested commit are not known.",
-    1: `The landing that brought it:\n\n${listed[0]}`,
-  }[landings.length];
   const [{ system }] = failures;
   return {
     key: `${run.head_sha}:${run.id}`,
@@ -99,7 +113,7 @@ export function itemOf(broken, landings) {
       `${BRANCH} is red. This failed there and did not fail before:`,
       names.join("\n"),
       `The run: ${run.html_url} on ${run.head_sha}`,
-      landed ?? `One of these landings brought it:\n\n${listed.join("\n")}`,
+      landedText(landings),
       "The stage `mend` ran it again and says in its outputs (`facts`) what it found: the landing, when it could be told, and the errors. First do what `start` in those outputs says, if it is there. Then mend what failed and keep what the landing was for; change nothing else. Where the test is wrong and not the change, correct the test, or delete it when it only pins down an old detail, and say which it was.",
     ].join("\n\n"),
     criteria: [

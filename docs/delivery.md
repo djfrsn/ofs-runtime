@@ -2237,11 +2237,30 @@ item starts one task, ever. So
 Without `gh`, or without a sign-in, it lists nothing and says so on standard error; a forge that does
 not answer fails the poll, which is tried again at its next due time (870).
 
+**The suspects** are the changes that landed since the last tested commit. A run that kept the tests of a
+system where something fails now from being run or read does not count as a test of its commit. The task's request names each
+with its pull request and, where the commit's message has a `Task:` (`ofs-task:`) or `Ticket:` line, the task
+and the ticket. One change is named as the cause. Several are all named as suspects, and the request
+says that the cause is not known; past 40 it lists the newest and counts the rest. Without an earlier
+tested commit it says that the cause is not known, and the repair starts all the same. No test is run
+for this (D-red-names-task-1).
+
+The stage `mend` records them in its outputs as `suspects`, one time for each failed run:
+`{ sha, title, pull?, task?, ticket? }`, oldest first, and an empty list when no earlier tested commit is
+known. The list is one for the run, not one for each test: a test that failed in an earlier run too has its
+own repair and its own list, and when that earlier failure was hidden in the run before, this list can go
+further back than the request's. They are there when the repair is a `fix` or a `revert`, and when main was `green` meanwhile. A
+`flaky` failure has none, since no change turned main red. `ofs show` prints them, with the request and
+with the outputs; after the repair landed, the outputs shown are those of the later visit, and the
+request still names them.
+
 **The stage `mend`** runs [`factory/land/mend.mjs`](../factory/land/mend.mjs), without a model:
 
 1. **Once more.** The forge runs what failed again on the same commit. When it passes, the failure is
    **flaky**: it is recorded as that and [handed on](#the-smaller-findings), and nothing is taken out.
-2. **The landing.** The suspects are the landings since the last tested commit. Of several, or when the
+2. **The landing.** The search looks at the landings since the newest run of main that ended before the red
+   one, also one that could not say how the tests are. When such a run is right before a single landing,
+   nothing is searched for a change that would stay, and the landing is not known. Of several, or when the
    change may be taken back out, the workflow `suspects` runs what failed on each of them and on the
    commit before, side by side on the system it failed on. The landing is the one from which on it fails.
 3. **What to do**, by which test or step failed:

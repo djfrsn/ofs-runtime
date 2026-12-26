@@ -823,7 +823,9 @@ blueprint:
         { "result": "revert" | "fix" | "flaky" | "green" | "helped" | "again" | "ask",
         "reason": "...", "facts": { ... }, "start": "what an implementer does first, if anything",
         "flaky": ["what passed when it ran again"], "waited": [{ "task": "another repair it waited
-        for", "how": "how that ended" }], "times": { ... } }.
+        for", "how": "how that ended" }], "suspects": [{ "sha": "a change that landed since the last
+        tested commit", "title": "...", "pull": 12, "task": "...", "ticket": "..." }],
+        "times": { ... } }.
       x-ofs:
         run:
           shell: sh

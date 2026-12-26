@@ -211,6 +211,136 @@ describe("mend.mjs", BESIDE, () => {
   });
 });
 
+describe("the changes since the last tested commit", BESIDE, () => {
+  const MESSAGE = "Greet louder (#12)\n\nTicket: X-greet\n\nofs-task: t-abc123";
+
+  it("AC1: records the one change with its pull request, task and ticket, also when main was mended meanwhile", async ({
+    m,
+  }) => {
+    const sha = m.land(MESSAGE, { "greet.txt": "HI\n" });
+    const suspects = [
+      {
+        sha,
+        title: "Greet louder (#12)",
+        pull: 12,
+        task: "t-abc123",
+        ticket: "X-greet",
+      },
+    ];
+    const red = twiceRed(m, sha, [onWindows(PLAIN)]);
+    m.gh.script(forge({ main: red }));
+    const ran = await m.run(sha);
+    expect(ran.suspects, ran.err).toEqual(suspects);
+    expect(m.asked()).toEqual([]);
+
+    const next = m.land("Mend it", { "greet.txt": "Hi\n" });
+    m.gh.script(forge({ main: [{ id: RUN + 1, sha: next }, ...red] }));
+    expect(await m.run(sha)).toMatchObject({ result: "green", suspects });
+  });
+
+  it("AC2: records every change, also those a run before could not test, and says of none that it did it", async ({
+    m,
+  }) => {
+    const first = m.land("Add a file", { "other.txt": "o\n" });
+    const blind = m.land("Break the build (#13)", { "lost.txt": "x\n" });
+    const last = m.land(MESSAGE, { "greet.txt": "HI\n" });
+    // A step that is no test cannot be searched for.
+    const lint: Red = { job: "linux-checks", step: "Lint pins" };
+    m.gh.script(
+      forge({
+        main: [
+          { id: RUN, sha: last, red: [lint], attempt: 2 },
+          { id: RUN - 1, sha: blind, red: [NO_BUILD] },
+          { id: RUN - 2, sha: m.green },
+        ],
+      }),
+    );
+    const ran = await m.run(last);
+    expect(ran.result, ran.err).toBe("fix");
+    expect(ran.suspects).toMatchObject([
+      { sha: first, title: "Add a file" },
+      { sha: blind, pull: 13 },
+      { sha: last, pull: 12, task: "t-abc123" },
+    ]);
+    expect(ran.facts?.landing).toBeNull();
+    expect(ran.reason).toContain("the landing is not known");
+    expect(m.asked()).toEqual([]);
+  });
+
+  it("AC2: neither calls the one change after a run that could not test it the cause, nor searches for it", async ({
+    m,
+  }) => {
+    const blind = m.land("Break the build", { "lost.txt": "x\n" });
+    const last = m.land(MESSAGE, { "greet.txt": "HI\n" });
+    const noBuild: Red = { ...NO_BUILD, job: "windows-checks" };
+    m.gh.script(
+      forge({
+        main: [
+          { id: RUN, sha: last, red: [onWindows(PLAIN)], attempt: 2 },
+          { id: RUN - 1, sha: blind, red: [noBuild] },
+          { id: RUN - 2, sha: m.green },
+        ],
+      }),
+    );
+    const ran = await m.run(last);
+    expect(ran.result, ran.err).toBe("fix");
+    expect(ran.suspects).toMatchObject([{ sha: blind }, { sha: last }]);
+    expect(ran.facts?.landing).toBeNull();
+    expect(ran.reason).toContain("the run before could not say");
+    expect(m.asked()).toEqual([]);
+  });
+
+  it("does not take a commit that broke the build for the one that broke a test", async ({
+    m,
+  }) => {
+    const blind = m.land("Break the build", { "lost.txt": "x\n" });
+    const last = m.land("Mend it", { [SAVED]: tagged("data") });
+    const main: MadeRun[] = [
+      { id: RUN, sha: last, red: [onWindows(SAVED)], attempt: 2 },
+      {
+        id: RUN - 1,
+        sha: blind,
+        red: [{ ...NO_BUILD, job: "windows-checks" }],
+      },
+      { id: RUN - 2, sha: m.green },
+    ];
+    m.gh.script(forge({ main }));
+    expect((await m.run(last)).code).toBe(75);
+    // The search begins at the run before, as it is, and not at the green one.
+    const [start] = m.gh
+      .calls()
+      .filter(({ args }) => args[0] === "workflow" && args[1] === "run");
+    expect(start?.args).toContain(`commits=${JSON.stringify([blind, last])}`);
+    m.gh.script(
+      forge({
+        main,
+        suspects: [searched(last, { [blind]: "failure", [last]: "failure" })],
+      }),
+    );
+    const ran = await m.run(last);
+    expect(ran.result, ran.err).toBe("fix");
+    expect(ran.facts?.landing).toBeNull();
+    expect(ran.suspects).toMatchObject([{ sha: blind }, { sha: last }]);
+  });
+
+  it("AC4: starts the repair without an earlier tested commit, and says that the cause is not known", async ({
+    m,
+  }) => {
+    const sha = m.land(MESSAGE, { "greet.txt": "HI\n" });
+    m.gh.script(
+      forge({
+        main: [{ id: RUN, sha, red: [onWindows(PLAIN)], attempt: 2 }],
+      }),
+    );
+    const ran = await m.run(sha);
+    expect(ran.result, ran.err).toBe("fix");
+    expect(ran.suspects).toEqual([]);
+    expect(ran.reason).toContain(
+      "the landing is not known (no tested commit is known",
+    );
+  });
+});
+
 describe("mend.mjs when main or the repair moved on", BESIDE, () => {
   it("mends forward when the revert does not apply any more", async ({ m }) => {
     const sha = m.land("Keep less", { [SAVED]: tagged("data") });

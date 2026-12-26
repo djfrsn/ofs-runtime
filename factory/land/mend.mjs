@@ -31,6 +31,10 @@
 // When another repair names every test that failed here, this one waits for it (`share.mjs`) and ends
 // without a change once main passes, or goes on by itself; else it mends all of them.
 //
+// Whatever it decides about a failure that stayed, `suspects` in the outputs holds the changes that
+// landed since the last tested commit: one is the cause, several are suspects, and none means that no
+// earlier tested commit is known.
+//
 // A run may be repeated after a stop: it decides from the forge and from git. What it keeps is one
 // small file in the git folder of the task's worktree: what it asked the forge for and when, and the
 // repairs that landed.
@@ -54,7 +58,9 @@ import { DRIVERS, fetchTip, git, gitSaid, main as landDirect, plain, within } fr
 import { groupOf } from "./groups.mjs";
 import { answer, gh, isFailed } from "./queue.mjs";
 import {
+  changeOf,
   failuresOf,
+  hides,
   HOST,
   jobsOf,
   mainRunsPath,
@@ -304,51 +310,77 @@ export function culpritOf(commits, ended) {
   return clean ? { sha: commits[at] } : { why: "it does not fail from one landing on" };
 }
 
+const messageOf = (sha) => must(["log", "-1", "--format=%B", sha], "read a commit");
+
 /** What git knows of a landing: its title, its files, and the task whose work it was. */
 function describe(sha) {
-  const text = must(["log", "-1", "--format=%B", sha], "read a commit");
-  // The trailer the runner writes, then "task t-..." or a task's branch in the text.
-  const line = /^(?:ofs-)?task[ \t]*:[ \t]*(t-[a-z0-9]{4,16})\s*$/im;
+  const text = messageOf(sha);
+  const { title, task: named } = changeOf(sha, text);
+  // Without the trailer the runner writes: "task t-..." or a task's branch in the text.
   const said = /\b(?:task |ofs\/(?:\S*-)?)(t-[a-z0-9]{6})(?![\w-])/;
-  const task = (line.exec(text) ?? said.exec(text))?.[1];
+  const task = named ?? said.exec(text)?.[1];
   const files = git(["diff", "--name-only", "-z", "--no-renames", `${sha}^1`, sha])
     .out.split("\0")
     .filter(Boolean);
   return {
     sha,
-    title: plain(text.split("\n")[0], 200),
+    title,
     files: files.slice(0, FILES),
     ...(task ? { task } : {}),
   };
 }
 
-/**
- * The landings that can have brought the failure, and the one that did when it can be told:
- * `{ waiting }` or `{ suspects, landing, without, why }`. `without` says that the failure was looked
- * for on the commit before and is not there. A single suspect needs no search, unless it may be
- * taken back out.
- */
-function landingOf(env, about, failures, strict) {
-  const line = runsAt(mainRunsPath).filter(tested);
-  const before = line.find((run) => run.id < Number(about.id) && run.head_sha !== about.red);
-  if (before === undefined || !within(before.head_sha, about.red))
-    return { suspects: [], why: "no tested commit is known before the red one" };
-  const suspects = must(
-    ["rev-list", "--reverse", "--first-parent", `${before.head_sha}..${about.red}`],
-    "read the history",
-  )
+/** The commits of main after `from`, up to the red one, oldest first; none when `from` is not known. */
+function landedAfter(from, red) {
+  if (from === undefined || !within(from, red)) return [];
+  return must(["rev-list", "--reverse", "--first-parent", `${from}..${red}`], "read the history")
     .split("\n")
     .filter(Boolean);
-  if (suspects.length === 1 && !strict) return { suspects, landing: suspects[0] };
+}
+
+/**
+ * What landed since main was tested before the red run. `suspects` are all that can have brought the
+ * failure: a run that could not say how the tests of a system are where something fails now is passed
+ * over. `searched` is where the search looks: it begins at `before`, the newest run that ended, also
+ * one of those. A commit that does not build fails every test there, so none is put between.
+ */
+function landedSince(about, failures) {
+  const says = (run) => {
+    if (passed(run)) return true;
+    const failed = failuresOf(run);
+    return !failures.some(({ system }) => hides(failed, system));
+  };
+  const line = runsAt(mainRunsPath)
+    .filter(tested)
+    .filter((run) => run.id < Number(about.id) && run.head_sha !== about.red);
+  const before = line[0]?.head_sha;
+  return {
+    before,
+    searched: landedAfter(before, about.red),
+    suspects: landedAfter(line.find(says)?.head_sha, about.red),
+  };
+}
+
+/**
+ * The landing that brought the failure, when it can be told: `{ waiting }` or
+ * `{ landing, without, why }`. `without` says that the failure was looked for on the commit `before`
+ * and is not there. A single suspect needs no search, unless it may be taken back out.
+ */
+function landingOf(env, about, { before, searched, suspects }, failures, strict) {
+  if (searched.length === 0) return { why: "no tested commit is known before the red one" };
+  if (searched.length === 1 && !strict)
+    return suspects.length === 1
+      ? { landing: suspects[0] }
+      : { why: "the run before could not say whether it failed there already" };
   const what = searchFor(failures);
-  if (what === undefined) return { suspects, why: "no test that can run alone names the failure" };
-  if (suspects.length > SEARCHED) return { suspects, why: `${suspects.length} landings are too many to search` };
-  const commits = [before.head_sha, ...suspects];
+  if (what === undefined) return { why: "no test that can run alone names the failure" };
+  if (searched.length > SEARCHED) return { why: `${searched.length} landings are too many to search` };
+  const commits = [before, ...searched];
   const found = search(env, about.red, commits, what);
   if (found.waiting !== undefined) return found;
-  if (found.why !== undefined) return { suspects, why: found.why };
+  if (found.why !== undefined) return { why: found.why };
   const { sha, why } = culpritOf(commits, found.ended);
-  return { suspects, landing: sha, without: sha !== undefined, why, search: found.url };
+  return { landing: sha, without: sha !== undefined, why, search: found.url };
 }
 
 // ---- 4. The act ----
@@ -485,6 +517,11 @@ async function mend(env, at) {
       reason: plain(`flaky: it failed on ${about.red} and passed when the same commit was run again: ${namesOf(flaky, 600)}`, REASON),
       ...passes,
     };
+
+  const tip = fetchTip(at.remote, at.base);
+  if (tip === undefined) return wait(`${at.base} could not be fetched from ${at.remote}, asking again`);
+  const since = landedSince(about, failures);
+  const suspects = since.suspects.map((sha) => changeOf(sha, messageOf(sha)));
   const newer = newerThan(about.id);
   if (newer !== undefined && failures.every(newer.gone)) {
     const waited = mendedBy(readState(), newer.commit);
@@ -494,17 +531,16 @@ async function mend(env, at) {
       reason: plain(`main does not fail any more at ${newer.commit}: ${what}${behind(waited)}`, REASON),
       ...waits(waited),
       ...passes,
+      suspects,
     };
   }
 
-  const tip = fetchTip(at.remote, at.base);
-  if (tip === undefined) return wait(`${at.base} could not be fetched from ${at.remote}, asking again`);
   if (!within(about.red, tip))
     throw new Error(`${at.base} does not hold ${about.red} any more; cancel this task`);
   const { waiting, mine, waited } = ownPart(env, failures, newer, tip);
   if (waiting !== undefined) return wait(waiting);
   const heavy = twice ? weighty(about.red, mine) : [];
-  const found = landingOf(env, about, heavy.length > 0 ? heavy : mine, heavy.length > 0);
+  const found = landingOf(env, about, since, heavy.length > 0 ? heavy : mine, heavy.length > 0);
   if (found.waiting !== undefined) return found;
 
   let { result, reason } = decide({ twice, weighty: heavy, ...found });
@@ -515,8 +551,7 @@ async function mend(env, at) {
     failed: twice ? "twice on the same commit" : (unsure ?? "something else failed the second time"),
     failures: written(mine),
     landing,
-    found: found.why ?? (found.suspects.length === 1 ? "the only landing since the last tested commit" : "searched"),
-    suspects: found.suspects,
+    found: found.why ?? (suspects.length === 1 ? "the only landing since the last tested commit" : "searched"),
     ...(found.search ? { search: found.search } : {}),
   };
   recordTip(at.base, at.remote, tip);
@@ -533,6 +568,7 @@ async function mend(env, at) {
     ...(commit === undefined ? startFrom(at.base, tip) : { commit }),
     ...waits(waited),
     ...passes,
+    suspects,
     facts,
   };
 }
