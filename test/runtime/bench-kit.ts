@@ -10,6 +10,7 @@ import {
   scriptTable,
   type FakeReply,
 } from "../../src/exec/fake-agent.js";
+import { expect, onTestFinished, vi } from "vitest";
 import type { TurnRequest } from "../../src/model/types.js";
 import { updateConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
@@ -209,4 +210,45 @@ export async function benchHome(
       return existsSync(path) ? path : undefined;
     },
   };
+}
+
+export const soon = (check: () => void) =>
+  vi.waitFor(check, { timeout: 20_000, interval: 5 });
+/** Long enough for the runner to look many times, at 5 ms a look. */
+export const looks = () => new Promise((resolve) => setTimeout(resolve, 150));
+
+export type Bench = Awaited<ReturnType<typeof benchHome>>;
+
+/** The trials that run by the run's log: `small/t01#1`. */
+export const running = (bench: Bench, runId: string) =>
+  bench
+    .state(runId)
+    .trials.filter((trial) => trial.state === "running")
+    .map((t) => `${t.configuration}/${t.task}#${t.trial}`);
+
+/** A runner that gets no answer when it reads the factory for a run, until the test calls `release`. */
+export function startHeld(bench: Bench) {
+  const runtime = bench.open();
+  const { source } = runtime;
+  /** The factories that were read for a run, also those whose answer is held. */
+  const read: string[] = [];
+  let answer: (() => void) | undefined;
+  const released = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const release = () => answer?.();
+  onTestFinished(release);
+  vi.spyOn(runtime, "source").mockImplementation(async (...asked) => {
+    const forRun = asked[2]?.at !== undefined;
+    if (forRun) read.push(asked[0].name);
+    if (forRun && asked[0].id === bench.entry.id) await released;
+    return source.apply(runtime, asked);
+  });
+  return { ...bench.start({ runtime }), read, release };
+}
+
+/** Queues a real task, which the runner starts. */
+export async function realTask(bench: Bench): Promise<void> {
+  const queued = await bench.cli(["run", "a real task", "--detach"]);
+  expect(queued.code, queued.err).toBe(0);
 }

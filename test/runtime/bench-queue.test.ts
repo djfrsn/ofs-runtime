@@ -1,61 +1,29 @@
 /** Queued benchmark runs (docs/measure.md), from `ofs bench` to the report, with an agent the test plays. */
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { newEvent } from "../../src/exec/events.js";
 import { HarnessError } from "../../src/harness/errors.js";
 import { openBenchStore } from "../../src/measure/paths.js";
 import { AgentLimit } from "../../src/model/agent-limit.js";
 import { updateConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
-import { benchHome } from "./bench-kit.js";
+import {
+  type Bench,
+  benchHome,
+  looks,
+  realTask,
+  running,
+  soon,
+  startHeld,
+} from "./bench-kit.js";
 import { passChecks, put, writeSuite } from "./bench-suite-kit.js";
 import { gitIn, useTemp, writeFactory } from "./helpers.js";
 
 const temp = useTemp();
-const soon = (check: () => void) =>
-  vi.waitFor(check, { timeout: 20_000, interval: 5 });
-/** Long enough for the runner to look many times, at 5 ms a look. */
-const looks = () => new Promise((resolve) => setTimeout(resolve, 150));
-
-type Bench = Awaited<ReturnType<typeof benchHome>>;
-
-/** The trials that run by the run's log: `small/t01#1`. */
-const running = (bench: Bench, runId: string) =>
-  bench
-    .state(runId)
-    .trials.filter((trial) => trial.state === "running")
-    .map((t) => `${t.configuration}/${t.task}#${t.trial}`);
 
 const benchStore = ({ entry, env }: Bench) =>
   openBenchStore({ name: entry.name, root: entry.path }, { env });
-
-/** A runner that gets no answer when it reads the factory for a run, until the test calls `release`. */
-function startHeld(bench: Bench) {
-  const runtime = bench.open();
-  const { source } = runtime;
-  /** The factories that were read for a run, also those whose answer is held. */
-  const read: string[] = [];
-  let answer: (() => void) | undefined;
-  const released = new Promise<void>((resolve) => {
-    answer = resolve;
-  });
-  const release = () => answer?.();
-  onTestFinished(release);
-  vi.spyOn(runtime, "source").mockImplementation(async (...asked) => {
-    const forRun = asked[2]?.at !== undefined;
-    if (forRun) read.push(asked[0].name);
-    if (forRun && asked[0].id === bench.entry.id) await released;
-    return source.apply(runtime, asked);
-  });
-  return { ...bench.start({ runtime }), read, release };
-}
-
-/** Queues a real task, which the runner starts. */
-async function realTask(bench: Bench): Promise<void> {
-  const queued = await bench.cli(["run", "a real task", "--detach"]);
-  expect(queued.code, queued.err).toBe(0);
-}
 
 describe("a queued benchmark run", () => {
   it("is run by the runner after the terminal that queued it was closed", async () => {

@@ -414,7 +414,7 @@ fewer than 20 remain it is refused.
 free; the limit of the machine (`limits.parallelRuns`) and the factory's share, or its own number, count both. A trial
 takes a slot only when no real task waits for one it could have, so the next slot that comes free
 goes to the real task. A factory can keep slots for benchmarks
-([`queue.md`](queue.md#pauses-and-slots)): as many trials as those take the next free slots before its queued tasks. A run that a person starts **now** (`--now`, `ofs bench now <run>`) asks
+([`queue.md`](queue.md#pauses-and-slots)): as many trials as those take the next free slots before its queued tasks, also while the factory of their run is still being read. A run that a person starts **now** (`--now`, `ofs bench now <run>`) asks
 before the tasks that wait. Nothing that runs is stopped for either. Runs are served in the order
 they were queued: while one waits for slots, a later one starts no trial, unless the first waits only
 for its own factory's share and the later one is of another factory. A run whose factory is still
