@@ -186,6 +186,9 @@ groups:
     title: 'Tests run twice: the implementer''s own runs and one whole gate at the landing'
     note: Pull request 511, by hand
     done: true
+  - key: X-repair-once
+    title: One failing test on main gets one repair
+    note: 'Found 12-26: two repairs mended the same test twice in one night'
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:
