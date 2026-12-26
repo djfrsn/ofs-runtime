@@ -268,6 +268,7 @@ groups:
   - key: X-takeover-notes
     title: 'Takeover: a way back, a slept runner, builds that cannot run side by side'
     note: Found by review of PR 544, 12-26
+    done: true
   - key: X-codex-late-message
     title: A message no turn reads is not counted as delivered
     note: Small findings round 5, 12-26
