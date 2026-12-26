@@ -223,6 +223,7 @@ groups:
     - X-plan-page
     - X-hover-card
     note: Drawn
+    done: true
   - key: X-blueprint-drawing
     title: 'Blueprint drawing readable at a glance: the normal path first, routes back on their stage, Show all routes, optional groups'
     note: 'Design approved 12-25: https://claude.ai/artifact/XyZmm7dMDqvgbnRpZvJgWR'
