@@ -4,6 +4,10 @@
  * into the store: a fact is a number, a yes or no, or one of the words listed here.
  */
 
+/** The processes of the runtime whose memory is recorded: `ofs start`, and the control room's server. */
+export const PROCESS_KINDS = ["runner", "control-room"] as const;
+export type ProcessKind = (typeof PROCESS_KINDS)[number];
+
 /** What an operation was done for. */
 const FEATURES = [
   "workspace",

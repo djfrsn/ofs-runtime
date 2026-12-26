@@ -39,6 +39,10 @@ function openUnder(dir: string): string[] {
   return names.filter((name) => name.startsWith(dir)).toSorted();
 }
 
+/** The same without the file each server records its own memory in, a moment after it started. */
+const storesUnder = (dir: string): string[] =>
+  openUnder(dir).filter((name) => !name.includes("telemetry.db"));
+
 // Windows has no list of a process's open files to read here; its removal of the home is the check.
 describe.skipIf(process.platform === "win32")("what an act leaves open", () => {
   it("acts do not add up to more open files than the reading server holds, and a closed server holds none", async () => {
@@ -55,7 +59,7 @@ describe.skipIf(process.platform === "win32")("what an act leaves open", () => {
     expect(
       (await agent.get(`${TASK_RIGHTS_PATH}/${older.taskId}`)).status,
     ).toBe(200);
-    const reading = [openUnder(s.home), openUnder(older.home)];
+    const reading = [storesUnder(s.home), storesUnder(older.home)];
     expect(reading[0]?.length).toBeGreaterThan(0);
 
     // The first act of each server. After it SQLite may keep one more descriptor of the store:
@@ -71,7 +75,7 @@ describe.skipIf(process.platform === "win32")("what an act leaves open", () => {
       task: s.taskId,
     });
     expect(refusedAccept.status).toBe(409);
-    const before = [openUnder(s.home), openUnder(older.home)];
+    const before = [storesUnder(s.home), storesUnder(older.home)];
     expect(before[0]?.length).toBeLessThanOrEqual(
       (reading[0]?.length ?? 0) + 1,
     );
@@ -98,7 +102,7 @@ describe.skipIf(process.platform === "win32")("what an act leaves open", () => {
     expect(accepted.status, accepted.body).toBe(200);
     // Five acts later each server holds what it held after its first, and no more.
     await r.get(`/api/task/${s.taskId}`);
-    const after = [openUnder(s.home), openUnder(older.home)];
+    const after = [storesUnder(s.home), storesUnder(older.home)];
     expect(after[0]).toEqual(before[0]);
     expect(after[1]?.length).toBeLessThanOrEqual((reading[1]?.length ?? 0) + 1);
 

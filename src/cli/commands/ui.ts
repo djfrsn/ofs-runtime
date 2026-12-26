@@ -30,7 +30,10 @@ export const uiCommand: CliCommand = {
         "--theme <file.css>",
         "your own theme: a CSS file served at /theme.css, read again on every reload (at most 256 KiB); it sets colours only",
       )
-      .option("--read-only", "change nothing: the page's acting routes are off")
+      .option(
+        "--read-only",
+        "change nothing and record nothing: the page's acting routes are off, and the server's memory is not recorded",
+      )
       .addOption(
         program
           .createOption("--classic", "refused: the classic page was removed")

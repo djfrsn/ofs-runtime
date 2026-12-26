@@ -130,6 +130,7 @@ async function start(): Promise<void> {
     home: readHome,
     port: 0,
     webRoot: PAGE_ROOT,
+    readOnly: true,
   });
   port = server.port;
   stop = async () => {

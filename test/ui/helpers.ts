@@ -62,7 +62,10 @@ export interface Running {
   close(): Promise<void>;
 }
 
-/** A server over the fixture's home on a free port, with the fixture's clock (UTC for "today"). */
+/**
+ * A server over the fixture's home on a free port, with the fixture's clock (UTC for "today"). It is
+ * started with `--read-only`: these tests read, and such a server leaves the home as it was.
+ */
 export async function serve(
   fixture: Pick<Fixture, "env">,
   options: { now?: () => number; pollMs?: number } = {},
@@ -76,6 +79,7 @@ export async function serve(
     now,
     offsetMinutes: () => 0,
     pollMs: options.pollMs ?? 100,
+    readOnly: true,
   });
   return {
     server,

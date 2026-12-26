@@ -83,7 +83,7 @@ By name; the row of a new folder goes in its place, not at the end.
 | `src/published` | The published events: what a plugin may see of a task ([`docs/published-events.md`](docs/published-events.md)) |
 | `src/queue` | The queue: planned tasks in lanes, the Backlog and drafts, how it is written and read ([`docs/queue.md`](docs/queue.md)) |
 | `src/registry`, `src/runtime` | The machine config, factory selection, the runtime assembly |
-| `src/telemetry` | What the runtime's own operations took: the recorder, its store, the trace of a task ([`docs/telemetry.md`](docs/telemetry.md)) |
+| `src/telemetry` | What the runtime's own operations took and what memory it held: the recorder, its store, the trace of a task ([`docs/telemetry.md`](docs/telemetry.md)) |
 | `src/ui` | The control room's reading API (`src/ui/server`), and the fixture home its tests read (`src/ui/fixture`) |
 
 [`docs/architecture.md`](docs/architecture.md) explains how the layers fit.

@@ -24,7 +24,7 @@ function serveOptions(command: Command): Command {
     )
     .option(
       "--read-only",
-      "with --serve: the control room changes nothing; its acting routes are off",
+      "with --serve: the control room changes and records nothing; its acting routes are off, and its memory is not recorded",
     );
 }
 
