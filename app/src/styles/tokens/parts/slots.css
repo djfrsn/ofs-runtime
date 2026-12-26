@@ -13,6 +13,7 @@
   --ofs-size-slots-cell-gap: 3px;
   --ofs-size-slots-cell-line: 1.5px;
   --ofs-size-slots-hit: -13px; /* a press beside a lent slot is one on it */
+  --ofs-size-slots-lent-hit: 12px; /* of a lent slot, what no line lies over */
   --ofs-pad-slots-part: 0 2px;
   --ofs-size-slots-line: 12px;
   --ofs-size-slots-line-reach: calc(

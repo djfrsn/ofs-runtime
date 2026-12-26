@@ -17,6 +17,8 @@ import { WorkerRow, WorkersFold } from "./stage-workers.tsx";
 import { BlockPerson, StageBlock } from "./stage-open.tsx";
 import { StepInLine, StepInWords } from "./step-in.tsx";
 import { StageName } from "./stage-name.tsx";
+import { AgentSaid, SaidToAgent, TalkEntries } from "./talk.tsx";
+import { WorkerQuiet, WorkerTalk } from "./worker-talk.tsx";
 
 const NOTE_TEXT = `Keep it to the index. The search page can wait: it has its own cache, and changing both at once makes the review harder.
 
@@ -41,6 +43,16 @@ const ANSWERED = (
 /** In the page a press closes the stage; here the row stays, to be looked at. */
 const nothing = () => undefined;
 const THREAD = "/workbench?section=stage-list";
+
+const talkWith = (name: string, of: string) => ({
+  name,
+  of,
+  look: { icon: "lifecycle" } as const,
+  turns: "3 turns",
+  onTurn: nothing,
+  head: <StageName id={of} />,
+  children: undefined,
+});
 
 /** What an answered gate keeps for its card. */
 const BY_SAM = [
@@ -185,6 +197,34 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "the conversation of a worker",
+    draw: (surface) => (
+      <StageList label={`Conversations, on ${surface}`}>
+        <StageRow name="plan" words="Completed in 4m" end="done" to={THREAD} />
+        <StageWorkers label="The worker of the plan">
+          <WorkerTalk {...talkWith("planner", "Plan")} open={false} />
+        </StageWorkers>
+        <StageRow name="implement" words="Running" end="run" to={THREAD} />
+        <StageWorkers label="The worker that is at work">
+          <WorkerTalk {...talkWith("implementer", "Implement")} open>
+            <TalkEntries
+              label={`Conversation of the implementer, on ${surface}`}
+              follows={false}
+              ids={[]}
+            >
+              <SaidToAgent text="Build it.">Build it.</SaidToAgent>
+              <AgentSaid>The index is built at night.</AgentSaid>
+            </TalkEntries>
+          </WorkerTalk>
+        </StageWorkers>
+        <StageRow name="review" words="Failed" end="fail" to={THREAD} />
+        <StageWorkers label="A worker without a turn">
+          <WorkerQuiet name="reviewer" look={{ icon: "reviewer" }} />
+        </StageWorkers>
+      </StageList>
+    ),
+  },
+  {
     name: "a stage that was opened",
     draw: (surface) => (
       <StageList label={`An opened stage, on ${surface}`}>
@@ -195,7 +235,6 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
           visit={2}
           end="done"
           to={THREAD}
-          talk={THREAD}
           fold={{ open: true, onPress: nothing }}
         />
         <StageRow name="review" words="Running for 8m" end="run" />

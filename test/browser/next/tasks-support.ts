@@ -15,3 +15,9 @@ export const boxesOf = (page: Page, selector: string) =>
 /** Where a box ends, down and across. */
 export const endOf = ({ y, height }: Box) => y + height;
 export const rightOf = ({ x, width }: Box) => x + width;
+
+export async function firstOf(found: Promise<Box[]>): Promise<Box> {
+  const [box] = await found;
+  if (box === undefined) throw new Error("it is not drawn");
+  return box;
+}

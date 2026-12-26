@@ -243,6 +243,7 @@ const REPAIR = [
   "review",
   "pages_changed",
   "deliver",
+  "ship_facts",
   "ship",
   "land",
   "mend",
@@ -304,6 +305,7 @@ describe("factory/ when a landing broke main", BESIDE, () => {
     expect(m.stages(), JSON.stringify(m.events().at(-1))).toEqual([
       "mend",
       "deliver",
+      "ship_facts",
       "ship",
       "land",
       "mend",

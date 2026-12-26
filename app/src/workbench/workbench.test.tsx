@@ -143,6 +143,40 @@ test.each(SECTIONS)(
   },
 );
 
+/** What stands beside each mark of a state. */
+const markWords = () =>
+  [...document.querySelectorAll(".bench-component .kit-mark")].map((mark) =>
+    mark.parentElement?.textContent?.trim(),
+  );
+
+// A state is never its colour alone.
+test.each([
+  "key-value",
+  "stat",
+  "table",
+  "timeline",
+  "chart",
+  "filter",
+  "pill",
+  "toast",
+  "data-state",
+  "button",
+])("%s: every mark of a state stands beside its word", async (section) => {
+  // As above: a list in view of no height draws no rows.
+  for (const side of ["clientHeight", "offsetHeight"] as const) {
+    const height = vi
+      .spyOn(HTMLElement.prototype, side, "get")
+      .mockReturnValue(360);
+    onTestFinished(() => height.mockRestore());
+  }
+  const { style } = document.documentElement;
+  style.setProperty("--ofs-size-row", "36px");
+  onTestFinished(() => document.documentElement.removeAttribute("style"));
+  open(section);
+  await expect.poll(() => markWords().length).toBeGreaterThan(0);
+  expect(markWords().filter((word) => !word)).toEqual([]);
+});
+
 test("a section that does not exist is said so", () => {
   open("none");
   expect(screen.getByText(/There is no section “none”/)).toBeTruthy();

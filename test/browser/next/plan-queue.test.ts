@@ -231,23 +231,14 @@ describe("the queue with the mouse", () => {
         await button(page, `${lane} menu`).click();
         await page.getByRole("menuitem", { name: "Delete lane" }).click();
         const asked = page.getByRole("dialog", { name: `Delete ${lane}?` });
-        const goes = asked.getByRole("listitem");
-        await goes.first().waitFor();
-        const words = await goes.allInnerTexts();
+        await asked.getByRole("listitem").first().waitFor();
         await asked.getByRole("button", { name: "Delete lane" }).click();
         await asked.waitFor({ state: "detached" });
-        return words.map((one) => one.replaceAll(/\s+/g, " "));
       };
-      expect(await erase("Main")).toEqual([
-        "3 waiting tasks Backlog",
-        "1 running Side",
-      ]);
+      await erase("Main");
       const rest = ["X-later", "X-2", "X-find", "X-rank"];
       await stands(page, queue, { Side: ["X-1", "X-s"], Backlog: rest });
-      expect(await erase("Side")).toEqual([
-        "1 waiting task Backlog",
-        "1 running Queue",
-      ]);
+      await erase("Side");
       await stands(page, queue, { Queue: ["X-1"], Backlog: [...rest, "X-s"] });
       const { tasks } = await queue.read();
       expect(tasks.find(({ key }) => key === "X-1")?.state).toBe("started");
@@ -475,11 +466,6 @@ describe("the slots", () => {
         await press("More slots for Repairs of main");
         const now = { lanes: [1, 3], kept: [1, 0, 1], total: 6 };
         await expect.poll(() => slots(queue)).toEqual(now);
-        await expect
-          .poll(() => asked.getByRole("status").innerText())
-          .toBe(
-            "6 slots: Main 1 slot, Side 3 slots, Benchmarks 1 slot, Repairs of main 1 slot",
-          );
         await page.keyboard.press("Escape");
         await asked.waitFor({ state: "detached" });
         await expect

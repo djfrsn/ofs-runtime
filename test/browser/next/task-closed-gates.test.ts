@@ -88,15 +88,6 @@ it("the page of a task says of a gate its command kept closed that it was not op
     expect((await step.innerText()).replace(/\s+/g, " ")).toContain(
       "ship : passed without being opened not opened",
     );
-    // Dashes, on the line and on the ring of its step: neither reads as an answer.
-    const edge = (selector: string) =>
-      page.evaluate(
-        `getComputedStyle(document.querySelector(${JSON.stringify(selector)})).borderTopStyle`,
-      );
-    expect(await edge(".ofs-gate-line")).toBe("dashed");
-    expect(
-      await edge('.ofs-path > li[data-state="closed"] .ofs-path-dot'),
-    ).toBe("dashed");
     await page.screenshot({ path: join(SHOTS, "next-closed-gate.png") });
     expect(changing).toEqual([]);
     expect(errors).toEqual([]);

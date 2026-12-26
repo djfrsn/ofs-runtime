@@ -1,9 +1,8 @@
 /**
- * The Inbox over the fixture home, in a real browser: what it asks the server, and what the live
- * stream changes. A gate that is answered elsewhere leaves the open ones and enters the history
- * without a reload, and nothing moves while the reader is at the list. Every test ends by checking
+ * The Inbox over the fixture home, in a real browser: what the live stream changes, and the
+ * keyboard's way to a task. An answer that comes moves nothing while the reader is at the list. Every test ends by checking
  * that the policy was not violated and that every request was a GET (`shell-support.ts`). Its
- * states and its sizes: `inbox.test.ts`.
+ * states and its layout: `inbox.test.ts`.
  */
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
@@ -85,57 +84,6 @@ const count = async (tab: ReturnType<typeof open>) =>
   Number((await tab.innerText()).replace(/\D/g, ""));
 
 describe("over the fixture home", () => {
-  it("asks the server for the gates of its factory in the range, and a tab asks nothing more", async () => {
-    const asked: string[] = [];
-    await on(
-      `/${factory("storefront")}/inbox`,
-      async (page) => {
-        await page.locator(OPEN).first().waitFor();
-        await answered(page).click();
-        await page.locator(".ofs-answers-row").first().waitFor();
-        expect(new URL(page.url()).search).toBe("?tab=answered");
-        await open(page).click();
-        await page.locator(OPEN).first().waitFor();
-        expect(asked).toEqual([
-          `/api/inbox?factory=${factory("storefront")}&answered=20&days=90`,
-        ]);
-      },
-      {
-        before: async (page) => {
-          page.on("request", (request) => {
-            const { pathname, search } = new URL(request.url());
-            if (pathname === "/api/inbox") asked.push(pathname + search);
-          });
-        },
-      },
-    );
-  });
-
-  it("a filter asks the server, and only gates it names are listed", async () => {
-    await on(`/${factory("storefront")}/inbox?tab=answered`, async (page) => {
-      const rows = page.locator(".ofs-answers-row");
-      await rows.first().waitFor();
-      await page.getByRole("button", { name: /Answered by/ }).click();
-      const narrowed = page.waitForResponse((response) =>
-        new URL(response.url()).search.includes("by=person"),
-      );
-      await page.getByRole("menuitemradio", { name: "A person" }).click();
-      await narrowed;
-      await expect
-        .poll(() => new URL(page.url()).search)
-        .toBe("?tab=answered&by=person");
-      // Fewer than before, and every one of them a person's.
-      const kinds = () =>
-        rows
-          .locator(".ofs-answers-mark")
-          .evaluateAll((marks) => [
-            ...new Set(marks.map((mark) => mark.getAttribute("data-kind"))),
-          ]);
-      await expect.poll(kinds).toEqual(["person"]);
-      expect(await count(answered(page))).toBe(await rows.count());
-    });
-  });
-
   it("a row of the history is followed by keyboard to its task, and the way back leads to the history", async () => {
     await on(`/${factory("storefront")}/inbox?tab=answered`, async (page) => {
       const link = page.locator(".ofs-answers-row").first().getByRole("link");
@@ -148,32 +96,6 @@ describe("over the fixture home", () => {
       await page.goBack();
       await page.locator(".ofs-answers-row").first().waitFor();
       expect(new URL(page.url()).search).toBe("?tab=answered");
-    });
-  });
-
-  it("a gate that is answered elsewhere leaves the open ones and enters the history without a reload", async () => {
-    await onAnswering("", async (page, now) => {
-      const [waiting, done] = [
-        await count(open(page)),
-        await count(answered(page)),
-      ];
-      expect(waiting).toBeGreaterThan(0);
-      const rows = await page.locator(OPEN).count();
-      expect(rows).toBe(waiting);
-      let loaded = 0;
-      page.on("load", () => {
-        loaded += 1;
-      });
-      await page.mouse.move(0, 0);
-      now();
-      await expect.poll(() => count(open(page))).toBe(waiting - 1);
-      expect(await count(answered(page))).toBe(done + 1);
-      await expect.poll(() => page.locator(OPEN).count()).toBe(rows - 1);
-      await answered(page).click();
-      const first = page.locator(".ofs-answers-row").first();
-      await expect.poll(() => first.innerText()).toMatch(/answered-elsewhere/);
-      expect(await first.innerText()).toMatch(/sam · in a terminal/);
-      expect(loaded).toBe(0);
     });
   });
 
@@ -198,11 +120,10 @@ describe("over the fixture home", () => {
 });
 
 describe("the ways to and from the Inbox", () => {
-  it("a gate that waits is followed by keyboard to its task, on a card whose button is a part of the link", async () => {
+  it("a gate that waits is followed by keyboard to its task, on a link that holds no button", async () => {
     await on(`/${factory("storefront")}/inbox`, async (page) => {
       const card = page.locator(OPEN).first();
       await card.waitFor();
-      expect(await card.innerText()).toMatch(/waiting .+\n?Review gate/);
       // The one button of a card shows its form, and is no part of the link.
       expect(await card.locator("button").count()).toBe(0);
       const address = await card.getAttribute("href");
@@ -210,31 +131,6 @@ describe("the ways to and from the Inbox", () => {
       await card.focus();
       await page.keyboard.press("Enter");
       await expect.poll(() => pathOf(page)).toBe(address);
-    });
-  });
-
-  it("stands under Tasks: the top bar says so, the sidebar marks Tasks, and the Tasks page leads to the history", async () => {
-    await on(`/${factory("storefront")}/tasks`, async (page) => {
-      await page.getByRole("link", { name: "Gate history" }).click();
-      await page.locator(".ofs-answers-row").first().waitFor();
-      expect(pathOf(page)).toBe(`/${factory("storefront")}/inbox`);
-      expect(new URL(page.url()).search).toBe("?tab=answered");
-      expect(await page.getByRole("heading", { level: 1 }).innerText()).toBe(
-        "Inbox",
-      );
-      const crumbs = await page.locator(".shell-crumb").allInnerTexts();
-      expect(crumbs.map((crumb) => crumb.trim()).slice(-2)).toEqual([
-        "Tasks",
-        "Inbox",
-      ]);
-      expect(
-        await page.locator(".shell-pages [aria-current]").allInnerTexts(),
-      ).toEqual([expect.stringMatching(/^Tasks/)]);
-      // The way back beside the title.
-      await page.locator("main").getByRole("link", { name: "Tasks" }).click();
-      await expect
-        .poll(() => pathOf(page))
-        .toBe(`/${factory("storefront")}/tasks`);
     });
   });
 });

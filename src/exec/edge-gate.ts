@@ -14,13 +14,13 @@
  *
  * And here are the texts of the answers that led the task to a stage (`wordsBefore`): what the
  * next prompt of that stage's worker says of them, and whose they are. They too are read from the
- * log, so nothing else is recorded for it. So are the answers to what an agent asked in the middle
- * of its work (`askedAnswers`), which every later review is told.
+ * log, so nothing else is recorded for it. So are the answers every later review of the task is
+ * told (`answersForReview`).
  */
 import { isObject } from "../load/json.js";
 import type { Gate, Stage } from "../model/types.js";
 import { actorText } from "./actor.js";
-import { answererText } from "./answerer.js";
+import { answererText, APPROVAL_BY } from "./answerer.js";
 import type { EventOf, EventType, OfsEvent, PayloadMap } from "./events.js";
 import type { GateRecord } from "./store.js";
 import type { VisitLimitAnswer } from "./visit-limit-types.js";
@@ -213,7 +213,7 @@ function wordsOf(
   if (text === undefined || opened?.stage === undefined) return undefined;
   const { mode } = opened.payload;
   // The agent that asked in the middle of its work has the answer in its own conversation, a review
-  // gets it from `askedAnswers`, and `stop` at a visit limit sends the task to no stage.
+  // gets it from `answersForReview`, and `stop` at a visit limit sends the task to no stage.
   if (mode === "requested" || (mode === "limit" && choice === STOP))
     return undefined;
   const words: GateWords = {
@@ -226,48 +226,72 @@ function wordsOf(
   return words;
 }
 
-/** An answer to a gate that a stage's agent asked for in the middle of its work. */
-export interface AskedAnswer {
+/** An answer at a gate of the task, as a review is told it. */
+export interface AnswerForReview {
   gateId: string;
   stage: string;
   gate: string;
-  /** What the agent asked, in its words. */
-  question: string;
+  /** What an agent asked in the middle of its work, in its words; absent at any other gate. */
+  question?: string;
   choice?: string;
   /** Absent when the answer had none, or a blank one. */
   text?: string;
   by: string;
+  /** Time of the answer. */
+  at: string;
+}
+
+/** One answer as a review is told it; undefined for one that has nothing to say to it. */
+function forReview(
+  answered: EventOf<"gate.answered">,
+  opened: EventOf<"gate.opened"> | undefined,
+): AnswerForReview | undefined {
+  const { gateId, gate, choice, text = "", by } = answered.payload;
+  if (opened?.stage === undefined || by === APPROVAL_BY) return undefined;
+  const { mode, question, prompt } = opened.payload;
+  const asked = mode === "requested";
+  const said = text.trim() !== "";
+  if (!asked && !said) return undefined;
+  const { stage } = opened;
+  const who = whoAnswered(answered.payload);
+  const answer: AnswerForReview = {
+    gateId,
+    stage,
+    gate,
+    by: who,
+    at: answered.time,
+  };
+  // In a log older than 542 the prompt is the gate's declared one.
+  if (asked) answer.question = question ?? prompt;
+  if (choice !== undefined) answer.choice = choice;
+  if (said) answer.text = text;
+  return answer;
 }
 
 /**
- * Every answer of the task to a gate an agent asked for in the middle of its work, oldest first.
- * An answer that cancels the task is followed by no stage, so no prompt holds one. An answer whose
- * gate opened again does not count until it is answered anew.
+ * The answers at the task's gates that a review is told, oldest first: each one with a text, and
+ * each to what an agent asked in the middle of its work. All of them and not only those since the
+ * last review, because a reviewer remembers no earlier one. What a person or a delegate said
+ * counts; an answer an earlier approval gave (`APPROVAL_BY`) says nothing of its own. An answer
+ * that cancels the task is followed by no stage, so no prompt holds one. An answer whose gate
+ * opened again does not count until it is answered anew.
  */
-export function askedAnswers(events: readonly OfsEvent[]): AskedAnswer[] {
+export function answersForReview(
+  events: readonly OfsEvent[],
+): AnswerForReview[] {
   const opened = new Map<string, EventOf<"gate.opened">>();
-  const answers = new Map<string, AskedAnswer>();
+  const answers = new Map<string, AnswerForReview>();
   for (const event of events) {
     if (event.type === "gate.opened") {
-      if (event.payload.mode === "requested")
-        opened.set(event.payload.gateId, event);
+      opened.set(event.payload.gateId, event);
     } else if (event.type === "gate.reopened") {
       answers.delete(event.payload.gateId);
     } else if (event.type === "gate.answered") {
-      const { gateId, gate, choice, text } = event.payload;
-      const asked = opened.get(gateId);
-      if (asked?.stage === undefined) continue;
-      const answer: AskedAnswer = {
-        gateId,
-        stage: asked.stage,
-        gate,
-        // In a log older than 542 the prompt is the gate's declared one.
-        question: asked.payload.question ?? asked.payload.prompt,
-        by: whoAnswered(event.payload),
-      };
-      if (choice !== undefined) answer.choice = choice;
-      if (text !== undefined && text.trim() !== "") answer.text = text;
-      answers.set(gateId, answer);
+      const { gateId } = event.payload;
+      const answer = forReview(event, opened.get(gateId));
+      // Set anew, so that an answer to a gate that opened again stands at its own time.
+      answers.delete(gateId);
+      if (answer !== undefined) answers.set(gateId, answer);
     }
   }
   return [...answers.values()];

@@ -3,8 +3,8 @@
  * the diff and the runtime's evidence, under the brief of `judge.ts`. It never sees the author's
  * conversation, the author's summary or other stages' outputs, with two exceptions: the task's
  * open recorded decisions (`exec/decisions.ts`), listed as the author's words to be checked
- * against the criteria, and what an agent asked at a gate in the middle of its work, beside the
- * answer it was given (`askedAnswers`). The factory's own stage prompt is appended after the brief. Used by review stages and by `ofs bench reviewers`.
+ * against the criteria, and the answers given at the task's gates, each beside what an agent asked
+ * there in the middle of its work, if one did (`answersForReview`). The factory's own stage prompt is appended after the brief. Used by review stages and by `ofs bench reviewers`.
  */
 import { criteriaChangeText } from "../exec/answerer.js";
 import { quoted } from "../exec/prompts.js";
@@ -128,28 +128,29 @@ function decisionsSection(context: ReviewContext): string[] {
 }
 
 /**
- * What was answered at the gates an agent asked for in the middle of its work, from the event
- * log: without it a review asks again for what was decided. A task without any has no such section.
+ * What was answered at the task's gates, from the event log: without it a review judges against
+ * what was asked for before, and asks again for what was decided. A task without any has no such section.
  */
 function answersSection(context: ReviewContext): string[] {
   if (context.answers === undefined) return [];
   const lines = [
     "## Decisions given at a gate",
-    "An agent of this task asked these questions in the middle of its work, and they were answered. The runtime read them from the task's event log. A question is the agent's words. An answer is a decision of a person, or of a delegate of one, and settles the question it answers: do not ask for the same thing again.",
+    "The answers given at this task's gates, oldest first, as the runtime read them from the task's event log. An answer is a decision of a person, or of a delegate of one, and it stands: where it contradicts the request or a criterion given before it, the answer holds, and a later answer holds over an earlier one. A question is the words of an agent that asked in the middle of its work, and its answer settles it: do not ask for the same thing again.",
   ];
   for (const a of context.answers) {
     const choice = a.choice === undefined ? "" : ` \`${a.choice}\``;
-    lines.push(
-      "",
-      `Gate \`${a.gate}\` of stage \`${a.stage}\`, gate id \`${a.gateId}\`. The question:`,
-      quoted(a.question.trim()),
-      "",
-    );
+    const at = `Gate \`${a.gate}\` of stage \`${a.stage}\`, gate id \`${a.gateId}\`.`;
+    if (a.question === undefined) lines.push("", at);
+    else lines.push("", `${at} The question:`, quoted(a.question.trim()), "");
     if (a.text === undefined)
       lines.push(
-        `Answered${choice} by ${a.by}, without a text: the answer itself decides, and where it accepts what the question recommends, the recommendation holds.`,
+        `Answered${choice} by ${a.by} at ${a.at}, without a text: the answer itself decides, and where it accepts what the question recommends, the recommendation holds.`,
       );
-    else lines.push(`Answered${choice} by ${a.by}:`, quoted(a.text.trim()));
+    else
+      lines.push(
+        `Answered${choice} by ${a.by} at ${a.at}:`,
+        quoted(a.text.trim()),
+      );
   }
   return [...lines, ""];
 }

@@ -78,6 +78,7 @@ stops. "Open" means it is not defended, on purpose, and why.
 | --- | --- | --- |
 | A website, or anyone on the network, reads or acts through the control room | Defended | Loopback only; any other Host is refused; no CORS header; acting needs the session's token and the page's own origin ([`ui.md`](ui.md#security-model)) |
 | An agent answers its own gate, or cancels, retries or writes to a task | Guarded | The command refuses an agent, and the permission policy denies the command line. Text-based: a script or a variable gets past the policy ([`harness.md`](harness.md#what-the-rules-do-not-catch)) |
+| A change lands that a person should have seen | Guarded, in this repository's own factory | Its `ship` gate stays closed for some changes ([`delivery.md`](delivery.md#what-lands-without-an-answer)). See [below](#what-lands-unasked-in-this-repository) |
 | What a task's command did counts as the person's | Guarded | It is recorded as the task's, by the `OFS_TASK_ID` the command is given, also on a page it starts with `ofs ui` ([`events.md`](events.md#who-caused-an-event)). A command that clears the variable, or that starts this repository's `keep.mjs`, which leaves it out ([`deploying.md`](deploying.md#setting-it-up)), is not told from the person |
 | An agent pushes, merges or changes a pull request | Guarded | Denied by the policy; the runtime does these itself |
 | An agent destroys something outside its workspace | Guarded | Each command of a line is judged by what it changes itself: the file of a redirect, and what is given to `rm`, `mv`, `chmod`, `dd`, `git clean` and the like. It is denied when that is outside the workspace, or when the line does not tell where it is and holds a path outside or a variable. What else the line reads or says does not count. The spellings are in the tests (`test/harness/permissions-targets.test.ts`). `cp`, `tee` and other programs that write where an argument says, and what a script does, are not held ([`harness.md`](harness.md#what-a-command-changes)) |
@@ -90,6 +91,41 @@ stops. "Open" means it is not defended, on purpose, and why.
 | A hook in the repository approves a call of Antigravity before it asks | Guarded | No turn of it starts beside such a file, a request to write one is refused, and a turn in which one appears is cut ([`harness.md`](harness.md#what-of-a-repository-it-does-not-run-beside)) |
 | Malware, a hostile browser extension, another user with a shell | Open | Out of reach of a tool that runs as you |
 | A hostile plugin | Open | A plugin is code the person chose to install |
+
+### What lands unasked in this repository
+
+Since 2026-12-26 this repository's factory lands a change without a person's answer when its review
+approved it with nothing above a low note and it touches no guard (the owner's decision;
+[`delivery.md`](delivery.md#what-lands-without-an-answer) has every fact). The runtime is unchanged, and so
+is every other factory.
+
+- **Unchanged: no agent answers a gate.** The person decided once, by the rule in the factory's file, which
+  changes they are asked about. The gate is not answered for them: it does not open, and the log says so.
+- **Unchanged: a task cannot widen the rule for itself.** The gate believes the script only while every file
+  of `factory/` in the task's worktree is main's. The list of guards at the top of
+  [`facts.mjs`](../factory/ship/facts.mjs) names the rule itself, the checks, and the code of permissions,
+  secrets and answers. Every test file tagged `protection` or `data` is a guard too. This rule never lets a
+  change of a guard land unasked. It knows no other: a file that is not on the list, or a test without such
+  a tag, is no guard, whatever it does.
+- **Unchanged, and wider than it sounds: the older exception.** A change of nothing but `src/ui`,
+  `src/numbers`, `test/ui`, `test/browser`, `test/numbers` and `docs` lands unasked, as before, and the list
+  of guards is not asked. That includes this document, tests tagged `protection` there, and the rules of
+  the control room's server: which `Host` it takes and its headers (`src/ui/server/http.ts`), and that it
+  listens on loopback only (`src/ui/server/loopback.ts`). The review and the landing's tests are what
+  stands before a mistake there. Beside a change of any other file these two are guards.
+- **Unchanged: the revert of a landing.** Exactly the revert that the stage `mend` decided on lands unasked, as
+  before, also when it takes back a change of a guard outside `factory/`
+  ([`delivery.md`](delivery.md#when-the-target-branch-is-red)).
+- **Unchanged: what lands is what was checked.** The landing runs the whole gate as for an accepted
+  change.
+- **Loosened: a mistake that the implementer and the reviewer both miss** in code that is no guard now
+  reaches main without a person's look, and from there the next release ([`releasing.md`](releasing.md)).
+  That is accepted because such a change is small, can be reverted, and
+  is on a list the person can read. The facts come from the log and from git, never from
+  a model's rating of risk; the verdict and the severity of a finding are the reviewer's word.
+- **Where it stops.** A process of the same user that writes events into the store by hand can make the
+  facts hold, as it can already pass a gate (the row on the state store above). A task that a coding agent's
+  session started outside any task counts as the person's: the log cannot tell which session it was.
 
 ## Rules for a change
 

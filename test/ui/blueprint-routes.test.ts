@@ -96,6 +96,7 @@ describe("this repository's factory", () => {
       "review",
       "pages_changed",
       "deliver",
+      "ship_facts",
       "ship",
       "land",
     ]);
@@ -112,6 +113,7 @@ describe("this repository's factory", () => {
       "send_backs",
       "send_backs_record",
       "broken",
+      "test_times",
       "tested",
       "release",
       "deploy",

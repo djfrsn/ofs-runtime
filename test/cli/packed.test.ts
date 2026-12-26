@@ -22,7 +22,8 @@
  * checks the `prepare` script in the manifest. `test/cli/startup.test.ts` exercises TypeScript
  * and `scripts/bundle-cli.mjs` in the fresh build shared by the binary tests.
  */
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -30,6 +31,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
@@ -38,6 +40,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { personEnv } from "../runtime/helpers.js";
+import { json } from "../ui/helpers.js";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 /**
@@ -127,32 +130,32 @@ function importedPackages(code: string): string[] {
 /** Every path in the tarball, as `npm pack` lists them. */
 let packed: string[];
 
-describe("the packed package", () => {
-  beforeAll(() => {
-    expect(
-      existsSync(join(REPO, "dist", "cli", "main.js")),
-      "dist/cli/main.js is missing: run npm run build (npm ci runs it through prepare)",
-    ).toBe(true);
-    rmSync(UNPACKED, { recursive: true, force: true });
-    mkdirSync(UNPACKED, { recursive: true });
-    const out = npm([
-      "pack",
-      "--ignore-scripts",
-      "--json",
-      "--pack-destination",
-      UNPACKED,
-    ]);
-    const report = packReport.parse(JSON.parse(out))[0];
-    if (!report) throw new Error("npm pack reported nothing");
-    // The tarball is named by its file name, from its own folder: GNU tar (Git's, on Windows)
-    // reads a path with a drive letter as a host and a path.
-    execFileSync("tar", ["-xzf", report.filename], {
-      cwd: UNPACKED,
-      stdio: "pipe",
-    });
-    packed = report.files.map((f) => f.path);
-  }, 300_000);
+beforeAll(() => {
+  expect(
+    existsSync(join(REPO, "dist", "cli", "main.js")),
+    "dist/cli/main.js is missing: run npm run build (npm ci runs it through prepare)",
+  ).toBe(true);
+  rmSync(UNPACKED, { recursive: true, force: true });
+  mkdirSync(UNPACKED, { recursive: true });
+  const out = npm([
+    "pack",
+    "--ignore-scripts",
+    "--json",
+    "--pack-destination",
+    UNPACKED,
+  ]);
+  const report = packReport.parse(JSON.parse(out))[0];
+  if (!report) throw new Error("npm pack reported nothing");
+  // The tarball is named by its file name, from its own folder: GNU tar (Git's, on Windows)
+  // reads a path with a drive letter as a host and a path.
+  execFileSync("tar", ["-xzf", report.filename], {
+    cwd: UNPACKED,
+    stdio: "pipe",
+  });
+  packed = report.files.map((f) => f.path);
+}, 300_000);
 
+describe("the packed package", () => {
   it("holds the bundled entry, its source map and every command's modules", () => {
     expect(packed).toContain("dist/cli/main.js");
     expect(packed).toContain("dist/cli/main.js.map");
@@ -180,11 +183,12 @@ describe("the packed package", () => {
       JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")),
     );
     // Nothing runs on install; `prepare` (the path a git install and `npm pack` take) builds
-    // the file `bin` points at.
+    // the file `bin` points at, and writes down which release it is.
     expect(pkg.scripts["install"]).toBeUndefined();
     expect(pkg.scripts["postinstall"]).toBeUndefined();
     expect(pkg.scripts["prepare"]).toBe("npm run build");
     expect(pkg.scripts["build"]).toContain("scripts/bundle-cli.mjs");
+    expect(pkg.scripts["build"]).toContain("scripts/build-release.mjs");
     expect(pkg.bin["ofs"]).toBe("dist/cli/main.js");
   });
 
@@ -242,7 +246,13 @@ describe("the packed package", () => {
       });
     const version = ofs(["--version"]);
     expect([version.status, version.stderr]).toEqual([0, ""]);
-    expect(version.stdout.trim()).toBe(pkg.version);
+    // The one its build wrote down, when it knew a release: in a checkout without tags it does not.
+    const release = join(PKG, "dist", "app", "release.json");
+    const source = existsSync(release) ? release : join(PKG, "package.json");
+    const built = z
+      .object({ version: z.string() })
+      .parse(JSON.parse(readFileSync(source, "utf8")));
+    expect(version.stdout.trim()).toBe(built.version);
     const help = ofs(["--help"]);
     expect(help.status).toBe(0);
     expect(help.stdout).toContain("  tasks ");
@@ -256,4 +266,44 @@ describe("the packed package", () => {
       "valid (0 errors, 0 warnings)\n",
     ]);
   });
+});
+
+it("AC1, AC2, AC3: says the version of its build on the command line, of the runner and to the control room", async () => {
+  const file = join(PKG, "dist", "app", "release.json");
+  const before = existsSync(file) ? readFileSync(file, "utf8") : undefined;
+  // One that package.json does not have, so what read that instead is found.
+  writeFileSync(file, '{ "version": "98.7.6+5" }');
+  const env = personEnv({ OFS_HOME: temp("home"), OFS_NO_OPEN: "1" });
+  const entry = join(PKG, "dist", "cli", "main.js");
+  const ofs = (...args: string[]) =>
+    spawnSync(process.execPath, [entry, ...args], { encoding: "utf8", env })
+      .stdout;
+  const runner = spawn(
+    process.execPath,
+    [entry, "start", "--serve", "--port", "0"],
+    { env, stdio: ["ignore", "pipe", "inherit"] },
+  );
+  try {
+    let said = "";
+    for await (const text of runner.stdout.iterator({
+      destroyOnReturn: false,
+    })) {
+      said += String(text);
+      if (said.includes("runner started")) break;
+    }
+    const port = Number(/127\.0\.0\.1:(\d+)\//.exec(said)?.[1]);
+    expect(ofs("--version")).toBe("98.7.6+5\n");
+    expect(ofs("status")).toContain(", version 98.7.6+5, since ");
+    expect(await json(port, "/api/frame")).toMatchObject({
+      version: "98.7.6+5",
+    });
+  } finally {
+    if (runner.exitCode === null) {
+      const ended = once(runner, "exit");
+      runner.kill();
+      await ended;
+    }
+    if (before === undefined) rmSync(file);
+    else writeFileSync(file, before);
+  }
 });

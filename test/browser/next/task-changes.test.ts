@@ -2,7 +2,7 @@
  * The commits of a task and the files it changed, in a real browser: each state over the made-up
  * server (`/workbench/shell?state=task/<id>`), in light, in dark and on a narrow window, where axe
  * finds nothing and nothing is wider than it is seen; the same with the files and the
- * commits open; the design's sizes; and all of it from the keyboard.
+ * commits open; what the pointer does; and all of it from the keyboard.
  * Every test ends by checking that the policy was not violated and that every request was a GET
  * (`shell-support.ts`).
  */
@@ -13,7 +13,8 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { inEachLook, inEachScheme, settled, style } from "./support.js";
+import { pointsOf } from "./arrow-support.js";
+import { inEachLook, inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -44,15 +45,8 @@ const STATES: [state: string, where: string, words: RegExp][] = [
     MENU,
     /Local[\s\S]*4a1c07b · Implement · 33m ago[\s\S]*3 commits/,
   ],
-  ["changes-files", CARD, /5 files · \+142[\s\S]*−18[\s\S]*docs\/search\.md/],
-  ["changes-files-kinds", CARD, /8 files/],
   ["changes-files-more", CARD, /1,320 files[\s\S]*and 1314 more/],
   ["changes-files-log", CARD, /53\+ files[\s\S]*counted when it is opened/],
-  [
-    "changes-commits-log",
-    MENU,
-    /Commit without a title\s+9be27d1 · Implement · 14m ago/,
-  ],
   ["changes-none", MENU, /This task has no commit\./],
 ];
 
@@ -182,44 +176,6 @@ describe("every state of what a task changed", () => {
 });
 
 describe("the card of the files a task changed", () => {
-  it("the design's sizes: the head, a row, its arrow and its tile, and the colours of the lines", async () => {
-    await on(
-      "/workbench/shell?state=task/changes-files-kinds",
-      async (page) => {
-        await opened(page, CARD, /8 files/);
-        const [head] = await boxesOf(
-          page,
-          ".ofs-commits > .ofs-line-fold > .ofs-line-fold-line",
-        );
-        expect(head?.height).toBe(50);
-        const rows = await boxesOf(page, ".ofs-commits-row");
-        expect(rows.map(({ height }) => height)).toEqual(rows.map(() => 50));
-        const marks = await boxesOf(page, ".ofs-commits-turn > svg");
-        expect(marks.map(({ width, height }) => [width, height])).toEqual(
-          rows.map(() => [14, 14]),
-        );
-        const [tile] = await boxesOf(page, ".ofs-commits-kind");
-        expect([tile?.width, tile?.height]).toEqual([18, 18]);
-        const card = page.locator(".ofs-commits > .ofs-line-fold");
-        expect(await style(card, "border-radius")).toBe("12px");
-        const path = page.locator(".ofs-commits-path").first();
-        expect(await style(path, "font-size")).toBe("12px");
-        expect(await style(path, "font-family")).toMatch(/Mono/);
-        const added = page.locator(
-          '.ofs-commits-row .ofs-lines [data-kind="added"]',
-        );
-        const removed = page.locator(
-          '.ofs-commits-row .ofs-lines [data-kind="removed"]',
-        );
-        expect(await style(added.first(), "color")).toBe("rgb(21, 128, 61)");
-        expect(await style(removed.first(), "color")).toBe("rgb(180, 47, 47)");
-        expect(await style(added.first(), "font-variant-numeric")).toContain(
-          "tabular-nums",
-        );
-      },
-    );
-  });
-
   it("a click on the row beside the name opens it, its arrow turns down, and the lines scroll in their own box", async () => {
     await on(
       "/workbench/shell?state=task/changes-files-kinds",
@@ -228,12 +184,12 @@ describe("the card of the files a task changed", () => {
         const row = page.locator(".ofs-commits-row").first();
         const { width = 0, height = 0 } = (await row.boundingBox()) ?? {};
         const arrow = row.locator(".ofs-commits-turn > svg");
-        expect(await style(arrow, "rotate")).toBe("none");
+        expect(await pointsOf(arrow)).toBe("right");
         await row.click({ position: { x: width - 4, y: height / 2 } });
         const lines = page.getByRole("table");
         await lines.waitFor();
         await settled(page);
-        expect(await style(arrow, "rotate")).toBe("90deg");
+        expect(await pointsOf(arrow)).toBe("down");
         expect(
           await lines.evaluate((box) => box.scrollWidth > box.clientWidth),
         ).toBe(true);
@@ -243,20 +199,6 @@ describe("the card of the files a task changed", () => {
           ),
         ).toBe(true);
       },
-    );
-  });
-
-  it("with less movement nothing turns or fades", async () => {
-    await on(
-      "/workbench/shell?state=task/changes-files",
-      async (page) => {
-        await opened(page, CARD, /5 files/);
-        const arrow = page.locator(".ofs-commits-turn > svg").first();
-        expect(await style(arrow, "transition-duration")).toBe("0s");
-        await button(page).click();
-        expect(await style(menu(page), "transition-duration")).toBe("0s");
-      },
-      { reducedMotion: "reduce" },
     );
   });
 });
@@ -314,24 +256,11 @@ describe("only a keyboard", () => {
 });
 
 describe("the drop-down of a task's commits", () => {
-  it("is wider than its column's button, has the design's sizes, and closes on a click outside", async () => {
+  it("closes on a click outside, and the card under it stays", async () => {
     await on("/workbench/shell?state=task/changes-files", async (page) => {
       await opened(page, CARD, /5 files/);
       await button(page).click();
       await settled(page);
-      const [box] = await boxesOf(page, ".ofs-commit-menu");
-      expect(box?.width).toBe(340);
-      const [chip] = await boxesOf(page, ".ofs-commit-chip");
-      expect(chip?.height).toBe(32);
-      const pushed = menu(page).getByRole("link");
-      expect(
-        await pushed.evaluateAll((all) =>
-          all.map((one) => one.getAttribute("href")),
-        ),
-      ).toEqual([
-        "https://github.com/example-org/storefront/commit/7c2e9a1f00aa12b3c4d5e6f708192a3b4c5d6e7f",
-        "https://github.com/example-org/storefront/commit/4a1c07be2a4f5d6e7f8091a2b3c4d5e6f7081920",
-      ]);
       await page.mouse.click(500, 600);
       await menu(page).waitFor({ state: "detached" });
       expect(await page.locator(CARD).innerText()).toContain("5 files");

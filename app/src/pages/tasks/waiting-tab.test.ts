@@ -96,12 +96,15 @@ test("one at a usage limit says when it goes on, and whose limit it is as the ti
 });
 
 test("without a runner a row that waits names no time, since nothing is tried until one is on", () => {
-  const whenOf = (doing?: TaskData["doing"]) =>
+  const later = "2026-01-15T10:03:00.000Z";
+  const whenOf = (now: string, doing?: TaskData["doing"]) =>
     listOf({
-      now: since,
-      tasks: [task({ status: "waiting_retry", retryDueAt: since, doing })],
+      now,
+      tasks: [task({ status: "waiting_retry", retryDueAt: later, doing })],
       ...REST,
     })[0]?.row.pill?.when;
-  expect(whenOf()).toMatch(/^Tries again /);
-  expect(whenOf({ kind: "offline" })).toBeUndefined();
+  expect(whenOf(since)).toMatch(/^Tries again /);
+  expect(whenOf(since, { kind: "offline" })).toBeUndefined();
+  // Nor does any row name a time that has passed.
+  expect(whenOf(later)).toBeUndefined();
 });

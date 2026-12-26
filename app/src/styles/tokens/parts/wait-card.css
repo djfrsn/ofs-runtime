@@ -26,10 +26,5 @@
   --ofs-size-wait-chip-line: 2.2px;
   --ofs-size-wait-when: 124px;
   --ofs-pad-wait-note: 10px 12px;
-  --ofs-size-wait-foot: 220px;
-  --ofs-size-wait-button: 34px;
-  --ofs-pad-wait-button: 0 14px;
-  --ofs-pad-wait-button-quiet: 0 12px;
-  --ofs-size-wait-button-gap: 7px;
   --ofs-shadow-wait: 0 4px 16px rgba(0, 0, 0, 0.06);
 }

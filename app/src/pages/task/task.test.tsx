@@ -183,6 +183,18 @@ test("the pill of a state has a dot, in the head and among the facts, and that o
   expect(document.querySelector(".kit-pill-dot")).toBeNull();
 });
 
+test("a failed task asks with its two answers, and the stage that failed is open with a line for each attempt", async () => {
+  await open("failed");
+  const answers = document.querySelectorAll(
+    ".ofs-question-answers .kit-button",
+  );
+  expect([...answers].map((one) => one.textContent)).toEqual([
+    "Mark resolved",
+    "Retry",
+  ]);
+  expect(document.querySelectorAll(".ofs-stage-attempt")).toHaveLength(3);
+});
+
 test("a failed task that is resolved has no way to resolve it again", async () => {
   await open("failed");
   expect(screen.getByRole("button", { name: "Mark resolved" })).toBeTruthy();
@@ -302,7 +314,7 @@ test("the stage a task is in says what happens now, in the words of its card in 
   expect(words.state).toBe("Checks running");
   expect(main()).toContain(`ImplementVisit 2${words.state}`);
   expect(main()).not.toContain("2 of 3 done");
-  const line = document.querySelector(".ofs-stage-row .ofs-stage-said");
+  const line = document.querySelector(".ofs-stage-row .ofs-stage-fold");
   if (line === null) throw new Error("no line");
   expect(cardOf(line)).toMatchObject({ Check: "browser", Done: "2 of 3" });
 });

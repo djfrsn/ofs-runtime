@@ -96,7 +96,8 @@ the number of its tasks that wait for a person on it; what runs is not said ther
 then, on the Dashboard and on every page of a factory, three numbers of the last 30 days; then whether a
 runner is online, which opens what that means and the command that starts one, and which reads
 "Handing over, 2 steps left" while another runner [takes over](execution.md#a-runner-that-takes-over);
-then the runtime's version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
+then the runtime's version, `0.4.2+3` for a build that is three commits ahead of the release 0.4.2
+([`releasing.md`](releasing.md#the-version-a-build-says)). While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 On the page of a task the way to it begins with the list ("Tasks / Add gift messages") and does not
 name the factory, which the sidebar and the window's title say. A step that has no room is cut, and is
 whole while it is pointed at or has the keyboard's focus.
@@ -634,8 +635,9 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   it give one trial from [the files it keeps](measure.md#what-a-trial-keeps), by its cell; a request
   names a file or a turn only by what the trial kept, and the judge's grade is in no answer. The
   agent of a later trial could [read all of it here too](measure.md#what-the-agent-can-reach). In these
-  texts, which an agent and its commands wrote, the state folder, the factory's folder, the mapped checkouts and the person's home are replaced by a name; the lines of a
-  changed file are as the agent left them.
+  texts, which an agent and its commands wrote, the state folder, the factory's folder, the mapped
+  checkouts and the person's home are replaced by a name; the lines of a changed file are as the agent
+  left them.
   `GET /api/bench-source?factory=<id>` lists the branches of the factory's repository, with git
   commands that only read and fetch nothing; a request from another site is refused.
   `GET /api/factory/<id>/branches` lists the branches every repository of the factory has, for
@@ -1029,6 +1031,14 @@ route answers, exactly as `ofs cancel` does ([`cli.md`](cli.md)): they are comma
 files declare, run with the environment the machine config lets commands have, and the request
 takes as long as they do. A task a runner is working on is stopped by that runner, which runs the
 steps itself. The page asks once before it cancels, and before it marks a task resolved.
+
+**The answer to a version** is `POST /api/act/version`, behind the same checks. Its body is `factory` (the id),
+`version` (its name or its commit), `done` (the tasks the page showed that work) and `wrong` (`task` and `note`
+of each that does not). It goes through the function `ofs done` calls, so all of it is recorded or nothing
+([`execution.md`](execution.md#marking-a-version-done)). The answer is how many tasks are `done` and `reopened`,
+both 0 when it was recorded before, and `runnerAlive`. A session that is nobody, and a delegate without the rules,
+is answered 403; a factory or a task that is not there 404; an answer that disagrees with what was said meanwhile, and a version that was
+not released or not fetched, 409. Every refusal carries the `ofs done` command.
 
 **A check of a merged change** is `POST /api/act/task/qa`, behind the same checks. Its body
 (`src/app/act-qa.ts`) is `task` (whatever [`ofs qa`](cli.md#ofs-qa-task-accepted--returned--not-checked---found-what---from-file---fix---json)

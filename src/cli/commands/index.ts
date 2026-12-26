@@ -52,6 +52,7 @@ import { autonomyCommand } from "./autonomy.js";
 import { execCommand, poolCommand } from "./pool.js";
 import { qaCommand } from "./qa.js";
 import { markCommand } from "./mark.js";
+import { doneCommand } from "./done.js";
 import { queueCommand } from "./queue.js";
 
 /** Every CLI command, in help order. Later milestones append theirs here. */
@@ -111,5 +112,6 @@ export const commands: readonly CliCommand[] = [
   poolCommand,
   qaCommand,
   markCommand,
+  doneCommand,
   queueCommand,
 ];

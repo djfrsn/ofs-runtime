@@ -62,6 +62,7 @@ export const SECTIONS: DrawnSection[] = [
       "Machine, a change is refused",
       "Machine, for a delegate",
       "Machine, each factory has its own slots",
+      "Machine, a queue that cannot be read",
       "Machine, the runner not running",
       "Machine, read from a branch",
       "Machine, a branch that cannot be read",

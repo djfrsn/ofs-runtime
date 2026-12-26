@@ -55,7 +55,6 @@ export default defineConfig({
         "../src/app/view-components.ts",
         "../src/app/view-parts.ts",
         "../src/app/place.ts",
-        "../src/model/model-name.ts",
         "../src/app/act.ts",
         "../src/app/act-queue.ts",
         "../src/app/act-bench.ts",

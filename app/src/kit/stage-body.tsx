@@ -13,8 +13,8 @@ import { SaysMore } from "./says-more.tsx";
 import {
   StageAgain,
   type StageFold,
+  StageGo,
   StageOpener,
-  StageTalk,
 } from "./stage-list.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import { StageName } from "./stage-name.tsx";
@@ -58,10 +58,10 @@ export const RuntimeRow = (props: {
   readonly visit?: number | undefined;
   /** With it a press on the row opens and closes the stage. */
   readonly fold?: StageFold | undefined;
-  /** The address of the conversation of a worker that had a part in it. */
-  readonly talk?: string | undefined;
+  /** The address of its page, where a worker is at the stage. */
+  readonly to?: string | undefined;
 }) => {
-  const { name, end, fold, talk, facts } = props;
+  const { name, end, fold, to, facts } = props;
   const named = (
     <>
       <span className="ofs-body-tile" data-tile={props.tile}>
@@ -93,7 +93,7 @@ export const RuntimeRow = (props: {
       {end === "done" && <RecordIcon name="done" />}
       {end === "fail" && <RecordIcon name="cross" />}
       <span className="kit-spoken">: {END_WORD[end]}</span>
-      {talk !== undefined && <StageTalk name={name} to={talk} />}
+      {to !== undefined && <StageGo name={name} visit={props.visit} to={to} />}
     </li>
   );
 };

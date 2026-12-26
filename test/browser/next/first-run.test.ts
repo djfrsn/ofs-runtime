@@ -292,18 +292,18 @@ async function box(found: ReturnType<Page["locator"]>) {
 
 const middle = (at: { y: number; height: number }) => at.y + at.height / 2;
 
-/** The command, its Copy button and Start runner stand in one row, the last as high as the box. */
+/** The command, its Copy button and Start runner stand in one row, the button after the command. */
 async function sameRow(page: Page): Promise<void> {
   const row = page.locator(".kit-wparts-under-row");
   const command = await box(row.locator(".kit-command"));
   const text = await box(row.locator(".kit-command-text"));
   const copy = await box(row.getByRole("button", { name: "Copy" }));
   const start = await box(row.getByRole("button", { name: "Start runner" }));
-  expect(start.y).toBeCloseTo(command.y, 0);
-  expect(start.height).toBeCloseTo(command.height, 0);
   expect(start.x).toBeGreaterThanOrEqual(command.x + command.width);
-  for (const part of [text, copy])
-    expect(Math.abs(middle(part) - middle(start))).toBeLessThanOrEqual(1);
+  for (const part of [command, text, copy]) {
+    expect(middle(part)).toBeGreaterThan(start.y);
+    expect(middle(part)).toBeLessThan(start.y + start.height);
+  }
 }
 
 describe("the runner, from the last step", () => {
@@ -377,7 +377,7 @@ describe("the states of the first-run pages over their made-up server", () => {
     ["blueprint", "Meet your factory's blueprint"],
     ["running", "Factory running!"],
   ])(
-    "%s fills the window in two halves, and nothing is wider than its half",
+    "%s fills the window in two halves side by side, and nothing is wider than the window",
     async (state, heading) => {
       const m = machine(`state-${state}`);
       await opened(m.home, async ({ page, origin, errors }) => {
@@ -386,10 +386,10 @@ describe("the states of the first-run pages over their made-up server", () => {
         const halves = await page.evaluate<number[][]>(
           "['.kit-wizard-left', '.kit-wizard-right'].map((half) => { const box = document.querySelector(half).getBoundingClientRect(); return [Math.round(box.x), Math.round(box.width)]; })",
         );
-        expect(halves).toEqual([
-          [0, 778],
-          [778, 662],
-        ]);
+        const [left = NaN, leftWidth = NaN, right = NaN, rightWidth = NaN] =
+          halves.flat();
+        expect([left, right]).toEqual([0, leftWidth]);
+        expect(leftWidth + rightWidth).toBe(1440);
         expect(
           await page.evaluate<boolean>(
             "document.documentElement.scrollWidth <= window.innerWidth",

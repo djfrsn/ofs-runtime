@@ -66,14 +66,17 @@ const PAGE_NAME = /^(?:[\w.~-]|%(?!2[ef]|5c|00)[\da-f]{2})+$/i;
  * Whether a path is an address of the page itself (`/<factory>/<page>` and deeper, or the workbench
  * of its design). The page reads the address and says when there is nothing at it; the path never
  * chooses a file. A path that names one (its last name has a dot) is no address of the page, so a
- * file that is not there is a 404. Neither is one whose first name has a dot: no factory id does.
+ * file that is not there is a 404, but for a released version, whose name has dots of its own
+ * (`/<factory>/inbox/1.4.0`). Neither is one whose first name has a dot: no factory id does.
  */
 function isPageAddress(path: string): boolean {
   if (path === "/") return true;
   const names = path.replace(/\/$/, "").split("/").slice(1);
+  const isVersion = names.length === 3 && names[1] === "inbox";
+  const undotted = isVersion ? [names.at(0)] : [names.at(0), names.at(-1)];
   return (
     names.every((name) => PAGE_NAME.test(name)) &&
-    [names.at(0), names.at(-1)].every((name) => name?.includes(".") === false)
+    undotted.every((name) => name?.includes(".") === false)
   );
 }
 

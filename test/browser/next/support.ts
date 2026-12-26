@@ -283,7 +283,7 @@ export async function expectRing(
   );
 }
 
-export interface Move {
+interface Move {
   /** The class of the part, with the pseudo-element if it is one. */
   part: string;
   /** The property of a transition, or the name of an animation. */

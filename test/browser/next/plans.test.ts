@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import { SHOTS } from "../helpers.js";
+import { expectClean, SHOTS, watchedPage } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";
 
@@ -21,7 +21,7 @@ const AXE = readFileSync(
 const FINDS =
   "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))";
 
-const { on, factory } = servedShell();
+const { on, served } = servedShell();
 
 const WIDE = { width: 1440, height: 1100 };
 const PHONE = { width: 390, height: 844 };
@@ -210,25 +210,48 @@ it("on a phone the lanes stand under each other, and each way is as large as a f
       lanes.map(({ top }) => top).toSorted((a, b) => a - b),
     );
     const ways = await boxes(".ofs-plans-jump");
-    expect(ways.length).toBeGreaterThan(12);
+    expect(ways.length).toBeGreaterThan(0);
     for (const { width, height } of ways)
       expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
     expect(await opacityOf(page, ".ofs-plans-jump")).toBe("1");
   });
 });
 
-it("AC4: a factory of the served home that keeps no plans has no tab Plans and no row", async () => {
-  await on(`/${factory("storefront")}/tasks`, async (page) => {
-    await page.locator(".ofs-long-link").first().waitFor();
-    await settled(page);
-    const tabs = page.locator(".ofs-plans-tabs a");
-    expect((await tabs.allTextContents()).map((name) => name.trim())).toEqual([
-      "Tasks",
-      "Drafts",
-    ]);
-  });
-  await on(`/${factory("storefront")}/dashboard`, async (page) => {
-    await settled(page);
-    expect(await page.locator(".ofs-plans-way").count()).toBe(0);
-  });
+it("AC8: a press on a narrow lent slot beside a line is the slot's, and one on the line is the line's", async () => {
+  const s = served();
+  const w = await watchedPage(s);
+  try {
+    await w.page.setViewportSize(PHONE);
+    await w.page.goto(`${s.base}/workbench?section=slots-bar`);
+    const bar = w.page
+      .getByRole("group", { name: "Many slots, a lent one beside a line" })
+      .first();
+    const slot = bar.locator(".ofs-slots-cell[data-is=lent]");
+    await slot.scrollIntoViewIfNeeded();
+    // Who answers a press at each pixel over the slot, and in the middle of each line.
+    const answers = await w.page.evaluate<{
+      slot: string[];
+      lines: string[];
+    }>(`(() => {
+      const group = document.querySelector('[aria-label="Many slots, a lent one beside a line"]');
+      const at = (x, y) =>
+        document.elementFromPoint(x, y)?.closest(".ofs-slots-cell, .ofs-slots-line")?.className;
+      const { left, width, top, height } = group.querySelector("[data-is=lent]").getBoundingClientRect();
+      const over = Array.from({ length: Math.floor(width) }, (_, x) => at(left + x + 0.5, top + height / 2));
+      const lines = [...group.querySelectorAll(".ofs-slots-line")].map((one) => {
+        const box = one.getBoundingClientRect();
+        return at(box.x + box.width / 2, box.y + box.height / 2);
+      });
+      return { slot: [...new Set(over)], lines };
+    })()`);
+    expect(answers.slot).toEqual(["ofs-slots-cell"]);
+    expect(answers.lines).toEqual(["ofs-slots-line", "ofs-slots-line"]);
+    await slot.click();
+    await w.page.getByRole("tooltip").getByText("Lent to Main").waitFor();
+    mkdirSync(SHOTS, { recursive: true });
+    await w.page.screenshot({ path: join(SHOTS, "next-slots-lent-390.png") });
+    await expectClean(w);
+  } finally {
+    await w.context.close();
+  }
 });

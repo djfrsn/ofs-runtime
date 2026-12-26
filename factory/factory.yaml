@@ -4,8 +4,9 @@ description: >-
   The factory this repository uses for its own changes. It merges first and goes on testing after
   (docs/delivery.md, "How this factory lands a change"). An implementer makes the change and runs the
   tests it can affect, another model reviews it in a new session, and the runtime opens the pull
-  request. A person decides at the `ship` gate whether to merge it; changes that touch only the
-  control room and the documents skip the question. The runtime then runs the whole check once on
+  request. A person decides at the `ship` gate whether to merge it. Changes that touch only the
+  control room and the documents skip the question, and so do changes that their review approved with
+  nothing above a low note and that touch no guard. The runtime then runs the whole check once on
   main's newest commit, with every change that waits, and pushes: the task is completed when its
   change is on main. There Linux, Windows and the browser suite test the newest commit, and the
   automation `self-healing` starts a repair for what fails.
@@ -552,7 +553,7 @@ blueprint:
             when: { output: delivered, equals: nothing }
         # The next repair of main, after one that landed and did not help, is another change than the
         # one a person accepted.
-        - stage: ship
+        - stage: ship_facts
           when: An earlier repair of main landed, and this is the next one.
           x-ofs:
             when: { output: result, of: mend, in: [again, ask] }
@@ -564,13 +565,49 @@ blueprint:
           when: The ship gate was answered 'ship' for this change and the landing sent it back.
           x-ofs:
             when: { gate: ship, of: ship, equals: ship }
-        - stage: ship
+        - stage: ship_facts
           when: Any other change.
+
+    # Reads from the log and from git whether the change may land without a person's answer
+    # (docs/delivery.md, "What lands without an answer"). Its outputs are the record of the facts, which
+    # `node factory/ship/facts.mjs --list` reads, and tell the note what opens the gate. It decides
+    # nothing: the gate `ship` below asks the same script again. No model is called.
+    ship_facts:
+      worker: reporter
+      description: >-
+        Reads from the log and from git whether the change may land without a person's answer. No
+        model is asked.
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it notes the facts that decide whether a
+        person is asked about this change.
+      outputs: >-
+        { "asks": true | false, "why": "the first fact that does not hold", "line": "what the note
+        starts with then", "facts": [...], "findings": 0, "files": [...] }
+      x-ofs:
+        run:
+          shell: sh
+          # A branch that could not take in main may have been cut before the script was there.
+          command: |
+            if [ -f factory/ship/facts.mjs ]; then
+              node factory/ship/facts.mjs --record
+            else
+              printf '{"on":false,"asks":true,"why":"this branch has no factory/ship/","line":null}' > "$OFS_OUTPUTS_FILE"
+            fi
+          timeoutSeconds: 300
+          weight: 0
+          # It reads, and writes its outputs: safe to run again after a stop.
+          rerun: true
+          env:
+            # To turn the rule off, write "off" here. Every change then waits at the ship gate, except
+            # one of the control room and the documents alone, and the revert of a landing.
+            SHIP_UNASKED: "on"
+      to: ship
 
     ship:
       description: >-
-        Writes the note for the person who decides whether the change is merged, and asks them. Changes
-        to the control room and the documents alone pass without asking.
+        Writes the note for the person who decides whether the change is merged, and asks them. A change
+        to the control room and the documents alone passes without asking, and so does one that its
+        review approved with only low notes and that touches no guard.
       worker: reporter
       prompt:
         file: stages/ship.md
@@ -586,7 +623,8 @@ blueprint:
         # given the outputs it judges, so this one reads them in the task's log, where the step
         # before it left them. What it prints is what the agent is told. It stands here and not in a
         # script, which would be the task's own: a task could change it, and a revert of the commit
-        # that added it would not have it.
+        # that added it would not have it. Only the line of `facts.mjs` comes from the task's own copy:
+        # a task that changed the copy may choose that line, and its gate opens all the same.
         checks:
           - name: note
             run: >-
@@ -600,7 +638,10 @@ blueprint:
               if(!note.trim())say('The note is empty.');
               if(url&&first.trim()!==url)say('The first line of the note must be the address of the pull request of this task and nothing else: '+url);
               if(url&&!rest.join('').trim())say('The note has nothing after the address. Write the note itself below it.');
-              if(!url&&/https?:\/\//i.test(note))say('This task has no pull request, so the note must hold no address.')"
+              if(!url&&/https?:\/\//i.test(note))say('This task has no pull request, so the note must hold no address.');
+              const why=require('node:child_process').spawnSync(process.execPath,['factory/ship/facts.mjs','--why'],{encoding:'utf8',timeout:60000});
+              const line=why.status===0?why.stdout.trim():'';
+              if(line&&(url?rest:[first,...rest]).find(l=>l.trim())?.trim()!==line)say('The first line of the note'+(url?' below the address':'')+' must be this one, as it is, with the note itself below it: '+line)"
             timeoutSeconds: 120
             # It only reads the log.
             weight: 0
@@ -617,14 +658,15 @@ blueprint:
           x-ofs:
             answers: [ship, rework]
             # Computed by the runtime, not by a model: the gate opens when the task changed any
-            # file outside the control room and the documents. The base is `OFS_TASK_BASE`, the
+            # file outside the control room and the documents, unless `facts.mjs` ends with 0 (the
+            # stage `ship_facts` above, which also turns that off). The base is `OFS_TASK_BASE`, the
             # commit this task's workspace was prepared at as the runtime's own log holds it, so
             # a ref the task moved in its worktree cannot change the answer; without it the gate
             # opens. One `node` call, so this machine's shell — `cmd.exe` on Windows — runs the
             # same line, and nothing of it is expanded by either shell (decision 351).
             # `mend.mjs unasked` ends with 0 for one change only: exactly the revert that the stage
-            # `mend` decided on, as the runtime's log has it. The gate then stays closed. The script is
-            # the task's own, so it is asked only while every file of `factory/` there, untracked ones
+            # `mend` decided on, as the runtime's log has it. The gate then stays closed. Both scripts are
+            # the task's own, so they are asked only while every file of `factory/` there, untracked ones
             # too, is main's at OFS_TASK_BASE: no task closes its own gate. The files are read and
             # hashed here, not by `git diff`, which believes an index and a configuration that the task
             # can write. A link is a difference too: a script imports from beside its real file.
@@ -637,12 +679,13 @@ blueprint:
                 .map(f=>[f.isFile(),p.join(f.parentPath,f.name)]).map(([is,f])=>(is?id(f):'not a file')+' '+f.split(p.sep).join('/')).sort().join();
                 const there=()=>s('git',['--no-replace-objects','ls-tree','-r',b,'--','factory'],{encoding:'utf8'}).stdout
                 .trim().split('\n').map(l=>l.split(/\s/).slice(2).join(' ')).sort().join();
-                let ok=false;try{ok=Boolean(b)&&here()===there()&&s(process.execPath,['factory/land/mend.mjs','unasked','main'],{stdio:'ignore'}).status===0}catch{}
-                if(ok)process.exit(1);if(!b)process.exit(0);
+                let own=false;try{own=Boolean(b)&&here()===there()}catch{}
+                const holds=(...a)=>own&&s(process.execPath,a,{stdio:'ignore',timeout:240000}).status===0;
+                if(holds('factory/land/mend.mjs','unasked','main'))process.exit(1);if(!b)process.exit(0);
                 const a=['diff','--quiet',b,'HEAD','--','.'];
-                for(const p of ['src/ui','src/numbers','test/ui','test/browser','test/numbers','docs'])a.push(':(exclude)'+p);
+                for(const p of ['src/ui','src/numbers','test/ui','test/browser','test/numbers','test/weights','docs'])a.push(':(exclude)'+p);
                 const r=require('node:child_process').spawnSync('git',a,{stdio:'ignore'});
-                process.exit(r.status===0?1:0)"
+                process.exit(r.status===0||holds('factory/ship/facts.mjs')?1:0)"
       to:
         # Decided by the person's answer, in code: no model picks this edge (docs/execution.md).
         - stage: implement
@@ -762,7 +805,7 @@ blueprint:
             when: { output: result, equals: broken }
         # What no agent can mend: the rules of main refused the push, a check could not be started,
         # or the settings do not fit. A person decides, with the reason in the note.
-        - stage: ship
+        - stage: ship_facts
           when: Main did not take the push, or the check could not be run.
           x-ofs:
             when: { output: result, equals: failed }
@@ -876,6 +919,36 @@ blueprint:
           when: It passed when it ran again, main is green already, or the repair helped.
           x-ofs:
             when: { output: result, in: [flaky, green, helped] }
+
+    # Entered only by the task that the automation `test-times` starts (automations/test-times/automation.md).
+    # No agent turn: the recorded times are written from the reports of main's newest green run.
+    test_times:
+      description: >-
+        Writes the recorded times that deal the test files to CI's runners, from main's newest green run.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it writes the recorded test times and
+        commits them.
+      outputs: '{ "result": "refreshed" }, or { "result": "nothing", "reason": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/checking/times.mjs write
+          timeoutSeconds: 900
+          weight: 0
+          # It writes the same files from the newest run and commits only a difference.
+          rerun: true
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 60, timeoutSeconds: 3600 }
+      to:
+        - stage: deliver
+          when: The times changed.
+          x-ofs:
+            when: { output: result, equals: refreshed }
+        - stage: end
+          when: The times are fresh already.
+          x-ofs:
+            when: { output: result, equals: nothing }
 
     # Entered only by the task that the automation `releases` starts for a tested commit of main
     # (docs/releasing.md). Two commands and no agent turn.

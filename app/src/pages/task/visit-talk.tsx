@@ -1,5 +1,6 @@
 /**
- * The conversation of a visit, opened in place on its page: turn by turn what the agent was sent,
+ * The conversation of a visit, opened in place on its page and, with the same entries, under its
+ * worker's line in the timeline (`worker-talk.tsx`): turn by turn what the agent was sent,
  * each thing it did with what came back (`talk-entry.tsx`), what it thought and what it said at the
  * end. The address says whether it is open. All of that is recorded once a turn has ended; until
  * then its calls and its newest thoughts are, and what a running call wrote last.
@@ -116,10 +117,12 @@ function entriesOf(
   ];
 }
 
-function Entries(props: {
+/** The entries of a visit's conversation, in the window they scroll in. */
+export function Entries(props: {
   readonly task: TaskData;
   readonly n: number;
   readonly label: string;
+  /** The stage is at work: more is coming. */
   readonly live: boolean;
   readonly now: string;
 }) {
@@ -129,9 +132,13 @@ function Entries(props: {
     conversationQuery(ask, { factory: task.factory.id, task: task.id }, n),
   );
   // As it was opened: a stage that ends while its end is read does not go back to its start.
-  const { thought, reached } = useAskedThought();
+  const { thought, reached } = useAskedThought(n);
+  // One that waits or is held goes on later: until its end it begins at the newest and follows it.
+  const goesOn =
+    task.finishedAt === undefined &&
+    task.stageVisits[n - 1]?.endedAt === undefined;
   // The window that follows is the one that can go to an entry.
-  const [follows] = useState(props.live || thought !== undefined);
+  const [follows] = useState(goesOn || thought !== undefined);
   const [choices] = useState(newChoices);
   const turns = useMemo(
     () =>

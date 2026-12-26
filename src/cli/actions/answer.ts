@@ -170,6 +170,27 @@ function readRequest(
   }
 }
 
+/** Words that name a criterion: `AC4`, `criterion 4`. They remove none; only a flag does. */
+const NAMES_CRITERION = /\bAC\d+\b|\bcriteri(?:on|a) #?\d+\b/i;
+
+/**
+ * The line for an answer whose text names a criterion and that removed none; empty for any other.
+ * Called before the answer is recorded, and what it returns after it.
+ */
+function noneRemovedLine(answer: GateAnswer): () => string {
+  const removed: string[] = [];
+  const { onCriteria, text = "" } = answer;
+  if (onCriteria !== undefined)
+    answer.onCriteria = (after) => {
+      for (const op of after.ops) if (op.op === "remove") removed.push(op.id);
+      onCriteria(after);
+    };
+  return () =>
+    removed.length === 0 && NAMES_CRITERION.test(text)
+      ? "no criterion was removed: an answer removes one with --remove-criterion <id>\n"
+      : "";
+}
+
 export function answerAction(
   context: CliContext,
   gateId: string,
@@ -189,6 +210,7 @@ export function answerAction(
       io.stderr(`error: ${problem}\n`);
       return EXIT.usage;
     }
+    const noneRemoved = noneRemovedLine(answer);
     const recorded = await recordAnswer(context, runtime, gateId, answer, opts);
     const { gate, started } = recorded;
     if (opts.json && !opts.run) {
@@ -197,7 +219,7 @@ export function answerAction(
     }
     if (!opts.json)
       io.stdout(
-        `answered gate ${gate.gate} (${gate.id}) of ${taskName(gate.taskId, gate.ticket)} in ${gate.factory.name}${gate.delegate === undefined ? "" : ` as ${answererText(gate.answeredBy ?? "", gate.delegate)}`}${runsToText(opts.to)}\n`,
+        `answered gate ${gate.gate} (${gate.id}) of ${taskName(gate.taskId, gate.ticket)} in ${gate.factory.name}${gate.delegate === undefined ? "" : ` as ${answererText(gate.answeredBy ?? "", gate.delegate)}`}${runsToText(opts.to)}\n${noneRemoved()}`,
       );
     if (!opts.json && started !== undefined)
       io.stdout(

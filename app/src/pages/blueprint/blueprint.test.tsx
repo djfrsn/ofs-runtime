@@ -1,5 +1,11 @@
 /** What the Blueprint says and does, in the frame over its made-up server; its look: `test/browser/next/`. */
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { BENCH } from "./blueprint.bench.ts";
 import {
@@ -102,6 +108,23 @@ test("the whole blueprint: the title for a reader, every box, the lists, and wha
   expect(within(panel()).getByRole("tab", { name: "Tasks 6" })).toBeTruthy();
   expect(main().textContent).not.toMatch(/\bruns?\b/i);
 });
+
+test.each(["Permissions", "Reviewers"])(
+  "%s, not built yet, says so to the keyboard, and a press does nothing",
+  async (name) => {
+    const server = await open("overview");
+    const was = server.services.addresses.current();
+    const off = within(panel()).getByRole("button", {
+      name: `${name}: not built yet`,
+    });
+    act(() => off.focus());
+    await pass();
+    expect(screen.getByRole("tooltip").textContent).toBe("Not built yet");
+    await press(off);
+    expect(server.services.addresses.current()).toBe(was);
+    expect(panel().getAttribute("aria-label")).toBe("About the blueprint");
+  },
+);
 
 test("a stage is chosen by a press, is in the address, and Escape lets go of it", async () => {
   const server = await open("overview");

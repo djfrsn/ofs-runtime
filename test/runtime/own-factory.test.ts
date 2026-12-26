@@ -85,7 +85,7 @@ const StageOutputs = z.looseObject({
 
 /** The stages of one approved round, up to its delivery, and those after it that ask. */
 const ROUND = ["implement", "review", "pages_changed", "deliver"];
-const ASKS = ["ship"];
+const ASKS = ["ship_facts", "ship"];
 
 /** The change of a task that touches code, and one that touches the documents only. */
 const CODE = (visit: number) => ({

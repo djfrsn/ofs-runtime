@@ -227,6 +227,9 @@ test("what the runtime cannot do is drawn off: Settings and the benchmarks' cost
   expect(
     costs.querySelector('.kit-amount[aria-disabled="true"]')?.textContent,
   ).toBe("Benchmarks–not built yet");
+  act(() => costs.querySelector<HTMLElement>(".kit-amount-off")?.focus());
+  await pass();
+  expect(screen.getByRole("tooltip").textContent).toBe("Not built yet");
 });
 
 test("each pattern says how far it is towards a proposal", async () => {

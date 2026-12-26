@@ -626,7 +626,8 @@ After the stage turn, in this order:
    rejected with the errors. **Choice:** formats (`format: uri`, ...) are not
    checked.
    What the result says in `complaints` is recorded with the accepted outputs and decides nothing
-   ([`complaints.md`](complaints.md)).
+   ([`complaints.md`](complaints.md)). So is the line in `try`, where the stage is asked for one
+   ([below](#marking-a-version-done)).
 4. Run each `x-ofs.checks` command in the task workspace (this machine's
    shell via `spawn(shell)`: `/bin/sh`, and `cmd.exe` on Windows, where a check
    written for `sh` does not run; async, killed with what it started at
@@ -1308,6 +1309,12 @@ folder, or absolute (decision `D-steps-start-1`).
   finally step starts in the workspace folder.
 - A task whose workspace an earlier version of the runtime prepared ends as it began: its steps
   start in the workspace folder, and every `cwd` is relative to it.
+- With one repository, a command written for the workspace folder has to change: `cd web-app && npm ci`
+  is now `npm ci`, and `--prefix web-app/app` is `--prefix app`. `ofs validate` looks only at `cwd` for
+  this, and says nothing of such a command.
+- With one repository, a file that a step writes by a relative path is in the worktree. Unless git
+  ignores it, it is committed with the task's work when the task goes on, after `ofs retry` for one.
+  Write a log under `$OFS_HOME`, as the example above does.
 
 **A step changes nothing.** One that fails, times out or cannot be started is
 logged (`finally.ended` with its exit code and where its output is) and the
@@ -1890,6 +1897,48 @@ script on this machine can run it.
 What was said of a commit is kept, with a task or without (`commit-marks.ts`); `ofs mark` without
 arguments lists it. A task's own marks are in its log as `mark.given`.
 
+#### Marking a version done
+
+A person tries a released version and not one task after another. So when a factory has a mark under
+`personMarks` and releases a version, its [Inbox](ui/inbox.md#a-version) has one entry for the version,
+with the tasks in it that lack such a mark, and
+[`ofs done`](cli.md#ofs-done-version---wrong-tasktext----factory-f---as-delegate---json) lists the same.
+
+**A version** is what a task's log says was released: an accepted output with `result: released`, a
+`version` and a `commit`, as a landing says `result: merged`. A command stage or an agent can write it;
+no plugin and no code forge takes part. A version that was released in no task of the factory is not seen.
+Nothing is stored of it, so what waits is read from the logs and from git each time (`versions.ts`).
+
+**A task waits** in a version when all of this holds:
+
+- it completed or failed, and landed a change, as [a green mark](#marks) asks for;
+- the version's commit is that of its landed change or a newer one;
+- a mark under `personMarks` of its own recorded states is missing, or was given red for a commit the
+  version holds.
+
+Only the newest version whose commit this machine's checkout has is shown, one for each checkout. It
+holds what the one before it held, so a version nobody answered gives its tasks to the next. The
+exception is a release from an older branch: it shows the tasks it holds, and the others are back with
+the next version that has them. A version whose commit was not fetched is passed over until it is; git
+is asked for it again after 30 seconds.
+
+**What to try** is one line for each task, 120 characters at most. In a factory with a mark under
+`personMarks` the prompt of a stage that changes files asks for it, as `try` beside the `outputs` of the
+result. It is recorded as `mark.try_suggested` and can never refuse a result. Without one the
+line is the first criterion the [proof plan](proof.md) shows with a screenshot or a video, else
+the task's first criterion.
+
+**The answer** calls each task done or says what is wrong with it. A task that is done gets every mark
+under `personMarks` it lacks, green, for the version's commit. One with a note is opened again with the note as
+the reason, as `ofs reopen` does, at the stage that command would choose; it runs when a runner takes it, or with
+`ofs resume`. It is all written in one transaction in which each task is looked at once more:
+
+- stopped halfway, nothing was written;
+- the same answer again, or from a second window, changes nothing and succeeds;
+- an answer that says something else of a task than what was said meanwhile is refused whole.
+
+It is a person's, or a delegate's with the command `mark`, and `reopen` too when something is wrong.
+
 ### Context of a stage turn
 
 The prompt holds the task request, the documents attached to the task (see
@@ -2414,7 +2463,8 @@ running steps. It keeps a row of its own beside the lock, with its heartbeat, un
 - **When a runner is silent**, its process being there with a heartbeat over a minute old, it is not
   taken for gone: after a sleep it goes on where it was. A start waits for its next heartbeat, for
   the time of two (half a minute). Then it is a live runner like any other; if none comes, the start
-  is refused. So two runners never both start steps. Only when the process with its id began after
+  is refused. So two runners never both start steps. When a process that hangs keeps `runtime.db`
+  locked, a start waits for the lock within the same time and is then refused with code 2 too. Only when the process with its id began after
   its last heartbeat (another program has the id by now) is the runner gone. A runner that is
   silent while it hands over is still asked by `ofs stop`, and the new one does not wait for what it
   does beside its tasks.

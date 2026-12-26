@@ -1067,9 +1067,11 @@ Module: [`mark.ts`](../src/exec/events/mark.ts).
 
 | Type | Payload |
 | --- | --- |
-| `mark.given` | `mark` (its name in the factory's `x-ofs.states`), `result` (`green` or `red`), `commit` (the full id of the commit it was said of: the task's landed one or a newer one, or any for a red one that named the task), `link?`, `reason?`, `by`, `delegate?`, `channel`, `interactive?`, `actor?` (who said it), and for a delegate that gave a person's mark `for` and `rule`, as on a delegate's other commands. Written by `ofs mark` into each task that gets the mark |
+| `mark.given` | `mark` (its name in the factory's `x-ofs.states`), `result` (`green` or `red`), `commit` (the full id of the commit it was said of: the task's landed one or a newer one, or any for a red one that named the task), `link?`, `reason?`, `by`, `delegate?`, `channel`, `interactive?`, `actor?` (who said it), and for a delegate that gave a person's mark `for` and `rule`, as on a delegate's other commands. Written by `ofs mark` into each task that gets the mark, and by `ofs done` and the control room's `POST /api/act/version` into each task called done |
+| `mark.try_suggested` | `visit` (of the stage whose result said it), `text` (one line of at most 120 characters: what a person opens or does to see that the change works). Written with the accepted result, in a factory whose states name a mark under `personMarks`, and not again for the same words |
 
-It changes the task's [states](execution.md#states-of-a-task) and nothing else, and mostly follows the
+`mark.given` changes the task's [states](execution.md#states-of-a-task) and nothing else, and mostly follows the
 task's end. The newest of a name counts, until the work before it is done again. What was said of a
-commit, on a task or not, is in the table `commit_marks` of the factory's store. It is not one of the
+commit, on a task or not, is in the table `commit_marks` of the factory's store. `mark.try_suggested` changes nothing: it is what
+[a version that waits](execution.md#marking-a-version-done) shows of the task, and the newest counts. Neither is one of the
 [published events](published-events.md#what-is-left-out) yet.

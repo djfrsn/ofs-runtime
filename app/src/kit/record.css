@@ -155,6 +155,18 @@
 }
 
 /*
+ * A question follows what it is about: the view over it is no higher than what is in it, which the
+ * window in it says of itself. Without room for all of that it scrolls, as it does over a reply.
+ */
+[data-window]
+  > .ofs-record-page-main:has(> .ofs-question)
+  > .kit-tabs-root:has(> .kit-tab-panel:not([inert]) .ofs-window) {
+  --ofs-window-floor: var(--ofs-window-rows, initial);
+
+  max-height: var(--ofs-window-tabs, none);
+}
+
+/*
  * Where the page is higher than the browser's window, the box of a reply stays at the bottom of it.
  * What scrolls behind it does not come out again under it: its second shadow has the page's colour.
  */
@@ -240,7 +252,7 @@
 .ofs-record-page:has(.ofs-documents[data-expanded])
   > :not(.ofs-record-page-main),
 .ofs-record-page-main:has(.ofs-documents[data-expanded])
-  > :not(:has(> .ofs-documents[data-expanded])) {
+  > :not(:has(.ofs-documents[data-expanded])) {
   display: none;
 }
 
@@ -249,11 +261,19 @@
   padding: 0;
 }
 
-.ofs-record-page-main > .ofs-window:has(> .ofs-documents[data-expanded]) {
+.ofs-record-page-main > .ofs-window:has(.ofs-documents[data-expanded]) {
   overflow: hidden;
   min-height: 0;
   padding: 0;
   margin: 0;
+}
+
+/* What the window holds is as high as the window then, and the document as high as that. */
+.ofs-window-list:has(> .ofs-documents[data-expanded]) {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0;
+  flex-direction: column;
 }
 
 /* The way back, the name, its marks. */

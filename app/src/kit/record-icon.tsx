@@ -7,6 +7,7 @@ const DRAWN = {
   more: "M9.5 6l6 6-6 6",
   expand: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
   shrink: "M20 10h-6V4M14 10l6.5-6.5M4 14h6v6M10 14l-6.5 6.5",
+  go: "M5 12h14M13 6l6 6-6 6",
   unfold: "M6 9.5l6 6 6-6",
   spread: "M7 9l5-5 5 5M7 15l5 5 5-5",
   gather: "M7 4l5 5 5-5M7 20l5-5 5 5",

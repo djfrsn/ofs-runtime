@@ -79,6 +79,8 @@ export interface ShownStages {
   readonly turnAll: (all: boolean) => void;
   /** The visits that are open: another set each time one is opened or closed. */
   readonly opened: ReadonlySet<number>;
+  /** Whether the conversation of that visit is open. */
+  readonly isTalking: (n: number) => boolean;
   /** The place the address names, where it names one. */
   readonly at: string | undefined;
   /** A press on a step of the path: opens its visits and goes to the first, or takes them away. */
@@ -112,8 +114,14 @@ export function useShownStages(
   link: number | undefined,
   /** The visit the timeline shows by itself (`currentVisitOf`): those before it are the earlier ones. */
   current: number,
-  /** Whether the timeline is the view that is shown, and what shows it. */
-  timeline: { readonly shown: boolean; readonly show: () => void },
+  timeline: {
+    /** Whether the timeline is the view that is shown, and what shows it. */
+    readonly shown: boolean;
+    readonly show: () => void;
+    /** The visits whose conversations are open in it, and what closes some. */
+    readonly talks: readonly number[];
+    readonly endTalks: (visits: readonly number[]) => void;
+  },
 ): ShownStages {
   const linked = linkedOf(task, small, link);
   const [kept, setKept] = useState<{
@@ -122,6 +130,11 @@ export function useShownStages(
   }>({ opened: NONE });
   const [shut, setShut] = useState(NONE);
   const [brought, setBrought] = useState({ all: false, away: NONE });
+  // The rows of an earlier visit whose conversation is open are there, and stay when it is closed.
+  const [talked, setTalked] = useState(NONE);
+  const { talks } = timeline;
+  if (talks.some((n) => !talked.has(n)))
+    setTalked(new Set([...talked, ...talks]));
   let { opened } = kept;
   if (kept.link !== linked) {
     if (linked !== undefined) opened = new Set([...opened, linked]);
@@ -133,7 +146,14 @@ export function useShownStages(
   const isAmongAll = (n: number) =>
     n < current && brought.all && !brought.away.has(n);
   const isShown = (n: number) =>
-    timeline.shown && (opened.has(n) || isAmongAll(n));
+    timeline.shown &&
+    (opened.has(n) || isAmongAll(n) || (n < current && talked.has(n)));
+  /** Their rows go away, and with them the conversations under them. */
+  const letGo = (visits: readonly number[]) => {
+    const gone = visits.filter((n) => n < current);
+    setTalked(new Set([...talked].filter((n) => !gone.includes(n))));
+    timeline.endTalks(gone);
+  };
   const without = (visits: readonly number[]) =>
     new Set([...opened].filter((n) => !visits.includes(n)));
   const show = (visits: readonly number[]) => {
@@ -154,7 +174,9 @@ export function useShownStages(
     isShown,
     all: brought.all,
     isAmongAll,
+    isTalking: (n) => talks.includes(n),
     turnAll: (all) => {
+      if (!all) letGo([...talked]);
       put(
         all
           ? new Set(opened)
@@ -167,6 +189,7 @@ export function useShownStages(
     press: (visits) => {
       if (visits.some(isShown)) {
         put(without(visits));
+        letGo(visits);
         // The one the task is in is not taken away: later it is among the others.
         setBrought(({ all, away }) => ({
           all,
@@ -178,7 +201,10 @@ export function useShownStages(
     },
     show,
     close: (n, step) => {
-      flushSync(() => put(without([n])));
+      flushSync(() => {
+        put(without([n]));
+        letGo([n]);
+      });
       // The row that had the focus is gone. Its step may be folded away: then the line that folds it.
       const next =
         document.getElementById(step) ??

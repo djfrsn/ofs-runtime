@@ -28,7 +28,7 @@ export interface ListedCounts {
   /** Of those, what the ones that wait for a usage limit say, each line once: which limit, until when. */
   limits: string[];
   queued: number;
-  /** At an open gate their worker asked for, because it needs a decision. */
+  /** At an open gate that opens only when their worker asks for a decision. */
   blocked: number;
   held: number;
   failed: number;

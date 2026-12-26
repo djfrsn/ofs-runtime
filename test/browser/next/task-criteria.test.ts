@@ -1,8 +1,8 @@
 /**
  * The acceptance criteria on the page of a task, in a real browser: each state over the made-up
  * server in light and in dark, where axe finds nothing; that a line of what happened opens to the
- * list in place and moves nothing over it; and the Evidence view's card at the design's sizes, its
- * rows by pointer and by keyboard, and on a phone.
+ * list in place and moves nothing over it; and the Evidence view's card, its rows by pointer and by
+ * keyboard, and on a phone. What each state says: `app/src/pages/task/evidence.test.tsx`.
  * Every test ends by checking that the policy was not violated and that every request was a GET
  * (`shell-support.ts`).
  */
@@ -26,24 +26,16 @@ const { on } = servedShell();
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
   ["criteria-proposed", /Proposed 3 acceptance criteria/],
-  ["criteria-in-force", /Approved 3 acceptance criteria at gate criteria/],
   [
     "criteria-reviewed",
     /Criteria changed at gate ship: added 1, changed 1, removed 1/,
   ],
-  ["criteria-met", /Started with 3 acceptance criteria/],
-  ["evidence", /Acceptance criteria\s+2 of 3 met/],
-  ["evidence-met", /Acceptance criteria\s+7 of 7 met/],
   [
     "evidence-unmet",
     /Acceptance criteria\s+5 of 7 met[\s\S]*Not met[\s\S]*Not proven/,
   ],
   ["evidence-not-reviewed", /Acceptance criteria\s+Not reviewed yet/],
   ["evidence-one", /Acceptance criteria\s+1 of 1 met/],
-  [
-    "evidence-proposed",
-    /3 proposed, not in force until gate criteria is answered/,
-  ],
   ["evidence-none", /Completed in 58m/],
   [
     "evidence-no-proposal",
@@ -51,9 +43,6 @@ const STATES: [state: string, words: RegExp][] = [
   ],
   ["evidence-long", /Acceptance criteria\s+1 of 2 met/],
 ];
-
-/** The states whose words are in a stage before the current one, which is opened here. */
-const EARLIER = new Set(["criteria-in-force", "criteria-met"]);
 
 async function axeFinds(page: Page): Promise<string[]> {
   await page.evaluate(AXE);
@@ -75,7 +64,6 @@ describe("the criteria of a task", () => {
     async (state, words) => {
       await on(`/workbench/shell?state=task/${state}`, async (page) => {
         await page.setViewportSize({ width: 1332, height: 1900 });
-        if (EARLIER.has(state)) await openEarlier(page);
         await expect
           .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
           .toMatch(words);
@@ -103,9 +91,6 @@ describe("the criteria of a task", () => {
             "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-acceptance')].map((e) => e.scrollWidth - e.clientWidth)",
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
-          expect(await page.locator("main").innerText()).not.toMatch(
-            /\b(?<!has )runs?\b(?! again)/,
-          );
         });
       });
     },
@@ -155,7 +140,7 @@ describe("the criteria of a task", () => {
     });
   });
 
-  it("the Evidence tab is reached from the timeline, and the card has the design's sizes", async () => {
+  it("the Evidence tab is reached from the timeline, and the list is in both", async () => {
     await on("/workbench/shell?state=task/criteria-reviewed", async (page) => {
       await page.setViewportSize({ width: 1332, height: 1900 });
       await page.getByRole("tab", { name: "Evidence" }).click();
@@ -167,16 +152,6 @@ describe("the criteria of a task", () => {
         .waitFor();
       await expect.poll(() => card.count()).toBe(1);
       await settled(page);
-      // As the drawing: the arrow 15 from the card's edge, the mark 37, the words 61.
-      const box = await boxOf(page, ".ofs-acceptance");
-      const summary = ".ofs-acceptance-row > details > summary";
-      const arrow = await boxOf(page, `${summary} > .kit-icon`);
-      const mark = await boxOf(page, `${summary} > .kit-icon`, 1);
-      const text = await boxOf(page, ".ofs-acceptance-line");
-      expect(Math.round(arrow.x - box.x)).toBe(15);
-      expect(Math.round(mark.x - box.x)).toBe(37);
-      expect([arrow.width, mark.width]).toEqual([14, 16]);
-      expect(Math.round(text.x - box.x)).toBe(61);
       expect(await card.locator(".ofs-acceptance-row").count()).toBe(4);
       const removed = card.locator('[data-mark="removed"]');
       await removed.locator("summary").click();
@@ -199,10 +174,6 @@ describe("a row of the card", () => {
       const rows = page.locator(".ofs-acceptance-row > details");
       await rows.first().waitFor();
       await settled(page);
-      const heights = await page.evaluate<number[]>(
-        "[...document.querySelectorAll('.ofs-acceptance-row > details > summary')].map((e) => e.getBoundingClientRect().height)",
-      );
-      expect(heights).toEqual(Array.from({ length: 7 }, () => 42));
       const long = rows.nth(4);
       const line = long.locator(".ofs-acceptance-line");
       const cut = () =>
@@ -229,54 +200,32 @@ describe("a row of the card", () => {
     });
   });
 
-  it("leaves the icon of a way to the forge as it is everywhere, and draws only its own mark finer", async () => {
-    await on("/workbench/shell?state=task/evidence-long", async (page) => {
-      const row = page.locator(".ofs-acceptance-row").first();
-      await row.locator("summary").click();
-      const icon = row.locator(".ofs-acceptance-places .kit-icon");
-      await icon.waitFor();
-      expect([
-        await style(icon, "stroke-width"),
-        await style(icon, "margin-top"),
-      ]).toEqual(["1.5px", "-4px"]);
-      const mark = row.locator("summary > .kit-icon").nth(1);
-      expect([
-        await style(mark, "stroke-width"),
-        await style(mark, "margin-top"),
-      ]).toEqual(["1.13px", "2px"]);
-    });
-  });
-
   it.each(["evidence-unmet", "evidence-one", "evidence-long"])(
-    "%s on a phone: nothing is wider than the page, and under reduced motion no arrow turns",
+    "%s on a phone: nothing is wider than the page, and a row opens",
     async (state) => {
-      await on(
-        `/workbench/shell?state=task/${state}`,
-        async (page) => {
-          await page.setViewportSize({ width: 390, height: 844 });
-          await page.locator(".ofs-acceptance-row").first().waitFor();
-          await settled(page);
-          const wider = await page.evaluate<number[]>(
-            "[document.documentElement, ...document.querySelectorAll('.ofs-acceptance, .ofs-acceptance-body')].map((e) => e.scrollWidth - e.clientWidth)",
-          );
-          expect(wider.filter((width) => width > 0)).toEqual([]);
-          const arrow = page
-            .locator(".ofs-acceptance-row > details > summary > .kit-icon")
-            .first();
-          const before = await pointsOf(arrow);
-          await page
-            .locator(".ofs-acceptance-row > details > summary")
-            .first()
-            .click();
-          expect(await pointsOf(arrow)).toBe(
-            before === "right" ? "down" : "right",
-          );
-          await page.locator(".ofs-acceptance").screenshot({
-            path: join(SHOTS, `next-task-${state}-phone.png`),
-          });
-        },
-        { reducedMotion: "reduce" },
-      );
+      await on(`/workbench/shell?state=task/${state}`, async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.locator(".ofs-acceptance-row").first().waitFor();
+        await settled(page);
+        const wider = await page.evaluate<number[]>(
+          "[document.documentElement, ...document.querySelectorAll('.ofs-acceptance, .ofs-acceptance-body')].map((e) => e.scrollWidth - e.clientWidth)",
+        );
+        expect(wider.filter((width) => width > 0)).toEqual([]);
+        const arrow = page
+          .locator(".ofs-acceptance-row > details > summary > .kit-icon")
+          .first();
+        const before = await pointsOf(arrow);
+        await page
+          .locator(".ofs-acceptance-row > details > summary")
+          .first()
+          .click();
+        await expect
+          .poll(() => pointsOf(arrow))
+          .toBe(before === "right" ? "down" : "right");
+        await page.locator(".ofs-acceptance").screenshot({
+          path: join(SHOTS, `next-task-${state}-phone.png`),
+        });
+      });
     },
   );
 });

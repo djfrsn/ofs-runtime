@@ -408,7 +408,7 @@ const kept = ({ turn, event }: ConversationTurnView, talk?: MadeTalk) => ({
   entries: talk?.entries ?? [],
 });
 
-function answersOf(
+export function answersOf(
   task: string,
   live: boolean,
   thinks = false,

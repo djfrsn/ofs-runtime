@@ -4,6 +4,7 @@
   --ofs-size-automation-tile-icon: 20px;
   --ofs-size-automation-words: 360px;
   --ofs-size-automation-rule: 24px;
+  --ofs-size-automation-switch-word: 24px; /* "Off" */
   --ofs-size-runner-line: 66px;
   --ofs-size-runner-dot: 8px;
   --ofs-size-runner-halo: 3px;

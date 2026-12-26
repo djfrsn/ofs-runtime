@@ -71,13 +71,21 @@ function withOfs(): NodeJS.ProcessEnv {
 }
 
 /** Runs a task whose `ship` answers with these notes, one for each time it is asked. */
-async function noted(delivered: JsonObject, notes: readonly string[]) {
+async function noted(
+  delivered: JsonObject,
+  notes: readonly string[],
+  files: Record<string, string> = {},
+) {
   const home = temp("home");
   const root = smallFactory();
   const registered = await cli(["register", root], { home });
   expect(registered.code, registered.out + registered.err).toBe(0);
   const drivers = fakeDrivers([
-    { kind: "stage", stage: "deliver", reply: reply.done(delivered) },
+    {
+      kind: "stage",
+      stage: "deliver",
+      reply: reply.done(delivered, { files }),
+    },
     {
       kind: "stage",
       stage: "ship",
@@ -125,6 +133,20 @@ describe("the note of the stage ship", () => {
     );
     expect(told[2]).toContain("\nThe note has nothing after the address.");
     expect(accepted).toEqual([{ note: NOTE }]);
+  });
+
+  it("AC2: is asked for again until it says below the address what opens the gate", async () => {
+    const line = "Not landed on its review alone: it deletes a test";
+    const right = `${PR_URL}\n${line}\n\nAdds greet() and its test.`;
+    const { told, accepted } = await noted(
+      { pullRequest: PR_URL },
+      [NOTE, right],
+      { "factory/ship/facts.mjs": `console.log(${JSON.stringify(line)});\n` },
+    );
+    expect(told).toHaveLength(2);
+    expect(told[1]).toContain("The first line of the note below the address");
+    expect(told[1]).toContain(line);
+    expect(accepted).toEqual([{ note: right }]);
   });
 
   it("is a text without an address when the task has no pull request", async () => {

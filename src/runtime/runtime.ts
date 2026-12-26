@@ -34,7 +34,8 @@ import type {
 import { findCheckout, findFactory } from "../registry/registry.js";
 import type { ForgeFetch } from "../identity/forge.js";
 import type { BuildPool } from "./build-pool.js";
-import { MachineState, type MachineTiming } from "./machine.js";
+import { openMachine } from "./locked.js";
+import type { MachineState, MachineTiming } from "./machine.js";
 import type { CheckedSnapshots } from "../registry/snapshot-check.js";
 import { FactoryNotRunnableError, withFolder } from "./not-runnable.js";
 import type { Titles } from "./title.js";
@@ -126,7 +127,7 @@ export class Runtime {
     this.forge = options.forge;
     this.cwd = options.cwd ?? process.cwd();
     this.pollMs = options.pollMs ?? 500;
-    this.machine = MachineState.open(this.env, options.timing);
+    this.machine = openMachine(this.env, options.timing);
     this.configFile = new ConfigReader(this.env, options.onNotice);
   }
 

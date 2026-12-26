@@ -26,8 +26,8 @@ another (decisions 570 to 575).
 | `linux-checks`      | Types, format, pins and the floor                                                                 | One Linux runner    |
 | `linux-app-tests`   | The page's tests                                                                                  | Two Linux runners   |
 | `linux-app`         | The rest of the app package's check, `check:app`                                                  | One Linux runner    |
-| `linux-tests`       | The root tests                                                                                    | Four Linux runners  |
-| `linux-report`      | The time of the four runners' tests as one                                                        | One Linux runner    |
+| `linux-tests`       | The root tests                                                                                    | Five Linux runners  |
+| `linux-report`      | The time of the five runners' tests as one                                                        | One Linux runner    |
 | **`test`**          | Nothing itself: it fails unless the five above succeeded                                          | Required check      |
 | `windows-checks`    | Types, format, pins, the floor and the build                                                      | One Windows runner  |
 | `windows-app-tests` | The page's tests                                                                                  | Two Windows runners |
@@ -57,8 +57,14 @@ longest first, each to the runner with the least so far, as the browser suite's 
 are per system, in `test/weights/linux.json` and `test/weights/windows.json`: a file that starts
 many processes costs six times more on Windows and not on Linux. A file that is in neither
 counts as a middling one. A file that two projects run (the server tests of `test/ui`) goes to
-one runner with both runs. Write the weights again from a report of the whole suite when the
-runners have drifted apart; the command reads from the report which suite it is:
+one runner with both runs.
+
+The automation [`test-times`](../factory/automations/test-times/automation.md) keeps the times of
+all five suites fresh, the browser suite's too. Once a day it reads the reports of main's newest green
+run; when files without a recorded time hold 5% or more of a suite's time, a task writes the times again
+and lands them. A command does the work: the only agent turns are those that write the pull request and
+its note. By hand it is one suite at a time, from a report of the whole suite; the command reads
+from the report which suite it is:
 
 ```sh
 gh run download <run> -n vitest-report-gate-windows -D reports/<run>
@@ -76,7 +82,7 @@ node quality/time.ts weights vitest-report.json
 ```
 
 To run one runner's share: `npx vitest run --shard=2/6` (on Windows, the share of a Windows
-runner; elsewhere the weights are the Linux ones, so use `--shard=2/4` for a Linux runner's).
+runner; elsewhere the weights are the Linux ones, so use `--shard=2/5` for a Linux runner's).
 
 **Coverage is held at the landing.** `npm run check` measures it, for `src` and for the page, against
 the floors of `vitest.config.ts` and `app/vitest.config.ts`; the landing runs that once, on what it is
@@ -140,8 +146,7 @@ clipboard, hold measured time against a limit or record in real time run after t
 their paths, which gave one runner a third of the suite's time: `test/browser/shards.ts` deals
 them by what each took on CI, the longest first, each to the runner with the least so far. The
 times are in `test/browser/weights.json`; a file that is not in it counts as a middling one, so a
-new file adds no line there. Write it again from a report of the whole suite when the runners
-have drifted apart:
+new file adds no line there. `test-times` writes it again ([above](#what-ci-runs)); by hand:
 
 ```sh
 gh run download <run> -n vitest-report-browser -D reports/<run>
@@ -168,26 +173,32 @@ them. Such a test says what it walks in a line at its top, and that line is the 
 // @walks sections states
 ```
 
-| Kind       | The tests                                                                                                                              | The checkpoint runs them when, under `app/src`,                                                                                                                                                                                            |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sections` | `sections.test.ts` and its three parts, `sections-moves.test.ts` and its second half, `tab-stops.test.ts`, `now-card.test.ts`            | a `*.bench.tsx`, a file of samples of the kit or a file of `workbench/` changed; a `.tsx` of the kit came or went, or exports another set of components; a page's `*.bench.ts` came or went |
-| `states`   | `sections.test.ts` and its three parts, `phone-width.test.ts`, `shell-states.test.ts`                                                  | a file changed that holds the states of a page or of the frame, or the made-up answers they are drawn from (`*.bench.ts`, and `seed` or `made-up` in the name)                                                                                          |
-| `pages`    | `no-ring.test.ts`                                                                                                                      | `shell/address.ts` or `shell/navigation.ts` changed, or a page's `*.bench.ts` came or went                                                                                                                                                |
-| `words`    | `risk-words.test.ts`, `task-head.test.ts`, `titles.test.ts`, `shell-states.test.ts`                                                    | the change edits a sentence the test holds                                                                                                                                                                                                 |
+| Kind       | The tests                                                                                                                     | The checkpoint runs them when, under `app/src`,                                                                                                                                             |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sections` | `sections.test.ts` and its three parts, `sections-moves.test.ts` and its second half, `tab-stops.test.ts`, `now-card.test.ts` | a `*.bench.tsx`, a file of samples of the kit or a file of `workbench/` changed; a `.tsx` of the kit came or went, or exports another set of components; a page's `*.bench.ts` came or went |
+| `states`   | `sections.test.ts` and its three parts, `phone-width.test.ts`, `shell-states.test.ts`                                         | a file changed that holds the states of a page or of the frame, or the made-up answers they are drawn from (`*.bench.ts`, and `seed` or `made-up` in the name)                              |
+| `pages`    | `no-ring.test.ts`                                                                                                             | `shell/address.ts` or `shell/navigation.ts` changed, or a page's `*.bench.ts` came or went                                                                                                  |
+| `words`    | `risk-words.test.ts`, `task-head.test.ts`, `titles.test.ts`, `shell-states.test.ts`                                           | the change edits a sentence the test holds                                                                                                                                                  |
 
 - **In doubt they run.** The first three rules look at which files changed, not at whether a state in one
   really came or went.
-- **A sentence** is a string, a template or the text between two tags. One that a changed file said and
-  no changed file says any more was edited. A walking test of any kind holds it when it has, outside its
-  comments, three of its words in a row, or all of it when it is shorter, also a single word. The parts
-  of a template between its values are each looked for alone.
+- **A sentence** is a string in double or single quotes, a template, or the text between two tags. A string
+  or a template inside a value of a template is one of its own. One that a changed file said and no changed
+  file says any more was edited; a template is compared whole, but for the code of its values. A walking
+  test of any kind holds it when it has, outside its comments, three of its words in a row, or all of it
+  when it is shorter, also a single word. The parts of a template between its values are each looked for
+  alone. A comment after code in a test is still read when it has a quote in it.
+- **A change of comments alone runs none**, also in a file that holds states or sections.
 - **A change without page code runs none.** Page code is `app/src` without its tests. A walking test
   that the change itself edits runs all the same, as every edited browser test does.
 - **What they cost**, measured on the factory's machine (30 processors, with other tasks at work, load
   20 to 40, 2026-12-26): 69 to 71 s for `sections`, 64 to 67 s for `states`, 64 to 70 s for both, and 73 to 84 s for all
   fourteen files, with up to eight side by side. The build of the page before them takes some five
   seconds and is needed for the short test of a page too. A machine with fewer processors runs fewer
-  side by side and takes longer.
+  side by side and takes longer. Of the last 70 commits of `app/src` that day 50 (71%) run one, and it adds
+  57 s to a commit on average, 79 s where one runs and 85 s at most: worked out from the times of the
+  fourteen files in one run, eight side by side. Above 85% the rule would pick nearly everything, and
+  should be thought over instead of widened.
 - **What is left to main**: a page's own test that repeats a shared sentence and has no such line. The
   tests of the pages took 17 minutes for one page, which is why the checkpoint does not run them.
 
@@ -438,6 +449,15 @@ suites were spread over runners, and `linux-app-tests`, `linux-app`, `windows-ap
   not in a browser test: see the
   [performance study](history/verification-2026-12-20.md#performance-study). The browser keeps focus, layout, the
   clipboard, streaming and accessibility.
+- A browser test holds what a person would notice (it fits, nothing overlaps, the keyboard reaches
+  it, the page says what the record holds) and no copy of the design: no size in pixels, colour,
+  count of samples, duration or sentence that a person may change on purpose. Where it needs such a
+  value, it reads it from the source (a token, a constant, the made-up data).
+- That a component does not move under reduced motion needs no test of its own where a stylesheet
+  moves it: `app/src/styles/motion-rules.test.ts` holds that every transition and animation is timed
+  by a duration token, which reduced motion makes 0, and the browser reads that once
+  (`workbench.test.ts`) and on every section of the workbench (`sections-moves*.test.ts`). Motion
+  that a script drives has its own test, as has what waits for a move to end.
 - A test that only needs what a command prints calls the CLI in process, and one that needs a
   repository copies the template: see [When a test starts a process](#when-a-test-starts-a-process).
 - A browser file that loads the page for each case can load it once for several, and a file that
@@ -483,7 +503,7 @@ how long a person waits for a result, and how many source and test files there w
 
 **The loop** [`checking-cost`](../factory/automations/checking-cost/automation.md) makes the same
 measurement on Mondays and starts at most one task, with the whole measurement in its request. It is
-switched off until a person turns it on. A task starts when machine minutes for each landed change, or the
+on since 2026-12-26. A task starts when machine minutes for each landed change, or the
 wait, are 25% or more over the week of the last improvement (`--over` in the loop's file). That week is
 the seven days from the landing of the last task with the ticket `X-cheaper-checks`, or from the day
 `--since` in the file while no task created after that day has landed. Nothing starts while

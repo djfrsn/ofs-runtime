@@ -123,6 +123,11 @@
   color: var(--ofs-ink-500);
 }
 
+.ofs-long-when {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* Where it stands: an identifier on a quiet fill with an edge, apart from the state before it. */
 .ofs-long-facts > .kit-pill[data-mono="true"] {
   min-height: var(--ofs-size-row-stage);
@@ -194,6 +199,59 @@
   background: var(--ofs-surface-active);
   color: var(--ofs-ink-400);
   transition: none;
+}
+
+/*
+ * In a wide window a row is one line. The facts have all the room but the least of the name, and
+ * where that is too little how it began and where it stands are cut first, then the word of the
+ * state, and never when it goes on. Only a row whose facts are at their least takes from the name,
+ * so they never lie over it. In a narrower window they go under the name, whole.
+ */
+@container style(not (--ofs-bar-two: 1)) {
+  .ofs-long-link {
+    flex-wrap: nowrap;
+  }
+
+  .ofs-long-text,
+  .ofs-long-link:has(.ofs-state-marks) > .ofs-long-text {
+    flex: 1 1 var(--ofs-size-long-name-states);
+  }
+
+  .ofs-long-facts {
+    min-width: auto;
+    flex: 0 var(--ofs-shrink-long-facts) auto;
+    flex-wrap: nowrap;
+    margin-inline-start: 0;
+  }
+
+  .ofs-long-facts > * {
+    flex: none;
+  }
+
+  /* As a grid each can say how narrow it gets: a flex box would ask for the room of its whole word. */
+  .ofs-long-facts > :is(.kit-pill, .ofs-start-chip) {
+    display: inline-grid;
+    overflow: hidden;
+    min-width: var(--ofs-size-long-start);
+    flex-shrink: 1;
+    grid-template-columns: minmax(0, max-content);
+  }
+
+  .ofs-long-facts > .kit-pill:has(> .ofs-long-when) {
+    overflow: visible;
+    min-width: auto;
+    grid-template-columns:
+      minmax(var(--ofs-size-long-word), max-content)
+      max-content;
+  }
+
+  .ofs-long-facts > :is(.kit-pill, .ofs-start-chip):has(> svg) {
+    grid-template-columns: max-content minmax(0, max-content);
+  }
+
+  .ofs-long-facts > :is(.kit-pill[data-mono="true"], .ofs-start-chip) {
+    flex-shrink: var(--ofs-shrink-long-facts);
+  }
 }
 
 /* On a phone the name is on two lines at most, and its facts stand under it, the age at the end. */

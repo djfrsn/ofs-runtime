@@ -27,12 +27,12 @@ import type {
 } from "../../../registry/config.js";
 import { shareOf } from "../../../registry/limits-config.js";
 import { numbersOf } from "../../../runtime/factory-slots.js";
+import { packageVersion } from "../../../runtime/version.js";
 import type { UiContext } from "../context.js";
 import { bounded, doctorChecks } from "../doctor-read.js";
 import { refuseOtherSites } from "../http.js";
 import type { Route } from "../routes.js";
 import { doctorAnswer, type DoctorResponse } from "./doctor-types.js";
-import { runtimeVersion } from "./frame.js";
 
 type Agent = DoctorResponse["agents"][number];
 type Role = DoctorResponse["roles"][number];
@@ -207,7 +207,7 @@ function setUp(ctx: UiContext): DoctorResponse {
     now: ctx.nowIso(),
     config: "invalid",
     runtime: {
-      version: runtimeVersion(),
+      version: packageVersion(),
       home: (env["OFS_HOME"] ?? "").trim() === "" ? "default" : "OFS_HOME",
     },
     runner: { alive: false, slotsUsed: 0 },

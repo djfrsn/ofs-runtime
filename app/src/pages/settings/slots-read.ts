@@ -16,6 +16,10 @@ const Slots = z.object({
       version: z.number(),
     }),
   ),
+  /** Those whose queue cannot be read. */
+  unreadable: z
+    .array(z.object({ id: z.string(), name: z.string() }))
+    .optional(),
   total: z.number().optional(),
 });
 
@@ -38,9 +42,3 @@ export const slotsQuery = (ask: Ask) =>
     },
     refetchInterval: EVERY_MS,
   });
-
-/** Whether `limits.parallelRuns` holds for a factory; it does where the server does not say. */
-export const isShared = (slots: SlotsData | null | undefined): boolean =>
-  !slots ||
-  slots.factories.length === 0 ||
-  slots.factories.some(({ own }) => !own);

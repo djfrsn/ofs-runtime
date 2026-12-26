@@ -1,7 +1,8 @@
 /**
  * The Inbox of one factory: the gates that wait on a person, and the history of those that were
  * answered, with who answered each and how. A gate that waits is answered in its card
- * (`answer-row.tsx`), or on the page of its task, where each card leads; nothing else here changes
+ * (`answer-row.tsx`), or on the page of its task, where each card leads. A released version that
+ * waits stands over them, and leads to a place of its own (`version.tsx`). Nothing else here changes
  * anything.
  */
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ import { AnswerList } from "../../kit/answer-list.tsx";
 import { Button, ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { FilterMenu, ListBar, ListPage } from "../../kit/list-bar.tsx";
+import { ListBar, ListPage } from "../../kit/list-bar.tsx";
 import { OpenGates } from "../../kit/open-gates.tsx";
 import { PageHead } from "../../kit/page-head.tsx";
 import { StateTabs } from "../../kit/state-tabs.tsx";
@@ -26,54 +27,23 @@ import { useServices } from "../../shell/services.ts";
 import type { Crumb, PageProps } from "../registry.ts";
 import { RowAnswerForm } from "./answer-row.tsx";
 import {
-  BYS,
-  type By,
   type Filters,
   filtersSearch,
   NO_FILTERS,
-  narrowed,
-  RANGES,
-  type Range,
   readFilters,
   TABS,
 } from "./filters.ts";
-import { type InboxData, inboxQuery, PAGE_SIZE } from "./reads.ts";
-import { answeredRows, openRows } from "./rows.ts";
+import { NoAnswers, Narrowing } from "./narrowing.tsx";
+import {
+  type InboxData,
+  inboxQuery,
+  PAGE_SIZE,
+  type VersionData,
+} from "./reads.ts";
+import { answeredRows, openRows, versionRows } from "./rows.ts";
 import { useStill } from "./still.ts";
-
-const BY_LABELS = {
-  person: "A person",
-  delegate: "A delegate",
-  script: "A script",
-  unrecorded: "Not recorded",
-} satisfies Record<By, string>;
-
-const RANGE_LABELS = {
-  "7": "Last 7 days",
-  "30": "Last 30 days",
-  "90": "Last 90 days",
-  all: "All time",
-} satisfies Record<Range, string>;
-
-const ALL = { value: "", label: "All" };
-const ANYONE = { value: "", label: "Anyone" };
-const BY_CHOICES = [
-  ANYONE,
-  ...BYS.map((value) => ({ value, label: BY_LABELS[value] })),
-];
-const RANGE_CHOICES = RANGES.map((value) => ({
-  value,
-  label: RANGE_LABELS[value],
-}));
-
-/** A gate or an automation of a link that the factory no longer has is still shown as what is chosen. */
-const withChosen = (
-  choices: readonly { value: string; label: string }[],
-  chosen: string,
-) =>
-  choices.some(({ value }) => value === chosen)
-    ? choices
-    : [...choices, { value: chosen, label: chosen.replace(/^by:/, "") }];
+import { VersionPage } from "./version.tsx";
+import { WaitingRows, waitsText } from "./waiting-rows.tsx";
 
 /** The filters of the address, and the way to set one: the address is where they are kept. */
 function useFilters(factory: string) {
@@ -91,93 +61,6 @@ function useFilters(factory: string) {
       pageAddress(factory, "inbox") + filtersSearch({ ...filters, answer }),
     );
   return { filters, set, show };
-}
-
-/** What narrows the answered gates, at the far end of the tabs' line. */
-function Narrowing(props: {
-  readonly first: InboxData | undefined;
-  readonly filters: Filters;
-  readonly set: (change: Partial<Filters>) => void;
-}) {
-  const { first, filters, set } = props;
-  const gates = (first?.answeredGates ?? []).map((value) => ({
-    value,
-    label: value,
-  }));
-  const starts = [
-    { value: "manual", label: "Person" },
-    { value: "agent", label: "Agent" },
-    ...(first?.answeredStarts ?? []).map((name) => ({
-      value: `by:${name}`,
-      label: name,
-    })),
-  ];
-  return (
-    <>
-      <FilterMenu
-        label="Gate"
-        choices={withChosen([ALL, ...gates], filters.gate)}
-        value={filters.gate}
-        onChoose={(gate) => set({ gate })}
-      />
-      <FilterMenu
-        label="Answered by"
-        choices={BY_CHOICES}
-        value={filters.by}
-        onChoose={(by) => set({ by: BYS.find((id) => id === by) ?? "" })}
-      />
-      <FilterMenu
-        label="Started by"
-        choices={withChosen([ANYONE, ...starts], filters.started)}
-        value={filters.started}
-        onChoose={(started) => set({ started })}
-      />
-      <FilterMenu
-        label="Range"
-        choices={RANGE_CHOICES}
-        value={filters.range}
-        onChoose={(range) =>
-          set({ range: RANGES.find((id) => id === range) ?? NO_FILTERS.range })
-        }
-      />
-    </>
-  );
-}
-
-/** Why no answered gate is listed, and the way to more of them. */
-function NoAnswers(props: {
-  readonly filters: Filters;
-  readonly set: (change: Partial<Filters>) => void;
-}) {
-  const { filters, set } = props;
-  if (narrowed(filters))
-    return (
-      <Empty
-        what="No answered gate matches the filters."
-        next="Narrow by less, or show every answered gate of the range."
-        action={
-          <Button onClick={() => set({ gate: "", by: "", started: "" })}>
-            Clear the filters
-          </Button>
-        }
-      />
-    );
-  if (filters.range !== "all")
-    return (
-      <Empty
-        what={`No gate of this factory was answered in the ${RANGE_LABELS[filters.range].toLowerCase()}.`}
-        next="A gate that is answered appears here by itself. Earlier answers are in a longer range."
-        action={
-          <Button onClick={() => set({ range: "all" })}>Show all time</Button>
-        }
-      />
-    );
-  return (
-    <Empty
-      what="No gate of this factory has been answered yet."
-      next="A gate that is answered appears here by itself."
-    />
-  );
 }
 
 const changesNote = (waiting: number) => {
@@ -201,8 +84,11 @@ function Head(props: {
   readonly note: string;
 }) {
   const { first, filters, set, note } = props;
-  // Counted as it is listed: the open gates the filters leave.
-  const waiting = first && openRows(first.open, filters, first.now).length;
+  // Counted as it is listed: the open gates the filters leave, and the versions.
+  const waiting =
+    first &&
+    openRows(first.open, filters, first.now).length +
+      versionRows(first.versions ?? [], filters).length;
   return (
     <ListBar
       note={note}
@@ -270,6 +156,8 @@ function Held<Row extends { readonly id: string }>(props: {
   );
 }
 
+const NO_VERSIONS: readonly VersionData[] = [];
+
 function Listing(props: {
   readonly pages: readonly InboxData[];
   readonly first: InboxData;
@@ -284,10 +172,15 @@ function Listing(props: {
 }) {
   const { pages, first, filters, set, show, head, more } = props;
   const { gate, started } = filters;
+  const { versions = NO_VERSIONS } = first;
   const open = useMemo(
-    () => openRows(first.open, { gate, started }, first.now),
-    [first.open, first.now, gate, started],
+    () => [
+      ...versionRows(versions, { gate, started }),
+      ...openRows(first.open, { gate, started }, first.now),
+    ],
+    [versions, first.open, first.now, gate, started],
   );
+  const all = first.open.length + versions.length;
   const answered = useMemo(() => answeredRows(pages), [pages]);
   const waiting = useMemo(
     () => new Map(first.open.map((one) => [one.id, one])),
@@ -315,10 +208,10 @@ function Listing(props: {
     return (
       <Held rows={open} {...held}>
         {(rows) =>
-          open.length === 0 && first.open.length > 0 ? (
+          open.length === 0 && all > 0 ? (
             <Empty
               what="No gate that waits matches the filters."
-              next={`${first.open.length.toLocaleString("en-US")} ${first.open.length === 1 ? "gate waits" : "gates wait"} on you in this factory.`}
+              next={waitsText(first.open.length, versions.length)}
               action={
                 <Button onClick={() => set({ gate: "", started: "" })}>
                   Clear the filters
@@ -326,24 +219,30 @@ function Listing(props: {
               }
             />
           ) : (
-            <OpenGates
-              label="What waits on you"
-              gates={rows}
-              now={first.now}
-              action="Review gate"
-              empty="Nothing waiting on you"
-              answering={{
-                open: shown?.id,
-                onOpen: (id) => show(id ?? ""),
-                form: shown && (
-                  <RowAnswerForm
-                    key={shown.id}
-                    gate={shown}
-                    onAnswered={(id) => setSent((before) => [...before, id])}
-                  />
-                ),
-              }}
-            />
+            <WaitingRows rows={rows} now={first.now}>
+              {(gates) => (
+                <OpenGates
+                  label="What waits on you"
+                  gates={gates}
+                  now={first.now}
+                  action="Review gate"
+                  empty="Nothing waiting on you"
+                  answering={{
+                    open: shown?.id,
+                    onOpen: (id) => show(id ?? ""),
+                    form: shown && (
+                      <RowAnswerForm
+                        key={shown.id}
+                        gate={shown}
+                        onAnswered={(id) =>
+                          setSent((before) => [...before, id])
+                        }
+                      />
+                    ),
+                  }}
+                />
+              )}
+            </WaitingRows>
           )
         }
       </Held>
@@ -469,11 +368,23 @@ function Gates({ factory }: { readonly factory: string }) {
 }
 
 /** Where the reader is: under the tasks of the factory. The page draws its own title. */
-export const crumbs = ({ factory }: PageProps): readonly Crumb[] => [
-  { label: "Tasks", to: pageAddress(factory, "tasks") },
-  { label: "Inbox" },
-];
+export const crumbs = ({ factory, rest }: PageProps): readonly Crumb[] => {
+  const version = rest?.[0];
+  const tasks = { label: "Tasks", to: pageAddress(factory, "tasks") };
+  return version === undefined
+    ? [tasks, { label: "Inbox" }]
+    : [
+        tasks,
+        { label: "Inbox", to: pageAddress(factory, "inbox") },
+        { label: version },
+      ];
+};
 
-export function Page({ factory }: PageProps) {
-  return <Gates factory={factory} />;
+export function Page({ factory, rest }: PageProps) {
+  const version = rest?.[0];
+  return version === undefined ? (
+    <Gates factory={factory} />
+  ) : (
+    <VersionPage factory={factory} named={version} />
+  );
 }

@@ -27,11 +27,12 @@ An address with a part the settings do not have says so, with a link back.
   now, and **Stop runner** or **Start runner**
   ([Starting and stopping the runner](dashboard.md#starting-and-stopping-the-runner)); the runtime's home, by those words and whether `OFS_HOME` names it or it is the default,
   never by its folder; how many tasks run at once (`limits.parallelRuns`), with a step down and
-  up, for as long as a factory has no [number of slots of its own](../queue.md#pauses-and-slots);
+  up, also when every factory has a [number of slots of its own](../queue.md#pauses-and-slots);
   and that a task queued while no runner runs waits for one, which is always so and is no
   setting. *Slots*: every registered factory with how many of its slots are in use, its number, with
   a step down and up, and the total. One without a number of its own says "Shares Parallel tasks";
-  the total is never more than `limits.parallelRuns`. *Read this factory from*: the working tree or a branch, to choose; then the factory's
+  one whose queue cannot be read says "Cannot be read" and is not in the total,
+  which is never more than `limits.parallelRuns`. *Read this factory from*: the working tree or a branch, to choose; then the factory's
   folder (relative to the home or to its repository's checkout, or "Outside the runtime's home"),
   the commit in use, and every registered factory with where it is read from. *Turn limits*: the
   two limits of the factory's file as values, or the runtime's own where it sets none, and the
@@ -78,7 +79,7 @@ An address with a part the settings do not have says so, with a link back.
   is a command to copy. The board's "Coverage" line and "to settle" link
   are not drawn: the runtime records neither. *CI*: drawn, off. *Notifications*: [below](#notifications).
 - **App.** *Appearance*: the colour theme and the colour mode (below). *Tour*: drawn, off.
-  *About*: the runtime's version and the runner.
+  *About*: the runtime's [version](../ui.md#the-page) and the runner.
 
 A control whose feature is not built is drawn where the board has it, switched off, with the
 tooltip "Not built yet": it shows what is so now where the server knows it (the limits on a turn)

@@ -18,6 +18,13 @@ const MAIN = part("Main", "50%", ["used", "used", "used", "used"]);
 const FIXES = part("Small fixes", "25%", ["used", TO_MAIN]);
 const HELP = part("Help", "25%", ["used", "free"]);
 const LANES = [MAIN, FIXES, HELP];
+const many = (count: number) => Array<SlotCell>(count).fill("used");
+/** Under a phone's width each of these is narrower than what a line's hit area lies over. */
+const NARROW = [
+  part("Main", "50%", many(12)),
+  part("Small fixes", "25%", [TO_MAIN, ...many(5)]),
+  part("Help", "25%", many(6)),
+];
 const KEPT: readonly SlotsPart[] = [
   { id: "benchmarks", name: "Benchmarks", cells: ["free"] },
   {
@@ -81,6 +88,10 @@ export const SECTIONS: readonly BenchSection[] = [
       {
         name: "Its lines cannot be moved",
         draw: () => <SlotsBar lanes={LANES} kept={KEPT} />,
+      },
+      {
+        name: "Many slots, a lent one beside a line",
+        draw: () => <SlotsBar lanes={NARROW} kept={[]} lines={LINES} />,
       },
       { name: "Hover", ...line("hover") },
       { name: "Focus", ...line("focus") },
@@ -188,6 +199,17 @@ export const SECTIONS: readonly BenchSection[] = [
           <SlotsTable
             rows={rows}
             total={{ running: 10, slots: 11 }}
+            onChange={ignored}
+          />
+        ),
+      },
+      {
+        name: "One that cannot be read",
+        draw: () => (
+          <SlotsTable
+            rows={rows.slice(0, 2)}
+            unreadable={[{ id: "d", name: "archive" }]}
+            total={{ running: 8, slots: 9 }}
             onChange={ignored}
           />
         ),

@@ -188,7 +188,7 @@ const answersOf = (id: string): [string, object][] => [
   [`/api/task/${id}/visit/of/e-step1`, { n: 4, seq: 3, kind: "runtime" }],
 ];
 
-const state = (
+export const state = (
   name: string,
   view: ReturnType<typeof task>,
   place: string,
@@ -204,7 +204,7 @@ const state = (
 
 /** A task whose implement visit is under way, in its third turn. */
 const { finishedAt: _finished, ...GOING } = DONE;
-const RUNNING = task("t-depth2", {
+export const RUNNING = task("t-depth2", {
   ...GOING,
   id: "t-depth2",
   status: "running",
@@ -214,7 +214,8 @@ const RUNNING = task("t-depth2", {
   stageVisits: [
     ...VISITS.slice(0, 3),
     seen("implement", 0, undefined, undefined, {
-      turns: 3,
+      // The third is under way.
+      turns: 2,
       cost: madeUpCost(null),
       checks: [
         { name: "npm test", passed: true, runs: 2, failedBefore: true },
@@ -244,7 +245,7 @@ const RUNNING = task("t-depth2", {
 });
 
 /** The same visit once it has ended. */
-const MANY = task("t-depth3", {
+export const MANY = task("t-depth3", {
   ...DONE,
   id: "t-depth3",
   stageVisits: VISITS.map((one) =>

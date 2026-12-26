@@ -2,8 +2,8 @@
  * The tasks of the answer as the rows of the list: which tab each is under, what its row says, and
  * which of them are shown for the filters. Pure, so each rule is tested alone.
  */
+import { againAt } from "../../data/clock-words.ts";
 import {
-  clock,
   nowWords,
   PAUSED,
   queuedFor,
@@ -175,9 +175,9 @@ function waitingOf(task: TaskData, now: string): Said {
   const isLimit = doing?.kind === "limit";
   // Without a runner nothing is tried, whatever time was set.
   const again =
-    retryDueAt === undefined || doing?.kind === "offline"
+    doing?.kind === "offline"
       ? undefined
-      : `Tries again ${clock(retryDueAt, now)}`;
+      : againAt("Tries again", retryDueAt, now);
   const known = isLimit ? who?.text : (more ?? done);
   return {
     mark: "queued",

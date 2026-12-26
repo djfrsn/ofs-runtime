@@ -1,27 +1,9 @@
-import { readFileSync } from "node:fs";
 import { Command, CommanderError } from "commander";
-import { isObject, isString } from "../load/json.js";
+import { packageVersion } from "../runtime/version.js";
 import { commands } from "./commands/index.js";
 import type { CliIO, CliOptions } from "./context.js";
 import { EXIT } from "./exit.js";
 import { processIO } from "./output.js";
-
-/**
- * The version in `package.json`, narrowed by the repository's own JSON guards and not by a schema
- * library: `ofs --version` is the shortest run there is, and loading zod for one string was most
- * of it (decision 371).
- */
-function packageVersion(): string {
-  try {
-    const pkg: unknown = JSON.parse(
-      readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
-    );
-    if (isObject(pkg) && isString(pkg["version"])) return pkg["version"];
-  } catch {
-    // fall through
-  }
-  return "0.0.0";
-}
 
 /**
  * Runs the CLI with `argv` (without the node and script entries) and returns the exit code:

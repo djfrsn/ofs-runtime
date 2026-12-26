@@ -21,7 +21,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/bundle-cli.mjs && node scripts/build-app.mjs",
+    "build": "tsc -p tsconfig.build.json && node scripts/bundle-cli.mjs && node scripts/build-app.mjs && node scripts/build-release.mjs",
     "prepare": "npm run build",
     "startup": "node scripts/startup-time.mjs",
     "task-overhead": "node scripts/task-overhead.mjs",

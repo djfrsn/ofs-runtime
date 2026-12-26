@@ -8,6 +8,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
+import { isBusy } from "../runtime/runtime-tables.js";
 import {
   allowedFacts,
   bucketOf,
@@ -50,12 +51,6 @@ const idOf = (id: string | undefined): string | undefined =>
 
 const amount = (n: number | undefined): number | undefined =>
   n !== undefined && Number.isSafeInteger(n) && n >= 0 ? n : undefined;
-
-/** SQLite's codes for a file that another process is writing. */
-const isBusy = (error: unknown): boolean =>
-  error instanceof Error &&
-  "errcode" in error &&
-  [5, 6].includes(Number(error.errcode) & 0xff);
 
 /** The recorder of each home that this process records in. */
 const recorders = new Map<string, Recorder>();

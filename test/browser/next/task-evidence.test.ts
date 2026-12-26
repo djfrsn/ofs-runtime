@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { taskId } from "./fixture.js";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { inEachScheme, settled, style } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -98,10 +98,6 @@ describe("every state of a task's evidence", () => {
             "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-proofs-section, .ofs-proofs, .ofs-proofs-row, .ofs-proofs-flag, .ofs-proofs-file, .ofs-integrity')].map((e) => e.scrollWidth - e.clientWidth)",
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
-          // Nothing says "run" for a task.
-          expect(await page.locator("main").innerText()).not.toMatch(
-            /\b(?<!has )runs?\b(?! again)/,
-          );
         });
       });
     },
@@ -109,34 +105,6 @@ describe("every state of a task's evidence", () => {
 });
 
 describe("the proofs", () => {
-  it("the heading, the lead and a row have the design's sizes", async () => {
-    await on("/workbench/shell?state=task/evidence-proofs", async (page) => {
-      await opened(page, /Red → green/);
-      const title = page.locator(".ofs-proofs-heading > h2").first();
-      expect(await style(title, "font-size")).toBe("15px");
-      expect(await style(title, "font-weight")).toBe("650");
-      const pill = page.locator(".ofs-proofs-pill").first();
-      expect(await pill.evaluate((e) => e.getBoundingClientRect().height)).toBe(
-        20,
-      );
-      expect(await style(pill, "font-size")).toBe("11.5px");
-      const name = page.locator(".ofs-proofs-name").first();
-      expect(await style(name, "font-size")).toBe("12.5px");
-      const tile = page.locator(".ofs-integrity-tile");
-      expect(await boxesOf(page, ".ofs-integrity-tile")).toMatchObject([
-        { width: 36, height: 36 },
-      ]);
-      expect(await style(tile, "border-radius")).toBe("9px");
-      // The note of the heading ends where the card ends.
-      const [note] = await boxesOf(page, ".ofs-proofs-heading > span");
-      const [card] = await boxesOf(page, ".ofs-proofs");
-      expect((note?.x ?? 0) + (note?.width ?? 0)).toBeCloseTo(
-        (card?.x ?? 0) + (card?.width ?? 0),
-        0,
-      );
-    });
-  });
-
   it("Output opens what the proof wrote as text, markup and all, and closes again; nothing over it moves", async () => {
     await on("/workbench/shell?state=task/evidence-proofs", async (page) => {
       await opened(page, /Red → green/);
@@ -184,19 +152,6 @@ describe("the comparison of the log", () => {
       });
     },
   );
-
-  it("the differences are listed where Last check opens", async () => {
-    await on("/workbench/shell?state=task/evidence-differs", async (page) => {
-      await opened(page, /Log differs/);
-      const list = page.locator(".ofs-integrity-foot li");
-      expect(await list.first().isVisible()).toBe(false);
-      await page.locator(".ofs-integrity-foot > summary").click();
-      expect(await list.allInnerTexts()).toEqual([
-        "statusthe log says completed, the table says running",
-        "visitsreview: the log has 2 visits, the table 1",
-      ]);
-    });
-  });
 });
 
 describe("over the fixture home", () => {

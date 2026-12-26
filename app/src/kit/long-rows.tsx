@@ -109,9 +109,14 @@ export function RowPill(props: {
     return <StatusPill bare state={state} word={word} detail={detail} />;
   return (
     <span className="kit-pill ofs-long-plain" title={detail}>
-      <span className="kit-pill-word">
-        {when === undefined ? word : `${word} · ${when}`}
-      </span>
+      <span className="kit-pill-word">{word}</span>
+      {/* Apart from the word, which is cut before it where the room is short. */}
+      {when !== undefined && (
+        <>
+          {" "}
+          <span className="ofs-long-when">· {when}</span>
+        </>
+      )}
       <span className="kit-spoken">: {detail}</span>
     </span>
   );

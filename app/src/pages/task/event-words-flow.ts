@@ -126,6 +126,8 @@ export const SAYS_FLOW = {
       ...quiet(str(p["reason"]), who(p)),
     );
   },
+  "mark.try_suggested": (p) =>
+    plain("info", "To try once it is released: ", str(p["text"]) ?? ""),
   "task.renamed": (p) =>
     str(p["name"]) === undefined
       ? plain("edit", "The task's name was taken away", ...quiet(who(p)))

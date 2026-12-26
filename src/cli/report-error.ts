@@ -16,6 +16,7 @@ import { WorkspaceError } from "../registry/manifest.js";
 import { RegistryError } from "../registry/registry.js";
 import { DelegateError } from "../runtime/delegate.js";
 import { HumanOnlyError } from "../runtime/human.js";
+import { StoreLockedError } from "../runtime/locked.js";
 import { LookupError } from "../runtime/records.js";
 import { TaskRunError } from "../runtime/run.js";
 import { FactoryNotRunnableError } from "../runtime/runtime.js";
@@ -40,6 +41,7 @@ const USAGE_ERRORS = [
   DelegateError,
   RuntimeBusyError,
   RunnerRefusedError,
+  StoreLockedError,
   WorkspaceError,
   ImproveError,
   MeasureError,

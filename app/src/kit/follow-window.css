@@ -1,13 +1,19 @@
 @import "./kit.css";
 @import "../styles/tokens/parts/follow-window.css";
 
-/* It takes the height that is left where it stands, and what is in it scrolls inside. */
+/*
+ * It takes the height that is left where it stands, and what is in it scrolls inside. A page may
+ * let it be as low as its rows are (`record.css`).
+ */
 .ofs-window-frame,
 .ofs-window {
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: var(--ofs-size-window-least);
+  min-height: min(
+    var(--ofs-size-window-least),
+    var(--ofs-window-floor, var(--ofs-size-window-least))
+  );
   flex: 1 1 0;
   flex-direction: column;
 }
@@ -65,6 +71,13 @@
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
   translate: -50% 0;
   white-space: nowrap;
+}
+
+/* Over a window in the list, whose own button is in the middle. */
+.ofs-window-newest[data-beside="true"] {
+  right: var(--ofs-space-3);
+  left: auto;
+  translate: none;
 }
 
 @keyframes ofs-window-newest {

@@ -119,6 +119,8 @@ export interface NowWords {
         readonly text: string;
         /** The agent whose mark stands before it. */
         readonly adapter?: string | undefined;
+        /** The id of its model, where the text has its everyday name. */
+        readonly model?: string | undefined;
         readonly kind?: StartKind | undefined;
       }
     | undefined;
@@ -183,7 +185,7 @@ function Who({ who }: { readonly who: NonNullable<NowWords["who"]> }) {
   );
 }
 
-/** Up to three lines on a card that is as high as those it has: what is not known takes no room. */
+/** Up to three lines, and the id of a model under them, on a card that is as high as those it has: what is not known takes no room. */
 export function NowCard({ words }: { readonly words: NowWords }) {
   const { tone, icon, state, detail, time, now, count, who } = words;
   return (
@@ -200,6 +202,13 @@ export function NowCard({ words }: { readonly words: NowWords }) {
         </span>
       )}{" "}
       {who !== undefined && <Who who={who} />}
+      {/* In sight and no title: the card itself comes on hover, and lets the pointer through. */}
+      {who?.model !== undefined && (
+        <>
+          {" "}
+          <code className="ofs-now-model">{who.model}</code>
+        </>
+      )}
     </span>
   );
 }

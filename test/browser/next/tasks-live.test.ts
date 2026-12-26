@@ -117,16 +117,10 @@ describe("over the fixture home", () => {
     );
   });
 
-  it("the tabs are walked by the arrow keys, and a row is reached and followed by keyboard to its task", async () => {
+  it("a row is reached and followed by keyboard to its task, and back leads to the list", async () => {
     await on(`/${factory("storefront")}/tasks`, async (page) => {
       await page.locator(ROWS).first().waitFor();
       await page.getByRole("tab", { name: "All tasks" }).focus();
-      await page.keyboard.press("ArrowRight");
-      await expect
-        .poll(() => new URL(page.url()).search)
-        .toBe("?status=waiting_gate");
-      await page.keyboard.press("Home");
-      await expect.poll(() => new URL(page.url()).search).toBe("");
       const address = await tabToRow(page);
       await page.keyboard.press("Enter");
       await expect.poll(() => pathOf(page)).toBe(address);

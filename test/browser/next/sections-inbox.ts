@@ -1,6 +1,6 @@
 /**
  * What the workbench must draw of the Inbox: its states, as links to a page of their own, and the
- * part it brought to the kit. `sections.ts` finds this file; `inbox.test.ts` has what is drawn there.
+ * parts it brought to the kit. `sections.ts` finds this file; `inbox.test.ts` has what is drawn there.
  */
 import type { DrawnSection } from "./sections.js";
 
@@ -19,6 +19,15 @@ export const SECTIONS: DrawnSection[] = [
       "Answering: too late",
       "Answering: the server takes it",
       "Answering: no runner alive",
+      "A version that waits",
+      "Only a version waits",
+      "A version",
+      "A version: no runner alive",
+      "A version: read only",
+      "A version: sent, not yet answered",
+      "A version: the server refuses",
+      "A version that does not wait",
+      "A version: long text",
       "Nothing waiting",
       "The answered gates",
       "No gate answered in the range",
@@ -55,6 +64,22 @@ export const SECTIONS: DrawnSection[] = [
       "Answerable, long text",
       "Pull requests",
       "Answerable, pull requests",
+    ],
+  },
+  {
+    id: "version-check",
+    surfaces: ["window"],
+    states: [
+      "Rest",
+      "Hover",
+      "Focus",
+      "Something is wrong",
+      "A note that says nothing",
+      "Long text",
+      "Waiting",
+      "Waiting, hover",
+      "Waiting, focus",
+      "Waiting, long text",
     ],
   },
 ];

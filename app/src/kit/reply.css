@@ -112,7 +112,7 @@ button.ofs-reply-to:is(:hover, [aria-expanded="true"], [data-force="hover"] *) {
   gap: var(--ofs-size-reply-gap);
 }
 
-.ofs-reply-model > span:last-child {
+.ofs-reply-model > :is(span, code):last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

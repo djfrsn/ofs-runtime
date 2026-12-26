@@ -8,7 +8,7 @@ import { useServices } from "../../shell/services.ts";
 import { slotsTotal, useSettingActs } from "./acts.ts";
 import { type SlotsData, slotsQuery } from "./slots-read.ts";
 
-function Factories({ factories, total = 0 }: SlotsData) {
+function Factories({ factories, unreadable, total = 0 }: SlotsData) {
   const acting = useSettingActs();
   const [said, say] = useState("");
   const versions = new Map(factories.map(({ id, version }) => [id, version]));
@@ -23,6 +23,7 @@ function Factories({ factories, total = 0 }: SlotsData) {
           slots,
           least: reserved + 1,
         }))}
+        unreadable={unreadable}
         total={{
           running: factories.reduce((all, { running }) => all + running, 0),
           slots: total,

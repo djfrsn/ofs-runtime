@@ -137,6 +137,10 @@ export function reviewBrief({ sendsBack, judging }: ReviewRules): string {
   ].join("\n");
 }
 
+/** Whether the rules list a kind that is no category: a finding that blocks as it is recorded with it. */
+const hasOwnKind = ({ sendsBack }: ReviewRules): boolean =>
+  sendsBack.some(({ name }) => !FINDING_CATEGORIES.some((c) => c === name));
+
 /** The structured result of a review under these rules (the stage's outputs). */
 export const reviewResultSchema = (rules: ReviewRules): JsonObject => ({
   type: "object",
@@ -170,7 +174,9 @@ export const reviewResultSchema = (rules: ReviewRules): JsonObject => ({
           description: { type: "string", minLength: 1 },
           blocks: { type: "string", enum: blockNames(rules) },
           // Neither required nor held to the list: a review is never asked again for a category.
-          category: { description: `One of ${CATEGORY_LIST}` },
+          category: {
+            description: `One of ${CATEGORY_LIST}${hasOwnKind(rules) ? ", or the same as `blocks`" : ""}`,
+          },
         },
       },
     },
@@ -192,7 +198,7 @@ export const reviewResultLines = (rules: ReviewRules): string[] => [
   '`outputs` is `{ "verdict": "approved" | "changes_requested", "criteria": [ { "id", "met": true | false, "evidence", "places", "shown" } ], "findings": [ { "file", "line", "severity", "description", "blocks", "category" } ] }`.',
   '`evidence` is one sentence. `places` lists the `{ "file", "line" }` that show it, the test first and then the code. Add `"shown": false` to a criterion not met only when nothing shows it either way, not when it fails.',
   `List every acceptance criterion once, by its id. ${blocksText(rules)}`,
-  `\`category\` is one of ${CATEGORY_LIST}. For a finding that blocks it is the same as \`blocks\`.`,
+  `\`category\` is one of ${CATEGORY_LIST}. For a finding that blocks it is the same as \`blocks\`${hasOwnKind(rules) ? ", also when that is not in this list" : ""}.`,
   ...(criterionSendsBack(rules)
     ? [
         'With a criterion not met, list a finding with `blocks: "criterion"` that says what is missing.',

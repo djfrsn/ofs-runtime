@@ -322,3 +322,41 @@ test("what is put over a short newest row is in sight from its beginning, and th
   expect(topOf("row 1")).toBe(0);
   expect(button()).toBeNull();
 });
+
+/** The list whose row holds a window of its own, of two rows, in sight wherever it is scrolled. */
+const holding = (count: number) => (
+  <FollowWindow
+    label="Timeline"
+    rows={rowsOf(count)}
+    shows={count}
+    turned={undefined}
+  >
+    {(shown) => (
+      <ol>
+        {rowsOf(shown).map((row) => (
+          <li key={row}>
+            {row}
+            {row === "row 4" && (
+              <div className="ofs-window">
+                <ol>
+                  <li>inner</li>
+                </ol>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    )}
+  </FollowWindow>
+);
+
+test("a window that a row of it holds is read: at the newest too it stays where it is, and what comes is counted", async () => {
+  const { rerender } = render(holding(5));
+  await press("row 4");
+  const was = area().scrollTop;
+  expect(button()).toBeNull();
+  rerender(holding(7));
+  expect(area().scrollTop).toBe(was);
+  expect(screen.queryByText("row 7")).toBeNull();
+  expect(button()?.textContent).toBe("2 new: go to the newest");
+});

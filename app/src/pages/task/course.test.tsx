@@ -83,7 +83,6 @@ test.each([
   ["review-loop", "Review skipped"],
   ["landing", "landing: in the merge queue"],
   ["landing", "Runs again in1m "],
-  ["landing", "No agent is running. Waiting costs nothing."],
   ["command-ran", "Unit testsruntime38s"],
   // Beside what happened: the facts the course gives.
   [
@@ -96,6 +95,8 @@ test.each([
   ["landing", "Times outin 1h 3"],
   ["limited", "Waiting forclaude-code has reached its weekly limit until Thu"],
   ["landing-failed", "The landing failed: the merge queue dropped"],
+  ["criteria-met", "Started with 3 acceptance criteria"],
+  ["criteria-in-force", "Approved 3 acceptance criteria at gate criteria"],
 ])("%s: the page says “%s”", async (state, words) => {
   await open(state);
   openEarlier();
@@ -106,20 +107,26 @@ test.each([
   expect(page + main()).toContain(words);
 });
 
+test("AC2: a wait does not say that nothing runs or costs", async () => {
+  await open("landing");
+  expect(main()).toContain("Runs again in");
+  expect(main()).not.toMatch(/no agent is running|costs nothing/i);
+});
+
 test("a state of before has no course: its rows are as they were", async () => {
   await open("waiting");
   expect(main()).not.toContain("runtime");
 });
 
-test("a delivery and a command take the place of their stage's row and its workers", () => {
+test("a delivery and a command take the place of their stage's row, and an agent that had a part in one keeps its line", () => {
   const rows = said("delivered");
-  // The runtime did them: one row each, where the stage's own and its workers' were.
+  // The runtime did them: one row each, where the stage's own was.
   expect(rows.filter((row) => row.startsWith("stage "))).toEqual([
     "stage implement: Completed in 21m",
     "stage review: Approved",
   ]);
-  expect(rows.filter((row) => row === "workers")).toHaveLength(2);
-  expect(rows.slice(-2)).toEqual(["worked", "course deliver"]);
+  expect(rows.filter((row) => row === "workers")).toHaveLength(3);
+  expect(rows.slice(-3)).toEqual(["worked", "course deliver", "workers"]);
   const worked = rowsOf("delivered").filter((row) => row.kind === "worked");
   expect(worked.map((row) => row.text.split(" ")[0])).toEqual([
     "Worked",

@@ -30,6 +30,20 @@ test("a card reads as three lines: the state and its time, what happens, and who
   ).toEqual(["done", "done", "now"]);
 });
 
+test("AC6: under the everyday name of a model its id is in sight", () => {
+  const { container } = render(
+    <NowCard
+      words={{
+        ...CHECKS,
+        who: { text: "Implementer · Opus 5.6", model: "claude-opus-5-6" },
+      }}
+    />,
+  );
+  expect(container.textContent).toMatch(
+    /Implementer · Opus 5\.6 claude-opus-5-6$/,
+  );
+});
+
 test("a line of a row that is not known is not drawn", () => {
   const { container } = render(
     <NowCard words={{ tone: "quiet", icon: "queued", state: "Queued" }} />,

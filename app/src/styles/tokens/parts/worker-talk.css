@@ -1,0 +1,16 @@
+/* Layer 3, for one part: what `kit/worker-talk.css` alone uses. */
+:root {
+  /* The line of a stage's worker, under the name of the stage; on a phone as high as a finger. */
+  --ofs-size-worker-talk-in: 21px;
+  --ofs-size-worker-talk-row: 36px;
+  --ofs-size-worker-talk-hand: 44px;
+  --ofs-pad-worker-talk-row: 4px 9px;
+  --ofs-size-worker-talk-gap: 9px;
+  --ofs-size-worker-talk-icon: 15px;
+  /* The conversation under it: no higher than this, so that the stages around it stay near. */
+  --ofs-gap-worker-talk: 2px 0 10px 21px;
+  --ofs-size-worker-talk-most: min(480px, 60vh);
+  /* While it fills the page. */
+  --ofs-pad-worker-talk-head: 10px 14px 10px 20px;
+  --ofs-size-worker-talk-wide: 860px;
+}

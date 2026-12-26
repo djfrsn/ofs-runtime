@@ -12,7 +12,7 @@ export const LastThought = (props: {
   readonly text: string;
   readonly to: string;
   /** Before the link is followed. */
-  readonly onClick?: ((event: MouseEvent) => void) | undefined;
+  readonly onClick?: (event: MouseEvent) => void;
 }) => (
   <a className="ofs-last-thought" href={props.to} onClick={props.onClick}>
     <RecordIcon name="think" />

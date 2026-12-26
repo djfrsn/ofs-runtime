@@ -62,7 +62,7 @@ describe("the commit of a release", () => {
       /"version": "(.+)"/.exec(VERSION_FILES["package.json"] ?? "") ?? [];
     const removed = lines.filter((line) => line.startsWith("-"));
     const added = lines.filter((line) => line.startsWith("+"));
-    expect(removed).toHaveLength(6);
+    expect(removed).toHaveLength(5);
     expect(
       removed.map((line) => line.slice(1).replace(before, "0.3.1")),
     ).toEqual(added.map((line) => line.slice(1)));

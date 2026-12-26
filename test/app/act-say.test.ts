@@ -349,7 +349,7 @@ it("names each worker of the blueprint with its model, what it does, and whether
     name: "implementer",
     stages: ["implement"],
     adapter: "antigravity",
-    model: "Opus 5.5",
+    model: "claude-opus-5-5",
     state: "idle",
     lastWorkedAt: turn?.time,
     takesMessageInTurn: false,

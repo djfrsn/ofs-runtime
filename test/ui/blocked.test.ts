@@ -59,10 +59,15 @@ async function saidOf(r: Room, taskId: string) {
   };
 }
 
-it("a task whose worker asked is blocked, and counted once, until the question is answered", async () => {
-  const home = temp("blocked-home");
+/** A task whose worker asked for the gate `ship`, which has these lines in its `x-ofs`. */
+async function askedAt(prefix: string, shipGateXOfs?: string) {
+  const home = temp(`${prefix}-home`);
   await registerFactory(
-    writeFactory(temp("blocked"), { name: "asks", repositories: [] }),
+    writeFactory(temp(prefix), {
+      name: "asks",
+      repositories: [],
+      ...(shipGateXOfs !== undefined && { shipGateXOfs }),
+    }),
     { env: personEnv({ OFS_HOME: home }) },
   );
   const { factory: driverFactory } = fakeDrivers(RULES);
@@ -74,7 +79,14 @@ it("a task whose worker asked is blocked, and counted once, until the question i
   expect(started.code, started.err).toBe(0);
   const taskId = taskIdFrom(started.out);
   const gateId = gateIdFrom(started.out);
-  const r = await room(home);
+  return { home, taskId, gateId, driverFactory, r: await room(home) };
+}
+
+it("a task whose worker asked is blocked, and counted once, until the question is answered", async () => {
+  const { home, taskId, gateId, driverFactory, r } = await askedAt(
+    "blocked",
+    "            openIf: requested\n",
+  );
   expect(await saidOf(r, taskId)).toEqual({
     status: "waiting_gate",
     blocked: true,
@@ -92,6 +104,23 @@ it("a task whose worker asked is blocked, and counted once, until the question i
   const after = await saidOf(r, taskId);
   expect(after).toMatchObject({ counted: 0, gates: [] });
   expect(after.blocked).toBeUndefined();
+});
+
+it("a gate the factory opens by itself waits on a person, once, also where the worker asked for it", async () => {
+  const { taskId, gateId, r } = await askedAt("asked-early");
+  expect(await saidOf(r, taskId)).toEqual({
+    status: "waiting_gate",
+    blocked: undefined,
+    counted: 0,
+    waiting: [taskId],
+    // The page of the task draws it as the gate it is, and not as the worker's question.
+    gates: [],
+  });
+  // What the sidebar counts.
+  const overview: OverviewResponse = JSON.parse(
+    (await r.get("/api/overview")).body,
+  );
+  expect(overview.gates.map(({ id }) => id)).toEqual([gateId]);
 });
 
 it("a gate the factory opens at the end of a stage blocks nobody: its task waits for a person", async () => {

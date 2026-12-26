@@ -7,6 +7,10 @@ person at the gate opens the right pull request; write no address of your own an
 The note is checked against that address, and comes back to you when it starts with anything else or
 has nothing after it.
 
+When the outputs above hold a stage `ship_facts` whose `line` is a text, that text comes next: the
+first line below the address, as it is. It says what keeps the change from landing without a person's
+answer, and the note comes back to you without it.
+
 Read what this task changed, from the task's own commits. The runtime made one commit per stage
 of this task on the task's branch, each with the message `ofs: <stage> (task <id>)`, and
 `git branch --show-current` prints that branch (`ofs/<id>`):
@@ -28,7 +32,7 @@ in plain words and without praise:
    needs.
 
 When the outputs above hold a stage `land` whose `result` is `failed`, the runtime tried to
-merge the pull request after an earlier answer and could not. Put its `reason` second in the
+merge the pull request after an earlier answer and could not. Put its `reason` next in the
 note, as it is, with the failed checks it names: the person decides between trying again and
 a rework.
 

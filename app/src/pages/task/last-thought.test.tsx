@@ -5,7 +5,7 @@
  * there without one and at the end. The time is made up. That it is two lines high and moves
  * nothing: `test/browser/next/task-last-thought.test.ts`.
  */
-import { cleanup, fireEvent } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TaskDetailView } from "../../../../src/ui/server/api-types.ts";
 import type { ConversationTurnView } from "../../../../src/ui/server/api/conversation-types.ts";
@@ -162,16 +162,30 @@ test("what a helper agent thought is not the stage's last thought", async () => 
 });
 
 test.each(PLACES)(
-  "%s: a press opens the conversation at that thought, which has the focus, and does so again (AC2)",
+  "%s: a press opens the conversation there at that thought, which has the focus, and does so again (AC2)",
   async (place) => {
     const now = turnOf([live("The first", ended), read, live("Newest")], true);
     const { tell } = await openLive(() => now, place);
+    const inPlace = place === "on the timeline";
     expect(quote()?.getAttribute("href")).toMatch(
-      /\?stage=4&conversation=open&thought=turn-5%2F0%2Fthought-1-1$/,
+      inPlace
+        ? /\/t-depth2\?conversation=4&thought=turn-5%2F0%2Fthought-1-1$/
+        : /\?stage=4&conversation=open&thought=turn-5%2F0%2Fthought-1-1$/,
     );
     fireEvent.click(quote() ?? document.body);
     await tell();
     there();
+    if (inPlace) {
+      // The timeline is still there, and what the conversation shows is not said twice.
+      expect(document.querySelector(".ofs-visit-main")).toBeNull();
+      expect(quote()).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: /: conversation of Implement, 3 turns$/,
+        }),
+      );
+      await tell();
+    }
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur();
     fireEvent.click(quote() ?? document.body);

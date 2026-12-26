@@ -3,7 +3,6 @@
  * person of this machine, the tasks that changed last, and of every registered factory its branch
  * and whether the factory map finds errors in it or a reason it cannot run here.
  */
-import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type {
   FactoryMapResponse,
@@ -13,6 +12,7 @@ import type {
   ImproveResponse,
   TasksResponse,
 } from "../../src/ui/server/api-types.js";
+import { packageVersion } from "../../src/runtime/version.js";
 import {
   http,
   json,
@@ -42,8 +42,8 @@ afterAll(async () => {
 describe("GET /api/frame", () => {
   it("names the runtime's version and the person as their events do", async () => {
     const frame = await json<FrameResponse>(port, "/api/frame");
-    const pkg: unknown = JSON.parse(readFileSync("package.json", "utf8"));
-    expect(pkg).toMatchObject({ version: frame.version });
+    // The one of the command line and the runner; `version.test.ts` has what a build writes.
+    expect(frame.version).toBe(packageVersion());
     expect(frame.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(frame.actor).toEqual({ name: "release-desk" });
     expect(frame.now).toBe("2026-03-08T15:00:00.000Z");

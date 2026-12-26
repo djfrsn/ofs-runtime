@@ -5,7 +5,8 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 
 The **Inbox** is at `/<factory>/inbox`: the gates of one factory that wait on a person, and the
 history of those that were answered, with who answered each and how. A gate that waits is answered
-in its card, or on the page of its task, where every card leads; the page changes nothing else.
+in its card, or on the page of its task, where every card leads. Over the gates stands a released version that
+waits to be [marked done](#a-version). The page changes nothing else.
 Nothing is read or unread, and
 nothing is archived or dismissed: a gate is open until it is answered, and from then on it is in the
 history. A failed or a held task is not here: it has no gate to answer, and "Inbox" is the word for
@@ -119,6 +120,37 @@ one starts. An answer the server refuses stays under the form with its reason an
 that comes too late (the gate was answered elsewhere, its task ended) is said in a toast, and the
 card leaves.
 
+## A version
+
+When the factory has a mark that a person gives, a released version has **one** card in **Open**, however many
+tasks are in it ([`execution.md`](../execution.md#marking-a-version-done)): its name, how many tasks
+there are to try, how long ago it was released, and **Try it**. The tab counts it as one. A newer
+version takes its place, with the tasks of both. With a filter for a gate or for who started a task the
+card is not shown, since a version has neither.
+
+The card leads to `/<factory>/inbox/<version>` (the commit in place of the name where two that wait have
+the same one, or where the name has another character than letters, digits and `. _ ~ + -`). The server answers it with the page,
+so a reload, a new window and a pasted address work:
+
+- **The head**: the version, the last state all its tasks have reached (**Released** when there is none), and the count.
+- **A row for each task**: a round mark, the task's name as a link to it, and one line of what to try.
+  **Something is wrong** turns the mark into a red cross and opens a note under the row; pressed again it takes that back.
+  A note is kept in the browser until it is sent.
+- **One button** for the whole, which says what it does: **Mark 1.4.0 done**, **Mark 3 done, reopen 1** or
+  **Reopen 4**. With a note that is empty it sends nothing, and leads to that note.
+
+After the button the page is the list again, without the card. With no runner alive a toast says that
+what was reopened goes on when one starts. A refused answer stays on the page with its reason and the
+`ofs done` command. A version that does not wait says so, with what ends the wait, and leads to the one that does. A session that may
+not act has the button off, with the command and the reason.
+
+It brought `VersionCheck` and `WaitingVersions` to the kit (`app/src/kit/version-check.tsx`,
+`/workbench?section=version-check`): the version whole, and its card among what waits.
+
+The Dashboard, the sidebar's count and the toasts are about gates and do not show a version.
+
+## What the page asks for
+
 For its lists the page asks the server one thing, `GET /api/inbox`. It takes, beside `answered` (how many answered gates, 200 at most) and `offset`:
 
 | Parameter | Narrows to |
@@ -128,6 +160,10 @@ For its lists the page asks the server one thing, `GET /api/inbox`. It takes, be
 | `by` | `person`, `delegate`, `script` (a script, the runtime or an agent) or `unrecorded` |
 | `started` | `manual` (a person), `agent`, or `by:<automation>` |
 | `days` | Answered in the last so many days, 3660 at most; 0 is no range |
+
+The answer's `versions` are the released versions that wait, the oldest first, of the factory asked for or of all.
+Nothing but `factory` narrows them, and the field is absent when none waits. The types are in
+`src/ui/server/api/version-types.ts`.
 
 A value that names nothing is a 400. Its answer says more than before, all of it in fields an older
 page does not read: `who` of each answered gate (`kind`, and `name` and `via` where the log has

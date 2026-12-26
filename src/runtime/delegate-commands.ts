@@ -1,6 +1,6 @@
 /**
  * Gives a person's command for a task as a delegate: `ofs retry | reopen | cancel | resolve |
- * say <task> --as <delegate>` (docs/cli.md), for an agent that acts for a person under a name the person
+ * say <task> --as <delegate>` and `ofs done <version> --as <delegate>` (docs/cli.md), for an agent that acts for a person under a name the person
  * declared in the machine config, with the factories and the commands it is given
  * (`delegates.<name>.commands`, docs/config.md).
  *
@@ -20,8 +20,10 @@ import type { Who } from "../exec/interventions.js";
 import type { Message } from "../exec/message-send.js";
 import type { Reopening } from "../exec/reopen-plan.js";
 import type { NearMatchAnswer } from "../exec/resolve-task.js";
+import type { RegisteredFactory } from "../registry/config.js";
 import type { DelegableCommand } from "../registry/delegates.js";
 import { delegateActor, delegatingPerson } from "./actor.js";
+import { chooseFactory } from "./choose-factory.js";
 import type { DelegateActor } from "./delegate.js";
 import { delegateCommandRule } from "./delegate-rule.js";
 import { locateTask, type TaskSummary } from "./records.js";
@@ -36,6 +38,11 @@ import {
   type FoundTask,
   type SentMessage,
 } from "./task-commands.js";
+import {
+  answerLocatedVersion,
+  type AnsweredVersion,
+  type VersionAnswer,
+} from "./version-answer.js";
 
 /** The task, and the delegate as the command's event records it. */
 interface Given {
@@ -43,15 +50,14 @@ interface Given {
   who: Who;
 }
 
-/** What the command acts with; throws when this delegate may not give it for this task. */
-function given(
+/** The delegate as its command's event records it; throws when no rule gives it the command there. */
+function delegateFor(
   runtime: Runtime,
-  named: string,
+  entry: RegisteredFactory,
   command: DelegableCommand,
   { delegate, channel = "cli", via, interactive }: DelegateActor,
-): Given {
-  const found = locateTask(runtime, named);
-  const rule = delegateCommandRule(runtime, found.entry, command, delegate);
+): Who {
+  const rule = delegateCommandRule(runtime, entry, command, delegate);
   const who: Who = {
     by: DELEGATE_BY,
     channel,
@@ -59,7 +65,18 @@ function given(
     delegated: { delegate, for: delegatingPerson(runtime), rule },
   };
   if (interactive !== undefined) who.interactive = interactive;
-  return { found, who };
+  return who;
+}
+
+/** What the command acts with; throws when this delegate may not give it for this task. */
+function given(
+  runtime: Runtime,
+  named: string,
+  command: DelegableCommand,
+  delegate: DelegateActor,
+): Given {
+  const found = locateTask(runtime, named);
+  return { found, who: delegateFor(runtime, found.entry, command, delegate) };
 }
 
 /** `ofs retry <task> --as <delegate>`. */
@@ -122,4 +139,22 @@ export async function sendMessageAsDelegate(
 ): Promise<SentMessage> {
   const { found, who } = given(runtime, named, "say", delegate);
   return sendLocated(found, message, who);
+}
+
+/**
+ * `ofs done <version> --as <delegate>`: the rule of `mark` for what is done, and the rule of
+ * `reopen` as well when something is wrong.
+ */
+export async function answerVersionAsDelegate(
+  runtime: Runtime,
+  answer: VersionAnswer,
+  delegate: DelegateActor & { factory?: string },
+): Promise<AnsweredVersion> {
+  const entry = await chooseFactory(runtime, delegate.factory);
+  const mark = delegateFor(runtime, entry, "mark", delegate);
+  const reopen =
+    answer.wrong.length === 0
+      ? mark
+      : delegateFor(runtime, entry, "reopen", delegate);
+  return answerLocatedVersion(runtime, entry, answer, { mark, reopen });
 }

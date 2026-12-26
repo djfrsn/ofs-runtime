@@ -2,7 +2,7 @@
  * How far the answer of a gate sends its task, chosen on the page of a task over the made-up
  * server: what is drawn of the server's ways, what is sent, and what a session that is not a
  * person is shown. The ways themselves: `test/exec/run-to-plan.test.ts`; the real server:
- * `test/browser/next/act-run-to.test.ts`.
+ * `test/browser/next/task-run-to.test.ts`.
  */
 import {
   act,

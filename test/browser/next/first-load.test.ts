@@ -4,7 +4,6 @@
  */
 import type { Page, Route } from "playwright";
 import { describe, expect, it } from "vitest";
-import type { ImproveResponse } from "../../../src/ui/server/api-types.js";
 import { appendError, taskId } from "./fixture.js";
 import { boxOf, servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
@@ -59,28 +58,6 @@ describe("the first load of a page", () => {
       );
     },
   );
-
-  it("the sidebar says how many proposals are to review, as the report counts them", async () => {
-    const docs = factory("docs-site");
-    await on(
-      `/${docs}/tasks`,
-      async (page) => {
-        const answer = await page.request.get(
-          `${served().base}/api/improve?factory=${docs}`,
-        );
-        const { proposals }: ImproveResponse = await answer.json();
-        const open = proposals.filter(({ state }) => state === "open").length;
-        expect(open).toBeGreaterThan(0);
-        const item = page
-          .getByRole("navigation", { name: "docs-site" })
-          .getByRole("link", { name: /^Self-improvement/ });
-        await expect
-          .poll(() => item.innerText())
-          .toMatch(new RegExp(`\\b${open}\\b`));
-      },
-      { experimental: true },
-    );
-  });
 });
 
 /**

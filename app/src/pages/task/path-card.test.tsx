@@ -1,6 +1,6 @@
 /**
  * "Stages" on the page of a task, over the made-up server: what it lists, and
- * what a press on a step does to the timeline. With a real page: `test/browser/next/path.test.ts`.
+ * what a press on a step does to the timeline. With a real page: `test/browser/next/task-path.test.ts`.
  */
 import {
   act,
@@ -192,7 +192,7 @@ test("a step without an agent that succeeded at once is no row, and the card of 
   openEarlier();
   expect(rows()).not.toContain("Note change");
   const cards = [
-    ...timeline().querySelectorAll(".ofs-stage-said, .ofs-says-more"),
+    ...timeline().querySelectorAll(".ofs-stage-fold, .ofs-says-more"),
   ].map((line) => cardOf(line)["Followed by"]);
   expect(cards).toContain("Note change");
 });

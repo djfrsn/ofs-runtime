@@ -8,8 +8,10 @@
  * (`/<factory>/tasks/<task>/events/<event>`), which opens the visit the event is of. Beside a view
  * stands the tab of the card about the task, `?side=artifacts` or `?side=metadata`, said only where
  * it is not the one the view opens with. `conversation=open`, beside a visit or an event, is the
- * conversation of that visit, opened in its page; `thought=<row>` with it is the thought to go to
- * there, and leaves the address once that is done.
+ * conversation of that visit, opened in its page. On the timeline `conversation=<n>` is the one of
+ * such a visit, opened under the line of its worker, once for each that is open. `thought=<row>`
+ * with either is the thought to go to in the one that was opened last, and leaves the address once
+ * that is done.
  */
 import { useCallback, useSyncExternalStore } from "react";
 import { taskAddress } from "../../shell/address.ts";
@@ -50,7 +52,9 @@ export interface TaskPlace {
   readonly side: TaskSide | undefined;
   /** The conversation of the visit is open. */
   readonly conversation: boolean;
-  /** The thought of that conversation to go to, by the id of its row. */
+  /** The visits whose conversations are open in the timeline, the one opened last at the end. */
+  readonly talks: readonly number[];
+  /** The thought of the conversation to go to, by the id of its row. */
   readonly thought: string | undefined;
 }
 
@@ -74,6 +78,14 @@ const HERE = "http://control-room.invalid";
 const visitIn = (said: string | null) =>
   said !== null && /^[1-9]\d{0,5}$/.test(said) ? Number(said) : undefined;
 
+/** Beside a stage the word is about that stage's page, and none is open in the timeline. */
+const talksIn = (search: URLSearchParams): readonly number[] =>
+  search.has("stage")
+    ? []
+    : [...new Set(search.getAll(CONVERSATION).map(visitIn))].filter(
+        (n) => n !== undefined,
+      );
+
 /** What the search of an address says; what it does not say well is read as not said. */
 export function readTaskPlace(address: string): TaskPlace {
   const { searchParams } = new URL(address, HERE);
@@ -85,8 +97,18 @@ export function readTaskPlace(address: string): TaskPlace {
     stage: visitIn(searchParams.get("stage")),
     open: visitIn(searchParams.get("open")),
     conversation: searchParams.get(CONVERSATION) === "open",
+    talks: talksIn(searchParams),
     thought: searchParams.get(THOUGHT) ?? undefined,
   };
+}
+
+/** Puts the conversations that are open in the timeline into an address, and the thought in one. */
+function sayTalks(
+  search: URLSearchParams,
+  { talks = [], thought }: Partial<TaskPlace>,
+): void {
+  for (const n of talks) search.append(CONVERSATION, String(n));
+  if (talks.length > 0 && thought !== undefined) search.set(THOUGHT, thought);
 }
 
 /** The address of a place of a task's page. */
@@ -109,6 +131,7 @@ export function taskPlaceAddress(
     }
     if (side !== undefined && side !== sideWith(view, usual))
       search.set("side", side);
+    sayTalks(search, place);
   }
   const said = search.toString();
   return taskAddress(factory, task) + (said === "" ? "" : `?${said}`);
@@ -116,7 +139,8 @@ export function taskPlaceAddress(
 
 /**
  * Where the reader is, read again at every change of the address, and the way to another place,
- * which keeps the tab that is shown beside it unless it names one.
+ * which keeps the tab that is shown beside it and the conversations that are open, unless it names
+ * others.
  */
 export function useTaskPlace(
   factory: string,
@@ -127,18 +151,17 @@ export function useTaskPlace(
   const { addresses } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const go = useCallback(
-    (place: Partial<TaskPlace>) =>
+    (place: Partial<TaskPlace>) => {
+      const here = readTaskPlace(addresses.current());
       addresses.go(
         taskPlaceAddress(
           factory,
           task,
-          {
-            side: sideOf(readTaskPlace(addresses.current()), usual),
-            ...place,
-          },
+          { side: sideOf(here, usual), talks: here.talks, ...place },
           usual,
         ),
-      ),
+      );
+    },
     [addresses, factory, task, usual],
   );
   return [readTaskPlace(address), go] as const;
@@ -168,11 +191,39 @@ export function useConversation(): readonly [boolean, (open: boolean) => void] {
 }
 
 /**
+ * The visits whose conversations are open in the timeline, as the address says them, and the way to
+ * open and close some, at a thought where one is named. It changes those words of the address and
+ * nothing else of it, and makes no entry of the history: the page is the same before and after.
+ */
+export function useTalks() {
+  const { addresses } = useServices();
+  const address = useSyncExternalStore(addresses.follow, addresses.current);
+  const turn = useCallback(
+    (visits: readonly number[], open: boolean, thought?: string) => {
+      const { talks } = readTaskPlace(addresses.current());
+      if (!open && !talks.some((n) => visits.includes(n))) return;
+      const here = new URL(addresses.current(), HERE);
+      here.searchParams.delete(CONVERSATION);
+      here.searchParams.delete(THOUGHT);
+      const others = talks.filter((n) => !visits.includes(n));
+      for (const n of open ? [...others, ...visits] : others)
+        here.searchParams.append(CONVERSATION, String(n));
+      if (thought !== undefined) here.searchParams.set(THOUGHT, thought);
+      addresses.replace(here.pathname + here.search + here.hash);
+    },
+    [addresses],
+  );
+  return { talks: readTaskPlace(address).talks, turn };
+}
+
+/**
  * The thought the address asks to go to in the conversation of the visit, the way to ask for one on
  * the page that is open, and what is to be called once it was gone to: the address then no longer
  * names it, so that asking for the same one goes there again. None makes an entry of the history.
+ * `n` is the visit whose conversation asks: of several in the timeline the thought is of the one
+ * that was opened last.
  */
-export function useAskedThought() {
+export function useAskedThought(n: number) {
   const { addresses } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const open = useCallback(
@@ -189,5 +240,7 @@ export function useAskedThought() {
     here.searchParams.delete(THOUGHT);
     addresses.replace(here.pathname + here.search + here.hash);
   }, [addresses]);
-  return { thought: readTaskPlace(address).thought, open, reached };
+  const { thought, talks } = readTaskPlace(address);
+  const isMine = talks.length === 0 || talks.at(-1) === n;
+  return { thought: isMine ? thought : undefined, open, reached };
 }

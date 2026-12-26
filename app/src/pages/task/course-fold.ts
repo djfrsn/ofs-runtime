@@ -1,7 +1,7 @@
 /**
  * Where the course of a task's visits meets the rows of what happened. A visit the runtime worked
- * itself (a delivery, a command) gives up its stage's row and its worker's line to the body the
- * course draws, a review says its verdict in its stage's row and has no body of its own, and a
+ * itself (a delivery, a command) gives up its stage's row to the body the course draws, and its
+ * worker's line where that had no turn, a review says its verdict in its stage's row and has no body of its own, and a
  * task with more than one review has a line over each. Without a course no row changes.
  */
 import type { LineFact } from "../../kit/line-facts.tsx";
@@ -10,6 +10,7 @@ import type { CourseVisitData, ReviewData } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
 import { riskOf } from "./risk-words.ts";
 import type { Entry } from "./rows.ts";
+import { turnsOf } from "./visit-kind.ts";
 import { ago } from "./words.ts";
 
 /** The small steps that came after a visit, for the card of its row. */
@@ -100,6 +101,7 @@ function withReview(
 function withCourse(
   entry: Numbered,
   visit: CourseVisitData,
+  task: TaskData,
   keep: (row: Row) => void,
 ): Entry | undefined {
   const runtime = byRuntime(visit);
@@ -107,7 +109,11 @@ function withCourse(
     return runtime
       ? { ...entry, text: entry.text.replace(/^Worked/, "Runtime worked") }
       : entry;
-  if (entry.kind === "workers") return runtime ? undefined : entry;
+  if (entry.kind === "workers") {
+    if (!runtime) return entry;
+    // What the runtime did stands in its row; the agent's part of it is its conversation.
+    return turnsOf(task, visit.n) > 0 ? { ...entry, attempts: [] } : undefined;
+  }
   if (runtime) {
     const { end, words, brief, live } = entry;
     keep({
@@ -133,8 +139,8 @@ function placesOf(entries: readonly Entry[]) {
 }
 
 /**
- * The rows of what happened, with each visit of the course in its place among them: right after
- * the rows of its visit, whatever else has the same time.
+ * The rows of what happened, with each visit of the course in its place among them: with the rows
+ * of its visit, whatever else has the same time.
  */
 export function foldCourse(
   entries: readonly Entry[],
@@ -180,9 +186,13 @@ export function foldCourse(
     }
     const { visit } = mine;
     line(visit);
-    const kept = withCourse(entry, visit, (row) => rows.set(visit.n, row));
+    const kept = withCourse(entry, visit, task, (row) =>
+      rows.set(visit.n, row),
+    );
+    const isLast = last.get(visit.n) === entry && byRuntime(visit);
+    // The worker's line, which is the last, stands under the row of its stage here too.
+    if (isLast) out.push(body(mine));
     if (kept !== undefined) out.push(kept);
-    if (last.get(visit.n) === entry && byRuntime(visit)) out.push(body(mine));
   }
   return out;
 }

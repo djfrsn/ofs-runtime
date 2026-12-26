@@ -329,6 +329,28 @@ export const IN_STATES: TaskRowView[] = [
 
 export const WITH_STATES = answers(answerOf(IN_STATES));
 
+/** One of each kind, and one that a loop started for a commit and that waits for its next attempt after people stepped in. */
+export const LONG_FACTS = answers(
+  answerOf([
+    task("heal", 9, {
+      ticket: "X-date-test",
+      title: "Mend the date test that fails after midnight",
+      status: "waiting_retry",
+      stage: "wait-for-ci",
+      retryDueAt: minutesAgo(-12),
+      rework: 2,
+      stepIns: 2,
+      pull: RUNNING,
+      startedBy: {
+        kind: "trigger",
+        automation: "self-healing",
+        key: "4f1c2d9a8b7e6f50",
+      },
+    }),
+    ...EACH,
+  ]),
+);
+
 export const NO_TASK = answers(answerOf([]));
 
 export const NO_TASK_NO_RUNNER = answers(answerOf([], { runtimeAlive: false }));

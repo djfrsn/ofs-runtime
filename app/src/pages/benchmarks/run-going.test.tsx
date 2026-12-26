@@ -173,6 +173,9 @@ test("AC5: confirmed, the run is cancelled: the page says so, and nothing hurrie
   );
   expect(button("Cancel run")).toBeNull();
   expect(button("Run now")).toBeNull();
+  // Its trials say what the notice says: none of them waits any more.
+  expect(words()).toContain("tasks · Not run");
+  expect(words()).not.toContain("Waiting");
 });
 
 test("AC5: a cancelled run keeps its results, says how many trials did not run, and leads to a new one", async () => {

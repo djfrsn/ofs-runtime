@@ -26,6 +26,7 @@ export const SECTIONS: DrawnSection[] = [
       "A lane without slots",
       "Without lanes",
       "Its lines cannot be moved",
+      "Many slots, a lent one beside a line",
       "Hover",
       "Focus",
       "Long text",
@@ -46,7 +47,7 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "slots-table",
     surfaces: PAPER,
-    states: ["Three factories", "Long text"],
+    states: ["Three factories", "One that cannot be read", "Long text"],
   },
   // `tasks.test.ts` has what is drawn there.
   {
@@ -70,6 +71,7 @@ export const SECTIONS: DrawnSection[] = [
       "Runner not running",
       "Five thousand tasks",
       "Long names",
+      "A long trigger beside a wait",
       "A server that does not say everything",
       "The board",
       "The board, a task that is blocked",
@@ -174,6 +176,7 @@ export const SECTIONS: DrawnSection[] = [
       "Pointed at, complete",
       "Pointed at, failed",
       "Pull requests",
+      "Crowded, with a retry time",
       "Two thousand rows",
     ],
     once: "Two thousand rows",
@@ -187,6 +190,7 @@ export const SECTIONS: DrawnSection[] = [
       "every column empty",
       "a link to the rest",
       "long text",
+      "a long wait",
       "pull requests",
     ],
   },

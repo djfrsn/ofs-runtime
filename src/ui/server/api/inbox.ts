@@ -1,6 +1,6 @@
 /**
  * The inbox: `GET /api/inbox?answered=&offset=` (every open gate of every factory with what a
- * person needs to answer it, oldest first, the near matches that wait for an answer, and a page of answered gates, most recent first; of one
+ * person needs to answer it, oldest first, the near matches and the released versions that wait for an answer, and a page of answered gates, most recent first; of one
  * factory with `factory=`, and the answered ones narrowed by `gate=`, `by=`, `started=` and
  * `days=`, `inbox-history.ts`), and
  * `GET /api/task/<id>/sheet` (the task's evidence sheet as its own HTML document).
@@ -49,6 +49,7 @@ import {
 import { pullOf } from "./named-pulls.js";
 import { waitingNearMatches } from "./near-matches.js";
 import { findTask } from "./task.js";
+import { versionsThatWait } from "./versions.js";
 
 /** Answered gates sent in one page by default, and at most. */
 const ANSWERED_PAGE = 20;
@@ -123,7 +124,7 @@ function addFromLog(store: Store, gate: HistoryGateView): void {
   if (createdBy !== undefined) gate.createdBy = createdBy;
 }
 
-function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
+async function inbox(ctx: UiContext, url: URL): Promise<InboxHistoryResponse> {
   const limit = intParam(url, "answered", ANSWERED_PAGE, MAX_ANSWERED_PAGE);
   const offset = intParam(url, "offset", 0);
   const query = historyQuery(url);
@@ -134,6 +135,15 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
     !ctx.home.registered().some((entry) => entry.id === factory)
   )
     throw new HttpError(404, "no such factory");
+  // First, since git is asked: what follows reads the stores in one step.
+  const versions = (
+    await Promise.all(
+      ctx.home
+        .factories()
+        .filter((entry) => factory === undefined || entry.id === factory)
+        .map((entry) => versionsThatWait(ctx, entry, ctx.home.store(entry))),
+    )
+  ).flat();
   const now = ctx.now();
   const open: InboxGateView[] = [];
   const all: HistoryGateView[] = [];
@@ -190,6 +200,8 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
     response.nearMatches = nearMatches.toSorted((a, b) =>
       a.nearMatch.at.localeCompare(b.nearMatch.at),
     );
+  if (versions.length > 0)
+    response.versions = versions.toSorted((a, b) => a.at.localeCompare(b.at));
   if (offset + page.length < answered.length)
     response.answeredNext = offset + page.length;
   return response;

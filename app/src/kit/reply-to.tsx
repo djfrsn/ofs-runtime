@@ -4,7 +4,7 @@
  */
 import { Menu } from "@base-ui/react/menu";
 import { type RefObject, useRef } from "react";
-import { AgentMark } from "./agent-mark.tsx";
+import { AgentMark, ModelName } from "./agent-mark.tsx";
 import "./menu.css";
 import { RecordIcon } from "./record-icon.tsx";
 import "./reply.css";
@@ -21,7 +21,7 @@ interface ReplyWorker {
   readonly name: string;
   /** Its agent, by the name in the factory's files. */
   readonly adapter?: string | undefined;
-  /** The everyday name of its model. */
+  /** The id of its model, which is shown by its everyday name. */
   readonly model?: string | undefined;
   readonly working: boolean;
   /** What it is doing: "Working now", "Worked 24m ago". */
@@ -68,7 +68,7 @@ const Choice = (props: {
       </span>
       <span className="ofs-reply-model">
         <Mark adapter={adapter} />
-        <span>{model}</span>
+        {model !== undefined && <ModelName id={model} />}
       </span>
       <Doing working={working} doing={doing} />
     </Menu.RadioItem>

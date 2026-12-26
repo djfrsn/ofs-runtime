@@ -125,6 +125,16 @@ test("another suite is another address: its own runs, tasks and configurations",
   expect(rowsOf("Tasks of the suite")[0]).toContain("an empty folder");
 });
 
+test("another suite is chosen from the menu above the tabs", async () => {
+  await open("runs");
+  fireEvent.click(screen.getByRole("button", { name: /Checkout changes/ }));
+  await pass();
+  fireEvent.click(screen.getByRole("menuitemradio", { name: /Smoke/ }));
+  await pass();
+  // The workbench keeps the address of its state: what the page shows says which suite it is.
+  expect(words()).toContain("2 of 2 suites");
+});
+
 test("Run leads to the form that plans a run of the suite; editing a suite is off", async () => {
   await open("second-suite");
   expect(screen.getByRole("link", { name: "Run" })).toHaveProperty(

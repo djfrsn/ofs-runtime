@@ -138,7 +138,7 @@
   color: var(--ofs-ink-900);
 }
 
-/* Its words and its mark: a link to the thread of its worker, over what opens the row. */
+/* Its words and its mark. */
 .ofs-stage-said {
   display: flex;
   min-width: 0;
@@ -147,13 +147,6 @@
   border-radius: var(--ofs-radius-sm);
   color: inherit;
   gap: var(--ofs-size-disclosure-gap);
-  text-decoration: none;
-}
-
-a.ofs-stage-said {
-  position: relative;
-  padding-block: var(--ofs-space-1);
-  margin-block: calc(-1 * var(--ofs-space-1));
 }
 
 .ofs-stage-row > .ofs-risk {
@@ -161,7 +154,7 @@ a.ofs-stage-said {
 }
 
 /* As large as what a hand must hit, on a row that is as high as without it. */
-.ofs-stage-talk {
+.ofs-stage-go {
   position: relative;
   display: flex;
   width: var(--ofs-size-hit);
@@ -174,28 +167,19 @@ a.ofs-stage-said {
   color: var(--ofs-ink-500);
 }
 
-.ofs-stage-talk > .kit-icon {
+.ofs-stage-go > .kit-icon {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);
 }
 
-.ofs-stage-talk:is(:hover, [data-force="hover"] *) {
+.ofs-stage-go:is(:hover, [data-force="hover"] *) {
   background: var(--ofs-surface-hover);
   color: var(--ofs-ink-900);
 }
 
-.ofs-stage-talk:focus-visible {
+.ofs-stage-go:focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: calc(-1 * var(--ofs-focus-offset));
-}
-
-a.ofs-stage-said:is(:hover, [data-force="hover"] *) {
-  text-decoration: underline;
-}
-
-a.ofs-stage-said:focus-visible {
-  outline: var(--ofs-focus-ring);
-  outline-offset: calc(-1 * var(--ofs-border-width));
 }
 
 .ofs-stage-arrow {
@@ -799,11 +783,6 @@ button.ofs-stage-attempt-head > .ofs-stage-attempt-words {
     flex: 0 1 auto;
   }
 
-  a.ofs-stage-said {
-    padding-block: var(--ofs-space-2);
-    margin-block: calc(-1 * var(--ofs-space-2));
-  }
-
   :is(.ofs-stage-name, .ofs-stage-words, .ofs-stage-answer, .ofs-stage-from) {
     flex-shrink: 1;
     overflow-wrap: anywhere;
@@ -812,6 +791,17 @@ button.ofs-stage-attempt-head > .ofs-stage-attempt-words {
 
   .ofs-stage-worker > a {
     min-height: var(--ofs-size-stage-worker-hand);
+  }
+
+  /* As large as a finger, and the row as high as without it. */
+  .ofs-stage-go {
+    width: var(--ofs-size-stage-worker-hand);
+    height: var(--ofs-size-stage-worker-hand);
+    margin-block: calc(
+      (var(--ofs-size-hit) - var(--ofs-size-stage-worker-hand)) /
+      2 +
+      var(--ofs-size-stage-fold-lift)
+    );
   }
 
   .ofs-stage-workers-fold .ofs-line-fold-line {

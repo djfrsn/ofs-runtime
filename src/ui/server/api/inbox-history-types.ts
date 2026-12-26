@@ -12,6 +12,7 @@ import type {
   TaskStatus,
 } from "../api-types.js";
 import type { NearMatchView } from "./near-match-types.js";
+import type { WaitingVersionView } from "./version-types.js";
 
 /**
  * Who gave an answer. `person` only where the log says that a person did; an answer the log marks
@@ -64,6 +65,8 @@ export interface InboxHistoryResponse extends InboxResponse {
   answeredStarts: string[];
   /** The near matches that wait for an answer, oldest first; absent when there is none. */
   nearMatches?: WaitingNearMatchView[];
+  /** The released versions that wait for a person, the oldest first; absent when there is none. */
+  versions?: WaitingVersionView[];
 }
 
 /** A task whose near match waits for a person (docs/cli.md, "A near match"). */

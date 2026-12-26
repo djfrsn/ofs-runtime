@@ -98,6 +98,13 @@ test("a card of the board has the marks and the name that the row of its task ha
   ]);
 });
 
+test("a row with a long trigger beside a wait says both, and React reports nothing", async () => {
+  const reported = vi.spyOn(console, "error").mockReturnValue();
+  await open("long-facts");
+  expect(screen.getByRole("main").textContent).toContain("self-healing");
+  expect(reported.mock.calls).toEqual([]);
+});
+
 test("a list of tasks without states has no mark and no place for them", async () => {
   await open("one-of-each");
   expect(document.querySelectorAll(".ofs-long-link").length).toBeGreaterThan(0);

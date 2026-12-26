@@ -6,11 +6,9 @@ import {
   WaitBar,
   WaitCard,
   WaitChip,
-  WaitFoot,
   WaitLast,
   WaitLead,
   WaitNote,
-  WaitOff,
   WaitOutcomes,
   WaitRuns,
   WaitTile,
@@ -22,13 +20,6 @@ const runs = (count: number) =>
     title: `Run: ${at + 1}\nResult: Retry`,
     fail: at === 4,
   }));
-
-const foot = (
-  <WaitFoot text="No agent is running. Waiting costs nothing.">
-    <WaitOff look="quiet" text="Stop waiting…" about="end the waiting" />
-    <WaitOff look="plain" text="Poll now" about="run the command now" />
-  </WaitFoot>
-);
 
 const waits = (time: string) => (
   <NowLine
@@ -92,7 +83,6 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
           <WaitNote>
             If the runner restarts, this wait goes on at the recorded time.
           </WaitNote>
-          {foot}
         </WaitCard>
       </StageList>
     ),
@@ -117,7 +107,6 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
             runs={[]}
             next="The next run is due now"
           />
-          {foot}
         </WaitCard>
       </StageList>
     ),
@@ -148,7 +137,6 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
             <WaitChip end="wait" text={UNBROKEN} />
           </WaitLast>
           <WaitNote>{LONG}</WaitNote>
-          {foot}
         </WaitCard>
       </StageList>
     ),

@@ -63,6 +63,7 @@ function FileSwitch<Body>(props: {
     path,
     AutomationSwitched,
   );
+  const state = enabled ? "On" : "Off";
   const word = enabled ? "off" : "on";
   const id = `switch-${file}`;
   const write = () =>
@@ -91,8 +92,8 @@ function FileSwitch<Body>(props: {
   return (
     <>
       <Switch
-        label="On"
-        aria-label={`On: ${title}`}
+        label={state}
+        aria-label={`${state}: ${title}`}
         checked={enabled}
         onChange={() => setOpen(true)}
         {...(bare === true && { bare })}

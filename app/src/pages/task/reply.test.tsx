@@ -102,6 +102,15 @@ test("Enter sends the words to the worker the box names, and they show where the
   );
 });
 
+test("the menu names each worker's model, and the id of it as its title", async () => {
+  await open("message-sent");
+  const [first] = await openMenu();
+  expect(first?.textContent).toContain("Opus 5.6");
+  expect(first?.querySelector('[title="claude-opus-5-6"]')?.textContent).toBe(
+    "Opus 5.6",
+  );
+});
+
 test("while it is sent the button works, the words stay as they are, and no second one goes", async () => {
   const server = await open("message-sending");
   write(TEXT);

@@ -28,6 +28,7 @@ import {
   SET_UP,
   SHOP,
   SLOTS,
+  UNREAD_SLOTS,
   WITH_CUSTOM,
 } from "./seed.ts";
 import { SLOTS_PATH } from "./slots-read.ts";
@@ -89,6 +90,12 @@ export const BENCH: PageBench = new Map([
       ]),
       act: CHANGES_SLOTS,
     },
+  ],
+  [
+    "machine-slots-unread",
+    state("Machine, a queue that cannot be read", SET_UP, "", [
+      [SLOTS_PATH, UNREAD_SLOTS],
+    ]),
   ],
   ["machine-runner-off", state("Machine, the runner not running", RUNNER_OFF)],
   [

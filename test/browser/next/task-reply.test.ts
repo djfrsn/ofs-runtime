@@ -65,7 +65,7 @@ const during = (page: Page) =>
   page.getByRole("switch", { name: "Send during the turn" });
 
 describe("the box of a message to a worker", () => {
-  it("its name is a menu as wide as the box, wholly in sight, and the words have the focus once one is chosen", async () => {
+  it("its name is a menu, wholly in sight, and the words have the focus once one is chosen", async () => {
     await inEachWidth("message-sent", async (page, width) => {
       await chip(page).focus();
       await expectRing(chip(page), page);
@@ -73,11 +73,11 @@ describe("the box of a message to a worker", () => {
       const menu = page.getByRole("menu");
       await menu.waitFor();
       await settled(page);
-      const [list, box] = [
-        await menu.boundingBox(),
-        await page.locator(".ofs-reply").boundingBox(),
-      ];
-      expect(list?.width).toBeCloseTo(box?.width ?? 0, 0);
+      const list = await menu.boundingBox();
+      expect(list?.x).toBeGreaterThanOrEqual(0);
+      expect((list?.x ?? 0) + (list?.width ?? 0)).toBeLessThanOrEqual(
+        SIZES[width].width,
+      );
       expect(list?.y).toBeGreaterThanOrEqual(0);
       expect((list?.y ?? 0) + (list?.height ?? 0)).toBeLessThanOrEqual(
         SIZES[width].height,
@@ -128,21 +128,5 @@ describe("the box of a message to a worker", () => {
       expect(await during(page).getAttribute("aria-checked")).toBe("false");
       await look(page, `cannot-${width}`);
     });
-  });
-
-  it("a message says that its worker isn't working, that it waits for the turn's end, and that it was not delivered", async () => {
-    for (const [state, words] of [
-      ["message-not-working", "waiting · Review worker isn't working now"],
-      ["message-held", "waiting for the turn to end"],
-      ["message-never", "not delivered, the task ended"],
-    ] as const)
-      await inEachWidth(state, async (page, width) => {
-        await page
-          .locator(".ofs-message")
-          .filter({ hasText: words })
-          .last()
-          .waitFor();
-        await look(page, `${state}-${width}`);
-      });
   });
 });

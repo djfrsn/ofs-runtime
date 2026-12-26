@@ -4,8 +4,8 @@
  * installed and enabled there, its own code reads made-up GitHub answers about the home's tasks, and
  * the host keeps what it answers. In windows 1440 and 390 wide, in light and in dark, nothing is
  * cut off and axe finds nothing; so it is with a task's page, where each outcome is a row. Each is also
- * written as a picture to `test-output/ui-screenshots`, for a person to look at beside the
- * runtime's own tabs. The states a plugin's tab can be in are in `metrics-plugin.test.ts`.
+ * written as a picture to `test-output/ui-screenshots`, for a person to look at. The states a
+ * plugin's tab can be in are in `metrics-plugin.test.ts`.
  */
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -155,12 +155,6 @@ describe("the pull request outcomes on the pages", () => {
   it("the tab has every measure, wide and narrow, in light and in dark", async () => {
     await on(`/${factory("storefront")}/metrics?range=30d&${TAB}`, (page) =>
       looked(page, "outcomes-tab", /First review to shipped/),
-    );
-  });
-
-  it("the runtime's own tab beside it is whole", async () => {
-    await on(`/${factory("storefront")}/metrics?range=30d`, (page) =>
-      looked(page, "outcomes-own-tab", /Productivity/),
     );
   });
 

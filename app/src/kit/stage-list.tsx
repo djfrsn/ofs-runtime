@@ -95,35 +95,24 @@ const StageTile = (props: { readonly look?: StageLook | undefined }) => (
   </span>
 );
 
-/** What a stage says of itself, and its mark: with `to` they lead to the thread of its worker. */
+/** What a stage says of itself, and its mark. */
 const StageSaid = (props: {
   readonly words: ReactNode;
   readonly end: StageEnd;
-  readonly to?: string | undefined;
-  /** The rest of what is known, in a card under the words; without `to` they take the focus for it. */
+  /** The rest of what is known, in a card under the words, which take the focus for it. */
   readonly facts?: readonly LineFact[] | undefined;
 }) => {
-  const { words, end, to, facts = [] } = props;
+  const { words, end, facts = [] } = props;
   const icon = endIcon(end);
-  const said = (
-    <>
-      <span className="ofs-stage-words">{words}</span>
-      {end === "run" && <StateMark state="run" live />}
-      {icon !== undefined && <RecordIcon name={icon} />}
-      <span className="kit-spoken">: {END_WORD[end]}</span>
-    </>
-  );
-  return to === undefined ? (
+  return (
     <span className="ofs-stage-said" data-end={end}>
-      <SaysMore facts={facts}>{said}</SaysMore>
+      <SaysMore facts={facts}>
+        <span className="ofs-stage-words">{words}</span>
+        {end === "run" && <StateMark state="run" live />}
+        {icon !== undefined && <RecordIcon name={icon} />}
+        <span className="kit-spoken">: {END_WORD[end]}</span>
+      </SaysMore>
     </span>
-  ) : (
-    <Tooltip text="" facts={facts}>
-      <a className="ofs-stage-said" data-end={end} href={to}>
-        {said}
-        <span className="kit-spoken">, open the thread</span>
-      </a>
-    </Tooltip>
   );
 };
 
@@ -154,7 +143,7 @@ export const StageOpener = (props: {
     <button
       type="button"
       className="ofs-stage-fold"
-      // Its words stand beside it, and may be a link of their own.
+      // Its words stand beside it.
       aria-label={`${stageName(props.name)}: ${props.says}`}
       aria-expanded={props.fold.open}
       onClick={props.fold.onPress}
@@ -165,26 +154,29 @@ export const StageOpener = (props: {
   </Tooltip>
 );
 
-/** At the end of a stage's row: the way to its page with the conversation of its worker open. */
-export const StageTalk = (props: {
+const isAgain = (visit: number | undefined): visit is number =>
+  visit !== undefined && visit > 1;
+
+/** At the end of a stage's row, open or closed: the way to its page. */
+export const StageGo = (props: {
   readonly name: string;
+  readonly visit: number | undefined;
   readonly to: string;
 }) => (
-  <Tooltip text="Conversation">
+  <Tooltip text="Open stage">
     <a
-      className="ofs-stage-talk"
+      className="ofs-stage-go"
       href={props.to}
-      aria-label={`Open the conversation of ${stageName(props.name)}`}
+      aria-label={`Open stage, ${stageName(props.name)}${isAgain(props.visit) ? `, visit ${props.visit}` : ""}`}
     >
-      <RecordIcon name="conversation" />
+      <RecordIcon name="go" />
     </a>
   </Tooltip>
 );
 
 /** Which visit of its stage a row is, beside the name; a first one says nothing. */
 export const StageAgain = (props: { readonly visit: number | undefined }) =>
-  props.visit !== undefined &&
-  props.visit > 1 && (
+  isAgain(props.visit) && (
     <span className="ofs-stage-again">Visit {props.visit}</span>
   );
 
@@ -201,14 +193,12 @@ export const StageRow = (props: {
   readonly look?: StageLook | undefined;
   /** How risky the change is that was reviewed in it. */
   readonly risk?: ShownRisk | undefined;
-  /** The address of its worker's thread; a stage without a worker has none. */
+  /** The address of its page, which the arrow at its end opens; one no worker was at has none. */
   readonly to?: string | undefined;
-  /** With it a press on the row, but for its link, opens and closes the stage. */
+  /** With it a press on the row, but for that arrow, opens and closes the stage. */
   readonly fold?: StageFold | undefined;
-  /** The address of the conversation of its worker. */
-  readonly talk?: string | undefined;
 }) => {
-  const { name, words, end, to, fold, talk } = props;
+  const { name, words, end, to, fold } = props;
   const named = (
     <>
       <StageTile look={props.look} />
@@ -224,8 +214,8 @@ export const StageRow = (props: {
           name={name}
           says={END_WORD[end]}
           fold={fold}
-          // Words that lead nowhere are a part of what opens the row, and so is their card.
-          facts={to === undefined ? props.facts : undefined}
+          // Its words are a part of what opens the row, and so is their card.
+          facts={props.facts}
         >
           {named}
         </StageOpener>
@@ -234,11 +224,10 @@ export const StageRow = (props: {
       <StageSaid
         words={words}
         end={end}
-        to={to}
-        facts={to === undefined && fold !== undefined ? [] : props.facts}
+        facts={fold === undefined ? props.facts : []}
       />
       {props.risk !== undefined && <RiskMark risk={props.risk} />}
-      {talk !== undefined && <StageTalk name={name} to={talk} />}
+      {to !== undefined && <StageGo name={name} visit={props.visit} to={to} />}
     </li>
   );
 };

@@ -68,9 +68,11 @@ describe("the middle of a long activity", () => {
       ).toBe(true);
       // All the calls of a turn are listed, so the middle is longer than the window.
       await page
-        .getByRole("button", { name: "38 tool calls in turn 1" })
+        .getByRole("button", { name: /^\d+ tool calls in turn 1$/ })
         .click();
-      await page.getByRole("button", { name: "Show 30 before these" }).click();
+      await page
+        .getByRole("button", { name: /^Show \d+ before these$/ })
+        .click();
       await page.locator("#call-2-1").waitFor();
       const bottom = page.getByRole("button", {
         name: "Hide the middle, from its bottom",
@@ -341,10 +343,10 @@ describe("at the width of a phone", () => {
         await page.screenshot({
           path: join(SHOTS, "next-task-activity-phone.png"),
         });
-        await page.getByRole("button", { name: /^Load 106 more/ }).click();
+        await page.getByRole("button", { name: /^Load \d+ more/ }).click();
         await page.locator(STRIP).first().waitFor();
         await page
-          .getByRole("button", { name: "41 tool calls earlier in turn 3" })
+          .getByRole("button", { name: /^\d+ tool calls earlier in turn 3$/ })
           .click();
         await page.locator("#call-11-41").waitFor();
         await settled(page);

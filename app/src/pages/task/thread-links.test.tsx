@@ -1,7 +1,7 @@
 // @module-tag ordinary
 /**
- * What of a stage's row in the timeline leads to its worker's thread, and what opens and closes the
- * row. How each looks on hover and focus: `test/browser/next/task-fixes.test.ts`.
+ * What of a stage's row in the timeline leads to its page, and what opens and closes the row.
+ * How each looks on hover and focus: `test/browser/next/task-fixes.test.ts`.
  */
 import {
   act,
@@ -51,35 +51,22 @@ const press = async (part: HTMLElement) => {
 };
 
 test.each([
-  [
-    "running",
-    "",
-    "Implement",
-    3,
-    /Agent working.*8m.*: running, open the thread$/,
-  ],
-  ["complete", "?open=1", "Plan", 1, /^Completed: completed, open the thread$/],
-  ["failed", "", "Unit tests", 3, /^Failed: failed, open the thread$/],
+  ["running", "", "Implement", 3, /Agent working.*8m.*: running$/],
+  ["complete", "?open=1", "Plan", 1, /^Completed: completed$/],
+  ["failed", "", "Unit tests", 3, /^Failed: failed$/],
 ])(
-  "%s%s: the words and the mark of %s, and the row of its worker, open the thread",
+  "%s%s: the arrow at the end of %s is the one thing in its row that leads to its page",
   async (state, search, name, n, words) => {
     const addresses = await open(state, search);
-    const [link, talk, ...more] = within(row(name)).getAllByRole("link");
+    const [link, ...more] = within(row(name)).getAllByRole("link");
     expect(more).toEqual([]);
-    expect(link?.textContent).toMatch(words);
-    const thread = new RegExp(`/tasks/t-\\w+\\?stage=${n}$`);
-    expect(link?.getAttribute("href")).toMatch(thread);
-    expect(talk?.getAttribute("href")).toBe(
-      `${link?.getAttribute("href")}&conversation=open`,
+    expect(row(name).querySelector(".ofs-stage-said")?.textContent).toMatch(
+      words,
     );
-    const workers = within(list()).getAllByRole("link", {
-      name: new RegExp(`^Open stage, ${name} worker$`, "i"),
-    });
-    expect(workers.map((one) => one.getAttribute("href"))).toContain(
-      link?.getAttribute("href"),
-    );
+    const page = new RegExp(`/tasks/t-\\w+\\?stage=${n}$`);
+    expect(link?.getAttribute("href")).toMatch(page);
     if (link !== undefined) await press(link);
-    expect(addresses.current()).toMatch(thread);
+    expect(addresses.current()).toMatch(page);
     expect(document.querySelector(".ofs-visit-card")).not.toBeNull();
   },
 );
@@ -111,11 +98,10 @@ test.each([
   },
 );
 
-test("a stage that no worker is at has nothing that leads to a thread", async () => {
+test("a stage that no worker is at has nothing that leads to a page", async () => {
   await open("held");
   const held = row("Unit tests");
   expect(within(held).queryByRole("link")).toBeNull();
-  expect(held.querySelector(".ofs-stage-said")?.tagName).toBe("SPAN");
   cleanup();
   await open("landing");
   openEarlier();

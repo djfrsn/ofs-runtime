@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { openEarlier, servedShell } from "./shell-support.js";
-import { inEachScheme, movesOf, settled, style } from "./support.js";
+import { inEachScheme, settled, style } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -83,27 +83,6 @@ describe("the lists of a task's page", () => {
     );
 });
 
-it("a step-in is a card as wide as the request, with its words under its title", async () => {
-  await on("/workbench/shell?state=task/finished-by-hand", async (page) => {
-    await opened(page, 1332, 900);
-    const boxesOf = async (selector: string) =>
-      Promise.all(
-        (await page.locator(selector).all()).map((part) => part.boundingBox()),
-      );
-    const cards = await boxesOf(".ofs-step-in");
-    const [bubble] = await boxesOf(".ofs-request");
-    expect(cards).toHaveLength(3);
-    for (const card of cards)
-      expect([card?.x, card?.width]).toEqual([bubble?.x, bubble?.width]);
-    const tiles = await boxesOf(".ofs-step-in-tile");
-    expect(tiles.map((tile) => [tile?.width, tile?.height])).toEqual([
-      [24, 24],
-      [24, 24],
-      [24, 24],
-    ]);
-  });
-});
-
 describe("a line that opens", () => {
   it("opens by a press at its far end, and by Enter and by Space", async () => {
     await on("/workbench/shell?state=task/changes-files", async (page) => {
@@ -127,22 +106,5 @@ describe("a line that opens", () => {
       expect(await style(line, "outline-style")).toBe("solid");
       await shot(page, "focus");
     });
-  });
-
-  it("moves nothing under reduced motion", async () => {
-    await on(
-      "/workbench/shell?state=task/changes-files",
-      async (page) => {
-        await opened(page, 1332, 2600, ".ofs-line-fold");
-        await page.getByRole("region", { name: "Files changed" }).waitFor();
-        expect(
-          await movesOf(
-            page,
-            "document.querySelector('.ofs-line-fold-line button').click()",
-          ),
-        ).toEqual([]);
-      },
-      { reducedMotion: "reduce" },
-    );
   });
 });

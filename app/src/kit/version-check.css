@@ -1,0 +1,128 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/version-check.css";
+
+.ofs-version {
+  overflow: hidden;
+  min-width: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+}
+
+.ofs-version-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-version-head);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  gap: var(--ofs-space-1) var(--ofs-size-version-gap);
+}
+
+.ofs-version-name {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-page-title);
+  letter-spacing: var(--ofs-text-page-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.ofs-version-count {
+  margin-inline-start: auto;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-version-tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-version-task {
+  padding: var(--ofs-pad-version-task);
+}
+
+.ofs-version-task + .ofs-version-task {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.ofs-version-line {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-size-version-gap);
+}
+
+.ofs-version-words {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-version-title {
+  min-width: 0;
+  border-radius: var(--ofs-radius-xs);
+  color: inherit;
+  text-decoration: none;
+}
+
+.ofs-version-title:is(:hover, [data-force="hover"] *) .ofs-title-text {
+  text-decoration: underline;
+}
+
+.ofs-version-try {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Pressed it says that something is wrong, so it has the colours of what failed. */
+.ofs-version-line > .kit-button[aria-pressed="true"] {
+  --kit-fill: var(--ofs-status-fail-bg);
+  --kit-fill-hover: var(--ofs-status-fail-bg);
+  --kit-line: var(--ofs-status-fail);
+  --kit-text: var(--ofs-status-fail-ink);
+  --kit-text-hover: var(--ofs-status-fail-ink);
+}
+
+.ofs-version-note {
+  display: grid;
+  margin-top: var(--ofs-size-version-note-gap);
+  gap: var(--ofs-space-1);
+}
+
+.ofs-version-note > textarea.kit-input {
+  min-height: var(--ofs-size-version-note);
+  background: var(--ofs-surface-window);
+}
+
+.ofs-version-foot {
+  display: grid;
+  padding: var(--ofs-pad-version-foot);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-muted);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-version-foot > .kit-button {
+  justify-self: end;
+}
+
+/* Over the gates that wait, a card of the same look (open-gates.css). */
+.ofs-waits + .ofs-waits {
+  margin-top: var(--ofs-space-2);
+}
+
+@container style(--ofs-phone: 1) {
+  .ofs-version-line {
+    flex-wrap: wrap;
+  }
+
+  .ofs-version-words {
+    flex-basis: var(--ofs-size-version-words);
+  }
+}

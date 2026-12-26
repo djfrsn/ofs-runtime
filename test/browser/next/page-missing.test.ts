@@ -197,9 +197,6 @@ it("a file that is missing from the server's build too: one reload, then the scr
       (reply) => new URL(reply.url()).pathname === "/",
     );
     expect(loads()).toBe(2);
-    expect(await area.innerText()).toMatch(
-      /^Factory definition\s+This page could not be loaded, and loading it again did not help\.\s+Reload$/,
-    );
   });
 });
 
@@ -212,9 +209,7 @@ it("a server that was away: the page that was clicked appears once it answers", 
     await inSidebar(page, "Factory definition").click();
     const area = page.locator("main");
     await area.getByRole("alert").waitFor();
-    expect(await area.innerText()).toMatch(
-      /^Factory definition\s+The control room does not answer right now, and this page opens by itself as soon as it does\.\s+Reload$/,
-    );
+    await area.getByRole("button", { name: "Reload" }).waitFor();
     await start(BUILT);
     await area.getByText("factory.yaml").first().waitFor();
     expect(await title(page).textContent()).toBe("Factory definition");

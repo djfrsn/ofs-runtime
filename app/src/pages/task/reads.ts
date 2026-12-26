@@ -137,6 +137,8 @@ const Visit = z.object({
   ),
   cost: Cost,
   turns: z.number(),
+  /** Those that began; an older server says only how many completed. */
+  turnsBegun: z.number().optional().catch(undefined),
   // A server that says them another way is read as one that does not say them.
   attempts: z.array(Attempt).optional().catch(undefined),
 });
@@ -316,6 +318,8 @@ const Task = z.object({
   answeredGates: z.array(AnsweredGate).optional(),
   turnInProgress: z
     .object({
+      /** `stage` for the work of a stage, and not a choice after it. */
+      kind: z.string().optional(),
       attempt: z.number(),
       stage: z.string().optional(),
       worker: z.string().optional(),

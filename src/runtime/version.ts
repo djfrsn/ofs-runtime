@@ -1,21 +1,34 @@
-/** This package's version, for a message or a record that names the installed runtime. */
+/**
+ * This build's version: what `ofs --version`, the runner, the control room and every record that
+ * names the runtime say. `ofs --version` is the shortest run there is, so this reads with the
+ * repository's own JSON guards and loads no schema library (decision 371).
+ */
 import { readFileSync } from "node:fs";
-import { z } from "zod";
+import { isObject, isString } from "../load/json.js";
 
-/** The part of `package.json` that is read. */
-const PackageVersion = z.object({ version: z.string() });
-
-/** The version in `package.json`: two folders up, in the source tree and in the built package. */
-export function packageVersion(): string {
+function versionIn(file: string): string | undefined {
   try {
-    const pkg = PackageVersion.safeParse(
-      JSON.parse(
-        readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
-      ),
+    const read: unknown = JSON.parse(
+      readFileSync(new URL(file, import.meta.url), "utf8"),
     );
-    if (pkg.success) return pkg.data.version;
+    if (isObject(read) && isString(read["version"])) return read["version"];
   } catch {
     // fall through
   }
-  return "0.0.0";
+  return undefined;
+}
+
+/**
+ * The build writes `dist/app/release.json` when it knows a release (`scripts/build-release.mjs`);
+ * the source tree has none and says what `package.json` says. Both paths hold from `dist/runtime/`,
+ * from the bundle in `dist/cli/` and from `src/runtime/`. Read once, at the start: a later build in
+ * the same folder does not change what runs.
+ */
+const version =
+  versionIn("../app/release.json") ??
+  versionIn("../../package.json") ??
+  "0.0.0";
+
+export function packageVersion(): string {
+  return version;
 }

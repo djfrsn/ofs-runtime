@@ -236,6 +236,7 @@ describe.skipIf(process.platform === "win32")(
         "review",
         "pages_changed",
         "deliver",
+        "ship_facts",
         "ship",
       ]);
       expect(m.task(id)?.status).toBe("waiting_gate");

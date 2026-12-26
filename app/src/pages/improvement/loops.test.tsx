@@ -59,7 +59,9 @@ const rowOf = (title: string) => {
 };
 const press = async (title: string, on: string) => {
   fireEvent.click(
-    within(rowOf(title)).getByRole("switch", { name: `On: ${title}` }),
+    within(rowOf(title)).getByRole("switch", {
+      name: `${on === "on" ? "Off" : "On"}: ${title}`,
+    }),
   );
   await pass();
   const dialog = screen.getByRole("dialog", {

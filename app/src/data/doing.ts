@@ -5,11 +5,12 @@
  * page of the task never disagree. What is not recorded is left out, never guessed.
  */
 import { agentName, nameWhereLow } from "../kit/agent-mark.tsx";
-import { agoText, timeText } from "../kit/format.ts";
+import { agoText } from "../kit/format.ts";
 import { modelName } from "../kit/model-name.ts";
 import type { NowWords } from "../kit/now.tsx";
 import { stageName } from "../kit/stage-words.ts";
 import { actionWords } from "./action-words.ts";
+import { againAt } from "./clock-words.ts";
 import type { DoingData, DoingOf, StandingTask } from "./doing-facts.ts";
 import type { NamedPullData } from "./pulls.ts";
 import { doerOf, type Who } from "./who.ts";
@@ -49,16 +50,6 @@ const joined = (...parts: readonly (string | undefined)[]) =>
 export const firstLine = (text: string) =>
   text.trim().split("\n", 1)[0] || undefined;
 
-/** `14:30`, and with its day when that is another one. */
-export function clock(at: string, now: string): string {
-  const time = timeText(at);
-  const [day, hour = ""] = time.split(" ");
-  const short = hour.slice(0, 5);
-  return day === timeText(now).split(" ")[0]
-    ? short
-    : `${(day ?? "").slice(5)} ${short}`;
-}
-
 function whoOf({ worker, adapter, model }: DoingOf<"agent">, more?: string) {
   const text = joined(
     worker && stageName(worker),
@@ -66,7 +57,9 @@ function whoOf({ worker, adapter, model }: DoingOf<"agent">, more?: string) {
     model && modelName(model),
     more,
   );
-  return text === undefined ? undefined : { text, adapter };
+  if (text === undefined) return undefined;
+  const isNamed = model !== undefined && modelName(model) !== model;
+  return { text, adapter, ...(isNamed && { model }) };
 }
 
 function againWords(
@@ -263,10 +256,11 @@ function limitWords(
     tone: "wait",
     icon: "limit",
     state: "Waiting for usage limit",
-    now:
-      resetsAt === undefined
-        ? retryDueAt && `Tries again ${clock(retryDueAt, now)}`
-        : `Resumes ${clock(retryDueAt ?? resetsAt, now)}`,
+    now: againAt(
+      resetsAt === undefined ? "Tries again" : "Resumes",
+      retryDueAt ?? resetsAt,
+      now,
+    ),
     who: { text: `${agentName(adapter)} · ${what}`, adapter },
   };
 }

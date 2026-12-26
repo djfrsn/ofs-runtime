@@ -65,6 +65,8 @@ export function statesLine(task: TaskStates | undefined): string | undefined {
 }
 
 export function describeMarkEvent(e: OfsEvent): string | undefined {
+  if (e.type === "mark.try_suggested")
+    return `to try: ${quote(e.payload.text)}`;
   if (e.type !== "mark.given") return undefined;
   const { by, delegate } = e.payload;
   return `mark ${markText(e.payload)}, given by ${delegate === undefined ? by : `${delegate} (${by})`}`;

@@ -60,9 +60,18 @@ const lacksHolds = (db: DatabaseSync): boolean =>
     )
     .get() === undefined;
 
+/** How long a write waits for the one of another process before it fails as busy. */
+export const LOCK_WAIT_MS = 5000;
+
+/** SQLite's codes for a file that another process is writing. */
+export const isBusy = (error: unknown): boolean =>
+  error instanceof Error &&
+  "errcode" in error &&
+  [5, 6].includes(Number(error.errcode) & 0xff);
+
 /** Opens the file with every table `machine.ts` uses. */
 export function openMachineDb(file: string): DatabaseSync {
-  const db = new DatabaseSync(file, { timeout: 5000 });
+  const db = new DatabaseSync(file, { timeout: LOCK_WAIT_MS });
   db.exec(`
     PRAGMA journal_mode = WAL;
     ${MACHINE_TABLES}
