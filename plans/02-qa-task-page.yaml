@@ -212,6 +212,8 @@ groups:
     after:
     - X-releases
     done: true
+  - key: X-lock-held
+    title: A runner frozen with the store's lock gets the documented refusal
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:
