@@ -139,6 +139,7 @@ groups:
     after:
     - X-results-gaps
     note: 'Found live by X-results-gaps; owner 12-26: plan it'
+    done: true
 - group: merged-to-running
   title: From merged to running
   tasks:
