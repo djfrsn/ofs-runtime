@@ -51,13 +51,37 @@ function rows(sql: string): unknown[] {
   }
 }
 
-/** Stops the process where it is, until the test lets it go on, as a machine that sleeps. */
+/** Whether a process holds the right to write to the database of the home. */
+function writeLocked(): boolean {
+  const db = new DatabaseSync(join(home, "runtime.db"), { timeout: 0 });
+  try {
+    db.exec("BEGIN IMMEDIATE; ROLLBACK");
+    return false;
+  } catch (error) {
+    if (String(error).includes("database is locked")) return true;
+    throw error;
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Stops the process where it is, until the test lets it go on, as a machine that sleeps. Stopped in
+ * the middle of a write it would keep every other process from the database: then it goes on, and is
+ * stopped again.
+ */
 async function asleep(pid: number): Promise<() => void> {
-  process.kill(pid, "SIGSTOP");
-  await until(() =>
-    status(TIMING).runtimeProcess?.silent === true ? true : undefined,
-  );
-  return () => void process.kill(pid, "SIGCONT");
+  const isSilent = (silent: boolean) =>
+    until(() =>
+      status(TIMING).runtimeProcess?.silent === silent ? true : undefined,
+    );
+  for (;;) {
+    process.kill(pid, "SIGSTOP");
+    await isSilent(true);
+    if (!writeLocked()) return () => void process.kill(pid, "SIGCONT");
+    process.kill(pid, "SIGCONT");
+    await isSilent(false);
+  }
 }
 /** Windows cannot stop a process and let it go on, and knows no signal that asks. */
 const onPosix = it.skipIf(process.platform === "win32");
