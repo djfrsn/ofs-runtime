@@ -86,7 +86,7 @@ export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
     }) as const;
   /**
    * Of the states under one tab: that tab, narrowed to the tasks counted while it has others too.
-   * No address lists none of them, so a zero beside others leads nowhere.
+   * A zero beside others has no task to name, and the whole tab would list the others': no link.
    */
   const shared = (
     tab: TabId,

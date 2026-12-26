@@ -247,6 +247,25 @@ test("while the server has not answered, the button is busy and sends nothing mo
   expect(server.services.addresses.current()).toContain("/new-task");
 });
 
+test("a start that is under way when the page is left is under way when it is opened again: no second task", async () => {
+  const server = await open("starting");
+  const { addresses } = server.services;
+  type("Request", "Add a gift message");
+  fireEvent.click(button("Start task"));
+  await pass();
+  const here = addresses.current();
+  act(() => addresses.go(here.replace("new-task", "tasks")));
+  await pass();
+  expect(within(main()).queryByLabelText("Request")).toBeNull();
+  act(() => addresses.go(here));
+  await pass();
+  expect(entered()).toMatchObject({ Request: "Add a gift message" });
+  expect(button("Start task").getAttribute("aria-busy")).toBe("true");
+  fireEvent.click(button("Start task"));
+  await pass();
+  expect(server.sent).toHaveLength(1);
+});
+
 test("a start the server refuses is said under the fields in its words, and can be sent again", async () => {
   const server = await open("start-refused");
   type("Request", "Add a gift message");

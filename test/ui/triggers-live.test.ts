@@ -107,6 +107,22 @@ async function open() {
   return { automation, factory, home, port, stream, writer };
 }
 
+it("tells of every event of a burst, over as many checks as it takes, each once and in order", async () => {
+  const { stream, writer } = await open();
+  const burst = Array.from({ length: 1100 }, (_, at) => ({
+    type: "task.renamed" as const,
+    payload: { name: `Name ${at}`, by: "sam", channel: "cli" },
+  }));
+  const written = writer.append("t-burst1", burst, { runId: "r-burst1" });
+  expect(written).toHaveLength(1100);
+  const told = () =>
+    [...stream.text.matchAll(/event: append\ndata: .*?"seq":(\d+)/g)].map(
+      ([, seq]) => Number(seq),
+    );
+  await vi.waitFor(() => expect(told()).toHaveLength(1100), 5000);
+  expect(told()).toEqual(Array.from(burst, (_, at) => at + 1));
+});
+
 function announced(text: string): number {
   return text.split("event: polls\n").length - 1;
 }

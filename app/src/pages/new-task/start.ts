@@ -3,7 +3,12 @@
  * the sending, and what the server said. The server queues the task and a runner runs it; the page
  * goes to the task it was told of.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useRef } from "react";
 import {
   ActRefused,
@@ -31,16 +36,20 @@ export interface Starting {
 /** What is said for a server that answers who acts and not whether a task may be started. */
 const CANNOT = "This control room's server cannot start a task.";
 
-export function useStart(): Starting {
+/** For the form of `factory`: one start at a time, also when the page was left and opened again. */
+export function useStart(factory: string): Starting {
   const { ask, send, addresses } = useServices();
   const client = useQueryClient();
   const toast = useToast();
   const session = useQuery(sessionQuery(ask));
   // Held from the click itself: two clicks before the page is drawn again start one task.
   const held = useRef(false);
+  const mutationKey = ["start-task", factory];
+  const underWay = useIsMutating({ mutationKey }) > 0;
   const starting = useMutation({
+    mutationKey,
     mutationFn: (body: StartBody) => sendStart({ ask, send, client }, body),
-    onSuccess: ({ task, runnerAlive }, { factory }) => {
+    onSuccess: ({ task, runnerAlive }) => {
       clearDrafts(factory);
       if (!runnerAlive)
         toast({
@@ -59,7 +68,7 @@ export function useStart(): Starting {
   });
   return {
     may: mayStart(session.data, CANNOT),
-    sending: starting.isPending || starting.isSuccess,
+    sending: underWay || starting.isSuccess,
     refused:
       starting.error === null
         ? undefined
@@ -67,7 +76,7 @@ export function useStart(): Starting {
           ? starting.error
           : new ActRefused("The request could not be sent."),
     start: (task) => {
-      if (held.current) return;
+      if (held.current || client.isMutating({ mutationKey }) > 0) return;
       held.current = true;
       starting.mutate(task);
     },

@@ -114,7 +114,7 @@ function Form({ factory }: { readonly factory: string }) {
   const { attached, add, remove } = useAttached();
   const required = useQuery(criteriaRequiredQuery(ask, factory));
   const problems = problemsOf({ ticket, name });
-  const starting = useStart();
+  const starting = useStart(factory);
   const why = whyNot(starting.may, {
     request: request.trim() !== "",
     problem: problems.ticket !== undefined || problems.name !== undefined,

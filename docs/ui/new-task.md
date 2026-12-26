@@ -27,7 +27,8 @@ request, and under it a row of small controls:
 **Start task** is on when the server says this session may start a task, a request is written
 and no field is marked; else it is off, and its tooltip says which of these it is.
 A click sends the request, the key, the name, the criteria and the attached files once: the button is busy from the
-click until the page has gone to the task, and a second click sends nothing. The task is queued; a
+click until the page has gone to the task, also when the page was left and opened again meanwhile, and
+a second click sends nothing. The task is queued; a
 runner runs it. With no runner alive the page says so in a toast as it goes to the task, with
 `ofs start`. What the server refuses stands under the fields in its own words ("The task was not
 started"), and the request can be put right and sent again. A control room started with
@@ -38,7 +39,7 @@ The request has the focus when the page opens. What is typed in it and in the th
 is kept in the browser, one draft for each factory ([below](#a-field-that-keeps-its-draft)): it is
 there after a reload and when the page is opened again, and goes when the server has taken the task.
 A start the server refuses leaves it. Attached files are not kept: a file is not text, so after a
-reload they are chosen again. The three fields come with the first word of a request, as always, so
+reload, or when the page was left or changed to another factory, they are chosen again. The three fields come with the first word of a request, as always, so
 where the request was emptied and they were not, they are seen again when one is begun.
 
 `--stage`, `--risk`, `--effort`, `--onto` and `--branch` are not on the page: a task that needs one starts from a

@@ -412,8 +412,10 @@ which knows the addresses of the API it reads; a page has its own reads, built o
 things are asked for elsewhere: the live stream, opened in `main.tsx`, and the colours of a theme, read in
 `theme/theme.ts`. A query names in `meta.follows` the changes that make it stale, each a factory and a
 kind. A message of the live stream marks `tasks`, `task:<id>`, `gates`, `proposals`, `polls` or `plugins`
-(`live.ts`), and a connection that came back or a factory that became readable marks everything (`stale.ts`).
-The first reads of a page wait for the stream to begin, so they are made once (`firstReads`). A
+(`live.ts`). A factory that became readable marks everything (`stale.ts`), and so does a stream that begins
+after the page has read: one that came back, or one that was late. The first reads of a page wait for the
+stream to begin, so they are made once (`firstReads`); when it fails or has not begun within a second they
+go without it, and are made again once it is there. A
 query may also follow `plugin:<id>`, but no message names one plugin, so only what marks everything
 refreshes it. No event tells that a runner died or a proposal was made, so the runner is also asked
 for every 30 seconds and the proposals every minute. The frame's own reads are `/api/frame` (the

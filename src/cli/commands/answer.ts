@@ -20,7 +20,7 @@ export const answerCommand: CliCommand = {
       )
       .option(
         "--criteria <file>",
-        "with a choice that sends the task back to work: a text file with the acceptance criteria that replace the task’s, in the form ofs run --criteria takes: outcomes someone can observe, not instructions",
+        "with a choice that sends the task back to work: a text file with the acceptance criteria that replace the task’s, in the form ofs run --criteria takes. Best written as outcomes someone can observe, not as instructions",
       )
       .option(
         "--add-criterion <text>",

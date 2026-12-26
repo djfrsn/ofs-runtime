@@ -6,7 +6,7 @@
  */
 import { FactorySummaryPlace } from "../../contributions/places.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo } from "react";
 import { Button, ButtonLink } from "../../kit/button.tsx";
 import { Card, Section } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
@@ -301,8 +301,7 @@ export function Page({ factory }: PageProps) {
   // Until the server has answered it is not known that there is one alone.
   const several = loading || isSeveral(data);
   const all = useMemo(() => waitsOf(data), [data]);
-  const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
-  const { rows: needs, waiting, hold } = useStill(all, given);
+  const { rows: needs, waiting, hold, asked } = useStill(all);
   if (loading && isError)
     return (
       <Unavailable
@@ -326,7 +325,7 @@ export function Page({ factory }: PageProps) {
         <Inbox
           {...{ loading, several, data, waiting, hold }}
           {...partsOf(needs)}
-          onGiven={(row) => setGiven((rows) => new Set([...rows, row]))}
+          onGiven={asked}
         />
         <Section
           title={several ? "Factories" : "Factory"}

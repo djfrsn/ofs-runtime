@@ -50,6 +50,16 @@ interface BoxProps extends Pick<ReplyProps, "task" | "messages" | "now"> {
   readonly onChoice: (choice: Choice) => void;
 }
 
+/**
+ * The worker the draft is named after: the one the box writes to. Until the server has answered it
+ * is the one the message was sent to: the task may go on to another meanwhile, and what is sent is
+ * not for that one.
+ */
+function useDraftWorker(to: string, sending: boolean) {
+  const [sentTo, setSentTo] = useState(to);
+  return { worker: sending ? sentTo : to, onSend: () => setSentTo(to) };
+}
+
 function Box({ task, messages, now, choice, onChoice }: BoxProps) {
   const [text, setText] = useState("");
   const { held } = choice;
@@ -63,7 +73,10 @@ function Box({ task, messages, now, choice, onChoice }: BoxProps) {
   const may = acting.may("say");
   const barred = may === true || closed !== undefined ? undefined : may;
   const { refused } = acting;
+  const sending = acting.sending === "say";
+  const draft = useDraftWorker(to, sending);
   const send = () => {
+    draft.onSend();
     const act = { act: "say", to, text } as const;
     // The log says what the switch said, and nothing where there was nothing to choose.
     const way = when?.into === true ? "into-turn" : "after-turn";
@@ -89,10 +102,10 @@ function Box({ task, messages, now, choice, onChoice }: BoxProps) {
         }
       }
       text={text}
-      keep={taskDraft(task, "say", to)}
+      keep={taskDraft(task, "say", draft.worker)}
       onText={setText}
       onSend={send}
-      sending={acting.sending === "say"}
+      sending={sending}
       off={closed !== undefined || may !== true}
     >
       {refused !== undefined && (

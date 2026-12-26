@@ -1,0 +1,1 @@
+| D-small-findings-1 | One check of the live stream tells of at most 500 new events of a factory, and the next check goes on after the last one told. Until now the rest was passed over. | A page takes the stream's word that it was told of every event since `hello`, and reads again only what it was told of. Without a limit one long burst would hold up the server's other answers. |

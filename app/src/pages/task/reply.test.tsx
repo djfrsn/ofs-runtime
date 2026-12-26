@@ -16,7 +16,12 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { openEarlier } from "./earlier.testing.ts";
-import { NO_MESSAGES, readMessages, recipientOf } from "./messages.ts";
+import {
+  messagesPath,
+  NO_MESSAGES,
+  readMessages,
+  recipientOf,
+} from "./messages.ts";
 import { messagesOf } from "./seed-reply-to.ts";
 import { RUNNING } from "./seed.ts";
 
@@ -428,4 +433,60 @@ test("a message the server refused is still there after a reload", async () => {
   cleanup();
   await open("message-refused");
   expect(words().value).toBe(TEXT);
+});
+
+test("a message sent just before the task goes on to another worker does not come back in the box", async () => {
+  const server = seededServer("task/message-sent");
+  if (server === undefined) throw new Error("no such state");
+  const { services } = server;
+  let to = "implement-worker";
+  const streams: EventTarget[] = [];
+  const held: (() => void)[] = [];
+  const answered = new Promise<void>((go) => void held.push(go));
+  render(
+    <Shell
+      services={{
+        ...services,
+        ask: async (path) =>
+          path === messagesPath(RUNNING.id)
+            ? Response.json({ ...messagesOf(RUNNING), reply: { to } })
+            : services.ask(path),
+        send: async (...sent) => {
+          await answered;
+          return services.send(...sent);
+        },
+        openStream: () => {
+          const stream = services.openStream();
+          streams.push(stream);
+          return stream;
+        },
+      }}
+    />,
+  );
+  await act(() => import("./task.tsx"));
+  await pass();
+  write(TEXT);
+  await pass();
+  fireEvent.click(send());
+  await pass();
+  to = "review-worker";
+  const [, factoryId] = services.addresses.current().split("/");
+  const data = JSON.stringify({
+    factoryId,
+    taskId: RUNNING.id,
+    type: "stage.started",
+  });
+  for (const stream of streams)
+    stream.dispatchEvent(new MessageEvent("append", { data }));
+  await pass();
+  screen.getByRole("textbox", { name: "Message to review-worker" });
+  // Until the server has it, the words are kept, for the worker they were sent to.
+  expect(Object.keys(localStorage)).toEqual([
+    "ofs-app-draft:task:storefront-00000001:t-run1:say:implement-worker",
+  ]);
+  for (const answer of held) answer();
+  await pass();
+  expect(server.sent).toEqual(SENT);
+  expect(words().value).toBe("");
+  expect(localStorage).toHaveLength(0);
 });

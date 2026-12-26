@@ -63,6 +63,9 @@ const markOf = (file: string): string =>
     })
     .join(" ");
 
+/** The most events of a factory that one check tells of; the next goes on after them. */
+const APPENDS = 500;
+
 export class LiveHub {
   private readonly clients = new Set<ServerResponse>();
   private readonly seqs = new Map<string, number>();
@@ -229,15 +232,17 @@ export class LiveHub {
         this.announcePlugins(entry.id);
         const max = store.maxSeq();
         const last = this.seqs.get(entry.id);
-        this.seqs.set(entry.id, max);
         if (last === undefined) {
+          this.seqs.set(entry.id, max);
           // A factory that became readable while pages are open: tell them to reload their data.
           this.send(`event: factories\ndata: {}\n\n`);
           continue;
         }
         if (max <= last) continue;
-        for (const row of store.rawEvents({ afterSeq: last, limit: 500 })) {
-          if (row.seq > max) break;
+        const rows = store.rawEvents({ afterSeq: last, limit: APPENDS });
+        // What is beyond them is for the next check.
+        this.seqs.set(entry.id, rows.at(-1)?.seq ?? max);
+        for (const row of rows) {
           const message: LiveAppend = {
             factoryId: entry.id,
             seq: row.seq,

@@ -210,7 +210,7 @@ describe("ofs run --criteria", () => {
       "outcomes someone can observe (given/when/then), not as instructions",
     );
     expect(await helpOf("answer")).toContain(
-      "outcomes someone can observe, not instructions",
+      "Best written as outcomes someone can observe, not as instructions",
     );
   });
 

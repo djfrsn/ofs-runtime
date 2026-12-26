@@ -2420,7 +2420,7 @@ The page acts, as whoever ran the command: it answers gates, starts tasks and gi
 commands, each through the function its command calls
 ([`ui.md`](ui.md#acting-from-the-page)). The second line of the output says as whom. Inside a
 coding agent's session it is the delegate `OFS_ACTOR` names, and without one it answers no gate
-and may only start tasks, as `ofs run` lets an agent do.
+and may only start and rename tasks, as `ofs run` and `ofs rename` let an agent do.
 
 **`--read-only`** turns that off: the server changes nothing and loads no code that could, and the
 page shows the command for every action.

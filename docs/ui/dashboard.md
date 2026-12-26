@@ -69,7 +69,7 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   under **Held** alone, and a failed task that a person landed is no longer **Failed** but complete.
   **Retrying** and **Paused** share a tab with **Running**, and **At an answered gate** with **Needs you**: while
   more than one of a tab have tasks each link also names the tasks it counts (`ids`), and a zero beside
-  another is text, since no address lists none of them. **Completed · 7 days** leads to every complete
+  another is text: it has no task to name, and the whole tab would list the other's. **Completed · 7 days** leads to every complete
   task, the last that ended first, so those it counts are the first rows: the page has no list of 7 days. The tile is a picture;
   the factory's name and **Open factory** lead to its tasks. Under a faint line are its cost today and in 7 days. "≥" before a cost says that some
   turns reported none, and then a small note with an info icon says so in words.
