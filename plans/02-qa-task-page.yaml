@@ -394,6 +394,8 @@ groups:
     after:
     - X-page-polish
     done: true
+  - key: X-page-polish-three
+    title: Third batch of small control room fixes
 releases:
 - needs:
   - task-page
