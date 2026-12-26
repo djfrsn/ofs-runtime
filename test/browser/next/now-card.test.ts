@@ -1,4 +1,5 @@
 // @module-tag ordinary
+// @walks sections
 /**
  * The card a row of the Tasks list has under the pointer, in a real browser: every state of it at
  * one size, whatever it says, and filled only where it waits on the reader. Each state is written

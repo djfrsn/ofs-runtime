@@ -1305,7 +1305,11 @@ mean that the work is done. Like the landing this is no setting of the runtime: 
   told that it owns the proof ([`implement.md`](../factory/stages/implement.md)). `npm run checkpoint`
   ([`quality/checkpoint.ts`](../quality/checkpoint.ts)) is there for it: the types, the format, the pins
   and the tests near the change. A change of a page also runs the short
-  browser test of that page and the browser tests the change edits; the whole browser suite runs after
+  browser test of that page and the browser tests the change edits. One that can add or remove a state, a
+  section of the workbench or a component of the kit, or that edits a sentence such a test holds, also
+  runs the browser tests that walk all of them (`sections*.test.ts`, `phone-width.test.ts` and others):
+  about 70 seconds on this factory's machine, and none for a change without page code
+  ([quality.md](quality.md#the-tests-that-walk-everything)). The whole browser suite runs after
   the merge ([quality.md](quality.md#the-browser-suite-runs-after-the-merge)).
 - **The review** sends work back only when a criterion does not hold, or for what
   [`review.md`](../factory/stages/review.md) lists: security, data loss, regression, harm, and a false

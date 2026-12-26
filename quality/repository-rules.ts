@@ -39,6 +39,8 @@ export const REPOSITORY_RULES = {
   "test/quality/repository-rules.test.ts": "this list is whole",
   "test/quality/setup-action.test.ts": "the setup of a CI job is written once",
   "test/quality/time-ci.test.ts": "CI runs every part of the check",
+  "test/quality/walking-tests.test.ts":
+    "a browser test that walks the whole workbench says so",
   "test/review/examples.test.ts": "every factory shipped here is valid",
   "test/runner-env.test.ts": "every variable of the runtime is known",
   "test/runtime/docs.test.ts": "every command and setting is documented",

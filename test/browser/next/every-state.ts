@@ -4,9 +4,9 @@
  * nothing, and nothing is wider than the page. In light, at rest, also: each control is large
  * enough to hit, and only what is live moves by itself (`sections-moves.test.ts` holds that nothing
  * does under reduced motion). Each section is also written as a picture to
- * `test-output/ui-screenshots`, for a person to look at. Two files of tests run it
- * (`sections.test.ts`, `sections-second.test.ts`), each on half of the sections: a file is what CI
- * gives to one runner.
+ * `test-output/ui-screenshots`, for a person to look at. Four files of tests run it
+ * (`sections.test.ts`, `sections-second.test.ts` and so on), each on a part of the sections: a file
+ * is what runs beside another, and what CI gives to one runner.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -124,5 +124,27 @@ export function everyState(
         });
       },
     );
+  });
+}
+
+/** The tests of each of `sections` that nothing on it moves by itself under reduced motion. */
+export function nothingMoves(
+  onSection: ReturnType<typeof servedSections>,
+  sections: readonly DrawnSection[],
+): void {
+  describe("what moves by itself", () => {
+    it.each(sections)("$id: nothing under reduced motion", async ({ id }) => {
+      await onSection(
+        id,
+        async (page) => {
+          expect(
+            await page.evaluate<unknown[]>(
+              "document.getAnimations().map((a) => [a.animationName, a.effect.getComputedTiming().duration])",
+            ),
+          ).toEqual([]);
+        },
+        { reducedMotion: "reduce" },
+      );
+    });
   });
 }

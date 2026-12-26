@@ -21,6 +21,9 @@ const temp = useTemp();
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const NEXT = "test/browser/next";
 const OPENS = `${NEXT}/opens.test.ts`;
+const WALK = `${NEXT}/sections.test.ts`;
+const PHONE = `${NEXT}/phone-width.test.ts`;
+const WORDS = `${NEXT}/risk-words.test.ts`;
 
 const says = (name: string) =>
   `node -e "console.log('ran', '${name}', ...process.argv.slice(1))" --`;
@@ -33,9 +36,15 @@ const manifest = (name: string) =>
     },
   });
 
-function workspace() {
+/** With `red` its browser suite fails, whatever it is given. */
+function workspace({ red = false } = {}) {
   const repo = copyRepo(temp("checkpoint"), {
-    "package.json": manifest("root"),
+    "package.json": red
+      ? manifest("root").replace(
+          "'browser',",
+          "'browser', process.exitCode = 1,",
+        )
+      : manifest("root"),
     "app/package.json": manifest("app"),
     "src/a.ts": "export const a = 1;\n",
     "src/b.ts": 'export { a } from "./a.js";\n',
@@ -48,22 +57,27 @@ function workspace() {
     [OPENS]: "",
     [`${NEXT}/inbox.test.ts`]: "",
     [`${NEXT}/inbox-act.test.ts`]: "",
+    "app/src/kit/tabs.bench.tsx": "export const SECTIONS = [];\n",
+    "app/src/kit/words.css": ".a { color: red }\n.checks { top: 0 }\n",
+    "app/src/kit/words.ts": 'export const LOW = "The checks alone decide.";\n',
+    "app/src/pages/inbox/inbox.bench.ts": "export const BENCH = 1;\n",
+    [WALK]: "// @walks sections states\n",
+    [PHONE]: "// @walks states\n",
+    [WORDS]: '// @walks words\nimport "x";\n"The checks alone decide.";\n',
   });
   const base = git(repo, "rev-parse", "HEAD");
+  const start = () =>
+    spawnSync(process.execPath, [join(ROOT, "quality/checkpoint.ts")], {
+      cwd: repo,
+      encoding: "utf8",
+      env: { ...process.env, OFS_TASK_BASE: base },
+    });
   const run = () => {
-    const ran = spawnSync(
-      process.execPath,
-      [join(ROOT, "quality/checkpoint.ts")],
-      {
-        cwd: repo,
-        encoding: "utf8",
-        env: { ...process.env, OFS_TASK_BASE: base },
-      },
-    );
+    const ran = start();
     expect(ran.status, ran.stderr).toBe(0);
     return ran.stdout.split(/\r?\n/).filter((line) => line.startsWith("ran "));
   };
-  return { repo, base, run };
+  return { repo, base, run, start };
 }
 
 describe("the implementation checkpoint", () => {
@@ -86,6 +100,49 @@ describe("the implementation checkpoint", () => {
       "ran app --maxWorkers=4 src/pages/inbox/inbox.test.tsx",
       `ran browser inbox ${NEXT}/inbox-act.test.ts ${OPENS}`,
     ]);
+  });
+
+  it("runs the tests that walk every section for a section that is added, and fails when one of them does", () => {
+    const { repo, run } = workspace();
+    const section = "app/src/kit/drafts.bench.tsx";
+    writeFileSync(join(repo, section), "export const SECTIONS = [];\n");
+    expect(run().at(-1)).toMatch(new RegExp(`^ran browser +${WALK}$`));
+
+    const failing = workspace({ red: true });
+    writeFileSync(join(failing.repo, section), "export const SECTIONS = [];\n");
+    const ran = failing.start();
+    expect(ran.stdout).toContain(WALK);
+    expect(ran.status).not.toBe(0);
+    expect(ran.stdout).not.toContain("the checkpoint passed");
+  });
+
+  it("runs the tests that walk every state for a state that is added to a page", () => {
+    const { repo, run } = workspace();
+    const states = "app/src/pages/inbox/inbox.bench.ts";
+    writeFileSync(join(repo, states), "export const BENCH = 2;\n");
+    expect(run().at(-1)).toMatch(new RegExp(`^ran browser +${PHONE} ${WALK}$`));
+  });
+
+  it("runs the walking test that holds a sentence the change edits, also one of an earlier commit", () => {
+    const { repo, run } = workspace();
+    const words = join(repo, "app/src/kit/words.ts");
+    writeFileSync(words, 'export const LOW = "Nobody looks at it.";\n');
+    git(repo, "commit", "-q", "-a", "-m", "say it anew");
+    expect(run().at(-1)).toBe(`ran browser undefined ${OPENS} ${WORDS}`);
+  });
+
+  it("runs none for a colour in a stylesheet that names a word of such a test", () => {
+    const { repo, run } = workspace();
+    const sheet = join(repo, "app/src/kit/words.css");
+    writeFileSync(sheet, ".a { color: blue }\n.checks { top: 0 }\n");
+    expect(run().at(-1)).toBe(`ran browser undefined ${OPENS}`);
+  });
+
+  it("runs no walking test for a change without page code", () => {
+    const { repo, run } = workspace();
+    writeFileSync(join(repo, "src/a.ts"), "export const a = 2;\n");
+    writeFileSync(join(repo, "docs/start.md"), "The checks decide.\n");
+    expect(run().filter((line) => line.startsWith("ran browser"))).toEqual([]);
   });
 
   it("AC1: leaves out what main brought while the merge of it is not committed", () => {

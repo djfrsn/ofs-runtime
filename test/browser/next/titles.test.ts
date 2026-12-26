@@ -1,3 +1,4 @@
+// @walks words
 /**
  * What a task is called where it is listed, in the browser: the title over its ticket, what stands
  * in for a title, and the whole of one that is cut, under the pointer and at the focus.

@@ -52,14 +52,16 @@ export const SECTIONS: DrawnSection[] = (
   await Promise.all(FILES.map(sectionsOf))
 ).flat();
 
-const MIDDLE = Math.ceil(SECTIONS.length / 2);
+/** In how many files the check of every section is, so that they can run side by side. */
+const PARTS = 4;
 
 /**
- * The same sections in two halves, for a check of every section that is too long for one file of
- * tests: each section is in exactly one of them, also one that is added.
+ * One of the parts of the sections, from 1 on, for a check of every section that is too long for one
+ * file of tests: each section is in exactly one of them, also one that is added. `sections.test.ts`
+ * and the files `sections-<second to fourth>.test.ts` have one each.
  */
-export const FIRST_HALF = SECTIONS.slice(0, MIDDLE);
-export const SECOND_HALF = SECTIONS.slice(MIDDLE);
+export const partOfSections = (part: 1 | 2 | 3 | 4): DrawnSection[] =>
+  SECTIONS.filter((_, at) => at % PARTS === part - 1);
 
 const twice = SECTIONS.map(({ id }) => id).filter(
   (id, at, ids) => ids.indexOf(id) !== at,

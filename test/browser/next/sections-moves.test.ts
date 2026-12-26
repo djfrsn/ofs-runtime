@@ -1,26 +1,15 @@
+// @walks sections
 /**
  * Every section of the workbench in a real browser, under reduced motion: nothing moves by itself.
  * What moves without it (only the mark of what is live) is read on the visit in light
- * (`every-state.ts`). Every test ends by checking that the server's policy was not violated.
+ * (`every-state.ts`). Here is the first half of them, the other in `sections-moves-second.test.ts`.
+ * Every test ends by checking that the server's policy was not violated.
  */
-import { describe, expect, it } from "vitest";
-import { SECTIONS } from "./sections.js";
+import { nothingMoves } from "./every-state.js";
+import { partOfSections } from "./sections.js";
 import { servedSections } from "./support.js";
 
-const onSection = servedSections({ onePage: true });
-
-describe("what moves by itself", () => {
-  it.each(SECTIONS)("$id: nothing under reduced motion", async ({ id }) => {
-    await onSection(
-      id,
-      async (page) => {
-        expect(
-          await page.evaluate<unknown[]>(
-            "document.getAnimations().map((a) => [a.animationName, a.effect.getComputedTiming().duration])",
-          ),
-        ).toEqual([]);
-      },
-      { reducedMotion: "reduce" },
-    );
-  });
-});
+nothingMoves(servedSections({ onePage: true }), [
+  ...partOfSections(1),
+  ...partOfSections(2),
+]);

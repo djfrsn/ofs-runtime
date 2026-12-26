@@ -116,6 +116,7 @@ factory's machine, only the browser tests it adds or edits and one short test of
 phone, and axe finds nothing in light or dark). It took about two seconds a page on 2026-12-26; all the
 tests of the task's page took 17 minutes one after another. A change of what the pages share runs the
 short test of all of them. `test/quality/checkpoint.test.ts` fails for a page without a row there.
+A change that can break a test that walks everything runs that one too ([below](#the-tests-that-walk-everything)).
 
 One part of it is held before the merge for every change: the suite's lists of what the workbench
 must draw (`test/browser/next/sections-*.ts`) name the same sections and states as the workbench, in
@@ -132,7 +133,8 @@ minutes: 1,485 tests, each a visit of a page of about 0.9 seconds on a runner, s
 loading, drawing, a picture and axe with no part that stood out, so only doing visits side by
 side made it shorter. The `browser-tests` job is a matrix of four runners (`--shard=1/4` to
 `4/4`). Each runs its files side by side,
-one for every two processors and four at most, as a developer's machine does; the few that use the
+one for every two processors and four at most, as a developer's machine does (the implementer's
+checkpoint asks for eight at most, `OFS_BROWSER_WORKERS`), the longest first by the times below; the few that use the
 clipboard, hold measured time against a limit or record in real time run after them, one at a time
 (`ALONE` in `vitest.browser.config.ts`). The files are not dealt by Vitest's hash of
 their paths, which gave one runner a third of the suite's time: `test/browser/shards.ts` deals
@@ -151,8 +153,48 @@ node quality/time.ts weights reports/<run>/vitest-report.json
 `vitest-report-browser`, and fails when a runner failed or was ended at its ceiling. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
 --shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
 checks (`sections.test.ts` and `sections-moves.test.ts`), and one that makes the same check of
-every section by the sections (`sections.test.ts` and `sections-second.test.ts`, half of the list
-each).
+every section by the sections (`sections.test.ts` and the three beside it, `sections-second.test.ts`
+to `sections-fourth.test.ts`, a quarter of the list each).
+
+#### The tests that walk everything
+
+Some browser tests go over every state, every section of the workbench or every page, or hold a sentence
+that several pages say. A change far from them breaks them, and neither their names nor their imports
+lead there. In the night of 2026-12-26 five of them broke on main, and each cost a repair and about an
+hour in which nothing was released. So the implementer's checkpoint runs them when the change can break
+them. Such a test says what it walks in a line at its top, and that line is the only list:
+
+```ts
+// @walks sections states
+```
+
+| Kind       | The tests                                                                                                                              | The checkpoint runs them when, under `app/src`,                                                                                                                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sections` | `sections.test.ts` and its three parts, `sections-moves.test.ts` and its second half, `tab-stops.test.ts`, `now-card.test.ts`            | a `*.bench.tsx`, a file of samples of the kit or a file of `workbench/` changed; a `.tsx` of the kit came or went, or exports another set of components; a page's `*.bench.ts` came or went |
+| `states`   | `sections.test.ts` and its three parts, `phone-width.test.ts`, `shell-states.test.ts`                                                  | a file changed that holds the states of a page or of the frame, or the made-up answers they are drawn from (`*.bench.ts`, and `seed` or `made-up` in the name)                                                                                          |
+| `pages`    | `no-ring.test.ts`                                                                                                                      | `shell/address.ts` or `shell/navigation.ts` changed, or a page's `*.bench.ts` came or went                                                                                                                                                |
+| `words`    | `risk-words.test.ts`, `task-head.test.ts`, `titles.test.ts`, `shell-states.test.ts`                                                    | the change edits a sentence the test holds                                                                                                                                                                                                 |
+
+- **In doubt they run.** The first three rules look at which files changed, not at whether a state in one
+  really came or went.
+- **A sentence** is a string, a template or the text between two tags. One that a changed file said and
+  no changed file says any more was edited. A walking test of any kind holds it when it has, outside its
+  comments, three of its words in a row, or all of it when it is shorter, also a single word. The parts
+  of a template between its values are each looked for alone.
+- **A change without page code runs none.** Page code is `app/src` without its tests. A walking test
+  that the change itself edits runs all the same, as every edited browser test does.
+- **What they cost**, measured on the factory's machine (30 processors, with other tasks at work, load
+  20 to 40, 2026-12-26): 69 to 71 s for `sections`, 64 to 67 s for `states`, 64 to 70 s for both, and 73 to 84 s for all
+  fourteen files, with up to eight side by side. The build of the page before them takes some five
+  seconds and is needed for the short test of a page too. A machine with fewer processors runs fewer
+  side by side and takes longer.
+- **What is left to main**: a page's own test that repeats a shared sentence and has no such line. The
+  tests of the pages took 17 minutes for one page, which is why the checkpoint does not run them.
+
+`test/quality/walking-tests.test.ts` fails, with the name of the file, for a browser test that walks the whole
+workbench without the line. It knows one by the lists it takes (the suite's, the workbench's own links, the
+app's) or by a list of its own that names half of the sections or of the pages. It cannot know a test
+of shared words: give such a test its line by hand. The rules are in `quality/walking-tests.ts`.
 
 #### A red browser suite starts a task
 

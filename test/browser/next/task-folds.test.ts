@@ -1,9 +1,9 @@
 /**
- * The lists of a task's page as one line each, and the risk on a review's row, in a real browser over the
- * made-up server (`/workbench/shell?state=task/<id>`): closed and open, in light, in dark and on a
- * phone, where axe finds nothing and nothing is wider than it is seen; what opens a line; that one
- * closed from its end leaves the page where the person was; and the words of the risk. Every test
- * ends by checking that the policy was not violated and that every request was a GET
+ * The lists of a task's page as one line each, in a real browser over the made-up server
+ * (`/workbench/shell?state=task/<id>`): closed and open, in light, in dark and on a phone, where axe
+ * finds nothing and nothing is wider than it is seen; what opens a line; and that one closed from its
+ * end leaves the page where the person was. What the risk on a review's row says is in
+ * `risk-words.test.ts`. Every test ends by checking that the policy was not violated and that every request was a GET
  * (`shell-support.ts`).
  */
 import { mkdirSync, readFileSync } from "node:fs";
@@ -145,40 +145,4 @@ describe("a line that opens", () => {
       { reducedMotion: "reduce" },
     );
   });
-});
-
-describe("the risk of a review", () => {
-  it.each([1332, 390])(
-    "%i wide, the bars say in words what the level means and why, on focus and under the pointer",
-    async (width) => {
-      await on("/workbench/shell?state=task/review-loop", async (page) => {
-        await opened(page, width);
-        await openEarlier(page);
-        await inEachScheme(page, async (look) => {
-          for (const [level, means] of [
-            ["Low", "No reviewer: the checks alone decide."],
-            ["Medium", "One reviewer, on its usual model."],
-            ["High", "It changes package.json, which this factory lists"],
-          ] as const) {
-            // A review is named in what the task asks too.
-            const bars = page
-              .getByRole("region", { name: "Timeline" })
-              .getByRole("img", { name: new RegExp(`^${level} risk\\. `) });
-            if (level === "Low") await bars.focus();
-            else await bars.hover();
-            const words = page.getByRole("tooltip");
-            await expect
-              .poll(() => words.allInnerTexts(), { timeout: 5000 })
-              .toEqual([expect.stringContaining(means)]);
-            await shot(page, `risk-${level.toLowerCase()}-${width}-${look}`);
-            expect(await axeFinds(page)).toEqual([]);
-            await page.keyboard.press("Escape");
-            if (level === "Low") await bars.blur();
-            await page.mouse.move(0, 0);
-            await expect.poll(() => words.count()).toBe(0);
-          }
-        });
-      });
-    },
-  );
 });

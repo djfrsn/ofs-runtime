@@ -91,6 +91,7 @@ x-ofs:
           - ".github/workflows/**"
           - "quality/checkpoint.ts"
           - "quality/moved-tests.ts"
+          - "quality/walking-tests.ts"
           - "quality/delivery-check.ts"
           - "quality/moved-check.ts"
           - "quality/pins.ts"

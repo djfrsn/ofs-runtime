@@ -1,3 +1,4 @@
+// @walks states
 /**
  * Every page of the control room at the width of a phone, 390 x 844: the page is no wider than the
  * window, no text runs past the sides of its box, and no word is broken to letters. The states

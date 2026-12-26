@@ -1,17 +1,18 @@
+// @walks sections states
 /**
- * The first half of the workbench's sections (`/workbench?section=<id>`) in a real browser: what
- * `every-state.ts` checks of each. The other half is in `sections-second.test.ts`. Then what is
+ * The first part of the workbench's sections (`/workbench?section=<id>`) in a real browser: what
+ * `every-state.ts` checks of each. The others are in `sections-second.test.ts` and beside it. Then what is
  * checked once: two views, and that the workbench links to every section of the list. Every test
  * ends by checking that the server's policy was not violated.
  */
 import { describe, expect, it } from "vitest";
 import { everyState } from "./every-state.js";
-import { FIRST_HALF, SECTIONS } from "./sections.js";
+import { partOfSections, SECTIONS } from "./sections.js";
 import { servedSections, state } from "./support.js";
 
 const onSection = servedSections({ onePage: true });
 
-everyState(onSection, FIRST_HALF);
+everyState(onSection, partOfSections(1));
 
 describe("every state", () => {
   it("a view's timeline in a narrow pane shows the text of every row in the pane", async () => {
