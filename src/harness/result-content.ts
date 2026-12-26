@@ -1,6 +1,7 @@
 /**
  * What an agent's report of a finished call says came back. ACP has one place for it, `content`,
- * and agents add their own form in `rawOutput`; the first is read, and the second where it is empty.
+ * and agents add their own forms: what a command wrote and its exit code in `_meta`, and `rawOutput`.
+ * The first is read, and the others in this order where it is empty.
  */
 import type { ToolCallContent, ToolCallUpdate } from "@agentclientprotocol/sdk";
 import { z } from "zod";
@@ -25,7 +26,14 @@ export interface CameBack {
   changes: FileChange[];
 }
 
-export interface Reported {
+/** What a command's terminal said, in the `_meta` of the reports of its call. */
+export interface TerminalReport {
+  /** What it wrote since the report before. */
+  wrote?: string | undefined;
+  exitCode?: number | undefined;
+}
+
+export interface Reported extends TerminalReport {
   content?: ToolCallUpdate["content"] | undefined;
   rawOutput?: unknown;
 }
@@ -44,6 +52,35 @@ const rawObject = z.looseObject({
   exit_code: optional(z.number().int()),
   metadata: optional(z.looseObject({ exit: optional(z.number().int()) })),
 });
+
+const terminalText = optional(z.looseObject({ data: z.string() }));
+
+/** The fields in which ACP agents report a terminal the client does not run; `codex-acp` sends them. */
+const terminalMeta = z.looseObject({
+  terminal_output: terminalText,
+  terminal_output_delta: terminalText,
+  terminal_exit: optional(z.looseObject({ exit_code: z.number().int() })),
+});
+
+/** What a report says of its command's terminal; undefined when it says nothing of one. */
+export function terminalReport({
+  _meta: given,
+}: {
+  _meta?: unknown;
+}): TerminalReport | undefined {
+  const meta = terminalMeta.safeParse(given).data;
+  const wrote = (meta?.terminal_output_delta ?? meta?.terminal_output)?.data;
+  const exitCode = meta?.terminal_exit?.exit_code;
+  return wrote === undefined && exitCode === undefined
+    ? undefined
+    : { wrote, exitCode };
+}
+
+/** A `rawOutput` that says how a command ended and nothing of what it wrote. */
+const onlyExit = z.union([
+  z.strictObject({ exit_code: z.number().nullable() }),
+  z.strictObject({ exitCode: z.number().nullable() }),
+]);
 
 /** A list of blocks, as Claude's adapter passes a tool's own answer on. */
 const rawBlocks = z.array(z.looseObject({ type: z.string() })).min(1);
@@ -103,15 +140,7 @@ function rawText(raw: unknown): string {
   return ownText(raw) ?? JSON.stringify(raw);
 }
 
-/** The exit code an agent gives: a field of its own, or the words Claude Code begins a failure with. */
-function exitCodeOf(raw: unknown, text: string): number | undefined {
-  const own = rawObject.safeParse(raw).data;
-  const given = own?.exitCode ?? own?.exit_code ?? own?.metadata?.exit;
-  if (given !== undefined) return given;
-  const said = /^Exit code (\d+)(?:\n|$)/.exec(isString(raw) ? raw : text);
-  return said === null ? undefined : Number(said[1]);
-}
-
+/** The kinds of call that may be a command: Codex calls one that reads or searches by what it does. */
 const BY_CALL = new Map<string, ResultKind>([
   ["execute", "output"],
   ["read", "file"],
@@ -133,10 +162,49 @@ function kindOfText(text: string): ResultKind {
   }
 }
 
+interface CameParts {
+  parts: CamePart[];
+  /** They are what a terminal said. */
+  fromTerminal: boolean;
+}
+
+function cameParts(
+  callKind: string,
+  { content, wrote = "", rawOutput }: Reported,
+): CameParts {
+  const parts = partsOf(content ?? []);
+  const changed = content?.some(({ type }) => type === "diff") ?? false;
+  if (parts.length > 0 || changed) return { parts, fromTerminal: false };
+  if (wrote !== "") return { parts: [{ text: wrote }], fromTerminal: true };
+  const nothing =
+    BY_CALL.has(callKind) && onlyExit.safeParse(rawOutput).success;
+  const text = nothing ? "" : rawText(rawOutput);
+  return { parts: text === "" ? [] : [{ text }], fromTerminal: false };
+}
+
+/**
+ * The exit code an agent gives in a field, or the words Claude Code begins a failure with. `text` is
+ * absent when it is a command's own output, which may begin with the same words.
+ */
+function exitCodeOf(
+  callKind: string,
+  { exitCode, rawOutput }: Reported,
+  text: string | undefined,
+): number | undefined {
+  if (exitCode !== undefined || !BY_CALL.has(callKind)) return exitCode;
+  const own = rawObject.safeParse(rawOutput).data;
+  const given = own?.exitCode ?? own?.exit_code ?? own?.metadata?.exit;
+  if (given !== undefined || callKind !== "execute" || text === undefined)
+    return given;
+  const said = /^Exit code (\d+)(?:\n|$)/.exec(
+    isString(rawOutput) ? rawOutput : text,
+  );
+  return said === null ? undefined : Number(said[1]);
+}
+
 /** `callKind` is ACP's kind of the call. */
 export function cameBack(callKind: string, reported: Reported): CameBack {
-  const content = reported.content ?? [];
-  const changes = content.flatMap((item) =>
+  const changes = (reported.content ?? []).flatMap((item) =>
     item.type === "diff"
       ? [
           {
@@ -147,20 +215,20 @@ export function cameBack(callKind: string, reported: Reported): CameBack {
         ]
       : [],
   );
-  let parts = partsOf(content);
-  if (parts.length === 0 && changes.length === 0) {
-    const text = rawText(reported.rawOutput);
-    if (text !== "") parts = [{ text }];
-  }
+  const { parts, fromTerminal } = cameParts(callKind, reported);
   const [first] = parts;
   const text = first !== undefined && "text" in first ? first.text : "";
-  const exitCode =
-    callKind === "execute" ? exitCodeOf(reported.rawOutput, text) : undefined;
+  const exitCode = exitCodeOf(
+    callKind,
+    reported,
+    fromTerminal ? undefined : text,
+  );
   const came = { parts, changes, ...(exitCode !== undefined && { exitCode }) };
   if (changes.length > 0) return { ...came, kind: "change" };
   if (parts.some((part) => "picture" in part))
     return { ...came, kind: "picture" };
   if (parts.length === 0)
     return { ...came, kind: exitCode === undefined ? "nothing" : "output" };
-  return { ...came, kind: BY_CALL.get(callKind) ?? kindOfText(text) };
+  const byText = fromTerminal ? "output" : kindOfText(text);
+  return { ...came, kind: BY_CALL.get(callKind) ?? byText };
 }

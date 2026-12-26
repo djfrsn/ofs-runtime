@@ -516,11 +516,14 @@ stage, an edge or a gate), the collector keeps what `TurnResult.toolCalls` leave
 `TurnResult.conversation` lists it in order. Where it is kept and for how long is in
 [events.md](events.md#what-came-back-in-a-turn).
 
-- **A result** is what the agent reports with the call's final status: the `content` of ACP, and
-  the agent's `rawOutput` where `content` is empty. What a call shows before its end is what it is
+- **A result** is what the agent reports with the call's final status: the `content` of ACP; where that
+  is empty, what the command wrote according to `_meta` ([below](#a-command-in-_meta)); and where
+  there is none of that either, the agent's `rawOutput`. What a call shows before its end is what it is
   about to do and is not kept, but for a change to a file: when the call succeeds and its end has no
   `content`, that change is what came back. A call without any of these has `nothing`. A `change`
   over 500 KB is cut like any text and is then no JSON any more.
+- **An exit code** is kept when `_meta` gives one, and of a call of the kind `execute`, `read` or `search`
+  when `rawOutput` does.
 - **Size.** A text up to 500 KB (500,000 bytes) is kept whole. Of a larger one the first and the last
   100 KB are kept, with a note where something was left out, and up to 100 KB of the lines
   between that report an error. A picture is kept up to 2 MB; of a larger one only its size is.
@@ -543,23 +546,53 @@ stage, an edge or a gate), the collector keeps what `TurnResult.toolCalls` leave
   a `<`, or after a `cd` into a folder such as `~/.aws`; a word like `.a.key` unless it is a filter (of `jq`,
   or after `--jq`) or inside a longer text; the file of `--env-file` when the line also prints the
   environment (`docker compose config`, `env`, `printenv`, `process.env`). The word a search looks for
-  never counts. A search over many files loses the lines of such a file. A script that prints one
+  never counts. A search with neither input nor location is judged by the file its title ends with
+  (`Search for 'x' in .env`). A search over many files loses the lines of such a file. A script that prints one
   without naming it is not noticed.
 - **Never in a log.** No content goes to `onEvent`, to an error or to the turn watch. When a content
   cannot be written, the record says so and the turn goes on. When the turn's file is gone at its end,
   the record says of everything that was in it that it could not be kept.
 
 What each adapter gives. The forms are held by tests with scripted reports, and each of the four was
-seen on macOS on 2026-12-25 in short live turns with a read and some thinking, Codex and OpenCode with a
-failed command too (`test/real/thinking.test.ts` runs one turn of each):
+seen on macOS on 2026-12-25 in short live turns: one with a read and some thinking, and one with a read, a
+search, a command that succeeds, one that fails, a changed file and a new one
+(`test/real/thinking.test.ts` and `test/real/results.test.ts` run one turn of each):
 
 | Adapter | Results | Thinking, to-do list, helper agents |
 | --- | --- | --- |
-| Claude Code | `content` (text, changes, pictures); the exit code of a failed command from the words its result begins with | All three. Thinking as a summary, because the preset asks for it (below) |
-| Codex | `content`, else its output fields in `rawOutput`, with `exit_code`. `codex-acp` 2.16.1 sends what a command wrote and its exit code in `_meta` (`terminal_output_delta`, `terminal_exit`), which is not read: such a call has `nothing`, and one it calls a read has only `{"exit_code":0}` | Thinking as headings of a few words each, and none in a short turn; the plan when it sends one; no helper agent is named |
-| OpenCode | `content`, else `output` of `rawOutput`, with the exit code of its `metadata` | Thinking in full, from the models that give it; the plan when it sends one; no helper agent is named |
-| Antigravity | `content` | Thinking as a summary of a few sentences; the plan when it sends one; no helper agent is named |
+| Claude Code | `content` (text, changes, pictures); the exit code of a failed command from the words its result begins with; none is sent for one that succeeds | All three. Thinking as a summary, because the preset asks for it (below) |
+| Codex | `content` for a change; for a command, a read and a search `_meta`, with the exit code ([below](#a-command-in-_meta)); else its output fields in `rawOutput` | Thinking as headings of a few words each, and none in a short turn; the plan when it sends one; no helper agent is named |
+| OpenCode | `content`, else `output` of `rawOutput`, with the exit code of its `metadata`. A new file has no change, only the words that it was created; its text is in the call's input | Thinking in full, from the models that give it; the plan when it sends one; no helper agent is named |
+| Antigravity | `content`, with the exit code of `rawOutput` | Thinking as a summary of a few sentences; the plan when it sends one; no helper agent is named |
 | Any other | What it sends in the fields of ACP; one that sends none has `nothing` for each call | The same |
+
+#### A command in `_meta`
+
+An agent whose client runs no terminal for it may report the command's terminal in the `_meta` of its
+tool call reports. The runtime reads these fields of any agent that sends them; a field of another
+form is ignored:
+
+| Field | What is read |
+| --- | --- |
+| `terminal_output_delta`, `terminal_output` | `data`: what the command wrote since the last report. The pieces are joined, and secrets are replaced and a long text is cut in the whole |
+| `terminal_exit` | `exit_code`; `null` is none |
+
+What `codex-acp` 2.16.1 sent in live turns (Codex 0.179.0). Each call is a `tool_call` with `in_progress`
+and one or more `tool_call_update`:
+
+| Call | At its start | After it |
+| --- | --- | --- |
+| A command | kind `execute`, the command as title and in `rawInput.command` (as `/bin/zsh -lc '…'`), `content` with only a `terminal` | `_meta.terminal_output_delta` in one or more updates, `_meta.terminal_exit` with the final status, no `content` and no `rawOutput` |
+| A command that prints one file | kind `read`, title `Read file '<path>'`, the file in `locations`, no `rawInput` | `_meta.terminal_output_delta`, and `rawOutput` with only `exit_code` |
+| A command that lists files | kind `read`, title `List files`, no `locations`, no `rawInput` | the same |
+| A command that searches | kind `search`, title `Search for '<words>' in <file or folder>` by its last name, no `locations`, no `rawInput` | the same; one that finds nothing has only `rawOutput` |
+| A change to files | kind `edit`, title `Editing files`, a `diff` for each change in `content`, the files in `locations`. A new file has `oldText: null`, a deleted one an empty `newText` | the final status alone |
+
+So the record of a Codex read or search has no input, and a listing is recorded as a `file`. What a
+command writes at once is missing when it writes more later: of `echo one; sleep 2; echo two` the adapter
+sent only `two`, in two turns of two, and nothing says that a part is missing. With a `sleep 1` before it, the
+first line came. A command that is still running when its turn ends is recorded with what it wrote until
+then, and no exit code.
 
 **Asking for the thinking.** Codex, OpenCode and Antigravity send what they give unasked. Claude Code
 sends its thinking without the text, so the preset `claude-code` sets

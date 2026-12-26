@@ -1,7 +1,7 @@
 /**
  * What a tool call says of itself, as the permission policy and the record of a turn read it: its
  * command, the tool's name and the paths it names. Agents write the same things in fields of their
- * own; the forms read here are Claude Code's and Antigravity's, and ACP's own.
+ * own; the forms read here are Claude Code's, Codex's and Antigravity's, and ACP's own.
  */
 import type { ToolCall, ToolCallUpdate } from "@agentclientprotocol/sdk";
 import { z } from "zod";
@@ -89,6 +89,16 @@ export function toolName(tool: ToolInfo): string | undefined {
       return `mcp__${raw.ServerName}__${raw.ToolName}`;
   }
   return tool.name ?? undefined;
+}
+
+/**
+ * The file or folder a search names in its title and nowhere else, as Codex does: `Search for 'x' in .env`,
+ * `Search in '.env'`.
+ */
+export function searchedFile({ title }: ToolInfo): string | undefined {
+  const at = title?.lastIndexOf(" in ") ?? -1;
+  if (title == null || at < 0) return undefined;
+  return title.slice(at + " in ".length).replace(/^'(.*)'$/, "$1");
 }
 
 /** Paths a tool call names: its locations, path-like input fields and, for commands, path-like words. */

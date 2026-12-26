@@ -15,7 +15,12 @@ import type {
 } from "../model/conversation.js";
 import { isObject, isString } from "../load/json.js";
 import { cutText } from "./cut-text.js";
-import { cameBack, type CamePart, type Reported } from "./result-content.js";
+import {
+  cameBack,
+  type CamePart,
+  type Reported,
+  terminalReport,
+} from "./result-content.js";
 import { namesSecretFile } from "./secret-command.js";
 import {
   type Env,
@@ -25,6 +30,7 @@ import {
 } from "./secret-text.js";
 import {
   parentCallId,
+  searchedFile,
   statedCommand,
   type ToolInfo,
   toolPaths,
@@ -35,6 +41,10 @@ const LARGEST_PICTURE = 2_000_000;
 
 /** What a call is given holds no content of a file for these kinds, only its name. */
 const ONLY_NAMES = new Set(["read", "search"]);
+
+/** Whether a path is a secret file, or a pattern for some: `.env.*` as it is, `.env*` without its end. */
+const isSecretPath = (path: string): boolean =>
+  isSecretFile(path) || isSecretFile(path.replace(/\*+$/, ""));
 
 /** What the collector reads and writes of its turn. */
 interface ConversationOptions {
@@ -58,6 +68,8 @@ interface Call {
   came?: Reported;
   /** The change it showed before its end. */
   shown?: Reported["content"];
+  /** What its command's terminal said, piece by piece, and is not written yet. */
+  terminal?: { wrote: string[]; exitCode?: number };
 }
 
 /** Where and of whom an update is. */
@@ -163,12 +175,13 @@ export class TurnConversation {
     this.endThought();
     const moment = { at, parent: parentCallId(tool) };
     const call = this.calls.get(id) ?? this.begin(id, moment);
+    this.hearTerminal(call, tool);
     call.ended ||= tool.status === "completed" || tool.status === "failed";
     if (tool.kind) call.kind = tool.kind;
     // A helper may be named only by a later report.
     if (call.entry.of === undefined) Object.assign(call.entry, this.of(moment));
-    this.noteFiles(call, tool);
     if (tool.rawInput !== undefined) call.input = tool.rawInput;
+    this.noteFiles(call, tool);
     this.hearResult(call, tool);
     if (call.ended) this.write(call);
   }
@@ -190,6 +203,23 @@ export class TurnConversation {
     if (content == null && call.entry.result.kind !== "nothing") return;
     if (content != null || tool.rawOutput !== undefined)
       call.came = { content, rawOutput: tool.rawOutput };
+  }
+
+  /**
+   * Unlike `content`, what a terminal wrote comes in pieces, and is what came back also when the
+   * call does not end. Its secrets can be found only in the whole, so the pieces wait for it.
+   */
+  private hearTerminal(call: Call, tool: ToolInfo): void {
+    const said = terminalReport(tool);
+    // A piece after the end would take the place of the whole.
+    if (
+      said === undefined ||
+      (call.ended && call.entry.result.parts.length > 0)
+    )
+      return;
+    call.terminal ??= { wrote: [] };
+    if (said.wrote !== undefined) call.terminal.wrote.push(said.wrote);
+    if (said.exitCode !== undefined) call.terminal.exitCode = said.exitCode;
   }
 
   /** Everything so far, in the order it happened. Nothing more is reported after it. */
@@ -229,12 +259,17 @@ export class TurnConversation {
     const command =
       statedCommand(tool) ??
       (call.kind === "execute" ? (tool.title ?? undefined) : undefined);
+    const searched =
+      call.kind === "search" && !call.input && !call.entry.input
+        ? searchedFile(tool)
+        : undefined;
     if (
       // The words of a command are judged as such, not as the paths of a tool.
       [...toolPaths({ ...tool, kind: "other" }), ...changed].some(
-        isSecretFile,
+        isSecretPath,
       ) ||
-      (command !== undefined && namesSecretFile(command))
+      (command !== undefined && namesSecretFile(command)) ||
+      (searched !== undefined && isSecretPath(searched))
     )
       this.makeSecret(call);
   }
@@ -259,9 +294,13 @@ export class TurnConversation {
 
   /** Writes what was reported of the call since it was last written. */
   private write(call: Call): void {
-    const { entry, input, came, kind } = call;
+    const { entry, input, terminal, kind } = call;
+    const came = terminal
+      ? { ...call.came, ...terminal, wrote: terminal.wrote.join("") }
+      : call.came;
     delete call.input;
     delete call.came;
+    delete call.terminal;
     const given = input == null ? "{}" : this.json(input);
     if (given !== "{}") {
       if (entry.input?.place !== undefined)
