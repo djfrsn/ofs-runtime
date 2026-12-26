@@ -65,7 +65,7 @@ groups:
     title: 'Agents'' complaints on the Self-improvement page: read, fix, leave, dismiss'
     after:
     - X-complaints-rank
-    - X-old-signals
+    - X-repeated-loop
     - X-experimental
     note: Drawing chosen
   - key: X-repeated-loop
