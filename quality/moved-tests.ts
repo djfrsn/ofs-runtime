@@ -125,7 +125,14 @@ const ALSO = new Map([
   ["blueprint", ["checkpoints"]],
   [
     "dashboard",
-    ["act-task", "looks-finished", "pull-mark", "runner-act", "titles"],
+    [
+      "act-task",
+      "looks-finished",
+      "plans",
+      "pull-mark",
+      "runner-act",
+      "titles",
+    ],
   ],
   ["improvement", ["act-improve", "titles"]],
   ["inbox", ["pull-mark"]],
@@ -157,6 +164,7 @@ const ALSO = new Map([
       "guarantees",
       "looks-finished",
       "now-card",
+      "plans",
       "pull-mark",
       "titles",
     ],

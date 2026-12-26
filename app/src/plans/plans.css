@@ -1,0 +1,759 @@
+@import "../kit/kit.css";
+@import "../styles/tokens/parts/plans.css";
+
+.ofs-plans-tabs {
+  display: flex;
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  gap: var(--ofs-size-plans-tab-gap);
+}
+
+.ofs-plans-tabs > a {
+  position: relative;
+  padding: var(--ofs-pad-plans-tab);
+  border-radius: var(--ofs-radius-xs);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-plans-tab);
+  text-decoration: none;
+  transition: color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-plans-tabs > a:is(:hover, [aria-current]) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-plans-tabs > a[aria-current]::after {
+  position: absolute;
+  height: var(--ofs-border-tab);
+  background: var(--ofs-ink-900);
+  content: "";
+  inset: auto 0 0;
+}
+
+/* The marks: each has a shape of its own as well as a colour. */
+.ofs-plans-mark {
+  display: inline-flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-plans-mark);
+  height: var(--ofs-size-plans-mark);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-pill);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-plans-line {
+  width: var(--ofs-size-plans-glyph-wide);
+  height: var(--ofs-size-plans-glyph-wide);
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: var(--ofs-size-plans-stroke);
+}
+
+.ofs-plans-mark:is([data-mark="done"], [data-mark="failed"]) {
+  background: var(--ofs-status-ok);
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-plans-mark[data-mark="failed"] {
+  background: var(--ofs-status-fail);
+}
+
+.ofs-plans-mark:is([data-mark="done"], [data-mark="failed"]) > .ofs-plans-line {
+  width: var(--ofs-size-plans-glyph);
+  height: var(--ofs-size-plans-glyph);
+  stroke-width: var(--ofs-size-plans-stroke-bold);
+}
+
+.ofs-plans-mark[data-mark="running"] {
+  border: var(--ofs-border-mark) solid var(--ofs-status-run);
+}
+
+.ofs-plans-mark[data-mark="running"]::after {
+  width: var(--ofs-size-plans-mark-pip);
+  height: var(--ofs-size-plans-mark-pip);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-run);
+  content: "";
+}
+
+.ofs-plans-mark[data-mark="person"] {
+  width: var(--ofs-size-plans-mark-person);
+  height: var(--ofs-size-plans-mark-person);
+  border-radius: var(--ofs-radius-xs);
+  margin: var(--ofs-pad-plans-mark-person);
+  background: var(--ofs-status-warn);
+}
+
+.ofs-plans-mark:is([data-mark="not-started"], [data-mark="waiting"]) {
+  border: var(--ofs-border-selected) solid var(--ofs-ink-400);
+}
+
+.ofs-plans-mark[data-mark="waiting"] {
+  border-style: dashed;
+}
+
+.ofs-plans-mark[data-mark="partly"] {
+  overflow: hidden;
+  border: var(--ofs-border-selected) solid var(--ofs-status-ok);
+}
+
+.ofs-plans-mark[data-mark="partly"]::after {
+  width: 100%;
+  height: 100%;
+  background: var(--ofs-status-ok);
+  clip-path: inset(0 50% 0 0);
+  content: "";
+}
+
+.ofs-plans-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--ofs-ink-500);
+  transition: transform var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-plans-chevron > .ofs-plans-line {
+  width: var(--ofs-size-plans-chevron);
+  height: var(--ofs-size-plans-chevron);
+}
+
+[aria-expanded="true"] > .ofs-plans-chevron {
+  transform: rotate(90deg);
+}
+
+.ofs-plans-bar,
+.ofs-plans-progress > span {
+  overflow: hidden;
+  border-radius: var(--ofs-radius-2xs);
+  background: var(--ofs-line-node);
+}
+
+.ofs-plans-bar {
+  width: var(--ofs-size-plans-bar);
+  height: var(--ofs-size-plans-bar-height);
+  flex: none;
+}
+
+:is(.ofs-plans-bar, .ofs-plans-progress > span) > span {
+  display: block;
+  height: 100%;
+  background: var(--ofs-status-ok);
+}
+
+.ofs-plans-progress {
+  display: flex;
+  min-width: var(--ofs-size-column-medium);
+  height: var(--ofs-size-progress);
+  flex: 1;
+  gap: var(--ofs-size-pip-gap);
+}
+
+.ofs-plans-progress > span {
+  min-width: var(--ofs-size-pip-gap);
+  flex: 0 1 0;
+}
+
+.ofs-plans-of {
+  min-width: var(--ofs-size-plans-of);
+  flex: none;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.ofs-plans-dots {
+  display: inline-flex;
+  flex: none;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-plans-dots > span {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-size-count-gap);
+  white-space: nowrap;
+}
+
+.ofs-plans-dots > span::before {
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-run);
+  content: "";
+}
+
+.ofs-plans-dots > [data-of="person"]::before {
+  border-radius: var(--ofs-radius-3xs);
+  background: var(--ofs-status-warn);
+}
+
+/* The version a plan leads to: how much of the tag is filled says how large it is. */
+.ofs-plans-tag {
+  position: relative;
+  display: inline-flex;
+  min-width: var(--ofs-size-plans-tag);
+  flex: none;
+  align-items: center;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-plans-tag-icon {
+  display: block;
+  width: var(--ofs-size-plans-tag-icon);
+  height: var(--ofs-size-icon);
+  flex: none;
+  fill: currentcolor;
+}
+
+.ofs-plans-tag-edge {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+[data-version="major"] > .ofs-plans-tag-edge {
+  fill: currentcolor;
+}
+
+[data-version="major"] > .ofs-plans-tag-hole {
+  fill: var(--ofs-surface-card);
+}
+
+.ofs-plans-tip {
+  position: absolute;
+  display: none;
+  z-index: 1;
+  bottom: calc(100% + var(--ofs-size-plans-tip));
+  left: calc(var(--ofs-size-plans-tag-icon) / 2);
+  padding: var(--ofs-pad-plans-tip);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-tooltip);
+  color: var(--ofs-ink-inverse);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  pointer-events: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.ofs-plans-tag:hover > .ofs-plans-tip,
+.ofs-plans-head:focus-visible > .ofs-plans-tag > .ofs-plans-tip {
+  display: block;
+}
+
+/* The list. */
+.ofs-plans {
+  position: relative;
+  display: grid;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+  gap: var(--ofs-space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-plans :is(ul, ol, p) {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.ofs-plans button {
+  box-sizing: border-box;
+  border: 0;
+  margin: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+
+.ofs-plans-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-size-pip) var(--ofs-size-plans-place);
+}
+
+.ofs-plans-sum > b {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-box-title);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-plans-list,
+.ofs-plans-card {
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-plans-plan:not(:first-child) {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.ofs-plans-head {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ofs-size-plans-head);
+  align-items: center;
+  gap: var(--ofs-size-plans-gap);
+}
+
+.ofs-plans .ofs-plans-head {
+  padding: var(--ofs-pad-plans-head);
+}
+
+.ofs-plans-plan:first-child > .ofs-plans-head {
+  border-start-end-radius: var(--ofs-radius-xl);
+  border-start-start-radius: var(--ofs-radius-xl);
+}
+
+.ofs-plans-plan:last-child > .ofs-plans-head:last-child {
+  border-end-end-radius: var(--ofs-radius-xl);
+  border-end-start-radius: var(--ofs-radius-xl);
+}
+
+/* A row under the pointer. The green of a mark is too light on that fill, and so is the yellow ink. */
+:is(.ofs-plans-head, .ofs-plans-group-head, .ofs-plans-ended):is(button):hover,
+.ofs-plans-task:has(.ofs-plans-to):hover,
+.ofs-plans-way[href]:hover {
+  background: var(--ofs-surface-row);
+}
+
+:is(.ofs-plans-head, .ofs-plans-group-head, .ofs-plans-task):hover
+  > .ofs-plans-mark[data-mark="done"] {
+  background: var(--ofs-status-ok-ink);
+}
+
+:is(
+  .ofs-plans-head,
+  .ofs-plans-group-head,
+  .ofs-plans-ended,
+  .ofs-plans-way
+):focus-visible {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-plans-place {
+  width: var(--ofs-size-plans-place);
+  flex: none;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  text-align: end;
+}
+
+.ofs-plans-title {
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-plans-head > .ofs-plans-title {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-plans-group-head > .ofs-plans-title,
+.ofs-plans-plan[data-done] > .ofs-plans-head > .ofs-plans-title {
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-plans-plan[data-done] > .ofs-plans-head > .ofs-plans-title {
+  color: var(--ofs-ink-500);
+}
+
+/* A finished plan keeps the place of its bar. */
+.ofs-plans-plan[data-done] > .ofs-plans-head > .ofs-plans-bar {
+  visibility: hidden;
+}
+
+.ofs-plans-paused {
+  flex: none;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+}
+
+.ofs-plans-body {
+  padding: var(--ofs-pad-plans-body);
+}
+
+.ofs-plans .ofs-plans-note {
+  margin: 0 0 var(--ofs-space-3);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-plans-group {
+  overflow: hidden;
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-window);
+}
+
+.ofs-plans-group:not(:first-child),
+.ofs-plans .ofs-plans-release {
+  margin-top: var(--ofs-space-2);
+}
+
+.ofs-plans-group-head,
+.ofs-plans-ended,
+.ofs-plans-task,
+.ofs-plans-release {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  align-items: center;
+  gap: var(--ofs-size-plans-gap-small);
+}
+
+.ofs-plans
+  :is(
+    .ofs-plans-group-head,
+    .ofs-plans-ended,
+    .ofs-plans-task,
+    .ofs-plans-release
+  ) {
+  padding: var(--ofs-pad-plans-row);
+}
+
+.ofs-plans-group-head,
+.ofs-plans-release {
+  min-height: var(--ofs-size-plans-group);
+}
+
+.ofs-plans-task {
+  min-height: var(--ofs-size-plans-task);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.ofs-plans .ofs-plans-ended {
+  min-height: var(--ofs-size-plans-ended);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-plans-task-name {
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-plans-task:is(
+    [data-mark="done"],
+    [data-mark="waiting"],
+    [data-mark="dropped"]
+  )
+  > .ofs-plans-task-name {
+  color: var(--ofs-ink-500);
+}
+
+.ofs-plans-task-name > code {
+  margin-inline-start: var(--ofs-space-1);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-note);
+}
+
+/* The whole row opens the task; what stands at its end is over that. */
+.ofs-plans-to {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ofs-plans-to::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+}
+
+.ofs-plans-to:focus-visible {
+  outline: none;
+}
+
+.ofs-plans-to:focus-visible::after {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-plans-end {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  min-width: 0;
+  max-width: var(--ofs-size-plans-end);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-plans-task:is([data-mark="running"], [data-mark="person"])
+  > .ofs-plans-end {
+  color: var(--ofs-status-run-ink);
+  font-weight: var(--ofs-text-label-weight);
+  /* Its words are the row's: a press on them opens the task. */
+  pointer-events: none;
+}
+
+.ofs-plans-task[data-mark="person"] > .ofs-plans-end {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-plans-task[data-mark="person"]:has(.ofs-plans-to):hover > .ofs-plans-end {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-plans-end > a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ofs-plans-end > a:hover {
+  text-decoration: underline;
+}
+
+.ofs-plans-task[data-mark="waiting"] > .ofs-plans-end {
+  flex-wrap: nowrap;
+}
+
+.ofs-plans-after {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-plans .ofs-plans-more {
+  height: var(--ofs-size-plans-more);
+  flex: none;
+  padding: var(--ofs-pad-plans-more);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-plans .ofs-plans-more:hover {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-plans .ofs-plans-waits {
+  display: grid;
+  padding: var(--ofs-pad-plans-waits);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-plans-waits-gap);
+}
+
+.ofs-plans-waits > li {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-plans-waits .ofs-plans-mark:not([data-mark="person"]) {
+  width: var(--ofs-size-plans-mark-small);
+  height: var(--ofs-size-plans-mark-small);
+}
+
+.ofs-plans-release {
+  border: var(--ofs-border-width) dashed var(--ofs-line-group);
+  border-radius: var(--ofs-radius-lg);
+}
+
+.ofs-plans-release > b {
+  flex: 1;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-plans-release > span {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+/* No plan yet, and a file that cannot be read. */
+.ofs-plans-card {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-plans-card);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-plans-card > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-plans-card b {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-plans-card code {
+  font: var(--ofs-text-mono-id);
+}
+
+.ofs-plans-card p {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+/* What stands where the words will be. */
+.ofs-plans-bone {
+  height: var(--ofs-size-plans-bone);
+  flex: 0 1 30%;
+  border-radius: var(--ofs-radius-xs);
+  animation: var(--ofs-animation-pulse);
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-plans-plan:nth-child(even) > .ofs-plans-bone {
+  flex-basis: 20%;
+}
+
+.ofs-plans-plan > .ofs-plans-bone[data-look="mark"] {
+  width: var(--ofs-size-plans-mark);
+  height: var(--ofs-size-plans-mark);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+}
+
+/* The row at the foot of a factory's card on the Dashboard. */
+.ofs-plans-way {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-plans-head);
+  align-items: center;
+  padding: var(--ofs-pad-plans-way);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  border-radius: var(--ofs-radius-plans-way);
+  margin: var(--ofs-pad-plans-way-out);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-plans-gap-small);
+  text-decoration: none;
+}
+
+.ofs-plans-way-title {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-label-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On a phone the number, the bar and the key go, and what stands at a row's end goes under its name. */
+@container style(--ofs-phone: 1) {
+  .ofs-plans-head > :is(.ofs-plans-place, .ofs-plans-bar),
+  .ofs-plans-way > .ofs-plans-bar,
+  .ofs-plans-tag-number,
+  .ofs-plans-task-name > code {
+    display: none;
+  }
+
+  .ofs-plans .ofs-plans-head {
+    padding: var(--ofs-pad-plans-head-phone);
+  }
+
+  .ofs-plans-head,
+  .ofs-plans-group-head {
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: flex-end;
+    row-gap: var(--ofs-size-pip-gap);
+  }
+
+  .ofs-plans-title {
+    flex-basis: var(--ofs-size-plans-title);
+  }
+
+  .ofs-plans-tag {
+    min-width: 0;
+  }
+
+  /* The tag stands close to the edge there: its name ends where it does. */
+  .ofs-plans-tip {
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+
+  .ofs-plans-of {
+    min-width: 0;
+  }
+
+  .ofs-plans-body {
+    padding: var(--ofs-pad-plans-body-phone);
+  }
+
+  .ofs-plans .ofs-plans-note {
+    margin-inline-start: var(--ofs-size-plans-indent);
+  }
+
+  .ofs-plans-sum > b {
+    flex: 1;
+  }
+
+  .ofs-plans-progress {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .ofs-plans .ofs-plans-task {
+    flex-wrap: wrap;
+    padding: var(--ofs-pad-plans-row-phone);
+    row-gap: var(--ofs-size-pip-gap);
+  }
+
+  .ofs-plans-task-name {
+    flex: 1 1 80%;
+  }
+
+  .ofs-plans-end {
+    max-width: none;
+    justify-content: flex-start;
+    margin-inline-start: var(--ofs-size-plans-indent);
+  }
+
+  .ofs-plans-after,
+  .ofs-plans-way-title {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-plans .ofs-plans-release {
+    flex-wrap: wrap;
+  }
+}

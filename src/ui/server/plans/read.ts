@@ -114,7 +114,12 @@ const PlanFile = z.object({
     }),
   ),
   releases: list(
-    z.object({ needs: list(z.string()), when: text, raises: text }),
+    z.object({
+      needs: list(z.string()),
+      when: text,
+      raises: text,
+      released: text,
+    }),
   ),
 });
 

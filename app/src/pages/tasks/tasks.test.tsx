@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TasksResponse } from "../../../../src/ui/server/api-types.ts";
 import { madeUpId } from "../../data/made-up.ts";
+import { PLAN_STATES } from "../../plans/seed.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { tasksPath } from "./reads.ts";
@@ -123,7 +124,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(28);
+  expect(BENCH.size).toBe(28 + PLAN_STATES.length);
 });
 
 test("the page is named Tasks, says whose tasks it lists, and has what a person can do beside its title", async () => {

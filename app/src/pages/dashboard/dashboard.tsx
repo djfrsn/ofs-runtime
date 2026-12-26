@@ -19,6 +19,7 @@ import { LinkList } from "../../kit/link-list.tsx";
 import { Popover } from "../../kit/overlay.tsx";
 import { CountPill } from "../../kit/pill.tsx";
 import { Text } from "../../kit/text.tsx";
+import { PlanWay } from "../../plans/plan-way.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { FactoryNumbers } from "../../shell/headlines.tsx";
 import { LiveFact } from "../../shell/live-words.tsx";
@@ -44,6 +45,8 @@ export { TotalNumbers as Top } from "../../shell/headlines.tsx";
 const numbersOf = (factory: string) => (
   <FactoryNumbers factory={factory} look="line" />
 );
+
+const planOf = (factory: string) => <PlanWay factory={factory} />;
 
 const fixesOf = (factory: string) => <Fixes factory={factory} />;
 
@@ -352,7 +355,7 @@ export function Page({ factory }: PageProps) {
               data={data}
               hold={hold}
               fixes={fixesOf}
-              {...(!loading && { under: summaryOf })}
+              {...(!loading && { under: summaryOf, foot: planOf })}
               {...(!loading && several && { numbers: numbersOf })}
             />
           </Awaited>

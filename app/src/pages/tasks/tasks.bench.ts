@@ -1,4 +1,5 @@
 /** The Tasks page's states, each at `/workbench/shell?state=tasks/<id>`. */
+import { PLAN_STATES } from "../../plans/seed.ts";
 import type { PageBench } from "../bench.ts";
 import {
   BLOCKED,
@@ -185,6 +186,7 @@ export const BENCH: PageBench = new Map([
     "every-moment",
     { name: "A task in each state its card tells", answers: EVERY_MOMENT },
   ],
+  ...PLAN_STATES,
   ["loading", { name: "Loading", server: "not yet" }],
   ["unavailable", { name: "Unavailable", server: "no" }],
 ]);

@@ -4,7 +4,8 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/tasks/`](../../app/src/pages/tasks).
 
 **Tasks** is at `/<factory>/tasks`: every task of one factory as a list, or as
-[a board](#the-board). It asks the server one thing, `/api/tasks?factory=<id>` (the board one more), and counts, narrows and orders the answer itself, so a
+[a board](#the-board). A factory that keeps a plan has [a second tab](#the-plans) over it. For the list it
+asks the server one thing, `/api/tasks?factory=<id>` (the board one more), and counts, narrows and orders the answer itself, so a
 tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 
 - **Its title**, and beside it **Gate history**, a link to the answered gates of the factory
@@ -253,3 +254,32 @@ Of the board:
 The filter by factory of an old address (`factory=`) is not read: the list is that of the factory in
 the address. An old address of the tasks that names no factory leads to
 [All tasks](all-tasks.md).
+
+## The plans
+
+A factory whose repository has [the plan kept as files](../ui.md#the-plan-kept-as-files) has two tabs over
+the page: **Tasks**, and **Plans** at `/<factory>/tasks?tab=plans`. Without a branch of plans there are no
+tabs, and that address shows the list of tasks. This browser remembers that a factory has plans
+(`ofs-app-plans/<factory>` in its storage), so the tabs have their place before the answer comes.
+The page asks `GET /api/factory/<id>/plans` and takes the order, the state of each task and the counts from it.
+The parts are in [`app/src/plans/`](../../app/src/plans).
+
+- **The line over the list** says how many tasks of all plans are done, has a piece for each plan, as
+  long as the plan has tasks, and says how many tasks run and how many wait on a person.
+- **A plan** is a row that opens: its mark, its place, its goal, what runs and waits in it, its version and
+  its progress. The first that is neither finished nor paused is open. A paused one says why when it is open.
+- **A group** in it opens too, and is open where a task runs or waits on a person. In a group that is not
+  finished the tasks that ended are one line, "2 done · 1 dropped", which opens.
+- **A task** has a mark with a shape and a name for each state: done, running, waiting on you, waiting for
+  another task, not started and dropped. One whose task here stands at a gate is waiting on you. What it
+  waits for stands at the end of its row, the first by name and the others behind "+2". A task that exists in this
+  factory opens from its row, and a pull request of one that is done opens on the forge.
+- **The version** a plan leads to is a tag: full for a major one, half for a minor one, an outline for a
+  patch, with the number behind it once the file has it (`released`). Its name is said when it is pointed
+  at or its row has the focus of the keyboard, and in words in the last row of the open plan, with how many of
+  its groups are tested.
+- **A file that cannot be read** stands over the list with its name and the reason; the other plans are shown.
+
+The list follows the plan while it is open. What a person opened or closed stays so until the page is
+left or loaded again. On a phone the place, the bar and the keys are left out, and what stands at the end of a row goes under a long name.
+Nothing here changes a plan or starts a task.

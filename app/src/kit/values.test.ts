@@ -1,5 +1,6 @@
 /**
- * Every value of the kit, of the frame (`src/shell`) and of the pages (`src/pages`) is a token
+ * Every value of the kit, of the frame (`src/shell`), of the pages (`src/pages`) and of the plans
+ * (`src/plans`) is a token
  * (docs/design/language.md): no length, time or curve is written in a component, and every token it
  * names exists. Colours are `quality/colour-rules.ts`'s, run here too, so that one test says it for
  * all. A part's own tokens are in a file of its name (`styles/tokens/parts/`), and only the part's
@@ -12,7 +13,7 @@ import { colourProblems, declaredNames } from "../../quality/colour-rules.ts";
 
 const TOKENS = join("src", "styles", "tokens");
 
-const files = ["kit", "shell", "pages"].flatMap((folder) =>
+const files = ["kit", "shell", "pages", "plans"].flatMap((folder) =>
   readdirSync(join("src", folder), { recursive: true, encoding: "utf8" })
     .filter((name) => /\.(css|tsx?)$/.test(name) && !name.includes(".test."))
     .map((name) => ({
@@ -60,6 +61,7 @@ const MEASURED = new Set([
   "metric-bars.tsx",
   "metric-money.tsx",
   "metric-table.tsx",
+  "plan-parts.tsx",
   "progress.tsx",
   "result-card.tsx",
   "rows.tsx",

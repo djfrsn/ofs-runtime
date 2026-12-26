@@ -1,0 +1,145 @@
+/**
+ * What the control room reads of a factory's plans (`GET /api/factory/<id>/plans`,
+ * `src/ui/server/plans/`), and where they are shown. The folder stands in until the runtime plans by
+ * itself: docs/ui.md, "The plan kept as files", says what goes with it.
+ */
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { z } from "zod";
+import type { Ask } from "../data/reads.ts";
+import { pageAddress } from "../shell/address.ts";
+import { useServices } from "../shell/services.ts";
+import type { OpenStorage } from "../theme/mode.ts";
+
+const Count = z.object({
+  done: z.number(),
+  running: z.number(),
+  total: z.number(),
+});
+
+const Task = z.object({
+  key: z.string(),
+  title: z.string(),
+  state: z.enum([
+    "done",
+    "running",
+    "waiting",
+    "person",
+    "not-started",
+    "dropped",
+  ]),
+  waitsFor: z.array(z.string()).optional(),
+  task: z.object({ id: z.string(), status: z.string() }).optional(),
+  pulls: z
+    .array(z.object({ number: z.number(), url: z.string().optional() }))
+    .optional(),
+});
+
+const Group = z.object({
+  group: z.string(),
+  title: z.string().optional(),
+  count: Count,
+  tasks: z.array(Task),
+});
+
+const Plan = z.object({
+  file: z.string(),
+  goal: z.string(),
+  /** With why, where the file says it. */
+  paused: z
+    .union([
+      z.string().transform((why) => ({ why })),
+      z.literal(true).transform(() => ({ why: undefined })),
+    ])
+    .optional(),
+  count: Count,
+  groups: z.array(Group),
+  releases: z.array(
+    z.object({
+      needs: z.array(z.string()),
+      raises: z.string().optional(),
+      released: z.string().optional(),
+      met: z.boolean(),
+    }),
+  ),
+});
+
+const Plans = z.object({
+  /** Null where the repository has no branch of plans. */
+  plans: z.array(Plan).nullable(),
+  unread: z.array(z.object({ file: z.string(), reason: z.string() })),
+});
+
+export type PlansData = z.infer<typeof Plans>;
+export type PlanData = z.infer<typeof Plan>;
+export type GroupData = z.infer<typeof Group>;
+export type TaskData = z.infer<typeof Task>;
+export type CountData = z.infer<typeof Count>;
+
+export const plansPath = (factory: string) =>
+  `/api/factory/${encodeURIComponent(factory)}/plans`;
+
+const plansQuery = (ask: Ask, factory: string) =>
+  queryOptions({
+    queryKey: ["plans", factory],
+    queryFn: async () => {
+      const path = plansPath(factory);
+      const reply = await ask(path);
+      if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
+      return Plans.parse(await reply.json());
+    },
+    // A task that starts, ends, or waits at a gate is told as `gates`; what lands as `plans`.
+    meta: {
+      follows: [
+        { factory, kind: "plans" },
+        { factory, kind: "gates" },
+      ],
+    },
+    retry: false,
+  });
+
+/** The list of plans is a tab of the Tasks page. */
+export const plansAddress = (factory: string) =>
+  `${pageAddress(factory, "tasks")}?tab=plans`;
+
+export const asksForPlans = (address: string) =>
+  new URL(address, "http://control-room.invalid").searchParams.get("tab") ===
+  "plans";
+
+const keyOf = (factory: string) => `ofs-app-plans/${factory}`;
+
+/** A browser that blocks storage throws where it is only named. */
+function hadPlans(open: OpenStorage, factory: string): boolean {
+  try {
+    return open().getItem(keyOf(factory)) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function keepHas(open: OpenStorage, factory: string, has: boolean): void {
+  try {
+    open().setItem(keyOf(factory), String(has));
+  } catch {
+    // The tab then comes with the answer.
+  }
+}
+
+/**
+ * The plans of a factory. `has` says whether it keeps any: by the answer, and until it is here by
+ * what this browser saw last, so the tab and the Dashboard's row have their place from the start.
+ */
+export function usePlans(factory: string) {
+  const { ask, openStorage } = useServices();
+  const { data, isError, dataUpdatedAt } = useQuery(plansQuery(ask, factory));
+  const told = data === undefined ? undefined : data.plans !== null;
+  useEffect(() => {
+    if (told !== undefined) keepHas(openStorage, factory, told);
+  }, [openStorage, factory, told]);
+  return {
+    data,
+    isError,
+    dataUpdatedAt,
+    has: told ?? hadPlans(openStorage, factory),
+  };
+}

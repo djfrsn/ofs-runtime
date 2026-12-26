@@ -422,7 +422,8 @@ is not registered is a 404. No page shows it yet.
 
 A person can keep a plan as files until the runtime plans by itself: `plans/*.yaml` on a branch
 `plans` of the repository the factory's folder is in. `GET /api/factory/<id>/plans` gives them with
-how far each task is (types in `src/ui/server/plans/types.ts`). No page shows it yet. It reads the
+how far each task is (types in `src/ui/server/plans/types.ts`). The tab **Plans** of the
+[Tasks page](ui/tasks.md#the-plans) and a row on the [Dashboard](ui/dashboard.md) show it. The route reads the
 checkout's copy of the remote's branch, `refs/remotes/origin/plans`, as last fetched: it fetches
 nothing and checks nothing out. Without that branch `plans` is `null` in the answer. There is no setting.
 
@@ -449,10 +450,12 @@ groups:
 releases:
 - needs: [index]                  # groups, or keys of tasks
   when: tested
-  raises: middle
+  raises: middle                  # first (major), middle (minor) or last (patch)
+  released: 0.3.0                 # optional: the version it became
 ```
 
-`dropped: true` marks a task that was decided against. Other fields are ignored. The plans come in the
+A version of two parts needs quotes (`released: "1.0"`): without them YAML reads a number, and the file
+is unread with that reason. `dropped: true` marks a task that was decided against. Other fields are ignored. The plans come in the
 order of their files' names. A file that is no such plan, or is over 256 KiB, is in `unread` with the
 reason, and the others are given. All text of a file is data, to be drawn as text.
 
@@ -478,9 +481,12 @@ run on 2026-12-25, on a busy Mac). While a page is connected the server looks at
 logs whether a branch moved, or every two seconds where only git can read the checkout's branches, and
 announces it on the event stream as `plans`, with the factory's id. A change of a task is announced by its events.
 
-**To remove it:** delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-home.ts` and
-this section, and take out what names them: the route in `routes.ts`, the watch in `live.ts`, and the
-kind `plans` in `app/src/data/live.ts`, its test and `stale.ts`.
+**To remove it:** delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-home.ts`,
+`app/src/plans/`, `app/src/styles/tokens/parts/plans.css`, `test/browser/next/plans.test.ts` and this
+section, and take out what names them: the route in `routes.ts`, the watch in `live.ts`, the kind
+`plans` in `app/src/data/live.ts`, its test and `stale.ts`, `PlanTabs` in the Tasks page, `PlanWay` in
+the Dashboard, the states of both in their `.bench.ts` files, tests and `test/browser/next/`, the folder in
+`app/src/kit/values.test.ts`, `plans` in the list `ALSO` of `quality/moved-tests.ts`, and what the documents of the two pages say of it.
 
 ### The polls of a trigger
 

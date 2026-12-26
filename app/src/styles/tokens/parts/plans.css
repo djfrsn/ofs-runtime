@@ -1,0 +1,49 @@
+/* Layer 3, for one part: what `plans/plans.css` alone uses. */
+:root {
+  --ofs-size-plans-mark: 16px;
+  --ofs-size-plans-mark-person: 13px;
+  --ofs-pad-plans-mark-person: 0 1.5px;
+  --ofs-size-plans-mark-pip: 6px;
+  --ofs-size-plans-mark-small: 13px;
+  --ofs-size-plans-stroke: 1.8px; /* of a grid of 24, as every line below */
+  --ofs-size-plans-stroke-bold: 3.2px;
+  --ofs-size-plans-glyph: 10px;
+  --ofs-size-plans-glyph-wide: 15px;
+  --ofs-size-plans-chevron: 13px;
+  --ofs-size-plans-tab-gap: 20px;
+  --ofs-pad-plans-tab: 8px 1px 9px;
+  --ofs-text-plans-tab: 500 0.84375rem / 1.45 var(--ofs-font-sans); /* 13.5px */
+  --ofs-size-plans-gap: 11px;
+  --ofs-size-plans-gap-small: 10px;
+  --ofs-pad-plans-head: 8px 16px;
+  --ofs-pad-plans-head-phone: 8px 12px;
+  --ofs-size-plans-head: 48px;
+  --ofs-size-plans-place: 18px;
+  --ofs-size-plans-title: 88px; /* on a phone a name with less room has the row alone */
+  --ofs-size-plans-bar: 84px;
+  --ofs-size-plans-bar-height: 5px;
+  --ofs-size-plans-of: 62px;
+  --ofs-size-plans-tag: 62px;
+  --ofs-size-plans-tag-icon: 18px;
+  --ofs-pad-plans-body: 0 16px 16px 61px;
+  --ofs-pad-plans-body-phone: 0 10px 12px;
+  --ofs-pad-plans-row: 6px 13px;
+  --ofs-pad-plans-row-phone: 9px 12px;
+  --ofs-size-plans-group: 42px;
+  --ofs-size-plans-task: 40px;
+  --ofs-size-plans-ended: 38px;
+  --ofs-size-plans-end: 46%; /* the most of a row its end takes */
+  --ofs-size-plans-indent: 26px;
+  --ofs-size-plans-more: 22px;
+  --ofs-pad-plans-more: 0 7px;
+  --ofs-pad-plans-waits: 0 13px 10px 39px;
+  --ofs-size-plans-waits-gap: 5px;
+  --ofs-size-plans-tip: 7px;
+  --ofs-pad-plans-tip: 4px 8px;
+  --ofs-pad-plans-card: 18px;
+  --ofs-size-plans-bone: 12px;
+  /* The foot of a factory's card: over the room the card keeps at its sides and its end. */
+  --ofs-pad-plans-way: 11px 18px;
+  --ofs-pad-plans-way-out: 16px -18px -16px;
+  --ofs-radius-plans-way: 0 0 11px 11px;
+}

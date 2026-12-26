@@ -1,5 +1,5 @@
 /** The answer of `GET /api/factory/<id>/plans` (`route.ts`). */
-import type { TaskStatus } from "../../../exec/store.js";
+import type { TaskStatus } from "../api-types.js";
 
 type PlanTaskState =
   | "done"
@@ -53,6 +53,8 @@ interface PlanReleaseView {
   needs: string[];
   when?: string;
   raises?: string;
+  /** The version it became, once a person wrote it into the file. */
+  released?: string;
   /** Everything in `needs` is done. */
   met: boolean;
 }

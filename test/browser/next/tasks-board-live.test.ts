@@ -70,7 +70,7 @@ describe("the board over the fixture home", () => {
     });
   });
 
-  it("asks for the tasks and for the blueprint, once each, and a card reached by keyboard opens its task", async () => {
+  it("asks for the tasks, the blueprint and the plans, once each, and a card reached by keyboard opens its task", async () => {
     const asked: string[] = [];
     await on(
       `/${factory("storefront")}/tasks?view=board`,
@@ -79,6 +79,7 @@ describe("the board over the fixture home", () => {
         await settled(page);
         expect(asked.toSorted()).toEqual([
           `/api/factory/${factory("storefront")}`,
+          `/api/factory/${factory("storefront")}/plans`,
           `/api/tasks?factory=${factory("storefront")}`,
         ]);
         await view(page, "Board").focus();

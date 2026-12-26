@@ -13,6 +13,7 @@ import type {
   OverviewResponse,
 } from "../../../../src/ui/server/api-types.ts";
 import { madeUpCard, madeUpGate, madeUpOverview } from "../../data/made-up.ts";
+import { PLAN_WAY_STATES } from "../../plans/seed.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { BENCH } from "./dashboard.bench.ts";
@@ -99,7 +100,9 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(24 + ACTING_STATES.length + RUNNER_STATES.length);
+  expect(BENCH.size).toBe(
+    24 + ACTING_STATES.length + RUNNER_STATES.length + PLAN_WAY_STATES.length,
+  );
 });
 
 test("the Inbox has each gate, failed and held task of every factory, newest first, each leading to its task", async () => {

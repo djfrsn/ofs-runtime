@@ -251,6 +251,26 @@ releases:
     expect(await met()).toEqual([true, true, true, false, false]);
   });
 
+  it("gives the version a release became, where the file says it", async () => {
+    const plan = `
+plan: p
+goal: g
+groups:
+- group: one
+  tasks:
+  - { key: a, title: a, done: true }
+releases:
+- { needs: [one], raises: last, released: 0.2.0 }
+- { needs: [one], raises: middle }
+`;
+    const shop = await planned({ "a.yaml": plan });
+    const answer = await shop.read(await shop.open());
+    expect(answer.plans?.[0]?.releases).toEqual([
+      { needs: ["one"], raises: "last", released: "0.2.0", met: true },
+      { needs: ["one"], raises: "middle", met: true },
+    ]);
+  });
+
   it("AC6: a repository without the branch has no plan, and neither has a folder in none", async () => {
     const shop = await planned();
     const r = await shop.open();

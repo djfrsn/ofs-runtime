@@ -77,6 +77,7 @@ interface CardProps {
   readonly waiting: Waiting;
   readonly under?: ((factory: string) => ReactNode) | undefined;
   readonly numbers?: ((factory: string) => ReactNode) | undefined;
+  readonly foot?: ((factory: string) => ReactNode) | undefined;
 }
 
 /** The last line of a card: the factory's own numbers, where there are several factories. */
@@ -91,6 +92,14 @@ const OwnNumbers = ({
       <div {...hold}>{numbers(card.id)}</div>
     </>
   );
+
+/** The row at the foot of a card: the way to the factory's plan, where it keeps one. */
+const Foot = ({
+  card,
+  hold,
+  foot,
+}: Pick<CardProps, "card" | "hold" | "foot">) =>
+  foot !== undefined && <div {...hold}>{foot(card.id)}</div>;
 
 function CostLine({
   card,
@@ -167,6 +176,7 @@ function WideCard({ title, ...props }: CardProps) {
       }
     >
       <Numbers {...props} />
+      <Foot card={card} hold={hold} foot={props.foot} />
     </Section>
   );
 }
@@ -230,6 +240,7 @@ function StoppedCard(
         <>
           <LastTask card={card} now={now} />
           <OwnNumbers card={card} hold={hold} numbers={props.numbers} />
+          <Foot card={card} hold={hold} foot={props.foot} />
         </>
       }
       {...(fileErrors > 0 ? { footLook: "sentence" as const } : {})}
@@ -275,8 +286,10 @@ export function FactoryCards(props: {
   readonly under?: (factory: string) => ReactNode;
   /** The numbers of a factory alone, at the end of its card; not where there is only one. */
   readonly numbers?: (factory: string) => ReactNode;
+  /** The last row of a card, from edge to edge. */
+  readonly foot?: (factory: string) => ReactNode;
 }) {
-  const { data, hold, under, numbers } = props;
+  const { data, hold, under, numbers, foot } = props;
   const { factories, problems, gates, held, now } = data;
   const all = [...factories, ...problems];
   /** Two checkouts of one factory have one name. */
@@ -307,6 +320,7 @@ export function FactoryCards(props: {
             now={now}
             fixes={props.fixes}
             numbers={numbers}
+            foot={foot}
           />
         ) : (
           <WideCard
@@ -317,6 +331,7 @@ export function FactoryCards(props: {
             waiting={waitingOf(card.id)}
             under={under}
             numbers={numbers}
+            foot={foot}
           />
         ),
       )}

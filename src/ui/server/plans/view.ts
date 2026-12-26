@@ -140,11 +140,12 @@ export function planViews(plans: readonly Plan[], known: Known): PlanView[] {
       goal: plan.goal,
       count: countOf(groups.flatMap(({ tasks }) => tasks)),
       groups,
-      releases: plan.releases.map(({ needs, when, raises }) => {
+      releases: plan.releases.map(({ needs, when, raises, released }) => {
         const met = needs.length > 0 && needs.every(isMet);
         const release: PlanView["releases"][number] = { needs, met };
         setIf(release, "when", when ?? undefined);
         setIf(release, "raises", raises ?? undefined);
+        setIf(release, "released", released ?? undefined);
         return release;
       }),
     };

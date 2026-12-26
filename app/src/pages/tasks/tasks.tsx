@@ -19,6 +19,7 @@ import { Chip } from "../../kit/pill.tsx";
 import { type StateTab, StateTabs } from "../../kit/state-tabs.tsx";
 import { Text } from "../../kit/text.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
+import { PlanTabs } from "../../plans/plan-tabs.tsx";
 import { pageAddress, readAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
@@ -427,5 +428,9 @@ export function Action() {
 
 /** The list. One task has a page of its own (`pages/task/`), which the registry gives its address. */
 export function Page({ factory }: PageProps) {
-  return <TaskList factory={factory} every={false} />;
+  return (
+    <PlanTabs factory={factory}>
+      <TaskList factory={factory} every={false} />
+    </PlanTabs>
+  );
 }

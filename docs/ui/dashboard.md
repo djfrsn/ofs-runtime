@@ -71,6 +71,10 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   task, the last that ended first, so those it counts are the first rows: the page has no list of 7 days. The tile is a picture;
   the factory's name and **Open factory** lead to its tasks. Under a faint line are its cost today and in 7 days. "≥" before a cost says that some
   turns reported none, and then a small note with an info icon says so in words.
+- **The plan of a factory** that [keeps one as files](tasks.md#the-plans) is one row at the foot of its card,
+  of either kind: **Plan**, the goal of the current plan (the first neither finished nor paused) and its
+  progress. It leads to the tab **Plans**. Where no plan is current there is no row, but where a file
+  cannot be read it says "Plan can’t be read".
 - **A factory that something stops** has the same tile, its name, its repositories and **Open
   factory**, and under them a banner as wide as the card: one that cannot run on
   this machine says how many things there are to fix, and one whose files do not validate how many
