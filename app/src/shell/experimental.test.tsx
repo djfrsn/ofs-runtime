@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /**
  * The experimental features: the switch, what the frame draws with it off and on, and what stays
  * either way. What each page leaves out is tested with the page.

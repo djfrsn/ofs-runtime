@@ -28,8 +28,10 @@ export function placedOf(entries: readonly Entry[]): readonly Placed[] {
   });
 }
 
-/** What holds the task is on the timeline whatever came after it. */
-const holds = ({ kind }: Entry) => kind === "hold";
+/** What holds the task, and a message nobody got, are on the timeline whatever came after them. */
+const stays = (entry: Entry) =>
+  entry.kind === "hold" ||
+  (entry.kind === "message" && entry.stand === "missed");
 
 /** The rows that are on the timeline, and those of earlier stages that are not. */
 export function splitAt(
@@ -39,7 +41,7 @@ export function splitAt(
   stages: Pick<ShownStages, "isOpen">,
 ) {
   const isShown = ({ entry, visit }: Placed) =>
-    visit >= from || stages.isOpen(visit) || holds(entry);
+    visit >= from || stages.isOpen(visit) || stays(entry);
   return {
     shown: placed.filter(isShown),
     earlier: placed.filter((one) => !isShown(one)),

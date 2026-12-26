@@ -3026,7 +3026,7 @@ It is also refused for a task that has ended, for blank words and for a worker t
 have. Every refusal exits with 2 and logs nothing.
 
 `ofs show <task>` prints the thread of each conversation a person or a delegate wrote into: the
-messages word for word, each with whether it was delivered (and of one that waits, whether it is held until the turn ends), when, and whether that was during a turn, and one line per turn with the start of the agent's
+messages word for word, each with whether it was delivered (and of one sent with `--after-turn`, that it was held until the turn's end), when, and whether that was during a turn, and one line per turn with the start of the agent's
 reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.
 
 ## How far a task runs: `ofs answer --to`

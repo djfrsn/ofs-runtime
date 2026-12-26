@@ -165,13 +165,9 @@ test("a gate this session may not answer shows the command of each answer, and o
 
 test("what is not built is drawn, switched off: no link, and it says so", async () => {
   await open("running-person");
-  for (const name of ["When you send", "Add a file"]) {
-    const [control] = screen.getAllByRole("button", {
-      name: new RegExp(`^${name}`),
-    });
-    expect(control?.getAttribute("aria-disabled")).toBe("true");
-    expect(control?.closest("a")).toBeNull();
-  }
+  const control = screen.getByRole("button", { name: "Add a file" });
+  expect(control.getAttribute("aria-disabled")).toBe("true");
+  expect(control.closest("a")).toBeNull();
   cleanup();
   await open("complete");
   expect(main()).not.toContain("Scorers");

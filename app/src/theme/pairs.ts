@@ -84,6 +84,8 @@ export const PAIR_RULES: readonly PairRule[] = [
   { use: "text", colours: ["status-merge"], on: ["surface-muted"] },
   // What opens a long message, and a link in one, on the fill of a message that was delivered.
   { use: "text", colours: ["status-run-ink"], on: ["accent-bubble"] },
+  // The cross of one the task ended without delivering, closed to its line.
+  { use: "mark", colours: ["status-fail-ink"], on: ["accent-bubble"] },
   { use: "text", colours: ["ink-500"], on: ["heat-1"] },
   { use: "text", colours: ["ink-700"], on: ["heat-2"] },
   { use: "text", colours: ["ink-900"], on: ["heat-3"] },

@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /**
  * Sorting complaints with a small model (docs/complaints.md, "Sorting"): one row for one problem, the
  * worst first, when the model is asked, and what a bad answer or a stop does.

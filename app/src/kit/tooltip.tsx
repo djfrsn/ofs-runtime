@@ -46,8 +46,9 @@ export function Tooltip(props: {
   /** Keeps it shown, for the workbench. */
   readonly open?: boolean;
   /**
-   * A press shows it and leaves it shown, for a button whose only work is to say this: a press
-   * on any other control hides its tooltip, since the press did what the words were about.
+   * A press shows it and leaves it shown, for a button whose only work is to say this, and for a
+   * switch whose words change with the press: a press on any other control hides its tooltip,
+   * since the press did what the words were about.
    */
   readonly stays?: boolean;
   /**

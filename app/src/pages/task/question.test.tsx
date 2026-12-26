@@ -55,6 +55,8 @@ async function open(state: string) {
 
 const box = () =>
   screen.queryByRole<HTMLTextAreaElement>("textbox", { name: /^Message to/ });
+const during = () =>
+  screen.getByRole("switch", { name: "Send during the turn" });
 const question = (name: RegExp = /^Human gate/) =>
   screen.getByRole("region", { name });
 const press = (name: string | RegExp) =>
@@ -246,6 +248,41 @@ test("a gate opens over a message half written: the box is back with its words a
   await say(made(RUNNING).answers);
   expect(screen.queryByRole("region", { name: /^Human gate/ })).toBeNull();
   expect([box()?.value, box()?.readOnly]).toEqual([TYPED, false]);
+});
+
+test("whom a message goes to and when are still as they were chosen after a question, with the words", async () => {
+  const { say, sent } = await open("running-person");
+  const TYPED = "The slow query is known.";
+  const choose = async (name: RegExp) => {
+    fireEvent.click(screen.getByRole("button", { name: /^To / }));
+    await pass();
+    fireEvent.click(screen.getByRole("menuitemradio", { name }));
+    await pass();
+  };
+  fireEvent.click(during());
+  await choose(/^review-worker/);
+  const words = box();
+  if (words === null) throw new Error("no box");
+  fireEvent.change(words, { target: { value: TYPED } });
+
+  await say(made({ ...WAITING, id: RUNNING.id }).answers);
+  expect(box()).toBeNull();
+  await say(made(RUNNING).answers);
+  expect(box()?.getAttribute("aria-label")).toBe("Message to review-worker");
+  expect(box()?.value).toBe(TYPED);
+
+  await choose(/^implement-worker/);
+  expect(during().getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(screen.getByRole("button", { name: "Send the message" }));
+  await pass();
+  expect(sent.map(([, body]) => body)).toEqual([
+    {
+      task: RUNNING.id,
+      to: "implement-worker",
+      text: TYPED,
+      way: "after-turn",
+    },
+  ]);
 });
 
 test("a task that asks nothing has the message box", async () => {

@@ -1,0 +1,16 @@
+/*
+ * Layer 3, for one part: what `kit/reply.css` alone uses, whom a message goes to at the head of its
+ * box, and the list of the workers behind that name.
+ */
+:root {
+  --ofs-pad-reply-head: 0 0 6px;
+  --ofs-size-reply-to: 32px;
+  --ofs-pad-reply-to: 0 10px;
+  --ofs-size-reply-gap: 7px;
+  --ofs-size-reply-mark: 15px;
+  --ofs-pad-reply-menu: 5px;
+  --ofs-size-reply-row: 42px;
+  --ofs-pad-reply-row: 5px 9px;
+  --ofs-size-reply-row-gap: 9px;
+  --ofs-radius-reply-row: 7px;
+}

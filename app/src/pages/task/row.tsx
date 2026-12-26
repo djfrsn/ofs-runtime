@@ -58,7 +58,8 @@ function Line(props: {
           stand={entry.stand}
           state={entry.state}
           more={entry.more}
-          newest={newest}
+          // The end of the task always comes after it: closed, it would never say why nobody got it.
+          newest={newest || entry.stand === "missed"}
         >
           <Markdown text={entry.text} inCard />
         </Message>

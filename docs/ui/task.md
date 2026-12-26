@@ -104,12 +104,13 @@ that stays on the task (to a visit of a stage, a view or a tab) does not scroll 
 ## The window of the timeline
 
 The timeline (`timeline.tsx`) shows the visit of the stage the task is in, with what came after that visit began; of a
-task that ended, its last. What holds the task is on it whatever came after
-it. The page opens at the end of it, which is the newest row, and follows it. A newest row higher than the
+task that ended, its last. What holds the task, and a message that was never delivered, are on it whatever came
+after them. The page opens at the end of it, which is the newest row, and follows it. A newest row higher than the
 window is shown from its start and followed from there: the next row
 comes into sight by itself. Who reads on in such a row stays where they are, as who scrolled up does.
 
-- **Every row is closed but the newest**, and the rows of a stage that was opened. The newest is the
+- **Every row is closed but the newest**, the rows of a stage that was opened, and a message that was
+  never delivered. The newest is the
   last by its time over the timeline and [the messages on their way](#a-message-to-a-worker).
 - **An earlier stage** opens from [the path](#the-path-through-the-blueprint). Where the page has one
   column the path is out of sight, and the earlier visits are one closed row at the start of the
@@ -310,7 +311,7 @@ the tooltip "Not built yet":
 | **Open on GitHub** | The notice of a task that was finished by hand or found, and the commit of one that looks finished | Open the commit. It is a link where the task has a pull request |
 | **Compare on GitHub** | The notice of a task found by what its branch changes | Compare its branch with the branch that has the work |
 | **Queue** | The facts of a queued task | Its place among the queued tasks, which the task's answer does not say |
-| The clock and **Add a file** in the reply | Under what happened | Choose whether a message waits for the turn or interrupts it; attach a file |
+| **Add a file** in the reply | Under what happened | Attach a file |
 | **Summary** | A completed task | A card that says "Not built yet"; it stands before the rows of the timeline |
 
 **Criteria at a gate.** Where the server says an answer may change the task's criteria
@@ -1009,39 +1010,62 @@ words cannot be changed and no second one goes. When the server has taken it the
 message shows where it stands. A refusal leaves the words, with the server's reason and the
 command under them.
 
+**Whom it goes to** is the name at the head of the box, with what that worker is doing beside it:
+"Working now", "Worked 24m ago" or "Not started". The name is a menu of every worker of the task's
+blueprint, each with the mark of its agent, the everyday name of its model and what it is doing. Until
+a person chooses one, the box writes to the worker of the agent stage the task entered last, and before an
+agent has worked to the first worker whose agent has a stage. Words that stand in the box stay in it for the
+worker that is chosen. That choice, and the switch below, stay as they are while the page of the task is open,
+also when the task asks a person something in between.
+
+**When it is sent** is the switch under the words, a hand while it is on and a clock while it is off.
+Its tooltip, on hover, on focus and after a press, says when the message is sent:
+
+| The worker | The switch | Its tooltip |
+| --- | --- | --- |
+| Works, and its agent takes messages during a turn | On until a person turns it off | "Sent into this turn", or "Sent when this turn ends" |
+| Works, and its agent takes none | Off, and cannot be turned on | That its agent takes no message during a turn |
+| Is in no turn | The same | That it isn't working now, or that no runner is alive, and whether the message goes with its first or its next turn, with the stage where the worker runs only one |
+
+The message carries `way` (`into-turn` or `after-turn`) where the switch could be used, so the log says
+how it was sent, and no `way` where there was nothing to choose. No message cuts a turn.
+
 The page reads `/api/task/<id>/messages`: the messages of the task, oldest first, each with who
 sent it, to which worker, when, and when it was delivered; and `reply`, whom a message sent now
 would go to or why the task takes none, by the rule the command is held to (`recipientOf`,
 `src/exec/message-rule.ts`).
 
-The same answer holds what the page does not show yet:
+The same answer holds:
 
 - `way` of a message whose sender chose one, and `state` of each: `waiting`, `delivered`, or
   `never-delivered` because the task ended first.
-- `workers`, each worker of the blueprint the task runs under: `name`; `model`, by its everyday name;
+- `workers`, each worker of the blueprint the task runs under: `name`; `stages`, those its agent works in, so none that is a command;
+  `adapter`, its agent; `model`, by its everyday name;
   `state`, which is `working` while a turn of it runs, `idle` with `lastWorkedAt`, or `not-started`;
   and `takesMessageInTurn`. Model and agent are those of its last turn, and before its first turn
   those this machine's roles give it. `takesMessageInTurn` is what the runtime knows of that kind of agent
   ([`harness.md`](../harness.md#a-message-during-a-turn)): an older version of it may still take none.
-  There is no `workers` for a task whose blueprint the runtime has no copy of.
+  There is no `workers` for a task whose blueprint the runtime has no copy of: the name is then no
+  menu, and there is no switch.
 
 A message is drawn as Markdown, as [text an agent wrote](../ui.md#text-an-agent-wrote) is, with the
 line breaks that were typed kept. One of more than about six lines is folded, and **Show all** opens
 the rest; so does the keyboard when it comes to a link past the fold. Under it stand who sent it to
 whom and whether it arrived, each time in words and with a mark. One that arrived is a filled bubble
-with a check. One that waits has an outline of dashes and a clock, and one that never arrived has
-fainter dashes and a cross. While it is the newest entry of the task it is open. When something newer
+with a check. One that waits has an outline of dashes and a clock. One that never arrived is filled too,
+with a cross, and where it stands is said in red. While it is the newest entry of the task it is open. When something newer
 comes, a message too, it closes to one line with its first words and where it stands, which a press
-opens. All of this changes as the task's events come, without a reload.
+opens; one that never arrived stays open. All of this changes as the task's events come, without a reload.
 
 | The message | Where it stands |
 | --- | --- |
-| Waits for the worker | Over the box, in every view of the task, where several scroll by themselves: "waiting", and whether for the turn under way to take it or for the next prompt |
+| Waits for the worker | Over the box, in every view of the task, where several scroll by themselves: "waiting", and what for: the turn under way to take it, that turn's end, or a worker that "isn't working now" |
 | The agent has it, in the turn under way | The same place: "received", drawn as one that arrived. The turn's prompt carried it, or the agent took it since. It counts as delivered when that turn ends, as in `ofs show`; a turn that fails before that leaves it waiting again |
 | Was delivered | Among what happened, at the time it was sent, with when it was delivered, and "during the turn" when it arrived in one |
-| Was not delivered before the task ended | The same place, and it says so |
+| Was not delivered before the task ended | The same place, in sight whatever came after it: "not delivered, the task ended" |
 
-The part it brought to the kit is `Message` (`kit/message.tsx`), a row of a `StageList`.
+The parts it brought to the kit are `Message` (`kit/message.tsx`), a row of a `StageList`, and the box,
+`ReplyForm` (`kit/reply.tsx`), with the menu at its head, `ReplyTo` (`kit/reply-to.tsx`).
 
 While the task [asks a person something](#what-a-task-asks-a-person) the box is not there, and the words
 typed in it are back with it after the answer. A task that is held has the box. `ofs say`
@@ -1051,17 +1075,14 @@ What a worker that asks for a decision assumed and changed so far, and answers i
 record: a card with them is on the workbench only.
 
 Words that were not sent are kept in the browser, for this task and this worker, and are there after a
-reload ([a field that keeps its draft](new-task.md#a-field-that-keeps-its-draft)). When the task goes on
+reload, those for a worker that was chosen once that worker is chosen again ([a field that keeps its draft](new-task.md#a-field-that-keeps-its-draft)). When the task goes on
 to another worker while they stand in the box they stay in it, for that worker. The same holds, each
 for its task or its gate, for the note of a gate's answer, the reason of a cancel, and the note of a retry
 and of **Mark resolved**; each goes when the server has taken what it was for.
 
-No message cuts a turn, and the line at the foot of the box says when one reaches the worker: in the
-turn under way where the agent can take it, else with its next prompt; if the task gives it one, where the task is
-held; or when a runner is back. The box is off, with the reason, for a task that has
-ended and one whose stages have had no agent, in the sentence of `ofs say`. On a server that only
-reads, and for a delegate no rule gives `say`, it is off and **Send from a terminal** opens the command with the
-server's reason. A server without the read is one that takes no message.
+The box is off, with the reason in the sentence of `ofs say`, for a task that has ended. On a server that
+only reads, and for a delegate no rule gives `say`, it is off and **Send from a terminal** opens the
+command, for the worker and the way that are chosen, with the server's reason. A server without the read is one that takes no message.
 
 ## Parts the runtime cannot fill yet
 

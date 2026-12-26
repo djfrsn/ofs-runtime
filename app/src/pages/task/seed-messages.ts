@@ -17,6 +17,7 @@ import type {
 import { minutesAgo } from "../../data/made-up.ts";
 import type { MadeUpAct, PageState } from "../bench.ts";
 import { ALL, COMMAND_STATES } from "./seed-commands.ts";
+import { messagesPath } from "./messages.ts";
 import { messagesOf } from "./seed-reply-to.ts";
 import { made, RUNNING, task } from "./seed.ts";
 
@@ -45,6 +46,15 @@ export const SENT: TaskMessageView = {
   to: WORKER,
   text: "Log how long the build of the index took.",
   sentAt: minutesAgo(0),
+  from: "sam",
+};
+
+const REVIEWER = "review-worker";
+const TO_REVIEWER: TaskMessageView = {
+  id: "m-4",
+  to: REVIEWER,
+  text: "The slow query is known. Look at the rest.",
+  sentAt: minutesAgo(1),
   from: "sam",
 };
 
@@ -149,6 +159,20 @@ const STOPPED = task("t-stop2", {
 });
 const NO_RUNNER: View = { ...IDLE, runtimeAlive: false };
 
+/** The running task, whose worker's agent takes no message during a turn. */
+function takesNone(): Omit<PageState, "name"> {
+  const state = writing(RUNNING, [DELIVERED], taken(RUNNING));
+  const said = messagesOf(RUNNING, [DELIVERED]);
+  const workers = said.workers?.map((worker) =>
+    worker.name === WORKER
+      ? { ...worker, adapter: "antigravity", takesMessageInTurn: false }
+      : worker,
+  );
+  const answers = new Map(state.answers);
+  answers.set(messagesPath(RUNNING.id), { ...said, workers });
+  return { ...state, answers };
+}
+
 export const MESSAGE_STATES: readonly (readonly [string, PageState])[] = [
   [
     "message-sent",
@@ -183,6 +207,27 @@ export const MESSAGE_STATES: readonly (readonly [string, PageState])[] = [
     {
       name: "A message that waits for the next prompt",
       ...writing(RUNNING, [DELIVERED, BY_DELEGATE]),
+    },
+  ],
+  [
+    "message-held",
+    {
+      name: "A message that waits for the turn to end",
+      ...writing(RUNNING, [DELIVERED, { ...SENT, way: "after-turn" }]),
+    },
+  ],
+  [
+    "message-not-working",
+    {
+      name: "A message to a worker that isn't working",
+      ...writing(RUNNING, [DELIVERED, TO_REVIEWER], taken(RUNNING)),
+    },
+  ],
+  [
+    "message-takes-none",
+    {
+      name: "An agent that takes no message during a turn",
+      ...takesNone(),
     },
   ],
   [
@@ -253,6 +298,16 @@ export const MESSAGE_STATES: readonly (readonly [string, PageState])[] = [
     {
       name: "Cancelled before a message was delivered",
       ...writing(STOPPED, [DELIVERED, BY_DELEGATE]),
+    },
+  ],
+  [
+    "message-never",
+    {
+      name: "Cancelled before a worker was reached",
+      ...writing(STOPPED, [
+        DELIVERED,
+        { ...TO_REVIEWER, sentAt: minutesAgo(58) },
+      ]),
     },
   ],
 ];

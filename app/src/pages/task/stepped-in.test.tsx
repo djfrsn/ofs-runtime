@@ -141,6 +141,7 @@ test("a message to a worker and a step-in are rows of one list, each at its time
   const messages = messageRows({
     messages: [message("after", sentAt(1)), message("before", sentAt(-1))],
     reply: { to: "implement-worker" },
+    workers: [],
   });
   expect(
     entriesOf(task, "2026-01-15T12:00:00.000Z", [messages])

@@ -44,12 +44,12 @@ const Sent = (props: Partial<Omit<MessageProps, "children">>) => {
 const WAITS = {
   stand: "waits",
   state: "waiting",
-  more: " for its next prompt",
+  more: " · implement-worker isn't working now",
 } as const;
 const MISSED = {
   stand: "missed",
   state: "not delivered",
-  more: ": the task ended first",
+  more: ", the task ended",
 } as const;
 
 const STATES: readonly BenchState[] = [

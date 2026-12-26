@@ -307,6 +307,12 @@ describe("a message to a worker, written on the page", () => {
       expect(await sent.innerText()).toMatch(/sam\s*→\s*to\s*implementer/);
       expect(errors).toEqual([]);
       await shot(page, "say-queued");
+      // To another worker than the one that worked last: chosen in the menu, which leads to the words.
+      await page.getByRole("button", { name: "To implementer" }).click();
+      await page.getByRole("menuitemradio", { name: /^foreman/ }).click();
+      await page.getByRole("textbox", { name: "Message to foreman" }).fill("B");
+      await page.keyboard.press("Enter");
+      await page.getByText("waiting · foreman isn't working now").waitFor();
     });
     expect(await logged(s, "message.sent")).toEqual([
       expect.objectContaining({
@@ -316,6 +322,7 @@ describe("a message to a worker, written on the page", () => {
         channel: "control-room",
         actor: SAM,
       }),
+      expect.objectContaining({ to: "foreman", text: "B" }),
     ]);
   });
 

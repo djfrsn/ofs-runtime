@@ -118,7 +118,7 @@ function readListed(cwd: string, path: string): FileRead {
 }
 
 /** Whether the stage's work is a command (`x-ofs.run`), which cannot be asked for a better file. */
-function runsCommand(stage: Stage): boolean {
+export function runsCommand(stage: Stage): boolean {
   const x = stage.ext["x-ofs"];
   return isObject(x) && isObject(x["run"]);
 }

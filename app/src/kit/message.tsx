@@ -28,7 +28,7 @@ export interface MessageProps {
   readonly stand: MessageStand;
   /** Where it stands, in words that say so by themselves: "delivered 16m ago", "waiting". */
   readonly state: string;
-  /** The rest of that sentence, where there is room for it: " for its next prompt". */
+  /** The rest of that sentence, where there is room for it: " for the turn to end". */
   readonly more?: string | undefined;
   /** Nothing happened since. */
   readonly newest: boolean;

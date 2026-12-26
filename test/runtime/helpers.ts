@@ -120,6 +120,8 @@ export interface FactoryFiles {
   factoryExtra?: string;
   /** Extra lines inside the `ship` gate's `x-ofs` (e.g. `answeredBy: person`). */
   shipGateXOfs?: string;
+  /** The `x-ofs` lines of the stage `report` (e.g. a command in place of the foreman's turn). */
+  reportXOfs?: string;
 }
 
 /**
@@ -175,7 +177,7 @@ ${spec.shipGateXOfs ?? ""}      to: report
       worker: foreman
       prompt: Report what was done.
       outputs: A one-line report.
-      to: end
+${spec.reportXOfs ?? ""}      to: end
 `,
   );
   write(

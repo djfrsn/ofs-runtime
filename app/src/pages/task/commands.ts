@@ -27,8 +27,14 @@ export function resolveCommand(task: string, note: string, commit: string) {
   return words.join(" ");
 }
 /** `ofs say`: a message to a worker of a task. Words that begin with a dash are not an option. */
-export function sayCommand(task: string, to: string, text: string) {
+export function sayCommand(
+  task: string,
+  to: string,
+  text: string,
+  held = false,
+) {
   const words = ["ofs", "say", task, "--to", shellWord(to)];
+  if (held) words.push("--after-turn");
   if (text.startsWith("-")) words.push("--");
   words.push(text.trim() === "" ? "'…'" : shellWord(text));
   return words.join(" ");

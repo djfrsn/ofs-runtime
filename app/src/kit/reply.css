@@ -1,0 +1,150 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/reply.css";
+
+/* Whom the message goes to, and what that worker is doing. */
+.ofs-reply-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-reply-head);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-reply-to {
+  display: inline-flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: var(--ofs-size-reply-to);
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-reply-to);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-reply-gap);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+button.ofs-reply-to {
+  cursor: pointer;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+button.ofs-reply-to:is(:hover, [aria-expanded="true"], [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-reply-to > .kit-icon {
+  width: var(--ofs-space-3);
+  height: var(--ofs-space-3);
+  flex: none;
+}
+
+.ofs-reply-name {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.ofs-reply-to, .ofs-reply-worker) > :is(.kit-agent-mark, .kit-agent-tile) {
+  width: var(--ofs-size-reply-mark);
+  height: var(--ofs-size-reply-mark);
+  flex: none;
+  margin: 0;
+}
+
+.ofs-reply-doing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+/* The design's mark of a worker at work: a full dot, where a run elsewhere in the kit is a ring. */
+.ofs-reply-doing > .kit-mark[data-state="run"] {
+  background: currentcolor;
+}
+
+/* The workers of the task: as wide as the box it hangs from. */
+.ofs-reply-workers {
+  box-sizing: border-box;
+  overflow-y: auto;
+  width: var(--anchor-width);
+  max-width: none;
+  max-height: min(var(--available-height), var(--ofs-size-list));
+  padding: var(--ofs-pad-reply-menu);
+  outline: none;
+}
+
+.ofs-reply-worker {
+  display: flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-reply-row);
+  align-items: center;
+  padding: var(--ofs-pad-reply-row);
+  border-radius: var(--ofs-radius-reply-row);
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-reply-row-gap);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-reply-worker:is([data-checked], [data-highlighted]) {
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-reply-model {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-reply-worker > .ofs-reply-doing {
+  flex-direction: row-reverse;
+  font: inherit;
+}
+
+/* On: the message goes into the turn that runs. */
+.ofs-reply-when[aria-checked="true"] {
+  background: var(--ofs-accent-wash);
+  color: var(--ofs-accent);
+}
+
+/* What sends stands at the end of the row. */
+.ofs-reply-foot > .ofs-reply-send {
+  margin-inline-start: auto;
+}
+
+/* On a phone the model stands under the name, where it is whole. */
+@container style(--ofs-phone: 1) {
+  .ofs-reply-worker {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .ofs-reply-worker > .ofs-reply-name {
+    grid-area: 1 / 2;
+  }
+
+  .ofs-reply-worker > .ofs-reply-doing {
+    grid-area: 1 / 3;
+  }
+
+  .ofs-reply-worker > .ofs-reply-model {
+    grid-area: 2 / 2 / auto / span 2;
+  }
+}

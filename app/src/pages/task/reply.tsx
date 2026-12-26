@@ -15,24 +15,17 @@ import { useTaskAct } from "./act.tsx";
 import { sayCommand } from "./commands.ts";
 import { taskDraft } from "./drafts.ts";
 import type { Entry } from "./entry.ts";
-import { deliveryWords, isOnItsWay, type MessagesData } from "./messages.ts";
+import {
+  doingWords,
+  isOnItsWay,
+  type MessagesData,
+  recipientOf,
+  whenOf,
+} from "./messages.ts";
 import { isStarting } from "./path.ts";
 import type { TaskData } from "./reads.ts";
 import { Row } from "./row.tsx";
-import { CommandButton, IN_TERMINAL, pillOf } from "./state.tsx";
-import { StageName } from "../../kit/stage-name.tsx";
-
-/** Where the task stands, for the line of the box. */
-const Context = ({ task }: { readonly task: TaskData }) => (
-  <>
-    {task.stage !== undefined && (
-      <>
-        at <StageName plain id={task.stage} /> ·{" "}
-      </>
-    )}
-    {pillOf(task).word.toLowerCase()}
-  </>
-);
+import { CommandButton, IN_TERMINAL } from "./state.tsx";
 
 interface ReplyProps {
   readonly task: TaskData;
@@ -44,32 +37,63 @@ interface ReplyProps {
   readonly question: ReactNode;
 }
 
-function Box({ task, messages }: Pick<ReplyProps, "task" | "messages">) {
+/** What a person chose for the messages of a task: it outlives the box, which a question takes away. */
+interface Choice {
+  /** The worker they go to; without one, the worker `ofs say` would write to. */
+  readonly worker?: string;
+  /** Whether they wait for the turn's end. */
+  readonly held: boolean;
+}
+
+interface BoxProps extends Pick<ReplyProps, "task" | "messages" | "now"> {
+  readonly choice: Choice;
+  readonly onChoice: (choice: Choice) => void;
+}
+
+function Box({ task, messages, now, choice, onChoice }: BoxProps) {
   const [text, setText] = useState("");
+  const { held } = choice;
   const acting = useTaskAct(task, "here");
-  const { reply } = messages;
-  const last = task.stageVisits.findLast((visit) => visit.worker)?.worker;
-  const to = "to" in reply ? reply.to : (last ?? "the worker");
   // Why the task takes no message comes first: the command would be refused with the same words.
-  const closed = "refused" in reply ? reply.refused : undefined;
+  const { to, closed } = recipientOf(task, messages, choice.worker);
+  // A task that takes none has nobody to choose, and nothing to say of when.
+  const workers = closed === undefined ? messages.workers : [];
+  const worker = workers.find(({ name }) => name === to);
+  const when = worker && whenOf(worker, held, task.runtimeAlive);
   const may = acting.may("say");
   const barred = may === true || closed !== undefined ? undefined : may;
   const { refused } = acting;
-  const hint =
-    barred === undefined
-      ? deliveryWords(task, to)
-      : "This control room may not send a message.";
+  const send = () => {
+    const act = { act: "say", to, text } as const;
+    // The log says what the switch said, and nothing where there was nothing to choose.
+    const way = when?.into === true ? "into-turn" : "after-turn";
+    acting.give(when?.choice === true ? { ...act, way } : act, () =>
+      setText(""),
+    );
+  };
   return (
     <ReplyForm
       to={to}
-      context={<Context task={task} />}
+      workers={workers.map((one) => ({
+        ...one,
+        working: one.state === "working",
+        doing: doingWords(one, now),
+      }))}
+      onTo={(name) => onChoice({ ...choice, worker: name })}
+      when={
+        when && {
+          ...when,
+          onChange: when.choice
+            ? (into) => onChoice({ ...choice, held: !into })
+            : undefined,
+        }
+      }
       text={text}
       keep={taskDraft(task, "say", to)}
       onText={setText}
-      onSend={() => acting.give({ act: "say", to, text }, () => setText(""))}
+      onSend={send}
       sending={acting.sending === "say"}
       off={closed !== undefined || may !== true}
-      hint={closed === undefined ? hint : undefined}
     >
       {refused !== undefined && (
         <ActRefused
@@ -88,15 +112,21 @@ function Box({ task, messages }: Pick<ReplyProps, "task" | "messages">) {
           text="Send from a terminal"
           title="Send the message"
           about={`${barred.replace(/\.$/, "")}. ${IN_TERMINAL}`}
-          command={sayCommand(task.id, to, text)}
+          command={sayCommand(task.id, to, text, when?.choice === true && held)}
         />
       )}
     </ReplyForm>
   );
 }
 
-export function Reply(props: ReplyProps) {
+/** What is written and chosen is for this task: the page of another one starts anew. */
+export const Reply = (props: ReplyProps) => (
+  <TaskReply key={props.task.id} {...props} />
+);
+
+function TaskReply(props: ReplyProps) {
   const { task, entries, now } = props;
+  const [choice, setChoice] = useState<Choice>({ held: false });
   const onTheirWay = entries.filter(isOnItsWay);
   if (task.status === "queued" || isStarting(task))
     return (
@@ -119,9 +149,14 @@ export function Reply(props: ReplyProps) {
           </StageList>
         </ScrollWindow>
       )}
-      {/* What is written is for this task: the page of another one has a box of its own. */}
       {props.question ?? (
-        <Box key={task.id} task={task} messages={props.messages} />
+        <Box
+          task={task}
+          messages={props.messages}
+          now={now}
+          choice={choice}
+          onChoice={setChoice}
+        />
       )}
     </>
   );

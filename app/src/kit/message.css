@@ -26,14 +26,9 @@
   font: var(--ofs-text-body);
 }
 
-/* It has not: an outline of dashes, quieter once nothing will carry it any more. */
+/* It has not: an outline of dashes. */
 .ofs-message[data-stand="waits"] > .ofs-message-box {
   border: var(--ofs-border-width) dashed var(--ofs-accent-ring);
-  background: var(--ofs-surface-card);
-}
-
-.ofs-message[data-stand="missed"] > .ofs-message-box {
-  border: var(--ofs-border-width) dashed var(--ofs-line-queued);
   background: var(--ofs-surface-card);
 }
 
@@ -112,6 +107,17 @@
   width: var(--ofs-size-message-icon);
   height: var(--ofs-size-message-icon);
   flex: none;
+}
+
+/* Nothing will carry it any more: that is said in the colour of what went wrong. */
+.ofs-message[data-stand="missed"] > .ofs-message-note,
+.ofs-message[data-stand="missed"] > .ofs-message-note > .kit-icon {
+  color: var(--ofs-status-fail);
+}
+
+/* Closed to its line it stands on the bubble, where only the cross can have that colour. */
+.ofs-message[data-stand="missed"] .ofs-message-stand > .kit-icon {
+  color: var(--ofs-status-fail-ink);
 }
 
 /* An older one, closed to its line: who, its first words, and where it stands. */

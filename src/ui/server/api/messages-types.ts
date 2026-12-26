@@ -36,6 +36,13 @@ export interface TaskMessageView {
 /** A worker of the task's blueprint. */
 export interface TaskWorkerView {
   name: string;
+  /** The stages its agent works in, in the blueprint's order: none that is a command. */
+  stages: string[];
+  /**
+   * The agent of its last turn, or, before its first one, the agent this machine gives it now, by
+   * its name in the factory's files. Absent when neither names one.
+   */
+  adapter?: string;
   /**
    * The everyday name of the model its last turn ran on, or, before its first one, of the model
    * this machine gives it now. A worker that reviews may get another of its role's candidates.

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The branch a task starts from and lands on (docs/delivery.md, "The branch of a task"): from
  * `ofs run --branch` to the landing.

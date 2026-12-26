@@ -284,10 +284,53 @@ it("holds a message until the turn ends where the page says so, and says it was 
     never,
     never,
   ]);
-  expect(await shown()).toContain("(not delivered: the task is cancelled)");
+  expect(await shown()).toContain(
+    "(not delivered: the task is cancelled; sent to be held until this worker's turn had ended)",
+  );
   // The command of a refusal does the same from a terminal.
   expect(refusal(await r.act(SAY, { ...held, text: "x" })).command).toBe(
     `ofs say ${g.taskId} --after-turn x`,
+  );
+});
+
+it("ofs say --after-turn in a running turn is delivered right after it, and ofs show says that it was held", async () => {
+  const g = await atShipGate("say-held-turn");
+  const inner = fakeDrivers();
+  let handed = 0;
+  const on = await cli(["answer", g.gateId, "approve"], {
+    home: g.home,
+    env: PERSON,
+    driverFactory: (ctx) => {
+      const agent = inner.factory(ctx);
+      return {
+        // The stage after the gate is the foreman's: its first turn is written to, and takes messages.
+        runTurn: async (request) => {
+          request.onSteerable?.(async () => {
+            handed += 1;
+            return true;
+          });
+          if (inner.calls().length === 0) {
+            const said = await cli(
+              ["say", g.taskId, "--to", "foreman", "--after-turn", WORDS],
+              { home: g.home, env: PERSON },
+            );
+            expect(said.code, said.err).toBe(0);
+          }
+          return agent.runTurn(request);
+        },
+        close: () => agent.close(),
+      };
+    },
+  });
+  expect(on.code, on.err).toBe(0);
+  expect(handed).toBe(0);
+  expect(inner.calls().map((c) => c.prompt.includes(WORDS))).toEqual([
+    false,
+    true,
+  ]);
+  const shown = await cli(["show", g.taskId], { home: g.home });
+  expect(shown.out).toMatch(
+    /\(delivered with the turn that ended at \S+; sent to be held until this worker's turn had ended\)/,
   );
 });
 
@@ -302,6 +345,8 @@ it("names each worker of the blueprint with its model, what it does, and whether
   );
   const implementer = {
     name: "implementer",
+    stages: ["implement"],
+    adapter: "antigravity",
     model: "Opus 5.5",
     state: "idle",
     lastWorkedAt: turn?.time,
@@ -309,6 +354,8 @@ it("names each worker of the blueprint with its model, what it does, and whether
   };
   const foreman = {
     name: "foreman",
+    stages: ["report"],
+    adapter: "claude-code",
     model: "test-model",
     takesMessageInTurn: true,
   };
@@ -339,6 +386,17 @@ it("names each worker of the blueprint with its model, what it does, and whether
   expect((await messagesOf(r, g.taskId)).workers).toEqual([
     { ...foreman, state: "idle", lastWorkedAt: expect.any(String) },
     implementer,
+  ]);
+});
+
+it("names no stage of a worker whose stages are all commands: its agent has no turn in one", async () => {
+  const g = await atShipGate("say-command", {
+    reportXOfs: "      x-ofs: { run: { command: echo done, shell: sh } }\n",
+  });
+  const r = await room(g.home);
+  expect((await messagesOf(r, g.taskId)).workers).toMatchObject([
+    { name: "foreman", stages: [], state: "not-started" },
+    { name: "implementer", stages: ["implement"], state: "idle" },
   ]);
 });
 

@@ -6,6 +6,7 @@
  */
 import { isUnattended } from "../../../exec/attended.js";
 import type { EventOf } from "../../../exec/events.js";
+import { runsCommand } from "../../../documents/stage.js";
 import { factoryCopy } from "../../../exec/factory-copy.js";
 import {
   factoryState,
@@ -32,12 +33,28 @@ import type { TaskWorkerView } from "./messages-types.js";
 
 type TurnEvent = EventOf<"turn.started"> | EventOf<"turn.completed">;
 
-/** The workers that drive a scope or run a stage of it, each once, in the blueprint's order. */
-function idsIn(scope: Scope): string[] {
-  const stages = Object.values(scope.stages).flatMap((stage) =>
-    stage.kind === "scope" ? idsIn(stage.scope) : [stage.worker],
-  );
-  return [...new Set([scope.worker, ...stages])];
+/**
+ * The workers that drive a scope or run a stage of it, each once, in the blueprint's order, with
+ * the stages its agent works in. One that only drives a scope, or whose stages are all commands,
+ * has none.
+ */
+function stagesByWorker(
+  scope: Scope,
+  found = new Map<string, string[]>(),
+): Map<string, string[]> {
+  const stagesOf = (worker: string): string[] => {
+    const stages = found.get(worker) ?? [];
+    found.set(worker, stages);
+    return stages;
+  };
+  stagesOf(scope.worker);
+  for (const [name, stage] of Object.entries(scope.stages))
+    if (stage.kind === "scope") stagesByWorker(stage.scope, found);
+    else {
+      const stages = stagesOf(stage.worker);
+      if (!runsCommand(stage)) stages.push(name);
+    }
+  return found;
 }
 
 /** The workers with the agents this machine's roles give them for this task now. */
@@ -81,6 +98,18 @@ function lastTurns(store: Store, taskId: string): Map<string, TurnEvent> {
   return last;
 }
 
+/** The agent with this name, where one is named, and whether it takes a message inside a turn. */
+const agentOf = (
+  adapters: Record<string, AdapterConfig>,
+  adapter: string | undefined,
+): Pick<TaskWorkerView, "adapter" | "takesMessageInTurn"> =>
+  adapter === undefined
+    ? { takesMessageInTurn: false }
+    : {
+        adapter,
+        takesMessageInTurn: adapters[adapter]?.capabilities.steering === true,
+      };
+
 /** Undefined when the runtime has no copy of the task's blueprint that it can read. */
 export function workersOf(
   ctx: UiContext,
@@ -94,15 +123,15 @@ export function workersOf(
   const { adapters } = resolveAdapters(ctx.home.config().adapters);
   const mapped = mappedWorkers(ctx, store, taskId, factory, adapters);
   const turns = lastTurns(store, taskId);
-  return idsIn(factory.blueprint.root).map((name) => {
+  return [...stagesByWorker(factory.blueprint.root)].map(([name, stages]) => {
     const turn = turns.get(name);
     const harness = mapped[name]?.harness;
     const model = turn?.model ?? harness?.model ?? "";
-    const adapter = adapters[turn?.adapter ?? harness?.type ?? ""];
     const view: TaskWorkerView = {
       name,
+      stages,
       state: "not-started",
-      takesMessageInTurn: adapter?.capabilities.steering === true,
+      ...agentOf(adapters, turn?.adapter ?? harness?.type),
     };
     if (model !== "") view.model = modelName(model);
     if (turn === undefined) return view;

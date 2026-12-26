@@ -56,7 +56,7 @@ export async function atShipGate(
   {
     roles,
     ...spec
-  }: Pick<FactoryFiles, "shipGateXOfs" | "implementerExtra"> & {
+  }: Pick<FactoryFiles, "shipGateXOfs" | "implementerExtra" | "reportXOfs"> & {
     /** The roles of the machine config, set before the task runs. */
     roles?: Record<string, RoleMapping>;
   } = {},

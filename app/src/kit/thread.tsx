@@ -141,7 +141,7 @@ export interface ReplyBoxProps {
 }
 
 /** The head of the box of a reply: whom it goes to, and where that worker stands. */
-export const ReplyHead = (props: {
+const ReplyHead = (props: {
   readonly to: string;
   readonly children: ReactNode;
 }) => (

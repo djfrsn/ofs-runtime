@@ -41,7 +41,7 @@ const STATES: [state: string, words: RegExp][] = [
   ],
   ["message-long", /Swap the two indexes in one step/],
   ["message-older", /waiting for the turn to take it/],
-  ["message-ended", /beside it\.\s+not delivered/],
+  ["message-ended", /not delivered, the task ended/],
   ["answer-noted", /Two things I care about/],
   ["waiting-criteria", /with Reject/],
   ["answering", /Ship this change\?/],

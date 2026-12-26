@@ -20,7 +20,7 @@ interface PillWords {
 export const short = (digest: string | undefined) => (digest ?? "").slice(0, 6);
 
 /** The state of a task as a pill: its mark, and its word. */
-export function pillOf(task: TaskData): PillWords {
+function pillOf(task: TaskData): PillWords {
   if ((task.holds?.length ?? 0) > 0 && !task.finishedAt)
     return { state: "held", word: "Held" };
   if (isStarting(task)) return { state: "run", word: "Starting" };

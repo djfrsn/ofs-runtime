@@ -4,15 +4,45 @@ import type { TaskDetailView } from "./seed-types.ts";
 import type {
   TaskMessagesResponse,
   TaskMessageView,
+  TaskWorkerView,
 } from "../../../../src/ui/server/api/messages-types.ts";
+import { MAP } from "./seed-map.ts";
 
 const ENDED = new Set(["completed", "failed", "cancelled"]);
 
+/** What each made-up worker runs on; any other runs on the first of them. */
+const RUNS_ON = new Map([
+  ["review-worker", { adapter: "codex", model: "GPT-5.6 Sol" }],
+  ["deliver-worker", { adapter: "claude-code", model: "Haiku 5.5" }],
+]);
+
+/** The workers of the made-up factory, and what each did in the visits of the task. */
+const workersOf = ({
+  stageVisits,
+  turnInProgress,
+}: TaskDetailView): TaskWorkerView[] =>
+  MAP.blueprint.stages
+    .filter(({ kind }) => kind === "leaf")
+    .map(({ name: stage, worker: name }): TaskWorkerView => {
+      const last = stageVisits.findLast((visit) => visit.worker === name);
+      const working = turnInProgress?.worker === name;
+      const at = last?.endedAt ?? last?.startedAt;
+      return {
+        name,
+        stages: [stage],
+        ...(RUNS_ON.get(name) ?? { adapter: "claude-code", model: "Opus 5.6" }),
+        state: working ? "working" : at === undefined ? "not-started" : "idle",
+        ...(!working && at !== undefined && { lastWorkedAt: at }),
+        takesMessageInTurn: true,
+      };
+    });
+
 /** Its messages, and whom one sent now would go to: the last worker, while the task goes on. */
 export function messagesOf(
-  { id, status, stageVisits }: TaskDetailView,
+  view: TaskDetailView,
   messages: readonly TaskMessageView[] = [],
 ): TaskMessagesResponse {
+  const { id, status, stageVisits } = view;
   const to = stageVisits.findLast(({ worker }) => worker !== undefined)?.worker;
   return {
     messages: [...messages],
@@ -25,6 +55,7 @@ export function messagesOf(
             refused: `no agent has started a stage of task ${id} yet: name the worker the message is for with --to <worker>`,
           }
         : { to },
+    workers: workersOf(view),
   };
 }
 

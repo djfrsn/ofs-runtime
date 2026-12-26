@@ -58,7 +58,8 @@ function Held(props: {
       {of === "reply" && (
         <ReplyForm
           to="implement-worker"
-          context=""
+          workers={[]}
+          onTo={() => undefined}
           text={text}
           keep={keep}
           onText={setText}

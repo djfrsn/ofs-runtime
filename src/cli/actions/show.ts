@@ -317,11 +317,16 @@ function deliveryState(
 ): string {
   if (message.duringTurn === true)
     return `delivered during the turn, at ${message.deliveredAt}`;
+  const held = message.way === "after-turn";
+  // How it was sent is said of one that is over too: it explains why a turn did not get it.
+  const sent = held
+    ? "; sent to be held until this worker's turn had ended"
+    : "";
   if (message.deliveredAt !== undefined)
-    return `delivered with the turn that ended at ${message.deliveredAt}`;
+    return `delivered with the turn that ended at ${message.deliveredAt}${sent}`;
   if (TERMINAL_STATUSES.includes(t.status))
-    return `not delivered: the task is ${t.status}`;
-  return message.way === "after-turn"
+    return `not delivered: the task is ${t.status}${sent}`;
+  return held
     ? "not delivered yet: it is held until this worker's turn has ended, goes with its next prompt, and counts as delivered when the turn of that prompt ends"
     : "not delivered yet: it goes into this worker's running turn where its agent can take it, else with its next prompt, and counts as delivered when that turn ends";
 }

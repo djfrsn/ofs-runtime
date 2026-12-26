@@ -16,7 +16,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { openEarlier } from "./earlier.testing.ts";
-import { NO_MESSAGES, readMessages } from "./messages.ts";
+import { NO_MESSAGES, readMessages, recipientOf } from "./messages.ts";
+import { messagesOf } from "./seed-reply-to.ts";
+import { RUNNING } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -43,9 +45,27 @@ const send = () => screen.getByRole("button", { name: /^Sen(d|ding) the me/ });
 const write = (text: string) =>
   fireEvent.change(words(), { target: { value: text } });
 const TEXT = "Log how long the build of the index took.";
-const SENT = [
-  ["/api/act/task/say", { task: "t-run1", to: "implement-worker", text: TEXT }],
-];
+const SAID = { task: "t-run1", to: "implement-worker", text: TEXT };
+/** With the switch as it stands by itself, while the worker works. */
+const SENT = [["/api/act/task/say", { ...SAID, way: "into-turn" }]];
+
+const during = () =>
+  screen.getByRole("switch", { name: "Send during the turn" });
+const hint = () => screen.getByRole("tooltip").textContent;
+/** The menu on the name, opened, and its workers. */
+async function openMenu() {
+  fireEvent.click(screen.getByRole("button", { name: /^To / }));
+  await pass();
+  return within(screen.getByRole("menu")).getAllByRole("menuitemradio");
+}
+async function choose(name: string) {
+  const worker = (await openMenu()).find((one) =>
+    one.textContent.startsWith(name),
+  );
+  if (worker === undefined) throw new Error(`no worker ${name}`);
+  fireEvent.click(worker);
+  await pass();
+}
 
 test("Enter sends the words to the worker the box names, and they show where they wait once the server took them", async () => {
   const server = await open("message-sent");
@@ -125,7 +145,6 @@ test("a session that may send none has the command to copy, with the server's re
   ] as const) {
     const server = await open(state);
     expect(words().readOnly, state).toBe(true);
-    expect(main(), state).toContain("may not send a message");
     fireEvent.click(
       screen.getByRole("button", { name: "Send from a terminal" }),
     );
@@ -149,18 +168,113 @@ test("a delegate the machine config gives say writes in the box as a person does
   expect(server.sent).toEqual(SENT);
 });
 
-test("the box says when a message reaches the worker, by where the task stands", async () => {
-  for (const [state, when] of [
+test("the menu has every worker with its model and what it is doing, and one that is chosen gets the message", async () => {
+  const server = await open("message-sent");
+  expect((await openMenu()).map((one) => one.textContent)).toEqual([
+    "plan-workerOpus 5.6Worked 55m ago",
+    "implement-workerOpus 5.6Working now",
+    "unit-tests-workerOpus 5.6Not started",
+    "review-workerGPT-5.6 SolNot started",
+    "deliver-workerHaiku 5.5Not started",
+  ]);
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  await pass();
+  await choose("review-worker");
+  expect(words().getAttribute("aria-label")).toBe("Message to review-worker");
+  expect(document.activeElement).toBe(words());
+  write(TEXT);
+  fireEvent.keyDown(words(), { key: "Enter" });
+  await pass();
+  // Nothing was chosen of when: the worker is in no turn.
+  expect(server.sent).toEqual([
+    ["/api/act/task/say", { ...SAID, to: "review-worker" }],
+  ]);
+});
+
+test("words that are written stay for the worker that is chosen after them", async () => {
+  await open("message-sent");
+  write(TEXT);
+  await choose("review-worker");
+  expect(words().value).toBe(TEXT);
+});
+
+test("with the switch off the message is sent to wait for the turn's end, and the hover says when", async () => {
+  const server = await open("message-sent");
+  expect(during().getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(during());
+  await pass();
+  expect(during().getAttribute("aria-checked")).toBe("false");
+  expect(hint()).toBe("Sent when this turn ends");
+  write(TEXT);
+  fireEvent.click(send());
+  await pass();
+  expect(server.sent).toEqual([
+    ["/api/act/task/say", { ...SAID, way: "after-turn" }],
+  ]);
+  fireEvent.click(during());
+  await pass();
+  expect(during().getAttribute("aria-checked")).toBe("true");
+  expect(hint()).toBe("Sent into this turn");
+});
+
+test("the switch cannot be turned on for a worker in no turn or whose agent takes none there, and says why", async () => {
+  for (const [state, worker, why] of [
     [
       "message-sent",
-      "Goes into the turn under way where the agent can take it",
+      "plan-worker",
+      "plan-worker isn't working now: sent at its next turn, in Plan",
     ],
-    ["message-no-runner", "No runner is alive"],
+    [
+      "message-sent",
+      "review-worker",
+      "review-worker isn't working now: sent at its first turn, in Review",
+    ],
+    [
+      "message-takes-none",
+      undefined,
+      "The agent of implement-worker takes no message during a turn: sent when this turn ends",
+    ],
+    [
+      "message-no-runner",
+      undefined,
+      "No runner is alive: sent at its next turn, in Implement",
+    ],
   ] as const) {
     await open(state);
-    expect(main(), state).toContain(when);
+    if (worker !== undefined) await choose(worker);
+    expect(during().getAttribute("aria-disabled"), why).toBe("true");
+    act(() => during().focus());
+    await pass();
+    expect(hint()).toBe(why);
+    fireEvent.click(during());
+    await pass();
+    expect(during().getAttribute("aria-checked"), why).toBe("false");
     cleanup();
   }
+});
+
+test("a message that waits says what for: the turn's end, or a worker that isn't working", async () => {
+  for (const [state, why] of [
+    ["message-held", "sam →to implement-worker · waiting for the turn to end"],
+    [
+      "message-not-working",
+      "sam →to review-worker · waiting · review-worker isn't working now",
+    ],
+  ] as const) {
+    await open(state);
+    expect(waiting().getAllByRole("listitem").at(-1)?.textContent).toContain(
+      why,
+    );
+    cleanup();
+  }
+});
+
+test("a message to a worker the task never reached is in sight once the task ended, and says so", async () => {
+  await open("message-never");
+  // Sent in the first stage, which is out of the timeline by itself.
+  expect(happened().textContent).toContain(
+    "sam →to review-worker · not delivered, the task ended",
+  );
 });
 
 /** The messages that are on their way, over the box. */
@@ -248,10 +362,7 @@ test("a delivered message stands among what happened, and one the task ended bef
   openEarlier();
   const list = happened().textContent;
   expect(list).toContain("delivered 41m ago");
-  fireEvent.click(
-    screen.getByRole("button", { name: /The nightly job .* not delivered$/ }),
-  );
-  screen.getByText("not delivered: the task ended first");
+  expect(list).toContain("· not delivered, the task ended");
   expect(
     screen.queryByRole("list", { name: "Messages on their way" }),
   ).toBeNull();
@@ -273,7 +384,23 @@ test("an answer this version cannot read is one that takes no message, and one m
   expect(readMessages({ messages: "no" })).toBe(NO_MESSAGES);
   expect(
     readMessages({ messages: [{ id: 1 }], reply: { to: "builder" } }),
-  ).toEqual({ messages: [], reply: { to: "builder" } });
+  ).toEqual({ messages: [], reply: { to: "builder" }, workers: [] });
+});
+
+test("before an agent has worked the box writes to the first worker with a stage, also after a command stage", () => {
+  const { turnInProgress: _turn, ...idle } = RUNNING;
+  const none = { ...idle, stageVisits: [] };
+  const said = readMessages(messagesOf(none));
+  expect(said.reply).toHaveProperty("refused");
+  // The visit of a command stage names a worker too, whose agent did nothing in it.
+  const [visit] = RUNNING.stageVisits;
+  if (visit === undefined) throw new Error("no visit");
+  const command = { ...visit, stage: "setup", worker: "deliver-worker" };
+  for (const stageVisits of [[], [command]])
+    expect(recipientOf({ ...none, stageVisits }, said, undefined)).toEqual({
+      to: "plan-worker",
+      closed: undefined,
+    });
 });
 
 test("a message half written is there after a reload, for its task and its worker, and gone once it was sent", async () => {

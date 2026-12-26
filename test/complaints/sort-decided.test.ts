@@ -1,3 +1,4 @@
+// @module-tag protection
 /** What no sorting of complaints can do (docs/complaints.md, "Sorting"): hide one, obey one, or undo a person's decision. */
 import { describe, expect, it } from "vitest";
 import { dismissComplaints, fixComplaints } from "../../src/runtime/human.js";
