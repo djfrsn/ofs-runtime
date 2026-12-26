@@ -85,6 +85,10 @@ groups:
     title: The page and one page for each item, as drawn
     after:
     - X-one-item-list
+  - key: X-loop-pages
+    title: A loop can watch several things or only list; its own page; on in a new factory
+    after:
+    - X-item-pages
 releases:
 - needs:
   - scorers
