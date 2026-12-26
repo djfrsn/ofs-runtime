@@ -17,7 +17,8 @@ export interface RunnerResponse {
   /** The tasks it runs now: the run slots its process holds, and those of a runner that hands over to it. */
   running: number;
   /**
-   * When the newest event of those tasks was written; absent while it runs none. The calls of a turn
+   * When the newest event of those tasks was written; absent while it runs none. A
+   * benchmark's trial counts in `running` and not here. The calls of a turn
    * are written when the turn ends, so during a long turn this is when the turn began.
    */
   lastActivity?: string;

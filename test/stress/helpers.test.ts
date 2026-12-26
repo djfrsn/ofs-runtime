@@ -9,6 +9,7 @@ import {
   mostAtOnce,
   runsOf,
   taskSpans,
+  titleAgainProblems,
   titleLimitProblems,
   turnProblems,
   workSpans,
@@ -186,6 +187,15 @@ describe("the title of a task, written beside its work", () => {
     expect(titleLimitProblems([...two, ...agents, other])).toEqual([]);
     expect(titleLimitProblems([...two, span("title", 8, 9)])).toEqual([
       "process 1 had 3 titles written at once, over the limit of 2",
+    ]);
+  });
+
+  it("is written by one agent of each process that had it, also where runners were killed", () => {
+    const killed = [span("title", 0), span("title", 3, 4, 2)];
+    const beside = [span("agent", 5, 6, 2), { ...span("title", 5), task: "t" }];
+    expect(titleAgainProblems(TASK, [...killed, ...beside])).toEqual([]);
+    expect(titleAgainProblems(TASK, [...killed, span("title", 5, 6)])).toEqual([
+      `${TASK}: process 1 had its title written by 2 agents, not one`,
     ]);
   });
 

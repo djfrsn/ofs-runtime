@@ -11,6 +11,10 @@ export function commandsOf(
   run: typeof runCli,
   context: { env: NodeJS.ProcessEnv; cwd: string },
 ): Commands;
+export function personEnv(
+  home: string,
+  load: (path: string) => Promise<object>,
+): Promise<NodeJS.ProcessEnv>;
 export function makeHome(
   dir: string,
   limits: Readonly<Record<string, number>>,

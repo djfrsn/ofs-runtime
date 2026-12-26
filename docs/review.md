@@ -578,7 +578,9 @@ applies.
 - **Turns.** Of the candidates that are equally independent of the author, the one that was given a
   review longest ago in this factory gets the next task, and one that was never given any comes
   before the others, in the order listed. Every `review.assigned` of the factory's log counts, a
-  later round too. A candidate that was passed over was given nothing, so it keeps its place.
+  later round too. A candidate that is passed over when the review is assigned was given
+  nothing, so it keeps its place. One that refuses in the middle was given that review, which counts
+  as its turn.
 - **A task keeps its reviewer** for all its rounds, also when another one's turn has come or a more
   independent one is free again, so that a finding is looked at by the one who made it. When the
   risk has risen, the escalation model of the same entry is the same reviewer. One that is no longer

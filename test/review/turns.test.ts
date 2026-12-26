@@ -248,6 +248,10 @@ describe("a reviewer whose agent is at its usage limit", BESIDE, () => {
       { ...SOL, visit: 1, why: "turn" },
       taken,
     ]);
+    // The time in the log is the refusing agent's: the task did not wait for it.
+    expect(await f.ofs("log", first)).toMatch(
+      /turn stage refused: codex has reached its 5-hour limit; codex is tried again at \d/,
+    );
     // The second does not ask it, though its turn has come.
     const second = await f.run();
     expect(f.asked(second)).toEqual([GLM.model]);

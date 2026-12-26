@@ -38,6 +38,8 @@ export interface Identity {
 export interface Starter {
   kind: "person" | "agent";
   name: string;
+  /** The runtime started the server for a task: no person asked for what is started there. */
+  ofTask?: true;
 }
 
 /** Says who sent a request, from its headers alone; `undefined` when they do not say. */

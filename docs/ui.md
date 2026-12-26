@@ -876,7 +876,8 @@ an agent that sets the person's name gains nothing by it.
 lets an agent start one, and records it as an agent. So a control room that was started inside a
 coding agent's session, or as a worker of a task, may start a task though it answers no gate, and
 the task's `task.created` carries `{ kind: "agent", name: "agent", via: "control-room" }`; one a
-person started records that person. `--read-only` and an access token refuse it as they refuse an
+person started records that person. Where the runtime started the server for a task, the actor also
+has `ofTask` ([events.md](events.md#who-caused-an-event)). `--read-only` and an access token refuse it as they refuse an
 answer.
 
 **Setting a machine up is a person's alone.** `POST /api/act/register` registers a factory from a
@@ -1126,8 +1127,8 @@ and a session that is nobody are answered 403 with the command for a terminal (`
 The page reads `GET /api/runner` meanwhile (types in `src/ui/server/api/runner-types.ts`):
 `alive`, `pid` and `startedAt` of the process that holds the home, `stopping` (`after-steps` or
 `now`) once it was asked, `running` (the slots that process holds, with those of a runner that hands
-over to it), `lastActivity` (when the newest
-event of those tasks was written; absent without any), `limit`, `home` (the name of the home's
+over to it), `lastActivity` (when the newest event of those tasks was written; a benchmark's trial
+counts in `running` and not here; absent without any), `limit`, `home` (the name of the home's
 folder), and `serves`: true when
 that runner is the one that serves this control room (`ofs start --serve`: the runner's own record,
 `control-room.json`, names this server's process). It reads `runtime.db` and the stores of those

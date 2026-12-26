@@ -2492,8 +2492,9 @@ agent or a command that the runtime runs for another task. A schedule that a per
 person; the tasks of a poll have the poll as their actor also when a person asked for it. A task
 that a person, or an agent session of theirs, started is attended to its end. Any other is
 attended from the moment a person answers one of its gates. An answer by a delegate, which can be an
-agent with nobody there, one by the gate's own policy, a retry and a message do not count. An answer
-in a log from before the `actor` was recorded counts as a person's.
+agent with nobody there, one by a command of a task, one by the gate's own policy, a retry and a
+message do not count. An answer in a log from before the `actor` was recorded counts as a person's,
+unless its `by` is `delegate`.
 
 **Another agent does the work.** On a task nobody attends the role's `candidates` in the machine
 config are tried in their order, and the first that may do the work gets the turns of that worker.

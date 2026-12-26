@@ -97,8 +97,19 @@ export class ReviewLog {
   }
 
   review(verdict: "approved" | "changes_requested", spec: ReviewSpec): this {
+    const { stage = "review" } = spec;
+    this.startReview(spec).wait(spec.minutes).turn(spec);
+    const outputs = { verdict, criteria: [], findings: spec.findings ?? [] };
+    return this.add("output.accepted", stage, {
+      visit: 1,
+      attempt: 1,
+      outputs,
+    }).leave(stage);
+  }
+
+  /** A turn of the reviewer that ends now. */
+  turn(spec: Partial<ReviewSpec>): this {
     const { stage = "review", adapter = "claude-code", model = OPUS } = spec;
-    this.startReview(spec).wait(spec.minutes);
     this.steps.push({
       type: "turn.completed",
       at: this.at,
@@ -111,12 +122,7 @@ export class ReviewLog {
         ...(spec.usage !== undefined && { usage: spec.usage }),
       },
     });
-    const outputs = { verdict, criteria: [], findings: spec.findings ?? [] };
-    return this.add("output.accepted", stage, {
-      visit: 1,
-      attempt: 1,
-      outputs,
-    }).leave(stage);
+    return this;
   }
 
   /** A person answers the gate `ship` of a stage and, with `back`, sends the work back. */

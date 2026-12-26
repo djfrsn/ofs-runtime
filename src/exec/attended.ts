@@ -5,7 +5,7 @@
  */
 import type { EffectiveWorker } from "../model/types.js";
 import type { Actor } from "./actor.js";
-import { APPROVAL_BY } from "./answerer.js";
+import { APPROVAL_BY, DELEGATE_BY } from "./answerer.js";
 import { LeaseLostError } from "./errors.js";
 import {
   newEvent,
@@ -53,14 +53,16 @@ const taskCreated = (store: Store, taskId: string) => {
   return created?.type === "task.created" ? created.payload : undefined;
 };
 
-/** Whether a person gave the answer; one from before the actor was recorded counts as a person's. */
+/** Whether a person gave the answer; in a log from before the actor was recorded only `by` says it. */
 const byPerson = ({ by, actor }: PayloadMap["gate.answered"]): boolean =>
-  by !== APPROVAL_BY && (actor === undefined || actor.kind === "person");
+  actor === undefined
+    ? by !== APPROVAL_BY && by !== DELEGATE_BY
+    : by !== APPROVAL_BY && actor.kind === "person" && actor.ofTask !== true;
 
 /**
  * Whether nobody attends the task: an automation or another task started it, and no person has
- * answered a gate of it since. A delegate's answer does not count: it can be an agent's, given
- * with nobody there.
+ * answered a gate of it since. A delegate's answer does not count, and none a command of a task
+ * gives: each can be given with nobody there.
  */
 export function isUnattended(store: Store, taskId: string): boolean {
   const created = taskCreated(store, taskId);

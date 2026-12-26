@@ -9,10 +9,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
 import { runCli } from "../../src/cli/program.js";
+import { agentMarker } from "../../src/runtime/agent-marker.js";
 import {
   commandsOf,
   makeFactory,
   makeHome,
+  personEnv,
   queue,
   register,
 } from "../../stress/lib/home.mjs";
@@ -50,6 +52,29 @@ describe("the home of a scenario", () => {
     const { ofs } = await newHome();
     const { code, err } = await ofs.run("tasks", "--json");
     expect({ code, err }).toEqual({ code: 0, err: "" });
+  });
+});
+
+describe("a scenario that an agent runs", () => {
+  it("gives a person's commands, also those of its own process", async () => {
+    process.env["OFS_AGENT_SESSION"] = "1";
+    process.env["CLAUDECODE"] = "1";
+    const home = makeHome(dir, { parallelRuns: 1 });
+    const env = await personEnv(
+      home,
+      () => import("../../src/runtime/agent-marker.js"),
+    );
+    expect([agentMarker(process.env), agentMarker(env)]).toEqual([
+      undefined,
+      undefined,
+    ]);
+    const ofs = commandsOf(runCli, { env, cwd: dir });
+    await register(ofs, makeFactory(dir, plain));
+    const task = await queue(ofs, "plain", "a task");
+    // Refused for the task's state, and not because an agent asks.
+    const { err } = await ofs.run("retry", task);
+    expect(err).toContain("queued");
+    expect(err).not.toContain("agent session");
   });
 });
 

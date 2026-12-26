@@ -41,6 +41,11 @@ export function askedProblems(
   turns: number,
 ): string[];
 
+export function titleAgainProblems(
+  task: string,
+  spans: readonly { task: string; what: string; runner: number }[],
+): string[];
+
 export function titleLimitProblems(
   spans: readonly (Span & { what: string; runner: number })[],
 ): string[];

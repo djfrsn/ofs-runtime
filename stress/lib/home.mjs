@@ -167,12 +167,16 @@ export function makeFactory(dir, { name, repository, rerun, ms, hold }) {
   return factory;
 }
 
-/** A person's environment on `home`: without the marks of an agent that may run the scenario. */
-async function personEnv(home) {
-  const { agentMarker } = await built("runtime/agent-marker.js");
-  const env = { ...process.env };
-  for (let name = agentMarker(env); name !== undefined; name = agentMarker(env))
-    delete env[name];
+/**
+ * A person's environment on `home`: without the marks of an agent that may run the scenario. They
+ * go from this process too, which runs commands itself and is asked for them there (`ofs retry`).
+ */
+export async function personEnv(home, load = built) {
+  const { agentMarker } = await load("runtime/agent-marker.js");
+  const own = process.env;
+  for (let name = agentMarker(own); name !== undefined; name = agentMarker(own))
+    delete own[name];
+  const env = { ...own };
   for (const name of Object.keys(env))
     if (name.startsWith("OFS_")) delete env[name];
   return { ...env, OFS_HOME: home, OFS_HUMAN_NON_INTERACTIVE: "1" };

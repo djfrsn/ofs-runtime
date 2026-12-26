@@ -12,7 +12,7 @@ import {
   queue,
   register,
 } from "./lib/home.mjs";
-import { takeovers } from "./lib/judge.mjs";
+import { takeovers, titleAgainProblems } from "./lib/judge.mjs";
 import { readMarks, spansOf } from "./lib/marks.mjs";
 import { isOwn, leftAfter, processText } from "./lib/processes.mjs";
 import { between, oneOf } from "./lib/random.mjs";
@@ -126,7 +126,10 @@ await scenario("killed-runner", SIZES, async ({ dir, size, random }) => {
   for (const task of listed) {
     const events = await eventsOf(ofs, task.id);
     crashes += takeovers(events);
-    const found = taskProblems({ home, checkout }, task, events, spans);
+    const found = [
+      ...taskProblems({ home, checkout }, task, events, spans),
+      ...titleAgainProblems(task.id, spans),
+    ];
     const said = printed
       .join("")
       .split("\n")

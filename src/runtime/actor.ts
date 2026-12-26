@@ -95,7 +95,7 @@ function viaOf(channel: string | undefined): Actor["via"] | undefined {
  * A person who acts through the human channel. It agrees with the `by` and `channel` recorded
  * beside it: a caller that names the person (`by`) names the actor, and so does one that knows who
  * the person is (`name`, the control room's server). Undefined for a channel that is none of the
- * ways in the field knows.
+ * ways in the field knows. In a command the runtime runs for a task it is marked as the task's.
  */
 export function personActor(
   machine: Machine,
@@ -105,7 +105,9 @@ export function personActor(
   if (via === undefined) return undefined;
   const { by = "human" } = who;
   const name = who.name ?? (by === "human" ? personName(machine) : by);
-  return { kind: "person", name, via };
+  const actor: Actor = { kind: "person", name, via };
+  if (startedForTask(machine.env)) actor.ofTask = true;
+  return actor;
 }
 
 /**

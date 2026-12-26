@@ -134,11 +134,11 @@ export function limitWords(store: Store, limited: AwaitedAgents): string {
   return `${reached}, and until when is not known; one task tries again at ${localTime(standing.dueAt)}`;
 }
 
-/** The line of `ofs log` for a turn that was refused, or not asked, because of a limit. */
+/** The line of `ofs log` for a turn that was refused, or not asked, because of a limit. Its time is the agent's: another reviewer may take the turn over meanwhile. */
 export function describeLimitedEvent(e: OfsEvent): string | undefined {
   if (e.type !== "turn.limited") return undefined;
   const { kind, harness, what, refused, dueAt } = e.payload;
-  return `turn ${kind} ${refused ? "refused" : "not asked"}: ${harness} has reached its ${what}; next try ${dueAt}`;
+  return `turn ${kind} ${refused ? "refused" : "not asked"}: ${harness} has reached its ${what}; ${harness} is tried again at ${dueAt}`;
 }
 
 /**

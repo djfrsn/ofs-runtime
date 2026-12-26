@@ -70,11 +70,13 @@ process group, as when a machine stops, so a `git` command in the middle of its 
 After the last kill the tasks have 160 seconds to end: a dead runner's task is free after 60
 seconds, and a run that stopped with an error is tried again after another 60.
 
-Broken when a task does not end as completed, a turn that was done is asked again, a title is asked for
-after it was written or given up, a turn, a check or a command began more often than there were crashes,
-work is lost, `ofs verify` finds a difference, or an agent or a command still runs. What the documents allow is allowed: a turn that was cut off is
-asked again, and a command that was cut off fails its task where the factory does not say
-`rerun: true` ([`execution.md`](execution.md)). The scenario then does what a person does,
+Broken when a task does not end as completed, a turn of its work that was done is asked again, a title
+is asked for after it was written or given up, one process had a task's title written by more than one
+agent, a turn, a check or a command began more often than there were crashes, work is lost, `ofs verify`
+finds a difference, or an agent or a command still runs. What the documents allow is allowed: a turn
+that was cut off is asked again, a title that was neither written nor given up when its process died is
+asked for anew by a later one, and a command that was cut off fails its task where the factory does not
+say `rerun: true` ([`execution.md`](execution.md)). The scenario then does what a person does,
 `ofs retry`.
 
 What it adds: `test/exec/crash.test.ts` stops one task after every step, inside one process, and

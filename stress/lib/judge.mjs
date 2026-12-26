@@ -143,6 +143,24 @@ export function askedProblems(task, prompts, spans, turns) {
   return problems;
 }
 
+/**
+ * One process has a task's title written by one agent at most. After a crash the next process may
+ * ask for it anew, so this holds where runners are killed too.
+ */
+export function titleAgainProblems(task, spans) {
+  const titles = spans.filter(
+    (span) => span.task === task && span.what === "title",
+  );
+  return [...Map.groupBy(titles, ({ runner }) => runner)].flatMap(
+    ([runner, own]) =>
+      own.length > 1
+        ? [
+            `${task}: process ${runner} had its title written by ${own.length} agents, not one`,
+          ]
+        : [],
+  );
+}
+
 /** No process has more titles written at once than it may. */
 export function titleLimitProblems(spans) {
   const titles = spans.filter(({ what }) => what === "title");

@@ -31,7 +31,10 @@ export function servedBy(runnerPid: number, env: NodeJS.ProcessEnv): boolean {
   return room.pid === process.pid || process.ppid === runnerPid;
 }
 
-/** When the newest event of the tasks in `slots` was written. A store that cannot be read has none. */
+/**
+ * When the newest event of the tasks in `slots` was written. A store that cannot be read has none,
+ * and neither has a benchmark's trial, whose events are in the factory's benchmark store.
+ */
 function lastActivityOf(
   { home }: UiContext,
   slots: readonly SlotHolder[],

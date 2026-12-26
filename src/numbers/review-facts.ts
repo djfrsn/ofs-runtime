@@ -155,7 +155,9 @@ function foldAssigned(
     const value = text(payload[key]);
     if (value !== undefined) assigned[key] = value;
   }
-  t.current = { ...visit, assigned, turns: [], round: 0, findings: [] };
+  // Another reviewer took the visit over: what the one before it spent is of the same review.
+  const turns = t.current?.turns ?? [];
+  t.current = { ...visit, assigned, turns, round: 0, findings: [] };
   if (payload["escalated"] === true) t.current.escalation = "used";
   else if (payload["escalationMissing"] === true)
     t.current.escalation = "missing";
