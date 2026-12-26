@@ -56,6 +56,9 @@ gate once, on your change together with others. What fails there comes back to y
 - `npm run checkpoint` is the short way before you end: the types, the format, the pins, the tests near
   what you changed in both packages, and the browser tests of a page you changed. When the types, the
   format or the pins fail at the landing, every change that waited there is tried again.
+- When your turn ends, the runtime runs the fast check: the format, the types, the lint of both packages
+  and the pinned type findings (`npm run check:fast:root`, `npm run check:fast:app`). It runs no test. What it
+  finds comes back to you here.
 - The whole suite is the landing's to run. Run it only when the work needs a number from it.
 - A test that fails and has nothing to do with your change, and passes alone, failed because the machine is
   busy. Name it in your summary. Never raise a timeout, add a retry or skip a test for it.

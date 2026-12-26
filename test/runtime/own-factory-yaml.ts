@@ -121,9 +121,9 @@ export function factoryCopy(dir: string, log: string): string {
     doc.blueprint.stages["implement"]?.["x-ofs"],
     "x-ofs of the implement stage",
   );
-  // The factory runs no check between the implementer's turn and the landing. The copy has one, which
-  // only records what the runtime gives to a stage's command.
-  expect(settings.checks).toBeUndefined();
+  // The factory's own check after the implementer's turn runs no test (`fast`). The copy has one in its
+  // place, which only records what the runtime gives to a stage's command.
+  expect(settings.checks).toMatchObject([{ name: "fast" }]);
   settings.checks = [
     { name: "stand-in", run: `node "${script}"`, timeoutSeconds: 120 },
   ];

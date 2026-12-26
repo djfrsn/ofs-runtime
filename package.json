@@ -43,6 +43,8 @@
     "test:browser": "npm run build && vitest run --config vitest.browser.config.ts",
     "ui:fixture": "node dist/ui/fixture/make-fixture-home.js",
     "checkpoint": "node quality/checkpoint.ts",
+    "check:fast:root": "npm run -s format:check && npm run -s typecheck && node quality/ratchet.ts check lint assertions types",
+    "check:fast:app": "npm --prefix app run -s typecheck && npm --prefix app run -s lint",
     "checkpoint:moved": "node quality/moved-check.ts",
     "check:delivery": "node quality/delivery-check.ts",
     "check:app": "npm --prefix app run check",

@@ -245,6 +245,18 @@ blueprint:
         # description then carries the review that did not approve it (decision 352).
         atVisitLimit:
           accept: deliver
+        checks:
+          # Only what takes seconds and no tests: the format, the types, the lint of both packages and
+          # the pinned type findings, in two groups side by side, about 8 seconds on this machine under
+          # load. A failure comes back in the same conversation. Tests stay the implementer's own and
+          # the landing's (docs/delivery.md, "How this factory lands a change"). Nothing slower goes here.
+          - name: fast
+            run: >-
+              npm run -s check:fast:root & root=$!;
+              npm run -s check:fast:app; app=$?;
+              wait $root && [ $app -eq 0 ]
+            timeoutSeconds: 120
+            weight: 2
       gates:
         # The way out of a request that cannot be done as it was given (docs/review-loop.md, "An
         # implementer that cannot go on"). It opens only when the implementer asks for it, in the

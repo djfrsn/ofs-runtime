@@ -257,11 +257,16 @@ it("tells the implementer which required test holds the browser suite's lists of
 });
 
 // The owner, 2026-12-25: tests run twice, when the implementer runs them and at the landing.
-it("AC1: runs the whole suite at the landing and nothing after the implementer's turn before it", () => {
+it("AC1: runs the whole suite at the landing and no test after the implementer's turn before it", () => {
   const stages = ownFactoryStages();
   const whole = /npm run check\b(?!:)/;
-  for (const name of ["implement", "review", "deliver"])
+  for (const name of ["review", "deliver"])
     expect(stages[name]?.["x-ofs"]?.checks, name).toBeUndefined();
+  // After a turn: the format, the types and the lint only, which take seconds.
+  const fast = stages["implement"]?.["x-ofs"]?.checks ?? [];
+  expect(fast.map((check) => check.name)).toEqual(["fast"]);
+  expect(JSON.stringify(fast)).not.toMatch(/vitest|\btest\b|checkpoint/);
+  expect(fast[0]?.["timeoutSeconds"]).toBeLessThanOrEqual(120);
   expect(words("stages/review.md")).toContain("Run no tests");
   const runs = Object.entries(stages).filter(([, stage]) =>
     whole.test(JSON.stringify(stage)),
