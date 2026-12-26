@@ -134,6 +134,19 @@ describe("the title of a task, written beside its work", () => {
       });
   });
 
+  it("is the task's own where the scenario runs in the workspace of another task", () => {
+    const outer = "/ofs/workspaces/t-outer1/.scratch/ofs-stress/home/factories";
+    const task = "t-inner2";
+    expect(agentAt(`${outer}/f/title/${task}`)).toEqual({
+      what: "title",
+      task,
+    });
+    expect(agentAt(`${outer}/f/workspaces/${task}/stress-app`)).toEqual({
+      what: "agent",
+      task,
+    });
+  });
+
   it("takes no run slot, and leaves the work's own count as it was", () => {
     const spans = [span("title", 0, 9), span("agent", 3, 5)];
     expect(taskSpans(workSpans(spans))).toEqual([
