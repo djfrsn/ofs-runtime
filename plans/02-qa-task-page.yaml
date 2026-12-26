@@ -191,6 +191,7 @@ groups:
   - key: X-repair-once
     title: One failing test on main gets one repair
     note: 'Found 12-26: two repairs mended the same test twice in one night'
+    done: true
   - key: X-walk-tests
     title: A page change runs the tests that walk every state and section before it lands
     note: 'Found 12-26: five browser tests broke on main after page changes far from them'
