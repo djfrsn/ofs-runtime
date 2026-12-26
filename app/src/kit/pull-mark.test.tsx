@@ -162,6 +162,12 @@ test("a skipped check is listed and not counted, and those nobody read are said"
   );
 });
 
+test("where no check is listed, those nobody read are more than none", async () => {
+  render(<PullTally checks={{ list: [], unread: 4 }} />);
+  await reach(screen.getByRole("button", { name: "0/4 checks passed" }));
+  expect(said()).toBe("4 not read");
+});
+
 test("the arrow keys move a list that is higher than the window, and leave one that is not", async () => {
   render(<PullTally checks={RUNNING} />);
   const count = screen.getByRole("button");

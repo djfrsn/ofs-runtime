@@ -691,8 +691,8 @@ file. Its `state` says what the answer holds:
 - **`too-large`**: the change is over the limit of one read, 16 MB of text or 15 seconds. It has its counts and
   no lines.
 - **`gone`**: the lines cannot be read, and `why` says so in a sentence, as when the task's commits
-  are not on this machine any more, or when listing all the files the task changed is itself over
-  that limit. It is an answer (200) and no error.
+  are not on this machine any more, when listing all the files the task changed is itself over
+  that limit, or when the log of an old task has its commits and not where its work began. It is an answer (200) and no error.
 
 But for `gone`, the answer says what became of the file (`change`: `changed`, `added`, `removed` or
 `renamed`, with the old name in `from`), the lines `added` and `removed` in the whole change, and the two

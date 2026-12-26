@@ -377,7 +377,8 @@ export function PullTally(props: {
       ))}
       {unread > 0 && (
         <span className="ofs-pull-pop-more">
-          {numberText(unread)} more not read
+          {numberText(unread)}
+          {list.length > 0 && " more"} not read
         </span>
       )}
     </WithCard>

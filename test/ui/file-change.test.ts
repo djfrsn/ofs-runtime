@@ -11,8 +11,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { updateConfig } from "../../src/registry/config.js";
+import * as registryGit from "../../src/registry/git.js";
 import { MOST_LINES, MOST_TEXT } from "../../src/ui/server/api/file-change.js";
 import type { TaskFileChangeResponse } from "../../src/ui/server/api/file-change-types.js";
 import { copyRepo } from "../helpers/repo-template.js";
@@ -224,6 +225,53 @@ describe("a long change", () => {
   });
 });
 
+describe("a read over its limit", () => {
+  // How `git` ends a command that wrote too much, and one that took too long.
+  const overflow = Object.assign(new Error("stdout too large"), {
+    code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+  });
+  const late = { code: 124, stdout: "", stderr: "git timed out" };
+  const why = "This change is too large to be shown here.";
+
+  it.each([
+    ["wrote too much", () => Promise.reject(overflow)],
+    ["took too long", () => Promise.resolve(late)],
+  ])(
+    "is said when git %s: with the counts for the lines of the file, without for the list",
+    async (_, ends) => {
+      const { home, base, head } = await changed(
+        { "a.txt": "a\n" },
+        { "a.txt": "b\nc\n" },
+      );
+      const { git } = registryGit;
+      const reads = vi.spyOn(registryGit, "git");
+      /** Every read is git's own, but for the ones with the option. */
+      const over = (option: string) =>
+        reads.mockImplementation((cwd, args, ...rest) =>
+          args.includes(option) ? ends() : git(cwd, args, ...rest),
+        );
+      try {
+        over("--patch");
+        expect(await changeOf(home, "a.txt")).toEqual({
+          state: "too-large",
+          repository: REPOSITORY,
+          path: "a.txt",
+          change: "changed",
+          base,
+          head,
+          added: 2,
+          removed: 1,
+          why,
+        });
+        over("--numstat");
+        expect(await changeOf(home, "a.txt")).toEqual({ state: "gone", why });
+      } finally {
+        reads.mockRestore();
+      }
+    },
+  );
+});
+
 describe("what became of a file", () => {
   it("is said for one that was added, removed or renamed", async () => {
     const text = numbered(20);
@@ -389,6 +437,25 @@ describe("a change whose commits are not on this machine", () => {
       config.checkouts[REPOSITORY] = checkout;
     });
     expect(await linesOf(home, "a.txt")).toMatchObject({ added: 1 });
+  });
+
+  it("is said to have no beginning for an old task, whose log has its commits and not its workspace", async () => {
+    const home = await pullHome([], []);
+    const old = committed("1f".repeat(20));
+    if (old.type !== "workspace.committed") throw new Error(old.type);
+    await home.write([
+      { ...old, payload: { ...old.payload, paths: ["a.txt"] } },
+    ]);
+    expect(await changeOf(home, "a.txt")).toEqual({
+      state: "gone",
+      why: "The task's log does not say which commit its work began from, so its lines cannot be shown.",
+    });
+    // One that no commit lists is still none of the task's.
+    for (const path of [
+      pathOf(home, "b.txt"),
+      pathOf(home, "a.txt", 0, "example-org/other"),
+    ])
+      expect((await http(home.port, path)).status, path).toBe(404);
   });
 
   it("is no file of a task that has committed nothing", async () => {

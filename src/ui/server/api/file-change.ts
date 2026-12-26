@@ -25,6 +25,7 @@ import type { UiContext } from "../context.js";
 import { HttpError, intParam, refuseOtherSites } from "../http.js";
 import type { Route } from "../routes.js";
 import { type Changes, changesOf, type Ends, endsOf } from "./change-ends.js";
+import { commitsOf } from "./commits.js";
 import type {
   FileGoneView,
   FileLineView,
@@ -48,6 +49,8 @@ const SHA = /^[0-9a-f]{40,64}$/;
 
 const GONE =
   "The commits of this change are not on this machine any more, so its lines cannot be shown.";
+const NO_BEGIN =
+  "The task's log does not say which commit its work began from, so its lines cannot be shown.";
 const UNREAD = "git could not read this change on this machine.";
 const TOO_LARGE = "This change is too large to be shown here.";
 
@@ -344,6 +347,21 @@ function unread(error: unknown): FileGoneView {
   throw error;
 }
 
+/**
+ * Whether a commit of the task lists the file, though the log has no record of the workspace: that
+ * of a task from before `workspace.prepared` was written.
+ */
+const beginsNowhere = (
+  { visit, repos, events }: Changes,
+  asked: { repository: string | null; path: string | null },
+): boolean =>
+  visit === undefined &&
+  repos.length === 0 &&
+  commitsOf(events).some(
+    ({ repository, paths }) =>
+      repository === asked.repository && paths.includes(asked.path ?? ""),
+  );
+
 async function fileChange(
   ctx: UiContext,
   taskId: string,
@@ -355,6 +373,7 @@ async function fileChange(
   },
 ): Promise<TaskFileChangeResponse> {
   const changes = changesOf(ctx, taskId, asked.visit);
+  if (beginsNowhere(changes, asked)) return { state: "gone", why: NO_BEGIN };
   const missing = new HttpError(404, "the task changed no such file");
   // The names are only compared: what reaches git is the log's own and git's own.
   const repo = changes.repos.find(

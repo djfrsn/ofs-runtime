@@ -647,7 +647,6 @@ export interface CriteriaProposalView {
   waiting: boolean;
 }
 
-/** A task on its page. Its fields stand by name: a new one goes in its place, not at the end. */
 /** One check of a task's change after it was merged (`ofs qa`, docs/review.md). */
 export interface QaCheckView {
   /** Which check of the task it is, from 1. */
@@ -685,6 +684,7 @@ interface QaFindingView {
   before?: string | undefined;
 }
 
+/** A task on its page. Its fields stand by name: a new one goes in its place, not at the end. */
 export interface TaskDetailView
   extends TaskRowView,
     StepInDetail,

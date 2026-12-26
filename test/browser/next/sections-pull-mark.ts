@@ -20,7 +20,7 @@ export const SECTIONS: DrawnSection[] = [
     id: "pull-mark-cards",
     surfaces: ["window"],
     live: true,
-    late: { part: ".ofs-pull-pop", count: 7 },
+    late: { part: ".ofs-pull-pop", count: 8 },
     states: [
       "Its card",
       "Its card, merged",
@@ -28,6 +28,7 @@ export const SECTIONS: DrawnSection[] = [
       "Its card, long text",
       "Its checks",
       "Its checks, not all read",
+      "Its checks, none read",
       "Its checks, thirteen",
     ],
   },

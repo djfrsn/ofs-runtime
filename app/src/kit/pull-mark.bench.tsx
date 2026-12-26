@@ -86,6 +86,7 @@ const CARDS: readonly BenchState[] = [
   card("Its card, long text", LONG_PULL),
   list("Its checks", RUNNING),
   list("Its checks, not all read", PARTLY),
+  list("Its checks, none read", { list: [], unread: 4 }),
   list("Its checks, thirteen", THIRTEEN),
 ];
 
