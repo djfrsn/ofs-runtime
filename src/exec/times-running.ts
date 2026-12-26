@@ -14,6 +14,7 @@
  */
 import type { ToolCallRecord } from "../model/types.js";
 import {
+  beganAt,
   coveredMs,
   isOpenCall,
   isRefusedCall,
@@ -90,23 +91,23 @@ export interface RunningTurnTimes {
 /**
  * The intervals of the calls, one that is still running counted to `now`. A call the policy
  * refused is in none, however the adapter left it (`isRefusedCall`), and neither is one the agent
- * reported and left waiting: it never ran.
+ * reported and left waiting: it never ran. Undefined when no call carries a time.
  */
-function intervals(
+export function callIntervals(
   calls: readonly ToolCallRecord[],
-  now: number,
+  now?: number,
 ): Interval[] | undefined {
   if (calls.every((call) => call.startedAt === undefined)) return undefined;
   const out: Interval[] = [];
   for (const call of calls) {
-    if (call.startedAt === undefined || isRefusedCall(call)) continue;
+    const began = beganAt(call);
+    if (began === undefined || isRefusedCall(call)) continue;
     // A call that has not ended is counted only while it is running: one the agent left waiting
     // (`pending`) has begun nothing, and may yet be refused.
     if (call.endedAt === undefined && !isOpenCall(call)) continue;
-    const start = Date.parse(call.startedAt);
+    const start = Date.parse(began);
     const end = call.endedAt === undefined ? now : Date.parse(call.endedAt);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start)
-      continue;
+    if (end === undefined || !(end >= start)) continue;
     out.push({ start, end });
   }
   return out;
@@ -133,7 +134,7 @@ export function runningTurnTimes(
     toolCalls: calls.length,
     openToolCalls: calls.filter(isOpenCall).length,
   };
-  const spans = intervals(calls, now);
+  const spans = callIntervals(calls, now);
   if (spans !== undefined) times.toolMs = Math.min(ms, coveredMs(spans));
   return times;
 }

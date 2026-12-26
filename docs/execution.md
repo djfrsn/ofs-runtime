@@ -1229,7 +1229,7 @@ factory may hand to its tool (`make -j$OFS_UNITS`); `x-ofs.run.env` may not set 
 The wait is before the command starts: it is in neither the check's `timeoutSeconds` nor its
 `durationMs`, a turn's limits do not count the time the task's commands (an agent's `ofs exec`
 too) waited, and a runner stopped while a command waits has started nothing. A wait writes
-`work.waited`, and while it lasts the task's `waiting` field says for how many units. Setup
+`work.waited` (that of an `ofs exec` when its step is over), and while it lasts the task's `waiting` field says for how many units. Setup
 steps, `openIf` commands, proof commands and poll triggers do not go through the pool.
 
 ### Checks and commands that print findings (`findings`)

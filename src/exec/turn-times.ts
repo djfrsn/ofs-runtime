@@ -37,6 +37,19 @@ export function isRefusedCall(call: ToolCallRecord): boolean {
   return call.permission === "denied";
 }
 
+/**
+ * When a call began to run, as far as its adapter tells. Its first report comes when the agent
+ * begins to write it, so what the adapter says later counts: that the call runs (`begunAt`), and
+ * its request for permission, which it makes once the call is written. Without either the first
+ * report is all there is, and the time the agent wrote is in the call.
+ */
+export function beganAt(call: ToolCallRecord): string | undefined {
+  if (call.startedAt === undefined) return undefined;
+  return [call.startedAt, call.begunAt, call.permissionAt]
+    .filter((time) => time !== undefined)
+    .reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
+}
+
 /** The status of a call the agent has reported but not begun: it waits, often for permission. */
 const NOT_STARTED = "pending";
 
@@ -44,13 +57,14 @@ const NOT_STARTED = "pending";
  * A call that is **running** at the moment a report is made: it has a start, has not reached a
  * final status, was not refused, and the agent has not left it waiting (`pending`). A report of a
  * turn in flight counts such a call among the ones that have not ended and counts its seconds so
- * far; a refused call and one that is still waiting are in neither.
+ * far; a refused call and one that is still waiting are in neither. One the policy allowed runs,
+ * though its adapter goes on saying `pending` until it ends.
  */
 export function isOpenCall(call: ToolCallRecord): boolean {
   return (
     call.startedAt !== undefined &&
     call.endedAt === undefined &&
-    call.status !== NOT_STARTED &&
+    (call.status !== NOT_STARTED || call.permission === "allowed") &&
     !isRefusedCall(call)
   );
 }

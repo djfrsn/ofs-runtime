@@ -309,7 +309,7 @@ zero:
 | `toolMs` | Wall time covered by **at least one** tool call of the turn: two calls that overlap are counted once, not added. 0 for a turn with no tool call. Absent when no call of the turn carries a time (the scripted agent, unless its script gives them). A call the permission policy refused is in no time, however the agent's adapter closed it: nothing of it ran (394) |
 | `toolCallsTimed` | How many of the turn's `toolCalls` have a start and an end and so are in `toolMs`. A call that never reached a final status has no end and is in no time, and neither is a refused one |
 
-The times of each call (`startedAt`, `endedAt`, `permissionAt`) are stored with the turn, in the
+The times of each call (`startedAt`, `begunAt`, `endedAt`, `permissionAt`) are stored with the turn, in the
 transcript ([harness.md](harness.md#the-times-of-a-tool-call)); the log carries the sum and, on
 `permission.decided`, the time of each decision (`decidedAt`). `ofs show <task> --times` reads
 both ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)).
@@ -836,7 +836,7 @@ Module: [`work.ts`](../src/exec/events/work.ts).
 
 | Type | Payload | When |
 | --- | --- | --- |
-| `work.waited` | `visit`, `kind` (`check` / `command`), `name` (`check <name>` or `stage <name>`), `units` (granted), `size` (the pool's then), `waitedMs`, `behind` (what held the pool when the wait began, at most five: `label`, `units`, `taskId?`) | a check or a command stage's command had to wait for units of the machine's work pool before it started ([`work-pool.md`](work-pool.md)). Written with the step of that command, before its `check.ran` or `command.ended`, and only when it waited; the wait is in neither `durationMs` nor the timeout |
+| `work.waited` | `visit?`, `kind` (`check` / `command` / `exec`), `name` (`check <name>`, `stage <name>` or the words of an `ofs exec` command), `startedAt?`, `units` (granted; 0 when it gave its place up), `size` (the pool's then), `waitedMs`, `behind` (what held the pool when the wait began, at most five: `label`, `units`, `taskId?`) | a check or a command stage's command had to wait for units of the machine's work pool before it started ([`work-pool.md`](work-pool.md)). Written with the step of that command, before its `check.ran` or `command.ended`, and only when it waited; the wait is in neither `durationMs` nor the timeout. The wait of an `ofs exec` command in the task, and one that was given up, has `startedAt` and is written when the step it was in is over |
 
 ### Findings
 

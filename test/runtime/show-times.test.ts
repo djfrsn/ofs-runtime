@@ -104,22 +104,14 @@ const RULES: FakeRule[] = [
 ];
 
 const Row = z.object({
+  kinds: z.record(z.string(), z.number()),
   stage: z.string().optional(),
   visit: z.number().optional(),
   wallMs: z.number(),
   turns: z.number(),
   turnsUnfinished: z.number(),
   turnsRunning: z.number(),
-  agentMs: z.number(),
-  modelMs: z.number(),
-  toolMs: z.number(),
-  unsplitMs: z.number(),
   checks: z.number(),
-  checksMs: z.number(),
-  commandsMs: z.number(),
-  gateMs: z.number(),
-  noRunnerMs: z.number(),
-  runtimeMs: z.number(),
 });
 
 const Times = z.object({
@@ -203,13 +195,13 @@ describe("ofs show --times", () => {
     );
     expect(lines[1]?.trim().split(/\s{2,}/)).toEqual([
       "wall",
-      "agent",
-      "model",
-      "tools",
+      "thinking",
+      "commands",
       "checks",
-      "gate open",
-      "no runner",
-      "runtime",
+      "machine wait",
+      "forge wait",
+      "approval",
+      "setup",
     ]);
     expect(lines.slice(2, 6).map((l) => l.trim().split(/\s{2,}/)[0])).toEqual([
       "task",
@@ -241,9 +233,8 @@ describe("ofs show --times", () => {
     expect([second?.turns, second?.checks]).toEqual([1, 1]);
     expect(times.task.turns).toBe(3);
     for (const row of [times.task, times.beforeFirstStage, ...times.visits]) {
-      expect(row.toolMs).toBeLessThanOrEqual(row.agentMs);
-      expect(row.modelMs + row.toolMs + row.unsplitMs).toBe(row.agentMs);
-      expect(row.gateMs + row.noRunnerMs).toBeLessThanOrEqual(row.wallMs);
+      const kinds = Object.values(row.kinds);
+      expect(kinds.reduce((sum, ms) => sum + ms, 0)).toBe(row.wallMs);
     }
     expect(Date.parse(times.endedAt)).toBeGreaterThanOrEqual(
       Date.parse(times.startedAt),
@@ -283,7 +274,7 @@ describe("ofs show --times", () => {
 });
 
 describe("ofs show --times while a runner works", () => {
-  it("names the turn a live runner is running, and reports it as before once that runner is gone", async () => {
+  it("names the turn a live runner is running, and none once that runner is gone", async () => {
     // The agent's process dies in the middle of the first turn: the log has its `turn.started`
     // and nothing that ends it, and the runner's record of the turn is what it left behind.
     const { home, dir, run } = await registered([
@@ -332,11 +323,13 @@ describe("ofs show --times while a runner works", () => {
     expect(shown.out).toContain("1 still running");
 
     // The lease the runner stopped renewing is what tells a turn that is running from one whose
-    // runner was killed: without it the same record is reported as every turn that did not return.
+    // runner was killed: without it the task waits for a runner to take it up.
     store(home, dir, (s) => s.releaseLease(taskId, runner));
     const after = await run(["show", taskId, "--times"]);
     expect(after.code, after.err).toBe(0);
-    expect(after.out).toContain("(its first and last event)");
+    expect(after.out).toContain(
+      "(its first event and the time of this report: the task has not ended)",
+    );
     expect(after.out).not.toContain("a turn is running");
   });
 });

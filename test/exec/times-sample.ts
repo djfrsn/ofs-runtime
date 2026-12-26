@@ -70,6 +70,24 @@ export function retimed(events: readonly OfsEvent[]): OfsEvent[] {
   });
 }
 
+/** The sample with the times of the rule: its events, and each turn's calls from its start on. */
+export function timed(run: Pick<SampleRun, "events" | "turns">) {
+  const events = retimed(run.events);
+  const starts = events.filter((event) => event.type === "turn.started");
+  const turns = run.turns.map((turn, i) => {
+    const later = Date.parse(starts[i]?.time ?? "") - START;
+    const moved = (time: string) =>
+      new Date(Date.parse(time) + later).toISOString();
+    const toolCalls = turn.toolCalls.map((one) => ({
+      ...one,
+      ...(one.startedAt !== undefined && { startedAt: moved(one.startedAt) }),
+      ...(one.endedAt !== undefined && { endedAt: moved(one.endedAt) }),
+    }));
+    return { ...turn, toolCalls };
+  });
+  return { events, turns };
+}
+
 /** The same log as a runtime wrote it before turns carried their times. */
 export function beforeTurnTimes(events: readonly OfsEvent[]): OfsEvent[] {
   return events.map((event) => {

@@ -4,7 +4,7 @@
  */
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import type { Weight } from "../exec/work.js";
+import type { Weight, WorkWait } from "../exec/work.js";
 import { QUEUE_TABLES } from "./slots.js";
 import type { Passed } from "./work-backfill.js";
 import type { PoolRow } from "./work-core.js";
@@ -23,6 +23,11 @@ export const WORK_TABLES = `
     granted_at INTEGER NOT NULL, ended_at INTEGER NOT NULL, wall_ms INTEGER NOT NULL,
     cpu_ms INTEGER, exit_code INTEGER);
   CREATE INDEX IF NOT EXISTS work_runs_key ON work_runs (key, id);
+  CREATE TABLE IF NOT EXISTS work_waits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL, kind TEXT NOT NULL,
+    label TEXT NOT NULL, units INTEGER NOT NULL, size INTEGER NOT NULL,
+    started_at INTEGER NOT NULL, waited_ms INTEGER NOT NULL, behind TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS work_waits_task ON work_waits (task_id, id);
   CREATE TABLE IF NOT EXISTS work_state (name TEXT PRIMARY KEY, value TEXT NOT NULL);
   ${QUEUE_TABLES}
 `;
@@ -114,15 +119,16 @@ export type RunRow = z.infer<typeof runRow>;
 
 const valueRow = z.object({ value: z.string() }).optional();
 
-export function hasWorkTables(db: DatabaseSync): boolean {
+function hasTable(db: DatabaseSync, name: string): boolean {
   return (
     db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'work_entries'",
-      )
-      .get() !== undefined
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
+      .get(name) !== undefined
   );
 }
+
+export const hasWorkTables = (db: DatabaseSync): boolean =>
+  hasTable(db, "work_entries");
 
 export function allEntries(db: DatabaseSync): EntryRow[] {
   return z
@@ -235,6 +241,80 @@ export function pruneRuns(db: DatabaseSync, key: string, now: number): void {
     `DELETE FROM work_runs WHERE key IN
        (SELECT key FROM work_runs GROUP BY key ORDER BY MAX(id) DESC LIMIT -1 OFFSET ?)`,
   ).run(KEEP_KEYS);
+}
+
+/**
+ * Keeps a wait for the task it was in, until its runner writes it into the task's log. A row is
+ * working data: it is removed at the age a run is.
+ */
+export function insertWait(
+  db: DatabaseSync,
+  taskId: string,
+  wait: WorkWait,
+): void {
+  const { startedAt } = wait;
+  db.prepare("DELETE FROM work_waits WHERE started_at < ?").run(
+    startedAt - KEEP_MS,
+  );
+  db.prepare(
+    `INSERT INTO work_waits (task_id, kind, label, units, size, started_at, waited_ms, behind)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    taskId,
+    wait.kind,
+    wait.label,
+    wait.units,
+    wait.size,
+    startedAt,
+    wait.waitedMs,
+    JSON.stringify(wait.behind),
+  );
+}
+
+const waitRow = z
+  .object({
+    kind: z.enum(["check", "command", "exec"]),
+    label: z.string(),
+    units: z.coerce.number(),
+    size: z.coerce.number(),
+    started_at: z.coerce.number(),
+    waited_ms: z.coerce.number(),
+    behind: z.string(),
+  })
+  .transform(
+    (r): WorkWait => ({
+      kind: r.kind,
+      label: r.label,
+      units: r.units,
+      size: r.size,
+      startedAt: r.started_at,
+      waitedMs: r.waited_ms,
+      behind: holders.parse(JSON.parse(r.behind)),
+    }),
+  );
+
+const holders = z.array(
+  z
+    .object({
+      label: z.string(),
+      units: z.number(),
+      taskId: z.string().optional(),
+    })
+    .transform(({ label, units, taskId }) =>
+      taskId === undefined ? { label, units } : { label, units, taskId },
+    ),
+);
+
+/** The kept waits of a task, oldest first; none in a home of a version that kept none. */
+export function waitsOfTask(db: DatabaseSync, taskId: string): WorkWait[] {
+  if (!hasTable(db, "work_waits")) return [];
+  return z
+    .array(waitRow)
+    .parse(
+      db
+        .prepare("SELECT * FROM work_waits WHERE task_id = ? ORDER BY id")
+        .all(taskId),
+    );
 }
 
 /** A kept value read through its schema; undefined when none is kept or it does not fit. */

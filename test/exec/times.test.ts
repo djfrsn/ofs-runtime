@@ -19,51 +19,50 @@ import {
   call,
   retimed,
   runTimesSample,
+  timed,
   timesFactory,
 } from "./times-sample.js";
 
 const ctx = useTempHome();
 
-/** The parts a row's wall time is made of. */
+/** The kinds a row's wall time is made of. */
 const parts = (row: TimesRow) =>
-  row.agentMs +
-  row.checksMs +
-  row.commandsMs +
-  row.gateMs +
-  row.noRunnerMs +
-  row.runtimeMs;
+  Object.values(row.kinds).reduce((ms, kind) => ms + kind, 0);
 
 describe("taskTimes", () => {
   it("splits a task with two visits, a failed check and a gate, and the rows add up to the task", async () => {
     const run = await runTimesSample(ctx.home);
-    const times = taskTimes(retimed(run.events), run.turns);
+    const { events, turns } = timed(run);
+    const times = taskTimes(events, turns);
     expect(times.turnsWithoutTimes).toBe(0);
     expect(times.visits.map((v) => [v.stage, v.visit])).toEqual([
       ["implement", 1],
       ["implement", 2],
     ]);
     const [first, second] = times.visits;
-    // Visit 1: two turns of a minute (45 s and 20 s of tools), the check twice, then the gate,
+    // Visit 1: two turns of a minute (45 s and 20 s of commands), the check twice, then the gate,
     // open from its event to its answer five minutes after the runner stopped.
     expect(first).toMatchObject({
       turns: 2,
-      agentMs: 120_000,
-      toolMs: 65_000,
-      modelMs: 55_000,
-      unsplitMs: 0,
       checks: 2,
-      checksMs: 20_000,
-      gateMs: 302_000,
+      kinds: {
+        thinking: 55_000,
+        commands: 65_000,
+        agent: 0,
+        checks: 20_000,
+        approval: 302_000,
+      },
     });
-    // Visit 2: one turn, 30 s of tools (the call without times is in none), the check once.
+    // Visit 2: one turn, 30 s of commands (the call without times is in none), the check once.
     expect(second).toMatchObject({
       turns: 1,
-      agentMs: 60_000,
-      toolMs: 30_000,
-      modelMs: 30_000,
       checks: 1,
-      checksMs: 10_000,
-      gateMs: 302_000,
+      kinds: {
+        thinking: 30_000,
+        commands: 30_000,
+        checks: 10_000,
+        approval: 302_000,
+      },
     });
     // Every stretch of time is in exactly one part of one row.
     for (const row of [times.beforeFirstStage, ...times.visits])
@@ -76,8 +75,10 @@ describe("taskTimes", () => {
     expect(times.task.wallMs).toBe(
       Date.parse(times.endedAt ?? "") - Date.parse(times.startedAt ?? ""),
     );
-    // The wait for the first runner is before the first stage, and it is no runner's time.
-    expect(times.beforeFirstStage.noRunnerMs).toBeGreaterThanOrEqual(5000);
+    // The wait for the first runner is before the first stage, and it is a wait for the machine.
+    expect(times.beforeFirstStage.kinds["machine-wait"]).toBeGreaterThanOrEqual(
+      5000,
+    );
     expect(times.checks).toMatchObject([
       {
         stage: "implement",
@@ -104,17 +105,15 @@ describe("taskTimes", () => {
 describe("the times report", () => {
   it("prints the report", async () => {
     const run = await runTimesSample(ctx.home);
-    const text = renderTaskTimes(
-      "t-sample",
-      taskTimes(retimed(run.events), run.turns),
-    );
+    const { events, turns } = timed(run);
+    const text = renderTaskTimes("t-sample", taskTimes(events, turns));
     expect(text).toMatchInlineSnapshot(`
       "task t-sample: 14 min 29 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:14:30.000Z (its first and last event)
-                                       wall      agent       model       tools  checks   gate open  no runner  runtime
-        task                    14 min 29 s  3 min 0 s  1 min 25 s  1 min 35 s  30.0 s  10 min 4 s     17.0 s   38.0 s
-        before the first stage       11.0 s       0 ms        0 ms        0 ms    0 ms        0 ms      7.0 s    4.0 s
-        implement #1             7 min 46 s  2 min 0 s      55.0 s   1 min 5 s  20.0 s   5 min 2 s      5.0 s   19.0 s
-        implement #2             6 min 32 s  1 min 0 s      30.0 s      30.0 s  10.0 s   5 min 2 s      5.0 s   15.0 s
+                                       wall    thinking    commands  checks  machine wait  forge wait    approval   setup
+        task                    14 min 29 s  1 min 25 s  1 min 35 s  30.0 s        17.0 s        0 ms  10 min 4 s  38.0 s
+        before the first stage       11.0 s        0 ms        0 ms    0 ms         7.0 s        0 ms        0 ms   4.0 s
+        implement #1             7 min 46 s      55.0 s   1 min 5 s  20.0 s         5.0 s        0 ms   5 min 2 s  19.0 s
+        implement #2             6 min 32 s      30.0 s      30.0 s  10.0 s         5.0 s        0 ms   5 min 2 s  15.0 s
         3 agent turns, 3 check runs
         runtime checks, by time:
           implement/ok: 3 runs, 1 failed, 30.0 s (node -e "require('node:fs').accessSync('ok.txt')")
@@ -138,11 +137,7 @@ describe("the times report", () => {
     // more: the event of its new session lies between them.
     expect(times.task).toMatchObject({
       turns: 3,
-      agentMs: 181_000,
-      unsplitMs: 181_000,
-      modelMs: 0,
-      toolMs: 0,
-      checksMs: 30_000,
+      kinds: { agent: 181_000, thinking: 0, commands: 0, checks: 30_000 },
     });
     expect(times.commands).toEqual([
       { command: "npm run check", runs: 3, timedRuns: 0, ms: 0 },
@@ -171,15 +166,8 @@ describe("the times report", () => {
     const run = await runTimesSample(ctx.home);
     const times = taskTimes(run.events, run.turns);
     for (const row of [times.task, times.beforeFirstStage, ...times.visits]) {
-      expect(row.toolMs).toBeLessThanOrEqual(row.agentMs);
-      expect(row.modelMs + row.toolMs + row.unsplitMs).toBe(row.agentMs);
-      expect(row.gateMs + row.noRunnerMs).toBeLessThanOrEqual(row.wallMs);
-      for (const ms of [
-        row.runtimeMs,
-        row.checksMs,
-        row.gateMs,
-        row.noRunnerMs,
-      ])
+      expect(parts(row)).toBe(row.wallMs);
+      for (const ms of Object.values(row.kinds))
         expect(ms).toBeGreaterThanOrEqual(0);
     }
     expect(times.task.turns).toBe(3);
@@ -200,7 +188,7 @@ describe("the times report", () => {
 });
 
 describe("taskTimes and a turn that did not return", () => {
-  it("counts a turn that never returned as agent time up to the event that ended it, not as the runtime's", async () => {
+  it("counts a turn that never returned as agent time up to the event that ended it, not as setup", async () => {
     const factory = timesFactory(ctx.home, "failing");
     const store = Store.open(factory);
     let fail = true;
@@ -230,9 +218,7 @@ describe("taskTimes and a turn that did not return", () => {
     expect(times.task).toMatchObject({
       turns: 1,
       turnsUnfinished: 1,
-      agentMs: 90_000,
-      unsplitMs: 30_000,
-      modelMs: 60_000,
+      kinds: { agent: 30_000, thinking: 60_000 },
     });
     // The runner of the second run is logged after the turn it started with: that turn's
     // minute is a runner's time all the same.

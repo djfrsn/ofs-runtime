@@ -57,11 +57,29 @@ export interface WorkHeld {
   done(cost?: WorkCost): void;
 }
 
+/** A wait the pool keeps for the task it was in, until the task's log has it (`work.waited`). */
+export interface WorkWait {
+  kind: WorkAsk["kind"];
+  label: string;
+  /** The units it was granted; 0 for a command that gave its place up. */
+  units: number;
+  size: number;
+  /** Clock ms at which the wait began. */
+  startedAt: number;
+  waitedMs: number;
+  behind: WorkHolder[];
+}
+
 export interface WorkGate {
   /** Resolves when the units are held. Rejects with the signal's reason when it is aborted. */
   enter(ask: WorkAsk, signal?: AbortSignal): Promise<WorkHeld>;
   /** Milliseconds since `since` that commands of this task spent waiting for units. */
   waitedSince(taskId: string, since: number): number;
+  /**
+   * The waits of this task that no step of it reports: of the `ofs exec` commands in it, and of
+   * what gave its place up. Those the log has already are among them.
+   */
+  waits(taskId: string): Promise<readonly WorkWait[]>;
 }
 
 const wholeNumber = z.number().int().min(0);

@@ -7,6 +7,7 @@
  * terminal, with `…` where it was cut; `--wide` and `--json` print it whole (395).
  */
 import type { CommandTime } from "../../exec/command-times.js";
+import { STRETCH_KINDS, type StretchKind } from "../../exec/stretches.js";
 import type { TaskTimes, TimesRow } from "../../exec/times.js";
 import { cutToWidth, displayWidth } from "../text-width.js";
 
@@ -90,28 +91,31 @@ interface Column {
 const time = (pick: (row: TimesRow) => number) => (row: TimesRow) =>
   durationText(pick(row));
 
+const TITLES = {
+  thinking: "thinking",
+  commands: "commands",
+  agent: "not split",
+  checks: "checks",
+  "machine-wait": "machine wait",
+  "forge-wait": "forge wait",
+  approval: "approval",
+  setup: "setup",
+} satisfies Record<StretchKind, string>;
+
 /**
- * The columns, in the order the time is split. `not split` is there only when a turn did not say
- * how long its tool calls took, and `commands` only when the task ran a command of its own.
+ * The wall time and a column for each kind of it. `not split` is there only when a turn did not
+ * say when its tool calls ran.
  */
 function columns(task: TimesRow): Column[] {
-  const all: (Column | undefined)[] = [
+  return [
     { title: "wall", cell: time((r) => r.wallMs) },
-    { title: "agent", cell: time((r) => r.agentMs) },
-    { title: "model", cell: time((r) => r.modelMs) },
-    { title: "tools", cell: time((r) => r.toolMs) },
-    task.unsplitMs > 0
-      ? { title: "not split", cell: time((r) => r.unsplitMs) }
-      : undefined,
-    { title: "checks", cell: time((r) => r.checksMs) },
-    task.commandsMs > 0
-      ? { title: "commands", cell: time((r) => r.commandsMs) }
-      : undefined,
-    { title: "gate open", cell: time((r) => r.gateMs) },
-    { title: "no runner", cell: time((r) => r.noRunnerMs) },
-    { title: "runtime", cell: time((r) => r.runtimeMs) },
+    ...STRETCH_KINDS.filter(
+      (kind) => kind !== "agent" || task.kinds.agent > 0,
+    ).map((kind) => ({
+      title: TITLES[kind],
+      cell: time((r) => r.kinds[kind]),
+    })),
   ];
-  return all.filter((column) => column !== undefined);
 }
 
 /** The rows of the table as lines, every column as wide as its widest cell. */
@@ -212,8 +216,8 @@ function checkLines(times: TaskTimes): string {
 }
 
 /**
- * The target syncs of delivering stages (docs/delivery.md): runtime time, so the table already
- * counts them in the runtime's column; this says which part was a sync and which part the fetch.
+ * The target syncs of delivering stages (docs/delivery.md): steps of the runtime, so the table
+ * already counts them as setup; this says which part was a sync and which part the fetch.
  */
 function syncLines(times: TaskTimes): string {
   if (times.syncs.length === 0) return "";
@@ -226,13 +230,12 @@ function syncLines(times: TaskTimes): string {
     const target = s.target === undefined ? "" : ` (${s.target.slice(0, 12)})`;
     return `    ${s.stage} #${s.visit} attempt ${s.attempt}: ${s.outcome} ${s.base ?? "the target"}${target}${merged}, ${durationText(s.durationMs)}${fetch}\n`;
   });
-  return `  target syncs (runtime steps, in the runtime's time):\n${lines.join("")}`;
+  return `  target syncs (runtime steps, counted as setup):\n${lines.join("")}`;
 }
 
 /**
  * The turn that was running when the report was made: since when, how long so far, and the tool
- * calls its runner had recorded by then (394). Everything that has ended is still
- * counted to the event that ended it (decision 384); this turn alone is counted to now.
+ * calls its runner had recorded by then (394).
  */
 function runningLine(times: TaskTimes): string {
   const running = times.running;
@@ -259,15 +262,15 @@ function notes(times: TaskTimes): string {
   const lines: string[] = [];
   if (turnsWithoutTimes > 0)
     lines.push(
-      `times inside turns were not recorded for ${turnsWithoutTimes} of ${task.turns} turns (a log written before the runtime recorded them): their agent time is the time between the turn's two events, and it is not split into model and tools`,
+      `times inside turns were not recorded for ${turnsWithoutTimes} of ${task.turns} turns (a log written before the runtime recorded them): their agent time is the time between the turn's two events, and it is not split into thinking and commands`,
     );
   if (task.turnsUnfinished > 0)
     lines.push(
       `${task.turnsUnfinished} turn${task.turnsUnfinished === 1 ? "" : "s"} did not return (cut by a limit, failed or stopped): the time up to the event that ended each is agent time, and it is not split`,
     );
-  if (task.unsplitMs > 0 && lines.length === 0)
+  if (task.kinds.agent > 0 && lines.length === 0)
     lines.push(
-      "not split: agent time of turns whose tool calls carry no times, so it is neither the model's nor the tools'",
+      "not split: agent time of turns whose tool calls carry no times, so nothing says which part of it was thinking and which was commands",
     );
   return lines.map((line) => `  ${line}\n`).join("");
 }
@@ -278,11 +281,13 @@ function notes(times: TaskTimes): string {
  */
 function headLine(task: string, times: TaskTimes): string {
   const wall = durationText(times.task.wallMs);
-  const span =
+  if (times.reportedAt === undefined)
+    return `${task}: ${wall} from ${times.startedAt} to ${times.endedAt} (its first and last event)\n`;
+  const why =
     times.running === undefined
-      ? `${times.endedAt} (its first and last event)`
-      : `${times.running.reportedAt} (its first event and the time of this report: a turn is running)`;
-  return `${task}: ${wall} from ${times.startedAt} to ${span}\n`;
+      ? "the task has not ended"
+      : "a turn is running";
+  return `${task}: ${wall} from ${times.startedAt} to ${times.reportedAt} (its first event and the time of this report: ${why})\n`;
 }
 
 /** The report of `ofs show <task> --times`. */

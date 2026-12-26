@@ -92,6 +92,7 @@ import {
   type WorkAsk,
   type WorkGate,
 } from "./work.js";
+import { waitEvents } from "./wait-log.js";
 import {
   ConfigError,
   factoryDefaults,
@@ -1034,10 +1035,14 @@ export class Executor {
       at.during = pos.phase.kind;
       let commit: Commit | undefined;
       try {
-        commit = await this.step(
-          { task, workspace, signal, runner: runner.owner, locks },
-          pos,
-        );
+        try {
+          commit = await this.step(
+            { task, workspace, signal, runner: runner.owner, locks },
+            pos,
+          );
+        } finally {
+          await this.noteWaits(taskId, runner, pos);
+        }
       } catch (error) {
         // The work in flight was stopped for a cancel or a quit: that is no failure.
         const reason = stoppedFor(signal);
@@ -1069,6 +1074,42 @@ export class Executor {
     ask.signal.throwIfAborted();
     at.during = during;
     return true;
+  }
+
+  /**
+   * After a step that can hold commands of `ofs exec`, however it ended: their waits for the work
+   * pool, on their own before the events that end the step (`wait-log.ts`). What cannot be written
+   * now is written after the next such step, so it never fails this one.
+   */
+  private async noteWaits(
+    taskId: string,
+    runner: RunnerState,
+    pos: Position,
+  ): Promise<void> {
+    const { phase } = pos;
+    if (
+      phase.kind !== "turn" &&
+      phase.kind !== "checks" &&
+      phase.kind !== "command"
+    )
+      return;
+    const { started } = runner;
+    try {
+      const waits = (await this.work?.waits(taskId)) ?? [];
+      if (waits.length === 0) return;
+      const context = this.scopeContext(pos, phase.stage);
+      this.store.transaction(() => {
+        if (this.store.leaseOwner(taskId)?.owner !== runner.owner) return;
+        const at = { visit: phase.visit, context };
+        const events = waitEvents(this.store, taskId, waits, at);
+        if (events.length === 0) return;
+        if (!runner.started) this.appendRunnerEvent(taskId, runner, "started");
+        this.store.append(taskId, events, context);
+      });
+    } catch {
+      // Nothing was written, `runner.started` neither. The pool keeps the waits.
+      runner.started = started;
+    }
   }
 
   /**

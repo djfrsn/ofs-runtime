@@ -6,8 +6,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { ofsHome } from "../exec/home.js";
-import type { WorkGate } from "../exec/work.js";
-import { allEntries, hasWorkTables, runsAfter } from "./work-db.js";
+import type { WorkGate, WorkWait } from "../exec/work.js";
+import {
+  allEntries,
+  hasWorkTables,
+  runsAfter,
+  waitsOfTask,
+} from "./work-db.js";
 import { WorkPool, type WorkTiming } from "./work-pool.js";
 import type { WorkSettings } from "./work-settings.js";
 
@@ -30,6 +35,26 @@ function waitedSince(
     if (run.taskId === taskId && run.endedAt >= since)
       waited += overlap(run.enqueuedAt, run.grantedAt, since);
   return Math.min(waited, Math.max(0, now - since));
+}
+
+/** What `read` finds in `runtime.db`, read-only; `none` when the home has none yet, or it is busy. */
+export function readMachineDb<T>(
+  env: NodeJS.ProcessEnv,
+  none: T,
+  read: (db: DatabaseSync) => T,
+): T {
+  const file = join(ofsHome(env), "runtime.db");
+  if (!existsSync(file)) return none;
+  try {
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 1000 });
+    try {
+      return read(db);
+    } finally {
+      db.close();
+    }
+  } catch {
+    return none;
+  }
 }
 
 /**
@@ -59,21 +84,17 @@ export function machineWork(
         throw error;
       }
     },
-    waitedSince(taskId, since) {
-      const file = join(ofsHome(env), "runtime.db");
-      if (!existsSync(file)) return 0;
-      try {
-        const db = new DatabaseSync(file, { readOnly: true, timeout: 1000 });
-        try {
-          return hasWorkTables(db)
-            ? waitedSince(db, taskId, since, (timing.now ?? Date.now)())
-            : 0;
-        } finally {
-          db.close();
-        }
-      } catch {
-        return 0; // busy: the turn's clock is simply not put off this time
-      }
-    },
+    // Busy: the turn's clock is simply not put off this time.
+    waitedSince: (taskId, since) =>
+      readMachineDb(env, 0, (db) =>
+        hasWorkTables(db)
+          ? waitedSince(db, taskId, since, (timing.now ?? Date.now)())
+          : 0,
+      ),
+    // Busy: the pool still has them when the next step is over.
+    waits: async (taskId) =>
+      readMachineDb<readonly WorkWait[]>(env, [], (db) =>
+        waitsOfTask(db, taskId),
+      ),
   };
 }

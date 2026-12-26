@@ -430,12 +430,13 @@ that output: it builds the program if it is not there, starts it on a process of
 
 ### The times of a tool call
 
-The collector (`turn.ts`) records three times on a tool call of `TurnResult.toolCalls`, as ISO
+The collector (`turn.ts`) records up to four times on a tool call of `TurnResult.toolCalls`, as ISO
 8601 text read from the clock of the driver's process (381):
 
 | Field | When |
 | --- | --- |
 | `startedAt` | The call was first reported, whatever reported it: a `tool_call`, a `tool_call_update` or a permission request |
+| `begunAt` | The call, first reported as `pending`, was reported as `in_progress`. Absent when the first report said so already, and when its adapter never does |
 | `endedAt` | The call first reached a final status, `completed` or `failed`. A later update of a finished call does not move it, and a call that never reached one has no `endedAt`: the driver does not invent an end |
 | `permissionAt` | The permission policy answered the agent's request for the call |
 
@@ -445,7 +446,11 @@ and the executor writes their sum into `turn.completed` and each `permissionAt` 
 is optional when read: a turn stored before the runtime recorded them, and a tool call of the
 scripted agent whose script gives none, carry no time. What the times say depends on the agent:
 they are when the agent **reported** a call and its end, and an adapter that reports a call only
-when it has finished gives that call no duration. Not verified against a real agent yet: the
+when it has finished gives that call no duration. The first report can come when the agent begins to
+**write** the call. So where a task's time went
+([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)) counts a call from the latest of
+`startedAt`, `begunAt` and `permissionAt`; of a call that has neither of the last two, the time in
+which it was written cannot be told apart and is in the command. `toolMs` counts from `startedAt`. Not verified against a real agent yet: the
 tests use the mock ACP agent (`@calls`) and the scripted agent.
 
 What a call says its command is (`rawInput.command`) wins and holds: the title stands in only

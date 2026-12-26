@@ -705,6 +705,19 @@ stops a script; what is left is a link or an image that sends a person, or a req
 - **Raw output is not Markdown.** What a tool or a command printed, and a payload the page does not
   know, stay plain text. So does a task's document, a Markdown one too: it is shown as it was written.
 
+### Where a task's time went
+
+`GET /api/task/<id>/elapsed` answers where a task's time went (`src/ui/server/api/elapsed.ts`): its
+stage visits in order (`stage`, `visit`, `ms`; the time before the first stage is a first entry with
+neither name), the `attempts` of each, and the `stretches` of each attempt: `kind`, `group` (`work`,
+`waiting` or `setup`), `start` and `ms`. The kinds are those of `ofs show <task> --times`
+([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)), from the same report, so the two
+agree; `agent` is what that table calls `not split`. The stretches leave nothing out and add up to
+the attempt, the visit and the task. While the task has not ended `running` is true, the last
+stretch has no `ms`, and the sums are counted to `now`. No page shows it yet. One that does
+asks again when the live stream names the task; a check that gets its place in the work pool writes no event, so that change is seen
+at the next read.
+
 ### The one read of the forge
 
 `GET /api/task/<id>/pull-requests` answers how the task's pull requests stand on their forge: title,

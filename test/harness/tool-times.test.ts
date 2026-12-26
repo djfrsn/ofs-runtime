@@ -5,6 +5,7 @@
  * time is under a bound: a loaded machine is slow, and order and relations hold on it all the same.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { callIntervals } from "../../src/exec/times-running.js";
 import { isOpenCall, toolTime } from "../../src/exec/turn-times.js";
 import { AcpAgentDriver } from "../../src/harness/driver.js";
 import { TurnCollector } from "../../src/harness/turn.js";
@@ -164,8 +165,51 @@ describe("TurnCollector with a clock of its own", () => {
         command: "npm test",
         status: "completed",
         startedAt: "2026-01-01T00:00:00.000Z",
+        begunAt: "2026-01-01T00:00:01.000Z",
         endedAt: "2026-01-01T00:00:05.000Z",
       },
+    ]);
+    // The second in which the agent still wrote the call is its own time, not the command's.
+    expect(callIntervals(t.result().toolCalls)).toEqual([
+      { start: clock.at - 13_000, end: clock.at - 9000 },
+    ]);
+  });
+
+  it("takes the permission of a call that stays `pending` as its beginning", () => {
+    const { clock, turn: t } = collector();
+    const call = {
+      toolCallId: "c",
+      title: "npm test",
+      kind: "execute",
+    } as const;
+    t.onUpdate({ sessionUpdate: "tool_call", ...call, status: "pending" });
+    expect(callIntervals(t.result().toolCalls, clock.at)).toEqual([]);
+    clock.at += 3000;
+    const began = clock.at;
+    t.recordPermission(call, { decision: "allowed", reason: "by the policy" });
+    clock.at += 4000;
+    // Its adapter says nothing more until it ends, and it runs all the same.
+    const [open] = t.result().toolCalls;
+    expect(open?.status).toBe("pending");
+    expect(open?.begunAt).toBeUndefined();
+    expect(callIntervals(t.result().toolCalls, clock.at)).toEqual([
+      { start: began, end: clock.at },
+    ]);
+  });
+
+  it("leaves a call reported as running at once with its first report as its beginning", () => {
+    const { clock, turn: t } = collector();
+    t.onUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "c",
+      title: "npm test",
+      kind: "execute",
+      status: "in_progress",
+    });
+    clock.at += 1000;
+    expect(t.result().toolCalls[0]).not.toHaveProperty("begunAt");
+    expect(callIntervals(t.result().toolCalls, clock.at)).toEqual([
+      { start: clock.at - 1000, end: clock.at },
     ]);
   });
 

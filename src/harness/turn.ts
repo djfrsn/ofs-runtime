@@ -364,6 +364,8 @@ export class TurnCollector {
       startedAt: this.time(),
     };
     this.apply(id, record, tool);
+    if (waitedBefore && record.status === "in_progress")
+      record.begunAt ??= this.time();
     this.calls.set(id, record);
     const news =
       known === undefined ||

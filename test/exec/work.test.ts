@@ -35,6 +35,7 @@ function gateAfter(waitMs: number, costs: (WorkCost | undefined)[]): WorkGate {
       };
     },
     waitedSince: () => 0,
+    waits: async () => [],
   };
 }
 

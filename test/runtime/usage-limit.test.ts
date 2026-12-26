@@ -87,13 +87,13 @@ describe("a turn refused for a usage limit", () => {
     });
     const store = home.storeOf();
     expect(store.visitCount(home.first, "implement")).toBe(1);
-    // The night is time without a runner, and no agent's: the refused turn ended in the evening.
+    // The night is a wait, and no agent's time: the refused turn ended in the evening.
     const { task } = taskTimes(
       store.events(home.first),
       store.turns(home.first),
     );
     expect(task).toMatchObject({ turns: 1, turnsUnfinished: 1 });
-    expect(task.noRunnerMs).toBe(8 * HOUR + MINUTE);
+    expect(task.kinds["machine-wait"]).toBe(8 * HOUR + MINUTE);
   });
 
   it("is another thing than a failure whose message names a limit (AC7)", async () => {

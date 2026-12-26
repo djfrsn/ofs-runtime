@@ -51,6 +51,7 @@ import {
   type TaskDetail,
   type TaskDetailOptions,
 } from "./task-detail.js";
+import { liveWork } from "./task-work.js";
 
 export type { GateSummary, StoreSource, TaskSummary } from "./records.js";
 export { withTaskDecisions, type TaskDetail } from "./task-detail.js";
@@ -193,7 +194,8 @@ export function readTaskLog(runtime: StoreSource, named: string): TaskLog {
  * The lease, the record and the log are read in one snapshot of the store, so a task that is
  * running cannot be read as one turn's tool calls beside the next turn's start. The clock is read
  * inside that snapshot, after its first read has fixed it, so the moment of the report is never
- * before the state the report describes.
+ * before the state the report describes. While a runner has the task, the machine says what the
+ * log cannot yet: that a check runs, or waits for its place (`task-work.ts`).
  */
 export function readTaskTimes(
   runtime: StoreSource,
@@ -210,6 +212,12 @@ export function readTaskTimes(
     const options: TimesOptions = { now };
     const running = runningTurnOf(lease, live, now);
     if (running !== undefined) options.running = running;
+    if (lease !== undefined && lease.expiresAt > now)
+      options.live = liveWork(
+        store.paths.home,
+        { factoryId: store.factoryId, taskId: task.id },
+        now,
+      );
     const out = { taskId: task.id, ...taskTimes(events, turns, options) };
     return task.ticket === undefined ? out : { ...out, ticket: task.ticket };
   });

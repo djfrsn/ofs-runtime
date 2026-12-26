@@ -3,16 +3,21 @@ import type { WorkHolder } from "../work.js";
 
 export interface WorkPayloadMap {
   /**
-   * A check or a command stage's command had to wait for units of the machine's work pool
-   * before it started. Written with the step the command belongs to, and only when it waited:
-   * the wait is in neither the check's `durationMs` nor its timeout.
+   * A command had to wait for units of the machine's work pool before it started, or gave its
+   * place up while it waited. A check or a command stage's command writes it with its step: the
+   * wait is in neither the check's `durationMs` nor its timeout. A command run by `ofs exec`
+   * (`kind: exec`), in an agent's turn or inside a check, and one that gave up are written when
+   * the step they were in is over, with `startedAt`.
    */
   "work.waited": {
-    visit: number;
-    kind: "check" | "command";
-    /** What waited: `check <name>` or `stage <name>`. */
+    /** Absent for a wait outside a stage visit. */
+    visit?: number;
+    kind: "check" | "command" | "exec";
+    /** What waited: `check <name>`, `stage <name>`, or the words of the `ofs exec` command. */
     name: string;
-    /** The units it was granted. */
+    /** When the wait began (ISO 8601); absent when the event is written with the command's step. */
+    startedAt?: string;
+    /** The units it was granted; 0 for a command that gave its place up. */
     units: number;
     /** The pool's size then. */
     size: number;

@@ -8,7 +8,14 @@
  * whose calls that have not ended are counted to the moment of the report (394).
  */
 import type { ToolCallRecord, TurnKind } from "../model/types.js";
-import { intervalOf, isOpenCall, isRefusedCall } from "./turn-times.js";
+import {
+  beganAt,
+  coveredMs,
+  intervalOf,
+  isOpenCall,
+  isRefusedCall,
+  type Interval,
+} from "./turn-times.js";
 
 /** One command line agents ran in the task, with every run of it counted. */
 export interface CommandTime {
@@ -25,8 +32,10 @@ export interface CommandTime {
   runningRuns?: number;
 }
 
-/** A turn of the task as the store keeps it, as far as the commands are read from it. */
+/** A turn of the task as the store keeps it, as far as its times are read from it. */
 export interface TimedTurn {
+  /** The conversation it was in: its turns are the `turn.completed` of that key, one for one. */
+  sessionKey?: string;
   kind: TurnKind;
   toolCalls: readonly ToolCallRecord[];
   /**
@@ -41,25 +50,40 @@ function commandKey(command: string): string {
   return command.replace(/\s+/g, " ").trim();
 }
 
+/** The time of `[start, end]` that lies in none of `waits`. */
+function outside({ start, end }: Interval, waits: readonly Interval[]): number {
+  const inside = waits.flatMap((wait) => {
+    const from = Math.max(start, wait.start);
+    const to = Math.min(end, wait.end);
+    return to > from ? [{ start: from, end: to }] : [];
+  });
+  return end - start - coveredMs(inside);
+}
+
 /** One run of a command: the time it took, and whether it is still running at `now`. */
 function runOf(
   call: ToolCallRecord,
   now: number | undefined,
+  waits: readonly Interval[],
 ): { ms: number; running: boolean } | undefined {
   // A command the permission policy refused is counted as a run and takes no time, however the
   // adapter left the call: nothing of it ran (`isRefusedCall`).
   if (isRefusedCall(call)) return undefined;
-  const interval = intervalOf(call.startedAt, call.endedAt);
+  const began = beganAt(call);
+  const interval = intervalOf(began, call.endedAt);
   if (interval !== undefined)
-    return { ms: interval.end - interval.start, running: false };
+    return { ms: outside(interval, waits), running: false };
   // A call of the turn running now that has not ended is counted to the moment of the report:
   // the command is still running, and that is the one the report exists to show. One the agent
   // reported and left waiting has begun nothing, so it is a run with no time (`isOpenCall`).
-  if (now === undefined || call.startedAt === undefined || !isOpenCall(call))
+  if (now === undefined || began === undefined || !isOpenCall(call))
     return undefined;
-  const start = Date.parse(call.startedAt);
+  const start = Date.parse(began);
   if (!Number.isFinite(start)) return undefined;
-  return { ms: Math.max(0, now - start), running: true };
+  return {
+    ms: outside({ start, end: Math.max(start, now) }, waits),
+    running: true,
+  };
 }
 
 /**
@@ -67,11 +91,11 @@ function runOf(
  * counted, the one that took the most time first. A run without a start and an end is counted
  * and adds no time, unless it is a run of the turn running now, which is counted to `now`
  * (`options.now`, with the running turn among `turns`). Two runs of one command at the same time
- * add both their times.
+ * add both their times. The time a run waited for the machine (`options.waits`) is not in it.
  */
 export function commandTimes(
   turns: readonly TimedTurn[],
-  options: { now?: number } = {},
+  options: { now?: number; waits?: readonly Interval[] } = {},
 ): CommandTime[] {
   const byCommand = new Map<string, CommandTime>();
   for (const turn of turns) {
@@ -87,7 +111,11 @@ export function commandTimes(
       };
       byCommand.set(command, entry);
       entry.runs += 1;
-      const run = runOf(call, turn.running === true ? options.now : undefined);
+      const run = runOf(
+        call,
+        turn.running === true ? options.now : undefined,
+        options.waits ?? [],
+      );
       if (run === undefined) continue;
       entry.ms += run.ms;
       if (run.running) entry.runningRuns = (entry.runningRuns ?? 0) + 1;

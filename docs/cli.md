@@ -1704,11 +1704,11 @@ that is running", below). `--wide` prints the commands whole instead of cut to o
 
 ```text
 task t-sample: 14 min 29 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:14:30.000Z (its first and last event)
-                                 wall      agent       model       tools  checks   gate open  no runner  runtime
-  task                    14 min 29 s  3 min 0 s  1 min 25 s  1 min 35 s  30.0 s  10 min 4 s     17.0 s   38.0 s
-  before the first stage       11.0 s       0 ms        0 ms        0 ms    0 ms        0 ms      7.0 s    4.0 s
-  implement #1             7 min 46 s  2 min 0 s      55.0 s   1 min 5 s  20.0 s   5 min 2 s      5.0 s   19.0 s
-  implement #2             6 min 32 s  1 min 0 s      30.0 s      30.0 s  10.0 s   5 min 2 s      5.0 s   15.0 s
+                                 wall    thinking    commands  checks  machine wait  forge wait    approval   setup
+  task                    14 min 29 s  1 min 25 s  1 min 35 s  30.0 s        17.0 s        0 ms  10 min 4 s  38.0 s
+  before the first stage       11.0 s        0 ms        0 ms    0 ms         7.0 s        0 ms        0 ms   4.0 s
+  implement #1             7 min 46 s      55.0 s   1 min 5 s  20.0 s         5.0 s        0 ms   5 min 2 s  19.0 s
+  implement #2             6 min 32 s      30.0 s      30.0 s  10.0 s         5.0 s        0 ms   5 min 2 s  15.0 s
   3 agent turns, 3 check runs
   runtime checks, by time:
     implement/ok: 3 runs, 1 failed, 30.0 s (node -e "require('node:fs').accessSync('ok.txt')")
@@ -1723,24 +1723,29 @@ fixed rule.)
 
 | Column | What it is |
 | --- | --- |
-| `wall` | Time between the events of the row. For the task: from its first event to its last, so everything that has ended is counted up to its last event, not up to now. The one exception is a turn that is running at the moment of the report ("A turn that is running", below) |
-| `agent` | The agent turns that returned in the row (`turn.completed.durationMs`), and the time of every turn that was started and did not return |
-| `model`, `tools` | The agent time split: `tools` is the wall time covered by at least one tool call (`toolMs`), `model` the rest of the turn |
-| `not split` | Shown when there is any: agent time of turns that do not say how long their tool calls took, and of turns that did not return. A turn that is **running** is not here when its tool calls carry times: it is split into `model` and `tools` like a turn that returned ("A turn that is running", below) |
-| `checks` | The runtime's checks (`check.ran.durationMs`) |
-| `commands` | Shown when there is any: commands of command stages and of `x-ofs.finally` steps (`command.ended`, `finally.ended`) |
-| `gate open` | Time with a gate of the task open, from `gate.opened` to `gate.answered` |
-| `no runner` | Time with no gate open and no runner on the task: it waited for a slot, for the next run of a command stage, or for a person to continue it |
-| `runtime` | The rest of the time a runner had the task: the runtime's own work (the workspace, commits, the delivery, the log) |
+| `wall` | The time of the row. For the task: from its first event to its last, or to the moment of the report when the task has not ended |
+| `thinking` | The agent's turns without their tool calls |
+| `commands` | The tool calls of the agent's turns, two at once counted once, without the time they waited for the machine |
+| `not split` | Shown when there is any: turns whose record does not say when their tool calls ran, and turns that did not return |
+| `checks` | The checks of a stage, and the command of a command stage |
+| `machine wait` | Waiting for the machine: for the work pool ([work-pool.md](work-pool.md)), also inside a tool call or a check, for a run slot or a runner, for a usage limit to end |
+| `forge wait` | A command stage that asks again later (`x-ofs.run.retry`), as one that waits for the forge does: its runs that ended in `retry` and the time to the next one, with a runner or without. The runtime does not know what such a command waits for, so a landing that waits its turn is here too |
+| `approval` | A gate of the task is open, or the task had ended and was then taken up again with `ofs retry` |
+| `setup` | The rest: the setup, the `x-ofs.finally` steps and the runtime's own work (commits, the delivery, the log) |
 
-`agent`, `checks`, `commands`, `gate open`, `no runner` and `runtime` add up to `wall`, and the
-rows under the task add up to the task. A stretch of time belongs to the visit of the latest
-`stage.started` or `stage.ended` before it, so a visit's row holds the gate that opened after the
-stage ended and the choice of the next edge; a stage that is a scope has a row for its own time,
-and its stages have theirs. The task's workspace is prepared before its first runner is
-logged, so that time is `no runner` in the row before the first stage. A runner that died without a `runner.stopped` counts as running until
-the next one starts. Judge turns and scores, written after a task's run, are left out, and so are the
-marks of `ofs mark`: the days until one is given are not the task's time.
+The kinds add up to `wall`, and the rows under the task add up to the task, to the millisecond.
+Where two are at the same time a wait wins over the work it is inside of, and an open gate over
+every other wait. A time belongs to the visit of the latest `stage.started` or
+`stage.ended` before it, so a visit's row holds the gate that opened after the stage ended and the
+choice of the next edge; a stage that is a scope has a row for its own time, and its stages have
+theirs. The task's workspace is prepared before its first runner is logged, so that time is
+`machine wait` in the row before the first stage. A check or command says how long it took when it
+ends: what a runner that died was at is counted up to the next runner's start. Judge turns and
+scores, written after a task's run, are left out, and so are the marks of `ofs mark`: the days until
+one is given are not the task's time.
+
+The control room's server gives the same report stretch by stretch
+([ui.md](ui.md#where-a-tasks-time-went)).
 
 The runtime checks below the table are grouped by stage, name and exact command, largest total
 time first. `--times --json` includes `checks[].runs[]` with the event id, visit, attempt, result,
@@ -1751,7 +1756,7 @@ The **target syncs** of a delivering stage with `x-ofs.deliver.sync`
 ([delivery.md](delivery.md#syncing-with-the-target-branch)) follow, one line each: the stage, the
 visit and attempt, the outcome, the target branch and its commit, the merge commit when there
 was one, how long the sync took and how much of it was the fetch. A sync is a step of the
-runtime's own, so its time is in the `runtime` column of the table; the line says how much of
+runtime's own, so its time is in the `setup` column of the table; the line says how much of
 that column it was. `--times --json` has them as `syncs[]`, each with the event id.
 
 Next are the commands of the agents' tool calls that took the most time, at most ten, and beside
@@ -1795,14 +1800,14 @@ task t-live: 48 min 0 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:48:01.000
     npm run check: 1 run, 2 min 20 s
 ```
 
-Its time is the agent time of the visit it runs in, counted from its `turn.started` to the
-moment the report was made, and split by the calls the runner has recorded: a call that has not
+Its time is in the visit it runs in, counted from its `turn.started` to the moment the report was
+made, and split into `thinking` and `commands` by the calls the runner has recorded: a call that has not
 ended is counted to that same moment, since it is still running and no end is invented for it
 (381), unless the permission policy **refused** it: a refused call never ran, so none of its time
 is counted and it is among no call that has not ended, however the agent's adapter left it — open,
 or closed as failed after the refusal. A call the agent reported and left **waiting** (`pending`,
-which is what an agent sends before it asks for permission) is counted the same way: it has begun
-nothing, so it is a run with no time and is not among the calls that are running. Both are in the
+which is what an agent sends before it asks for permission) is counted the same way until the
+policy allows it: it has begun nothing, so it is a run with no time and is not among the calls that are running. Both are in the
 count of the calls recorded so far.
 
 **Its commands are in the table** beside those of the turns that returned: a run of the command
@@ -1813,14 +1818,17 @@ ago, and the line above the table says they are there only when there is one —
 just started has no command to point at yet. A turn that did not return has no such record and no
 commands in the table (below).
 
-What a report says about everything else does not depend on when it is made (384): only this one
-turn and the task's own `wall` are counted to the moment of the report, which is printed in the
-head line and in `running.reportedAt`.
+A task that **has not ended** and runs no turn is counted to the moment of the report as well: as the
+check that runs, as `approval` at an open gate, as `forge wait` until a command stage asks again, and
+else as `machine wait` while no runner has it.
+The head line says so and `reportedAt` has the moment. The report of a task that has ended is the
+same whenever it is made (384).
 
 A turn whose runner was **killed** is not a running turn. The record its runner left behind names
 that runner, and a runner holds the task's lease only while it renews it; once that lease is gone
-or expired, or another runner has taken the task over, the record is ignored and the turn is
-reported as every turn that did not return is (below). A runner that was killed a moment ago
+or expired, or another runner has taken the task over, the record is ignored: the task then waits
+for a runner from its last event on, and the turn is reported as every turn that did not return is
+(below) once the next runner has taken it over. A runner that was killed a moment ago
 still holds an unexpired lease, so its turn reads as running until the lease runs out (60 s by
 default: a runner renews it while it works, and `ofs resume` takes a task over once it has
 expired). The lease also decides who may write: only its **owner** does, so a runner that was
@@ -1836,24 +1844,27 @@ the moment of the report is never before the state it describes.
 
 A turn that was cut by a limit, failed or was stopped has a `turn.started` and no
 `turn.completed`. Its time, up to the `error`, `work.stopped` or `runner.stopped` that ended it,
-is agent time and `not split`, and a line under the table counts such turns (`1 turn did not
+is `not split`, and a line under the table counts such turns (`1 turn did not
 return ...`). Its tool calls are stored nowhere, because a turn that did not return has no
 result and its runner's record of it was deleted or is no longer live: the commands it ran are not
 in the list. A turn that died with its process is counted up
 to the next turn's start, which includes the time until the task was run again, since the log
 does not say when a process died.
 
-A task whose log was written before turns carried their times prints what it can: the agent time
+A task whose log was written before turns carried their times prints what it can: the time
 of a turn is then the time between its `turn.started` and its `turn.completed`, it is all
 `not split`, the commands are counted without a time, and a line says so: `times inside turns
 were not recorded for 3 of 3 turns ...`. A log older than `turn.started` has no start of a turn
 to read, and its turns get no time.
 
-With `--json` the same as data: `taskId`, `startedAt`, `endedAt`, `turnsWithoutTimes`, the rows
+With `--json` the same as data: `taskId`, `startedAt`, `endedAt` (the first event and the last
+one counted: what is written about a task after its last run is not),
+`reportedAt` (only of a task that has not ended), `turnsWithoutTimes`, the rows
 `task`, `beforeFirstStage` and `visits` (`stage`, `visit`, `wallMs`, `turns`, `turnsUnfinished`,
-`turnsRunning`, `agentMs`,
-`modelMs`, `toolMs`, `unsplitMs`, `checks`, `checksMs`, `commandsMs`, `gateMs`, `noRunnerMs`,
-`runtimeMs`), and `commands` (`command`, `runs`, `timedRuns`, `ms`, `runningRuns?`), every one of
+`turnsRunning`, `checks`, and `kinds`: the milliseconds of `thinking`, `commands`, `agent` for `not
+split`, `checks`, `machine-wait`, `forge-wait`, `approval` and `setup`). A visit and
+`beforeFirstStage` have `attempts` too (`attempt`, `ms`, `stretches`: `kind`, `start` and `ms`, which
+the last stretch of a task that has not ended does not have). Then `commands` (`command`, `runs`, `timedRuns`, `ms`, `runningRuns?`), every one of
 them, not ten, each with the whole command line. A task with a turn running carries `running` as
 well (`sessionKey`, `startedAt`, `reportedAt`, `ms`, `toolCalls`, `openToolCalls`, `toolMs?`), and
 the entries of the commands that turn has started and not ended carry `runningRuns`; a task with

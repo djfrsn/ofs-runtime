@@ -76,6 +76,7 @@ function work(
       void load().catch(() => undefined);
       return 0;
     },
+    waits: async (taskId) => (await load()).waits(taskId),
   };
 }
 

@@ -13,7 +13,13 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { ofsHome } from "../exec/home.js";
-import type { WorkAsk, WorkCost, WorkHeld, WorkHolder } from "../exec/work.js";
+import type {
+  WorkAsk,
+  WorkCost,
+  WorkHeld,
+  WorkHolder,
+  WorkWait,
+} from "../exec/work.js";
 import { pidAlive } from "./machine.js";
 import { urgentTasks } from "./slots.js";
 import { chargedWeight, lookAt, reap, type PoolRule } from "./work-core.js";
@@ -22,6 +28,7 @@ import {
   noteWentBefore,
   deleteEntry,
   insertRun,
+  insertWait,
   pruneRuns,
   readTurns,
   rowsToLookAt,
@@ -154,8 +161,27 @@ export class WorkPool {
    */
   private live(self?: string): EntryRow[] {
     const { live, gone } = reap(allEntries(this.db), self, this.clock());
-    for (const row of gone) deleteEntry(this.db, row.id);
+    for (const row of gone) this.dropGone(row.id);
     return live;
+  }
+
+  /**
+   * Removes the row of a process that is gone. One of an `ofs exec` that was killed while it
+   * waited can keep no wait itself: it is kept here, up to its last look.
+   */
+  private dropGone(id: string): void {
+    const row = allEntries(this.db).find((one) => one.id === id);
+    deleteEntry(this.db, id);
+    if (row?.kind !== "exec" || row.taskId === undefined || row.granted) return;
+    insertWait(this.db, row.taskId, {
+      kind: "exec",
+      label: row.label,
+      units: 0,
+      size: inForce(this.db).size,
+      startedAt: row.enqueuedAt,
+      waitedMs: row.heartbeatAt - row.enqueuedAt,
+      behind: [],
+    });
   }
 
   private clock(): Pick<PoolRule, "now" | "staleMs" | "alive"> {
@@ -173,8 +199,26 @@ export class WorkPool {
     const id = randomUUID();
     const enqueuedAt = this.tx(() => this.enqueue(id, ask));
     let behind: WorkHolder[] = [];
+    let size = 0;
+    const waited = (units: number, until: number): void =>
+      this.keepWait(ask, {
+        kind: ask.kind,
+        label: ask.label,
+        units,
+        size,
+        startedAt: enqueuedAt,
+        waitedMs: until - enqueuedAt,
+        behind,
+      });
     for (;;) {
-      const look = this.tx(() => this.look(id, ask));
+      const look = this.tx(() => {
+        const found = this.look(id, ask);
+        size = found.size;
+        // A check and a command stage's command report their own wait (`runPooled`).
+        if ("units" in found && ask.kind === "exec")
+          waited(found.units, found.at);
+        return found;
+      });
       if ("units" in look) {
         const waitedMs = behind.length === 0 ? 0 : look.at - enqueuedAt;
         return this.hold({ id, ask, enqueuedAt, waitedMs, behind }, look);
@@ -187,9 +231,20 @@ export class WorkPool {
         await sleep(this.pollMs, signal);
       } catch (error) {
         this.leave(id);
+        try {
+          this.tx(() => waited(0, this.now()));
+        } catch {
+          // closed or busy: the wait then reads as the time of what it was in
+        }
         throw error;
       }
     }
+  }
+
+  /** Keeps a wait nobody else reports for the task it was in. Inside a transaction. */
+  private keepWait(ask: WorkAsk, wait: WorkWait): void {
+    if (ask.taskId !== undefined && wait.behind.length > 0)
+      insertWait(this.db, ask.taskId, wait);
   }
 
   private enqueue(id: string, ask: WorkAsk): number {
@@ -243,7 +298,7 @@ export class WorkPool {
     };
     const { now } = rule;
     let found = lookAt(rowsToLookAt(this.db, rule), id, rule);
-    for (const gone of found.gone) deleteEntry(this.db, gone);
+    for (const gone of found.gone) this.dropGone(gone);
     if (found.missing) {
       // Another process took this row for stale while this one could not look: it waits anew.
       this.enqueue(id, ask);

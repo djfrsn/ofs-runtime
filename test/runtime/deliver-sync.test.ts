@@ -85,7 +85,7 @@ describe("a delivery that syncs with its target branch", BESIDE, () => {
     );
     const show = await cli(["show", id, "--times"], s.opts);
     expect(show.out).toContain(
-      "target syncs (runtime steps, in the runtime's time):",
+      "target syncs (runtime steps, counted as setup):",
     );
     expect(show.out).toMatch(
       /deliver #1 attempt 1: merged main \([0-9a-f]{12}\) as [0-9a-f]{12}, .* of it the fetch/,

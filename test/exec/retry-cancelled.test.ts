@@ -246,7 +246,7 @@ describe("a retry after a cancel is refused, and says why", () => {
 });
 
 describe("the times of a task cancelled at an open gate", () => {
-  it("count no wait while it is cancelled, and the wait again after its retry", async () => {
+  it("count as waiting for a person, cancelled or at its gate", async () => {
     const t = setup();
     await t.executor.run(t.id);
     const [gate] = openGates(t);
@@ -265,7 +265,8 @@ describe("the times of a task cancelled at an open gate", () => {
       return { ...e, time: time.toISOString() };
     });
     const { task } = taskTimes(events, t.store.turns(t.id));
-    expect(task.gateMs).toBe(30_000);
-    expect(task.noRunnerMs).toBe(100_000);
+    // A person decides both: whether it is taken up again, and what the gate is answered.
+    expect(task.kinds.approval).toBe(130_000);
+    expect(task.wallMs).toBe(130_000);
   });
 });

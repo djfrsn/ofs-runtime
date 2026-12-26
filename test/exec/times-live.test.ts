@@ -14,14 +14,9 @@ import { retimed, runTimesSample } from "./times-sample.js";
 
 const ctx = useTempHome();
 
-/** The parts a row's wall time is made of. */
+/** The kinds a row's wall time is made of. */
 const parts = (row: TimesRow) =>
-  row.agentMs +
-  row.checksMs +
-  row.commandsMs +
-  row.gateMs +
-  row.noRunnerMs +
-  row.runtimeMs;
+  Object.values(row.kinds).reduce((ms, kind) => ms + kind, 0);
 
 /** The sample's log cut after its first `turn.started`: a task whose first turn is in flight. */
 function untilFirstTurn(events: OfsEvent[]): OfsEvent[] {
@@ -41,6 +36,9 @@ function openTurnOf(events: OfsEvent[]) {
     at: Date.parse(last.time),
   };
 }
+
+/** A runner has the task, and the machine says nothing more of it. */
+const live = { waits: [] };
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -63,7 +61,7 @@ describe("taskTimes and the turn that is running now", () => {
     const events = untilFirstTurn(retimed(run.events));
     const { sessionKey, startedEvent, at } = openTurnOf(events);
     const now = at + 40 * 60_000;
-    const live = {
+    const turn = {
       sessionKey,
       startedEvent,
       toolCalls: [
@@ -72,7 +70,7 @@ describe("taskTimes and the turn that is running now", () => {
         running("npx vitest run test", at + 700_000),
       ],
     };
-    const times = taskTimes(events, [], { now, running: live });
+    const times = taskTimes(events, [], { now, live, running: turn });
     expect(times.running).toEqual({
       sessionKey,
       startedAt: iso(at),
@@ -89,10 +87,7 @@ describe("taskTimes and the turn that is running now", () => {
       turns: 0,
       turnsUnfinished: 0,
       turnsRunning: 1,
-      agentMs: 2_400_000,
-      toolMs: 2_240_000,
-      modelMs: 160_000,
-      unsplitMs: 0,
+      kinds: { commands: 2_240_000, thinking: 160_000, agent: 0 },
     });
     expect(times.task.turnsRunning).toBe(1);
     // The task is counted to the moment of the report, and the parts of a row still add up.
@@ -100,7 +95,11 @@ describe("taskTimes and the turn that is running now", () => {
     for (const row of [times.beforeFirstStage, ...times.visits])
       expect(parts(row)).toBe(row.wallMs);
     // A report made a minute later says the same turn has run a minute longer.
-    const later = taskTimes(events, [], { now: now + 60_000, running: live });
+    const later = taskTimes(events, [], {
+      now: now + 60_000,
+      live,
+      running: turn,
+    });
     expect(later.running?.ms).toBe(2_460_000);
     expect(later.task.wallMs).toBe(times.task.wallMs + 60_000);
     const text = renderTaskTimes("t-live", times);
@@ -129,17 +128,20 @@ describe("taskTimes and the turn that is running now", () => {
     );
   });
 
-  it("says a running turn has no split when its runner recorded no tool call", async () => {
+  it("counts a running turn without a tool call as thinking", async () => {
     const run = await runTimesSample(ctx.home);
     const events = untilFirstTurn(retimed(run.events));
     const { sessionKey, startedEvent, at } = openTurnOf(events);
     const times = taskTimes(events, [], {
       now: at + 90_000,
+      live,
       running: { sessionKey, startedEvent, toolCalls: [] },
     });
     expect(times.running).toMatchObject({ ms: 90_000, toolCalls: 0 });
     expect(times.running?.toolMs).toBeUndefined();
-    expect(times.task).toMatchObject({ unsplitMs: 90_000, toolMs: 0 });
+    expect(times.task).toMatchObject({
+      kinds: { thinking: 90_000, commands: 0, agent: 0 },
+    });
     expect(renderTaskTimes("t-live", times)).toContain(
       "0 tool calls recorded so far, no tool call of it carries times",
     );
@@ -151,6 +153,7 @@ describe("taskTimes and the turn that is running now", () => {
     const { sessionKey, startedEvent, at } = openTurnOf(events);
     const times = taskTimes(events, [], {
       now: at + 5000,
+      live,
       running: { sessionKey, startedEvent, toolCalls: [] },
     });
     const text = renderTaskTimes("t-fresh", times);
@@ -183,6 +186,7 @@ describe("taskTimes and a call that ran for nobody", () => {
     const { sessionKey, startedEvent, at } = openTurnOf(events);
     const times = taskTimes(events, [], {
       now: at + 600_000,
+      live,
       running: {
         sessionKey,
         startedEvent,
@@ -192,7 +196,9 @@ describe("taskTimes and a call that ran for nobody", () => {
     // The call never ran: it is in the count of recorded calls, in no open call and in no time.
     expect(times.running).toMatchObject({ toolCalls: 1, openToolCalls: 0 });
     expect(times.running?.toolMs).toBe(0);
-    expect(times.task).toMatchObject({ toolMs: 0, modelMs: 600_000 });
+    expect(times.task).toMatchObject({
+      kinds: { commands: 0, thinking: 600_000 },
+    });
     expect(times.commands).toEqual([
       { command: "rm -rf /", runs: 1, timedRuns: 0, ms: 0 },
     ]);
@@ -209,6 +215,7 @@ describe("taskTimes and a call that ran for nobody", () => {
     // minute is not the tools', because nothing ran.
     const times = taskTimes(events, [], {
       now: at + 600_000,
+      live,
       running: {
         sessionKey,
         startedEvent,
@@ -217,7 +224,9 @@ describe("taskTimes and a call that ran for nobody", () => {
     });
     expect(times.running).toMatchObject({ toolCalls: 1, openToolCalls: 0 });
     expect(times.running?.toolMs).toBe(0);
-    expect(times.task).toMatchObject({ toolMs: 0, modelMs: 600_000 });
+    expect(times.task).toMatchObject({
+      kinds: { commands: 0, thinking: 600_000 },
+    });
     expect(times.commands).toEqual([
       { command: "rm -rf /", runs: 1, timedRuns: 0, ms: 0 },
     ]);
@@ -238,6 +247,7 @@ describe("taskTimes and a call that ran for nobody", () => {
     };
     const times = taskTimes(events, [], {
       now: at + 600_000,
+      live,
       running: { sessionKey, startedEvent, toolCalls: [waiting] },
     });
     expect(times.running).toMatchObject({ toolCalls: 1, openToolCalls: 0 });
@@ -260,6 +270,7 @@ describe("taskTimes and a record that is not the turn running now", () => {
     // same, the `turn.started` it names is not, so it is not this turn.
     const times = taskTimes(events, [], {
       now: at + 40 * 60_000,
+      live,
       running: {
         sessionKey,
         startedEvent: "e-earlierone",
@@ -271,26 +282,27 @@ describe("taskTimes and a record that is not the turn running now", () => {
     expect(times.commands).toEqual([]);
   });
 
-  it("reports a turn whose runner died as a turn that did not return, however late the report is made", async () => {
+  it("counts the time since a runner died as a wait for the next one", async () => {
     const run = await runTimesSample(ctx.home);
     const events = untilFirstTurn(retimed(run.events));
     const { at } = openTurnOf(events);
     // No record of a live runner reaches the report: the runner that wrote one no longer holds
-    // the task's lease (`times-running.test.ts`), so the report is the one the log alone gives.
+    // the task's lease (`times-running.test.ts`).
     const times = taskTimes(events, [], { now: at + 40 * 60_000 });
     expect(times.running).toBeUndefined();
     expect(times.task.turnsRunning).toBe(0);
-    expect(times.task.agentMs).toBe(0);
+    // The log ends with the turn's start, so nothing says how long the runner lived. From there
+    // on the task waits for a runner to take it.
+    expect(times.task.kinds.agent).toBe(0);
+    const waited = times.visits.at(-1)?.attempts.at(-1)?.stretches.at(-1);
+    expect(waited).toEqual({ kind: "machine-wait", start: iso(at) });
     expect(times.task.wallMs).toBe(
-      Date.parse(times.endedAt ?? "") - Date.parse(times.startedAt ?? ""),
+      at + 40 * 60_000 - Date.parse(times.startedAt ?? ""),
     );
     const text = renderTaskTimes("t-dead", times);
-    expect(text).toContain("(its first and last event)");
+    expect(text).toContain(
+      "(its first event and the time of this report: the task has not ended)",
+    );
     expect(text).not.toContain("running");
-    // However much later it is made, it is the same report.
-    expect(renderTaskTimes("t-dead", taskTimes(events, [], {}))).toBe(text);
-    expect(
-      renderTaskTimes("t-dead", taskTimes(events, [], { now: at + 1 })),
-    ).toBe(text);
   });
 });

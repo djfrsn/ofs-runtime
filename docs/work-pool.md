@@ -274,7 +274,9 @@ factory and the check's or stage's name; for `ofs exec` its words with paths lef
 time, processor time of its process tree, the units it held and the units in use beside it,
 how long it waited, and its exit code. At most 200 commands, the last 20 runs of each, nothing
 older than 14 days. `ofs pool --history` reads it. A wait of a task's check or command is also
-an event of that task, `work.waited` ([`events.md`](events.md)).
+an event of that task, `work.waited` ([`events.md`](events.md)). The wait of an `ofs exec` in a task is
+kept in `runtime.db` as well (`work_waits`, 14 days), until the task's runner writes the same event
+when the step is over: the row is working data, and the task's log is what keeps the wait.
 
 ## Checked
 
