@@ -121,6 +121,7 @@ groups:
     title: 'Conversation results: thinking with Claude Code, three secret-file gaps'
     after:
     - X-conversation-results
+    done: true
   - key: X-conversation-thinking
     title: 'Conversation: thinking as the highlight, calls folded between thoughts'
     after:
