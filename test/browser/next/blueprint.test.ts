@@ -38,6 +38,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["gate", /The scope is not clear from the request\./],
   ["landing", /12 stages · 30 routes/],
   ["landing-stage", /Goes back to/i],
+  ["groups", /12 stages · 30 routes/],
   ["decides", /A person decides\s*ship\s*rework/],
   ["end", /A task that arrives here is complete\./],
   ["chosen-icons", /Stage · worker /],

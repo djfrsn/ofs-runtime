@@ -14,6 +14,7 @@ import type { BlueprintCheckpointsResponse } from "../../../../src/ui/server/api
 import { BLUEPRINT_CHECKPOINTS } from "./seed-checkpoints.ts";
 import {
   FORTY,
+  GROUPED,
   LANDING,
   madeUpBlueprint,
   madeUpGate,
@@ -313,6 +314,7 @@ export const STATES: readonly (readonly [string, PageState])[] = [
       at: "stage:land",
     }),
   ],
+  ["groups", state("A factory whose file names groups", GROUPED)],
   ["stage", state("A stage chosen", NESTED, { at: "stage:triage" })],
   ["scope", state("A scope chosen", NESTED, { at: "stage:work" })],
   ["gate", state("A gate chosen", NESTED, { at: "gate:triage/scoping" })],

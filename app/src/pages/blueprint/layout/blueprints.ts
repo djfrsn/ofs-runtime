@@ -356,3 +356,26 @@ export const FORTY = madeUpBlueprint(
     return madeUpStage(name, [next(1)]);
   }),
 );
+
+const LABELS = new Map([
+  ["implement", "Build"],
+  ["review", "Build"],
+  ["pages-changed", "Prepare"],
+  ["walkthrough", "Prepare"],
+  ["deliver", "Prepare"],
+  ["ship", "Land"],
+  ["land", "Land"],
+  ["merge", "Land"],
+  ["broken", "Repair main"],
+  ["mended", "Repair main"],
+  ["mend", "Repair main"],
+]);
+
+/** The factory that lands its work, with the labels of the design in its file. */
+export const GROUPED: MapBlueprintView = {
+  ...LANDING,
+  stages: LANDING.stages.map((stage) => {
+    const group = LABELS.get(stage.name);
+    return group === undefined ? stage : { ...stage, group };
+  }),
+};

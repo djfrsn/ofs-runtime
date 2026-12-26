@@ -19,6 +19,7 @@ const BLUEPRINT_KIT = [
       "a scope closed",
       "checkpoints at stages and at a scope",
       "a name in several lines",
+      "a group open, one closed, and the label of a stage outside",
     ],
   },
   {
@@ -54,6 +55,7 @@ const BLUEPRINT_PAGE = {
     "A blueprint with a scope",
     "A factory that lands its own work",
     "A stage with routes back chosen",
+    "A factory whose file names groups",
     "A stage chosen",
     "A scope chosen",
     "A gate chosen",

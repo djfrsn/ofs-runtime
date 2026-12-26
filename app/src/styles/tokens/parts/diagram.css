@@ -8,6 +8,14 @@
   --ofs-size-diagram-head: 38px;
   /* Around the lines of a scope's name: one line with it is as high as the head. */
   --ofs-pad-diagram-head: 10px 0;
+  /* The label over a card: a line of it, and from it to the card. */
+  --ofs-size-diagram-tag: 16px;
+  --ofs-gap-diagram-tag: 2px;
+  /* The box of a group: a step from the canvas, darker in light and lighter in dark. */
+  --ofs-surface-diagram-group: light-dark(
+    var(--ofs-surface-active),
+    var(--ofs-surface-window)
+  );
   --ofs-size-diagram-tile: 26px;
   --ofs-pad-diagram-face: 0 10px;
   --ofs-pad-diagram-strip: 0 12px;

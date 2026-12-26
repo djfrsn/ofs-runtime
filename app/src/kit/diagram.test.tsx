@@ -109,6 +109,53 @@ test("a scope is closed by a button of its own, and every route is asked for by 
   expect(onChange.mock.calls).toEqual([[true]]);
 });
 
+test("a group is one button: it opens and closes, is never chosen, and closed says what is in it", () => {
+  const onSelect = vi.fn();
+  const onToggle = vi.fn();
+  const draw = (open: boolean) => (
+    <Diagram
+      label="A drawing"
+      width={300}
+      height={200}
+      nodes={[
+        {
+          ...BOX,
+          id: "group",
+          drawn: "group",
+          name: ["Build"],
+          what: "Group",
+          icon: "blueprint",
+          open,
+          note: open ? undefined : "2 stages",
+          running: open ? 0 : 1,
+          decides: !open,
+        },
+      ]}
+      lines={[]}
+      selected={undefined}
+      onSelect={onSelect}
+      onToggle={onToggle}
+    />
+  );
+  const { container, rerender } = render(draw(true));
+  const button = screen.getByRole("button", { name: "Group Build" });
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(button.querySelector('[data-icon="gather"]')).not.toBeNull();
+  expect(container.querySelectorAll(".kit-diagram-frame")).toHaveLength(1);
+  button.focus();
+  fireEvent.click(button);
+  expect(onToggle.mock.calls).toEqual([["group"]]);
+  expect(onSelect).not.toHaveBeenCalled();
+  rerender(draw(false));
+  const closed = screen.getByRole("button", {
+    name: "Group Build, 2 stages, 1 task here, a person decides inside",
+  });
+  expect(closed.getAttribute("aria-expanded")).toBe("false");
+  expect(closed.querySelector('[data-icon="spread"]')).not.toBeNull();
+  expect(container.querySelectorAll(".kit-diagram-frame")).toHaveLength(0);
+  expect(document.activeElement).toBe(closed);
+});
+
 test("what is chosen says so; a line has its strength and the arrow of it", () => {
   const { container } = drawn("plan");
   expect(

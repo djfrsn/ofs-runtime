@@ -19,11 +19,22 @@ export interface NextWords {
   readonly lines: readonly string[];
 }
 
+/** The label of a stage that stands in no box of its group, over its card. */
+interface DrawnTag {
+  readonly lines: readonly string[];
+  /** How far from the card's left edge it begins, and how much room it has over the card. */
+  readonly x: number;
+  readonly h: number;
+}
+
 export interface DrawnNode extends Box {
-  /** `start:root`, `end:root` or `stage:<name>`. */
+  /** `start:root`, `end:root`, `stage:<name>`, or `group:<its first stage>`. */
   readonly id: string;
-  /** `scope` is a stage that holds others: a box around them, or a card while it is closed. */
-  readonly kind: "start" | "end" | "stage" | "scope";
+  /**
+   * `scope` is a stage that holds others: a box around them, or a card while it is closed. A
+   * `group` is drawn in the same two ways and is no stage: a label in the file makes it.
+   */
+  readonly kind: "start" | "end" | "stage" | "scope" | "group";
   /** The scope it stands in: `root`, or the name of a scope stage. */
   readonly scope: string;
   /** The stage's name; of a start and an end none. */
@@ -32,9 +43,12 @@ export interface DrawnNode extends Box {
   readonly name: readonly string[];
   /** Beside the path: a smaller card. */
   readonly small: boolean;
-  /** A scope drawn as a box around what it holds. */
+  /** A scope or a group drawn as a box around what it holds. */
   readonly open: boolean;
-  /** How far from its left edge the name of an open scope begins: clear of the path's line. */
+  /** The stages a group holds. */
+  readonly members?: readonly string[] | undefined;
+  readonly tag?: DrawnTag | undefined;
+  /** How far from its left edge the name of a box begins: clear of the path's line. */
   readonly inset: number;
   readonly next?: NextWords | undefined;
   /** Its marks have a line under the name, which needs the whole width. */
@@ -108,6 +122,9 @@ export const METRICS = {
   apart: 44,
   heading: 26,
   between: 10,
+  /** The label over a stage outside its group: a line of it, and from it to the card. */
+  tagLine: 16,
+  tagGap: 2,
   /** Around the whole drawing. */
   around: 8,
   /** The least and the most a card is wide in a narrow window. */

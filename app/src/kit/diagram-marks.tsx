@@ -30,8 +30,11 @@ export interface DiagramNode extends Place {
   readonly id: string;
   readonly w: number;
   readonly h: number;
-  /** A start or an end; a stage's card; a scope as a box around what it holds. */
-  readonly drawn: "pill" | "card" | "box";
+  /**
+   * A start or an end; a stage's card; a scope as a box around what it holds; a group, which
+   * `open` says is a box or a card, and which a press opens or closes and never chooses.
+   */
+  readonly drawn: "pill" | "card" | "box" | "group";
   /** What it is, read with its name: "Stage". */
   readonly what: string;
   /** Its name in the lines it is drawn in: the caller made room for them. */
@@ -40,6 +43,10 @@ export interface DiagramNode extends Place {
   readonly known?: string | undefined;
   readonly icon: IconName;
   readonly hue?: Hue | undefined;
+  /** Over its card, for one that stands outside its group: the group's name. */
+  readonly tag?:
+    | { readonly x: number; readonly lines: readonly string[] }
+    | undefined;
   /** Beside the path: a smaller card. */
   readonly small?: boolean;
   /** Its marks have a line of their own under the name. */
@@ -62,7 +69,7 @@ export interface DiagramNode extends Place {
     | undefined;
   /** The checkpoints a task comes to when it leaves here, by name. */
   readonly checkpoints?: readonly string[] | undefined;
-  /** A scope: whether what it holds is drawn. A button changes that. */
+  /** A scope or a group: whether what it holds is drawn. A button changes that. */
   readonly open?: boolean | undefined;
   /** A way leads there from what is chosen. */
   readonly near?: boolean;

@@ -1014,6 +1014,8 @@ export interface MapStageView {
   icon?: StageIcon;
   /** `x-ofs.ui.tint`, when the factory names one the control room has. */
   tint?: StageTint;
+  /** `x-ofs.group`: the name of the group the stage is drawn in. */
+  group?: string;
 }
 
 export interface MapScopeView {

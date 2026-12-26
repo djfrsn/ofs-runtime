@@ -34,14 +34,7 @@ import { useServices } from "../../shell/services.ts";
 import { checkpointsQuery, marksOf } from "./checkpoints.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
 import { readBlueprint } from "./layout/routes.ts";
-import {
-  chosenOf,
-  closedBeside,
-  diagramOf,
-  plural,
-  scopesAround,
-  stageId,
-} from "./model.ts";
+import { chosenOf, closedBeside, diagramOf, plural, stageId } from "./model.ts";
 import { ToFix, toFixCount } from "./pane-parts.tsx";
 import { Pane } from "./panes.tsx";
 import {
@@ -180,8 +173,8 @@ function Drawn(props: {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const reads = useMemo(() => readBlueprint(blueprint), [blueprint]);
   const closed = useMemo(
-    () => closedBeside(blueprint, folded, chosen),
-    [blueprint, chosen, folded],
+    () => closedBeside(blueprint, reads, folded, chosen),
+    [blueprint, reads, chosen, folded],
   );
   const drawing = useMemo(
     () => layoutBlueprint(blueprint, { narrow, closed, reads }),
@@ -206,8 +199,8 @@ function Drawn(props: {
   const select = (id: string | undefined) => {
     if (id !== undefined) setOpen(true);
     else if (window.innerWidth < PHONE) setOpen(false);
-    // A scope that is opened for a stage in it stays open after it.
-    setFolded(closedBeside(blueprint, closed, chosenOf(blueprint, id)));
+    // A scope or a group that is opened for a stage in it stays open after it.
+    setFolded(closedBeside(blueprint, reads, closed, chosenOf(blueprint, id)));
     go(id);
   };
   // The row of the panel that was pressed goes with what the panel showed: the drawing has the focus.
@@ -219,16 +212,14 @@ function Drawn(props: {
     if (drawnId !== undefined) focusDrawn(drawnId);
   }, [drawnId]);
   const toggle = (id: string) => {
-    const name = blueprint.stages.find((one) => stageId(one.name) === id)?.name;
-    if (name === undefined) return;
+    // A scope is known by its stage's name, a group by its id.
+    const name =
+      blueprint.stages.find((one) => stageId(one.name) === id)?.name ?? id;
     const next = new Set(closed);
     if (!next.delete(name)) next.add(name);
     setFolded(next);
-    if (
-      next.has(name) &&
-      chosen?.kind === "stage" &&
-      scopesAround(blueprint, chosen.stage).includes(name)
-    )
+    // What is chosen went into what was closed.
+    if (closedBeside(blueprint, reads, next, chosen).size < next.size)
       go(undefined);
   };
   // Escape lets go of what is chosen, wherever the focus is on the page.

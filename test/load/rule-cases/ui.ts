@@ -69,3 +69,32 @@ export const UI_CASES: Case[] = [
     expect: [["schema/unknown-property", IMPL]],
   },
 ];
+
+/** `x-ofs.group`, the name of the group a stage is drawn in. */
+export const GROUP_CASES: Case[] = [
+  {
+    name: "group: a name",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "group"], "Build the change"),
+    expect: [],
+  },
+  {
+    name: "group: an empty name",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "group"], " "),
+    expect: [["schema/pattern", F]],
+  },
+  {
+    name: "group: not a name",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "group"], ["Build"]),
+    expect: [["schema/type", F]],
+  },
+  {
+    name: "group: on a gate, which is in its stage's",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "group"], "Build"),
+    expect: [["schema/unknown-property", F]],
+  },
+];

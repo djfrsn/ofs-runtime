@@ -3,15 +3,20 @@
  * leave there, and at the last the routes that run beside everything. What a scope holds is laid
  * out first, by the same rules, and then placed as one part.
  */
+import { BoxSheet } from "./boxes.ts";
 import {
   type Body,
   type Context,
+  groupCard,
   isOpen,
   scopeBox,
   stageCard,
 } from "./cards.ts";
-import { type Aside, type Group, groupsOf } from "./columns.ts";
+import { type Aside, boxEdges, type Group, groupsOf } from "./columns.ts";
+import { folded } from "./fold.ts";
+import { laneLook, underBoxes } from "./lane-looks.ts";
 import { type DrawnNode, METRICS, round } from "./geometry.ts";
+import type { LabelGroup } from "./label-groups.ts";
 import { drawLinks, type Link, linksOf } from "./lanes.ts";
 import {
   atLimit,
@@ -22,9 +27,10 @@ import {
   pillPart,
   pointPart,
   rightOf,
+  tagOf,
 } from "./part.ts";
 import type { ScopeRead } from "./routes.ts";
-import { idsOf, ownEnds, type Placed, Sheet } from "./sheet.ts";
+import { idsOf, ownEnds, type Placed } from "./sheet.ts";
 
 const { step, close, indent, beside, column: between, lane } = METRICS;
 
@@ -35,7 +41,7 @@ interface Column {
   after: number;
 }
 
-class ScopeLayout extends Sheet {
+class ScopeLayout extends BoxSheet {
   private readonly parts = new Map<string, Part>();
   private readonly columns: Column[] = [];
   /** Where the line from a detour to one in another column runs. */
@@ -47,24 +53,23 @@ class ScopeLayout extends Sheet {
   private readonly width: number;
   /** It stands inside another: its start and its end are points on the path's line. */
   private readonly nested: boolean;
+  /** Every group of the scope, by its id: a closed one is a card on the path. */
+  private readonly named: ReadonlyMap<string, LabelGroup>;
+  /** In a narrow window: what a stage in a box leads to outside of it stands under the box. */
+  private readonly put: ReadonlySet<string>;
+  private readonly later: Aside[] = [];
 
   constructor(ctx: Context, read: ScopeRead, width: number, nested: boolean) {
-    super(read);
+    super(folded(read, ctx.closed));
+    this.named = new Map(read.groups.map((group) => [group.id, group]));
     this.ctx = ctx;
     this.width = width;
     this.nested = nested;
     this.rail = ctx.narrow ? METRICS.rail : width / 2;
-    this.groups = groupsOf(read, nested);
-    const asides = new Set(
-      this.groups.flatMap((group) => group.inOrder.map((one) => one.stage)),
-    );
-    // In a narrow window the way back to the path runs beside it, like the other routes.
-    this.links = linksOf(
-      read.routes.filter(
-        ({ role, target }) =>
-          role === "other" ||
-          (ctx.narrow && role === "detour" && !asides.has(target)),
-      ),
+    this.groups = groupsOf(this.read, nested);
+    this.put = new Set(ctx.narrow ? underBoxes(this.read) : []);
+    this.links = linksOf(this.read.routes, (route) =>
+      laneLook(this.read, route, ctx.narrow, this.put),
     );
   }
 
@@ -83,8 +88,14 @@ class ScopeLayout extends Sheet {
     for (const [at, stage] of read.path.entries()) {
       const made = path[at];
       if (made === undefined) continue;
-      const top = this.nodes.length === 0 && above === undefined;
-      const part = this.stand(stage, made, 0, top ? 0 : this.bottom + step);
+      const first = this.nodes.length === 0 && above === undefined;
+      let top = first ? 0 : this.bottom + step;
+      const box = read.groups.find((group) => group.path[0] === stage);
+      if (box !== undefined) {
+        const parts = path.slice(at, at + box.path.length);
+        top = this.openBox(box, top, parts, this.ctx.narrow);
+      }
+      const part = this.stand(stage, made, 0, top);
       const routes = this.routes("path", name, stage);
       if (this.nested && name === "start")
         enter = {
@@ -119,6 +130,9 @@ class ScopeLayout extends Sheet {
   }
 
   private make(name: string, width: number, small: boolean): Part | undefined {
+    const group = this.named.get(name);
+    if (group !== undefined)
+      return groupCard(this.ctx, this.read.name, group, width);
     const stage = this.ctx.stages.get(name);
     if (stage === undefined) return undefined;
     if (!isOpen(this.ctx, stage))
@@ -223,11 +237,22 @@ class ScopeLayout extends Sheet {
 
   /** What stands beside stage number `under` of the path. */
   private beside(under: number): void {
-    for (const group of this.groups) {
-      if (group.under !== under) continue;
-      if (this.ctx.narrow) this.setIn(group);
+    const here = this.groups.filter((group) => group.under === under);
+    const ends = this.endsBox(this.read.path[under]);
+    const holds = here.some((group) => group.inOrder.some((a) => a.inside));
+    if (ends && !holds) this.closeBox(this.ctx.narrow);
+    for (const group of here) {
+      if (ends && group.starts) this.finishBox();
+      if (this.ctx.narrow) this.setIn(group, ends);
       else for (const row of group.rows) this.row(group, row);
     }
+    if (ends) this.finishBox();
+  }
+
+  /** Ends the box, with what had to wait for that under it. */
+  private finishBox(): void {
+    this.closeBox(this.ctx.narrow);
+    for (const aside of this.later.splice(0)) this.branch(aside, indent);
   }
 
   // In a wide window: columns at the right of the path.
@@ -246,10 +271,12 @@ class ScopeLayout extends Sheet {
         held.before = Math.max(held.before, part.rail - part.box.x);
         held.after = Math.max(held.after, rightOf(part) - part.rail);
       }
+    const edges = boxEdges(this.read, this.groups);
     let x = Math.max(this.width, ...path.map(rightOf)) + beside;
-    for (const column of this.columns) {
+    for (const [at, column] of this.columns.entries()) {
       column.rail = x + column.before;
       x = column.rail + column.after + between;
+      if (edges.has(at)) x += METRICS.pad;
     }
   }
 
@@ -281,15 +308,18 @@ class ScopeLayout extends Sheet {
       top += METRICS.heading;
     }
     const channels = this.channels(row);
-    const heights = row.map((one) => this.parts.get(one.stage)?.box.h ?? 0);
-    const foot = top + Math.max(...heights) + METRICS.firstChannel;
+    const parts = row.flatMap((one) => this.parts.get(one.stage) ?? []);
+    // The cards of a row begin at one height, under the labels some have over them.
+    const tags = Math.max(...parts.map(tagOf));
+    const heights = parts.map((part) => part.box.h - tagOf(part));
+    const foot = top + tags + Math.max(...heights) + METRICS.firstChannel;
     const under = (key: string) =>
       foot + (channels.get(key) ?? 0) * METRICS.channel;
     for (const aside of row) {
       const part = this.parts.get(aside.stage);
       if (part === undefined) continue;
       const x = (this.columns[aside.column]?.rail ?? 0) - part.rail;
-      const made = this.stand(aside.stage, part, x, top, {
+      const made = this.stand(aside.stage, part, x, top + tags - tagOf(part), {
         aside: true,
         under: aside.clear ? undefined : under,
       });
@@ -355,14 +385,18 @@ class ScopeLayout extends Sheet {
 
   // In a narrow window: set in under the stage they leave.
 
-  private setIn(group: Group): void {
+  private setIn(group: Group, endsBox: boolean): void {
     const trees = group.rows[0] ?? [];
     if (group.starts) {
       const y = this.bottom + step;
       this.headings.push({ x: indent, y });
       this.bottom = y + METRICS.heading - close;
     }
-    for (const tree of trees) this.branch(tree, indent);
+    for (const tree of trees) {
+      if (!tree.inside && endsBox) this.closeBox(true);
+      if (this.put.has(tree.stage)) this.later.push(tree);
+      else this.branch(tree, indent);
+    }
   }
 
   /** A detour with those it leads to: the first goes on straight under it, after the others. */
@@ -370,8 +404,13 @@ class ScopeLayout extends Sheet {
     const width = Math.max(120, this.width - x);
     const part = this.make(aside.stage, width, true);
     if (part === undefined) return;
-    const { stage, parent, children } = aside;
-    const from = parent === undefined ? undefined : this.stands.get(parent);
+    const { stage, parent } = aside;
+    const children = aside.children.filter((one) => !this.put.has(one.stage));
+    this.later.push(...aside.children.filter((one) => this.put.has(one.stage)));
+    const from =
+      parent === undefined || this.put.has(stage)
+        ? undefined
+        : this.stands.get(parent);
     const made = this.stand(
       stage,
       part,
@@ -419,11 +458,18 @@ class ScopeLayout extends Sheet {
   private extent() {
     if (!this.ctx.narrow) this.rejoin();
     const stands = [...this.stands.values()].map((stand) => stand.part);
+    const { boxes } = this;
     const loops = this.links.some((link) => link.source === link.target);
     return {
-      left: Math.min(0, ...stands.map((part) => part.box.x)),
-      right:
+      left: Math.min(
+        0,
+        ...stands.map((part) => part.box.x),
+        ...boxes.map((box) => box.x),
+      ),
+      right: Math.max(
         Math.max(this.width, ...stands.map(rightOf)) + (loops ? lane + 6 : 0),
+        ...boxes.map((box) => box.x + box.w),
+      ),
     };
   }
 }
@@ -437,6 +483,7 @@ export function layScope(ctx: Context, name: string, width: number): Body {
     ends: false,
     detours: [],
     starts: [],
+    groups: [],
   };
   return new ScopeLayout(ctx, read, width, false).body();
 }

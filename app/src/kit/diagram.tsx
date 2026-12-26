@@ -4,9 +4,17 @@
  * can be chosen, by a press and by the keyboard; the lines are for the eye, and a list beside the
  * drawing, which the page gives, says what each is.
  */
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Switch } from "./choice.tsx";
 import { type DiagramLine, type DiagramNode, Lines } from "./diagram-marks.tsx";
+import { Group } from "./diagram-group.tsx";
 import { Frame, Node } from "./diagram-node.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -96,6 +104,34 @@ export const focusDrawn = (id: string) =>
 export const inDrawing = (element: Element) =>
   element.closest(".kit-diagram") !== null;
 
+/** What is over the lines, in the order the keyboard comes to it. */
+const Nodes = (props: {
+  readonly nodes: readonly DiagramNode[];
+  readonly over: RefObject<HTMLElement | null>;
+  readonly selected: string | undefined;
+  readonly onSelect: (id: string) => void;
+  readonly onToggle?: (id: string) => void;
+}) =>
+  props.nodes.map((node) =>
+    node.drawn === "group" ? (
+      <Group
+        key={node.id}
+        node={node}
+        over={props.over}
+        onToggle={props.onToggle}
+      />
+    ) : (
+      <Node
+        key={node.id}
+        node={node}
+        over={props.over}
+        selected={node.id === props.selected}
+        onSelect={props.onSelect}
+        onToggle={props.onToggle}
+      />
+    ),
+  );
+
 export function Diagram(props: {
   /** What is drawn, as its accessible name. */
   readonly label: string;
@@ -112,7 +148,7 @@ export function Diagram(props: {
   readonly selected: string | undefined;
   /** A card was chosen; with nothing, the canvas itself. */
   readonly onSelect: (id: string | undefined) => void;
-  /** Whether what a scope holds is drawn was changed. */
+  /** Whether what a scope or a group holds is drawn was changed. */
   readonly onToggle?: (id: string) => void;
   /** The switch over the drawing: whether every way is drawn. */
   readonly all?:
@@ -196,7 +232,10 @@ export function Diagram(props: {
             style={{ width, height, transform: `scale(${scale})` }}
           >
             {nodes
-              .filter((node) => node.drawn === "box")
+              .filter(
+                ({ drawn, open }) =>
+                  drawn === "box" || (drawn === "group" && open === true),
+              )
               .map((node) => (
                 <Frame
                   key={node.id}
@@ -215,16 +254,7 @@ export function Diagram(props: {
                 {text}
               </span>
             ))}
-            {nodes.map((node) => (
-              <Node
-                key={node.id}
-                node={node}
-                over={over}
-                selected={node.id === selected}
-                onSelect={onSelect}
-                onToggle={props.onToggle}
-              />
-            ))}
+            <Nodes {...props} over={over} />
           </div>
         </div>
       </div>

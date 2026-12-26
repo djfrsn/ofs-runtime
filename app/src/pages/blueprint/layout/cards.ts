@@ -3,9 +3,16 @@ import { stageName } from "../../../kit/stage-words.ts";
 import type { DrawnLine, DrawnNode, Point } from "./geometry.ts";
 import { METRICS } from "./geometry.ts";
 import type { Extent } from "./lanes.ts";
+import { type LabelGroup, membersOf } from "./label-groups.ts";
 import { boxPart, cardPart, moved, type Part, type PathEnd } from "./part.ts";
 import { countsOf, nextOf, type PlanStage, type ScopeRead } from "./routes.ts";
-import { cardWords, headEnd, headWords } from "./words.ts";
+import {
+  cardWords,
+  groupWords,
+  headEnd,
+  headWords,
+  tagWords,
+} from "./words.ts";
 
 export interface Context {
   readonly stages: ReadonlyMap<string, PlanStage>;
@@ -57,6 +64,54 @@ const base = (stage: PlanStage) => ({
 export const isOpen = ({ closed }: Context, stage: PlanStage) =>
   stage.kind === "scope" && !closed.has(stage.name);
 
+/** The label of a stage that no group holds, over its card. */
+function tagged(ctx: Context, stage: PlanStage, part: Part): Part {
+  const [node, ...held] = part.nodes;
+  const label = stage.group;
+  const inBox = ctx.reads
+    .get(stage.scope)
+    ?.groups.some((group) => membersOf(group).includes(stage.name));
+  if (node === undefined || label === undefined || inBox === true) return part;
+  const rail = part.rail - node.x;
+  // The line to the card comes from above: the label ends before it, or begins after it.
+  const x = ctx.narrow ? rail + 8 : 2;
+  const lines = tagWords(label, (ctx.narrow ? node.w : rail - 8) - x);
+  const h = lines.length * METRICS.tagLine + METRICS.tagGap;
+  return {
+    ...part,
+    nodes: [{ ...node, tag: { lines, x, h } }, ...held],
+    box: { ...part.box, y: part.box.y - h, h: part.box.h + h },
+  };
+}
+
+/** The card of a group that is closed: it stands on the path for all that the group holds. */
+export function groupCard(
+  ctx: Context,
+  scope: string,
+  group: LabelGroup,
+  width: number,
+): Part {
+  const name = groupWords(group.label, width);
+  const h = METRICS.closedH + (name.length - 1) * METRICS.line;
+  const node: DrawnNode = {
+    id: group.id,
+    kind: "group",
+    scope,
+    x: 0,
+    y: 0,
+    w: width,
+    h,
+    name,
+    members: membersOf(group),
+    small: false,
+    open: false,
+    inset: 0,
+    marksUnder: false,
+  };
+  const part = cardPart(node, h / 2);
+  return ctx.narrow ? { ...part, rail: METRICS.rail } : part;
+}
+
 export function stageCard(
   ctx: Context,
   stage: PlanStage,
@@ -91,7 +146,11 @@ export function stageCard(
     marksUnder: words.marksUnder,
   };
   const part = cardPart(node, name / 2);
-  return ctx.narrow ? { ...part, rail: METRICS.rail } : part;
+  return tagged(
+    ctx,
+    stage,
+    ctx.narrow ? { ...part, rail: METRICS.rail } : part,
+  );
 }
 
 /** The box of an open scope around `body`, its head above and its strip under it. */
@@ -126,10 +185,14 @@ export function scopeBox(ctx: Context, stage: PlanStage, body: Body): Part {
   };
   const under = (at: PathEnd | undefined) =>
     at === undefined ? undefined : { ...at, y: at.y + top };
-  return boxPart(node, {
-    ...moved(body, 0, top),
-    rail: body.rail,
-    enter: under(body.enter),
-    leave: under(body.leave),
-  });
+  return tagged(
+    ctx,
+    stage,
+    boxPart(node, {
+      ...moved(body, 0, top),
+      rail: body.rail,
+      enter: under(body.enter),
+      leave: under(body.leave),
+    }),
+  );
 }

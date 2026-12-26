@@ -57,6 +57,7 @@ describe("the drawing in a wide window and in one 375 wide", () => {
   it.each([
     "overview",
     "landing",
+    "groups",
     "three-stages",
     "forty-stages",
     "long-names",

@@ -132,6 +132,9 @@ export const placed = (part: Part, dx: number, dy: number): Part => ({
   outAt: round(part.outAt + dy),
 });
 
+/** How much of a part's box is the label over its card. */
+export const tagOf = ({ nodes }: Part) => nodes[0]?.tag?.h ?? 0;
+
 export const rightOf = ({ box }: Part) => box.x + box.w;
 
 /** The height at which a line comes in from a side. */

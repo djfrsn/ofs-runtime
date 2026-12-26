@@ -35,7 +35,7 @@ import {
 } from "./rule-cases/support.js";
 import { VISIT_LIMIT_CASES } from "./rule-cases/visit-limit.js";
 import { STATE_CASES } from "./rule-cases/states.js";
-import { UI_CASES } from "./rule-cases/ui.js";
+import { GROUP_CASES, UI_CASES } from "./rule-cases/ui.js";
 import { XOFS_CASES } from "./rule-cases/xofs.js";
 
 const cases: Case[] = [
@@ -44,6 +44,7 @@ const cases: Case[] = [
   ...SCHEMA_CASES,
   ...XOFS_CASES,
   ...UI_CASES,
+  ...GROUP_CASES,
   ...VISIT_LIMIT_CASES,
   ...CHECKPOINT_CASES,
   ...STATE_CASES,

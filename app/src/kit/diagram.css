@@ -289,6 +289,12 @@
   border-radius: var(--ofs-radius-xl);
 }
 
+/* A group of the factory's file: filled, so that it does not look like a scope. */
+.kit-diagram-frame[data-group="true"] {
+  border-color: var(--ofs-line-node);
+  background: var(--ofs-surface-diagram-group);
+}
+
 .kit-diagram-frame[data-near="true"] {
   border-color: var(--ofs-line-strong);
 }
@@ -342,6 +348,25 @@
   color: inherit;
   font-size: var(--ofs-text-mono-note-size);
   font-weight: var(--ofs-text-card-title-weight);
+}
+
+/* The name of a group is words, not an identifier as a stage's is. */
+[data-group="true"] .kit-diagram-name {
+  font: var(--ofs-text-label);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-size-diagram-line);
+}
+
+/* The label of a stage outside its group, over its card. */
+.kit-diagram-tag {
+  position: absolute;
+  bottom: 100%;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-size-diagram-tag);
+  margin-block-end: var(--ofs-gap-diagram-tag);
+  pointer-events: none;
+  white-space: pre;
 }
 
 .kit-diagram-head:is(:hover, [data-force="hover"] *) {

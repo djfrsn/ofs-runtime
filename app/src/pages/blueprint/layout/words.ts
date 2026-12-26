@@ -102,6 +102,17 @@ export function cardWords(card: {
 export const headWords = (name: string, room: number): string[] =>
   wrapped(name, room / LETTER.small);
 
+/** The label over a card, in the lines `room` holds. */
+export const tagWords = (label: string, room: number): string[] =>
+  wrapped(label, room / LETTER.quiet);
+
+/** What a closed group keeps beside its name: the marks of its tasks, a hand, and the icon. */
+const GROUP_END = 2 * NOW + 48;
+
+/** The name of a closed group on a card of `width`. */
+export const groupWords = (name: string, width: number): string[] =>
+  wrapped(name, (width - 2 * AFTER - GROUP_END) / LETTER.small);
+
 /** What stands at the end of the head: the marks, and the button that closes it. */
 export const headEnd = (counts: readonly number[]) =>
   marksRoom(counts) + NOW + BUTTON + 6;

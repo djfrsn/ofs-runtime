@@ -36,7 +36,7 @@ export function ownEnds(
             ],
           },
         ];
-  const { y, h } = part.box;
+  const { y, h } = node;
   return [
     ...(entered ? [] : end("in", part.enter, y, part.enter.y)),
     ...(left ? [] : end("out", part.leave, part.leave.y, y + h)),

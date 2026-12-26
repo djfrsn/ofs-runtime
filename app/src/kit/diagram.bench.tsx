@@ -174,7 +174,7 @@ function Drawn(props: {
       <Diagram
         label="A made-up blueprint"
         width={564}
-        height={462}
+        height={472}
         nodes={props.nodes ?? NODES}
         lines={props.lines ?? LINES}
         headings={HEADINGS}
@@ -198,6 +198,23 @@ const AT = new Map([
   ["spec", ["ready-for-review", "checked"]],
   ["work", ["change-made"]],
 ]);
+
+const CLOSED_GROUP: DiagramNode = {
+  id: "group",
+  drawn: "group",
+  open: false,
+  name: ["Repair"],
+  what: "Group",
+  icon: "blueprint",
+  note: "3 stages",
+  running: 2,
+  waiting: 1,
+  decides: true,
+  x: 44,
+  y: 408,
+  w: 268,
+  h: 56,
+};
 
 const DIAGRAM_STATES: readonly BenchState[] = [
   ...touched("drawing", () => <Drawn />),
@@ -268,6 +285,21 @@ const DIAGRAM_STATES: readonly BenchState[] = [
               }
             : node,
         )}
+      />
+    ),
+  },
+  {
+    name: "a group open, one closed, and the label of a stage outside",
+    draw: () => (
+      <Drawn
+        nodes={NODES.flatMap((node) => {
+          if (node.id === "work")
+            return [{ ...node, drawn: "group" as const, what: "Group" }];
+          if (node.id === "look")
+            return [{ ...node, tag: { x: 2, lines: ["Look first"] } }];
+          if (node.id === "broken") return [CLOSED_GROUP];
+          return [node];
+        })}
       />
     ),
   },

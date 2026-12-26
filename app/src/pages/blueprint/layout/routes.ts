@@ -4,6 +4,7 @@
  * alone, by one rule for every blueprint; a file has no field for it.
  */
 import { markBackEdges } from "./back.ts";
+import { type LabelGroup, labelGroupsOf } from "./label-groups.ts";
 
 interface PlanEdge {
   readonly to: string;
@@ -21,6 +22,8 @@ export interface PlanStage {
   readonly displayName?: string | undefined;
   readonly scope: string;
   readonly kind: "leaf" | "scope";
+  /** The name of the group its file puts it in. */
+  readonly group?: string | undefined;
   readonly gates: readonly {
     readonly name: string;
     readonly picksRoute?: boolean | undefined;
@@ -64,7 +67,7 @@ export interface Route {
   readonly role: "path" | "detour" | "other";
 }
 
-interface Detour {
+export interface Detour {
   readonly stage: string;
   /** What it is reached from: a stage of the path, `start`, or another detour. */
   readonly parent: string;
@@ -81,6 +84,8 @@ export interface ScopeRead {
   readonly detours: readonly Detour[];
   /** No route that leads on from the start comes to these. */
   readonly starts: readonly string[];
+  /** The groups its stages' labels make: none without a label. */
+  readonly groups: readonly LabelGroup[];
 }
 
 const START = "start";
@@ -277,6 +282,7 @@ function readScope(
     ends: walked.at(-1) === END,
     detours,
     starts: names.filter((name) => !placed.has(name)),
+    groups: labelGroupsOf(path, detours, (name) => stages.get(name)?.group),
   };
 }
 

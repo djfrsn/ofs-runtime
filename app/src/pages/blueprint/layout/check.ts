@@ -11,6 +11,7 @@ import {
   overlaps,
   type Point,
 } from "./geometry.ts";
+import { folded } from "./fold.ts";
 import { type Plan, readBlueprint, type Route } from "./routes.ts";
 
 /** The least a line runs before its arrow: the arrow's own length. */
@@ -48,6 +49,10 @@ const segmentsOf = (line: DrawnLine): Segment[] =>
     .slice(1)
     .map((b, at) => ({ line, box: between(line.points[at] ?? b, b) }));
 
+/** Whether `b` stands in the box of the group `a`. */
+const holds = (a: DrawnNode, b: DrawnNode) =>
+  a.open && b.stage !== undefined && a.members?.includes(b.stage) === true;
+
 function nodeProblems({ nodes, width, height }: Drawing): string[] {
   const problems: string[] = [];
   const whole = { x: 0, y: 0, w: width, h: height };
@@ -60,16 +65,35 @@ function nodeProblems({ nodes, width, height }: Drawing): string[] {
       problems.push(`${node.id} is not inside ${node.scope}`);
   }
   nodes.forEach((a, at) => {
-    for (const b of nodes.slice(at + 1))
-      if (a.scope === b.scope && overlaps(a, b))
+    for (const b of nodes.slice(at + 1)) {
+      if (holds(a, b)) {
+        if (!contains(a, b)) problems.push(`${b.id} is not inside ${a.id}`);
+      } else if (a.scope === b.scope && overlaps(a, b))
         problems.push(`${a.id} and ${b.id} overlap`);
+    }
   });
   return problems;
 }
 
-/** The boxes no line may run through: every card, and the words over the other starts. */
+/** How wide a letter of a label is taken to be. */
+const LETTER = 6.9;
+
+/** The boxes no line may run through: every card, every label over one, and the other words. */
 const solid = ({ nodes, headings }: Drawing) => [
   ...nodes.filter((node) => !node.open),
+  ...nodes.flatMap(({ id, x, y, tag }) =>
+    tag === undefined
+      ? []
+      : [
+          {
+            id: `the label of ${id}`,
+            x: x + tag.x,
+            y: y - tag.h,
+            w: LETTER * Math.max(...tag.lines.map((line) => line.length)),
+            h: tag.h,
+          },
+        ],
+  ),
   ...headings.map(({ x, y }) => ({ id: "a heading", x, y, w: 80, h: 16 })),
 ];
 
@@ -156,8 +180,14 @@ function routeProblems(
 
 /** What is wrong with `drawing` as the drawing of `plan`; nothing when it is right. */
 export function problemsOf(drawing: Drawing, plan: Plan): string[] {
+  // A closed group stands for its stages.
+  const closed = new Set(
+    drawing.nodes.flatMap(({ kind, open, id }) =>
+      kind === "group" && !open ? [id] : [],
+    ),
+  );
   const routes = [...readBlueprint(plan).values()].flatMap(
-    (scope) => scope.routes,
+    (scope) => folded(scope, closed).routes,
   );
   return [
     ...nodeProblems(drawing),

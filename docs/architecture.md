@@ -81,6 +81,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | stage | `x-ofs.proofPlan` | `{ gate, approve? }`: the stage returns an `x-proof` plan (how each acceptance criterion will be proven); a person approves it at `gate`. See [`proof.md`](proof.md). |
 | stage | `x-ofs.evidence` | `collect`: after the stage's checks and the runtime's commit, the runtime proves the approved plan in clean checkouts and records the evidence. Refuses to start without an approved plan. |
 | stage | `x-ofs.ui` | `{ icon?, tint? }`: the icon and the tint of the stage in the control room's Blueprint, each by name. It changes nothing a task does. See [Stage icons and tints](#stage-icons-and-tints). |
+| stage | `x-ofs.group` | A name: the group the stage is drawn in, in the control room's Blueprint. It changes nothing a task does. See [Groups of stages](#groups-of-stages). |
 | gate | `x-ofs.answers` | Allowed answers. `ofs answer` rejects anything else. |
 | gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. Or `requested`: it opens only when the stage's agent asks for it in the middle of its work. |
 | gate | `x-ofs.cancel` | The answers, among `x-ofs.answers` and not in `x-ofs.rework`, that cancel the task. See [`execution.md`](execution.md#gates). |
@@ -174,6 +175,27 @@ not a name, is an error of the schema, as everywhere under `x-ofs`.
 
 A tint only tells one stage from the next. It says nothing by itself, and the control room never
 shows a state by it. `examples/sample-factory` sets both.
+
+### Groups of stages
+
+A stage may name the group it is drawn in, on the control room's Blueprint page:
+
+```yaml
+stages:
+  implement:
+    x-ofs: { group: Change }
+  deliver:
+    x-ofs: { group: Change }
+```
+
+The key is optional, and it changes the drawing only: which stages a task takes, and what an agent
+is told, are the same with and without it. The name is any text that is not blank; names, and how
+many there are, are the factory's own. Stages of one scope that follow each other on the normal path
+and have the same name stand in one box, with those of their detours that have it too. A stage with a
+name anywhere else stays in its place and shows the name over its card, and so does one that is alone
+with its name. A stage without the key stands outside of every box. The page never guesses a group,
+and says nothing where there is none ([ui/blueprint.md](ui/blueprint.md)).
+`examples/review-loop-factory` names two groups.
 
 ### Worker icons
 

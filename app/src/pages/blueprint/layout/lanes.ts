@@ -7,6 +7,8 @@ import { type DrawnLine, METRICS, type Point, round } from "./geometry.ts";
 import { atLimit, comesIn, type Part, rightOf } from "./part.ts";
 import type { Route } from "./routes.ts";
 
+export type LinkLook = "detour" | "other";
+
 /** The routes from one thing to another that share a line. */
 export interface Link {
   readonly id: string;
@@ -16,6 +18,8 @@ export interface Link {
   readonly routes: readonly Route[];
   /** What its lane leads to. */
   readonly key: string;
+  /** A way to a detour or back from one is drawn also when the others are not. */
+  readonly look: LinkLook;
 }
 
 /** A part in its place, as a line finds it. */
@@ -29,9 +33,14 @@ export interface Stand {
 
 export type Stands = ReadonlyMap<string, Stand>;
 
-export function linksOf(routes: readonly Route[]): Link[] {
+/** `lookOf` says how a route is drawn in a lane; nothing for one that has a line elsewhere. */
+export function linksOf(
+  routes: readonly Route[],
+  lookOf: (route: Route) => LinkLook | undefined,
+): Link[] {
   const links = new Map<string, Route[]>();
   for (const route of routes) {
+    if (lookOf(route) === undefined) continue;
     const id = `${route.scope}:${route.source}>${route.target}${route.by === "limit" ? ":limit" : ""}`;
     links.set(id, [...(links.get(id) ?? []), route]);
   }
@@ -41,14 +50,19 @@ export function linksOf(routes: readonly Route[]): Link[] {
     const { source, target } = first;
     const limit = atLimit(list);
     const key = limit ? `${target}:limit` : target;
-    return [{ id: `${id}:other`, source, target, limit, routes: list, key }];
+    const look = list.some((route) => lookOf(route) === "detour")
+      ? "detour"
+      : "other";
+    return [
+      { id: `${id}:other`, source, target, limit, routes: list, key, look },
+    ];
   });
 }
 
 const drawn = (link: Link, points: readonly Point[]): DrawnLine => ({
   id: link.id,
   routes: link.routes.map((route) => route.id),
-  look: "other",
+  look: link.look,
   dashed: link.limit,
   to: `${link.routes[0]?.scope}:${link.target}`,
   points: points

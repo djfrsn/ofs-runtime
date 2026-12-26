@@ -66,6 +66,8 @@ const Stage = z.object({
   review: z.object({ maxDiffBytes: z.number() }).optional(),
   icon: z.string().optional(),
   tint: z.string().optional(),
+  /** The name of the group it is drawn in, as the factory's file gives it. */
+  group: z.string().optional(),
   /** Set for a review stage: its reviewer is chosen for each task. */
   reviewers: z.unknown().optional(),
   proofPlan: z.object({ gate: z.string() }).optional(),

@@ -644,6 +644,11 @@
         "ui": {
           "$ref": "#/$defs/ui",
           "description": "The icon and the tint of the stage in the control room's Blueprint; on a stage that holds nested stages, of its card's entry in the lists."
+        },
+        "group": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The name of the group the stage is drawn in, in the control room's Blueprint: neighbours on the path with one name stand in one box, with their detours of that name. It changes nothing a task does."
         }
       }
     },

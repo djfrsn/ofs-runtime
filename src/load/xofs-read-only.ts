@@ -316,7 +316,14 @@ function everyStage(scope: Scope): Stage[] {
 }
 
 /** The keys of `x-ofs` a stage that checks merged changes may have beside the setting itself. */
-const CHECK_KEYS = ["maxAttempts", "maxVisits", "turn", "session", "ui"];
+const CHECK_KEYS = [
+  "maxAttempts",
+  "maxVisits",
+  "turn",
+  "session",
+  "ui",
+  "group",
+];
 
 /** What is wrong with a stage that checks merged changes; undefined when nothing is. */
 function mergedCheckProblem(stage: Stage): string | undefined {

@@ -44,7 +44,7 @@ import {
   type RegisteredFactory,
 } from "../../registry/config.js";
 import { workerIcon } from "../../resolve/worker-icon.js";
-import { addLook } from "./map-looks.js";
+import { addGroup, addLook } from "./map-looks.js";
 import { repoLabel } from "../../registry/remote.js";
 import {
   applyRoles,
@@ -266,6 +266,7 @@ function stageView(
   if (collectsEvidence(stage)) view.collectsEvidence = true;
   if (stage.importedFrom !== undefined) view.importedFrom = stage.importedFrom;
   addLook(view, stage.ext);
+  addGroup(view, stage.ext);
   return view;
 }
 

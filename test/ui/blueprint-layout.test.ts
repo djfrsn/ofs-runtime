@@ -39,6 +39,20 @@ const NEEDS_NOTHING_ELSE = [
   "examples/review-loop-factory",
 ];
 
+it("the example that names groups is drawn with them: stages of the path, and their detours", async () => {
+  const folder = "examples/review-loop-factory";
+  const entry = { id: folder, name: folder, path: join(ROOT, folder) };
+  const { blueprint } = await factoryMap(ctx, entry);
+  if (blueprint === undefined) throw new Error("the example does not load");
+  const groups = layoutBlueprint(blueprint).nodes.filter(
+    (node) => node.kind === "group",
+  );
+  expect(groups.map(({ name, members }) => [name.join(" "), members])).toEqual([
+    ["Change", ["implement", "deliver"]],
+    ["Review by people", ["wait_for_review", "plan_fix", "fix"]],
+  ]);
+});
+
 describe("the drawing of a blueprint", () => {
   it("is tested on this repository's factory and on its examples", () => {
     expect(FOLDERS).toContain("factory");

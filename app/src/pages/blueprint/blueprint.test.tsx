@@ -30,6 +30,7 @@ test("every state of the workbench is one the page can open", () => {
     "overview",
     "landing",
     "landing-stage",
+    "groups",
     "stage",
     "scope",
     "gate",

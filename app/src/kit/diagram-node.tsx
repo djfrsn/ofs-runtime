@@ -33,7 +33,7 @@ const checkpointWords = (names: readonly string[] = []) =>
     : `${names.length === 1 ? "checkpoint" : "checkpoints"} ${names.join(", ")}`;
 
 /** All that is said of a node beside its name, in the order it is seen. */
-function saidOf(node: DiagramNode): string[] {
+export function saidOf(node: DiagramNode): string[] {
   const { running, waiting, ahead, back } = wordsOf(node);
   const next = node.next?.lines.join(" ");
   return [
@@ -45,6 +45,7 @@ function saidOf(node: DiagramNode): string[] {
     back,
     node.decides === true ? "a person decides" : "",
     checkpointWords(node.checkpoints),
+    node.tag === undefined ? "" : `group ${node.tag.lines.join(" ")}`,
   ].filter((part) => part !== "");
 }
 
@@ -75,7 +76,7 @@ const Mark = (props: {
     </Tooltip>
   );
 
-const Now = ({ node, over }: Drawn) => {
+export const Now = ({ node, over }: Drawn) => {
   const words = wordsOf(node);
   return (
     <>
@@ -126,7 +127,7 @@ const Strip = ({ node, over }: Drawn) => (
 );
 
 /** The lines of one name: the stylesheet keeps their breaks. */
-const lined = (lines: readonly string[]) => lines.join("\n");
+export const lined = (lines: readonly string[]) => lines.join("\n");
 
 const Next = ({ lines }: { readonly lines: readonly string[] }) => (
   <span className="kit-diagram-next">
@@ -217,6 +218,7 @@ export const Frame = ({
 }: Drawn & { readonly selected: boolean }) => (
   <div
     className="kit-diagram-frame"
+    data-group={node.drawn === "group"}
     data-near={node.near === true}
     data-selected={selected}
     aria-hidden="true"
@@ -275,6 +277,15 @@ export function Node(
         paddingInlineStart: box ? node.inset : undefined,
       }}
     >
+      {node.tag !== undefined && (
+        <span
+          className="kit-diagram-tag"
+          aria-hidden="true"
+          style={{ insetInlineStart: node.tag.x }}
+        >
+          {lined(node.tag.lines)}
+        </span>
+      )}
       {said.length === 0 ? (
         face
       ) : (

@@ -1,7 +1,7 @@
 /**
  * The icon and the tint a factory chooses for a stage, a scope or a gate (`x-ofs.ui`), as the
  * control room's server sends them: a name of the list is sent, one that is not in it is left out
- * and warned of, and the blueprint is drawn all the same.
+ * and warned of, and the blueprint is drawn all the same. And the group it names (`x-ofs.group`).
  */
 import {
   cpSync,
@@ -106,6 +106,30 @@ it("a name that is not in the list is a warning that names the stage, the value 
   expect(plan).not.toHaveProperty("icon");
   expect(plan?.tint).toBe("teal");
   expect(plan?.gates[0]).not.toHaveProperty("tint");
+});
+
+it("sends the group a stage names, without the space around it, and nothing for one that names none", async () => {
+  const map = await changed("groups", (text) =>
+    text
+      .replace(
+        "ui: { icon: map, tint: teal }",
+        "ui: { icon: map, tint: teal }\n        group: ' Plan first '",
+      )
+      .replace(
+        "ui: { tint: plum }",
+        "ui: { tint: plum }\n            group: Work",
+      ),
+  );
+  expect(map.diagnostics.filter((d) => d.pointer?.includes("x-ofs"))).toEqual(
+    [],
+  );
+  const groups = map.blueprint?.stages.flatMap((stage) =>
+    "group" in stage ? [[stage.name, stage.group]] : [],
+  );
+  expect(groups).toEqual([
+    ["plan", "Plan first"],
+    ["review", "Work"],
+  ]);
 });
 
 it("an unknown key under x-ofs.ui, and a value that is no name, are the schema's errors: no blueprint", async () => {

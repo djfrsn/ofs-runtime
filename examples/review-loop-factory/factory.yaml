@@ -31,6 +31,9 @@ blueprint:
         Do not commit and do not push; the runtime commits your work.
       outputs: A one-paragraph summary of the change.
       x-ofs:
+        # The box the stage stands in on the control room's Blueprint page: neighbours with one
+        # name share it. It changes the drawing only (docs/architecture.md).
+        group: Change
         checks:
           - name: tests
             run: npm test
@@ -54,6 +57,7 @@ blueprint:
         not run gh: the runtime delivers.
       outputs: The title, the summary, the approach and the key functions of the change.
       x-ofs:
+        group: Change
         maxVisits: 12
         deliver:
           draft: false
@@ -87,6 +91,7 @@ blueprint:
         { "state": "approved" or "changes_requested", "comments": what the reviewers wrote about
         the delivered commit }, written by the command.
       x-ofs:
+        group: Review by people
         # Three rounds of the loop, and then a person decides instead of the task failing: the
         # runtime opens its own `visit-limit` gate (accept, again, stop) on the stage the edge
         # leaves, and `accept` takes the forward edge named here (docs/execution.md).
@@ -203,6 +208,7 @@ blueprint:
         each. Change no file: this stage plans, and the fix stage makes the change.
       outputs: A short plan of the fix, and the acceptance criteria with their proofs under "x-proof".
       x-ofs:
+        group: Review by people
         readOnly: true
         # Entered once a round and once more for every `revise`: at its limit a person is asked
         # too, and `accept` ends the task with the pull request as the last delivery left it.
@@ -250,6 +256,7 @@ blueprint:
         Keep the diff small. Do not commit and do not push; the runtime commits your work.
       outputs: A one-line summary of the fix.
       x-ofs:
+        group: Review by people
         maxVisits: 12
         evidence: collect
         checks:

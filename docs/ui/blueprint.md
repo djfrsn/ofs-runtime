@@ -29,6 +29,19 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   A gate that picks none has nothing on the card, and no gate is a box of its own.
 - **A scope**, a stage that holds others, is a frame around them with its name at its head. A button there
   closes it, and it is then one card that says how many stages it holds.
+- **Groups**, in a factory whose file names some (`x-ofs.group` on a stage,
+  [architecture.md](../architecture.md#groups-of-stages)): stages that follow each other on the path
+  with one name stand in a filled box with that name at its head, and their detours of that name with
+  them. A stage without a name is outside of the boxes: a detour of a stage in a box stands at the
+  box's right or under it, and in one column always under it. A stage whose name is not that of a
+  neighbour stays in its place, with the name in small words over its card. The head is a button
+  that closes the group. It is then one card with the name, how many stages it holds, the tasks at them now,
+  a hand where a person decides inside, and the way to open it again; a press on it opens it, and so do
+  Enter and Space, and the focus stays. A detour outside a closed group that came back into it keeps both its
+  lines (in one column the way back is among all routes, as always there). A
+  stage that is chosen, in the panel or by an address, opens its group; closing the group lets go of
+  it. Which groups are closed is not kept: a page that is opened again has them all open. In a
+  factory that names no group there is no box, and nothing says so.
 - **Icons**: a stage's icon and its tint are the ones its factory's file names
   (`x-ofs.ui: { icon, tint }` on the stage, and on a gate; the names are in
   [architecture.md](../architecture.md#stage-icons-and-tints)), each key by itself. What the file
@@ -97,7 +110,7 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
 
 A stage of the path is 268 by 46 with a name of one line, and one beside it 178 by 40. The same
 blueprint is always drawn the same way: the layout (`app/src/pages/blueprint/layout/`) is tested on
-made-up blueprints of 3 to 40 stages, on 300 made by chance from fixed seeds, and on this
+made-up blueprints of 3 to 40 stages, on 300 made by chance from fixed seeds, with labels of groups and without, and on this
 repository's `factory/` and every example under `examples/`, each in a wide window and in a narrow
 one (no card over another, every stage inside its scope's frame, no line through a card, every route
 drawn).

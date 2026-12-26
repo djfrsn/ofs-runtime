@@ -5,6 +5,7 @@
 import type { DiagramLine, DiagramNode } from "../../kit/diagram.tsx";
 import { stageName } from "../../kit/stage-words.ts";
 import type { DrawnLine, Drawing, DrawnNode } from "./layout/geometry.ts";
+import { membersOf } from "./layout/label-groups.ts";
 import { countsOf, type Route, type ScopeRead } from "./layout/routes.ts";
 import { END, type Look, lookOfGate, lookOfStage, START } from "./looks.ts";
 import type { BlueprintData, GateData, LiveData, StageData } from "./reads.ts";
@@ -59,25 +60,31 @@ export function chosenOf(
 }
 
 /** The scopes that hold a stage, from its own outwards, without the blueprint itself. */
-export function scopesAround(
-  { stages }: BlueprintData,
-  stage: StageData,
-): string[] {
+function scopesAround({ stages }: BlueprintData, stage: StageData): string[] {
   const holder = stages.find((one) => one.name === stage.scope);
   return holder === undefined
     ? []
     : [holder.name, ...scopesAround({ stages, scopes: [] }, holder)];
 }
 
-/** The scopes that stay closed while `chosen` is chosen: it is drawn, so those around it are open. */
+/**
+ * The scopes and the groups that stay closed while `chosen` is chosen: it is drawn, so those
+ * around it are open.
+ */
 export function closedBeside(
   blueprint: BlueprintData,
+  reads: Reads,
   folded: ReadonlySet<string>,
   chosen: Chosen | undefined,
 ): ReadonlySet<string> {
-  const around =
-    chosen?.kind === "stage" ? scopesAround(blueprint, chosen.stage) : [];
-  return new Set([...folded].filter((name) => !around.includes(name)));
+  if (chosen?.kind !== "stage") return folded;
+  const scopes = scopesAround(blueprint, chosen.stage);
+  const drawn = [chosen.stage.name, ...scopes];
+  const groups = [...reads.values()]
+    .flatMap((read) => read.groups)
+    .filter((group) => membersOf(group).some((name) => drawn.includes(name)));
+  const around = new Set([...scopes, ...groups.map((group) => group.id)]);
+  return new Set([...folded].filter((id) => !around.has(id)));
 }
 
 /** The routes that leave what is chosen. */
@@ -120,6 +127,37 @@ export interface View {
   readonly checkpoints?: ReadonlyMap<string, readonly string[]>;
 }
 
+/** A group: closed, it says what is in it, its scopes and all they hold included. */
+function groupOf(
+  place: Pick<DiagramNode, "id" | "x" | "y" | "w" | "h" | "name">,
+  { open, inset, members = [] }: DrawnNode,
+  blueprint: BlueprintData,
+  live: LiveData | undefined,
+  near: ReadonlySet<string>,
+): DiagramNode {
+  const group = {
+    ...place,
+    drawn: "group" as const,
+    what: "Group",
+    icon: "blueprint" as const,
+    inset,
+    open,
+  };
+  if (open) return group;
+  const held = new Set(members.flatMap((one) => [...within(blueprint, one)]));
+  return {
+    ...group,
+    near: members.some((one) => near.has(stageId(one))),
+    note: plural(members.length, "stage"),
+    decides: blueprint.stages.some(
+      (stage) =>
+        held.has(stage.name) &&
+        stage.gates.some((gate) => gate.picksRoute === true),
+    ),
+    ...nowAt(held, live),
+  };
+}
+
 function nodeOf(
   node: DrawnNode,
   blueprint: BlueprintData,
@@ -136,6 +174,7 @@ function nodeOf(
     name: node.name,
     near: near.has(node.id),
   };
+  if (node.kind === "group") return groupOf(place, node, blueprint, live, near);
   const stage = blueprint.stages.find((one) => one.name === node.stage);
   if (stage === undefined)
     return {
@@ -153,6 +192,7 @@ function nodeOf(
     what: scope ? "Scope" : "Stage",
     known: stage.name,
     small: node.small,
+    tag: node.tag,
     inset: node.inset,
     marksUnder: node.marksUnder,
     note:
