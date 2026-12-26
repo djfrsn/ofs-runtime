@@ -199,6 +199,10 @@ groups:
   - key: X-blueprint-drawing
     title: 'Blueprint drawing readable at a glance: the normal path first, routes back on their stage, Show all routes, optional groups'
     note: 'Design approved 12-25: https://claude.ai/artifact/XyZmm7dMDqvgbnRpZvJgWR'
+  - key: X-blueprint-groups
+    title: 'Blueprint: optional group labels on stages, with boxes that open and close'
+    after:
+    - X-blueprint-drawing
 releases:
 - needs:
   - task-page
