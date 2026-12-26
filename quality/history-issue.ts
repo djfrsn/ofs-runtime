@@ -4,8 +4,8 @@
  * so its text is a request with acceptance criteria. Pure functions; quality/history-red.ts reads
  * the forge and writes to it.
  */
+import type { Failure } from "./browser-issue.ts";
 import { type FixIssue, plain } from "./fix-issue.ts";
-import type { Failure } from "./report-failures.ts";
 
 const TITLE = "Mend the rule that a generated task history broke";
 /** The line by which CI finds its own issue again. The forge does not show it. */

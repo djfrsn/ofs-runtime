@@ -54,7 +54,7 @@ interface Written {
   readonly tag?: string;
 }
 
-/** A factory that lands, checks early and mends by a strategy's script. */
+/** A factory that lands, checks early and mends, as this repository's scripts are declared. */
 const yaml = ({
   by = "direct",
   implementTo = "opens",
@@ -213,6 +213,10 @@ describe("what the file says", () => {
 const word = (one: string) =>
   `// A comment.\nprocess.stdout.write("${one}\\n");\n`;
 
+/** What a script of this repository's own does. */
+const shipped = (name: string) =>
+  strategyDoes(readFileSync(join(FACTORY, "land", name), "utf8"));
+
 describe("the strategy for a red branch", () => {
   it("is known by what its script does, and not by its name", () => {
     expect(strategyDoes(word("revert"))).toBe("revert");
@@ -222,6 +226,12 @@ describe("the strategy for a red branch", () => {
     expect(
       strategyDoes(`if (late) process.stdout.write("fix");\n${word("revert")}`),
     ).toBe("custom");
+  });
+
+  it("the three that ship with this repository are read as what they are", () => {
+    expect(shipped("strategy.mjs")).toBe("ask");
+    expect(shipped("strategy.revert-first.mjs")).toBe("revert");
+    expect(shipped("strategy.fix-first.mjs")).toBe("fix");
   });
 
   it("a script of the team's own is custom, by its path in the factory", () => {
@@ -266,13 +276,15 @@ describe("the strategy for a red branch", () => {
   });
 });
 
-it("this repository's own factory says how it lands, and has no early checks and no strategy to say", () => {
+it("this repository's own factory says all but the tag, each on a line that has it", () => {
   const said = landingOf(FACTORY);
   expect(said.repositories).toEqual(["ofs-runtime"]);
   expect(said.base).toBe("main");
   expect(lineAt(FACTORY, said.lands?.line)).toBe(`LAND_BY: ${said.lands?.by}`);
-  expect(said.early).toBeUndefined();
-  expect(said.red).toBeUndefined();
+  expect(lineAt(FACTORY, said.early?.line)).toMatch(/early_checks/);
+  expect(lineAt(FACTORY, said.red?.line)).toMatch(/^MEND_STRATEGY: /);
+  expect(said.red?.does).toBeDefined();
+  expect(said.red?.watch?.automation).toBe("self-healing");
 });
 
 describe("GET /api/factory/<id>/landing", () => {

@@ -122,9 +122,8 @@ A command that runs under the pool gets `OFS_UNITS`, the units it was granted. `
 such a command runs at once under its parent's grant: a check that holds the whole pool and
 calls `ofs exec` would otherwise wait for itself.
 
-The standard part of every stage prompt says to run test and build commands through
-`ofs exec --` when the factory asks for it with `x-ofs.agentTests.queue: true`; it is off by default
-([`../work-pool.md`](../work-pool.md#what-agents-are-told)).
+The standard part of every stage prompt says, in two sentences, to run test and build commands
+through `ofs exec --`. This repository's own prompts say it for `npx vitest run`.
 
 ## 4. Learning
 

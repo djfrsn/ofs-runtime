@@ -8,9 +8,9 @@
  * failed test, asks for nothing and fails: there is no history to give.
  */
 import { readFileSync } from "node:fs";
+import { failuresOf } from "./browser-issue.ts";
 import { askForFix, comment, openIssues, thisRun } from "./fix-issue.ts";
 import { historyFound, historyIssue, isHistoryIssue } from "./history-issue.ts";
-import { failuresOf } from "./report-failures.ts";
 
 function main([path]: readonly string[]): number {
   if (path === undefined) {

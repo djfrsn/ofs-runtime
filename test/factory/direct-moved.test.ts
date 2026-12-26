@@ -4,6 +4,7 @@
  * slot and goes round again on the new tip, with `LAND_MOVED_CHECK` for what is new where that may
  * stand in for the full check, and never pushes on a tip that neither of them passed on.
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect } from "vitest";
@@ -338,6 +339,46 @@ describe("when the full check runs again and not the short one", BESIDE, () => {
     expect(ran.outputs?.result, ran.err).toBe("merged");
     expect(runs().map((run) => run.run)).toEqual(["full1", "full2"]);
     expect(ran.outputs?.note).toContain("main took in 2 commits");
+  });
+
+  it("is a tree that was vouched for before the base moved, which no check passed on", async ({
+    at,
+  }) => {
+    const other = theirs(at, { "other.txt": "o\n" });
+    const a = mine(at);
+    const { env, ranOn } = checks(at, other.tree, {});
+    // Vouches for the first tree only, and the base moves before that is pushed.
+    const script = at.checkFile(
+      "vouches.mjs",
+      `import { execFileSync } from "node:child_process";
+      import { main } from ${JSON.stringify(new URL("../../factory/land/direct.mjs", import.meta.url).href)};
+      let asked = 0;
+      await main(process.env, () => {
+        asked += 1;
+        if (asked > 1) return undefined;
+        execFileSync("git", ["push", "-q", "origin", "HEAD:main"], { cwd: ${JSON.stringify(other.tree)}, stdio: "pipe" });
+        return "no check ran: the tree is known";
+      });`,
+    );
+    const file = join(at.dir, "vouched.json");
+    const ran = spawnSync(process.execPath, [script], {
+      cwd: a,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        ...env,
+        OFS_OUTPUTS_FILE: file,
+        OFS_STAGE_TIMEOUT_SECONDS: "",
+      },
+    });
+
+    expect(ran.status, ran.stderr).toBe(0);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
+      result: "merged",
+      checked: "LAND_CHECK",
+      moved: "1",
+    });
+    expect(ranOn()).toEqual([["full1", other.first]]);
   });
 });
 

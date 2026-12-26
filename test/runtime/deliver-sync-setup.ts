@@ -80,7 +80,10 @@ blueprint:
       outputs: The parts of the description the runtime asks for.
       x-ofs:
         maxVisits: ${limits.deliver ?? 5}
-${limits.unchecked === true ? "" : `        checks:\n          - name: check\n            run: node ${JSON.stringify(check)}\n`}        deliver:
+        checks:
+          - name: check
+            run: node ${JSON.stringify(check)}
+        deliver:
 ${limits.plain === true ? "" : "          rework: implement\n          sync: true\n"}          base: main
       to: verify
     verify:
@@ -125,8 +128,6 @@ interface Limits {
   deliver?: number;
   /** The delivery neither syncs nor sends a failed check to `implement`. */
   plain?: boolean;
-  /** The delivery has no check of its own. */
-  unchecked?: boolean;
 }
 
 export interface Script {

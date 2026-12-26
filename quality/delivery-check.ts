@@ -3,7 +3,7 @@
  * branch with main merged in: the types and the format of every package, the pins, and the tests
  * that hold the whole repository to a rule (quality/repository-rules.ts). It finds in seconds what
  * mostly breaks between two changes, and proves nothing about behaviour: the whole check
- * (`npm run check`) runs at the landing.
+ * (`npm run check`) runs before the review and again at the landing.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

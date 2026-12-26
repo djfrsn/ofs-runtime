@@ -1,5 +1,8 @@
 {
   "jobs": {
+    "landed": {
+      "minutes": 1
+    },
     "linux-checks": {
       "minutes": 5
     },
@@ -49,10 +52,6 @@
     },
     "job-times": {
       "minutes": 2
-    },
-    "suspect": {
-      "minutes": 18,
-      "testsMinutes": 12
     }
   }
 }

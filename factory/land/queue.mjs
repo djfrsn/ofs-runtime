@@ -300,7 +300,7 @@ function failedChecks(at, names) {
 
 /**
  * Takes a pull request that was opened as a draft out of draft, so that the forge can merge it:
- * a factory can deliver one (`x-ofs.deliver.draft`). One that somebody turned into a draft later is left
+ * the early checks open one (`early.mjs`). One that somebody turned into a draft later is left
  * alone, and the forge then refuses it. Returns whether it did.
  */
 function outOfDraft(host, url) {

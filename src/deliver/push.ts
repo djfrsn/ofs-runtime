@@ -31,7 +31,7 @@ export async function branchCommit(
   git: string,
   target: DeliveryTarget,
   run: RunTool,
-  guarded?: { pending: readonly NewEvent[]; pinned?: string | undefined },
+  guarded?: readonly NewEvent[],
 ): Promise<Step<{ commit: string; source: string }>> {
   const ref = `refs/heads/${target.branch}`;
   let commit = readRef(target.dir, ref)?.id;
@@ -53,17 +53,8 @@ export async function branchCommit(
   }
   if (guarded) {
     // The final check belongs to this still-pending step. Never consult an older pass.
-    const check = guarded.pending.findLast(
-      (event) => event.type === "check.ran",
-    );
-    // A stage without checks has none: its commit is the clean one this step found in the worktree.
-    const verified =
-      check === undefined
-        ? guarded.pinned
-        : check.payload.passed
-          ? check.payload.checkedCommit
-          : undefined;
-    if (verified === undefined || verified !== commit)
+    const check = guarded.findLast((event) => event.type === "check.ran");
+    if (!check?.payload.passed || check.payload.checkedCommit !== commit)
       return {
         problem: {
           cause: "push-failed",

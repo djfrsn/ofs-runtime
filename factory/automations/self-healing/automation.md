@@ -1,10 +1,12 @@
 ---
 displayName: Self-healing
-# `ofs start` looks at the runs of main, and each failure that a landing brought starts one repair that
-# enters at the stage `mend` (docs/delivery.md, "When the target branch is red"). `enabled: false` turns it off.
+# `ofs start` polls, and a red commit on main starts one task that enters at the stage `mend`
+# (docs/delivery.md, "When the target branch is red"). What it does about the commit is the
+# strategy's choice: MEND_STRATEGY in factory.yaml. `enabled: false` turns the watch off.
 enabled: true
 triggers:
-  # Every minute: the wait until a red main is seen is part of the time it is red. Only `ofs start` polls.
+  # Every minute: the wait until a red main is seen is part of the time it is red. A poll makes
+  # two or three calls to the forge. Only `ofs start` polls.
   - provider: schedule
     event: cron_fired
     schedule:
@@ -14,14 +16,10 @@ stage: mend
 x-ofs:
   loop: self-improvement
   poll:
-    # One item for each landing run that brought a failure which is still there (poll/main.mjs). Needs
-    # `gh` signed in on this machine; without it nothing is listed.
+    # Names the commit that made main red as soon as one required check has failed on it, going
+    # back past commits that nothing can be said of yet (poll/main.mjs). Needs `gh` signed in on this machine; without it nothing is listed.
     run: node poll/main.mjs
-    # A look asks the forge once. For a red run that nobody read yet it also reads the jobs and the
-    # reports.
-    timeoutSeconds: 300
-    maxItems: 5
-    # First in line, for a run slot and in the work pool.
-    urgent: true
+    timeoutSeconds: 60
+    maxItems: 1
 ---
-Main is red. Mend what failed there.
+The target branch is red: a required check failed there. Make it green again.

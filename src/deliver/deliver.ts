@@ -88,8 +88,6 @@ export interface DeliveryAsk {
    * of this very step.
    */
   pending: readonly NewEvent[];
-  /** For a stage with `rework` and no check: the clean commit this step found, the only one it pushes. */
-  pinned?: string | undefined;
   /** The tracker the factory names (`x-ofs.tracker`); absent when it names none. */
   tracker?: Tracker | undefined;
   /** The machine's rule for the environment of a command the runtime runs. */
@@ -306,7 +304,7 @@ async function deliver(
     tools.git,
     target,
     tools.run,
-    ask.spec.rework ? { pending: ask.pending, pinned: ask.pinned } : undefined,
+    ask.spec.rework ? ask.pending : undefined,
   );
   if (stopped(head)) return head;
   const described = await describe(ask, parsed.data, target, {

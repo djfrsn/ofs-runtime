@@ -1,6 +1,6 @@
 /**
- * `factory/land/queue.mjs` with a pull request that is a draft: a factory can deliver one
- * (`x-ofs.deliver.draft`), and the forge merges none. The landing takes it out of draft right
+ * `factory/land/queue.mjs` with a pull request that is a draft: the early checks open one
+ * (`factory/land/early.mjs`), and the forge merges none. The landing takes it out of draft right
  * before the add, and leaves one that a person turned into a draft as it is.
  */
 import { spawnSync } from "node:child_process";

@@ -185,16 +185,15 @@ function checkDeliveryRework(scope: Scope, at = "/blueprint"): Diagnostic[] {
     const checks = settings["checks"];
     const name = delivery["rework"];
     if (
-      // A sync sends its conflicts there, so it is something to send back without a check.
-      (delivery["sync"] !== true &&
-        (!Array.isArray(checks) || checks.length === 0)) ||
+      !Array.isArray(checks) ||
+      checks.length === 0 ||
       name === stage.name ||
       !writable(scope, name)
     ) {
       errors.push(
         diag(
           "x-ofs/deliver-rework",
-          `stage ${stage.name}: x-ofs.deliver.rework needs checks or \`sync\`, and a writable sibling agent stage, got ${JSON.stringify(name)}`,
+          `stage ${stage.name}: x-ofs.deliver.rework needs checks and a writable sibling agent stage, got ${JSON.stringify(name)}`,
           {
             file: "factory.yaml",
             pointer: pointer(here, KEY, "deliver", "rework"),

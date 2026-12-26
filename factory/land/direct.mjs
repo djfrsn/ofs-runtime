@@ -26,50 +26,39 @@
 //
 // With LAND_BATCH above 1 the landing that takes the slot also takes the changes that wait in it:
 // one check on all of them together, one push of a commit for each (docs/delivery.md, "When several
-// changes wait").
+// changes wait"). When that check fails it goes on with the first half, down to its own change.
 // `node direct.mjs release`, as a step at the task's end, says that the task waits no more.
 //
-// With LAND_RECHECK a failed check is looked into with short runs of what failed, not with more whole
-// checks (docs/delivery.md, "When the landing check fails"). It was flaky, and the changes land; or
-// the base fails it too, and the landing waits; or one change breaks it, which is `broken` and taken
-// out, and the others land. Only a failure that cannot be run by itself has the whole check run on
-// the first half of the changes, and so on down to this landing's own.
+// With LAND_RECHECK a failed check is looked into before anybody is asked (docs/delivery.md,
+// "When the landing check fails"): the command runs what failed once more, and when that fails
+// too, on the base's tip without the change. So the failure was flaky and the change lands, or
+// the base is broken and the landing waits, or the change is `broken`.
 //
 // Environment: LAND_BASE (the base branch; the pull request's when there is one, else `main`),
-// LAND_REMOTE (default `origin`), LAND_CHECK (the command that checks the combination, run by this
-// machine's shell in a temporary worktree; empty: the delivery's check counts, and only while the
-// branch holds the base's tip), LAND_CHECK_TIMEOUT_SECONDS (default 1800), LAND_RECHECK (the
-// command above, run as LAND_CHECK is; empty, the default: a failed check is `failed`),
-// LAND_RECHECK_TIMEOUT_SECONDS (the bound of each of its runs; default the check's),
-// LAND_MOVED_CHECK (a command that stands in for LAND_CHECK when that passed on an earlier tip in
-// this run; empty, the default: LAND_CHECK runs again), LAND_MOVED_CHECK_TIMEOUT_SECONDS (its
-// bound; default the check's), LAND_MOVED_MAX_TIMES and LAND_MOVED_MAX_COMMITS (LAND_CHECK runs
-// again when the base moved more often, default 3, or by more commits, default 20, since it
-// passed), LAND_MOVED_FULL_FILES (git pathspecs, separated by spaces: LAND_CHECK runs again when
-// either side changed a file they match), LAND_BATCH (how many changes one check may cover; default
-// 1), LAND_WAIT_STALE_SECONDS (a landing that waits and has not looked for this long counts as
-// gone; default 600), LAND_SLOT_STALE_SECONDS (when a held slot is taken over, counted from the
-// start of its landing's newest check; default the longest of the bounds plus 600), LAND_TITLE and
-// LAND_BODY (the commit's message when there is no pull request to read), PULL_REQUEST (optional:
-// its title and body name the commit, and after the push it gets a comment, and is closed when the
-// forge does not show it as merged), and what the runtime sets: OFS_OUTPUTS_FILE, OFS_TASK_ID
-// (whose slot it is) and OFS_STAGE_TIMEOUT_SECONDS (the stage's own limit, inside which the check's
-// bound must fit, with two runs of LAND_RECHECK when that is set; each further run starts only
-// while its bound fits as well).
+// LAND_REMOTE (default `origin`), LAND_CHECK (the command that checks the combination, run by
+// this machine's shell in a temporary worktree; empty: the delivery's check counts, and only
+// while the branch holds the base's tip), LAND_CHECK_TIMEOUT_SECONDS (default 1800),
+// LAND_RECHECK (the command above, run as LAND_CHECK is; empty, the default: a failed check is
+// `failed`), LAND_RECHECK_TIMEOUT_SECONDS (the bound of each of its two runs; default the
+// check's), LAND_MOVED_CHECK (a command that stands in for LAND_CHECK when that passed on an
+// earlier tip in this run; empty, the default: LAND_CHECK runs again),
+// LAND_MOVED_CHECK_TIMEOUT_SECONDS (its bound; default the check's), LAND_MOVED_MAX_TIMES and
+// LAND_MOVED_MAX_COMMITS (LAND_CHECK runs again when the base moved more often, default 3, or by
+// more commits, default 20, since it passed), LAND_MOVED_FULL_FILES (git pathspecs, separated by
+// spaces: LAND_CHECK runs again when either side changed a file they match),
+// LAND_BATCH (how many changes one check may cover; default 1), LAND_WAIT_STALE_SECONDS (a landing
+// that waits and has not looked for this long counts as gone; default 600),
+// LAND_SLOT_STALE_SECONDS (when a held slot is taken over, counted from the start of its
+// landing's newest check; default the longest of the bounds plus 600),
+// LAND_TITLE and LAND_BODY (the commit's message when there is no pull request to read),
+// PULL_REQUEST (optional: its title and body name the commit, and after the push it gets a comment,
+// and is closed when the forge does not show it as merged), and what the runtime sets:
+// OFS_OUTPUTS_FILE, OFS_TASK_ID (whose slot it is) and OFS_STAGE_TIMEOUT_SECONDS (the stage's own
+// limit, inside which the check's bound must fit, with both runs of LAND_RECHECK when that is set).
 //
 // The commands get this environment without the landing's own settings (NOT_THE_CHECKS): a
-// check can be the suite that tests this script. LAND_RECHECK gets LAND_RECHECK_OUTPUT, the file with
-// the whole output of the run that failed (the check's, or its own with `rest`), and LAND_RECHECK_ON,
-// what to run in the worktree it is started in:
-//
-//   change   what failed, alone, on the commit it failed on: 0 when it was flaky, with a last line
-//            `flaky: <what>`; 90 when it cannot be run without the whole check
-//   base     what failed, alone, on the base's tip
-//   part     what failed, alone, on another commit with some of the changes
-//   rest     the parts of the check that come after what failed, once that has passed
-//
-// The worktree is one and the same, put to another commit in between: what git ignores stays, so
-// the command brings the installed packages and the build in line itself. LAND_MOVED_CHECK gets
+// check can be the suite that tests this script. LAND_RECHECK gets LAND_RECHECK_OUTPUT, the file with the
+// whole output of the failed check, and LAND_RECHECK_ON, `change` or `base`. LAND_MOVED_CHECK gets
 // LAND_MOVED_FROM (the tip LAND_CHECK passed on), LAND_MOVED_TO (the tip now), LAND_MOVED_CHANGE
 // (the branch's own commit; of a batch each branch's, with spaces between) and LAND_MOVED_FILES, a
 // JSON file { "base": [paths], "change": [paths] }.
@@ -99,7 +88,6 @@ import { setTimeout as pause } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import {
   dropReceipt,
-  dropVerdict,
   failedTogether,
   forgetMoved,
   forgetOlder,
@@ -108,11 +96,9 @@ import {
   noteMoved,
   noteWaiting,
   readReceipt,
-  readVerdict,
   rememberFailed,
   waitingLandings,
   writeReceipt,
-  writeVerdict,
 } from "./waiting.mjs";
 
 const RETRY = 75;
@@ -148,10 +134,6 @@ const BASE_AGAIN_MS = 15 * 60_000;
 const ROOM_MS = 300_000;
 /** The pauses between the looks at whether the forge shows a pull request as merged. */
 const MERGED_PAUSES_MS = [1000, 2000, 4000];
-/** What LAND_RECHECK ends with when what failed cannot be run without the whole check. */
-const NOT_ALONE = 90;
-/** How many failures one whole check may lead to: each a flaky one, or a change that is taken out. */
-const LOOKS = 5;
 /** How a shell says that it did not find a command or may not run it (`sh`, then `cmd.exe`). */
 const NOT_RUN = [126, 127, 9009];
 /** The settings of a merge driver or a filter: each names a program git would start. */
@@ -448,18 +430,17 @@ function removeTree(paths) {
   } catch {
     // No temporary folder to look in.
   }
-  for (const name of names)
-    if (name.startsWith(basename(paths.trees))) dropTree(join(dirname(paths.trees), name));
-  git(["worktree", "prune"]);
-}
-
-function dropTree(tree) {
-  git(["worktree", "remove", "--force", tree]);
-  try {
-    rmSync(tree, { recursive: true, force: true, maxRetries: 3 });
-  } catch {
-    // Held: this landing's own worktree has another name.
+  for (const name of names) {
+    if (!name.startsWith(basename(paths.trees))) continue;
+    const tree = join(dirname(paths.trees), name);
+    git(["worktree", "remove", "--force", tree]);
+    try {
+      rmSync(tree, { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+      // Held: this landing's own worktree has another name.
+    }
   }
+  git(["worktree", "prune"]);
 }
 
 /**
@@ -654,12 +635,18 @@ function forgetOld() {
 /** The checks a landing ran, as one line: each with the tip it ran on and how it ended. */
 const listed = (ran) => tail(ran.join("; "), REASON_LIMIT);
 
-/** What the comment on the pull request says of the checks of a landing. */
-function checksInWords(at, checked) {
+/**
+ * What the comment on the pull request says of the checks of a landing. `vouched`: `checked` says
+ * why none was needed.
+ */
+function checksInWords(at, checked, vouched) {
   const { ran, moved } = at.rounds;
   const times = moved === 1 ? "once" : `${moved} times`;
   const how = moved === 0 ? "did not move" : `moved ${times}`;
-  return `It landed on the strength of ${checked}. Checks this landing ran: ${ran.length > 0 ? listed(ran) : "none"}. ${at.base} ${how} during the landing.`;
+  const strength = vouched
+    ? `What vouches for it: ${checked.replace(/^no check ran: /, "")}`
+    : `It landed on the strength of ${checked}`;
+  return `${strength}. Checks this landing ran: ${ran.length > 0 ? listed(ran) : "none"}. ${at.base} ${how} during the landing.`;
 }
 
 /**
@@ -959,185 +946,56 @@ function makeTree(tree, commit) {
 }
 
 /**
- * Puts the worktree of a check to `commit`. What the check installed is there still, as far as git
- * ignores it.
- */
-function moveTree(tree, commit) {
-  const there = { cwd: tree };
-  // Without its `.git` a git command in the folder could reach a repository around it.
-  if (
-    existsSync(join(tree, ".git")) &&
-    git(["checkout", "--quiet", "--force", "--detach", commit], there).ok &&
-    git(["clean", "-ffdq"], there).ok
-  )
-    return;
-  dropTree(tree);
-  git(["worktree", "prune"]);
-  makeTree(tree, commit);
-}
-
-/** Ends the look into a failed check from inside it, with what `checkCommit` answers. */
-class Ended extends Error {
-  constructor(found) {
-    super("the look into a failed check ended");
-    this.found = found;
-  }
-}
-
-/** Where a check ran, in words. */
-const placeOf = (at) => `on ${at.base} at ${at.tip.slice(0, 12)}`;
-
-/**
- * The answer when the short runs settle nothing. Several changes are halved, or, when some were taken
- * out already, the next landing checks what is left; a change alone goes to a person.
- */
-function giveUp({ at, chain, failed, runs }) {
-  const { group, paths, command } = at;
-  if (chain.length < group.length) {
-    rememberFailed(paths.dir, command, group.at(-1).tree);
-    return { outcome: { waiting: batchFailed(group.length) } };
-  }
-  if (group.length > 1) return { failed };
-  return {
-    outcome: {
-      result: "failed",
-      reason: `the landing check failed ${placeOf(at)} with this change, and ${runs} runs of LAND_RECHECK did not settle why: up to ${LOOKS} failures are looked into, within the stage's limit. The end of the last output: ${tail(failed.output, 500)}`,
-    },
-  };
-}
-
-/**
- * One run of LAND_RECHECK on `commit`, as `on` says and named `how` in the outputs. The stage's limit
- * holds the first two after a whole check (`checkSettings`); a further one has to fit.
- */
-async function quick(look, on, commit, how) {
-  const { at, failed } = look;
-  const { tree } = at.paths;
-  if (look.runs >= 2 && !fits(at, at.recheckBound)) throw new Ended(giveUp(look));
-  look.runs += 1;
-  if (commit !== look.here) moveTree(tree, commit);
-  look.here = commit;
-  const log = `${tree}.recheck-${look.runs}.log`;
-  const ran = await runCheck(at, `LAND_RECHECK${how}`, {
-    command: at.recheck,
-    bound: at.recheckBound,
-    tree,
-    log,
-    options: { env: { ...checkEnv(), LAND_RECHECK_OUTPUT: failed.log, LAND_RECHECK_ON: on } },
-  });
-  if (didRun(ran)) return { ...ran, log };
-  const reason = `the landing check failed ${placeOf(at)} with this change, and LAND_RECHECK could not be run${ran.started ? ` (exit code ${ran.code})` : ""}: ${tail(ran.output, 300)}. The end of the check's output: ${tail(failed.output, 400)}`;
-  throw new Ended({ outcome: { result: "failed", reason } });
-}
-
-/**
- * The first change of the chain with which what failed fails, by halves: the commits build on each
- * other, the base passes and the last, whose run is `ran`, does not.
- */
-async function findBreaker(look, ran) {
-  const { chain } = look;
-  let passes = -1;
-  let fails = chain.length - 1;
-  while (fails - passes > 1) {
-    const middle = Math.floor((passes + fails) / 2);
-    const tried = await quick(look, "part", chain[middle].commit, ` with the first ${middle + 1}`);
-    if (tried.ok) passes = middle;
-    else [fails, ran] = [middle, tried];
-  }
-  return { nth: fails, ran };
-}
-
-/**
- * Takes the change `one` out of the chain and makes the others' commits again. It is blamed only when
- * what failed fails with it alone too: its own landing then finds the verdict. Else it broke
- * together with one before it, and is checked anew once that has landed.
- */
-async function takeOut(look, one) {
-  const { at } = look;
-  const { base, tip, rounds, paths } = at;
-  const name = plain(one.task, 80);
-  const merged = git(["merge-tree", "--write-tree", "--no-messages", tip, one.head]);
-  let why = "only together with one before it, so it is checked again later";
-  if (merged.ok) {
-    const tree = merged.out.split("\n")[0];
-    const alone = must(["commit-tree", tree, "-p", tip, "-m", "alone"], "write a commit");
-    const ran = await quick(look, "part", alone, ` with task ${name} alone`);
-    if (!ran.ok) {
-      why = "and is sent back";
-      const reason = `the landing check${together(at.group.length)} failed ${placeOf(at)}, and what failed in it fails again with this change alone, and passes there without it. The end of the output: ${tail(ran.output, 700)}`;
-      const moved = String(rounds.moved);
-      writeVerdict(paths.dir, one.head, { base, reason, ran: listed(rounds.ran), moved });
-    }
-  }
-  rounds.kept.push(`the change of task ${name} broke the check of the batch, ${why}`);
-  const left = look.chain.filter((other) => other !== one);
-  rounds.only = left.slice(1).map((other) => other.head);
-  look.chain = chainOf(at, at, left[0]);
-  // Another change went away as well: what is left gets a whole check.
-  if (look.chain.length < left.length) throw new Ended({ outcome: LEFT });
-}
-
-/**
- * What a failed check is, by LAND_RECHECK. `first` is the run that failed on the last commit of
- * `at.group`, with its whole output in the file `log`. What failed is run alone on that commit, on
- * the base's tip, and on the commits between them until the change that breaks it is found; that one
- * is taken out. Then the parts that the check had not reached run on what is left. Answers as
- * `checkCommit` does, with the `group` that may land.
+ * What a failed check is, by LAND_RECHECK: what failed is run once more in the same worktree and
+ * then on the base's tip. `first` is the failed check, whose whole output is in `log`.
  */
 async function lookInto(at, first, log) {
-  const { group } = at;
-  const last = group.at(-1).commit;
-  const look = { at, chain: group, here: last, runs: 0, failed: { ...first, log } };
-  const flaky = [];
-  const out = [];
-  // Whether nothing has been run again yet of this failure.
-  let fresh = true;
-  for (let nth = 0; nth < LOOKS; nth += 1) {
-    const { commit } = look.chain.at(-1);
-    const again = await (fresh
-      ? quick(look, "change", commit, "")
-      : quick(look, "part", commit, ` without task ${out.at(-1)}`));
-    if (again.ok) {
-      // The command's own words for what was flaky; without them the end of the failed run.
-      const named = [...again.output.matchAll(/^flaky: (.+)$/gm)].at(-1)?.[1];
-      if (fresh) flaky.push(plain(named ?? tail(look.failed.output, 700), 700));
-      const rest = await quick(look, "rest", commit, " for the rest");
-      if (!rest.ok) {
-        look.failed = rest;
-        fresh = true;
-        continue;
-      }
-      const how = out.length > 0 ? `without what broke it (task ${out.join(", ")})` : "for what failed in it";
-      if (flaky.length > 0)
-        at.rounds.kept.push(
-          `the landing check failed, and what failed passed when it was run again, so it was flaky: ${flaky.join("; ")}`,
-        );
-      return { checked: `LAND_CHECK, and LAND_RECHECK ${how}`, group: look.chain };
-    }
-    const one = look.chain.length === 1;
-    if (!one && (again.timedOut || again.code === NOT_ALONE)) return giveUp(look);
-    const printed = `The end of the check's output: ${tail(look.failed.output, 370)} The end of the second run's: ${tail(again.output, 370)}`;
-    if (again.timedOut)
-      return broken(
-        at,
-        `the landing check failed ${placeOf(at)} with this change, and the run of what failed ${ending(again, at.recheckBound)}. ${printed}`,
-      );
-    if (fresh && !(await quick(look, "base", at.tip, " without the change")).ok) {
-      noteBrokenBase(at);
-      return { outcome: baseBroken(at) };
-    }
-    fresh = false;
-    const { nth: found, ran } = await findBreaker(look, again);
-    if (found === 0)
-      return broken(
-        at,
-        `the landing check failed twice ${placeOf(at)} with this change, and passes there without it. ${one ? printed : `The end of the output: ${tail(ran.output, 700)}`}`,
-      );
-    const breaker = look.chain[found];
-    out.push(plain(breaker.task, 80));
-    await takeOut(look, breaker);
+  const { tree } = at.paths;
+  const where = `on ${at.base} at ${at.tip.slice(0, 12)}`;
+  const again = (on, cwd) =>
+    runCheck(at, on === "base" ? "LAND_RECHECK without the change" : "LAND_RECHECK", {
+      command: at.recheck,
+      bound: at.recheckBound,
+      tree: cwd,
+      log: `${cwd}.recheck.log`,
+      options: { env: { ...checkEnv(), LAND_RECHECK_OUTPUT: log, LAND_RECHECK_ON: on } },
+    });
+  const notRun = (ran) => ({
+    outcome: {
+      result: "failed",
+      reason: `the landing check failed ${where} with this change, and LAND_RECHECK could not be run${ran.started ? ` (exit code ${ran.code})` : ""}: ${tail(ran.output, 300)}. The end of the check's output: ${tail(first.output, 400)}`,
+    },
+  });
+
+  const second = await again("change", tree);
+  if (second.ok) {
+    // The command's own words for what was flaky; without them the end of the failed check.
+    const lines = [...second.output.matchAll(/^flaky: (.+)$/gm)];
+    const named = lines.at(-1)?.[1] ?? tail(first.output, 700);
+    return {
+      checked: "LAND_CHECK, and LAND_RECHECK for what failed in it",
+      flaky: true,
+      note: `the landing check failed, and what failed passed when it was run again, so it was flaky: ${plain(named, 700)}`,
+    };
   }
-  return giveUp(look);
+  if (!didRun(second)) return notRun(second);
+  const printed = `The end of the check's output: ${tail(first.output, 370)} The end of the second run's: ${tail(second.output, 370)}`;
+  if (second.timedOut)
+    return broken(
+      at,
+      `the landing check failed ${where} with this change, and the run of what failed ${ending(second, at.recheckBound)}. ${printed}`,
+    );
+
+  makeTree(`${tree}-base`, at.tip);
+  const third = await again("base", `${tree}-base`);
+  if (third.ok)
+    return broken(
+      at,
+      `the landing check failed twice ${where} with this change, and passes there without it. ${printed}`,
+    );
+  if (!didRun(third)) return notRun(third);
+  noteBrokenBase(at);
+  return { outcome: baseBroken(at) };
 }
 
 /** What a landing says that gives its slot back because the base moved. */
@@ -1204,12 +1062,22 @@ function sinceFull(at) {
 
 /**
  * Runs LAND_MOVED_CHECK on `commit`: `{ checked, note }` when it passed, else nothing, and the full
- * check decides. It runs in the worktree of the full check that passed, put to `commit`.
+ * check decides. It runs in the worktree of the full check that passed, put to `commit`: what that
+ * check installed is there still, as far as git ignores it.
  */
 async function shortCheck(at, commit, files) {
   const { tree } = at.paths;
   const { passed, notes } = at.rounds;
-  moveTree(tree, commit);
+  const there = { cwd: tree };
+  // Without its `.git` a git command in the folder could reach a repository around it.
+  if (
+    !existsSync(join(tree, ".git")) ||
+    !git(["checkout", "--quiet", "--force", "--detach", commit], there).ok ||
+    !git(["clean", "-ffdq"], there).ok
+  ) {
+    removeTree(at.paths);
+    makeTree(tree, commit);
+  }
   const log = `${tree}.moved.log`;
   rmSync(log, { force: true });
   const list = `${tree}.moved.json`;
@@ -1267,19 +1135,17 @@ async function checkRound(at, commit) {
   const found = await checkCommit(at, commit);
   if (found.checked !== undefined) {
     const { base, tip } = at;
-    const group = found.group ?? at.group;
-    const passed = { heads: headsOf(group), commit: group.at(-1).commit };
-    rounds.passed = { ...passed, base, tip, moved: rounds.moved };
+    rounds.passed = { heads: headsOf(at.group), base, tip, commit, moved: rounds.moved };
   }
   return found;
 }
 
 /**
  * Checks the changes of `at.chain` together: `{ group, checked, note }`, the ones that may land, else
- * the `{ outcome }` of this landing. When they failed together and no short run said which of them
- * breaks what, it goes on with the first half, down to this landing's own change, which is in front.
- * The others land after it, and their landings find in the slot's folder which combinations failed,
- * so none of those is checked again.
+ * the `{ outcome }` of this landing. Nobody is blamed for a check that several failed together: it
+ * goes on with the first half, down to this landing's own change, which is in front. The others
+ * land by themselves after it, and their landings find in the slot's folder which combinations
+ * failed, so none of those is checked again.
  */
 async function checkBatch(at) {
   const { rounds, chain, command } = at;
@@ -1293,7 +1159,7 @@ async function checkBatch(at) {
     const group = chain.slice(0, size);
     const { commit, tree } = group.at(-1);
     const found = await checkRound({ ...at, group }, commit);
-    if (found.failed === undefined) return { group, ...found };
+    if (found.failed === undefined) return { ...found, group };
     rememberFailed(dir, command, tree);
     rounds.again = batchFailed(size);
     rounds.kept.push(
@@ -1304,9 +1170,9 @@ async function checkBatch(at) {
 }
 
 /**
- * Runs the full check on `commit`, in a new worktree: `{ checked, note }` when it may land, with the
- * `group` when that is fewer changes, else the `{ outcome }` of this landing, or `{ failed }`, the
- * run, when fewer changes have to be checked. The caller removes the worktree.
+ * Runs the full check on `commit`, in a new worktree: `{ checked, note }` when it may land, else
+ * the `{ outcome }` of this landing, or `{ failed }`, the run, for several changes together. The
+ * caller removes the worktrees.
  */
 async function checkCommit(at, commit) {
   const { tree } = at.paths;
@@ -1325,17 +1191,11 @@ async function checkCommit(at, commit) {
           ? "the landing check passed and printed nothing"
           : `the landing check passed: ${printed}`,
     };
-  const looks = at.recheck !== "" && didRun(first) && !first.timedOut;
-  if (count > 1 && !looks) return { failed: first };
+  if (count > 1) return { failed: first };
   const reason = `the landing check ${ending(first, at.bound)} on ${at.base} at ${at.tip.slice(0, 12)} with this change: ${printed}`;
   if (at.recheck === "" || !didRun(first)) return { outcome: { result: "failed", reason } };
   if (first.timedOut) return broken(at, reason);
-  try {
-    return await lookInto(at, first, log);
-  } catch (error) {
-    if (error instanceof Ended) return error.found;
-    throw error;
-  }
+  return lookInto(at, first, log);
 }
 
 /** How long a landing that waits is taken to be there after its last look. */
@@ -1356,7 +1216,7 @@ function checkSettings(env) {
   );
   const stale = seconds(env, "LAND_SLOT_STALE_SECONDS", longest / 1000 + 600);
   const limit = Number(env.OFS_STAGE_TIMEOUT_SECONDS);
-  // A full check with the two runs of LAND_RECHECK that settle most failures; `quick` counts the others.
+  // The longest a full check takes, with both runs of LAND_RECHECK.
   const fullMs = recheck === "" ? bound : bound + 2 * recheckBound;
   const settings = {
     command,
@@ -1382,7 +1242,7 @@ function checkSettings(env) {
   const misfit =
     recheck === ""
       ? `nothing was checked: ${checkIs} and ${stageIs} its check. Raise timeoutSeconds above LAND_CHECK_TIMEOUT_SECONDS with room for the fetch and the push (300 more is ample), or lower LAND_CHECK_TIMEOUT_SECONDS`
-      : `nothing was checked: ${checkIs}, LAND_RECHECK_TIMEOUT_SECONDS is ${recheckBound / 1000}${env.LAND_RECHECK_TIMEOUT_SECONDS ? "" : " (its default, the check's)"} and ${stageIs} a check. LAND_RECHECK runs at least twice after a failed check: raise timeoutSeconds above ${needed} with room for the fetch and the push (300 more is ample), or lower the two bounds`;
+      : `nothing was checked: ${checkIs}, LAND_RECHECK_TIMEOUT_SECONDS is ${recheckBound / 1000}${env.LAND_RECHECK_TIMEOUT_SECONDS ? "" : " (its default, the check's)"} and ${stageIs} a check. LAND_RECHECK runs up to twice after the check: raise timeoutSeconds above ${needed} with room for the fetch and the push (300 more is ample), or lower the two bounds`;
   return { ...settings, misfit };
 }
 
@@ -1523,7 +1383,7 @@ const stillWaits = (change, waiting) =>
  * This landing's change and, on top of it, those that wait, in the order they came, up to
  * LAND_BATCH: each with its commit, whose parent is the one before. One that conflicts, adds
  * nothing, has another base or check, may not land now, or has somebody else's commits on its pull
- * request's branch is left out and waits as before. So is one a batch found broken: its task is told.
+ * request's branch is left out and waits as before.
  */
 function chainOf(landing, { base, tip }, own) {
   const chain = [own];
@@ -1535,8 +1395,7 @@ function chainOf(landing, { base, tip }, own) {
     if (chain.length === batch) break;
     if (one.task === task || one.mend || one.remote !== remote) continue;
     if (one.command !== commandKey(command) || !stillWaits(one, waiting)) continue;
-    if (rounds.only !== undefined && !rounds.only.includes(one.head)) continue;
-    if (readVerdict(landing.paths.dir, one.head) !== undefined) continue;
+    if (rounds.only !== undefined && !rounds.only.includes(one.task)) continue;
     if (landedAs(one.head, tip) || (recheck !== "" && metBrokenBase(one, tip))) continue;
     if (one.url !== "" && !PULL_URL.test(one.url)) continue;
     const { unread, pull } = readPull(one.url);
@@ -1581,9 +1440,6 @@ async function landedBefore({ url, remote, read, base, commit, receipt }) {
     : outcome;
 }
 
-const notFetched = (base, remote) => ({
-  waiting: `landing: ${base} could not be fetched from ${remote}, asking again`,
-});
 const GH_UNREAD = { waiting: "landing: gh could not read the pull request, asking again" };
 
 /**
@@ -1605,30 +1461,11 @@ async function landedInBatch({ url, remote, paths }) {
 }
 
 /**
- * The outcome of a landing whose change the check of another task's batch found broken, on this very
- * commit; else nothing. Read once: the same commit is checked anew when it comes again.
- */
-function brokenInBatch({ url, remote, paths }) {
-  const head = must(["rev-parse", "--verify", "HEAD^{commit}"], "read the task's branch");
-  const verdict = readVerdict(paths.dir, head);
-  if (verdict === undefined || verdict.base.startsWith("-")) return undefined;
-  const { base, reason, ran, moved } = verdict;
-  const { pull, unread } = readPull(url);
-  if (unread) return GH_UNREAD;
-  // A person merged or closed it meanwhile: the round finds out which.
-  if (pull && pull.state !== "OPEN") return undefined;
-  const tip = fetchTip(remote, base);
-  if (tip === undefined) return notFetched(base, remote);
-  dropVerdict(paths.dir, head);
-  return { ...broken({ base, tip, head }, reason).outcome, ran, moved };
-}
-
-/**
  * One round of a landing, on the base's tip as it is now: the outcome, `{ waiting }`, `MOVED` or
  * `LEFT`. Each round reads the pull request, the branch and the base anew: a person may have merged
  * or closed the one while the other was checked.
  */
-async function round(env, landing) {
+async function round(env, landing, vouch) {
   const { url, remote, command, paths, slot, rounds, task } = landing;
   const read = readPull(url);
   if (read.unread) return GH_UNREAD;
@@ -1648,7 +1485,8 @@ async function round(env, landing) {
   if (settleMoved(landing, base)) return notBack(remote);
 
   const tip = fetchTip(remote, base);
-  if (tip === undefined) return notFetched(base, remote);
+  if (tip === undefined)
+    return { waiting: `landing: ${base} could not be fetched from ${remote}, asking again` };
 
   // A run after this landing's own push (a stop before the outcome was written): the commit
   // it pushed is kept under the branch's head, and the base holds it.
@@ -1707,21 +1545,26 @@ async function round(env, landing) {
   const at = { ...landing, base, tip, head, started };
   let group = [own];
   let checked = `the delivery's check: the branch holds ${base} at ${tip}, so the commit is the tree it ran on`;
-  if (command !== "") {
+  // Asked in every round, for the tree of that round: its answer never counts for another, and it
+  // is no pass of the full check, so no short check follows from it.
+  const vouched = command === "" ? undefined : vouch?.({ tree, command, base, tip });
+  if (vouched !== undefined) checked = vouched;
+  else if (command !== "") {
     const found = await checkBatch({ ...at, chain: chainOf(landing, at, own) });
     if (found.outcome) return found.outcome;
     ({ group } = found);
     checked = checkedTogether(found.checked, group);
-    if (found.note !== undefined) rounds.notes.push(found.note);
+    // What was flaky is told at the end, also when the base moves now.
+    (found.flaky ? rounds.kept : rounds.notes).push(found.note);
     // A further round is about the same changes, less the ones that are gone by now.
     const waiting = waitingLandings(paths.dir, landing.waitStale);
     const others = group.slice(1);
     const there = others.filter((one) => stillWaits(one, waiting));
-    rounds.only = there.map((one) => one.head);
+    rounds.only = there.map((one) => one.task);
     if (there.length < others.length || (others.length > 0 && !unchanged(own))) return LEFT;
   }
 
-  const words = checksInWords(at, checked);
+  const words = checksInWords(at, checked, vouched !== undefined);
   // Also for a change that lands alone: a stop right after the push must not lose what was checked.
   const ran = listed(rounds.ran);
   const receipt = { base, checked, words, ran, moved: String(rounds.moved) };
@@ -1735,13 +1578,13 @@ async function round(env, landing) {
  * The rounds of a landing that holds the slot: it goes round again for as long as the base moves, or
  * a change of its batch goes away, and the stage's limit has room.
  */
-async function goRound(env, landing, said) {
+async function goRound(env, landing, vouch, said) {
   const { rounds, paths, slot } = landing;
   // Whatever a killed landing left: this process holds the slot, so nothing else uses them.
   removeTree(paths);
   forgetOld();
   forgetOlder(paths.dir, WEEK_SECONDS * 1000);
-  let outcome = await round(env, landing);
+  let outcome = await round(env, landing, vouch);
   while (outcome === MOVED || outcome === LEFT) {
     if (outcome === MOVED) rounds.moved += 1;
     rounds.again = outcome === MOVED ? movedAway(rounds.base).waiting : BATCH_LEFT;
@@ -1750,7 +1593,7 @@ async function goRound(env, landing, said) {
     // A landing that goes round is not one that hangs: the slot's age counts from here.
     writeSlot(paths, slot, { at: Date.now() });
     refuseDrivers();
-    outcome = await round(env, landing);
+    outcome = await round(env, landing, vouch);
   }
   said.push(...rounds.kept, ...rounds.notes);
   if (outcome.waiting !== undefined || rounds.ran.length + rounds.moved === 0) return outcome;
@@ -1759,10 +1602,12 @@ async function goRound(env, landing, said) {
 }
 
 /**
- * One landing attempt: the outcome, or `{ waiting }` to run again later. A landing that waits
+ * One landing attempt: the outcome, or `{ waiting }` to run again later. `vouch` is asked before
+ * a check runs, with the tree that would land, the command, and the base with its tip: it gives
+ * the sentence that says why the tree needs no run of the command, or nothing. A landing that waits
  * leaves a record where the slot is, when it can be part of a batch or `mend`s the base.
  */
-async function attempt(env, said, mend) {
+async function attempt(env, said, vouch, mend) {
   const began = Date.now();
   const url = env.PULL_REQUEST ?? "";
   if (url !== "" && !PULL_URL.test(url))
@@ -1780,7 +1625,7 @@ async function attempt(env, said, mend) {
 
   const task = env.OFS_TASK_ID ?? "";
   // What the rounds of this run share: `passed` is where the full check passed last, `notes` are
-  // those of the round under way and `kept` those that stay, `only` are the commits a further round
+  // those of the round under way and `kept` those that stay, `only` are the tasks a further round
   // may take along, and `again` is what a wait says once a check of this run was not enough.
   const rounds = { moved: 0, ran: [], notes: [], kept: [], passed: undefined, base: "" };
   const landing = { ...settings, url, remote, paths, began, rounds, task, mend };
@@ -1789,7 +1634,7 @@ async function attempt(env, said, mend) {
     return outcome;
   };
 
-  const landed = (await landedInBatch(landing)) ?? brokenInBatch(landing);
+  const landed = await landedInBatch(landing);
   if (landed !== undefined) {
     if (landed.waiting === undefined) forgetWaiting(paths.dir, task);
     return landed;
@@ -1804,7 +1649,7 @@ async function attempt(env, said, mend) {
   if (slot.left) said.push(slot.left);
   let outcome;
   try {
-    outcome = await goRound(env, { ...landing, slot }, said);
+    outcome = await goRound(env, { ...landing, slot }, vouch, said);
     return outcome;
   } finally {
     try {
@@ -1820,9 +1665,9 @@ async function attempt(env, said, mend) {
 }
 
 /** One landing attempt (`attempt`), with what it did on the way in the outcome's `note`. */
-export async function land(env, options = {}) {
+export async function land(env, vouch, options = {}) {
   const said = [];
-  const outcome = await attempt(env, said, options.mend === true);
+  const outcome = await attempt(env, said, vouch, options.mend === true);
   if (said.length === 0 || outcome.waiting !== undefined) return outcome;
   return { ...outcome, note: [outcome.note, ...said].filter(Boolean).join("; ") };
 }
@@ -1831,7 +1676,7 @@ export async function land(env, options = {}) {
  * Runs one attempt and writes its outcome where the runtime reads it. With `options.mend` the task
  * repairs the base: it lands alone, and before the landings that wait with it.
  */
-export async function main(env = process.env, options = {}) {
+export async function main(env = process.env, vouch = undefined, options = {}) {
   // A stop by signal ends the check and leaves through `finally`; a kill leaves the slot and the
   // worktree to the next landing, which removes both.
   for (const signal of ["SIGINT", "SIGTERM"])
@@ -1845,7 +1690,7 @@ export async function main(env = process.env, options = {}) {
       throw new Error(
         "OFS_OUTPUTS_FILE is not set; run this script as the command of a command stage",
       );
-    const outcome = await land(env, options);
+    const outcome = await land(env, vouch, options);
     writeFileSync(env.OFS_OUTPUTS_FILE, JSON.stringify(outcome));
     if (outcome.waiting !== undefined) {
       process.stdout.write(`${outcome.waiting}\n`);

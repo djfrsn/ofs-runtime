@@ -444,7 +444,8 @@ example in this:
   the `ship` gate and the landing. No other task comes to the two stages; one that a person starts at
   `broken` (`ofs run --stage broken`) fails there.
 - **A gate on `broken`**, `gone`, opens when `guarantees.yaml` holds no such budget any more or cannot be read: `mended`
-  could then measure nothing, so a person answers `go-on` or `stop`.
+  could then measure nothing, so a person answers `go-on` or `stop`. It is also what lets a task start
+  there (the rule above), because the draft pull request of this factory is opened before the review.
 
 **What "alone" covers.** Nothing that holds units of the work pool of this `OFS_HOME` runs beside the
 measure: no check of a stage, no command stage with a weight, no `ofs exec`. It does not cover what is not in that

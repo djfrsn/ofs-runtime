@@ -39,6 +39,7 @@ describe(
   () => {
     it.for<[how: string, during: (t: Batch) => string]>([
       ["is cancelled", (t) => script(t, fileURLToPath(DIRECT), "release")],
+      ["is cancelled in this factory", (t) => script(t, MEND, "release")],
       [
         "has a new commit",
         (t) =>

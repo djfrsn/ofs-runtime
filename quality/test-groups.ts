@@ -38,7 +38,7 @@ const testFiles = (cwd: string, printed: string): string[] =>
 const untracked = ["ls-files", "--others", "--exclude-standard", "-z"];
 
 /** The commit a branch began at when nobody says which: where it left main, as the remote has it. */
-export function branchedFrom(cwd: string): string | undefined {
+function branchedFrom(cwd: string): string | undefined {
   try {
     return git(cwd, "merge-base", "HEAD", "origin/main").trim();
   } catch {

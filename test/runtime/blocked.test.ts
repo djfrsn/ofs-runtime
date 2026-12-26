@@ -58,16 +58,16 @@ const DECISION = "Add the line, and nothing else in that folder.";
 interface Kind {
   name: "ofs-runtime" | "deliver-factory";
   repository: string;
-  copy: () => string;
+  copy: (early: "off" | "wait") => string;
 }
 
 const OWN: Kind = {
   name: "ofs-runtime",
   repository: "gigabrain-os/ofs-runtime",
-  copy: () => {
+  copy: (early) => {
     const log = join(temp("checks"), "checks.jsonl");
     writeFileSync(log, "");
-    return factoryCopy(temp("factory"), log);
+    return factoryCopy(temp("factory"), log, early);
   },
 };
 const DELIVER: Kind = {
@@ -133,10 +133,10 @@ const blocked = (event: { payload: { gate: string } }): boolean =>
 /** Runs a task of the factory up to its first stop. */
 async function start(
   kind: Kind,
-  options: { asks: boolean; sendsBack?: boolean },
+  options: { asks: boolean; early?: "off" | "wait"; sendsBack?: boolean },
 ) {
   const home = temp("home");
-  const factory = kind.copy();
+  const factory = kind.copy(options.early ?? "off");
   const url = `https://github.com/${kind.repository}/pull/7`;
   const seed = {
     "README.md": "# app\n",
@@ -278,7 +278,7 @@ describe.concurrent.each(KINDS)("the reviews after it in $name", (kind) => {
 
 describe.concurrent.each(KINDS)("a blocked implementer in $name", (kind) => {
   it("opens a gate that asks its question, before any check, review or pull request", async () => {
-    const s = await start(kind, { asks: true });
+    const s = await start(kind, { asks: true, early: "wait" });
     const asked = { gate: "blocked", prompt: QUESTION };
     expect(s.logged("gate.opened")).toMatchObject([
       { payload: { ...asked, answers: ["go-on", "stop"] } },
@@ -352,12 +352,12 @@ describe.concurrent.each(KINDS)("a blocked implementer in $name", (kind) => {
       "implement",
       "review",
       "deliver",
-      ...(kind === OWN ? ["ship"] : []),
+      ...(kind === OWN ? ["ship_note"] : []),
     ];
-    // One stage of this factory has no turn.
-    expect(s.entered().filter((name) => name !== "pages_changed")).toEqual(
-      stages,
-    );
+    // Two stages of this factory have no turn.
+    expect(
+      s.entered().filter((name) => name !== "pages_changed" && name !== "ship"),
+    ).toEqual(stages);
     expect(s.turns().map((t) => t.what)).toEqual(
       stages.map((stage) => `stage ${stage}`),
     );

@@ -1,38 +1,39 @@
 /**
- * The command of the automation `self-healing` (`factory/poll/main.mjs`): which failures on main
- * start a repair, and which start none. It is run as the program a poll runs, with a fake `gh`.
+ * The command of the automation `self-healing` (`factory/poll/main.mjs`), run as the program a poll
+ * runs, with a fake `gh`: a red target branch is one item, anything else is none.
  */
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { brokenOf, comparePath } from "../../factory/poll/main.mjs";
+import { rulesPath } from "../../factory/poll/main.mjs";
 import { pollItems } from "../../src/runtime/poll-items.js";
 import { BESIDE } from "../helpers/beside.js";
 import { type GhReply, fakeGh } from "../helpers/fake-gh.js";
 import { useTemp } from "../runtime/helpers.js";
 import {
-  forge,
-  inBrowser,
-  listed,
-  type MadeRun,
-  onWindows,
-} from "./main-forge.js";
+  type Landed,
+  mainIs,
+  type Reported,
+  requires,
+  runOf,
+} from "./mend-forge.js";
 
 const SCRIPT = fileURLToPath(
   new URL("../../factory/poll/main.mjs", import.meta.url),
 );
+const HEAD = "a".repeat(40);
+
+// The tests run beside each other: most of their time is spent waiting for programs.
 const temp = useTemp("file");
-const sha = (n: number) => String(n).repeat(40);
 
 async function poll(replies: GhReply[], found = true) {
   const gh = fakeGh(temp("main-poll"), replies, { found });
-  const env = { ...process.env, ...gh.env, OFS_HOME: temp("home") };
   const ran = await new Promise<{ code: unknown; out: string; err: string }>(
     (done) => {
       const child = execFile(
         process.execPath,
         [SCRIPT],
-        { env },
+        { env: { ...process.env, ...gh.env } },
         (_, out, err) => done({ code: child.exitCode, out, err }),
       );
     },
@@ -40,158 +41,304 @@ async function poll(replies: GhReply[], found = true) {
   return { code: ran.code, err: ran.err, ...pollItems(ran.out) };
 }
 
-/** Where the forge says which commits landed between two. */
-const landed = (from: string, to: string, titles: Record<string, string>) => ({
-  match: ["api", comparePath(from, to)],
-  stdout: JSON.stringify({
-    commits: Object.entries(titles).map(([id, message]) => ({
-      sha: id,
-      commit: { message },
-    })),
-  }),
-});
+/** A green commit, with `checks` on the newest one, on top of it. */
+const head = (checks: Reported[]) =>
+  mainIs([
+    { oid: HEAD, checks },
+    { oid: "9".repeat(40), checks: [{}] },
+  ]);
 
-/** The runs of main, newest first, as `brokenOf` reads them: each with the names that failed. */
-function brokenIn(
-  ...runs: (Partial<MadeRun> & { fails?: string[]; blind?: boolean })[]
-) {
-  const names = new Map<number, string[]>();
-  const blind = new Set<number>();
-  const made = runs.map(({ fails, blind: hides, ...run }, i) => {
-    const id = 100 - i;
-    names.set(id, fails ?? []);
-    if (hides === true) blind.add(id);
-    return listed({
-      id,
-      sha: sha(i),
-      ...run,
-      ...(fails !== undefined && { red: [] }),
-    });
-  });
-  return brokenOf(made, (run) =>
-    (names.get(run.id) ?? []).map((name) => ({
-      key: name,
-      system: "Windows",
-      name,
-      error: "",
-      blind: blind.has(run.id),
-    })),
-  ).map(({ run, failures, before }) => ({
-    run: run.id,
-    failures: failures.map(({ name }) => name),
-    before: before?.id,
-  }));
-}
-
-describe("which failures start a repair", () => {
-  it("AC4: is one for a failure that stands over several landings, by the run that saw it first", () => {
-    expect(
-      brokenIn({ fails: ["a"] }, { fails: ["a"] }, { fails: ["a"] }, {}),
-    ).toEqual([{ run: 98, failures: ["a"], before: 97 }]);
-  });
-
-  it("is the same one past a run that could not say whether it is there", () => {
-    const hidden = { fails: ["no build"], blind: true };
-    expect(brokenIn({ fails: ["a"] }, hidden, { fails: ["a"] }, {})).toEqual([
-      { run: 98, failures: ["a"], before: 97 },
-    ]);
-    expect(brokenIn({ fails: ["a"] }, hidden, {})).toEqual([
-      { run: 100, failures: ["a"], before: 98 },
-    ]);
-  });
-
-  it("is another one for what a later landing brought", () => {
-    expect(brokenIn({ fails: ["a", "b", "c"] }, { fails: ["a"] }, {})).toEqual([
-      { run: 99, failures: ["a"], before: 98 },
-      { run: 100, failures: ["b", "c"], before: 99 },
-    ]);
-  });
-
-  it("is none for what the newest result no longer shows, or while a run goes on again", () => {
-    expect(brokenIn({}, { fails: ["a"] }, {})).toEqual([]);
-    expect(brokenIn({ fails: ["a"], attempt: 2, going: true }, {})).toEqual([]);
-  });
-
-  it("AC9: reads past a run that has not ended and one the forge dropped for a newer commit", () => {
-    expect(
-      brokenIn({ going: true }, { dropped: true }, { fails: ["a"] }, {}),
-    ).toEqual([{ run: 98, failures: ["a"], before: 97 }]);
-  });
-});
+/** A run of the same commit that a pull request started. */
+const OF_PULL = { event: "pull_request", run: 42 };
 
 describe("factory/poll/main.mjs", BESIDE, () => {
-  it("AC4: names every failure of every system, the landings and the errors' run, and gives criteria", async () => {
+  it("lists one item for a red commit, with its key, ticket, facts and criteria", async () => {
     const r = await poll([
-      ...forge({
-        main: [
-          {
-            id: 7,
-            sha: sha(7),
-            red: [
-              onWindows("test/cli/greet.test.ts"),
-              inBrowser("test/browser/next/inbox.test.ts"),
-            ],
-          },
-          { id: 5, sha: sha(5) },
-        ],
-      }),
-      landed(sha(5), sha(7), {
-        [sha(6)]: "Greet louder\n\nwords",
-        [sha(7)]: "Move the inbox",
-      }),
+      requires(["test", "test-windows"]),
+      head([
+        { name: "test-windows", how: "FAILURE" },
+        { name: "test", how: "FAILURE" },
+        // Not required: whatever it says, the target is not red for it.
+        { name: "browser", how: "FAILURE" },
+      ]),
     ]);
+
     expect(r.code, r.err).toBe(0);
     expect(r.problem).toBeUndefined();
     expect(r.items).toHaveLength(1);
     const [item] = r.items;
-    expect(item?.key).toBe(`${sha(7)}:7`);
-    for (const words of [
-      "test/cli/greet.test.ts > it works (Windows)",
-      "test/browser/next/inbox.test.ts > it opens (browser)",
-      `${sha(6)} "Greet louder"`,
-      `${sha(7)} "Move the inbox"`,
-      "/actions/runs/7",
-      "correct the test, or delete it",
-    ])
-      expect(item?.request).toContain(words);
+    expect(item?.key).toBe(`${HEAD}:test`);
+    expect(item?.ticket).toBe("X-heal-test");
+    expect(item?.request).toContain(
+      "The required check `test` failed on main (failed as well: test-windows).",
+    );
+    expect(item?.request).toContain(`Commit: ${HEAD}, "Change the greeting"`);
     // Without criteria this factory would start the task at `criteria` and not at `mend`.
     expect(item?.criteria).toHaveLength(2);
   });
 
-  it("names the job and the step of a failure that no test reports", async () => {
+  it.each<[string, Reported[]]>([
+    ["the check passed", [{}]],
+    ["the check is running", [{ running: true }]],
+    [
+      "the failed check is running again",
+      [
+        { how: "FAILURE" },
+        { running: true, startedAt: "2026-01-01T01:00:00Z" },
+      ],
+    ],
+    [
+      "it passed when it ran again",
+      [{ startedAt: "2026-01-01T01:00:00Z" }, { how: "FAILURE" }],
+    ],
+    ["nothing was reported", []],
+    [
+      "a job the required check waits for is running",
+      [{ name: "linux-tests", running: true }],
+    ],
+    [
+      "a pull request's run of the same commit was cancelled",
+      [{}, { how: "CANCELLED", ...OF_PULL }],
+    ],
+    [
+      "a pull request's run of the same commit failed",
+      [{}, { how: "FAILURE", ...OF_PULL }],
+    ],
+    [
+      "a pull request's run failed and the push's own still goes",
+      [{ running: true }, { how: "FAILURE", ...OF_PULL }],
+    ],
+    ["only another check failed", [{}, { name: "browser", how: "FAILURE" }]],
+  ])("lists nothing when %s", async (_, checks) => {
+    const r = await poll([requires(), head(checks)]);
+    expect(r).toEqual({ code: 0, err: "", items: [] });
+  });
+
+  it.each<[string, Reported[], string, string]>([
+    [
+      "a part of its run that is not required still goes",
+      [
+        { how: "FAILURE", runGoesOn: true },
+        { name: "browser", running: true },
+      ],
+      "test",
+      "failed on main.",
+    ],
+    [
+      "another required check still goes",
+      [
+        { name: "test-windows", how: "FAILURE", runGoesOn: true },
+        { running: true, runGoesOn: true },
+      ],
+      "test-windows",
+      "failed on main.",
+    ],
+    [
+      // The key of the case before: the check that fails later starts no second task.
+      "the other required check has failed after it",
+      [
+        { name: "test-windows", how: "FAILURE" },
+        { how: "FAILURE", completedAt: "2026-01-01T00:15:00Z" },
+      ],
+      "test-windows",
+      "(failed as well: test)",
+    ],
+    [
+      "a pull request's run of the same commit passed",
+      [{ how: "FAILURE" }, { ...OF_PULL }, { name: "test-windows" }],
+      "test",
+      "failed on main.",
+    ],
+  ])(
+    "lists a commit whose required check failed while %s",
+    async (_, checks, check, says) => {
+      const r = await poll([requires(["test", "test-windows"]), head(checks)]);
+      expect(r.code, r.err).toBe(0);
+      expect(r.items.map((item) => item.key)).toEqual([`${HEAD}:${check}`]);
+      expect(r.items[0]?.request).toContain(says);
+    },
+  );
+
+  it("lists nothing while the run of the failed check goes on a second time, for its mend task", async () => {
+    const checks = head([{ how: "FAILURE", runGoesOn: true }]);
+    expect(
+      (await poll([requires(), checks, runOf(HEAD, 1)])).items,
+    ).toHaveLength(1);
+    expect(await poll([requires(), checks, runOf(HEAD, 2)])).toEqual({
+      code: 0,
+      err: "",
+      items: [],
+    });
+  });
+
+  it("lists nothing and does not fail without gh, or without a sign-in", async () => {
+    const none = await poll([], false);
+    expect(none).toMatchObject({ code: 0, items: [] });
+    expect(none.err).toContain("gh) is not on the PATH");
+    const out = await poll([
+      {
+        match: ["api"],
+        stderr: "To get started, please run: gh auth login\n",
+        exitCode: 4,
+      },
+    ]);
+    expect(out).toMatchObject({ code: 0, items: [] });
+    expect(out.err).toContain("not signed in");
+  });
+
+  it("fails the poll when the forge was asked and did not answer", async () => {
     const r = await poll([
-      ...forge({
-        main: [
-          {
-            id: 7,
-            sha: sha(7),
-            red: [{ job: "linux-checks", step: "Lint pins" }],
-          },
-          { id: 5, sha: sha(5) },
-        ],
-      }),
-      landed(sha(5), sha(7), { [sha(7)]: "Greet louder" }),
+      {
+        match: ["api", rulesPath("main")],
+        stderr: "gh: Server Error (HTTP 502)\n",
+        exitCode: 1,
+      },
     ]);
-    expect(r.items[0]?.request, r.err).toContain(
-      "linux-checks: Lint pins (Linux)",
-    );
-    expect(r.items[0]?.request).toContain("The landing that brought it:");
-  });
-
-  it("says nothing for a green main, and fails the poll when the forge does not answer", async () => {
-    const green = await poll(forge({ main: [{ id: 7, sha: sha(7) }] }));
-    expect(green).toEqual({ code: 0, err: "", items: [] });
-    const silent = await poll([
-      { match: ["api"], stderr: "HTTP 502", exitCode: 1 },
-    ]);
-    expect(silent.code).toBe(1);
-    expect(silent.err).toMatch(/^main: .*HTTP 502/);
-  });
-
-  it("lists nothing and says why on a machine without the forge's program", async () => {
-    const r = await poll([], false);
-    expect(r.code).toBe(0);
-    expect(r.items).toEqual([]);
-    expect(r.err).toContain("the GitHub CLI (gh) is not on the PATH");
+    expect(r).toMatchObject({ code: 1, items: [] });
+    expect(r.err).toContain("HTTP 502");
   });
 });
+
+/** A commit whose id is one letter over and over; without a date, one from before any check ended. */
+const at = (
+  name: string,
+  checks: Reported[],
+  committedDate = "2026-01-01T00:00:00Z",
+): Landed => ({ oid: name.repeat(40), checks, committedDate });
+
+describe(
+  "factory/poll/main.mjs, when changes land faster than checks end",
+  BESIDE,
+  () => {
+    const RED: Reported[] = [{ how: "FAILURE" }];
+    const RUNNING: Reported[] = [{ running: true }];
+    const G: Landed = { oid: "9".repeat(40), checks: [{}] };
+    /** A commit made after the checks of the others had ended. */
+    const LATER = "2026-01-01T00:20:00Z";
+
+    /** The commits the watch lists an item for, with main as given, newest first. */
+    async function listed(commits: Landed[]): Promise<string[]> {
+      const r = await poll([requires(), mainIs(commits)]);
+      expect(r.code, r.err).toBe(0);
+      expect(r.err).toBe("");
+      for (const item of r.items) {
+        const [oid = ""] = item.key.split(":");
+        expect(item.request).toContain(`Commit: ${oid},`);
+        expect(item.ticket).toBe("X-heal-test");
+      }
+      return r.items.map((item) => item.key.charAt(0));
+    }
+
+    it.each<[string, Landed[], string[]]>([
+      [
+        "a red commit under newer ones that still run",
+        [at("c", RUNNING), at("b", []), at("a", RED), G],
+        ["a"],
+      ],
+      [
+        "nothing for a green one under newer ones that still run",
+        [at("c", RUNNING), G, at("a", RED)],
+        [],
+      ],
+      [
+        "the first red one, when those that landed on it end red as well",
+        [at("c", RED), at("b", RED), at("a", RED), G],
+        ["a"],
+      ],
+      [
+        "the same one, while the change that mends it is being checked",
+        [at("d", RUNNING, LATER), at("c", RED), at("a", RED), G],
+        ["a"],
+      ],
+      [
+        "nothing, while the first red one runs again for its mend task",
+        [at("c", RED), at("a", RUNNING), G],
+        [],
+      ],
+      [
+        "the next one, when the first passed as it ran again",
+        [at("c", RED), at("b", RED), at("a", [{}]), G],
+        ["b"],
+      ],
+      [
+        "nothing, once the change that mends it is green",
+        [at("d", [{}], LATER), at("c", RED), at("a", RED), G],
+        [],
+      ],
+      [
+        "the mending change itself, when it ends red: something is left to mend",
+        [at("d", RED, LATER), at("c", RED), at("a", RED), G],
+        ["d"],
+      ],
+      [
+        "that one still, when what landed on it before its checks ended is red",
+        [
+          at("e", RED, "2026-01-01T00:25:00Z"),
+          at(
+            "d",
+            [{ how: "FAILURE", completedAt: "2026-01-01T00:30:00Z" }],
+            LATER,
+          ),
+          at("a", RED),
+          G,
+        ],
+        ["d"],
+      ],
+      [
+        "the first red one still, while a newer one is red and the first's other checks go on",
+        [
+          at("c", RED, LATER),
+          at("a", [
+            { how: "FAILURE", runGoesOn: true },
+            { name: "browser", running: true },
+          ]),
+          G,
+        ],
+        ["a"],
+      ],
+      [
+        "a red one past a commit no check was run on",
+        [at("c", []), at("a", RED), at("b", []), G],
+        ["a"],
+      ],
+      [
+        "the oldest red one it can see, when no green one is within its bound",
+        [at("c", RED), at("a", RED)],
+        ["a"],
+      ],
+      [
+        "nothing for a red one beside main's own line",
+        [{ ...at("c", RUNNING), parent: G.oid }, at("a", RED), G],
+        [],
+      ],
+    ])("lists %s", async (_, commits, keys) => {
+      expect(await listed(commits)).toEqual(keys);
+    });
+
+    it("keeps the first red one when another landed between its failure and the end of its last check", async () => {
+      const other = { name: "test-windows" };
+      const last = { ...other, completedAt: "2026-01-01T00:30:00Z" };
+      const r = await poll([
+        requires(["test", "test-windows"]),
+        mainIs([
+          at("c", [...RED, other], LATER),
+          at("a", [...RED, last]),
+          at("9", [{}, other]),
+        ]),
+      ]);
+      expect(
+        r.items.map((item) => item.key),
+        r.err,
+      ).toEqual([`${"a".repeat(40)}:test`]);
+    });
+
+    it("lists nothing and says so when no commit it can see has ended checks", async () => {
+      const r = await poll([
+        requires(),
+        mainIs([at("b", RUNNING), at("a", RUNNING)]),
+      ]);
+      expect(r).toMatchObject({ code: 0, items: [] });
+      expect(r.err).toContain("no required check has ended on the newest 2");
+    });
+  },
+);

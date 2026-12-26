@@ -4,8 +4,8 @@
  * a local bare repository as the remote: implement, review, deliver, the `ship` gate, end. No
  * test reaches the network, the real GitHub CLI or this machine's own `$OFS_HOME`.
  *
- * The factory is copied and changed in the copy: the landing checks nothing, the setup, which installs
- * dependencies, runs nothing, and `implement` gets a check that the factory has not. That one does what an agent of this repository could do to steer the
+ * The factory is copied and its commands are changed in the copy: the checkpoint and delivery gate
+ * become cheap commands, and the setup, which installs dependencies, runs nothing. The checkpoint does what an agent of this repository could do to steer the
  * `ship` gate (docs/execution.md, `OFS_TASK_BASE`): it commits the work itself and moves
  * `refs/remotes/origin/HEAD` in the task's worktree to that commit, so a gate that read
  * `git merge-base HEAD origin/HEAD` would see an empty diff and never open. The gate reads
@@ -83,9 +83,8 @@ const StageOutputs = z.looseObject({
   note: z.string().optional(),
 });
 
-/** The stages of one approved round, up to its delivery, and those after it that ask. */
+/** The stages of one approved round, up to its delivery. */
 const ROUND = ["implement", "review", "pages_changed", "deliver"];
-const ASKS = ["ship"];
 
 /** The change of a task that touches code, and one that touches the documents only. */
 const CODE = (visit: number) => ({
@@ -250,7 +249,7 @@ function expectBaseCameFromTheLog(s: Setup, events: readonly OfsEvent[]): void {
 }
 
 describe.concurrent("a task of factory/", () => {
-  it("AC1: implements, reviews and delivers without a run of the forge, waits at the ship gate, and a rework round updates the same pull request", async () => {
+  it("implements, reviews, delivers and waits at the ship gate, and a rework round updates the same pull request", async () => {
     const s = await setup({
       files: CODE,
       gh: [...noPrThen(42, PR_URL), createsPr(PR_URL), editsPr(PR_URL)],
@@ -267,7 +266,7 @@ describe.concurrent("a task of factory/", () => {
 
     // implement, review, deliver, ship — and the gate is open, so the task is not finished.
     const first = logOf(s, taskId);
-    expect(stagesOf(first)).toEqual([...ROUND, ...ASKS]);
+    expect(stagesOf(first)).toEqual([...ROUND, "ship_note", "ship"]);
 
     expectBaseCameFromTheLog(s, first);
 
@@ -297,7 +296,14 @@ describe.concurrent("a task of factory/", () => {
     });
     expect(reworked.err).toBe("");
     const again = logOf(s, taskId);
-    expect(stagesOf(again)).toEqual([...ROUND, ...ASKS, ...ROUND, ...ASKS]);
+    expect(stagesOf(again)).toEqual([
+      ...ROUND,
+      "ship_note",
+      "ship",
+      ...ROUND,
+      "ship_note",
+      "ship",
+    ]);
     expect(prCalls(s.gh.calls())).toEqual([
       "pr list",
       "pr create",
@@ -352,7 +358,7 @@ describe.concurrent("a task of factory/", () => {
 });
 
 describe.concurrent("factory verification", () => {
-  it("runs nothing on a change between its turns, and delivers it after two kickbacks", async () => {
+  it("runs the gate only on the approved candidate after two kickbacks", async () => {
     const s = await setup({
       files: DOCS_ONLY,
       kickbacks: 2,
@@ -360,11 +366,63 @@ describe.concurrent("factory verification", () => {
     });
     const run = await s.run("Revise a note.");
     const events = logOf(s, taskIdFrom(run.out));
-    // The copy's own stand-in, and no other.
     expect(
       events.filter((e) => e.type === "check.ran").map((e) => e.stage),
-    ).toEqual(["implement", "implement", "implement"]);
+    ).toEqual(["implement", "implement", "implement", "deliver"]);
     expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create", "pr view"]);
+  });
+
+  it("a failed delivery check returns to implementation, reviews again and only pushes the repair", async () => {
+    const s = await setup({
+      files: (visit) => (visit === 1 ? { broken: "bad" } : { broken: "fixed" }),
+      gh: [NO_OPEN_PR, createsPr(PR_URL)],
+    });
+    const run = await s.run("Fix it.");
+    const events = logOf(s, taskIdFrom(run.out));
+    expect(stagesOf(events)).toEqual([...ROUND, ...ROUND, "ship_note", "ship"]);
+    expect(
+      s.drivers
+        .calls()
+        .find((c) => c.meta.stage === "implement" && c.meta.visit === 2)
+        ?.prompt,
+    ).toContain("broken candidate");
+    expect(
+      events.flatMap<boolean | string>((e) =>
+        e.type === "check.ran"
+          ? [e.payload.passed]
+          : e.type === "deliver.pushed"
+            ? ["push"]
+            : [],
+      ),
+    ).toEqual([true, false, true, true, "push"]);
+    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create"]);
+  });
+
+  it("rejects a zero exit that changed the candidate and verifies the repair on its own commit", async () => {
+    const s = await setup({
+      files: () => ({ dirty: "test" }),
+      gh: [NO_OPEN_PR, createsPr(PR_URL)],
+    });
+    const run = await s.run("Check for generated changes.");
+    const events = logOf(s, taskIdFrom(run.out));
+    const results = events.flatMap((e) =>
+      e.type === "check.ran" && e.stage === "deliver" ? [e.payload] : [],
+    );
+    const pushed = events.flatMap((e) =>
+      e.type === "deliver.pushed" ? [e.payload.commit] : [],
+    );
+    expect(pushed).toHaveLength(1);
+    expect(results).toMatchObject([
+      { passed: false, exitCode: 0 },
+      { passed: true, exitCode: 0, checkedCommit: pushed[0] },
+    ]);
+    expect(results[0]?.checkedCommit).not.toBe(pushed[0]);
+    expect(
+      s.drivers
+        .calls()
+        .find((c) => c.meta.stage === "implement" && c.meta.visit === 2)
+        ?.prompt,
+    ).toContain("changed the delivery candidate");
   });
 
   it("on resume, a dirty worktree goes through repair and fresh review without logging a phantom pass", async () => {
@@ -406,10 +464,17 @@ describe.concurrent("factory verification", () => {
       events.filter((e) => e.type === "stage.started" && e.stage === "review"),
     ).toHaveLength(2);
     expect(
+      events.flatMap((e) =>
+        e.type === "check.ran" && e.stage === "deliver"
+          ? [e.payload.visit]
+          : [],
+      ),
+    ).toEqual([2]);
+    expect(
       events.some(
         (e) =>
           e.type === "output.rejected" &&
-          e.payload.reason.includes("requires the clean commit"),
+          e.payload.reason.includes("Check did not run"),
       ),
     ).toBe(true);
     expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create", "pr view"]);
