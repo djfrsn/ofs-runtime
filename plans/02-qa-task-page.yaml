@@ -62,6 +62,13 @@ groups:
     title: 'Where a task''s time went, stretch by stretch: the record and the read'
     after:
     - X-hover-card
+  - key: X-elapsed-page
+    title: Elapsed time in the Stages card, and the timeline by kind of time
+    after:
+    - X-elapsed-times
+    - X-task-fixes
+    - X-page-send
+    note: Drawn
 - group: merged-to-running
   title: From merged to running
   tasks:
