@@ -29,6 +29,10 @@ groups:
     title: 'Runtime telemetry 3: totals and findings for each operation'
     after:
     - X-trace-memory
+  - key: X-trace-pages
+    title: 'Runtime telemetry 4: pages, after the drawing'
+    after:
+    - X-trace-totals
 - group: reviewers
   title: Choosing reviewers
   tasks:
