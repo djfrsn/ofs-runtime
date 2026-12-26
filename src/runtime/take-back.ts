@@ -32,7 +32,8 @@ interface LockRow {
  * - `gone`: its process is gone and its heartbeat is old.
  */
 type Found =
-  | { kind: "no" | "dying" }
+  | { kind: "no" }
+  | (LockRow & { kind: "dying" })
   | (LockRow & { kind: "silent" })
   | (LockRow & { kind: "gone" });
 
@@ -46,7 +47,10 @@ interface Clock {
   now: number;
   /** A heartbeat older than this is old. */
   staleMs: number;
-  /** The runner whose process id another program has by now (`startedAfter`): it is gone. */
+  /**
+   * The runner whose process is known to be gone, whatever has its process id by now: it was not
+   * there at an earlier look, or another program has the id (`startedAfter`).
+   */
   replaced: string | undefined;
 }
 
@@ -84,7 +88,7 @@ export function lookBack(
   const old = at.heartbeatAt < now - staleMs;
   const there = pidAlive(at.pid) && replaced !== at.owner;
   if (there) return old ? { kind: "silent", ...at } : { kind: "no" };
-  return old ? { kind: "gone", ...at } : { kind: "dying" };
+  return { kind: old ? "gone" : "dying", ...at };
 }
 
 /** Gives the lock back to `owner` when `lookBack` says that the other is gone. Inside a transaction. */

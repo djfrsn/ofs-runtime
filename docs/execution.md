@@ -2397,7 +2397,8 @@ running steps. It keeps a row of its own beside the lock, with its heartbeat, un
 - **When the old runner dies**, the leases of its tasks run out and the new one takes them over, as
   after any runner that died. **When the new one dies** while the old one still has steps, the old one
   takes the lock back and starts steps again: once the new one's process is gone and its last
-  heartbeat is a minute old. If its own last step ends before that minute is over, it waits for it.
+  heartbeat is a minute old. If its own last step ends before that minute is over, it waits for it,
+  also when another program gets the id of the process it saw gone.
   What it still does beside its tasks from before is not begun a second time. A new runner that ends
   with an error counts as one that died, without that minute; one that ended as it should gave the lock back, and the old
   one then ends its steps and exits. Nor does the old one start again when somebody asked it or the

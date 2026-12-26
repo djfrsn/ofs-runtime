@@ -60,6 +60,8 @@ export async function lastSteps(
     }
     const at = takeBack(replaced);
     if (at.kind === "again") return at;
+    // Kept: another program may get the id before the heartbeat is old, and would pass for the runner.
+    if (at.kind === "dying") replaced = at.owner;
     if (at.kind === "silent") {
       // Asked once for each silence: it runs a program.
       const silence = `${at.owner} ${at.heartbeatAt}`;

@@ -95,7 +95,7 @@ export interface HeldRuntime extends Held {
   stops(): void;
   /**
    * After a handover: makes this the runner again when the one that took over is gone and nobody
-   * asked for a stop. `replaced` is an owner whose process id is known to be another program's.
+   * asked for a stop. `replaced` is an owner whose process is known to be gone (`lookBack`).
    */
   takeBack(replaced: string | undefined): TakenBack;
   /**
