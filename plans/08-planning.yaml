@@ -42,6 +42,11 @@ groups:
     after:
     - X-build-handover
     note: 'Owner 12-26: two kinds: pause lets the step end, stop cuts it; both resume'
+  - key: X-queue-drafts
+    title: 'Drafts tab and the task window: read, tidy, commit'
+    after:
+    - X-queue-store
+    note: 'Owner 12-26: drafts-lanes-backlog brief; no forms'
 releases:
 - needs:
   - planning
