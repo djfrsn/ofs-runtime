@@ -159,10 +159,10 @@ fail when a page is registered by a line in a shared file.
 - **Follow the spec.** The pinned version is in `schemas/ofs-0.2.0/SOURCE.md`. Where the spec
   leaves a choice open, take the simplest one and record it as a decision, in a file of your change under `docs/decisions/` (the head of `docs/decisions.md` says how).
 - **Enforce in code.** If the spec says a runtime must reject what it cannot enforce, reject it.
-- **Gates are for people.** Nothing an agent can call may answer a gate, cancel, retry or reopen a task.
+- **Gates are for people.** Nothing an agent can call may answer a gate, cancel, pause, stop, retry or reopen a task, or resume a paused one.
   A gate may also be answered by a delegate a person declared (`ofs answer --as`,
   [`docs/cli.md`](docs/cli.md#who-can-answer-a-gate)), and such a delegate may accept a changed
-  factory for a task, and retry, reopen, cancel, resolve or write to one, where the person's machine
+  factory for a task, and retry, reopen, cancel, pause, stop, resume, resolve or write to one, where the person's machine
   config gives it that, through the CLI and nothing else.
   `src/mcp` must not import `src/runtime/human.ts`, `src/runtime/delegate.ts`,
   `src/runtime/delegate-accept.ts`, `src/runtime/delegate-commands.ts`,

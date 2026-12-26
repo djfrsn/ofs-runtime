@@ -230,6 +230,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
 | `ofs meets [<commit>]` | Which open tasks would conflict with each other, or once a commit has landed, found by merging them. Reads only. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
+| `ofs pause <task>`, `ofs stop <task>`, `ofs resume <task>` | Pause one task when what runs has ended, or end what runs now and pause it, and let it go on; the rest of the factory goes on. For a person, or a delegate they gave it to (`--as`). |
 | `ofs cancel`, `retry`, `reopen`, `resume`, `clean` | Stop a task, retry a failed or cancelled one, open a completed or failed one again from a stage (each for a person, or a delegate they gave it to with `--as`), continue one, remove finished worktrees. |
 | `ofs rename <task> "<name>"` | Changes a task's friendly name, in any state; an empty name takes it away. |
 | `ofs resolve <task> --note "..."` | Records that a person finished a failed or cancelled task's work by hand. The status does not change. For a person, or a delegate they gave it to (`--as`). |
@@ -255,7 +256,7 @@ find the factory that drives that repository. Full reference: [`docs/cli.md`](do
 ## Use it from Claude Code (the integration)
 
 The Claude Code integration lets the Claude Code session you are working in hand work to your factory and check
-on it. It can start tasks, rename them, and read tasks, gates and logs. It has no tool to answer a gate, cancel, retry, reopen,
+on it. It can start tasks, rename them, and read tasks, gates and logs. It has no tool to answer a gate, cancel, pause, stop, resume, retry, reopen,
 resolve or write to a running task: you do those on the command line, or a delegate you gave them to.
 
 ```sh
@@ -360,7 +361,7 @@ it is open. Its pages:
 - **Inbox**: the gates of a factory that wait, answered in place, and those that were answered,
   with who answered and how.
 - **Tasks**, and the page of a task: what happened stage by stage, with turns, checks, documents,
-  evidence, the acceptance criteria and every human intervention; cancel, retry and resolve.
+  evidence, the acceptance criteria and every human intervention; pause, stop, resume, cancel, retry and resolve.
 - **New task**: write what a task should do, and start it.
 - **Blueprint** and **Workers**: the factory drawn from the validated files: stages, loops, gates,
   workers, permissions.

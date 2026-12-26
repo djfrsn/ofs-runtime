@@ -1,5 +1,5 @@
 /**
- * A person's commands for a task, given from its page: cancel, retry, resolve, the answer to a
+ * A person's commands for a task, given from its page: cancel, pause, stop and resume (`pause.tsx`), retry, resolve, the answer to a
  * near match (`looks-finished.tsx`), accepting a change of its factory, a message to a worker
  * (`reply.tsx`), and a new name (`rename.tsx`). Whether the session, a person's or a delegate's, may give each of them is asked of
  * the server, never guessed; one that may not has the command to copy in its place, with the
@@ -67,6 +67,9 @@ export interface TaskActing {
 
 const DONE = {
   cancel: "cancelled",
+  pause: "paused",
+  stop: "stopped",
+  resume: "resumed",
   retry: "retried",
   reopen: "opened again",
   resolve: "marked resolved",
@@ -128,7 +131,10 @@ export function useTaskAct(
       // A task that goes on needs a runner; one that was ended or settled does not.
       if (
         !runnerAlive &&
-        (act === "retry" || act === "accept" || act === "reopen")
+        (act === "retry" ||
+          act === "accept" ||
+          act === "reopen" ||
+          act === "resume")
       )
         toast({
           state: "warn",

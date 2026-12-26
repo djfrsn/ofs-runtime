@@ -26,6 +26,8 @@ export const PUBLISHED = {
   "task.ended": { version: 1, stability: "stable" },
   "gate.answered": { version: 1, stability: "stable" },
   "gate.opened": { version: 0, stability: "experimental" },
+  "task.paused": { version: 0, stability: "experimental" },
+  "task.resumed": { version: 0, stability: "experimental" },
 } as const satisfies Record<string, { version: number; stability: Stability }>;
 
 export type PublishedType = keyof typeof PUBLISHED;
@@ -90,6 +92,15 @@ const gateOpened = z.object({
   stage: z.string(),
 });
 
+/** Experimental: a person or a delegate paused the task, or stopped it. */
+const taskPaused = z.object({
+  ...envelope("task.paused"),
+  how: z.enum(["pause", "stop"]),
+});
+
+/** Experimental: a paused or stopped task was resumed. */
+const taskResumed = z.object({ ...envelope("task.resumed") });
+
 /** The schema of each published type and version. */
 export const PUBLISHED_SCHEMAS = [
   taskCreated,
@@ -97,6 +108,8 @@ export const PUBLISHED_SCHEMAS = [
   taskEnded,
   gateAnswered,
   gateOpened,
+  taskPaused,
+  taskResumed,
 ] as const;
 
 /**
@@ -117,6 +130,8 @@ export const PUBLISHED_TYPES: readonly PublishedType[] = [
   "task.ended",
   "gate.answered",
   "gate.opened",
+  "task.paused",
+  "task.resumed",
 ];
 
 /** What a reader gets who names no type: an experimental type is for those who ask for it. */

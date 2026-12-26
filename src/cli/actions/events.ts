@@ -43,6 +43,10 @@ function detail(event: PublishedEvent): string {
     }
     case "gate.opened":
       return `${event.stage}/${event.gate} (experimental)`;
+    case "task.paused":
+      return `${event.how === "stop" ? "stopped" : "paused"} (experimental)`;
+    case "task.resumed":
+      return "(experimental)";
   }
 }
 

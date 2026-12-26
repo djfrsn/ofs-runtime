@@ -217,14 +217,14 @@ The skill (`plugin/skills/ofs/SKILL.md`) tells the agent to:
 - report a task's state when you ask, without polling in a tight loop;
 - when a gate is open, show you the question, what was presented, the allowed answers and the
   exact `ofs answer` command;
-- never run `ofs answer`, `ofs cancel`, `ofs retry`, `ofs reopen` or `ofs accept`, never edit files under `$OFS_HOME`, and
+- never run `ofs answer`, `ofs cancel`, `ofs pause`, `ofs stop`, `ofs resume`, `ofs retry`, `ofs reopen` or `ofs accept`, never edit files under `$OFS_HOME`, and
   never treat its own judgment as your answer, even when you ask it to "just approve";
 - when no factory is registered or none drives the checkout, say so and how to fix it
   (`ofs register`, `ofs checkout`, or pick a factory) instead of quietly doing the work.
 
-Independently of the agent, `ofs answer`, `ofs cancel`, `ofs retry`, `ofs reopen` and `ofs accept` refuse to run inside a
+Independently of the agent, `ofs answer`, `ofs cancel`, `ofs pause`, `ofs stop`, `ofs retry`, `ofs reopen` and `ofs accept` refuse to run inside a
 factory's own agent sessions (`OFS_AGENT_SESSION`), and the default permission policy denies
-them to agents the runtime starts. Your own coding agent is not such a session; the integration's
+them to agents the runtime starts, except the `ofs stop` of the runner, which only refuses. `ofs resume` of a paused task refuses there too. Your own coding agent is not such a session; the integration's
 rule against running them is in the skill and the tool texts, and the server offers no way to.
 
 ## Other MCP clients

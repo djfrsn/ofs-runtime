@@ -315,9 +315,12 @@ const DELEGATED_WORDS = {
   retry: "retried",
   reopen: "reopened",
   cancel: "cancelled",
+  pause: "paused",
+  stop: "stopped",
+  resume: "resumed",
 } as const;
 
-/** The retries, reopenings and cancels a delegate gave, oldest first: when, by whom, for whom and why. */
+/** The commands a delegate gave for the task, oldest first: when, by whom, for whom and why. */
 function delegatedLines(t: TaskDetail): string {
   const lines = (t.delegated ?? []).map((act) => {
     const what = DELEGATED_WORDS[act.command];

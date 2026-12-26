@@ -18,9 +18,12 @@ export const START_PATH = "/api/act/start";
 export const TASK_RIGHTS_PATH = "/api/session/task";
 /** Where a person's commands for a task are sent: this, a slash and one of `TASK_ACTS`. */
 export const TASK_ACT_PATH = "/api/act/task";
-/** What `ofs cancel`, `ofs retry`, `ofs reopen`, `ofs resolve` with its two answers, `ofs accept`, `ofs say` and `ofs rename` do. */
+/** What `ofs cancel`, `ofs pause`, `ofs stop <task>`, `ofs resume` of a paused task, `ofs retry`, `ofs reopen`, `ofs resolve` with its two answers, `ofs accept`, `ofs say` and `ofs rename` do. */
 export const TASK_ACTS = [
   "cancel",
+  "pause",
+  "stop",
+  "resume",
   "retry",
   "reopen",
   "resolve",
@@ -201,6 +204,9 @@ export const rightsWith = (
   right: (act: (typeof TASK_ACTS)[number]) => Right,
 ): TaskRights => ({
   cancel: right("cancel"),
+  pause: right("pause"),
+  stop: right("stop"),
+  resume: right("resume"),
   retry: right("retry"),
   reopen: right("reopen"),
   resolve: right("resolve"),
@@ -212,6 +218,7 @@ export const rightsWith = (
 });
 
 const task = line(64);
+const note = z.string().trim().min(1).max(100_000).optional();
 
 /** The whole id of the commit the person was shown: an answer never counts for another one. */
 const matched = z.string().regex(/^[0-9a-f]{40,64}$/);
@@ -226,11 +233,16 @@ export const TaskAct = z.discriminatedUnion("act", [
     task,
     reason: z.string().trim().min(1).max(2000).optional(),
   }),
+  z.strictObject({ act: z.literal("pause"), task, note }),
   z.strictObject({
-    act: z.literal("retry"),
+    act: z.literal("stop"),
     task,
-    note: z.string().trim().min(1).max(100_000).optional(),
+    note,
+    /** The person was told that the command that runs is not run again by itself. */
+    cutCommand: z.literal(true).optional(),
   }),
+  z.strictObject({ act: z.literal("resume"), task, note }),
+  z.strictObject({ act: z.literal("retry"), task, note }),
   z.strictObject({
     act: z.literal("reopen"),
     task,

@@ -357,8 +357,8 @@ describe("`commands` in the machine config", BESIDE, () => {
     expect(() => read('{ factory: "*", commands: [retry] }')).toThrow(
       /must name one factory by id or name, not \*/,
     );
-    expect(() => read("{ factory: web, commands: [stop] }")).toThrow(
-      /must be a command a delegate can be given: retry, reopen, cancel, resolve, say/,
+    expect(() => read("{ factory: web, commands: [start] }")).toThrow(
+      /must be a command a delegate can be given: retry, reopen, cancel, pause, stop, resume, resolve, say, mark/,
     );
     expect(() => read("{ factory: web, commands: [] }")).toThrow(/commands/);
   });

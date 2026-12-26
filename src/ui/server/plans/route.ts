@@ -78,7 +78,8 @@ function keptOf(ctx: UiContext, factoryId: string): Kept {
 /** How a task that has not ended stands, as its row and its card on the Tasks page say it. */
 function standingOf(asked: Asked): OpenState {
   const { store, task } = asked;
-  if (withoutRunner(asked)) return "paused";
+  if (withoutRunner(asked) || store.pauses.of(task.id) !== undefined)
+    return "paused";
   const waits =
     task.status === "waiting_gate" ||
     taskHolds(store, task).length > 0 ||

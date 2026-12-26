@@ -20,11 +20,14 @@ const GAP = "\\s+(?:--\\s+)?['\"]?";
 const END = "['\"]?(?![\\w-])";
 
 /**
- * `ofs cancel`, `ofs retry`, `ofs reopen`, `ofs accept`, `ofs say`: they change a task's state or speak to its
- * agents. A person runs them, or a delegate given them, and never an agent of a task. `accept`
- * moves a task to the factory's present files (D-own-files-1).
+ * `ofs cancel`, `ofs pause`, `ofs stop <task>`, `ofs retry`, `ofs reopen`, `ofs accept`, `ofs say`: they change a
+ * task's state or speak to its agents. A person runs them, or a delegate given them, and never an
+ * agent of a task. `accept` moves a task to the factory's present files (D-own-files-1). `ofs resume`
+ * is not here: it also continues a task that is not paused, and refuses an agent itself for one that is.
  */
-const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry|reopen|accept|say)${END}`;
+const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|pause|retry|reopen|accept|say)${END}`;
+/** `ofs stop` with a task, or with a flag only a task takes; `ofs stop` alone is the runner's. A redirect (`2>&1`) is no task. */
+const STOP_TASK = `${PROGRAM}${GAP}stop['"]?[ \\t]+(?:--json[ \\t]+)?['"]?(?:(?!\\d*[<>])[\\w$]|--(?:note|as|cut-command)${END})`;
 /**
  * `ofs improve`, `ofs improve dismiss` and `ofs improve compare` start or dismiss a proposal or
  * run its benchmark. `ofs improve --report`, `ofs improve list`, `ofs improve show` and
@@ -76,10 +79,13 @@ export function runtimeStateRules(
   return [
     {
       action: "deny",
-      commands: [CANCEL_RETRY, IMPROVE, COMPLAINTS],
-      tools: ["ofs[\\w-]*(?:cancel|retry|reopen|accept)", "ofs[\\w-]*[_-]say$"],
+      commands: [CANCEL_RETRY, STOP_TASK, IMPROVE, COMPLAINTS],
+      tools: [
+        "ofs[\\w-]*(?:cancel|pause|retry|reopen|accept)",
+        "ofs[\\w-]*[_-]say$",
+      ],
       reason:
-        "an agent of a task must not cancel, retry, reopen, write to or accept a factory change for a task, start or dismiss a proposal, or dismiss or regroup complaints or start their fix",
+        "an agent of a task must not cancel, pause, stop, retry, reopen, write to or accept a factory change for a task, start or dismiss a proposal, or dismiss or regroup complaints or start their fix",
     },
     {
       action: "deny",

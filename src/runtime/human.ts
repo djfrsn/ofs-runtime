@@ -1,5 +1,5 @@
 /**
- * Acts for the human: answer a gate, cancel a task, retry a failed or cancelled task, open an ended one again, write to a
+ * Acts for the human: answer a gate, cancel a task, pause, stop or resume one, retry a failed or cancelled task, open an ended one again, write to a
  * worker of a running task (`ofs say`), say of a released version what is done and what is wrong (`ofs done`), accept a change of a factory's files for a task, start or dismiss a
  * factory proposal (`ofs improve`, which spends the allowance), dismiss a group of complaints, take
  * one out of it or start its fix (`ofs complaints`). Marking a failed task as finished
@@ -72,9 +72,13 @@ import { reopenLocated, type ReopenedTask } from "./reopen.js";
 import type { Runtime } from "./runtime.js";
 import {
   cancelLocated,
+  pauseLocated,
+  resumeLocated,
   retryLocated,
   sendLocated,
   type CancelOptions,
+  type PausedTask,
+  type PauseOptions,
   type SentMessage,
 } from "./task-commands.js";
 import {
@@ -93,7 +97,7 @@ export class HumanOnlyError extends Error {
   /** `delegable`: the command, when the message is to say that a delegate can be given it. */
   constructor(action: string, why: string, delegable?: DelegableCommand) {
     super(
-      `refusing to ${action}: ${why}. Without --as, only a person answers gates, cancels, retries, reopens or resolves tasks, writes to a running task, gives a mark a factory keeps for a person, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, dismisses or regroups complaints or starts their fix, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.${delegable === undefined ? "" : delegateHint(delegable)}`,
+      `refusing to ${action}: ${why}. Without --as, only a person answers gates, cancels, pauses, stops, resumes, retries, reopens or resolves tasks, writes to a running task, gives a mark a factory keeps for a person, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, dismisses or regroups complaints or starts their fix, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.${delegable === undefined ? "" : delegateHint(delegable)}`,
     );
   }
 }
@@ -232,6 +236,28 @@ export async function cancelTask(
   // everything after this point uses the task's own id.
   const found = locateTask(runtime, named);
   return cancelLocated(runtime, found, options, whoOf(runtime, options));
+}
+
+/** Pauses a task (`ofs pause`) or stops it (`ofs stop <task>`), as `pauseLocated` says. */
+export function pauseTask(
+  runtime: Runtime,
+  named: string,
+  options: HumanActor & PauseOptions,
+): PausedTask {
+  assertHuman(runtime, `${options.how} a task`, options.how);
+  const found = locateTask(runtime, named);
+  return pauseLocated(found, options, whoOf(runtime, options));
+}
+
+/** Lets a paused or stopped task go on; refuses one that is not paused. */
+export function resumeTask(
+  runtime: Runtime,
+  named: string,
+  options: HumanActor & { note?: string } = {},
+): TaskSummary {
+  assertHuman(runtime, "resume a task", "resume");
+  const found = locateTask(runtime, named);
+  return resumeLocated(found, options, whoOf(runtime, options));
 }
 
 /** Makes a failed or cancelled task runnable again from the step it ended at. */

@@ -139,6 +139,33 @@ describe("the human-only commands", () => {
     );
   });
 
+  it("denies ofs pause and ofs stop of a task, and leaves the runner's ofs stop as it was", () => {
+    const denied = [
+      "ofs pause t-abc123",
+      "npx ofs pause t-abc123 --note later",
+      "node dist/cli/main.js pause t-abc123",
+      '"ofs" "pause" t-abc123',
+      "ofs stop t-abc123",
+      "ofs stop 'X-login'",
+      "npx --yes ofs-runtime stop t-abc123 --cut-command",
+      "ofs stop --note later t-abc123",
+      "ofs stop --json t-abc123",
+      "cd /elsewhere && ofs stop $TASK",
+    ];
+    expect(answers(denied)).toEqual(all(denied, "deny"));
+    expect(decide({ kind: "other", toolName: "mcp__ofs__ofs_pause" })).toBe(
+      "deny",
+    );
+    const runner = [
+      "ofs stop",
+      "ofs stop --now",
+      "ofs stop 2>&1",
+      "ofs stop && ofs status",
+      "ofs stop\nls",
+    ];
+    expect(answers(runner)).toEqual(all(runner, "allow"));
+  });
+
   it("denies ofs accept in the same spellings (decision 257)", () => {
     const commands = [
       "ofs accept t-abc123",

@@ -6,6 +6,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { Doing } from "../../data/doing-facts.ts";
+import { Pause } from "../../data/held-words.ts";
 import { NamedPull } from "../../data/pulls.ts";
 import { StartedBy } from "../../data/start.ts";
 import { Match } from "../../data/near-match.ts";
@@ -148,6 +149,8 @@ const Hold = z.object({
   message: z.string(),
   since: z.string().optional(),
   gateId: z.string().optional(),
+  // One that is said another way is a hold with the server's words, as any other.
+  pause: Pause.optional().catch(undefined),
 });
 
 /** A document attached to the task: the newest version of its name. */
@@ -251,6 +254,15 @@ const Task = z.object({
   pull: NamedPull,
   cost: Cost,
   holds: z.array(Hold).optional(),
+  /** What a stop of the task would cut now. */
+  cuts: z
+    .object({
+      step: z.string(),
+      stage: z.string().optional(),
+      commandLost: z.literal(true).optional(),
+    })
+    .optional()
+    .catch(undefined),
   factoryDigest: z.string().optional(),
   /** The factory's files as they are now, where the task runs on older ones. */
   factoryNow: z.string().optional(),

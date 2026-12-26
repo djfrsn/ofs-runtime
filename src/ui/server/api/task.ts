@@ -15,6 +15,8 @@ import {
 } from "../../../numbers/index.js";
 import { z } from "zod";
 import { noteActor } from "../../../exec/actor.js";
+import { runningStep } from "../../../exec/pause.js";
+import { stopLosesCommand } from "../../../exec/pause-cut.js";
 import { workEvents } from "../../../exec/rounds.js";
 import { TERMINAL_STATUSES, type Store } from "../../../exec/store.js";
 import {
@@ -174,6 +176,15 @@ const statesOf = ({
 }: ReturnType<typeof getTask>): Pick<TaskDetailView, "states"> =>
   states === undefined ? {} : { states };
 
+/** What a stop of the task would cut now (`ofs stop <task>`), when a runner has a step of it. */
+function cutsOf(store: Store, taskId: string): Pick<TaskDetailView, "cuts"> {
+  const running = runningStep(store, taskId);
+  if (running === undefined) return {};
+  return stopLosesCommand(store, taskId)
+    ? { cuts: { ...running, commandLost: true } }
+    : { cuts: running };
+}
+
 /**
  * The branch the task begins from and the one it lands in, each only where something recorded says
  * it: the default branch a checkout has now may be another than the one the task was cut from.
@@ -227,6 +238,7 @@ async function taskDetailView(
     ...statesOf(detail),
     ...stepInDetail(store, task),
     ...toldOf(store, task),
+    ...cutsOf(store, taskId),
     ...queuePlace(ctx, entry, task),
     ...roundsDetail(store, taskId, detail.rounds),
     request: detail.request,

@@ -12,6 +12,7 @@
  * and not at every event.
  */
 import { existsSync } from "node:fs";
+import { runningStep } from "../../../exec/pause.js";
 import { listChanges, listProposals } from "../../../improve/read.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { git } from "../../../registry/git.js";
@@ -65,8 +66,12 @@ function recentTasks(ctx: UiContext): RecentTaskView[] {
       );
       if (finishedByHand !== undefined) view.finishedByHand = finishedByHand;
       const store = ctx.home.store(entry);
-      if (task.status === "running" && withoutRunner({ store, task, moment }))
-        view.paused = true;
+      // One a person paused stands still too, once its last step has ended.
+      const still =
+        withoutRunner({ store, task, moment }) ||
+        (store.pauses.of(task.id) !== undefined &&
+          runningStep(store, task.id) === undefined);
+      if (task.status === "running" && still) view.paused = true;
       const waits = waitOf({ store, task, index, moment, now: ctx.now() });
       if (waits !== undefined) view.waits = waits;
       return view;

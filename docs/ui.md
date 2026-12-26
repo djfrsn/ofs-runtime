@@ -855,7 +855,7 @@ checks as a ring and a count (`app/src/kit/pull-mark.tsx`).
 ### Acting from the page
 
 The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, gives a person's commands for one task
-(cancel, retry, reopen, resolve and accept), records what was found in a task's merged change, dismisses an older proposal of the improve loop, labels a sample of a
+(cancel, pause, stop, resume, retry, reopen, resolve and accept), records what was found in a task's merged change, dismisses an older proposal of the improve loop, labels a sample of a
 scorer, publishes the draft of a scorer, asks for an automation to run now, switches one on or off, makes a new self-improvement loop, registers a factory or a checkout, and starts and stops
 the runner of the machine. Those are the
 things it changes, with three settings of the machine (how many tasks run at once, where a factory
@@ -908,10 +908,10 @@ proposed that wait at this gate, else those in force) and the answers that may c
 is asked of the rule the answer itself is held to (`criteriaRefusalAt` in
 `src/exec/rework-criteria.ts`), so the form and the route cannot disagree. `GET
 /api/session/task/<task id>` says what this session may do with one task: for each act
-(`cancel`, `retry`, `reopen`, `resolve`, `confirm`, `refuse`, `accept`, `say`, `rename`) whether it may, with the reason
+(`cancel`, `pause`, `stop`, `resume`, `retry`, `reopen`, `resolve`, `confirm`, `refuse`, `accept`, `say`, `rename`) whether it may, with the reason
 when not. A person may do all of them. A delegate may accept where `delegates.<name>.accept` in the
 machine config names the task's factory (the check of `ofs accept --as`, made by the same function,
-`acceptEntryOf`), and may cancel, retry, reopen, resolve and write where a rule of
+`acceptEntryOf`), and may cancel, pause, stop, resume, retry, reopen, resolve and write where a rule of
 `delegates.<name>.commands` gives it that command there (the check of `ofs <command> --as`, made by
 the same function, `delegateCommandRule`); `confirm` and `refuse` go with `resolve`. `rename` goes by none
 of these: whoever may start a task from this control room may rename one. Whether
@@ -998,20 +998,20 @@ nothing, and refuse a factory that is read from a branch (422). No body has a pa
 
 Each change is recorded in `$OFS_HOME/setting-changes.jsonl`, as a changed setting is.
 
-**A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,
+**A person's commands for a task** are `POST /api/act/task/cancel`, `.../pause`, `.../stop`, `.../resume`, `.../retry`, `.../resolve`,
 `.../confirm`, `.../refuse`, `.../accept`, `.../say` and `.../rename`, behind the same checks. The address names the command, and a body that names one is
 refused. The body is `task` (its id or its ticket key) and what the command takes: `reason` for a
-cancel, `note` for a retry, `note` (required) and `commit` (4 to 40 hexadecimal digits) for a
+cancel, `note` for a retry, a pause, a stop and a resume, `cutCommand` for a stop that may cut a command which is not run again ([`ofs stop <task>`](cli.md#pausing-one-task)), `note` (required) and `commit` (4 to 40 hexadecimal digits) for a
 resolve, `commit` (the whole id of the one the person was shown) for a confirm and a refuse, which
 answer [a near match](cli.md#a-near-match), `text` (the exact words), `to` (a worker; without it the one `ofs say` would choose) and `way` (`into-turn`, which is
-what a body without it means, or `after-turn`, as `ofs say --after-turn`) for a message, `name` for a rename (an empty one takes the name away). Each goes through the function its command calls (`cancelTask`, `retryTask`,
+what a body without it means, or `after-turn`, as `ofs say --after-turn`) for a message, `name` for a rename (an empty one takes the name away). Each goes through the function its command calls (`cancelTask`, `pauseTask`, `resumeTask`, `retryTask`,
 `resolveTask`, `answerNearMatch`, `acceptFactoryChange`, `sendMessage`, `renameTask`; for a delegate those of the
 same commands with `--as`, in `src/runtime/delegate-commands.ts` and `delegate-accept.ts`), so the
-log holds what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept`, `ofs say` and `ofs rename` write, with `channel:
+log holds what `ofs cancel`, `ofs pause`, `ofs stop <task>`, `ofs resume`, `ofs retry`, `ofs resolve`, `ofs accept`, `ofs say` and `ofs rename` write, with `channel:
 "control-room"` and the actor's `via: "control-room"`. The answer is the task's id, its factory's
 id, its status and `runnerAlive`. A session that is nobody, and a delegate whose rules do not
 give it the command or accepting for the factory, is answered 403; a task or a worker that is not there 404; a
-task that is not in a state for the command (one that ended, one that did not fail, one with no
+task that is not in a state for the command (one that ended, one that is not paused, one whose command a stop would lose, one that did not fail, one with no
 change to accept, one with no near match that waits or with another commit than the one named) and a message without words 409, in the runtime's sentence; factory files that do not validate, and a name that is not one, 422. Every
 refusal carries the command for a terminal, and none names a folder of this machine.
 
@@ -1021,7 +1021,7 @@ cancel of a task that no live runner holds runs the factory's `x-ofs.finally` st
 route answers, exactly as `ofs cancel` does ([`cli.md`](cli.md)): they are commands the factory's
 files declare, run with the environment the machine config lets commands have, and the request
 takes as long as they do. A task a runner is working on is stopped by that runner, which runs the
-steps itself. The page asks once before it cancels, and before it marks a task resolved.
+steps itself. The page asks once before it cancels, pauses or stops, and before it marks a task resolved.
 
 **The answer to a version** is `POST /api/act/version`, behind the same checks. Its body is `factory` (the id),
 `version` (its name or its commit), `done` (the tasks the page showed that work) and `wrong` (`task` and `note`

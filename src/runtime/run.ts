@@ -164,6 +164,8 @@ async function askForSlot(
   const desk = new QueueDesk(runtime);
   let told = false;
   for (;;) {
+    // Paused or stopped while it waited: it takes no place in the line.
+    if (store.pauses.of(taskId) !== undefined) return undefined;
     const config = runtime.config();
     const limits = runLimits(config, (entry) => runtime.store(entry));
     const request = slotRequestOf(factory, store, taskId, limits);

@@ -30,6 +30,7 @@ import {
 import { UnknownTaskError } from "./errors.js";
 import type { OfsEvent, TaskTrigger } from "./events.js";
 import type { FactorySourceRecord } from "./factory-source-types.js";
+import type { TaskPause } from "./pause-record.js";
 import { positionSummary, type Position } from "./position.js";
 import { rebuildTaskState, type TaskState } from "./rebuild.js";
 import type { TaskResolution } from "./resolution.js";
@@ -218,13 +219,28 @@ function compareTask(
       objectText(table.resolved),
       objectText(log.resolved),
     ),
+    textDifference(
+      draft(
+        "task-paused",
+        "the pause a person gave the task",
+        index.paused,
+        "no runner starts a paused task; the pause is the last task.paused of the log, and a task.resumed or an end after it ends it",
+      ),
+      objectText(table.paused),
+      objectText(log.paused),
+    ),
     comparePosition(table.position, log.position, index),
   ].filter(kept);
 }
 
 /** A part of the row that is kept as JSON, as the comparison reads it: its text, or nothing. */
 const objectText = (
-  value: TaskResolution | TaskTrigger | FactorySourceRecord | undefined,
+  value:
+    | TaskResolution
+    | TaskPause
+    | TaskTrigger
+    | FactorySourceRecord
+    | undefined,
 ): string | undefined =>
   value === undefined ? undefined : JSON.stringify(value);
 

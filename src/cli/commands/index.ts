@@ -28,6 +28,7 @@ import { traceCommand } from "./trace.js";
 import { documentCommand } from "./document.js";
 import { eventsCommand, logCommand } from "./log.js";
 import { cancelCommand } from "./cancel.js";
+import { pauseCommand } from "./pause.js";
 import { renameCommand } from "./rename.js";
 import { reopenCommand } from "./reopen.js";
 import { retryCommand } from "./retry.js";
@@ -82,6 +83,7 @@ export const commands: readonly CliCommand[] = [
   eventsCommand,
   verifyCommand,
   cancelCommand,
+  pauseCommand,
   retryCommand,
   reopenCommand,
   acceptCommand,

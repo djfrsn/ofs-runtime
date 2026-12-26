@@ -20,6 +20,7 @@ import { GuaranteesEntry } from "./guarantees.tsx";
 import { NearMatchRow } from "./looks-finished.tsx";
 import { LineFacts } from "../../kit/line-facts.tsx";
 import { OpenedAnswer } from "./opened.tsx";
+import { PausedCard } from "./pause.tsx";
 import type { TaskData } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
 import { StageSays } from "./stage-now.tsx";
@@ -129,6 +130,30 @@ function StageEntry(props: {
   );
 }
 
+/** What holds the task; a pause says who gave it. */
+function HoldEntry(props: {
+  readonly entry: Extract<Entry, { kind: "hold" }>;
+  readonly task: TaskData;
+  readonly now: string;
+}) {
+  const { hold } = props.entry;
+  const { pause } = hold;
+  return (
+    <StageCard>
+      {pause === undefined ? (
+        <Hold hold={hold} />
+      ) : (
+        <PausedCard
+          hold={hold}
+          pause={pause}
+          task={props.task}
+          now={props.now}
+        />
+      )}
+    </StageCard>
+  );
+}
+
 export function Row(props: {
   readonly entry: Entry;
   readonly task: TaskData;
@@ -188,11 +213,7 @@ export function Row(props: {
     case "step-in":
       return <StepIn key={key} step={entry.step} now={now} open={open} />;
     case "hold":
-      return (
-        <StageCard>
-          <Hold hold={entry.hold} />
-        </StageCard>
-      );
+      return <HoldEntry entry={entry} task={task} now={now} />;
     case "approved-ahead":
     case "passed":
       return <AheadLine entry={entry} task={task} />;

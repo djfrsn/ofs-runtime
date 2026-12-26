@@ -43,6 +43,7 @@ import {
   type FactoryPaths,
 } from "./home.js";
 import { shortId } from "./ids.js";
+import { PAUSE_TABLE, PauseRecord, type TaskPause } from "./pause-record.js";
 import type {
   FailedInRow,
   PollCounts,
@@ -493,6 +494,8 @@ export class Store {
   readonly commitMarks: CommitMarks;
   /** The tasks that are planned and not started, and every change of them (`queue-record.ts`). */
   readonly queue: QueueRecord;
+  /** The tasks a person paused or stopped (`pause-record.ts`). */
+  readonly pauses: PauseRecord;
   /** The agents of this machine that are at a usage limit (`agent-limits.ts`). */
   readonly agentLimits: AgentLimits;
   readonly now: () => number;
@@ -518,6 +521,7 @@ export class Store {
     this.automations = new AutomationState(db, () => this.assertWritable());
     this.commitMarks = new CommitMarks(db, () => this.assertWritable());
     this.queue = new QueueRecord(db, () => this.assertWritable());
+    this.pauses = new PauseRecord(db, parse<TaskPause>);
     const machine = join(paths.home, "runtime.db");
     this.agentLimits = new AgentLimits(machine, { now, readOnly });
     this.sessions = {
@@ -556,6 +560,7 @@ export class Store {
       db.exec(AUTOMATION_TABLES);
       db.exec(COMMIT_MARK_TABLE);
       db.exec(QUEUE_RECORD_TABLES);
+      db.exec(PAUSE_TABLE);
       if (seedRefusals) store.seedRefusals();
       store.checkIdentity(factory.name);
     } catch (error) {
@@ -1229,6 +1234,8 @@ export class Store {
     if (task.result !== undefined) state.result = task.result;
     if (task.retryDueAt !== undefined) state.retryDueAt = task.retryDueAt;
     if (task.resolved !== undefined) state.resolved = task.resolved;
+    const paused = this.pauses.of(taskId);
+    if (paused !== undefined) state.paused = paused;
     return state;
   }
 

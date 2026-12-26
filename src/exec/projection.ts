@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import type { EventOf, OfsEvent, TaskTrigger } from "./events.js";
 import type { FactorySourceRecord } from "./factory-source-types.js";
+import { projectPause } from "./pause-record.js";
 import { resolutionOf } from "./resolution.js";
 import { withoutOutputs } from "./rounds.js";
 
@@ -15,6 +16,7 @@ export function projectEvent(
   event: OfsEvent,
   at: number,
 ): void {
+  projectPause(db, event);
   switch (event.type) {
     case "task.created":
       insertTask(db, event, at);

@@ -1,15 +1,16 @@
 /**
- * What a runner does about a task that is cancelled while it works on it. `ofs cancel` only
- * writes `task.cancelled` to the state store, usually from another process, so the runner has to
+ * What a runner does about a task that is cancelled or stopped while it works on it. `ofs cancel` only
+ * writes `task.cancelled` (`ofs stop <task>`: `task.paused`) to the state store, usually from another process, so the runner has to
  * look: the timer that renews the task's lease also reads the task's status, and aborts the work
  * in flight (an agent turn, a check, a command stage, a gate's `openIf`) when it says
- * `cancelled`. The work is stopped through the abort signal the driver and the command runner
+ * `cancelled`, or a stop of the task stands. The work is stopped through the abort signal the driver and the command runner
  * honour, and the log gets one `work.stopped` event (docs/execution.md, decision 378). A runtime
  * process that was told to quit at once (`ofs stop --now`) stops its work the same way.
  */
 import { LeaseLostError } from "./errors.js";
 import { newEvent, type NewEvent } from "./events.js";
 import type { Store } from "./store.js";
+import { TaskStoppedError } from "./task-stopped.js";
 
 /**
  * How often a runner looks whether its task was cancelled, and during a turn whether a message
@@ -25,6 +26,10 @@ class TaskCancelledError extends Error {
     this.taskId = taskId;
   }
 }
+
+/** Whether a stop of the task stands, which cuts the step that runs. */
+export const isStopped = (store: Store, taskId: string): boolean =>
+  store.pauses.of(taskId)?.how === "stop";
 
 /** The reason a run's abort signal carries when the runner was told to quit at once. */
 class RuntimeQuitError extends Error {
@@ -43,9 +48,10 @@ export interface WorkStoppedPayloadMap {
     during: string;
     /**
      * Why. `cancelled`: the task was cancelled while the work ran. `quit`: the runner was
-     * told to quit at once (`ofs stop --now`), and the task goes on at the next start.
+     * told to quit at once (`ofs stop --now`), and the task goes on at the next start. `stopped`:
+     * the task itself was stopped (`ofs stop <task>`), and goes on once it is resumed.
      */
-    reason: "cancelled" | "quit";
+    reason: "cancelled" | "quit" | "stopped";
     /** What the stopped work ended with, when it said something (the driver's error). */
     message?: string;
   };
@@ -64,7 +70,7 @@ interface RunWatchAsk {
 }
 
 export interface RunWatch {
-  /** Aborted with `LeaseLostError`, `TaskCancelledError` or `RuntimeQuitError`. */
+  /** Aborted with `LeaseLostError`, `TaskCancelledError`, `TaskStoppedError` or `RuntimeQuitError`. */
   readonly signal: AbortSignal;
   stop(): void;
 }
@@ -100,6 +106,8 @@ export function watchRun(ask: RunWatchAsk): RunWatch {
         controller.abort(new LeaseLostError(taskId));
       else if (store.getTask(taskId)?.status === "cancelled")
         controller.abort(new TaskCancelledError(taskId));
+      else if (isStopped(store, taskId))
+        controller.abort(new TaskStoppedError(taskId));
     } catch {
       // The store may be busy or closed; the next commit checks ownership again.
     }
@@ -121,6 +129,7 @@ export function watchRun(ask: RunWatchAsk): RunWatch {
 /** Why the run's work was stopped from outside; `undefined` when it was not (a lost lease included). */
 export function stoppedFor(signal: AbortSignal): StoppedFor | undefined {
   if (signal.reason instanceof TaskCancelledError) return "cancelled";
+  if (signal.reason instanceof TaskStoppedError) return "stopped";
   return signal.reason instanceof RuntimeQuitError ? "quit" : undefined;
 }
 
@@ -132,7 +141,11 @@ export function workStopped(
 ): NewEvent {
   const payload: WorkStoppedPayloadMap["work.stopped"] = { during, reason };
   if (
-    !(error instanceof TaskCancelledError || error instanceof RuntimeQuitError)
+    !(
+      error instanceof TaskCancelledError ||
+      error instanceof TaskStoppedError ||
+      error instanceof RuntimeQuitError
+    )
   )
     payload.message = error instanceof Error ? error.message : String(error);
   return newEvent("work.stopped", payload);

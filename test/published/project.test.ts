@@ -139,6 +139,24 @@ describe("the projection", () => {
     expect(started({ trigger })).toEqual({ via: "poll", automation: "issues" });
   });
 
+  it("publishes a pause, a stop and a resume, without the note and who gave them", () => {
+    const by = { by: "human", channel: "cli", note: "private" };
+    const running = { step: "turn", stage: "implement" };
+    const task = TASK;
+    expect(
+      publishedOf(
+        created(),
+        event(2, "task.paused", { ...by, how: "pause", running }),
+        event(3, "task.resumed", by),
+        event(4, "task.paused", { ...by, how: "stop" }),
+      ).slice(1),
+    ).toEqual([
+      { type: "task.paused", task, how: "pause" },
+      { type: "task.resumed", task },
+      { type: "task.paused", task, how: "stop" },
+    ]);
+  });
+
   it("publishes a resolved end as an event of its own, and the end after a retry", () => {
     const failed = event(2, "task.failed", { reason: "private", step: "work" });
     const resolved = event(3, "task.resolved", {

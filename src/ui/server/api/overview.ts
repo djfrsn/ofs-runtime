@@ -126,6 +126,7 @@ function failedTaskView(
 const HOLD_EVENTS = new Map([
   ["gate.reopened", "gate-reopened"],
   ["agent.passed_over", "no-agent"],
+  ["task.paused", "paused"],
 ]);
 
 /** The tasks of a log that something held at some time, and when each kind of hold last began. */
@@ -157,7 +158,10 @@ function readEverHeld(store: Store): EverHeld["tasks"] {
   return known.tasks;
 }
 
-/** The held tasks of a factory. A gate among `open` says by itself that its task waits. */
+/**
+ * The held tasks of a factory that need a person. A gate among `open` says by itself that its task
+ * waits, and a task somebody paused waits because they wanted it to.
+ */
 function heldTasks(
   entry: RegisteredFactory,
   store: Store,
@@ -169,7 +173,8 @@ function heldTasks(
     const task = store.getTask(id);
     if (task === undefined) continue;
     const hold = taskHolds(store, task).find(
-      ({ gateId }) => gateId === undefined || !open.has(gateId),
+      ({ kind, gateId }) =>
+        kind !== "paused" && (gateId === undefined || !open.has(gateId)),
     );
     if (hold === undefined) continue;
     const facts = index.task(id);

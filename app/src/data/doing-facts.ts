@@ -3,6 +3,7 @@
  * reads it, and what else is needed of a task to say its state in words (`doing.ts`).
  */
 import { z } from "zod";
+import type { PauseData } from "./held-words.ts";
 import type { NamedPullData } from "./pulls.ts";
 import type { Who } from "./who.ts";
 
@@ -108,7 +109,12 @@ export interface StandingTask {
   readonly retryDueAt?: string | undefined;
   readonly waiting?: string | undefined;
   readonly failureReason?: string | undefined;
-  readonly holds?: readonly { readonly message: string }[] | undefined;
+  readonly holds?:
+    | readonly {
+        readonly message: string;
+        readonly pause?: PauseData | undefined;
+      }[]
+    | undefined;
   /** Its worker asked for the gate it waits at. */
   readonly blocked?: true | undefined;
   readonly resolved?: (Who & { readonly note: string }) | undefined;

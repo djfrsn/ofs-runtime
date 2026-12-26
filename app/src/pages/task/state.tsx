@@ -13,6 +13,7 @@ import {
   type StatesData,
   statesOf,
 } from "../../data/task-states.ts";
+import { heldWord } from "../../data/held-words.ts";
 import { isPaused, waitOf, waitsForMachine } from "../../data/under-way.ts";
 import { Button } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
@@ -57,7 +58,7 @@ const OF_STATUS = {
 /** The state of a task as a pill: its mark, and its word. What it waits for has its details at `now`. */
 function pillOf(task: TaskData, now?: string): PillWords {
   if ((task.holds?.length ?? 0) > 0 && !task.finishedAt)
-    return { state: "held", word: "Held" };
+    return { state: "held", word: heldWord(task) };
   if (isPaused(task)) return { state: "none", ...PAUSED, off: true };
   if (task.blocked && task.status === "waiting_gate")
     return { state: "warn", word: YOURS.blocked };

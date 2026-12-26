@@ -22,6 +22,7 @@ import { commandPaths } from "../harness/permissions-paths.js";
 import { decideTurnPermission } from "../harness/permissions-turn.js";
 import { SimulatedCrash } from "./errors.js";
 import { resultBlock } from "./protocol.js";
+import { TaskStoppedError } from "./task-stopped.js";
 
 /**
  * A scripted `AgentDriver` for deterministic tests: no model, no network. A script maps each
@@ -130,7 +131,7 @@ export class FakeAgent implements AgentDriver {
     }
     const sessionId = `fake-${createHash("sha256").update(request.sessionKey).digest("hex").slice(0, 12)}`;
     this.reportSession(request, sessionId);
-    const reply = await this.script(request);
+    const reply = await this.replyTo(request, sessionId);
     if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));
     if (reply.files) applyFiles(request.cwd, reply.files);
     if (reply.crash)
@@ -157,6 +158,20 @@ export class FakeAgent implements AgentDriver {
     );
     if (reasoning !== undefined) result.reasoning = reasoning;
     return result;
+  }
+
+  /** The scripted reply. Of a turn cut by a stop of its task the session is kept, as the real driver does. */
+  private async replyTo(
+    request: TurnRequest,
+    sessionId: string,
+  ): Promise<FakeReply> {
+    try {
+      return await this.script(request);
+    } catch (error) {
+      if (request.signal?.reason instanceof TaskStoppedError)
+        this.keepSession(request, sessionId, 0);
+      throw error;
+    }
   }
 
   async close(): Promise<void> {
@@ -221,14 +236,20 @@ export class FakeAgent implements AgentDriver {
       return turns > 0;
     }
     const existing = sessions.get(request.sessionKey);
-    sessions.put({
-      sessionKey: request.sessionKey,
-      adapter: this.options.adapter ?? "fake",
-      sessionId,
-      cwd: request.cwd,
-      turns: (existing?.turns ?? 0) + 1,
-    });
+    this.keepSession(request, sessionId, 1);
     return existing !== undefined;
+  }
+
+  /** Records the session with `more` turns than it had. */
+  private keepSession(
+    request: TurnRequest,
+    sessionId: string,
+    more: number,
+  ): void {
+    const { sessions, adapter = "fake" } = this.options;
+    const { sessionKey, cwd } = request;
+    const turns = (sessions?.get(sessionKey)?.turns ?? 0) + more;
+    sessions?.put({ sessionKey, adapter, sessionId, cwd, turns });
   }
 }
 

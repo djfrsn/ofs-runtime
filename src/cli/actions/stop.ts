@@ -9,16 +9,13 @@ import {
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withRuntime } from "../shared.js";
+import type { StopTaskFlags } from "./pause.js";
 import {
   refusedInAgent,
   servePlan,
   startAction,
   type StartFlags,
 } from "./start.js";
-
-export interface StopFlags {
-  now?: boolean;
-}
 
 function duration(ms: number): string {
   const seconds = Math.round(ms / 1000);
@@ -82,9 +79,16 @@ async function stop(
 
 export async function stopAction(
   context: CliContext,
-  opts: StopFlags,
+  opts: StopTaskFlags,
 ): Promise<void> {
   if (refusedInAgent(context, "stop or restart")) return;
+  if ((opts.note ?? opts.as ?? opts.cutCommand) !== undefined) {
+    context.io.stderr(
+      "error: --note, --as and --cut-command go with a task (ofs stop <task>); nothing was stopped\n",
+    );
+    context.setExitCode(EXIT.usage);
+    return;
+  }
   await withRuntime(context, async (runtime) =>
     (await stop(context.io, runtime, opts.now === true))
       ? EXIT.ok

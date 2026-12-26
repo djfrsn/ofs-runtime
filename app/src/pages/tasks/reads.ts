@@ -4,6 +4,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import { Pause } from "../../data/held-words.ts";
 import { StartedBy } from "../../data/start.ts";
 import { NamedPull } from "../../data/pulls.ts";
 import { Doing } from "../../data/doing-facts.ts";
@@ -40,7 +41,13 @@ const Task = z.object({
   cost: Cost,
   rework: z.number(),
   holds: z
-    .array(z.object({ kind: z.string(), message: z.string() }))
+    .array(
+      z.object({
+        kind: z.string(),
+        message: z.string(),
+        pause: Pause.optional().catch(undefined),
+      }),
+    )
     .optional(),
   resolved: z
     .object({

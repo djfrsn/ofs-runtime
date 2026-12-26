@@ -85,6 +85,7 @@ field:
 | `tasks.resolved` | the last `task.resolved`, cleared by a `task.retried` or a `task.reopened` after it (a person finished the task by hand, or the runtime found its work in its target branch; [`cli.md`](cli.md#resolved-by-the-runtime), decision 335) |
 | `visits.count` | the last `visit.counted` per stage |
 | `stage_outputs` | the last `output.accepted` per stage |
+| `paused_tasks` | the last `task.paused`, cleared by a `task.resumed` and every end |
 | `gates` (which gates, their stage, name and mode) | `gate.opened` |
 | `gates` (status, choice, text, who answered, through which channel) | `gate.answered` |
 
@@ -2653,6 +2654,8 @@ message, and the fetch of target branches is tried again at its interval.
   task (`x-ofs.cancel`): `gate.reopened` takes that back. It is refused when its
   change already landed: it is resolved with a commit, a merge is recorded for
   it since its last retry, or a stage's latest outputs say `result: merged`.
+- `pauseTask(store, task, { how, by, channel, note })` and `resumeTask`: any
+  unfinished task, and a paused one ([A paused task](#a-paused-task)).
 - `reopenTask(store, graph, task, { reason, from, check }, who)`: a completed or a failed task. It
   begins the task's next [round](#rounds) at a stage.
 - `task.override` is a reserved event type; no function writes it yet.
@@ -2702,6 +2705,33 @@ dropped at its commit, as before, and no `work.stopped` is written.
 `ofs stop --now` stops the work in flight through the same signal. The event then has the reason
 `quit`, and the task keeps its status and position for the next start; what that start does with
 each kind of step is in [`cli.md`](cli.md#ofs-stop---now).
+
+### A paused task
+
+`ofs pause`, `ofs stop <task>` and `ofs resume` ([`cli.md`](cli.md#pausing-one-task)) each write one
+event and do nothing else. A pause stands beside the task's status: a paused task is still `queued`,
+`running` or `waiting_gate`, at the position it had. It is one row of `paused_tasks`, written from
+`task.paused` and taken away by `task.resumed` and by every end of the task. A task
+nobody pauses has no row in it and no event in its log.
+
+- **The step that runs.** A run looks for a pause before every step and starts none while one stands.
+  After `ofs pause` the step that runs is therefore committed and is the last one. After `ofs stop
+  <task>` the look that finds a cancel finds the stop too, and stops the work in flight as the table
+  above says: the log gets `work.stopped` with the reason `stopped`, and nothing of the step is
+  committed. What a cancel cannot cut, a stop cannot either: the task is held when that work returns.
+- **The run slot.** The run returns after that step, and its slot is free.
+- **Starting.** `ofs start` passes over a paused task, whatever it waits for. An open gate is answered
+  as ever; no next gate opens and no step starts.
+- **Going on.** After `task.resumed` the next run continues from the position, by the rules for a run
+  that was cut: a turn is asked again in the same conversation
+  (a new one where the agent no longer has it), a check runs again, and a command that
+  had started fails its task unless its stage declares `x-ofs.run.rerun`
+  ([A command stage](#a-command-stage)).
+- **A runner that ends.** The pause is in the store and not in the runner, so a stop, a crash or a
+  takeover of the runner leaves it as it is.
+
+A stop is noticed at the next poll. One that is followed by a resume before that poll leaves the turn
+running, as if neither had been given.
 
 ### Agent processes end with the run
 

@@ -25,7 +25,8 @@ On the left, from top to bottom:
 - **Its state** as a pill (**Waiting on you**, also for a pull request a person must merge,
   **Running**, **Paused** in place of it while no runner
   is there, **Starting** while a runner has taken
-  it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
+  it and no stage has begun, **Held**, **Pausing** and **Paused** with the mark of a held task when somebody
+  [paused or stopped it](#a-paused-task), **Failed**, **Completed**, **Queued**, **Cancelled**,
   **Blocked** at a gate that opens only when its worker asks, and
   what it waits for where it is to run a step again: **Waiting for landing slot**), with [the only time of the line](#the-time-of-a-state); a pill
   **Resolved** when the runner found its work in the target branch; a chip with the name of who or
@@ -75,7 +76,7 @@ On the left, from top to bottom:
 - **When somebody stepped in** from outside the factory: a card at its time among the stages, with
   what was done, who did it, when, and the words they left. A take, a push, a merge, a rerun, a change
   of the machine's config, a change in the worktree and a note come from `ofs note`; a
-  retry and a cancel from their commands, and a cancelled task says by whom where the log has it. A delegate reads "foreman-bot for sam" where the log has
+  retry, a pause, a stop, a resume and a cancel from their commands, and a cancelled task says by whom where the log has it. A delegate reads "foreman-bot for sam" where the log has
   the person. Closed it is one line that says what was done; its card has who, when and the first of the words, and it opens to all of them. A resolved task ends with **Marked resolved** (the commit and the note), or with **Found
   the work on** the branch when the runner found it, and by what. Only what somebody recorded is here:
   the factory does not notice a push, a merge or a rerun by itself. The words are drawn as plain text,
@@ -360,12 +361,15 @@ function its command calls:
 | **Yes, it's finished** | The question of a task that looks finished | `ofs resolve <task> --confirm <sha>`, at once, with the whole id of the commit on the page |
 | **No, it isn't** | The same question | `ofs resolve <task> --refuse <sha>`, at once, with the same id |
 | **Continue on the new definition** | The card of [the factory's changed files](#when-the-factorys-files-changed) | `ofs accept <task>`, at once. A refusal stands in the card |
+| **Pause** | The head of a task that has not ended and is not paused | Asks once, says which step ends first, and takes a note; then `ofs pause <task>` |
+| **Stop** | The head, only while a runner has a step of the task, also while it is pausing | Asks once and says what is cut and what a resume does with it; takes a note; then `ofs stop <task>`. For the command of a stage that does not run again by itself it says that, and gives `--cut-command` |
+| **Resume** | The head of a paused task | `ofs resume <task>`, at once |
 | **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it), and the card of the factory's changed files | Asks once, with a field for the reason (`--note`), then `ofs cancel <task>`: a runner that works on the task stops it. A person may leave the reason out; for a delegate the button of the question is off until one is written. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does. A refusal is a toast |
 
 Whether the session may give them is asked of the server for each (`GET /api/session/task/<task
 id>`). A person may give all of them. **A delegate's control room** may do what the same delegate
 may with `--as` in a terminal: continue a held task where `delegates.<name>.accept` in the machine
-config names the factory, and retry, cancel, resolve and write [a message](#a-message-to-a-worker)
+config names the factory, and retry, pause, stop, resume, cancel, resolve and write [a message](#a-message-to-a-worker)
 where a rule of `delegates.<name>.commands` gives it that command there
 ([`cli.md`](../cli.md#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate)).
 The two answers to a task that looks finished go with `resolve`. The log names the delegate. A
@@ -434,6 +438,12 @@ Owed to the design, and not built yet:
 - **The row of tabs** is the kit's `Tabs`, whose type is 14 pixels with 16 between tabs where the
   boards have 13.5 and 22: the kit has no size for it that leaves other pages as they are. The
   Evidence tab has no count (the board's is the number of proofs).
+
+## A paused task
+
+A task somebody paused or stopped has a card among its rows that says who paused or stopped it, how long ago and the note.
+While its last step still runs the card says which one ends first, or is being stopped. An open gate of
+it can be answered as ever.
 
 ## When the factory's files changed
 

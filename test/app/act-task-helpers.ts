@@ -1,6 +1,6 @@
 /**
  * Scratch homes for a person's commands given from the control room: one task of a small factory,
- * at its gate, failed, cancelled there, or on older files than its factory has now.
+ * at its gate, paused, failed, cancelled there, or on older files than its factory has now.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,12 +33,12 @@ export interface Scratch {
 }
 
 /**
- * A scratch home with one task of a small factory: at its gate, cancelled there or left on older files, or failed
+ * A scratch home with one task of a small factory: at its gate, paused or cancelled there or left on older files, or failed
  * at `implement`; `failed-in-repo` is a failed one whose factory drives a real git checkout.
  */
 export async function scratchTask(
   prefix: string,
-  how: "gate" | "failed" | "failed-in-repo" | "older" | "cancelled",
+  how: "gate" | "paused" | "failed" | "failed-in-repo" | "older" | "cancelled",
   edit: (yaml: string) => string = (yaml) => yaml,
 ): Promise<Scratch> {
   const home = temp(`${prefix}-home`);
@@ -82,6 +82,10 @@ export async function scratchTask(
   if (how === "cancelled") {
     const cancelled = await run(["cancel", taskIdFrom(started.out)]);
     expect(cancelled.code, cancelled.err).toBe(0);
+  }
+  if (how === "paused") {
+    const paused = await run(["pause", taskIdFrom(started.out)]);
+    expect(paused.code, paused.err).toBe(0);
   }
   if (how === "older") {
     // The prompt of the next stage changes while the task waits; its gate is answered, not run.

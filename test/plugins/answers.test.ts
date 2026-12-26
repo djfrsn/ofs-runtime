@@ -120,7 +120,7 @@ describe("a linked plugin that changed", () => {
     await at.ofs(["start", "--drain"]);
     const state = (await deliveries(at))["example.more"];
     expect(state?.lastError).toContain(
-      "not started: it now subscribes to task.delivered@1, task.ended@1, gate.answered@1, gate.opened@0, which it did not when it was enabled",
+      "not started: it now subscribes to task.delivered@1, task.ended@1, gate.answered@1, gate.opened@0, task.paused@0, task.resumed@0, which it did not when it was enabled",
     );
     const doctor = await cli(["plugin", "doctor"], at);
     expect(doctor.out).toContain("FAILED: not started: it now subscribes to");

@@ -25,15 +25,26 @@ import { scratchTask, type Scratch } from "./act-task-helpers.js";
 type DelegableCommand = Exclude<AnyDelegable, "mark">;
 
 const BOT = "foreman-bot";
-const COMMANDS = ["say", "cancel", "retry", "reopen", "resolve"] as const;
+const COMMANDS = [
+  "say",
+  "cancel",
+  "pause",
+  "stop",
+  "resume",
+  "retry",
+  "reopen",
+  "resolve",
+] as const;
 
 interface Given {
   /** The state of the task that takes the command. */
-  how: "gate" | "failed";
+  how: "gate" | "failed" | "paused";
   event: string;
   /** What the page sends beside the task, and what the command line gives after it. */
   body: Record<string, string>;
   args: string[];
+  /** The numbers count it neither as a hand nor as a change of mind. */
+  uncounted?: true;
 }
 
 const GIVEN = {
@@ -48,6 +59,27 @@ const GIVEN = {
     event: "task.cancelled",
     body: { reason: "superseded" },
     args: ["--reason", "superseded"],
+  },
+  pause: {
+    how: "gate",
+    event: "task.paused",
+    body: { note: "for the night" },
+    args: ["--note", "for the night"],
+    uncounted: true,
+  },
+  stop: {
+    how: "gate",
+    event: "task.paused",
+    body: { note: "wrong way" },
+    args: ["--note", "wrong way"],
+    uncounted: true,
+  },
+  resume: {
+    how: "paused",
+    event: "task.resumed",
+    body: { note: "go on" },
+    args: ["--note", "go on"],
+    uncounted: true,
   },
   retry: {
     how: "failed",
@@ -207,12 +239,12 @@ describe("a delegate at the page and the same delegate at the command line", () 
         channel: "control-room",
         actor: { kind: "delegate", name: BOT, via: "control-room" },
       });
-      // It counts as one intervention, and as the same one.
+      // It counts as one intervention at most, and as the same one.
       const counted = await countedOf(page);
       expect(counted).toEqual(await countedOf(terminal));
       expect(
         Object.values({ ...counted.handKinds, ...counted.mindKinds }),
-      ).toEqual([1]);
+      ).toEqual("uncounted" in GIVEN[command] ? [] : [1]);
     },
   );
 

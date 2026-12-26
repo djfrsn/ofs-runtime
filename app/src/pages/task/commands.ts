@@ -8,6 +8,11 @@ export const shellWord = (word: string) =>
 
 export const retryCommand = (task: string) => `ofs retry ${task}`;
 export const cancelCommand = (task: string) => `ofs cancel ${task}`;
+export const pauseCommand = (task: string) => `ofs pause ${task}`;
+export const resumeCommand = (task: string) => `ofs resume ${task}`;
+/** `ofs stop` of one task; a command that is lost by it has to be named. */
+export const stopCommand = (task: string, cutsCommand: boolean) =>
+  `ofs stop ${task}${cutsCommand ? " --cut-command" : ""}`;
 /** `ofs rename`, with the place of the new name. */
 export const renameCommand = (task: string) => `ofs rename ${task} '…'`;
 export const acceptCommand = (task: string) => `ofs accept ${task}`;

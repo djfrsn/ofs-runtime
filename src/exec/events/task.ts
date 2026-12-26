@@ -19,6 +19,15 @@ import type { FactorySourceRecord } from "../factory-source-types.js";
 import type { Position } from "../position.js";
 import type { StateDefinition } from "../task-states.js";
 
+/** Who gave a command for a task, how, and the note left with it. */
+interface GivenBy extends DelegatedFields {
+  by: string;
+  channel: string;
+  interactive?: boolean;
+  note?: string;
+  actor?: Actor;
+}
+
 export interface TaskPayloadMap {
   // --- task lifecycle ------------------------------------------------------
   /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */
@@ -107,6 +116,18 @@ export interface TaskPayloadMap {
     position: Position;
     actor?: Actor;
   };
+  /**
+   * `ofs pause` and `ofs stop <task>`: no step of the task starts until a `task.resumed`. The status
+   * stays, and an end of the task ends the pause too.
+   */
+  "task.paused": GivenBy & {
+    /** `pause`: the step that runs ends and is committed; `stop`: it was cut and is not. */
+    how: "pause" | "stop";
+    /** The step a runner had in hand, by its phase, and its stage; absent when none ran. */
+    running?: { step: string; stage?: string };
+  };
+  /** `ofs resume` of a paused or stopped task: it goes on from where it is. */
+  "task.resumed": GivenBy;
   /** `ofs reopen`: a new round of an ended task (`rounds.ts`); everything from `from` on runs again. */
   "task.reopened": DelegatedFields & {
     /** 2 for the first time a task is opened again. */

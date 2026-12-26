@@ -6,6 +6,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import { standsStill } from "../../data/held-words.ts";
 import type { Ask } from "../../data/reads.ts";
 import type { MessageProps } from "../../kit/message.tsx";
 import { followsWork } from "./depth-reads.ts";
@@ -120,7 +121,7 @@ function inTurn(task: TaskData, to: string): boolean {
   return (
     task.runtimeAlive &&
     task.status === "running" &&
-    (task.holds?.length ?? 0) === 0 &&
+    !standsStill(task) &&
     last?.worker === to &&
     last.endedAt === undefined
   );
