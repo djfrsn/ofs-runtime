@@ -14,6 +14,10 @@ const reasonOf = (may: Starting["may"]) =>
     ? undefined
     : sentence(may.replace(/\. Run the command in a terminal.*$/s, "."));
 
+/** What the server said of missing criteria ends with how a terminal gives them: here they have a field. */
+const refusalOf = ({ message }: NonNullable<Starting["refused"]>) =>
+  message.replace(/: give them with `ofs run .*$/s, ".");
+
 export function Result(props: {
   readonly may: Starting["may"];
   readonly refused: Starting["refused"];
@@ -27,7 +31,7 @@ export function Result(props: {
         <ActRefused
           label="The task was not started"
           title="The task was not started"
-          reason={refused.message}
+          reason={refusalOf(refused)}
         />
       )}
       {barred !== undefined && <Text look="note" text={barred} />}

@@ -31,7 +31,8 @@ click until the page has gone to the task, also when the page was left and opene
 a second click sends nothing. The task is queued; a
 runner runs it. With no runner alive the page says so in a toast as it goes to the task, with
 `ofs start`. What the server refuses stands under the fields in its own words ("The task was not
-started"), and the request can be put right and sent again. A control room started with
+started"), but for how to give criteria from elsewhere, which its answer to missing ones ends with, and the
+request can be put right and sent again. A control room started with
 `--read-only`, one reached with an access token, and a server without acting routes start nothing:
 a line under the fields says why.
 

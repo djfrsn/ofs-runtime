@@ -114,7 +114,9 @@ said that a commit which looked like the task's work is it.
 A link to another page opens that page at its top. The browser's Back returns to the place the page
 area was scrolled to, as on every page of the control room until it is loaded again; the timeline
 opens on the current state again. A link
-that stays on the task (to a visit of a stage, a view or a tab) does not scroll the page by itself.
+that stays on the task (to a visit of a stage, a view or a tab) does not take the page to its top.
+What it opens may bring a part of itself into sight: a view that opens under **Back to task** that button, and
+the address of one event the row of that event.
 
 ## The time of a state
 

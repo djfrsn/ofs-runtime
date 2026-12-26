@@ -60,7 +60,7 @@ export const STARTED: Started = {
 
 export const START_REFUSED: Refused = {
   error:
-    "storefront requires acceptance criteria with every request (x-ofs.request.criteria: required in its factory.yaml)",
+    "storefront requires acceptance criteria with every request (x-ofs.request.criteria: required in its factory.yaml): give them with `ofs run --criteria <file>`, or with the `criteria` field of start_task",
   command: "ofs run --detach --factory storefront-00000001 -- 'Made up'",
 };
 

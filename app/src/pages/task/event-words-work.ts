@@ -103,13 +103,16 @@ function checkRan(p: Payload, of: string): EventRow {
 }
 
 function commandEnded(p: Payload, what: string): EventRow {
-  const ok = str(p["result"]) === "success" || num(p["exitCode"]) === 0;
+  const result = str(p["result"]);
+  // A command can exit with 0 and fail, for outputs that are not outputs: the result says which.
+  const ok =
+    result === undefined ? num(p["exitCode"]) === 0 : result === "success";
   const row = ok ? good : failed;
   return {
     ...row(
       ok ? "check" : "cross",
       `${what} `,
-      ok ? { ok: "ended" } : { fail: str(p["result"]) ?? "failed" },
+      ok ? { ok: "ended" } : { fail: result ?? "failed" },
       // Of one that succeeded there is no more to say, but for how long it kept the task waiting.
       ...quiet(
         ok ? undefined : exit(p),

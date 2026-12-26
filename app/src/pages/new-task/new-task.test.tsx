@@ -273,7 +273,10 @@ test("a start the server refuses is said under the fields in its words, and can 
   await pass();
   const refused = within(main()).getByRole("alert");
   expect(refused.textContent).toContain("The task was not started");
-  expect(refused.textContent).toContain("requires acceptance criteria");
+  expect(refused.textContent).toContain(
+    "requires acceptance criteria with every request (x-ofs.request.criteria: required in its factory.yaml).",
+  );
+  expect(refused.textContent).not.toContain("ofs run");
   expect(server.services.addresses.current()).toContain("/new-task");
   expect(button("Start task").getAttribute("aria-busy")).toBeNull();
   fireEvent.click(button("Start task"));

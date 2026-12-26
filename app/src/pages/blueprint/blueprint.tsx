@@ -228,9 +228,12 @@ function Drawn(props: {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       // Escape first closes what lies over the page: a list, a dialog, a tooltip. The words the
-      // focus shows at a card are no such thing: they go with what is chosen.
+      // focus shows at a card are no such thing: they go with what is chosen. Nor is a toast, which
+      // has the role of a dialog; one that has the focus is closed by the key itself.
+      if (event.target instanceof Element && event.target.closest(".kit-toast"))
+        return;
       const over = document.querySelectorAll(
-        '[role="dialog"], [role="tooltip"]',
+        '[role="dialog"]:not(.kit-toast), [role="tooltip"]',
       );
       if ([...over].some((one) => !inDrawing(one))) return;
       setPointed(undefined);

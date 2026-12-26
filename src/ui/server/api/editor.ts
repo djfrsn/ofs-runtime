@@ -131,11 +131,13 @@ function placeOf(
   workspace: string,
   file: string,
 ): Place {
-  if (!existsSync(workspace)) return { why: REMOVED };
-  const root = realpathSync(workspace);
-  const named = [...(files.get(file) ?? [])];
   // A task whose factory drives no repository works in the workspace itself.
   const all = worktrees.length > 0 ? worktrees : ["."];
+  // `ofs clean` removes the worktrees and leaves the folder they were in.
+  if (!all.some((dir) => existsSync(resolve(workspace, dir))))
+    return { why: REMOVED };
+  const root = realpathSync(workspace);
+  const named = [...(files.get(file) ?? [])];
   const paths = (named.length > 0 ? named : all).map((dir) =>
     resolve(root, dir, file),
   );

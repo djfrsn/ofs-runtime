@@ -71,6 +71,25 @@ test("a finding's file is a link that has the server open it at its line, and le
   expect(screen.queryByText("Not opened")).toBeNull();
 });
 
+test("the middle button opens the file as a click does, and no tab; the right one asks for nothing", async () => {
+  const asked = await open("review-loop");
+  await unfoldReview();
+  const link = screen.getByRole("link", {
+    name: "src/jobs/index.ts:42 Open in editor",
+  });
+  const press = (button: number) =>
+    fireEvent(
+      link,
+      new MouseEvent("auxclick", { button, bubbles: true, cancelable: true }),
+    );
+  expect(press(2)).toBe(true);
+  await pass();
+  expect(asked).not.toContain(OPEN_42);
+  expect(press(1)).toBe(false);
+  await pass();
+  expect(asked.filter((path) => path === OPEN_42)).toHaveLength(1);
+});
+
 test("a file that cannot be opened is text that says why, by its tooltip", async () => {
   await open("review-loop");
   await unfoldReview();

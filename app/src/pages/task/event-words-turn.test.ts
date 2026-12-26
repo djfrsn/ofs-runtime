@@ -10,8 +10,22 @@ test.each([
     { result: "failed", exitCode: 1, durationMs: 40 },
     "Command failed · exit 1 · 0s",
   ],
+  [
+    {
+      result: "bad-outputs",
+      exitCode: 0,
+      durationMs: 40,
+      reason: "no JSON object",
+    },
+    "Command bad-outputs · exit 0 · 0s · no JSON object",
+  ],
+  [{ result: "success", exitCode: 3, durationMs: 40 }, "Command ended"],
+  [{ exitCode: 0, durationMs: 40 }, "Command ended"],
 ])("a command that ended as %j is told as %j", (payload, words) => {
   expect(said("command.ended", payload)).toBe(words);
+  expect(rowOf(event("command.ended", payload))?.icon).toBe(
+    words.startsWith("Command ended") ? "check" : "cross",
+  );
 });
 
 test.each([

@@ -1,7 +1,14 @@
 // @module-tag ordinary
 /** The drawing under the pointer and the keyboard: what is chosen, pointed at, closed and switched on. */
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 import {
   boxes,
   chosen,
@@ -175,6 +182,22 @@ test("Escape closes what lies over the page before it lets go of what is chosen"
   await pass();
   expect(server.services.addresses.current()).toContain("at=stage");
   over.remove();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await pass();
+  expect(server.services.addresses.current()).not.toContain("at=");
+});
+
+test("a toast lies over nothing: Escape lets go beside it, and closes only the toast that has the focus", async () => {
+  const server = await open("stage");
+  const toast = document.createElement("div");
+  toast.className = "kit-toast";
+  toast.setAttribute("role", "dialog");
+  toast.append(document.createElement("button"));
+  document.body.append(toast);
+  onTestFinished(() => toast.remove());
+  fireEvent.keyDown(within(toast).getByRole("button"), { key: "Escape" });
+  await pass();
+  expect(server.services.addresses.current()).toContain("at=stage");
   fireEvent.keyDown(document.body, { key: "Escape" });
   await pass();
   expect(server.services.addresses.current()).not.toContain("at=");

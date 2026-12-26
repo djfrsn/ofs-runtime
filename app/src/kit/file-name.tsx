@@ -62,6 +62,12 @@ export function FileName(props: {
           event.preventDefault();
           way.onOpen();
         }}
+        // The middle button would open the address in a tab of its own, which stays empty.
+        onAuxClick={(event) => {
+          if (event.button !== 1) return;
+          event.preventDefault();
+          way.onOpen();
+        }}
       >
         {short}
         {props.says === true && (

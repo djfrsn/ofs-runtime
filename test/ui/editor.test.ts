@@ -224,11 +224,14 @@ describe("a file that cannot be opened", () => {
       { file: "a.ts" },
       { file: "gone.ts", why: MISSING },
     ]);
-    rmSync(home.workspace, { recursive: true });
-    expect(await filesOf(home)).toEqual([
-      { file: "a.ts", why: REMOVED },
-      { file: "gone.ts", why: REMOVED },
-    ]);
+    // As `ofs clean` leaves it: the worktree is gone and its folder is not. Then without that too.
+    for (const gone of [join(home.workspace, "storefront"), home.workspace]) {
+      rmSync(gone, { recursive: true });
+      expect(await filesOf(home)).toEqual([
+        { file: "a.ts", why: REMOVED },
+        { file: "gone.ts", why: REMOVED },
+      ]);
+    }
     const reply = await open(home, "a.ts");
     expect([reply.status, JSON.parse(reply.body)]).toEqual([
       409,
