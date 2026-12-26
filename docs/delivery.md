@@ -2250,13 +2250,37 @@ not answer fails the poll, which is tried again at its next due time (870).
 The group of a test file is the one it [names](quality.md#a-test-file-names-its-group), as the red commit
 has it. One that names none is ordinary.
 
+**One failing test gets one repair.** Before `mend` looks for the landing, it looks whether another
+repair of this factory names every test that failed in its own run
+([`factory/land/share.mjs`](../factory/land/share.mjs), D-one-repair-1). It reads what the repairs keep of
+their failures in the git folders of their worktrees, and asks `ofs tasks` which of them are open. The
+same test is the same file and the same name, on any system. A failed step that is no test is named by no
+other repair, and a record from before this rule names nothing.
+
+- **Another repair names all of them.** This one starts no implementer. Its `waiting:` line names the task
+  it waits for. It ends with `green` once main was tested and passes them. It goes on by itself when the
+  other failed, was cancelled or ended otherwise, or when the other's repair landed and main still fails.
+  When the other ended after its repair landed, main is tested with that repair first.
+- **Another repair names only some of them, or none.** This one mends all of its own, also those the
+  other names. No run is shared out between two repairs: each has to pass the landing check by itself.
+- **Who goes first.** A repair at work is waited for. Among those that are not, the one with the fewest
+  repairs that landed goes first, then the older task. So a repair that landed and left something failing
+  waits itself for one that has landed fewer and names all that still fails. They look one after
+  another, under a lock, so two never wait for each other.
+- **Two hours at most.** A repair that has waited for others for two hours in all, since it began or since
+  a repair of its own landed, goes on by itself, and `waited` says so (D-one-repair-2). The other one
+  may stand at the `ship` gate for longer, and then both mend the same tests.
+
+`waited` in the outputs, and `reason`, say for which task a repair waited and how that ended.
+
 **Fixing forward has no time limit.** Other changes go on landing. Where the test is wrong and not the
 change, the repair corrects the test, or deletes it when it only pins down an old detail.
 
 **After the repair landed** the task waits until main was tested with it, by a run that shows whether the
 failure is there. The failure is gone: the task
 ends. It is not: an implementer goes on. After two repairs that did not help the gate `mend` opens, with
-the answers `again` and `stop`.
+the answers `again` and `stop`, unless another repair of the same tests
+goes first.
 
 **A repair goes first.** While another landing has the slot, its record in the
 [line](#when-several-changes-wait) says that it mends the base. No other landing takes the slot until it
@@ -2272,7 +2296,8 @@ about.
 
 **A stop halfway.** The stage may be run again (`rerun: true`): it decides from the forge and from git,
 and finds a revert it already left. One small file in the git folder of the task's worktree keeps what
-it asked the forge for, so nothing is asked for twice, and the repairs that landed.
+it asked the forge for, so nothing is asked for twice, the tests it names, whether it is at work on
+them, and the repairs that landed. A lock whose process is gone is taken over.
 
 **What to know.**
 
@@ -2284,6 +2309,8 @@ it asked the forge for, so nothing is asked for twice, and the repairs that land
   failure once more in any case before a change is taken out.
 - When other tests fail the second time than the first, what fails now is mended, and nothing is taken
   out.
+- A repair whose task failed before its repair landed, and that is run again with `ofs retry`, goes on
+  with its tests, also when another repair took them over meanwhile: cancel one of the two.
 - One task is started for a key, also when that task was cancelled or failed: what is still red then is
   a person's to mend.
 - A revert that conflicts with main by the time it is delivered fails its task: a conflict goes back to

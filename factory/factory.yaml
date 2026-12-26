@@ -813,7 +813,7 @@ blueprint:
       description: >-
         Runs when a check fails on main. It finds the landing that broke it and has it mended, or takes
         it back out when main does not build, loses data or no longer protects. After the repair landed
-        it looks whether that helped.
+        it looks whether that helped. It waits while another open repair has all of the failed tests.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it runs what failed on main once more,
@@ -821,7 +821,8 @@ blueprint:
       outputs: >-
         { "result": "revert" | "fix" | "flaky" | "green" | "helped" | "again" | "ask",
         "reason": "...", "facts": { ... }, "start": "what an implementer does first, if anything",
-        "flaky": ["what passed when it ran again"], "times": { ... } }.
+        "flaky": ["what passed when it ran again"], "waited": [{ "task": "another repair it waited
+        for", "how": "how that ended" }], "times": { ... } }.
       x-ofs:
         run:
           shell: sh
