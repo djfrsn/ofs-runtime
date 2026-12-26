@@ -35,6 +35,7 @@ lanes:
   tasks:
   - X-blueprint-drawing
   - X-blueprint-groups
+  - X-blueprint-match
 - lane: QA, merge first, other fixes
   tasks:
   - X-merge-then-test
