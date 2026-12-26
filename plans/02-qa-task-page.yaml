@@ -255,6 +255,7 @@ groups:
     after:
     - X-send-backs
     note: Owner 12-26; the look took 25 s
+    done: true
   - key: X-linux-shards
     title: Linux test shards well under their time limit
     note: Done by the architect session outside the factory (owner 12-26)
