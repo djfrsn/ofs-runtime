@@ -47,7 +47,12 @@ function onBranch(
   created: EventOf<"task.created">,
   { branch, target }: Pick<Reopened["payload"], "branch" | "target">,
 ): EventOf<"task.created"> {
-  const { onto: _onto, startAt: _startAt, ...rest } = created.payload;
+  const {
+    onto: _onto,
+    startAt: _startAt,
+    startBranch: _startBranch,
+    ...rest
+  } = created.payload;
   return {
     ...created,
     payload: {

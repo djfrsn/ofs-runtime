@@ -373,6 +373,8 @@
   --ofs-size-request-chip: 26px;
   --ofs-pad-request-chip: 0 4px 0 10px;
   --ofs-size-request-pick: 28px;
+  /* On a phone what does not fit beside the rest goes under it, and is not cut. */
+  --ofs-wrap-request-bar: nowrap;
   --ofs-size-request-glyph: 18px;
   --ofs-size-request-drop: 20px;
   --ofs-size-icon-chip: 13px;
@@ -424,5 +426,6 @@
     --ofs-phone: 1;
     --ofs-pad-page: 16px 16px 24px;
     --ofs-pad-topbar: 12px;
+    --ofs-wrap-request-bar: wrap;
   }
 }

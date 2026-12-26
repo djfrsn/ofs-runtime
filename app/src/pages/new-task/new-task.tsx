@@ -10,6 +10,7 @@ import {
   RequestFiles,
   RequestMark,
   RequestPick,
+  RequestProblem,
   RequestSend,
   RequestTool,
   Stage,
@@ -27,6 +28,7 @@ import {
   DOCUMENT_ENDINGS,
   withFiles,
 } from "./attach.ts";
+import { useBranch } from "./branch.tsx";
 import { draftOf } from "./drafts.ts";
 import { problemsOf } from "./problems.ts";
 import { criteriaRequiredQuery, repositoriesQuery } from "./reads.ts";
@@ -55,11 +57,15 @@ function whyNot(
   may: true | string | undefined,
   has: {
     readonly request: boolean;
+    readonly repository: boolean;
+    readonly branch: boolean;
     readonly problem: boolean;
   },
 ): string | undefined {
   if (may === undefined) return "Asking the server";
   if (may !== true) return "This control room cannot start a task";
+  if (!has.repository) return "The repository is not known yet";
+  if (!has.branch) return "Choose another branch first";
   if (!has.request) return "Write a request first";
   if (has.problem) return "Put right what is marked first";
   return undefined;
@@ -112,11 +118,14 @@ function Form({ factory }: { readonly factory: string }) {
   const [name, setName] = useState("");
   const [criteria, setCriteria] = useState("");
   const { attached, add, remove } = useAttached();
+  const branch = useBranch(factory, repositories);
   const required = useQuery(criteriaRequiredQuery(ask, factory));
   const problems = problemsOf({ ticket, name });
   const starting = useStart(factory);
   const why = whyNot(starting.may, {
     request: request.trim() !== "",
+    repository: !branch.unsure,
+    branch: branch.gone === undefined,
     problem: problems.ticket !== undefined || problems.name !== undefined,
   });
   const start = () =>
@@ -127,6 +136,7 @@ function Form({ factory }: { readonly factory: string }) {
       ...(name.trim() !== "" && { name: name.trim() }),
       ...(criteria.trim() !== "" && { criteria }),
       ...(attached.length > 0 && { documents: [...attached] }),
+      ...branch.body,
     });
   // At rest the page is the design's alone. What the design has no place for comes with the first
   // word of a request, and goes with the last when nothing was entered in it.
@@ -161,12 +171,15 @@ function Form({ factory }: { readonly factory: string }) {
               onChoose={add}
             />
             <RequestTool label="Templates" mark={{ letter: "T" }} off />
-            <RequestPick
-              label="Repository"
-              text={repositoryWords(repositories)}
-              full={repositories?.join(", ")}
-              off
-            />
+            {repositories?.length !== 0 && (
+              <RequestPick
+                label="Repository"
+                text={repositoryWords(repositories)}
+                full={repositories?.join(", ")}
+                off
+              />
+            )}
+            {branch.pick}
           </>
         }
         send={
@@ -179,6 +192,9 @@ function Form({ factory }: { readonly factory: string }) {
           />
         }
       />
+      {branch.gone !== undefined && (
+        <RequestProblem text={`${branch.gone} no longer exists`} />
+      )}
       <Suggestions label="Templates">
         {TEMPLATES.map((text) => (
           <Suggestion key={text} text={text} off />

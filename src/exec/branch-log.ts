@@ -2,19 +2,21 @@
  * What a task's log says of the branch it starts from: the choice a model was asked for
  * (`ofs run --branch auto`, docs/delivery.md), and what its workspace is prepared with.
  */
-import { taskOnto, TARGET_LOG_TYPES, taskTarget } from "../deliver/state.js";
+import {
+  taskOnto,
+  TARGET_LOG_TYPES,
+  taskStart,
+  taskTarget,
+} from "../deliver/state.js";
 import type { EventOf, OfsEvent } from "./events.js";
-import type { BranchChoice } from "./events/task.js";
+import type { BranchChoiceView } from "./branch-choice-types.js";
 import { workEvents } from "./rounds.js";
 import type { Store } from "./store.js";
 import { taskCreatedBranch } from "./task-branch.js";
 import type { WorkspaceRequest } from "./workspace.js";
 
-/** The choice as a reader shows it; `pending` while the task that asked for one has none yet. */
-export type BranchChoiceView = BranchChoice | { use: "pending" };
-
 /** The choice of the task's branch among `events`; undefined for a task that asked for none. */
-export function branchChoiceOf(
+function branchChoiceOf(
   events: readonly OfsEvent[],
 ): BranchChoiceView | undefined {
   let choice: BranchChoiceView | undefined;
@@ -24,6 +26,19 @@ export function branchChoiceOf(
     if (event.type === "branch.chosen") choice = event.payload;
   }
   return choice;
+}
+
+/** The branches the task starts from and lands on, and what a model chose, as a record has them. */
+export function branchFields(events: readonly OfsEvent[]) {
+  const targetBranch = taskTarget(events);
+  const startBranch = taskStart(events);
+  const branchChoice = branchChoiceOf(events);
+  return {
+    ...(targetBranch !== undefined && { targetBranch }),
+    ...(startBranch !== undefined &&
+      startBranch !== targetBranch && { startBranch }),
+    ...(branchChoice !== undefined && { branchChoice }),
+  };
 }
 
 /** Whether the task's branch is still to be chosen: asked for, not done, and no work begun. */
@@ -47,20 +62,20 @@ export function owesBranch(store: Store, taskId: string): boolean {
 export function startsFrom(
   store: Store,
   taskId: string,
-): Pick<WorkspaceRequest, "onto" | "branch" | "startAt" | "targetBranch"> {
+): Pick<WorkspaceRequest, "onto" | "branch" | "startAt" | "startBranch"> {
   const events = workEvents(store, taskId, TARGET_LOG_TYPES);
   const created = events.find(
     (event): event is EventOf<"task.created"> => event.type === "task.created",
   );
   const startAt = created?.payload.startAt;
   const branch = taskCreatedBranch(events);
-  const targetBranch = taskTarget(events);
+  const startBranch = taskStart(events);
   const onto = taskOnto(events);
   return {
     ...(onto !== undefined && { onto }),
     ...(branch !== undefined && { branch }),
     ...(startAt !== undefined && { startAt }),
-    ...(targetBranch !== undefined && { targetBranch }),
+    ...(startBranch !== undefined && { startBranch }),
   };
 }
 

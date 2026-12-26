@@ -6,7 +6,7 @@
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { closeNames } from "../../src/registry/remote-branch.js";
-import { namedBase } from "../../src/runtime/target-branch.js";
+import { namedBase } from "../../src/runtime/named-base.js";
 import { git } from "../helpers/delivery.js";
 import { editsPr, openPr } from "../helpers/fake-gh.js";
 import { gateIdFrom, taskIdFrom, useTemp } from "./helpers.js";

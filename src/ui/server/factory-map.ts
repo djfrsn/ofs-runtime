@@ -69,6 +69,7 @@ import type {
   MapStageView,
   MapWorkerView,
 } from "./api-types.js";
+import { usualBranch } from "../../runtime/usual-branch.js";
 import type { UiContext } from "./context.js";
 import { noPermissions, permissionsView } from "./map-permissions.js";
 import { edgeViews, otherRoutes, picksRoute } from "./map-routes.js";
@@ -473,6 +474,8 @@ export async function factoryMap(
   if (mapped.description !== undefined)
     factoryView.description = mapped.description;
   factoryView.repositories = mapped.repositories.map(repoLabel);
+  const usual = await usualBranch(mapped, config);
+  if (usual !== undefined) factoryView.defaultBranch = usual;
   const response: FactoryMapResponse = {
     ...base,
     factory: factoryView,

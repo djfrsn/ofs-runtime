@@ -14,7 +14,7 @@ import {
 import "./composer.css";
 import { useDraft } from "./draft.ts";
 import { Heading } from "./text.tsx";
-import { Icon } from "./icon.tsx";
+import { Icon, type IconName } from "./icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 /** What says that a control is drawn where it will be and does nothing yet. */
@@ -187,28 +187,47 @@ export function RequestFiles(props: {
 }
 
 /** What the task works on, as an identifier one would choose from a list. */
-export const RequestPick = (props: {
-  /** What it names: "Repository". */
-  readonly label: string;
-  /** The identifier; without one it says that it is not known. */
-  readonly text: string | undefined;
-  /** The whole of it, where `text` is a short form: what the pointer is told. */
-  readonly full?: string | undefined;
-  readonly off?: boolean;
-}) => (
-  <Off off={props.off ?? false}>
-    <button
-      type="button"
-      aria-disabled={props.off || undefined}
-      className="kit-request-pick"
-      title={props.full ?? props.text}
-    >
-      <Icon name="folder" size="small" fine />
-      <span className="kit-spoken">{props.label}: </span>
-      <span className="kit-request-pick-text">{props.text ?? "not known"}</span>
-      <Icon name="open" size="micro" fine />
-    </button>
-  </Off>
+export function RequestPick(
+  props: NativeButton & {
+    /** What it names: "Repository". */
+    readonly label: string;
+    /** The identifier; without one it says that it is not known. */
+    readonly text: string | undefined;
+    /** The whole of it, where `text` is a short form: what the pointer is told. */
+    readonly full?: string | undefined;
+    /** A folder without it. */
+    readonly icon?: IconName;
+    readonly off?: boolean;
+    /** What it names cannot be used: `RequestProblem` says why. */
+    readonly bad?: boolean;
+  },
+) {
+  const { label, text, full, icon = "folder", off, bad, ...rest } = props;
+  return (
+    <Off off={off ?? false}>
+      <button
+        type="button"
+        {...rest}
+        aria-disabled={off || undefined}
+        className="kit-request-pick"
+        data-bad={bad || undefined}
+        title={full ?? text}
+      >
+        <Icon name={icon} size="small" fine />
+        <span className="kit-spoken">{label}: </span>
+        <span className="kit-request-pick-text">{text ?? "not known"}</span>
+        <Icon name="open" size="micro" fine />
+      </button>
+    </Off>
+  );
+}
+
+/** Under the box: why what is chosen in it cannot be started with. */
+export const RequestProblem = (props: { readonly text: string }) => (
+  <p role="alert" className="kit-request-problem">
+    <Icon name="warning" size="small" fine />
+    {props.text}
+  </p>
 );
 
 /** The control that sends the request. */

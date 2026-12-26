@@ -4,6 +4,7 @@
  * every response is the server's clock, which the page uses for ages (so a test clock works).
  */
 
+import type { BranchChoiceView } from "../../exec/branch-choice-types.js";
 import type { ChangeKind } from "../../exec/events/improvement.js";
 import type { ChangeState } from "../../improve/change-state.js";
 import type { TaskAuthor, TaskState } from "../../measure/task-state-types.js";
@@ -191,6 +192,11 @@ export interface FactoryCardView {
   id: string;
   name: string;
   repositories: string[];
+  /**
+   * The branch a task starts from when none is named: the one the factory declares, else the
+   * default branch of its repositories. Absent when they do not say one, and without a repository.
+   */
+  defaultBranch?: string;
   /** By status alone: a held task is under its status, a failed one that a person landed too. */
   counts: Record<TaskStatus, number>;
   /** The same tasks as the Tasks page lists them; absent from an older server. */
@@ -687,6 +693,17 @@ interface QaFindingView {
   before?: string | undefined;
 }
 
+/**
+ * The branch a task starts from, the one it lands in, and what an agent chose when it was asked to.
+ * Either branch is absent when nothing recorded says which it is.
+ */
+export interface TaskBranchesView {
+  from?: string;
+  landsIn?: string;
+  /** `pending` while no agent has chosen yet. */
+  choice?: BranchChoiceView;
+}
+
 /** A task on its page. Its fields stand by name: a new one goes in its place, not at the end. */
 export interface TaskDetailView
   extends TaskRowView,
@@ -700,6 +717,8 @@ export interface TaskDetailView
    * answer and who gave it. Absent from a server of a version that does not say.
    */
   answeredGates?: AnsweredGateView[];
+  /** The branches it began from and lands in; absent when nothing recorded says either. */
+  branches?: TaskBranchesView;
   /** Who created the task. */
   createdBy?: ActorView;
   /** The landed task that caused what this one is to mend, with its commit; absent without one. */
@@ -1170,6 +1189,8 @@ export interface FactoryMapResponse {
     name: string;
     description?: string;
     repositories: string[];
+    /** As `FactoryCardView` has it. */
+    defaultBranch?: string;
   };
   /** Every registered factory, for the picker. */
   factories: FactoryRefView[];

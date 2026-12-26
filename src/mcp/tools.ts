@@ -149,6 +149,13 @@ export const schemas = {
       .describe(
         "The branch of the repository the task starts from and lands on, when the user names one: its work begins from that branch's newest commit on the remote, and its pull request goes against it. Omit for the branch the factory declares, else the default branch. One that does not exist is refused with the names that come close. `auto` has a small model read the request when the task begins and take the branch that fits, or make a new one: use it when the user leaves the choice to the factory. Not together with onto.",
       ),
+    landsIn: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "The branch the task lands on, when the user wants another than the one it starts from: its pull request goes against it. One that does not exist is refused with the names that come close. Omit to land on the branch the task starts from. Not together with onto, or with the branch `auto`.",
+      ),
     documents: z
       .array(
         z.object({
@@ -336,6 +343,7 @@ const newTaskOf = (args: Args<"start_task">): NewTask => ({
   ticket: args.ticket,
   onto: args.onto,
   targetBranch: args.branch,
+  landsIn: args.landsIn,
   effort: args.effort,
   criteria: args.criteria,
   documents: args.documents?.map((d) => ({ ...d, source: d.name })),

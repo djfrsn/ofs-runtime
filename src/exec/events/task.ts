@@ -10,6 +10,11 @@ import type {
   TaskIntervenedPayload,
   TaskResolvedPayload,
 } from "../event-payloads.js";
+import type {
+  BranchChoice,
+  NewBranch,
+  StartAt,
+} from "../branch-choice-types.js";
 import type { FactorySourceRecord } from "../factory-source-types.js";
 import type { Position } from "../position.js";
 import type { StateDefinition } from "../task-states.js";
@@ -44,6 +49,11 @@ export interface TaskPayloadMap {
      * parent's. Absent: the default branch, or a log from before it was recorded.
      */
     targetBranch?: string;
+    /**
+     * The branch the task starts from, when it lands on another one (`ofs run --lands-in`), which
+     * `targetBranch` then is. Absent: it starts from the branch it lands on.
+     */
+    startBranch?: string;
     /**
      * Set when a model is to choose the branch before the work begins (`ofs run --branch auto`):
      * `branch.chosen` says what came of it. Absent: nobody asks a model.
@@ -155,23 +165,6 @@ export interface TaskPayloadMap {
   "task.near_match": NearMatchFound | NearMatchRefused;
 }
 
-/** A new branch: its name, what it is cut from, and the commit in each repository. */
-export interface NewBranch {
-  branch: string;
-  /** The branch it is cut from. */
-  from: string;
-  commits: StartAt[];
-  /** The model's sentence of why. */
-  why: string;
-}
-
-/** The branch a task that asked for a choice begins from and lands on. */
-export type BranchChoice =
-  /** The factory's branch: chosen (`why`), or taken because nothing else could be (`problem`). */
-  | { use: "default"; why?: string; problem?: string }
-  | { use: "existing"; branch: string; why: string }
-  | ({ use: "new" } & NewBranch);
-
 /** The events of a task started with `--branch auto` (`src/runtime/branch-choice.ts`). */
 export interface BranchPayloadMap {
   /** Written before the runtime pushes a new branch, so that a run that is cut off finishes it. */
@@ -189,12 +182,6 @@ export type TaskDescription = Pick<Created, "request"> & {
     "request" | "position" | "factoryDigest" | "states"
   >]?: Created[K] | undefined;
 };
-
-/** A commit of one of the factory's repositories, named as `workspace.prepared` names it. */
-export interface StartAt {
-  repository: string;
-  commit: string;
-}
 
 /** A finished task whose landed change caused a problem. */
 export interface TaskCause {

@@ -24,8 +24,9 @@ The second line it prints says what the page does: `answers gates as sam`, `answ
 foreman-bot (delegate)`, `answers no gate, may start tasks` (started inside a coding agent's
 session that names no delegate) or `read-only`.
 
-It loads nothing from another site, and needs no network but for what it shows of a pull request:
-without one that card says so and the rest is whole. If port 7419 is taken, it stops and says
+It loads nothing from another site, and needs no network but for what it shows of a pull request
+and for the branches New task lists: without one that card says so, the list has what this machine
+last fetched, and the rest is whole. If port 7419 is taken, it stops and says
 to choose another with `--port`. Ctrl-C stops it. `ofs start --serve` serves the same page with
 the runner ([One command, and a hosted one](#one-command-and-a-hosted-one)).
 
@@ -623,6 +624,10 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   changed file are as the agent left them.
   `GET /api/bench-source?factory=<id>` lists the branches of the factory's repository, with git
   commands that only read and fetch nothing; a request from another site is refused.
+  `GET /api/factory/<id>/branches` lists the branches every repository of the factory has, for
+  [New task](ui/new-task.md#the-branch). It asks each remote (`git ls-remote`), as a start does, and
+  fetches nothing; when a remote does not answer, it lists what the checkout last fetched and says so
+  (`unasked`).
   `GET /api/factory/<id>/plans` reads [the plan kept as files](#the-plan-kept-as-files) and the
   messages of the default branch's commits in the same way, and `GET /api/factory/<id>/queue` reads
   [the queue](queue.md#reading-it) with those messages, as the routes under it do that say what a commit,
@@ -932,8 +937,9 @@ says that the name was derived from the request and no title has taken its place
 **Starting a task** is `POST /api/act/start`, behind the same checks. Its body is `factory` (the
 id), `request`, and any of `ticket`, `name`, `criteria`, `documents` and `causedBy` (the landed task
 that caused the problem, as `ofs run --caused-by` takes it; one that cannot be a cause is answered 422). `branch` is optional too: the branch the task starts from and lands on, as
-`ofs run --branch` takes it; one that does not exist is answered 422 with the names that come close, `auto` has a model choose,
-and the page has no field for it. The criteria are text, in the format of
+`ofs run --branch` takes it; one that does not exist is answered 422 with the names that come close, `auto` has a model choose.
+`landsIn` is the branch it lands on when that is another, as `ofs run --lands-in` takes it. The page
+sends both from its [branch button](ui/new-task.md#the-branch). The criteria are text, in the format of
 a criteria file ([`cli.md`](cli.md)), and never the path of one: the server opens no file a page
 names. `documents` is a list of `name` and `content`, the whole text of each file a person chose,
 under the rules of `--attach` ([`execution.md`](execution.md)); for them the body of this act alone

@@ -1,6 +1,6 @@
 /**
- * The branch a new task starts from and lands on (docs/delivery.md, "The branch of a task"),
- * decided once, before the task exists: the one named for it, else the one its factory declares
+ * The branch a new task starts from and the one it lands on, which is the same unless another was
+ * named (`landsIn`; docs/delivery.md, "The branch of a task"), decided once, before the task exists: the one named for it, else the one its factory declares
  * (`x-ofs.deliver.base`). Without either the task has none recorded and is on the default branch.
  * A task that asks for a choice (`auto`) records the factory's here, which it goes on from unless
  * the model that is asked when the task begins chooses another (`branch-choice.ts`).
@@ -8,6 +8,7 @@
 import { declaredBase } from "../deliver/declared-base.js";
 import { TARGET_LOG_TYPES, taskTarget } from "../deliver/state.js";
 import type { TaskDescription } from "../exec/events/task.js";
+import { oneDefaultBranch } from "../registry/new-branch.js";
 import { noSuchBranch } from "../registry/remote-branch.js";
 import { findCheckout } from "../registry/registry.js";
 import { repoLabel } from "../registry/remote.js";
@@ -51,15 +52,25 @@ function checkoutsOf(
   });
 }
 
+/** The branches of a new task, as its `task.created` records them. */
+type Branches = Pick<
+  TaskDescription,
+  "targetBranch" | "startBranch" | "chooseBranch"
+>;
+
 /**
- * The branch to record, and whether a model is to choose another. Refused (`LookupError`) when a
- * repository of the factory does not have it, with the names that come close.
+ * The branches to record, and whether a model is to choose. Refused (`LookupError`) when a
+ * repository of the factory does not have one that was named, with the names that come close.
  */
 export async function targetFor(
   runtime: Runtime,
   prepared: FactoryRuntime,
-  { targetBranch: asked, startAt }: Pick<NewTask, "targetBranch" | "startAt">,
-): Promise<Pick<TaskDescription, "targetBranch" | "chooseBranch">> {
+  {
+    targetBranch: asked,
+    landsIn,
+    startAt,
+  }: Pick<NewTask, "targetBranch" | "landsIn" | "startAt">,
+): Promise<Branches> {
   // A task that starts at a commit looks at what landed there; it is not cut from a branch.
   if (startAt !== undefined) return {};
   if (asked === AUTO) {
@@ -69,17 +80,37 @@ export async function targetFor(
       chooseBranch: true,
     };
   }
-  if (asked === undefined) {
+  const named = [asked, landsIn].filter((name) => name !== undefined);
+  const [first] = named;
+  if (first === undefined) {
     const checkouts = checkoutsOf(runtime, prepared, undefined);
     return { targetBranch: await declaredFor(prepared, checkouts) };
   }
-  const checkouts = checkoutsOf(runtime, prepared, `the branch ${asked}`);
+  const checkouts = checkoutsOf(runtime, prepared, `the branch ${first}`);
   for (const [label, checkout] of checkouts) {
-    const missing = await noSuchBranch(checkout, label, asked);
+    const missing = await noSuchBranch(checkout, label, ...named);
     if (missing !== undefined)
       throw new LookupError(`${missing.text}. No task was made.`);
   }
-  return { targetBranch: asked };
+  if (landsIn === undefined) return { targetBranch: asked };
+  const start = asked ?? (await usualStart(prepared, checkouts));
+  return start === landsIn
+    ? { targetBranch: landsIn }
+    : { targetBranch: landsIn, startBranch: start };
+}
+
+/** The branch a task that names none starts from, by its name. */
+async function usualStart(
+  prepared: FactoryRuntime,
+  checkouts: readonly [label: string, checkout: string][],
+): Promise<string> {
+  const usual =
+    (await declaredFor(prepared, checkouts)) ??
+    (await oneDefaultBranch(checkouts.map(([, checkout]) => checkout)));
+  if (usual !== undefined) return usual;
+  throw new LookupError(
+    `the repositories of factory ${prepared.effective.name} do not say one default branch, so name the branch the task starts from too. No task was made.`,
+  );
 }
 
 /** The branch the factory declares, looked up in every checkout; undefined when it declares none. */

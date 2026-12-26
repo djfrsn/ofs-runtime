@@ -21,12 +21,13 @@ request, and under it a row of small controls:
   is the file's, with a dash for what a document's name cannot have (`My notes.md` is
   `My-notes.md`), and a number when another one has that name. In the task it stands in the tab
   **Documents** and among the **Artifacts** ([`task.md`](task.md)).
+- The repository, and beside it [the branch](#the-branch). A factory without a repository has neither.
 - At the end, the button that starts the task. The design has the words "Runs on this machine"
   before it; they are left out, and nothing stands in their place.
 
-**Start task** is on when the server says this session may start a task, a request is written
-and no field is marked; else it is off, and its tooltip says which of these it is.
-A click sends the request, the key, the name, the criteria and the attached files once: the button is busy from the
+**Start task** is on when the server says this session may start a task, a request is written,
+no field is marked and the chosen branch is there; else it is off, and its tooltip says which of these it is.
+A click sends the request, the key, the name, the criteria, the attached files and a chosen branch once: the button is busy from the
 click until the page has gone to the task, also when the page was left and opened again meanwhile, and
 a second click sends nothing. The task is queued; a
 runner runs it. With no runner alive the page says so in a toast as it goes to the task, with
@@ -36,15 +37,49 @@ request can be put right and sent again. A control room started with
 `--read-only`, one reached with an access token, and a server without acting routes start nothing:
 a line under the fields says why.
 
-The request has the focus when the page opens. What is typed in it and in the three fields under it
+The request has the focus when the page opens. What is typed in it and in the three fields under it, and the chosen branch,
 is kept in the browser, one draft for each factory ([below](#a-field-that-keeps-its-draft)): it is
 there after a reload and when the page is opened again, and goes when the server has taken the task.
 A start the server refuses leaves it. Attached files are not kept: a file is not text, so after a
 reload, or when the page was left or changed to another factory, they are chosen again. The three fields come with the first word of a request, as always, so
 where the request was emptied and they were not, they are seen again when one is begun.
 
-`--stage`, `--risk`, `--effort`, `--onto` and `--branch` are not on the page: a task that needs one starts from a
+`--stage`, `--risk`, `--effort` and `--onto` are not on the page: a task that needs one starts from a
 terminal.
+
+## The branch
+
+The button names the branch the task starts from. It has the usual one from the first moment it is
+drawn: the one the factory declares, else the default branch of its repositories (`defaultBranch` of
+the overview), else the word "Default". A start with nothing chosen names no branch, so the runtime
+takes the usual one itself.
+
+It opens a menu:
+
+- **Agent's choice** leaves the branch to a model (`--branch auto`,
+  [`delivery.md`](../delivery.md#a-branch-chosen-by-a-model)).
+- **A search** over all branches (`GET /api/factory/<id>/branches`), the usual one first and marked
+  "default". 40 are drawn at once, and a line says how many more there are. Until they are read there
+  are placeholders; when they cannot be read the menu says "Branches not available", and a task can
+  be started all the same. They are read when the page opens and again each time the menu does.
+- **Lands in**, at the foot, chooses another branch to land in (`--lands-in`). The button then reads
+  `release/2.1 → main`. Another branch to start from sets it back.
+
+The arrow keys move in the menu, Enter picks (in the search, the first branch found), Escape closes
+it, and the focus goes back to the button.
+
+When the remote no longer has a chosen branch, the button turns red, "release/2.1 no longer exists"
+stands under the box and **Start task** is off until another is chosen. While the branches are not
+read, or when the remote did not answer, the page does not say so: the start asks the remote again.
+When only the branch to land in is gone, the menu keeps **Lands in**, to choose another there.
+
+A draft keeps the chosen branch. Until the overview has said the factory's repositories the button is
+not drawn, and a kept branch holds **Start task** off, so that no start leaves it out.
+
+A factory with several repositories has one branch for all of them, as `ofs run` has: the menu lists
+the branches that each of them has (decision D-branch-page-4).
+
+## The fields and the drawing
 
 While nothing is written the page is the design's alone: the title, the box, the suggestions and
 the drawing. With the first word of a request, three fields the design does not have come under the
@@ -73,7 +108,7 @@ Drawn where the design has it, switched off, with the tooltip "Not built yet":
 | --- | --- | --- |
 | **Templates** (the T) | The row of controls | List the factory's templates. A factory has no templates, and `ofs run` no flag for one |
 | **Fix a bug**, **Add a setting**, **Write docs** | Under the box | The design's examples of a template: none of them exists in any factory |
-| The repository | The row of controls | Choose the repository the task works on. `ofs run` has no flag for it. It shows the short name of the factory's first repository (the last part of `org/name`) and how many more there are, with every whole name as its title; "not known" when the factory names none, and "loading" until the server has answered |
+| The repository | The row of controls | Choose the repository the task works on. `ofs run` has no flag for it. It shows the short name of the factory's first repository (the last part of `org/name`) and how many more there are, with every whole name as its title, and "loading" until the server has answered |
 
 Not there, or not as the design has it:
 
@@ -122,6 +157,9 @@ clearDraft(`gate:${factory}:${gate}:note`);
   field for another thing (another task, another factory) has the thing's id as its React `key`.
 - **Never a secret**: a `TextField` of the type `password` with `keep` does not compile, and no field
   for a token or a key has it. **Never a file**: `RequestFiles` keeps nothing.
+
+A choice that is no field of text keeps itself with `useKept(name)`, a state that is written at
+once: the branches of New task.
 
 The fields that have it: the four of New task; on a task's page the message to a worker, the note of a
 gate's answer, the reason of a cancel, the note of a retry and of **Mark resolved**; the note in the Inbox; and the note of a retry from a row of the

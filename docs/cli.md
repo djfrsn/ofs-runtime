@@ -629,7 +629,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--name N] [--ticket K] [--onto T] [--branch B] [--caused-by T] [--attach <file>] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--name N] [--ticket K] [--onto T] [--branch B] [--lands-in B] [--caused-by T] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -839,6 +839,15 @@ has a small model take the branch that fits the request, or make a new one, when
 
 ```console
 $ ofs run "Add the gift message to the order form" --branch epic/gifts
+```
+
+**`--lands-in <name>`** names the branch the task **lands on** when that is another than the one it
+starts from: its pull request is opened against it. The start is `--branch`, or without it the usual
+branch. A branch the repository does not have is the same usage error, and so is `--lands-in` together
+with `--onto` or `--branch auto`.
+
+```console
+$ ofs run "Backport the fix for the order form" --branch release/2.1 --lands-in main
 ```
 
 **`--attach <file>`** attaches a document to the task — a spec, a design or a mock-up — and may be
@@ -3460,7 +3469,7 @@ place of, readers show it instead, and the log keeps both. Nothing is edited or 
 
 **`--fix` starts one new task**; the checked one is never opened again. The new task's request is the
 findings, it says what caused it, and the check names it: the same link as
-[`ofs run --caused-by`](#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json) leaves.
+[`ofs run --caused-by`](#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---lands-in-b---caused-by-t---attach-file---detach---json) leaves.
 The task and the check are written together or not at all. It is queued, not run here, and the log
 must record that the checked task landed. `ofs qa <task> --replaces <cycle> --fix`, with nothing
 else, starts it for a check that was recorded before; a check that has a task already gets no

@@ -9,7 +9,6 @@ import {
   taskArtifacts,
   taskDelivery,
   taskOnto,
-  taskTarget,
   taskStack,
   type TaskLabels,
 } from "../deliver/state.js";
@@ -20,7 +19,8 @@ import type { TaskDelivery } from "../deliver/types.js";
 import type { Actor } from "../exec/actor.js";
 import { answererText } from "../exec/answerer.js";
 import { attendedHolds } from "../exec/attended.js";
-import { branchChoiceOf, type BranchChoiceView } from "../exec/branch-log.js";
+import type { BranchChoiceView } from "../exec/branch-choice-types.js";
+import { branchFields } from "../exec/branch-log.js";
 import { taskEffort, type TaskEffort } from "../exec/effort.js";
 import { factoryState } from "../exec/factory-digest.js";
 import type { TaskCause } from "../exec/events/task.js";
@@ -144,10 +144,13 @@ export interface TaskSummary {
    */
   onto?: TaskOnto;
   /**
-   * The branch the task starts from and lands on, when one was named or chosen for it or its
-   * factory declared one (`ofs run --branch`). Absent for a task on the default branch.
+   * The branch the task lands on, and starts from without `startBranch`, when one was named or
+   * chosen for it or its factory declared one (`ofs run --branch`). Absent for a task on the
+   * default branch.
    */
   targetBranch?: string;
+  /** The branch the task starts from, where it lands on another (`ofs run --lands-in`). */
+  startBranch?: string;
   /** What a model chose for its branch, and why; only for a task that asked for that (`auto`). */
   branchChoice?: BranchChoiceView;
   /**
@@ -278,18 +281,6 @@ export function taskSummary(
   const nearMatch = waitingNearMatch(store, task);
   if (nearMatch !== undefined) out.nearMatch = nearMatch;
   return Object.assign(out, createdFields(events));
-}
-
-/** The branch the task starts from and lands on, and what a model chose, from its log. */
-function branchFields(
-  events: readonly OfsEvent[],
-): Pick<TaskSummary, "targetBranch" | "branchChoice"> {
-  const targetBranch = taskTarget(events);
-  const branchChoice = branchChoiceOf(events);
-  return {
-    ...(targetBranch !== undefined && { targetBranch }),
-    ...(branchChoice !== undefined && { branchChoice }),
-  };
 }
 
 type CreatedFields = Pick<TaskSummary, "createdBy" | "causedBy">;

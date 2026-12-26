@@ -3,6 +3,7 @@
  * that was not there, at a commit the checkout has. The push is made so that the remote refuses it
  * when the branch exists: nothing here moves, overwrites or deletes one.
  */
+import { readRef } from "./git-files.js";
 import { git, UNTRANSLATED } from "./git.js";
 import { remoteOf } from "./remote-branch.js";
 
@@ -18,12 +19,22 @@ export async function defaultBranch(
     [`${remote}HEAD`, remote],
     ["HEAD", "refs/heads/"],
   ] as const) {
-    const named = await git(checkout, ["symbolic-ref", "--quiet", ref]);
-    const target = named.stdout.trim();
-    if (named.code === 0 && target.startsWith(prefix))
-      return target.slice(prefix.length);
+    const known = readRef(checkout, ref);
+    const target =
+      known === undefined
+        ? (await git(checkout, ["symbolic-ref", "--quiet", ref])).stdout.trim()
+        : known.target;
+    if (target?.startsWith(prefix) === true) return target.slice(prefix.length);
   }
   return undefined;
+}
+
+/** The default branch of all these checkouts; undefined when they do not have one and the same. */
+export async function oneDefaultBranch(
+  checkouts: readonly string[],
+): Promise<string | undefined> {
+  const names = new Set(await Promise.all(checkouts.map(defaultBranch)));
+  return names.size === 1 ? [...names][0] : undefined;
 }
 
 /** Why `name` cannot be the name of a new branch; undefined when it can. */

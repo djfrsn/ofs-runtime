@@ -1,7 +1,14 @@
 /** The names of the drafts of New task: one of each field for each factory. */
 import { clearDraft } from "../../kit/draft.ts";
 
-const FIELDS = ["request", "ticket", "name", "criteria"] as const;
+const FIELDS = [
+  "request",
+  "ticket",
+  "name",
+  "criteria",
+  "branch",
+  "landsIn",
+] as const;
 
 export const draftOf = (factory: string, field: (typeof FIELDS)[number]) =>
   `new-task:${factory}:${field}`;

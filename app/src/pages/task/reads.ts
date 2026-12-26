@@ -316,6 +316,21 @@ const Task = z.object({
     .object({ base: z.string(), commit: z.string(), at: z.string() })
     .optional()
     .catch(undefined),
+  /** The branch it took, the one it lands in, and what an agent chose; an older server does not say. */
+  branches: z
+    .object({
+      from: z.string().optional(),
+      landsIn: z.string().optional(),
+      choice: z
+        .object({
+          use: z.string(),
+          why: z.string().optional(),
+          problem: z.string().optional(),
+        })
+        .optional(),
+    })
+    .optional()
+    .catch(undefined),
   documents: z.array(Document).optional().catch(undefined),
   /** What a command stage listed and could not attach, and why. */
   documentsLeftOut: z

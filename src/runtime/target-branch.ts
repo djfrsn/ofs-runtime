@@ -1,14 +1,8 @@
 /**
- * Which branch a task's work goes to, and where that branch is in a checkout: for the runner's look
+ * Where the branch a task's work goes to (`named-base.ts`) is in a checkout: for the runner's look
  * at failed tasks (`found-work.ts`) and for `ofs meets` (`meets.ts`).
  */
 import { existsSync } from "node:fs";
-import { declaredBase } from "../deliver/declared-base.js";
-import { taskOnto, taskTarget } from "../deliver/state.js";
-import type { OfsEvent } from "../exec/events.js";
-import { factoryCopy } from "../exec/factory-copy.js";
-import { type DigestedFactory, factoryState } from "../exec/factory-digest.js";
-import type { Store } from "../exec/store.js";
 import { readRef, type RefAnswer } from "../registry/git-files.js";
 import type { Place } from "./landed-work.js";
 import { REMOTE } from "./target-fetch.js";
@@ -23,38 +17,6 @@ export type ReadRef = (dir: string, ref: string) => RefAnswer | undefined;
 const TRACKING = `refs/remotes/${REMOTE}/`;
 /** The branches tried, in order, in a repository that records no default branch of its remote. */
 const USUAL_BRANCHES = ["main", "master"];
-
-/** The runtime's copy of the factory's files the task ran under, when there is one. */
-export function filesOf(
-  store: Store,
-  taskId: string,
-): DigestedFactory | undefined {
-  const { digest } = factoryState(store, taskId);
-  return digest === undefined ? undefined : factoryCopy(store, digest);
-}
-
-/**
- * The branch the task's work goes to, when something names it: its own
- * (`taskTarget`), else the one its last delivery or target sync recorded, else the one its factory's files declare. Not the branch of the task it
- * was started on top of: that one is itself on its way to the default branch.
- */
-export function namedBase(
-  files: DigestedFactory | undefined,
-  events: readonly OfsEvent[],
-): string | undefined {
-  const own = taskTarget(events);
-  if (own !== undefined) return own;
-  let recorded: string | undefined;
-  for (const event of events)
-    if (
-      event.type === "deliver.pull_request" ||
-      event.type === "deliver.synced"
-    )
-      recorded = event.payload.base ?? recorded;
-  if (recorded !== undefined && recorded !== taskOnto(events)?.branch)
-    return recorded;
-  return declaredBase(files?.blueprint?.root);
-}
 
 /**
  * `branch` with its tip: the remote-tracking branch, else the local one of that name. Undefined

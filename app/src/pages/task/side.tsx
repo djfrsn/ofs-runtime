@@ -5,6 +5,7 @@ import {
   FactCode,
   FactName,
   FactNote,
+  FactReason,
   type FactRow,
   FactRows,
   SideCard,
@@ -150,14 +151,53 @@ function workerFacts(task: TaskData, blueprint: BlueprintData | null) {
   return rows;
 }
 
-/** The branch the work is on; a task that has not begun has none yet. */
+/** How an agent came to the branch the task took, in a line. */
+function choiceWords(
+  choice: NonNullable<NonNullable<TaskData["branches"]>["choice"]>,
+): string {
+  if (choice.problem !== undefined)
+    return `No agent's choice · ${choice.problem}`;
+  return [
+    "Agent's choice",
+    ...(choice.use === "pending" ? ["pending"] : []),
+    ...(choice.use === "new" ? ["new"] : []),
+    ...(choice.why === undefined ? [] : [choice.why]),
+  ].join(" · ");
+}
+
+/** The branch the task took, who chose it when an agent did, and the one it lands in: what is known of them. */
+function takenFacts({ branches }: TaskData): FactRow[] {
+  if (branches === undefined) return [];
+  const { from, landsIn, choice } = branches;
+  const reason = choice !== undefined && (
+    <FactReason icon="workers" text={choiceWords(choice)} />
+  );
+  // Until the agent has chosen nobody knows either branch.
+  if (choice?.use === "pending") return [{ label: "Branch", value: reason }];
+  const rows: FactRow[] = [];
+  if (from !== undefined || choice !== undefined)
+    rows.push({
+      label: "Branch",
+      value: (
+        <>
+          {from !== undefined && <FactCode text={from} />}
+          {reason}
+        </>
+      ),
+    });
+  if (landsIn !== undefined)
+    rows.push({ label: "Lands in", value: <FactCode text={landsIn} /> });
+  return rows;
+}
+
+/** The task's own branch, which the work is on; a task that has not begun has none yet. */
 function branchFacts(task: TaskData, blueprint: BlueprintData | null) {
   const [repo, ...others] = task.repositories;
   if (repo === undefined || task.status === "queued") return [];
   const first = firstStage(blueprint);
   const rows: FactRow[] = [
     {
-      label: "Branch",
+      label: "Task branch",
       value:
         isStarting(task) && first !== undefined ? (
           <FactNote
@@ -165,7 +205,7 @@ function branchFacts(task: TaskData, blueprint: BlueprintData | null) {
             detail={first.name}
           />
         ) : (
-          <FactName text={repo.branch} end={task.id} of="the branch" />
+          <FactName text={repo.branch} end={task.id} of="the task branch" />
         ),
     },
   ];
@@ -197,7 +237,7 @@ function workFacts(task: TaskData, blueprint: BlueprintData | null) {
   // As the design has them: a task that waits says where it will work before who will.
   const rows =
     task.status === "queued" ? [...where, ...who] : [...who, ...where];
-  rows.push(...branchFacts(task, blueprint));
+  rows.push(...takenFacts(task), ...branchFacts(task, blueprint));
   const { delivery } = task;
   if (delivery !== undefined)
     rows.push({

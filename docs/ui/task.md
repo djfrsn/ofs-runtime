@@ -90,7 +90,7 @@ any other ([Starting and stopping the runner](dashboard.md#starting-and-stopping
 
 On the right: a card of **facts** (status, who started it with [the mark of its kind](tasks.md#who-started-a-task), the stage under its scopes, the attempt
 under way or the attempts of the last visit, and the visits, with their limits, the gates that were
-answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, the branch, the pull request, the digest
+answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, [the branches](#the-branches), the pull request, the digest
 of the factory's files with "changed since" when they changed, the cost, the **agent time**, when it started and ended),
 and **Stages**, the task's path through the blueprint ([below](#the-path-through-the-blueprint)).
 
@@ -579,6 +579,18 @@ plan, or a decision. Without it there is no tab, and the address opens the timel
 What differs from the board: a flag has no "View change" and a kept file no "Open full size"; a row has no test name (the answer has none);
 the screenshot has no picture and no "Matches"; the flag says the file and the base commit, not
 how long after the proof it changed.
+
+## The branches
+
+Metadata has the branch the task started from (**Branch**) and the one it lands in (**Lands in**),
+each in a row of its own. When a model was asked to choose (`--branch auto`), a line under the branch
+says "Agent's choice", "new" for a branch it had made, and its reason; "pending" until it has chosen,
+with no name yet; or "No agent's choice" with what was wrong, when the factory's branch was taken
+instead. Each row is there only when something recorded says its branch: the task's log, or for
+**Lands in** also the base of its last delivery and the one its factory declares. So a task on the
+default branch that nobody named has no **Branch**, and **Lands in** from its delivery on: the page
+does not guess from the branch the checkout has now. **Task branch** is the task's own branch,
+which the work is on.
 
 ## The documents
 

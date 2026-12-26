@@ -41,6 +41,11 @@ function fact(label: string): HTMLElement {
   if (!(value instanceof HTMLElement)) throw new Error(`no ${label}`);
   return value;
 }
+/** The name in a row, and the line under it. */
+const nameIn = (label: string) =>
+  fact(label).querySelector("code")?.textContent;
+const reasonIn = (label: string) =>
+  fact(label).querySelector(".ofs-fact-reason")?.textContent;
 const secondsOf = (words: string) => {
   const [, minutes = "", seconds = ""] = /(\d+)m (\d+)s/.exec(words) ?? [];
   return Number(minutes) * 60 + Number(seconds);
@@ -48,31 +53,93 @@ const secondsOf = (words: string) => {
 
 test("a long branch is cut before the task's id, is said whole on focus, and is copied whole", async () => {
   await open("first-turn");
-  const code = fact("Branch").querySelector("code");
+  const code = fact("Task branch").querySelector("code");
   expect([...(code?.children ?? [])].map((part) => part.textContent)).toEqual([
     BRANCH.slice(0, -"t-first1".length),
     "t-first1",
   ]);
   act(() => code?.focus());
   await pass();
-  expect(within(fact("Branch")).getByRole("tooltip").textContent).toBe(BRANCH);
+  expect(within(fact("Task branch")).getByRole("tooltip").textContent).toBe(
+    BRANCH,
+  );
   fireEvent.click(
-    within(fact("Branch")).getByRole("button", { name: /the branch$/ }),
+    within(fact("Task branch")).getByRole("button", {
+      name: /the task branch$/,
+    }),
   );
   await act(() => vi.advanceTimersByTimeAsync(100));
   expect(written.mock.calls).toEqual([[BRANCH]]);
-  expect(within(fact("Branch")).getByRole("status").textContent).toBe("Copied");
+  expect(within(fact("Task branch")).getByRole("status").textContent).toBe(
+    "Copied",
+  );
+});
+
+const WHY = "The request continues the gift message, which is developed here";
+
+test.each([
+  ["branch-chosen", `Agent's choice · ${WHY}`],
+  ["branch-made", `Agent's choice · new · ${WHY}`],
+])(
+  "AC3: %s: the branch it took, that an agent chose it and why, and whether it is new",
+  async (state, words) => {
+    await open(state);
+    expect(nameIn("Branch")).toBe("feature/gift-message");
+    expect(reasonIn("Branch")).toBe(words);
+    expect(nameIn("Lands in")).toBe("feature/gift-message");
+    // The task's own branch is another, in a row of its own.
+    expect(nameIn("Task branch")).toMatch(/^ofs\//);
+  },
+);
+
+test("AC2: the branch a person chose has no word of an agent, and the one it lands in its own row", async () => {
+  await open("branch-apart");
+  expect(nameIn("Branch")).toBe("release/2.1");
+  expect(reasonIn("Branch")).toBeUndefined();
+  expect(nameIn("Lands in")).toBe("main");
+});
+
+test("a branch no agent has chosen yet has no name, and one it could not choose says why", async () => {
+  await open("branch-pending");
+  expect(fact("Branch").textContent).toBe("Agent's choice · pending");
+  expect(screen.queryByText("Lands in")).toBeNull();
+  cleanup();
+  await open("branch-not-chosen");
+  expect(nameIn("Branch")).toBe("main");
+  expect(reasonIn("Branch")).toBe(
+    "No agent's choice · the model did not answer in time",
+  );
+});
+
+test("a branch nothing recorded has no row, and the other one has its own", async () => {
+  await open("branch-lands-only");
+  expect(screen.queryByText("Branch", { selector: "dt" })).toBeNull();
+  expect(nameIn("Lands in")).toBe("main");
+  cleanup();
+  await open("branch-unknown");
+  expect(fact("Branch").textContent).toBe(
+    "No agent's choice · the model did not answer in time",
+  );
+  expect(screen.queryByText("Lands in")).toBeNull();
+});
+
+test("a server that says no branches has no row for them", async () => {
+  await open("first-turn");
+  expect(screen.queryByText("Lands in")).toBeNull();
+  expect(screen.queryByText("Branch", { selector: "dt" })).toBeNull();
 });
 
 test("a clipboard that refuses is said, and nothing says it copied", async () => {
   written.mockImplementationOnce(() => Promise.reject(new Error("no")));
   await open("first-turn");
   fireEvent.click(
-    within(fact("Branch")).getByRole("button", { name: /the branch$/ }),
+    within(fact("Task branch")).getByRole("button", {
+      name: /the task branch$/,
+    }),
   );
   await act(() => vi.advanceTimersByTimeAsync(100));
-  expect(within(fact("Branch")).getByRole("status").textContent).toBe(
-    "Not copied. Select the branch and copy it by hand.",
+  expect(within(fact("Task branch")).getByRole("status").textContent).toBe(
+    "Not copied. Select the task branch and copy it by hand.",
   );
 });
 

@@ -10,6 +10,7 @@ import {
   type RefObject,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 
 const PREFIX = "ofs-app-draft:";
@@ -100,6 +101,21 @@ function writeSoon(keep: string, text: string): void {
 export function clearDraft(keep: string): void {
   stopWaiting(keep);
   withStorage((storage) => storage.removeItem(PREFIX + keep), undefined);
+}
+
+/** The same for what is chosen and not typed: "" while nothing is, and written at once. */
+export function useKept(
+  keep: string,
+): readonly [kept: string, change: (to: string) => void] {
+  const [kept, setKept] = useState(() => readDraft(keep));
+  return [
+    kept,
+    (to) => {
+      if (to === "") clearDraft(keep);
+      else write(keep, to);
+      setKept(to);
+    },
+  ];
 }
 
 /** The draft of a field that got another name goes with the words that stand in it. */

@@ -129,6 +129,19 @@ describe("starting a task for a branch", () => {
     expect((await created(dir, queued.id))?.payload).toMatchObject({
       chooseBranch: true,
     });
+    // The branch it lands on goes as another field, and is refused as the first one is.
+    const other = { ...body, branch: "epic", landsIn: "mian" };
+    const gone = await r.act(START_PATH, other);
+    expect(gone.status, gone.body).toBe(422);
+    expect(Refused.parse(JSON.parse(gone.body)).command).toContain(
+      "--branch epic --lands-in mian",
+    );
+    const lands = await r.act(START_PATH, { ...other, landsIn: "main" });
+    const landing = Started.parse(JSON.parse(lands.body)).task;
+    expect((await created(dir, landing.id))?.payload).toMatchObject({
+      startBranch: "epic",
+      targetBranch: "main",
+    });
     // The branch it starts from, and not the name of its own.
     expect((await created(dir, task.id))?.payload).toMatchObject({
       targetBranch: "epic",

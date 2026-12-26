@@ -55,7 +55,8 @@ import {
   type TipPlace,
 } from "./landed-work.js";
 import type { Runtime } from "./runtime.js";
-import { filesOf, namedBase, type Target, targetIn } from "./target-branch.js";
+import { filesOf, namedBase } from "./named-base.js";
+import { type Target, targetIn } from "./target-branch.js";
 import { FETCH_ENV, FETCH_TIMEOUT_MS, TargetFetch } from "./target-fetch.js";
 
 /** A task created longer ago than this is left alone. */

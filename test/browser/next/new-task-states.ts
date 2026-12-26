@@ -44,7 +44,7 @@ export const STATES: [
     async () => {},
     /storefront \+2/,
   ],
-  ["no-repository", "no-repository", async () => {}, /not known/],
+  ["no-repository", "no-repository", async () => {}, AT_REST],
   [
     "long-names",
     "long-names",

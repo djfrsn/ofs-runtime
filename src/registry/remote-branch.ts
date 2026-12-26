@@ -113,16 +113,18 @@ export function closeNames(wanted: string, names: readonly string[]): string[] {
 }
 
 /**
- * Why no task can start from `branch` in the checkout of `label`; undefined when it is there.
- * `unasked` when the remote did not answer, so that the branch is only not known.
+ * Why no task can start from or land on the first of `wanted` that the checkout of `label` does not
+ * have; undefined when each is there. `unasked` when the remote did not answer, so that the branch
+ * is only not known.
  */
 export async function noSuchBranch(
   checkout: string,
   label: string,
-  branch: string,
+  ...wanted: readonly string[]
 ): Promise<{ text: string; unasked: boolean } | undefined> {
   const { names, where, unasked = false } = await branchesOf(checkout);
-  if (names.includes(branch)) return undefined;
+  const branch = wanted.find((name) => !names.includes(name));
+  if (branch === undefined) return undefined;
   const close = closeNames(branch, names);
   const hint =
     close.length === 0

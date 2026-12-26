@@ -1,0 +1,138 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/branch-pick.css";
+
+.kit-popup.ofs-branch-menu {
+  box-sizing: border-box;
+  overflow-y: auto;
+  width: min(var(--ofs-size-branch-menu), var(--available-width));
+  max-width: none;
+  max-height: var(--available-height);
+  padding: var(--ofs-pad-branch-menu);
+  box-shadow: var(--ofs-shadow-branch-menu);
+  outline: none;
+}
+
+.ofs-branch-row {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ofs-size-branch-row);
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-branch-row);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: none;
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-branch-gap);
+  text-align: start;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-branch-row:is(:hover, :focus-visible, [data-next], [aria-pressed="true"]) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-branch-row:active {
+  background: var(--ofs-surface-active);
+}
+
+/* The ring is inside: the list that scrolls would cut it. */
+.ofs-branch-row:focus-visible {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-branch-row > .kit-icon {
+  flex: none;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-branch-name {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-branch-name > mark {
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-accent-wash);
+  color: inherit;
+}
+
+.ofs-branch-note {
+  overflow: hidden;
+  max-width: var(--ofs-size-branch-note);
+  flex: none;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-branch-search {
+  display: flex;
+  height: var(--ofs-size-branch-row);
+  box-sizing: border-box;
+  align-items: center;
+  margin: var(--ofs-size-branch-over) 0;
+  padding: var(--ofs-pad-branch-search);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-500);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-branch-search > input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-branch-search > input::placeholder {
+  color: var(--ofs-ink-500);
+  opacity: 1;
+}
+
+.ofs-branch-list {
+  overflow-y: auto;
+  max-height: var(--ofs-size-branch-list);
+}
+
+.ofs-branch-said {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-branch-said:not(:empty) {
+  padding: var(--ofs-pad-branch-said);
+}
+
+.ofs-branch-awaited {
+  display: block;
+  height: var(--ofs-size-branch-awaited);
+  margin: var(--ofs-pad-branch-awaited);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-active);
+}
+
+.ofs-branch-awaited:nth-child(2) {
+  width: var(--ofs-size-branch-awaited-second);
+}
+
+.ofs-branch-awaited:nth-child(3) {
+  width: var(--ofs-size-branch-awaited-third);
+}
+
+.ofs-branch-foot {
+  margin-top: var(--ofs-size-branch-over);
+  padding-top: var(--ofs-size-branch-over);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+}

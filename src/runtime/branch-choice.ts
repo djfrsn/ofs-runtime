@@ -9,17 +9,17 @@ import { join } from "node:path";
 import { TARGET_LOG_TYPES, taskTarget } from "../deliver/state.js";
 import type { NewEvent } from "../exec/events.js";
 import { newEvent } from "../exec/events.js";
-import type { BranchChoice, NewBranch } from "../exec/events/task.js";
+import type { BranchChoice, NewBranch } from "../exec/branch-choice-types.js";
 import type { BranchAsk } from "../exec/executor.js";
 import { rootRunId, shortId } from "../exec/ids.js";
 import { wantsTitle } from "../exec/title-log.js";
 import { describeError } from "../harness/errors.js";
 import {
   branchNameProblem,
-  defaultBranch,
   inTheWayOf,
   makeBranch,
   NEW_BRANCH_MAX,
+  oneDefaultBranch,
 } from "../registry/new-branch.js";
 import { findCheckout } from "../registry/registry.js";
 import { branchesOf, branchTip } from "../registry/remote-branch.js";
@@ -87,11 +87,7 @@ async function usualBranch(
   places: readonly Place[],
 ): Promise<string | undefined> {
   const declared = taskTarget(store.eventsOf(taskId, TARGET_LOG_TYPES));
-  if (declared !== undefined) return declared;
-  const names = new Set(
-    await Promise.all(places.map(({ checkout }) => defaultBranch(checkout))),
-  );
-  return names.size === 1 ? [...names][0] : undefined;
+  return declared ?? oneDefaultBranch(places.map(({ checkout }) => checkout));
 }
 
 /** Asks one model, and a second one only when the account does not have the first. */
@@ -224,7 +220,11 @@ async function chosen(
   const answer = await ask(choosing, shared, usual);
   const { use, branch, why } = answer;
   if (use === "default" || (use === "existing" && branch === usual))
-    return { use: "default", why };
+    return {
+      use: "default",
+      ...(usual !== undefined && { branch: usual }),
+      why,
+    };
   if (use === "existing") {
     if (branch !== undefined && shared.includes(branch))
       return { use, branch, why };

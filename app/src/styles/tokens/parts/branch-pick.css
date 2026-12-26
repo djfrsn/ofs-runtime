@@ -1,0 +1,20 @@
+/* Layer 3, for one part: what `kit/branch-pick.css` alone uses. */
+:root {
+  --ofs-size-branch-menu: 340px;
+  --ofs-pad-branch-menu: 6px;
+  --ofs-shadow-branch-menu: 0 12px 34px rgba(0, 0, 0, 0.16);
+  /* A row, the search between two of them, and as many rows as are seen at once. */
+  --ofs-size-branch-row: 34px;
+  --ofs-pad-branch-row: 4px 9px;
+  --ofs-size-branch-gap: 9px;
+  --ofs-size-branch-note: 60%;
+  --ofs-pad-branch-search: 0 9px;
+  --ofs-size-branch-over: 5px;
+  --ofs-size-branch-list: 206px;
+  --ofs-pad-branch-said: 12px 9px;
+  /* A name that is awaited: a bar as high as its letters. */
+  --ofs-size-branch-awaited: 10px;
+  --ofs-size-branch-awaited-second: 60%;
+  --ofs-size-branch-awaited-third: 74%;
+  --ofs-pad-branch-awaited: 12px 9px;
+}

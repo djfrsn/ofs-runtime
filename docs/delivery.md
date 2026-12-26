@@ -724,14 +724,15 @@ both deliveries.
 
 ## The branch of a task
 
-A task starts from one branch of its repository and lands on the same one:
+A task starts from one branch of its repository and lands on the same one, unless another is named:
 
 ```sh
 ofs run "Add the gift message to the order form" --branch epic/gifts
 ```
 
 The field `branch` of the MCP tool `start_task`, and of the control room's start act
-([`ui.md`](ui.md)), does the same. It is decided once, when the task is created, and recorded with
+([`ui.md`](ui.md)), does the same, and so does the branch button of
+[New task](ui/new-task.md#the-branch). It is decided once, when the task is created, and recorded with
 it (`targetBranch` of `task.created`, decision D-start-branch-1):
 
 1. the branch named for the task (`auto` has a model choose it,
@@ -741,13 +742,19 @@ it (`targetBranch` of `task.created`, decision D-start-branch-1):
 
 A task that was created before the branch was recorded goes on as it was.
 
+`--lands-in <name>` (`landsIn` of `start_task` and of the start act) has it land on another branch than
+the one it starts from. `targetBranch` is then the one it lands on, and `startBranch` the one it
+starts from (decision D-branch-page-1): the one `--branch` names, else the usual one. The same name
+for both is one branch. It is refused with `--onto` and with `--branch auto`, which say themselves
+where the task lands (decision D-branch-page-2).
+
 What reads it:
 
 - **The workspace** (also of a [round](execution.md#rounds) after a merge) starts from the branch's newest commit on the remote, fetched when the workspace
   is first prepared; the fetch moves the remote-tracking branch and no other ref. When it fails, the
   run stops with the reason and no older commit is taken (decision D-start-branch-3). In a checkout
   without a remote the local branch is taken.
-- **The delivery** opens the pull request against it, and `x-ofs.deliver.sync` takes in that branch.
+- **The delivery** opens the pull request against the branch the task lands on, and `x-ofs.deliver.sync` takes in that branch.
 - **A landing stage** lands on the pull request's own base, or reads the branch as `{{task.target}}`
   in its `env` ([`execution.md`](execution.md), decision D-start-branch-5). That is empty for a task
   that has none recorded. A landing command whose `env` names one fixed branch lands there, whatever
@@ -756,7 +763,8 @@ What reads it:
   [`examples/pick-factory`](../examples/pick-factory) takes changes from such a branch into a pull request.
 - **Whether the work reached its target** ([`cli.md`](cli.md)) and `ofs meets` look at that branch.
 
-`ofs show` prints it: `target branch: epic/gifts (starts from it and lands on it)`.
+`ofs show` prints it: `target branch: epic/gifts (starts from it and lands on it)`, or
+`target branch: main (lands on it; starts from release/2.1)`.
 
 A branch that does not exist is refused before a task is created, whether a person, an agent or the
 factory named it, with up to five names that come close. The remote is asked (`git ls-remote`); when
