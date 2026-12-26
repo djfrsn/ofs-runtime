@@ -20,6 +20,10 @@ const Content = z.object({
   mime: text,
   notKept: NotKept.optional(),
 });
+
+/** The window the rows scroll in (`kit/follow-window.tsx`). */
+export const WINDOW = ".ofs-window";
+
 export type ContentData = z.infer<typeof Content>;
 
 const Kind = z.enum([
@@ -59,8 +63,13 @@ export type CallEntryData = z.infer<typeof CallEntry>;
 const ThoughtEntry = z.object({
   ...when,
   type: z.literal("thinking"),
-  text: Content,
+  text: Content.optional(),
+  /** Its newest words, in place of `text` while its turn runs: empty before the first. */
+  newest: text,
+  endedAt: text,
+  summary: z.boolean().optional().catch(undefined),
 });
+export type ThoughtData = z.infer<typeof ThoughtEntry>;
 const TodoEntry = z.object({
   ...when,
   type: z.literal("todo"),

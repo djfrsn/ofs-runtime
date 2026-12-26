@@ -4,7 +4,13 @@
  * turn goes on or ends; it then stands as it was left.
  */
 import { createContext, useContext, useEffect, useState } from "react";
-import { type Row, type RunRow, runIdOf } from "./talk-rows.ts";
+import {
+  type FoldRow,
+  foldIdOf,
+  type Row,
+  type RunRow,
+  runIdOf,
+} from "./talk-rows.ts";
 
 /** What a row shows under itself. */
 export type Shows = "result" | "json" | "nothing";
@@ -19,6 +25,11 @@ export const newChoices = (): Choices => new Map();
 export const namesOfRun = ({ calls }: RunRow): readonly string[] =>
   calls.map(({ id }) => runIdOf(id));
 
+export const namesOfFold = ({ calls, run }: FoldRow): readonly string[] => [
+  ...calls.map(({ id }) => foldIdOf(id)),
+  ...(run === undefined ? [] : namesOfRun(run)),
+];
+
 const isOpen = (choices: Choices, id: string) =>
   (choices.get(id) ?? "nothing") !== "nothing";
 
@@ -29,6 +40,11 @@ function anyOpened(choices: Choices, rows: readonly Row[]): boolean {
       return (
         namesOfRun(row).some((id) => isOpen(choices, id)) ||
         anyOpened(choices, row.calls)
+      );
+    if (row.row === "fold")
+      return (
+        namesOfFold(row).some((id) => isOpen(choices, id)) ||
+        anyOpened(choices, row.rows)
       );
     return (
       isOpen(choices, row.id) ||

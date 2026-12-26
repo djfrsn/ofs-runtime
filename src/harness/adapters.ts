@@ -94,6 +94,11 @@ export interface AdapterConfig {
    * Set by a preset, not by the machine config.
    */
   textOnlyMeta?: JsonObject;
+  /**
+   * The thinking the agent sends is a summary, and the record of a turn says so. Absent where it is
+   * the text itself or nobody knows. Set by a preset, not by the machine config.
+   */
+  thinking?: "summary";
   /** How the agent reports its usage limit (`limits.ts`). Set by a preset, not by the machine config. */
   limits?: LimitDialect;
 }
@@ -132,6 +137,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       args: [claudeAdapterEntry()],
       // Without it the model's thinking comes without its text (docs/harness.md, "What came back").
       env: { CLAUDE_CODE_THINKING_DISPLAY: "summarized" },
+      thinking: "summary",
       stripEnv: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
       capabilities: {
         loadSession: true,
@@ -391,6 +397,7 @@ function mergeAdapter(
 ): AdapterConfig {
   const caps = over.capabilities;
   const merged: AdapterConfig = {
+    ...base,
     command: over.command ?? base.command,
     args: over.args ?? base.args,
     env: { ...base.env, ...over.env },
@@ -420,12 +427,7 @@ function mergeAdapter(
     systemPrompt: over.systemPrompt ?? base.systemPrompt,
     sessionMeta: over.sessionMeta ?? base.sessionMeta,
   };
-  if (base.ways !== undefined) merged.ways = base.ways;
-  const mode = over.mode ?? base.mode;
-  if (mode !== undefined) merged.mode = mode;
-  if (base.savedOutput !== undefined) merged.savedOutput = base.savedOutput;
-  if (base.textOnlyMeta !== undefined) merged.textOnlyMeta = base.textOnlyMeta;
-  if (base.limits !== undefined) merged.limits = base.limits;
+  if (over.mode !== undefined) merged.mode = over.mode;
   if (over.stripEnv !== undefined) merged.stripEnvSet = true;
   return merged;
 }

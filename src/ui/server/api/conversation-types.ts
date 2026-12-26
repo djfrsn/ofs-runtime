@@ -53,7 +53,17 @@ export type ConversationEntryView = EntryBase &
         /** Absent when nothing was recorded for the turn, or the turn is running. */
         result?: ResultView;
       }
-    | { type: "thinking"; text: ContentView }
+    | {
+        type: "thinking";
+        /** Of a turn that has ended; of one that runs the words are in `newest`. */
+        text?: ContentView;
+        /** The newest words of it, empty before the first. */
+        newest?: string;
+        /** When the agent went on to something else; absent while it thinks, and where it was not recorded. */
+        endedAt?: string;
+        /** The agent sent a summary of its thinking. */
+        summary?: true;
+      }
     /** The whole list after a change: a JSON list of `{ content, status, priority }`. */
     | { type: "todo"; list: ContentView }
   );

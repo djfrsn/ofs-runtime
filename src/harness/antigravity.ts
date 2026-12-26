@@ -63,6 +63,7 @@ export function antigravityAdapter(): AdapterConfig {
     // The mode in which it asks before an edit, a command and an MCP tool.
     mode: "default",
     limits: "antigravity",
+    thinking: "summary",
     ways: {
       metaName: "antigravity",
       endsOnRefusal: true,

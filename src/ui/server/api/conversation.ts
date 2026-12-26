@@ -84,7 +84,13 @@ const entrySchema = z.discriminatedUnion("type", [
       parts: z.array(keptSchema),
     }),
   }),
-  z.object({ ...base, type: z.literal("thinking"), text: keptSchema }),
+  z.object({
+    ...base,
+    type: z.literal("thinking"),
+    text: keptSchema,
+    endedAt: z.string().optional(),
+    summary: z.literal(true).optional(),
+  }),
   z.object({ ...base, type: z.literal("todo"), list: keptSchema }),
 ]);
 type Entry = z.output<typeof entrySchema>;
@@ -171,7 +177,13 @@ function entryView(
   };
   const content = (kept: KeptRead) => contentView(kept, expired);
   if (entry.type === "thinking")
-    return { ...when, type: "thinking", text: content(entry.text) };
+    return {
+      ...when,
+      type: "thinking",
+      text: content(entry.text),
+      ...(entry.endedAt !== undefined && { endedAt: entry.endedAt }),
+      ...(entry.summary === true && { summary: true }),
+    };
   if (entry.type === "todo")
     return { ...when, type: "todo", list: content(entry.list) };
   const { n, input, locations, result } = entry;
@@ -196,8 +208,30 @@ function entryView(
   return view;
 }
 
+/** The entries of a turn whose results are not there: its calls, and while it runs its thoughts between them. */
+function entriesNow({ calls, thoughts }: TurnListed): ConversationEntryView[] {
+  const after = (number: number) =>
+    thoughts
+      .filter((thought) => thought.after === number)
+      .map(
+        ({ after: _, text, ...said }): ConversationEntryView => ({
+          type: "thinking",
+          ...said,
+          newest: text,
+        }),
+      );
+  return [
+    ...after(0),
+    ...calls.flatMap((call, at) => {
+      const entry: ConversationEntryView = { type: "call", n: call.n, call };
+      setIf(entry, "at", call.at);
+      return [entry, ...after(at + 1)];
+    }),
+  ];
+}
+
 function turnView(store: Store, listed: TurnListed): ConversationTurnView {
-  const { turn, calls } = listed;
+  const { turn } = listed;
   // A turn refused at a usage limit has an end in the log too, and nothing to ask for by it.
   const end = turn.events[1];
   const event =
@@ -217,11 +251,7 @@ function turnView(store: Store, listed: TurnListed): ConversationTurnView {
     view.notKept = notKept(
       event === undefined ? "not-completed" : "not-recorded",
     );
-  view.entries = calls.map((call) => {
-    const entry: ConversationEntryView = { type: "call", n: call.n, call };
-    setIf(entry, "at", call.at);
-    return entry;
-  });
+  view.entries = entriesNow(listed);
   return view;
 }
 

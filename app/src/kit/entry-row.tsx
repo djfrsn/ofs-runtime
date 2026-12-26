@@ -17,6 +17,25 @@ export interface EntryShown {
   readonly onTurn: () => void;
 }
 
+/** Shows an entry as it was recorded. */
+export const EntryJson = (props: {
+  /** Of what: for who does not see where it stands. */
+  readonly title: string;
+  readonly json: EntryShown;
+}) => (
+  <Tooltip text="View JSON">
+    <button
+      type="button"
+      className="ofs-entry-act"
+      aria-label={`View JSON: ${props.title}`}
+      aria-pressed={props.json.open}
+      onClick={props.json.onTurn}
+    >
+      <RecordIcon name="braces" />
+    </button>
+  </Tooltip>
+);
+
 export function EntryRow(props: {
   readonly icon: RecordIconName;
   readonly tone?: EntryTone;
@@ -79,17 +98,7 @@ export function EntryRow(props: {
                 <RecordIcon name={open ? "gather" : "spread"} />
               </button>
             )}
-            <Tooltip text="View JSON">
-              <button
-                type="button"
-                className="ofs-entry-act"
-                aria-label={`View JSON: ${title}`}
-                aria-pressed={json.open}
-                onClick={json.onTurn}
-              >
-                <RecordIcon name="braces" />
-              </button>
-            </Tooltip>
+            <EntryJson title={title} json={json} />
           </span>
         )}
       </div>

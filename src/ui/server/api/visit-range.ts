@@ -5,6 +5,7 @@
  */
 import type { LiveToolCall, RawEventRow, Store } from "../../../exec/store.js";
 import { runningTurnOf } from "../../../exec/times-running.js";
+import type { LiveThought } from "../../../model/conversation.js";
 import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import { HttpError } from "../http.js";
@@ -88,12 +89,21 @@ export function kindsOf(url: URL): ReadonlySet<VisitEventKind> {
 }
 
 /** A turn as its runner recorded it: where it began in the log, and the calls it had so far. */
-export interface RecordedTurn {
+interface RecordedTurn {
   seq: number;
   calls: readonly LiveToolCall[];
+  /** The newest, while its runner has the task. */
+  thoughts: readonly LiveThought[];
   /** Its runner still has the task. A runner that was killed leaves its record behind. */
   running: boolean;
 }
+
+/** What is known of a turn the runner's record is not of. */
+export const NOT_RECORDED: Omit<RecordedTurn, "seq"> = {
+  calls: [],
+  thoughts: [],
+  running: false,
+};
 
 /** The turn of the task that has begun and whose events are not in the log yet. */
 export function recordedTurn(
@@ -110,6 +120,7 @@ export function recordedTurn(
   return {
     seq: started.seq,
     calls: record.toolCalls,
+    thoughts: now?.thoughts ?? [],
     running: now !== undefined,
   };
 }

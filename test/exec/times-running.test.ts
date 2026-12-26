@@ -38,6 +38,12 @@ const record = (runner: string): LiveTurnRecord => ({
   toolCalls: [call("npm run check", 0, 30)],
 });
 
+/** What a running turn has beside its calls: the newest words of its command, and a thought. */
+const wrote = (text: string) => ({
+  output: new Map([[1, text]]),
+  thoughts: [{ after: 0, at: "2026-12-01T10:00:00.000Z", text: "First" }],
+});
+
 describe("runningTurnOf", () => {
   it("is the record of the runner that holds the task's lease", () => {
     const live = [record("runner-a.1")];
@@ -204,7 +210,7 @@ describe("the record as another process reads it", () => {
     expect(reader.readOnly).toBe(true);
   });
 
-  it("names the messages the agent has, in a store whose table an earlier runtime made too", () => {
+  it("names the messages the agent has and its thoughts, in a store whose table an earlier runtime made too", () => {
     const factory = timesFactory(ctx.home, "earlier");
     const paths = factoryPaths(factory);
     const taskId = "t-earlier";
@@ -215,6 +221,7 @@ describe("the record as another process reads it", () => {
     first.close();
     const earlier = new DatabaseSync(paths.stateDb);
     earlier.exec("ALTER TABLE live_turns DROP COLUMN messages");
+    earlier.exec("ALTER TABLE live_turns DROP COLUMN thoughts");
     earlier.close();
     const reader = Store.openReadOnly(paths);
     expect(reader.liveTurns(taskId)).toEqual([turn]);
@@ -223,7 +230,8 @@ describe("the record as another process reads it", () => {
     Store.open(factory).close();
     const store = Store.open(factory);
     expect(store.liveTurns(taskId)).toEqual([turn]);
-    const has = { ...turn, messages: ["e-one", "e-two"] };
+    const thoughts = [{ after: 1, at: "2026-12-01T10:00:00.000Z", text: "" }];
+    const has = { ...turn, messages: ["e-one", "e-two"], thoughts };
     expect(store.putLiveTurn(has)).toBe(true);
     expect(store.liveTurns(taskId)).toEqual([has]);
     expect(
@@ -370,22 +378,27 @@ describe("LiveTurnWriter", () => {
       schedule: timers.schedule,
     });
     writer.start();
-    let newest = new Map([[1, "1 of 40"]]);
+    let newest = wrote("1 of 40");
     clock.at += 2000;
     writer.update([running("npm test")], () => newest);
     expect(store.writes.at(-1)?.toolCalls).toMatchObject([
       { command: "npm test", output: "1 of 40" },
     ]);
+    expect(store.writes.at(-1)?.thoughts).toMatchObject([{ text: "First" }]);
     // More comes inside the interval: it is written at its end, as it is then.
     writer.update([running("npm test")], () => newest);
-    newest = new Map([[1, "9 of 40"]]);
+    newest = wrote("9 of 40");
     clock.at += 2000;
     timers.runDue();
     expect(store.writes.at(-1)?.toolCalls).toMatchObject([
       { output: "9 of 40" },
     ]);
     clock.at += 2000;
-    writer.update([call("npm test", 0, 30)], () => new Map());
+    writer.update([call("npm test", 0, 30)], () => ({
+      output: new Map(),
+      thoughts: [],
+    }));
+    expect(store.writes.at(-1)).not.toHaveProperty("thoughts");
     expect(store.writes.at(-1)?.toolCalls[0]).not.toHaveProperty("output");
   });
 

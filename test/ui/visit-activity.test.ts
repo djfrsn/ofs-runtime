@@ -3,6 +3,7 @@ import { get } from "node:http";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { type LiveToolCall, Store } from "../../src/exec/store.js";
 import { FIXTURE_NOW } from "../../src/ui/fixture/make-fixture-home.js";
+import type { LiveThought } from "../../src/model/conversation.js";
 import type { TaskCourseResponse } from "../../src/ui/server/api/course-types.js";
 import type { ConversationResponse } from "../../src/ui/server/api/conversation-types.js";
 import type {
@@ -62,7 +63,10 @@ function said(unit: ActivityUnit): string {
 }
 
 /** Another runner takes the turn the log holds open, and records these calls of it. */
-function running(toolCalls: LiveToolCall[]): void {
+function running(
+  toolCalls: LiveToolCall[],
+  thoughts: LiveThought[] = [],
+): void {
   store((s) => {
     const turn = s.events(task).findLast((e) => e.type === "turn.started");
     expect(s.acquireLease(task, RUNNER, HOUR).ok).toBe(true);
@@ -74,6 +78,7 @@ function running(toolCalls: LiveToolCall[]): void {
       startedAt: Date.parse("2026-12-01T10:00:00.000Z"),
       updatedAt: Date.parse("2026-12-01T10:00:08.000Z"),
       toolCalls,
+      thoughts,
     });
     expect(written).toBe(true);
   });
@@ -115,6 +120,30 @@ it("gives a short visit whole, a turn as one row", async () => {
   expect(answer.end).toEqual([]);
   expect(answer.total).toBe(2);
   expect(answer.counts).toMatchObject({ turns: 1, permissions: 0, other: 1 });
+});
+
+it("lists the thoughts of a running turn between its calls, with their newest words", async () => {
+  const at = "2026-12-01T10:00:05.000Z";
+  running(
+    [call(1), call(2)],
+    [
+      { after: 0, at, endedAt: at, text: "First", summary: true },
+      { after: 2, at, text: "" },
+    ],
+  );
+  const { turns } = await json<ConversationResponse>(
+    ui.server.port,
+    `/api/task/${task}/visit/${visit}/conversation`,
+  );
+  const entries = turns
+    .at(-1)
+    ?.entries.map((one) => (one.type === "call" ? one.n : one));
+  expect(entries).toEqual([
+    { type: "thinking", at, endedAt: at, newest: "First", summary: true },
+    1,
+    2,
+    { type: "thinking", at, newest: "" },
+  ]);
 });
 
 it("gives the start and the newest calls of a running turn, and the middle when it is asked for", async () => {

@@ -109,7 +109,10 @@ export function useBrief(row: CallRow, seen: boolean): ReactNode {
 }
 
 /** The changes of a run of them, together, once it is in sight and where they are not large. */
-export function useRunCounts({ kind, calls }: RunRow, seen: boolean) {
+export function useRunCounts(
+  { kind, calls }: Pick<RunRow, "kind" | "calls">,
+  seen: boolean,
+) {
   const [first] = calls;
   const parts = kind === "change" ? calls.flatMap(textsOf) : [];
   const size = parts.reduce((sum, part) => sum + part.size, 0);

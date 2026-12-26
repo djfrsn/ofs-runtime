@@ -10,6 +10,7 @@
  * number when the turn ends, and nothing is listed twice.
  */
 import type { LiveToolCall, RawEventRow, Store } from "../../../exec/store.js";
+import type { LiveThought } from "../../../model/conversation.js";
 import type { ToolCallRecord } from "../../../model/types.js";
 import { fieldsOf, finiteOf, textOf } from "../../../numbers/payload.js";
 import type { UiContext } from "../context.js";
@@ -21,7 +22,13 @@ import { slimEvent } from "../slim.js";
 import { setIf } from "./lenient-fields.js";
 import { findTask } from "./task.js";
 import { kindOf } from "./visit-fold.js";
-import { findVisit, kindsOf, rangeRows, recordedTurn } from "./visit-range.js";
+import {
+  findVisit,
+  kindsOf,
+  NOT_RECORDED,
+  rangeRows,
+  recordedTurn,
+} from "./visit-range.js";
 import type {
   ActivityMiddle,
   ActivityUnit,
@@ -49,6 +56,8 @@ interface Turn {
   view: TurnView;
   sessionKey: string;
   calls: readonly LiveToolCall[];
+  /** While it runs: the newest of what its agent thought. */
+  thoughts: readonly LiveThought[];
   /** The `permission.decided` of its calls, in the calls' order. */
   decided: RawEventRow[];
 }
@@ -153,7 +162,8 @@ function readPieces(
   const begin = (row: RawEventRow) => {
     const event = readEventBody(row.body);
     const payload = fieldsOf(event?.payload);
-    const record = recorded?.seq === row.seq ? recorded : undefined;
+    const { calls, thoughts, running } =
+      recorded?.seq === row.seq ? recorded : NOT_RECORDED;
     const view: TurnView = {
       seq: row.seq,
       n: turns.length + 1,
@@ -161,14 +171,15 @@ function readPieces(
       kind: textOf(payload["kind"]) ?? "stage",
       attempt: finiteOf(payload["attempt"]) ?? 1,
       startedAt: event?.time ?? "",
-      running: record?.running === true,
+      running,
       calls: 0,
     };
     setIf(view, "stage", event?.stage);
     const turn: Turn = {
       view,
       sessionKey: textOf(payload["sessionKey"]) ?? "",
-      calls: record?.calls ?? [],
+      calls,
+      thoughts,
       decided: [],
     };
     turns.push(turn);
@@ -189,6 +200,7 @@ function readPieces(
     if (ended === undefined || event === undefined) return;
     ended.view.endedAt = event.time;
     ended.view.running = false;
+    ended.thoughts = [];
     if (event.id === undefined) return;
     ended.view.events.push(event.id);
     ended.calls = stored.get(event.id) ?? [];
@@ -366,10 +378,11 @@ function rangeOf(ctx: UiContext, taskId: string, n: string) {
   return { entry, store, task, after: span.seq - 1, end };
 }
 
-/** A turn with all of its calls. */
+/** A turn with all of its calls, and while it runs its thoughts. */
 export interface TurnListed {
   turn: TurnView;
   calls: TurnCallView[];
+  thoughts: readonly LiveThought[];
 }
 
 /** The turns of a visit, or with `all` those of the task, for the conversation (`conversation.ts`). */
@@ -379,6 +392,7 @@ export function turnsOfRange(ctx: UiContext, taskId: string, n: string) {
     (turn): TurnListed => ({
       turn: turn.view,
       calls: callsOf(turn, 0, turn.calls.length),
+      thoughts: turn.thoughts,
     }),
   );
   return { store, turns };

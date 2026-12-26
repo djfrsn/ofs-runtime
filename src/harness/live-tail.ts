@@ -1,8 +1,8 @@
 /**
- * What a command that is still running wrote last, for a reader of the running turn (docs/harness.md,
- * "While a command runs"). The secrets of a result are found in the whole of it, which is not there
- * yet, so only whole lines are given, with what came before them read too, and none once a private
- * key began.
+ * What a command that is still running wrote last, and what the agent thinks at this moment, for a
+ * reader of the running turn (docs/harness.md, "While a turn runs"). The secrets of a result are
+ * found in the whole of it, which is not there yet. So of a command only whole lines are given, with
+ * what came before them read too, and none once a private key began; of a thought only whole words.
  */
 
 /** How much of what was written is held, in characters: far more than is given. */
@@ -11,6 +11,14 @@ const LINES = 8;
 const LONGEST_LINE = 400;
 
 const KEY = /-----BEGIN /;
+
+/** A text that is still being written, up to its last whole word: half of a secret would not be found. */
+export function wholeWords(
+  text: string,
+  hide: (text: string) => string,
+): string {
+  return hide(text.replace(/\S+$/, "")).trimEnd();
+}
 
 export class LiveTail {
   private text = "";

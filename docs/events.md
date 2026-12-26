@@ -323,7 +323,7 @@ thinking and its to-do list each time it changed. The event holds none of it, on
 
 | Field | Meaning |
 | --- | --- |
-| `record` | A TextRef, always a blob: a JSON list of the entries in the order they happened ([`src/model/conversation.ts`](../src/model/conversation.ts)). A call has its number in the turn, its input, the files it named and its result: the kind of what came back (`change`, `file`, `picture`, `output`, `matches`, `list`, `record`, `text`, `nothing`), a command's exit code when the agent said it, and its parts. `of` is the number of the call whose helper agent an entry is of, when the agent says it. Each content is a place in the turn's file and a size, or the reason why it is not kept |
+| `record` | A TextRef, always a blob: a JSON list of the entries in the order they happened ([`src/model/conversation.ts`](../src/model/conversation.ts)). A call has its number in the turn, its input, the files it named and its result: the kind of what came back (`change`, `file`, `picture`, `output`, `matches`, `list`, `record`, `text`, `nothing`), a command's exit code when the agent said it, and its parts. A thought has when it ended (`endedAt`; absent when the turn ended with it, and in older records), and `summary` where the agent sends a summary of its thinking. `of` is the number of the call whose helper agent an entry is of, when the agent says it. Each content is a place in the turn's file and a size, or the reason why it is not kept |
 | `entries`, `results`, `bytes` | How many entries there are, how many results of each kind, and the size of the turn's file |
 | `file` | The name of the turn's file in `factories/<id>/results/` |
 
@@ -373,9 +373,10 @@ store's `live_turns` table — the task, the conversation, the **id of that `tur
 runner (the owner of the task's lease), when the turn started and when the row was last written
 (both from the machine's clock, as a turn's `durationMs` is), the calls with their times
 (394) and, of a command that still runs, the last lines it wrote where its agent reports them
-([harness.md](harness.md#while-a-command-runs)), and the ids of the messages of people the agent has in this turn. The row is written when the
+([harness.md](harness.md#while-a-turn-runs)), the newest of what the agent thought, and the ids of
+the messages of people the agent has in this turn. The row is written when the
 turn starts, when the agent takes a message, and at most once every two seconds
-while the calls change (`LIVE_TURN_WRITE_MS`): the runner's process writes it synchronously, so
+while the calls change or the agent thinks (`LIVE_TURN_WRITE_MS`): the runner's process writes it synchronously, so
 the agent's messages must not wait for the store's writer on every tool call. The write never
 waits for another process at all (its busy timeout is zero), and one that did not happen is tried
 again — by the next tool call, which is then written at once, and by a flush of its own — because

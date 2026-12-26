@@ -18,6 +18,7 @@ import {
   row,
   body,
   talk,
+  unfold,
 } from "./talk.testing.tsx";
 
 beforeEach(() => {
@@ -32,6 +33,7 @@ afterEach(() => {
 
 test("each kind of result is in its own form when its row is opened (AC1)", async () => {
   await open("visit-talk-kinds");
+  await unfold();
   // A change: the lines with their numbers, and how many on the row.
   expect(line("Edited src/settings")).toMatch(
     /\+2 lines put in−1 lines taken away/,
@@ -85,12 +87,14 @@ test("each kind of result is in its own form when its row is opened (AC1)", asyn
 
 test("a command that wrote nothing is a row and does not open (AC1)", async () => {
   await open("visit-talk-kinds");
+  await unfold();
   expect(line("Ran npx eslint .")).toBe("Ran npx eslint .exit 0·4s");
   expect(opener("Ran npx eslint .")?.getAttribute("aria-expanded")).toBeFalsy();
 });
 
 test("a tool nobody has seen is shown by what came back: records, one record, text (AC2)", async () => {
   await open("visit-talk-kinds");
+  await unfold();
   expect(line("list issues")).toBe("tracker · list issues2 results·1s");
   const list = await press("list issues");
   expect(list.querySelector("dl")?.textContent).toBe("stateopenlabelsettings");
@@ -113,6 +117,7 @@ test("a tool nobody has seen is shown by what came back: records, one record, te
 
 test("markup in a result is its text, and none of it is in the page (AC7)", async () => {
   await open("visit-talk-kinds");
+  await unfold();
   const text = await press("Weather station");
   expect(text.textContent).toContain(MARKUP);
   expect(text.querySelector("script, img, b")).toBeNull();
@@ -165,6 +170,7 @@ test("a call that runs shows what it wrote last, and what ended says when its re
 
 test("calls of one kind in a row are one row, and each is in it (AC4)", async () => {
   await open("visit-talk-kinds");
+  await unfold();
   const reads = await press("Read 3 files");
   expect(
     [...reads.querySelectorAll(".ofs-entry-words")].map(
@@ -179,6 +185,7 @@ test("calls of one kind in a row are one row, and each is in it (AC4)", async ()
 
 test("a helper agent is one row, and its conversation opens inside (AC4)", async () => {
   await open("visit-talk-kinds");
+  await unfold();
   expect(line("Helper agent")).toBe(
     "Helper agent · Who else reads the flag?2 calls·41s",
   );
@@ -209,6 +216,7 @@ test("a long output has its first and last lines and its error, with a press for
 
 test("View JSON shows the call and its result as they were recorded (AC6)", async () => {
   await open("visit-talk-kinds");
+  await unfold();
   const said = JSON.parse(await json("list issues"));
   expect(said).toMatchObject({
     call: { title: "mcp__tracker__list_issues", kind: "other" },
@@ -251,24 +259,23 @@ test("what is not kept says so on its row, and does not open (AC9)", async () =>
   expect(ends.every((end) => end?.includes("Result not kept"))).toBe(true);
 });
 
-test("a thought is text in its place, with its time, and nothing to open (AC11)", async () => {
+test("a thought is open text in its place, with its mark and its time (AC1)", async () => {
   await open("visit-talk-kinds");
   const items = talk().getAllByRole("listitem");
   const thoughts = items.filter((one) => one.className === "ofs-thought");
   expect(thoughts.map((one) => one.textContent)).toEqual([
-    expect.stringMatching(
-      /^The agent thought: The toggle has to stay.*for 6s$/s,
-    ),
-    expect.stringMatching(/^The agent thought: Now the picture.*for 3s$/s),
-    expect.stringMatching(/The key is made anew each time\.\s*for 9s$/),
+    expect.stringMatching(/^The agent thought for 6sThe toggle has to stay/),
+    expect.stringMatching(/^The agent thought for 3sNow the picture/),
+    expect.stringMatching(/^The agent thought for 9sIt expected/),
   ]);
+  for (const one of thoughts)
+    expect(one.querySelector('[data-icon="think"]')).toBeTruthy();
   expect(thoughts[2]?.querySelector("strong")?.textContent).toBe(
     "The key is made anew",
   );
-  expect(thoughts.some((one) => one.querySelector("button"))).toBe(false);
   // It stands between what was done before it and after it.
   const words = items.map((one) => one.textContent);
   const place = (text: string) => words.findIndex((one) => one.includes(text));
-  expect(place("Edited src/settings")).toBeLessThan(place("Now the picture"));
+  expect(place("changed 1 file")).toBeLessThan(place("Now the picture"));
   expect(place("Now the picture")).toBeLessThan(place("take screenshot"));
 });

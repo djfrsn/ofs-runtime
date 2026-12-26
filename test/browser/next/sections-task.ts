@@ -284,6 +284,7 @@ const TASK_SECTION: DrawnSection = {
     "A running visit with its conversation open",
     "A conversation with every kind of result",
     "A conversation in which a command writes",
+    "A conversation in which the agent thinks",
     "A stage of any name: results",
     "A stage of any name: a document",
     "A stage of any name: a change",

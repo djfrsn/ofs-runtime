@@ -12,6 +12,7 @@ import {
   type SQLInputValue,
   type SQLOutputValue,
 } from "node:sqlite";
+import type { LiveThought } from "../model/conversation.js";
 import type {
   Json,
   SessionRecord,
@@ -193,6 +194,8 @@ export interface LiveTurnRecord {
    * took since. `message.delivered` says so only once the turn is committed. Absent for none.
    */
   messages?: string[];
+  /** The newest thoughts of the turn. Absent for none. */
+  thoughts?: LiveThought[];
 }
 
 export interface StoreOptions {
@@ -400,6 +403,7 @@ const LIVE_TURNS_TABLE = `
     updated_at INTEGER NOT NULL,
     tool_calls TEXT NOT NULL,
     messages TEXT,
+    thoughts TEXT,
     PRIMARY KEY (task_id, session_key)
   );
 `;
@@ -546,7 +550,7 @@ export class Store {
       store.migrate();
       // Outside the migrations on purpose: see `LIVE_TURNS_TABLE`.
       db.exec(LIVE_TURNS_TABLE);
-      store.addLiveMessages();
+      store.addLiveColumns();
       const seedRefusals = !store.hasPollTable("trigger_refusals");
       db.exec(POLL_TABLES);
       db.exec(AUTOMATION_TABLES);
@@ -652,19 +656,24 @@ export class Store {
   }
 
   /**
-   * The table of an earlier runtime has no column for the messages of a turn. An earlier runtime
-   * names the columns it writes, so it goes on writing to the table with this one more.
+   * The table of an earlier runtime has no column for the messages of a turn, or for its thoughts.
+   * An earlier runtime names the columns it writes, so it goes on writing to the table with more.
    */
-  private addLiveMessages(): void {
-    const has = () =>
-      this.db
-        .prepare("SELECT 1 FROM pragma_table_info('live_turns') WHERE name = ?")
-        .get("messages") !== undefined;
-    if (has()) return;
+  private addLiveColumns(): void {
+    const missing = () =>
+      ["messages", "thoughts"].filter(
+        (name) =>
+          this.db
+            .prepare(
+              "SELECT 1 FROM pragma_table_info('live_turns') WHERE name = ?",
+            )
+            .get(name) === undefined,
+      );
+    if (missing().length === 0) return;
     // Looked at again inside: another process may be opening the store at this moment.
     this.transaction(() => {
-      if (!has())
-        this.db.exec("ALTER TABLE live_turns ADD COLUMN messages TEXT");
+      for (const name of missing())
+        this.db.exec(`ALTER TABLE live_turns ADD COLUMN ${name} TEXT`);
     });
   }
 
@@ -1299,12 +1308,12 @@ export class Store {
         if (this.leaseOwner(turn.taskId)?.owner !== turn.runner) return false;
         this.db
           .prepare(
-            `INSERT INTO live_turns (task_id, session_key, started_event, runner, started_at, updated_at, tool_calls, messages)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            `INSERT INTO live_turns (task_id, session_key, started_event, runner, started_at, updated_at, tool_calls, messages, thoughts)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (task_id, session_key) DO UPDATE SET started_event = excluded.started_event,
                runner = excluded.runner, started_at = excluded.started_at,
                updated_at = excluded.updated_at, tool_calls = excluded.tool_calls,
-               messages = excluded.messages`,
+               messages = excluded.messages, thoughts = excluded.thoughts`,
           )
           .run(
             turn.taskId,
@@ -1315,6 +1324,7 @@ export class Store {
             turn.updatedAt,
             JSON.stringify(turn.toolCalls),
             turn.messages === undefined ? null : JSON.stringify(turn.messages),
+            turn.thoughts === undefined ? null : JSON.stringify(turn.thoughts),
           );
         return true;
       });
@@ -1362,9 +1372,11 @@ export class Store {
         updatedAt: num(r["updated_at"]),
         toolCalls: parse<LiveToolCall[]>(r["tool_calls"]),
       };
-      // A store an earlier runtime wrote, opened read-only, has no such column.
+      // A store an earlier runtime wrote, opened read-only, has no such columns.
       const messages = r["messages"] ?? null;
       if (messages !== null) turn.messages = parse<string[]>(messages);
+      const thoughts = r["thoughts"] ?? null;
+      if (thoughts !== null) turn.thoughts = parse<LiveThought[]>(thoughts);
       return turn;
     });
   }

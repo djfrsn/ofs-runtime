@@ -10,7 +10,7 @@ import type {
   CallResult,
   ConversationEntry,
   Kept,
-  NewestOutput,
+  NewestOfTurn,
   NotKept,
   ResultSink,
 } from "../model/conversation.js";
@@ -30,6 +30,7 @@ import {
   isSecretFile,
   withoutSecretMatches,
 } from "./secret-text.js";
+import { type Moment, type Said, TurnThoughts } from "./thoughts.js";
 import {
   parentCallId,
   searchedFile,
@@ -55,6 +56,8 @@ interface ConversationOptions {
   cwd: string;
   /** Takes the turn's secrets out of a text (`hider`). */
   hide: (text: string) => string;
+  /** The agent sends a summary of its thinking (`AdapterConfig.thinking`). */
+  summary: boolean;
 }
 
 type CallEntry = Extract<ConversationEntry, { type: "call" }>;
@@ -76,88 +79,68 @@ interface Call {
   tail?: LiveTail;
 }
 
-/** Where and of whom an update is. */
-interface Moment {
-  at: string;
-  /** The id of the call that started the helper agent it is of. */
-  parent?: string | undefined;
-}
-
 type Plan = Extract<SessionUpdate, { sessionUpdate: "plan" }>["entries"];
 
 export class TurnConversation {
   private readonly options: ConversationOptions;
   private readonly entries: ConversationEntry[] = [];
   private readonly calls = new Map<string, Call>();
-  private thought:
-    | { text: string; moment: Moment; message: string | undefined }
-    | undefined;
+  private readonly thoughts: TurnThoughts;
   /** The to-do list last written, by the helper it is of. */
   private readonly lists = new Map<string | undefined, string>();
   private ids = 0;
 
   constructor(options: ConversationOptions) {
     this.options = options;
+    this.thoughts = new TurnThoughts({
+      hide: options.hide,
+      summary: options.summary,
+      said: (moment) => this.base(moment),
+      calls: () => this.calls.size,
+      keep: (thought, text) =>
+        this.entries.push({
+          type: "thinking",
+          ...thought,
+          text: this.text(text),
+        }),
+    });
   }
 
   // --- what the agent reports ------------------------------------------------
 
-  /** An update of the turn that is not of a call. */
-  hear(update: SessionUpdate, at: string): void {
+  /** An update of the turn that is not of a call; whether it has something new for `newest`. */
+  hear(update: SessionUpdate, at: string): boolean {
     const moment = { at, parent: parentCallId(update) };
     if (update.sessionUpdate === "agent_message_chunk") {
       // The agent went on to its answer: its thought is whole.
-      if (update.content.type === "text" && update.content.text.trim() !== "")
-        this.endThought();
-    } else if (update.sessionUpdate === "agent_thought_chunk") {
-      if (update.content.type === "text")
-        this.thinking(
-          update.content.text,
-          moment,
-          update.messageId ?? undefined,
-        );
-    } else if (update.sessionUpdate === "plan")
-      this.todo(update.entries, moment);
-    else if (
-      update.sessionUpdate === "plan_update" &&
-      update.plan.type === "items"
-    )
-      this.todo(update.plan.entries, moment);
-  }
-
-  /** `message` is the agent's id of the thought the text is a piece of, when it says one. */
-  private thinking(
-    text: string,
-    moment: Moment,
-    message: string | undefined,
-  ): void {
-    if (
-      this.thought !== undefined &&
-      this.thought.moment.parent !== moment.parent
-    )
-      this.endThought();
-    if (this.thought === undefined) this.thought = { text, moment, message };
-    else {
-      // Codex sends a heading for each of its thoughts, and nothing between them.
-      if (this.thought.message !== message) this.thought.text += "\n\n";
-      this.thought.text += text;
-      this.thought.message = message;
+      if (update.content.type !== "text" || update.content.text.trim() === "")
+        return false;
+      return this.thoughts.speaks(at);
     }
+    if (update.sessionUpdate === "agent_thought_chunk") {
+      if (update.content.type !== "text") return false;
+      const { messageId, content } = update;
+      this.thoughts.add(content.text, moment, messageId ?? undefined);
+      return true;
+    }
+    if (update.sessionUpdate === "plan")
+      return this.todo(update.entries, moment);
+    return (
+      update.sessionUpdate === "plan_update" &&
+      update.plan.type === "items" &&
+      this.todo(update.plan.entries, moment)
+    );
   }
 
-  private endThought(): void {
-    const { thought } = this;
-    this.thought = undefined;
-    if (thought === undefined || thought.text.trim() === "") return;
-    this.entries.push({
-      type: "thinking",
-      ...this.base(thought.moment),
-      text: this.text(this.options.hide(thought.text)),
-    });
+  /** Whether a call of the turn has not ended. */
+  private works(): boolean {
+    return [...this.calls.values()].some(({ ended }) => !ended);
   }
 
-  private todo(plan: Plan, moment: Moment): void {
-    this.endThought();
+  /** Whether a thought ended by it. */
+  private todo(plan: Plan, moment: Moment): boolean {
+    const ended = this.thoughts.end(moment.at);
+    if (!this.works()) this.thoughts.idles(moment.at);
     const list = JSON.stringify(
       plan.map(({ content, status, priority }) => ({
         content: this.options.hide(content),
@@ -165,22 +148,26 @@ export class TurnConversation {
         priority,
       })),
     );
-    if ((this.lists.get(moment.parent) ?? "[]") === list) return;
+    if ((this.lists.get(moment.parent) ?? "[]") === list) return ended;
     this.lists.set(moment.parent, list);
     this.entries.push({
       type: "todo",
       ...this.base(moment),
       list: this.text(list),
     });
+    return ended;
   }
 
   /** One report of a call; whether it has something new for `newest`. */
   call(id: string, tool: ToolInfo, at: string): boolean {
-    this.endThought();
+    const thought = this.thoughts.end(at);
     const moment = { at, parent: parentCallId(tool) };
     const call = this.calls.get(id) ?? this.begin(id, moment);
     this.hearTerminal(call, tool);
+    const ended = call.ended;
     call.ended ||= tool.status === "completed" || tool.status === "failed";
+    if (!call.ended) this.thoughts.works();
+    else if (!ended && !this.works()) this.thoughts.idles(at);
     if (tool.kind) call.kind = tool.kind;
     // A helper may be named only by a later report.
     if (call.entry.of === undefined) Object.assign(call.entry, this.of(moment));
@@ -188,20 +175,22 @@ export class TurnConversation {
     this.noteFiles(call, tool);
     this.hearResult(call, tool);
     if (call.ended) this.write(call);
-    return !call.ended && terminalReport(tool)?.wrote !== undefined;
+    return (
+      thought || (!call.ended && terminalReport(tool)?.wrote !== undefined)
+    );
   }
 
-  /** What the calls that have not ended wrote last. */
-  newest(): NewestOutput {
-    const newest = new Map<number, string>();
+  /** What the calls that have not ended wrote last, and the newest thoughts. */
+  newest(): NewestOfTurn {
+    const output = new Map<number, string>();
     for (const { entry, ended, secret, tail } of this.calls.values()) {
       if (ended || secret) continue;
       const text = tail?.newest((one) =>
         withoutSecretMatches(this.options.hide(one)),
       );
-      if (text !== undefined) newest.set(entry.n, text);
+      if (text !== undefined) output.set(entry.n, text);
     }
-    return newest;
+    return { output, thoughts: this.thoughts.newest() };
   }
 
   /**
@@ -246,7 +235,7 @@ export class TurnConversation {
 
   /** Everything so far, in the order it happened. Nothing more is reported after it. */
   result(): ConversationEntry[] {
-    this.endThought();
+    this.thoughts.end();
     for (const call of this.calls.values()) {
       this.write(call);
     }
@@ -430,7 +419,7 @@ export class TurnConversation {
     return n === undefined ? {} : { of: n };
   }
 
-  private base(moment: Moment): Pick<ConversationEntry, "at" | "of"> {
+  private base(moment: Moment): Said {
     return { at: moment.at, ...this.of(moment) };
   }
 }
@@ -440,6 +429,13 @@ export const conversationOf = (
   sink: ResultSink | undefined,
   cwd: string,
   // The runtime's own too: what the agent is not given can still be in a file it reads.
-  envs: readonly Env[],
+  runtimeEnv: Env,
+  adapter: { env: Env; thinking?: "summary" },
 ): TurnConversation | undefined =>
-  sink && new TurnConversation({ sink, cwd, hide: hider(...envs) });
+  sink &&
+  new TurnConversation({
+    sink,
+    cwd,
+    hide: hider(runtimeEnv, adapter.env),
+    summary: adapter.thinking === "summary",
+  });

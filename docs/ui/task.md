@@ -1007,7 +1007,8 @@ stays as it is.
   reader scrolls up. `conversation=open` in the address, beside `stage` or on the address of an
   event, says that it is open: a link can open it, and opening or closing it changes the address
   without an entry of the history. It holds the prompt and the reply of each turn that has ended, and between them
-  [what the agent did and thought](#the-entries-of-a-conversation).
+  [what the agent did and thought](#the-entries-of-a-conversation). Of a turn that runs it holds the
+  calls and the newest thoughts so far.
   A prompt or a reply that the log does not have is said to be missing.
   It lists every call of a turn.
 - **The activity** is the runtime's log and not the conversation. It lists what happened in the visit, or in the whole task, by kind, with "Runtime
@@ -1066,21 +1067,42 @@ The list is one read, `GET /api/task/<id>/visit/<n>/conversation`; every content
 ([ui.md](../ui.md#what-came-back-in-a-turn)). The code is `talk-*.ts(x)` and `result-*.ts` in
 `app/src/pages/task/`, and `entry-row`, `thought` and `result` in the kit.
 
-**What an entry is.** What the agent writes is text, and a message to it a blue bubble. A thought is text
-in the flow, in its place, with its time. A call is a row of one line: what it did and to what, and at
-the end what came of it and how long it took. On a phone the words wrap.
+**What an entry is.** What the agent writes is text, and a message to it a blue bubble. A thought is open
+text in its place, larger than the rest and on a quiet ground. A call is a row of one line: what it did
+and to what, and at the end what came of it and how long it took. On a phone the words wrap.
+
+**A thought** is the highlight of a conversation, and is read without opening anything.
+
+- It has a bulb before it and at its end how long it took: from when it began until the agent went on.
+- One of more than nine lines stops after seven, with "Show all" under it, and then "Show less". One of
+  eight or nine is shown whole.
+- Several with nothing between them are one, with one bulb and their time together.
+- **While the agent thinks** the bulb is blue, the time counts, and of a long thought the newest lines are in view. Before
+  its first words the row says "Thinking" ([when that is known](../harness.md#while-a-turn-runs)).
+- **A summary** says so before its time: "Summary · 31s". Where the record does not say what the agent
+  sends, it is shown as text and nothing more.
+- Where the conversation is narrower than 600 pixels, the bulb and the time stand above the words.
+- An agent that sends no thinking has none here, and nothing says that it is missing.
+
+**The calls between thoughts** are one line where they are two or more and have ended: "Read 6 files,
+searched, asked a helper agent", with their number and the time from the start of the first to the end of
+the last, or in place of both the lines they changed. It opens to the rows of those calls. A
+call that failed, was refused or runs, a picture and a to-do list keep their own row and part that line. In a
+turn without a thought no calls of different kinds are put together.
+
+**The row of a call** and of a to-do list:
 
 - **Closed**, but for two: the newest call that failed, and a command that runs and whose
   newest output is known. A row that somebody opened or closed stays so
   while the conversation is open and the row has something to show. When an opened row goes into a row of
-  several or that of a helper agent, that one is open too, unless somebody closed it. Thoughts are listed only once
+  several or that of a helper agent, that one is open too, unless somebody closed it. To-do lists are listed only once
   the turn has ended and may then part a row of several: its parts stay open, and a call that is left
   alone is a row of its own.
 - **Failed** is a call its agent says failed, or one with another exit code than 0. The row says why
   ("1 of 214 failed"), read from the end of what came back: the sum of a test runner, else the first
   line that reports an error, else the last line.
 - **Running** is blue, says for how long, and shows the last lines the command wrote. Only
-  some agents report those before the end ([harness.md](../harness.md#while-a-command-runs)). What came back
+  some agents report those before the end ([harness.md](../harness.md#while-a-turn-runs)). What came back
   from the calls that have ended is shown once the turn has ended, and a line says so.
 - **Not allowed** says the rule on the row, and opens to the rule and where it is set: `factory.yaml`,
   `config.yaml of this machine` or the runtime itself. A turn from before that was recorded has the
@@ -1112,7 +1134,8 @@ opens. Lines that report an error stay in sight with those around them; of more 
 the last 50 do, and the others are in what a press opens. What reports an error is told by its words.
 
 **View JSON**, beside the icon that opens a row while the pointer or the focus is on it, shows the call, what
-it was given and what came back as recorded.
+it was given and what came back as recorded. A thought has it in the place of its time, and beside the time
+where the conversation is narrow: there it is always in sight. It shows when the thought began and ended and its words.
 
 **It is text.** Nothing in a result is read as HTML: a page or a script in it is shown as its characters.
 A thought and the words of an agent are Markdown ([ui.md](../ui.md)), in which HTML is text too.

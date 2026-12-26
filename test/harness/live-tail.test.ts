@@ -1,12 +1,12 @@
 // @module-tag protection
 /** What a running command wrote last, as a reader of the running turn may see it (docs/harness.md). */
-import type { ToolCallUpdate } from "@agentclientprotocol/sdk";
+import type { SessionUpdate, ToolCallUpdate } from "@agentclientprotocol/sdk";
 import { expect, it } from "vitest";
 import { conversationOf } from "../../src/harness/conversation.js";
 import { LiveTail } from "../../src/harness/live-tail.js";
 import { TurnCollector } from "../../src/harness/turn.js";
-import type { NewestOutput } from "../../src/model/conversation.js";
-import { CWD, MemorySink } from "./conversation-kit.js";
+import type { NewestOfTurn } from "../../src/model/conversation.js";
+import { call, CWD, MemorySink, plan, thought } from "./conversation-kit.js";
 
 const same = (text: string) => text;
 
@@ -48,14 +48,14 @@ it("gives nothing once a private key began", () => {
 
 /** The collector of a turn with a command that runs, and what it told last. */
 function running(command: string, env: Record<string, string> = {}) {
-  const told: { newest: NewestOutput | undefined; calls: string }[] = [];
+  const told: { newest: NewestOfTurn | undefined; calls: string }[] = [];
   const collector = new TurnCollector(
     "t-1:implementer",
     undefined,
     () => 0,
     (calls, newest) =>
       told.push({ newest: newest?.(), calls: JSON.stringify(calls) }),
-    conversationOf(new MemorySink(), CWD, [env]),
+    conversationOf(new MemorySink(), CWD, undefined, { env }),
   );
   const report = (more: Omit<Partial<ToolCallUpdate>, "toolCallId">) =>
     collector.onUpdate({
@@ -80,14 +80,14 @@ it("is told with each piece while the command runs, without the turn's secrets, 
   });
   wrote("using hunter2-hunter2\n");
   wrote("12 of 40\n");
-  const text = told.at(-1)?.newest?.get(1);
+  const text = told.at(-1)?.newest?.output.get(1);
   expect(text).toMatch(/\n12 of 40$/);
   expect(text).not.toContain("hunter2");
   report({
     status: "completed",
     _meta: { terminal_exit: { exit_code: 0, terminal_id: "x" } },
   });
-  expect(told.at(-1)?.newest?.size).toBe(0);
+  expect(told.at(-1)?.newest?.output.size).toBe(0);
   // The record of the turn keeps the call without it: what came back is kept once, in its file.
   expect(told.map((t) => t.calls).join("")).not.toContain("12 of 40");
   expect(JSON.stringify(collector.result().toolCalls)).not.toContain("12 of");
@@ -96,5 +96,95 @@ it("is told with each piece while the command runs, without the turn's secrets, 
 it("says nothing of a command that reads a secret file", () => {
   const { told, wrote } = running("cat .env");
   wrote("PLAIN=words\n");
-  expect(told.at(-1)?.newest?.size).toBe(0);
+  expect(told.at(-1)?.newest?.output.size).toBe(0);
+});
+
+/** The collector of a turn in which the agent thinks, a second on with each update. */
+function thinking(env: Record<string, string> = {}, how?: "summary") {
+  let now = Date.parse("2026-12-01T10:00:00Z");
+  const told: NewestOfTurn[] = [];
+  const collector = new TurnCollector(
+    "t-1:implementer",
+    undefined,
+    () => now,
+    (_, newest) => {
+      if (newest !== undefined) told.push(newest());
+    },
+    conversationOf(new MemorySink(), CWD, env, {
+      env: {},
+      ...(how !== undefined && { thinking: how }),
+    }),
+  );
+  const hear = (...updates: SessionUpdate[]) => {
+    for (const update of updates) {
+      now += 1000;
+      collector.onUpdate(update);
+    }
+    return told.at(-1)?.thoughts;
+  };
+  return { told, hear, collector };
+}
+const says = (text: string): SessionUpdate => ({
+  sessionUpdate: "agent_message_chunk",
+  content: { type: "text", text },
+});
+const second = (n: number) => `2026-12-01T10:00:0${n}.000Z`;
+
+it("tells what the agent thinks as it comes, without the word that is being written", () => {
+  const { hear } = thinking();
+  expect(hear(thought(""))).toEqual([{ after: 0, at: second(1), text: "" }]);
+  expect(hear(thought("First the gree"))).toMatchObject([
+    { at: second(1), text: "First the" },
+  ]);
+  expect(hear(thought("ting."), ...call("one", { kind: "read" }))).toEqual([
+    {
+      after: 0,
+      at: second(1),
+      endedAt: second(4),
+      text: "First the greeting.",
+    },
+    // It thought before, and nothing came from it since its call ended.
+    { after: 1, at: second(5), text: "" },
+  ]);
+  // The time it was silent is of the thought that follows.
+  expect(hear(thought("Then the "))?.at(-1)).toEqual({
+    after: 1,
+    at: second(5),
+    text: "Then the",
+  });
+  const last = hear(says("Done."));
+  expect(last?.at(-1)).toMatchObject({ endedAt: second(7) });
+});
+
+it("does not take an agent for thinking that never thought, or that writes or works", () => {
+  const { hear } = thinking();
+  expect(hear(...call("one", { kind: "read" }))).toEqual([]);
+  const other = thinking();
+  other.hear(thought("Hm "), ...call("one", { kind: "read" }));
+  expect(other.hear(says("I will."))).toHaveLength(1);
+  const [begun] = call("two", { kind: "read" });
+  expect(begun && other.hear(begun)).toHaveLength(1);
+});
+
+it("keeps secrets and a private key that is being written out of a running thought", () => {
+  const { hear } = thinking({ API_TOKEN: "hunter2-hunter2" });
+  const text = (piece: string) => hear(thought(piece))?.at(-1)?.text;
+  expect(text("it is hunter2-hun")).toBe("it is");
+  expect(text("ter2 and ")).not.toContain("hunter2");
+  expect(text("-----BEGIN PRIVATE KEY-----\nabc def ")).not.toContain("abc");
+});
+
+it("holds only the newest of many thoughts, and says which are a summary", () => {
+  const { hear, collector } = thinking({}, "summary");
+  for (let n = 0; n < 5; n += 1)
+    hear(thought(`${n} ${"x".repeat(20_000)}`), plan([`${n}`, "pending"]));
+  const held = hear(thought("now "));
+  expect(held?.[0]?.text.slice(0, 2)).toBe("2 ");
+  expect(held?.every(({ summary }) => summary === true)).toBe(true);
+  // The record of the turn has them all.
+  const kept = collector
+    .result()
+    .conversation?.filter(({ type }) => type === "thinking");
+  expect(kept).toHaveLength(6);
+  expect(kept?.[0]).toMatchObject({ summary: true, endedAt: second(2) });
 });

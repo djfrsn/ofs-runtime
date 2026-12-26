@@ -103,7 +103,7 @@ async function setup(
         const { conversation, toolCalls } = played(
           updates,
           present(request.results, "the place for results"),
-          { cwd: request.cwd },
+          { cwd: request.cwd, thinking: "summary" },
         );
         ending?.();
         return {
@@ -246,6 +246,11 @@ describe("the server", () => {
         "todo",
         ...Array.from({ length: 5 }, () => "call"),
       ]);
+      expect(entries[0]).toMatchObject({
+        at: "2026-12-01T10:00:01.000Z",
+        endedAt: "2026-12-01T10:00:02.000Z",
+        summary: true,
+      });
       const of = (content: number, page = "") =>
         http(port, `/api/task/${id}/conversation/${event}/${content}${page}`);
       const calls = entries.flatMap((e) => (e.type === "call" ? [e] : []));

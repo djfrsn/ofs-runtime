@@ -5,6 +5,7 @@ import { plural } from "./event-parts.ts";
 import type { CallEntryData } from "./talk-reads.ts";
 import {
   type CallRow,
+  type FoldRow,
   type RunKind,
   type RunRow,
   runKindOf,
@@ -187,6 +188,98 @@ export function runWords({ kind, calls }: RunRow): DidWords {
     what: plural(things, "file"),
     plain: true,
   };
+}
+
+/** One thing several calls did, and the command where it names one. */
+interface FoldPart {
+  readonly text: string;
+  readonly command?: string;
+}
+
+/** A longer command is not named: nothing else would be read on the line. */
+const SHORT_COMMAND = 32;
+
+type FoldKind = RunKind | "helper" | "page";
+
+function foldKindOf(row: CallRow): FoldKind {
+  if (row.inside.length > 0) return "helper";
+  const kind = runKindOf(row);
+  return kind === "same" && row.call?.kind === "fetch" ? "page" : kind;
+}
+
+/** `a web page`, `3 web pages`. */
+const some = (count: number, one: string) =>
+  count === 1 ? `a ${one}` : plural(count, one);
+
+/** How many files these calls were about, each counted once. */
+function filesText(calls: readonly CallRow[]): string {
+  const files = calls.flatMap((row) => {
+    const paths = row.entry.locations?.map(({ path }) => path) ?? [];
+    return paths.length === 0 ? [didWords(row).what] : paths;
+  });
+  return plural(new Set(files).size, "file");
+}
+
+function commandPart(calls: readonly CallRow[]): FoldPart {
+  const [command = "", ...others] = calls.map((row) => didWords(row).what);
+  return others.length === 0 &&
+    command.length <= SHORT_COMMAND &&
+    !command.includes("\n")
+    ? { text: "ran", command }
+    : { text: `ran ${some(calls.length, "command")}` };
+}
+
+function toolsText(calls: readonly CallRow[]): string {
+  const [one = "", ...others] = new Set(
+    calls.map((row) => titleOf(didWords(row))),
+  );
+  return `used ${others.length === 0 ? one : plural(others.length + 1, "tool")}`;
+}
+
+function foldPart(kind: FoldKind, calls: readonly CallRow[]): FoldPart {
+  const count = calls.length;
+  switch (kind) {
+    case "read":
+      return { text: `read ${filesText(calls)}` };
+    case "change":
+      return { text: `changed ${filesText(calls)}` };
+    case "search":
+      return { text: count === 1 ? "searched" : `searched ${times(count)}` };
+    case "helper":
+      return { text: `asked ${some(count, "helper agent")}` };
+    case "page":
+      return { text: `read ${some(count, "web page")}` };
+    case "command":
+      return commandPart(calls);
+    default:
+      return { text: toolsText(calls) };
+  }
+}
+
+/** What the calls between two thoughts did, in the order it began: `Read 6 files`, `searched`. */
+export function foldWords({ calls }: FoldRow): readonly FoldPart[] {
+  const kinds = new Map<FoldKind, CallRow[]>();
+  for (const call of calls) {
+    const kind = foldKindOf(call);
+    kinds.set(kind, [...(kinds.get(kind) ?? []), call]);
+  }
+  return [...kinds].map(([kind, of], at) => {
+    const { text, ...part } = foldPart(kind, of);
+    const first = at === 0 ? text.charAt(0).toUpperCase() : text.charAt(0);
+    return { ...part, text: first + text.slice(1) };
+  });
+}
+
+/** How long they took, from the start of the first to the end of the last. */
+export function foldTook(calls: readonly CallRow[]): string | undefined {
+  const [start] = calls.flatMap(({ call }) => call?.at ?? []).toSorted();
+  const end = calls
+    .flatMap(({ call }) => call?.endedAt ?? [])
+    .toSorted()
+    .at(-1);
+  if (start === undefined || end === undefined) return undefined;
+  const ms = between(start, end);
+  return ms < SECOND ? "<1s" : durationText(ms);
 }
 
 /** Where the rule that refused a call is set, in the words of the page. */

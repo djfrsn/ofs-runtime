@@ -17,7 +17,8 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `tool-call.ts` | What a tool call says of itself: its command, the tool's name, the paths it names. |
 | `conversation.ts` | Collects what came back in a turn: each call's input and result, the thinking and the to-do list ([below](#what-came-back)). |
 | `result-content.ts` | What an agent's report of a finished call says came back, and of what kind it is. |
-| `live-tail.ts` | What a command that still runs wrote last ([below](#while-a-command-runs)). |
+| `live-tail.ts` | What a command that still runs wrote last ([below](#while-a-turn-runs)). |
+| `thoughts.ts` | The thoughts of a turn, for its record and for a reader while it runs ([below](#while-a-turn-runs)). |
 | `cut-text.ts` | Cuts a large text, and keeps its errors. |
 | `secret-text.ts` | Takes secrets out of a text, and says which files are secret. |
 | `secret-values.ts` | Takes out the values that stand behind a name such as `password`. |
@@ -548,6 +549,12 @@ stage, an edge or a gate), the collector keeps what `TurnResult.toolCalls` leave
 - **Size.** A text up to 500 KB (500,000 bytes) is kept whole. Of a larger one the first and the last
   100 KB are kept, with a note where something was left out, and up to 100 KB of the lines
   between that report an error. A picture is kept up to 2 MB; of a larger one only its size is.
+- **A thought** is recorded with when it began and when the agent went on to something else. Agents say
+  nothing before the first words of a thought, so after a call or a to-do list it began when that ended,
+  unless the agent wrote words in between; else with its first words. One that lasted until the turn
+  ended has no end of its own. Where the agent is known to send a summary of its thinking (the
+  presets `claude-code` and `antigravity`), the record says so. Nothing is said of any other agent, nor in turns recorded
+  before this was.
 - **Secrets** are replaced before anything is written or cut: the values of the variables of the
   runtime's environment and the adapter's `env` whose names say token, key, secret, password, auth,
   cookie or credential, and what has the form of a known token. A value under six characters is not
@@ -615,9 +622,9 @@ sent only `two`, in two turns of two, and nothing says that a part is missing. W
 first line came. A command that is still running when its turn ends is recorded with what it wrote until
 then, and no exit code.
 
-#### While a command runs
+#### While a turn runs
 
-What a command writes is also held while it runs, so that the control room can show the newest of
+**What a command writes** is also held while it runs, so that the control room can show the newest of
 it (`live-tail.ts`). It comes only from an agent that sends the `_meta` fields above before the
 call ends: of the adapters here that is Codex. Of any other the page says that the call runs and for how long.
 
@@ -627,6 +634,13 @@ call ends: of the adapters here that is Codex. Of any other the page says that t
   private key began in what it wrote.
 - It is written with the running turn ([events.md](events.md#the-turn-a-runner-is-running-now)) and
   goes with it. The result is kept from the whole of what was written, not from this.
+
+**What the agent thinks** is held too, when results are kept, and written with the running turn: each thought with its
+place among the calls, and the one under way as far as its last whole word, since half of a secret
+could not be found. Secrets are replaced. The newest 64,000 characters are held; the whole is in the
+record once the turn has ended. Once an agent has thought in a turn, it is taken to think again from the
+moment its last call or to-do list ended until something comes from it, and that thought has no words yet.
+Before the first thought of a turn nothing says that an agent thinks, and so nothing is shown.
 
 **Asking for the thinking.** Codex, OpenCode and Antigravity send what they give unasked. Claude Code
 sends its thinking without the text, so the preset `claude-code` sets

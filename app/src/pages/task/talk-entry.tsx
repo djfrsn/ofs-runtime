@@ -1,9 +1,10 @@
 /**
  * The entries of a conversation as they are drawn: each call one line that is closed, but for the
- * newest one that failed and one that runs and writes; several of one kind as one line; a helper
- * agent as one line with its own conversation inside; a thought and what was said as text.
+ * newest one that failed and one that runs and writes; several of one kind, or between two thoughts,
+ * as one line; a helper agent as one line with its own conversation inside; a thought and what was
+ * said as text.
  */
-import { type ReactNode, useMemo, useRef } from "react";
+import { Fragment, type ReactNode, useMemo, useRef } from "react";
 import {
   EntryList,
   EntryRow,
@@ -13,7 +14,6 @@ import {
 import { ResultNote, ResultText, ResultTodos } from "../../kit/result.tsx";
 import { useSeen } from "../../kit/seen.ts";
 import { AgentSaid, SaidToAgent, TalkNote } from "../../kit/talk.tsx";
-import { Thought } from "../../kit/thought.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { useClockTime } from "../../shell/clock.ts";
 import { plural } from "./event-parts.ts";
@@ -32,28 +32,34 @@ import {
   RuleOfCall,
   textsOf,
 } from "./talk-result.tsx";
-import { namesOfRun, type Shows, useShows } from "./talk-choices.ts";
-import { useContents } from "./talk-reads.ts";
+import {
+  namesOfFold,
+  namesOfRun,
+  type Shows,
+  useShows,
+} from "./talk-choices.ts";
+import { useContents, WINDOW } from "./talk-reads.ts";
 import {
   type CallRow,
+  type FoldRow,
   newestFailed,
   type Row,
+  runKindOf,
   type RunRow,
-  type ThoughtRow,
 } from "./talk-rows.ts";
+import { ThoughtEntry } from "./talk-thought.tsx";
 import {
   didWords,
   type DidWords,
   exitOf,
+  foldTook,
+  foldWords,
   runWords,
   setIn,
   titleOf,
   tookOf,
 } from "./talk-words.ts";
 import { between, durationText } from "./words.ts";
-
-/** The window the rows scroll in (`kit/follow-window.tsx`). */
-const WINDOW = ".ofs-window";
 
 const What = ({ words }: { readonly words: DidWords }) => (
   <>
@@ -111,6 +117,7 @@ function opens(row: CallRow): boolean {
 const callsIn = (rows: readonly Row[]): number =>
   rows.reduce((sum, row) => {
     if (row.row === "run") return sum + row.calls.length;
+    if (row.row === "fold") return sum + callsIn(row.rows);
     return row.row === "call" ? sum + 1 + callsIn(row.inside) : sum;
   }, 0);
 
@@ -299,28 +306,69 @@ function RunEntry(props: { readonly row: RunRow; readonly now: string }) {
   );
 }
 
-/** Longer than anybody thinks: it is drawn as text, without its form. */
-const LONG_THOUGHT = 60_000;
-
-function ThoughtEntry({ row }: { readonly row: ThoughtRow }) {
+/** The finished calls between two thoughts: what they did, and how many or what they changed. */
+function FoldEntry(props: { readonly row: FoldRow; readonly now: string }) {
+  const { row, now } = props;
+  const { calls } = row;
   const element = useRef<HTMLLIElement>(null);
   const seen = useSeen(element, WINDOW);
-  const [read] = useContents(row.of, [row.entry.text], seen);
+  const names = useMemo(() => namesOfFold(row), [row]);
+  const { shows, result, json } = useShows(names, false, row.rows);
+  const changes = calls.filter((call) => runKindOf(call) === "change");
+  const counts = useRunCounts({ kind: "change", calls: changes }, seen);
+  const parts = foldWords(row);
+  const title = parts
+    .map(({ text, command }) => [text, command].filter(Boolean).join(" "))
+    .join(", ");
+  const [first] = calls;
+  const lost = calls.every(({ notKept }) => notKept !== undefined)
+    ? first?.notKept
+    : undefined;
   return (
-    <Thought
+    <EntryRow
       ref={element}
-      time={row.ms === undefined ? undefined : durationText(row.ms)}
+      icon="stack"
+      title={title}
+      end={
+        counts === undefined ? (
+          <EndOf
+            parts={{
+              calls: plural(calls.length, "call"),
+              kept: lost !== undefined && <NotKept why={lost} />,
+              took: foldTook(calls),
+            }}
+          />
+        ) : (
+          <Counts {...counts} />
+        )
+      }
+      result={result}
+      json={json}
+      body={
+        shows === "json" ? (
+          <JsonOfCalls rows={calls} />
+        ) : (
+          shows === "result" && (
+            <EntryList label={title}>
+              <Rows rows={row.rows} now={now} />
+            </EntryList>
+          )
+        )
+      }
     >
-      {read === undefined ? (
-        <ResultNote text="Loading the thought…" />
-      ) : "note" in read ? (
-        <ResultNote text={read.note} />
-      ) : read.text.length > LONG_THOUGHT ? (
-        <ResultText label="Thought" text={read.text} />
-      ) : (
-        <Markdown text={read.text} inCard />
-      )}
-    </Thought>
+      {parts.map(({ text, command }, at) => (
+        <Fragment key={text}>
+          {at > 0 && ", "}
+          {text}
+          {command !== undefined && (
+            <>
+              {" "}
+              <code>{command}</code>
+            </>
+          )}
+        </Fragment>
+      ))}
+    </EntryRow>
   );
 }
 
@@ -374,9 +422,10 @@ export function RowEntry(props: {
   readonly now: string;
 }) {
   const { row, newest, now } = props;
-  if (row.row === "thought") return <ThoughtEntry row={row} />;
+  if (row.row === "thought") return <ThoughtEntry row={row} now={now} />;
   if (row.row === "todo") return <TodoEntry row={row} />;
   if (row.row === "run") return <RunEntry row={row} now={now} />;
+  if (row.row === "fold") return <FoldEntry row={row} now={now} />;
   return <CallEntry row={row} newest={row.id === newest} now={now} />;
 }
 

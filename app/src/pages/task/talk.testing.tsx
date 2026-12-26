@@ -66,13 +66,28 @@ export async function open(
   return asked;
 }
 
-/** Opens a conversation that `now` gives; `tell` says that it changed, as the server does. */
-export async function openLive(now: () => ConversationTurnView) {
-  await open("visit-talk-kinds", new Map([[PATH, () => replyOf(now())()]]));
+/**
+ * Opens a conversation that `now` gives; `tell` says that it changed, as the server does. It is of a
+ * stage that has ended, or with `at work` of one that has not: then content 90 is `The whole of it`.
+ */
+export async function openLive(
+  now: () => ConversationTurnView,
+  stage: "ended" | "at work" = "ended",
+) {
+  const works = stage === "at work";
+  const path = (one: string) =>
+    works ? one.replace("t-depth3", "t-depth2") : one;
+  const state = works ? "visit-talk-writes" : "visit-talk-kinds";
+  await open(
+    state,
+    new Map([
+      [path(PATH), () => replyOf(now())()],
+      [path(contentAt(90)), () => new Response("The whole of it")],
+    ]),
+  );
   const [, factoryId = "", , taskId = ""] =
-    seededServer("task/visit-talk-kinds")
-      ?.services.addresses.current()
-      .split(/[/?]/) ?? [];
+    seededServer(`task/${state}`)?.services.addresses.current().split(/[/?]/) ??
+    [];
   const data = JSON.stringify({ factoryId, taskId });
   const tell = async () => {
     for (const stream of streams)
@@ -93,7 +108,11 @@ export function row(words: string): HTMLElement {
     .filter((item) =>
       item.querySelector(".ofs-entry-words")?.textContent.includes(words),
     );
-  const [first] = said;
+  // A line of several names what is in it: one that says only this comes before it.
+  const first =
+    said.find(
+      (item) => item.querySelector(".ofs-entry-words")?.textContent === words,
+    ) ?? said[0];
   if (first === undefined) throw new Error(`no row says ${words}`);
   return first;
 }
@@ -112,6 +131,16 @@ export async function press(words: string): Promise<Element> {
   const shown = body(words);
   if (shown === undefined) throw new Error(`${words} did not open`);
   return shown;
+}
+
+/** Opens the lines that the calls between two thoughts are. */
+export async function unfold(): Promise<void> {
+  for (const icon of document.querySelectorAll('[data-icon="stack"]')) {
+    const button = icon.closest("button");
+    if (button !== null) fireEvent.click(button);
+  }
+  await pass();
+  await pass();
 }
 
 export async function json(words: string): Promise<string> {
@@ -157,16 +186,22 @@ export const contentAt = (id: number) =>
 /** A call that has ended; with `kind` what came back is content 10 times its number. */
 export const callOf = (
   n: number,
-  how: { kind: string; title: string; came?: "matches" | "list" | "output" },
+  how: {
+    kind: string;
+    title: string;
+    came?: "matches" | "list" | "output" | "change" | "picture";
+    status?: string;
+  },
 ): Entries[number] => ({
   type: "call",
   n,
+  at: `2026-01-15T10:00:0${n}.000Z`,
   call: {
     turn: 5,
     n,
     kind: how.kind,
     title: how.title,
-    status: "completed",
+    status: how.status ?? "completed",
     at: `2026-01-15T10:00:0${n}.000Z`,
     endedAt: `2026-01-15T10:00:0${n}.500Z`,
   },
@@ -175,7 +210,10 @@ export const callOf = (
   }),
 });
 
-export const thought = (id: number, of?: number): Entries[number] => ({
+export const thought = (
+  id: number,
+  of?: number,
+): Extract<Entries[number], { type: "thinking" }> => ({
   type: "thinking",
   text: { id, size: 5 },
   ...(of !== undefined && { of }),

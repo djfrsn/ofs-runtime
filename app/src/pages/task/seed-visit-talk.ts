@@ -350,13 +350,69 @@ export const NEWEST = [
   "  asks once …",
 ].join("\n");
 
+const THINKING = [
+  "Two settings can share one name. If both keep the plain key, the second one is written over the first. That is what people see.",
+  "I could number every key, but then each choice that is stored today is lost. Numbering from the second one keeps the first as it is, so what people chose still holds.",
+  "Where should the count live? If the page keeps it, the list counts again and could disagree. If the function that makes the key keeps it, everybody gets the same answer. It has to be passed in, so that two pages never share one.",
+  "The helper found two readers: the settings screen and its list. Both read the key from the setting, so neither needs a change.",
+  "So: one function, one count for each page, and a number from the second on. I write the test first.",
+];
+
+/** A turn in which the agent thinks at this moment, after it thought and worked. */
+function thinkingNow(turn: ConversationTurnView): ConversationTurnView {
+  const { seq } = turn.turn;
+  const from = Date.parse(BOARD_THIRD_TURN);
+  const at = (second: number) => new Date(from + second * 1000).toISOString();
+  const thought = (
+    after: string,
+    [begun, endedAt]: readonly [number, number | undefined],
+  ): ConversationEntryView => ({
+    type: "thinking",
+    at: at(begun),
+    newest: after,
+    ...(endedAt !== undefined && { endedAt: at(endedAt) }),
+  });
+  const calls = [
+    { kind: "read", title: "Read src/flags.ts" },
+    { kind: "read", title: "Read src/settings/index.ts" },
+    { kind: "search", title: 'grep "pushOptIn" src' },
+    { kind: "execute", title: "npm test" },
+  ].map(
+    (made, place): ConversationEntryView => ({
+      type: "call",
+      n: place + 1,
+      at: at(6 + place),
+      call: {
+        ...made,
+        turn: seq,
+        n: place + 1,
+        status: "completed",
+        at: at(6 + place),
+        endedAt: at(7 + place),
+      },
+    }),
+  );
+  return {
+    ...turn,
+    entries: [
+      thought(THINKING[0] ?? "", [0, 6]),
+      ...calls,
+      thought(THINKING.join("\n\n"), [10, undefined]),
+    ],
+  };
+}
+
 const kept = ({ turn, event }: ConversationTurnView, talk?: MadeTalk) => ({
   turn,
   event,
   entries: talk?.entries ?? [],
 });
 
-function answersOf(task: string, live: boolean): [string, object][] {
+function answersOf(
+  task: string,
+  live: boolean,
+  thinks = false,
+): [string, object][] {
   const pieces = piecesOf(live ? BOARD_RUNNING : BOARD_DONE, { running: live });
   const [first, second, third] = talkOf(pieces);
   if (first === undefined || second === undefined || third === undefined)
@@ -398,7 +454,7 @@ function answersOf(task: string, live: boolean): [string, object][] {
         turns: [
           { ...first, notKept: { why: "expired", text: NOT_KEPT.expired } },
           kept(second, kinds),
-          live ? going : kept(third, wrong),
+          live ? (thinks ? thinkingNow(going) : going) : kept(third, wrong),
         ],
       },
     ],
@@ -422,6 +478,14 @@ export const TALK_STATES: readonly (readonly [string, PageState])[] = [
       "A conversation in which a command writes",
       true,
       answersOf("t-depth2", true),
+    ),
+  ],
+  [
+    "visit-talk-thinks",
+    talkState(
+      "A conversation in which the agent thinks",
+      true,
+      answersOf("t-depth2", true, true),
     ),
   ],
 ];

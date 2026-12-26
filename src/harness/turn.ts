@@ -295,9 +295,9 @@ export class TurnCollector {
 
   /**
    * `now` is the clock the times of tool calls are read from, in milliseconds (tests inject one).
-   * `onCalls` is told the calls so far each time one starts, writes or ends, so that the turn can be
-   * reported while it runs (`TurnRequest.onToolCalls`). `conversation` is given what the calls'
-   * records leave out.
+   * `onCalls` is told the calls so far each time one starts, writes or ends and when the agent
+   * thinks, so that the turn can be reported while it runs (`TurnRequest.onToolCalls`).
+   * `conversation` is given what the calls' records leave out.
    */
   constructor(
     sessionKey: string,
@@ -328,7 +328,8 @@ export class TurnCollector {
     try {
       this.onCalls(
         [...this.calls.values()].map((r) => ({ ...r })),
-        () => this.conversation?.newest() ?? new Map(),
+        () =>
+          this.conversation?.newest() ?? { output: new Map(), thoughts: [] },
       );
     } catch {
       // Recording where the time goes must not fail the turn.
@@ -442,7 +443,7 @@ export class TurnCollector {
 
   /** The conversation is told of its calls by `touch`: a permission request may be the first of one. */
   private hear(update: SessionUpdate): void {
-    this.conversation?.hear(update, this.time());
+    if (this.conversation?.hear(update, this.time()) === true) this.report();
   }
 
   /**

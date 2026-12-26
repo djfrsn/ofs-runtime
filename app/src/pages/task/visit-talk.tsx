@@ -2,7 +2,7 @@
  * The conversation of a visit, opened in place on its page: turn by turn what the agent was sent,
  * each thing it did with what came back (`talk-entry.tsx`), what it thought and what it said at the
  * end. The address says whether it is open. All of that is recorded once a turn has ended; until
- * then its calls are, and what a running one wrote last.
+ * then its calls and its newest thoughts are, and what a running call wrote last.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
@@ -92,7 +92,9 @@ function entriesOf(
     turn.running &&
     rows.some(
       (row) =>
-        row.row === "run" || (row.row === "call" && row.stand === "done"),
+        row.row === "run" ||
+        row.row === "fold" ||
+        (row.row === "call" && row.stand === "done"),
     );
   return [
     ...(ended === undefined ? [] : [text(ended, "prompt")]),

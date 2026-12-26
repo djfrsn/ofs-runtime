@@ -77,17 +77,49 @@ const ROWS: readonly BenchState[] = [
   { name: "long text", draw: () => <Row words={UNBROKEN} tone="failed" /> },
 ];
 
+const PARTS = [
+  "Two settings can share one name. If both keep the plain key, the second one is written over the first. That is what people see.",
+  "I could number every key, but then each choice that is stored today is lost. Numbering from the second one keeps the first as it is.",
+  "Where should the count live? If the page keeps it, the list counts again and could disagree. If the function that makes the key keeps it, everybody gets the same answer.",
+  "So: one function, one count for each page, and a number from the second on. I write the test first.",
+];
+
+/** One whose JSON opens, as in a conversation. */
+function OneThought(props: {
+  readonly parts?: number;
+  readonly now?: boolean;
+  readonly summary?: boolean;
+  readonly json?: boolean;
+}) {
+  const { parts = 1, now = false, summary = false } = props;
+  const [json, setJson] = useHeld(props.json === true);
+  return (
+    <ol className="ofs-talk-entries">
+      <Thought
+        time={now ? "12s" : "48s"}
+        now={now}
+        waits={parts === 0}
+        summary={summary}
+        json={{ open: json, onTurn: () => setJson(!json) }}
+        body={<ResultNote text='{ "type": "thinking" }' />}
+      >
+        {PARTS.slice(0, parts).map((part) => (
+          <p key={part}>{part}</p>
+        ))}
+      </Thought>
+    </ol>
+  );
+}
+
 const THOUGHTS: readonly BenchState[] = [
-  {
-    name: "a thought",
-    draw: () => (
-      <ol className="ofs-talk-entries">
-        <Thought time="9s">
-          <p>It expected “on” and got “off”: the choice is not kept.</p>
-        </Thought>
-      </ol>
-    ),
-  },
+  { name: "short", draw: () => <OneThought /> },
+  { name: "long", draw: () => <OneThought parts={4} /> },
+  { name: "under way", draw: () => <OneThought parts={4} now /> },
+  { name: "before the first words", draw: () => <OneThought parts={0} now /> },
+  { name: "a summary", draw: () => <OneThought summary /> },
+  { name: "hover", force: "hover", draw: () => <OneThought parts={4} /> },
+  { name: "focus", force: "focus", draw: () => <OneThought parts={4} /> },
+  { name: "its JSON open", draw: () => <OneThought json /> },
   {
     name: "without a time",
     draw: () => (

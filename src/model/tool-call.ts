@@ -1,11 +1,11 @@
 /** A tool call of a turn, as its record keeps it. */
-import type { NewestOutput } from "./conversation.js";
+import type { NewestOfTurn } from "./conversation.js";
 import type { PermissionRecord } from "./permission-record.js";
 
-/** Is told the calls of a running turn so far, and can ask what those that run wrote last. */
+/** Is told the calls of a running turn so far, and can ask for its thoughts and what those that run wrote last. */
 export type ToolCallsListener = (
   calls: readonly ToolCallRecord[],
-  newest?: () => NewestOutput,
+  newest?: () => NewestOfTurn,
 ) => void;
 
 export interface ToolCallRecord extends PermissionRecord {

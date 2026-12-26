@@ -102,7 +102,11 @@ export const change = (path: string, oldText: string, newText: string) =>
 export function played(
   updates: readonly SessionUpdate[],
   sink: ResultSink,
-  options: { cwd?: string; env?: Record<string, string> } = {},
+  options: {
+    cwd?: string;
+    env?: Record<string, string>;
+    thinking?: "summary";
+  } = {},
 ) {
   let now = Date.parse("2026-12-01T10:00:00Z");
   const collector = new TurnCollector(
@@ -110,7 +114,10 @@ export function played(
     undefined,
     () => (now += 1000),
     undefined,
-    conversationOf(sink, options.cwd ?? CWD, [options.env]),
+    conversationOf(sink, options.cwd ?? CWD, undefined, {
+      ...options,
+      env: options.env,
+    }),
   );
   for (const update of updates) collector.onUpdate(update);
   return collector.result();

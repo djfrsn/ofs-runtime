@@ -349,8 +349,9 @@ export interface TurnRequest {
   limits?: TurnLimits;
   signal?: AbortSignal;
   /**
-   * Called when a call of the running turn is first reported, writes or ends, with every call so far, for
-   * `ofs show <task> --times` (394) and the task page; omitted, only the turn's end is recorded.
+   * Called when a call of the running turn is first reported, writes or ends, and when its agent
+   * thinks, with every call so far, for `ofs show <task> --times` (394) and the task page; omitted,
+   * only the turn's end is recorded.
    */
   onToolCalls?: ToolCallsListener;
   /** The driver opened or loaded the turn's session, before the prompt; `configured` false: its settings failed (405). */

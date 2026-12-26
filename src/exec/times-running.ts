@@ -12,6 +12,7 @@
  * expires without a heartbeat (`Store.acquireLease`), so that turn is reported as every turn
  * that did not return is, and never as running for ever.
  */
+import type { LiveThought } from "../model/conversation.js";
 import type { ToolCallRecord } from "../model/types.js";
 import {
   beganAt,
@@ -30,6 +31,8 @@ export interface RunningTurn {
   toolCalls: readonly ToolCallRecord[];
   /** The ids of the messages of people its agent has: from its prompt, or taken since. */
   messages?: readonly string[];
+  /** The newest of what it thought. */
+  thoughts?: readonly LiveThought[];
 }
 
 /** A record of a turn in flight, as the store keeps it (`LiveTurnRecord`). */
@@ -39,6 +42,7 @@ interface LiveTurn {
   runner: string;
   toolCalls: ToolCallRecord[];
   messages?: string[];
+  thoughts?: LiveThought[];
 }
 
 /** The task's lease: who holds it and until when, in milliseconds (`Store.leaseOwner`). */
@@ -65,6 +69,7 @@ export function runningTurnOf(
     startedEvent: record.startedEvent,
     toolCalls: record.toolCalls,
     ...(record.messages !== undefined && { messages: record.messages }),
+    ...(record.thoughts !== undefined && { thoughts: record.thoughts }),
   };
 }
 

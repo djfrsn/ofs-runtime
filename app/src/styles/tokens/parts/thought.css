@@ -1,7 +1,38 @@
-/* Layer 3, for one part: what `kit/thought.css` alone uses. */
+/* Layer 3, for one part: what `kit/thought.css` alone uses, a thought in an agent's conversation. */
 :root {
-  --ofs-pad-thought: 6px 8px;
+  --ofs-text-thought: 400 0.9375rem / 1.5rem var(--ofs-font-sans);
+  --ofs-pad-thought: 12px 16px 13px 8px;
+  --ofs-gap-thought: 8px 0;
   --ofs-size-thought-mark: 24px;
+  --ofs-size-thought-column: 10px;
+  --ofs-size-thought-row: 0;
+  --ofs-areas-thought: "mark words time" ". body body";
+  --ofs-columns-thought: var(--ofs-size-thought-mark) minmax(0, 1fr) auto;
+  --ofs-pad-thought-words-narrow: 0 0 0 4px;
   /* As wide as is easy to read. */
   --ofs-size-thought-most: 70ch;
+  /* Seven lines, and how the last of them fade where more follows, or the first where more went before. */
+  --ofs-size-thought-fold: 10.5rem;
+  --ofs-mask-thought: linear-gradient(
+    var(--ofs-ink-900) calc(100% - 44px),
+    transparent
+  );
+  --ofs-mask-thought-now: linear-gradient(transparent, var(--ofs-ink-900) 44px);
+  --ofs-pad-thought-more: 5px 8px;
+  --ofs-lift-thought-more: 4px 0 -5px -8px;
+  --ofs-place-thought-act: 9px 8px auto auto;
+}
+
+/*
+ * Its own width, not the window's: the conversation of a wide page can be narrow. What is inside
+ * asks `@container style(--ofs-thought-narrow: 1)`.
+ */
+@container ofs-thought (width < 600px) {
+  .ofs-thought-in {
+    --ofs-thought-narrow: 1;
+    --ofs-pad-thought: 9px 12px 11px 8px;
+    --ofs-size-thought-row: 5px;
+    --ofs-areas-thought: "mark time" "words words" "body body";
+    --ofs-columns-thought: var(--ofs-size-thought-mark) minmax(0, 1fr);
+  }
 }

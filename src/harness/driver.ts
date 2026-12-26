@@ -407,7 +407,7 @@ export class AcpAgentDriver implements AgentDriver {
       this.emit,
       Date.now,
       request.onToolCalls,
-      conversationOf(request.results, cwd, [this.parentEnv, adapter.env]),
+      conversationOf(request.results, cwd, this.parentEnv, adapter),
     );
     const steering = new TurnSteering(live, adapter, this.cancelGraceMs);
     proc.attach(live.sessionId, {

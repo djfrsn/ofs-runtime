@@ -89,13 +89,39 @@ export type ConversationEntry = EntryBase &
         locations?: CallLocation[];
         result: CallResult;
       }
-    | { type: "thinking"; text: Kept }
+    | {
+        /** `at` is when the agent had nothing else under way, or else its first words. */
+        type: "thinking";
+        text: Kept;
+        /** When it went on to something else; absent in turns stored before it was recorded. */
+        endedAt?: string;
+        /** The agent sends a summary of its thinking, and not the text of it. */
+        summary?: true;
+      }
     /** The whole list after a change: a JSON list of `{ content, status, priority }`. */
     | { type: "todo"; list: Kept }
   );
 
-/** What the calls of a running turn that have not ended wrote last, by their place among its calls, from 1. */
-export type NewestOutput = ReadonlyMap<number, string>;
+/** A thought of a running turn, as far as a reader may see it. */
+export interface LiveThought {
+  /** How many calls the turn had when it began: its place among them. */
+  after: number;
+  of?: number;
+  at: string;
+  /** Absent for the one under way. */
+  endedAt?: string;
+  /** Its newest words; empty before the first. */
+  text: string;
+  summary?: true;
+}
+
+/** What a reader of a running turn sees beside its calls (docs/harness.md, "While a turn runs"). */
+export interface NewestOfTurn {
+  /** What the calls that have not ended wrote last, by their place among the calls, from 1. */
+  output: ReadonlyMap<number, string>;
+  /** The newest thoughts, oldest first. */
+  thoughts: readonly LiveThought[];
+}
 
 /** Where a driver puts the contents of a turn while it runs. */
 export interface ResultSink {
