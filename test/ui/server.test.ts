@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The control room's HTTP server over the fixture home: routes, the read-only surface (GET only,
  * 405 with Allow), the Host check, a text kept as a blob, security headers, no CORS, loopback only,

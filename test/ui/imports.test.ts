@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Where the control room can act, and where it cannot. The reading API and every read of the server
  * of `ofs ui` reach no human-only module and no module that runs tasks. The server acts through one

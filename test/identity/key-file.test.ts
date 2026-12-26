@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Where the key file of an App identity may be (docs/config.md): outside every factory folder,
  * task workspace and checkout of this machine, and readable. Each is its own reason, and no

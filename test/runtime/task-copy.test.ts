@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * The copy a task runs from (docs/execution.md, "The factory a task runs under"): one an earlier
  * version of ofs wrote, one this version cannot read, and none.

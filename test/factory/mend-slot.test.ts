@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * How a mend task makes new landings wait: `factory/land/mend.mjs` with the slot of a direct
  * landing (`direct.mjs`). And the strategies that ship beside it.

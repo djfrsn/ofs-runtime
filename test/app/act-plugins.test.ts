@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Disabling and enabling a plugin from the control room (docs/ui/settings.md), end to end: a real
  * plugin process, tasks run by `ofs start` with the scripted agent, and the page's own requests.

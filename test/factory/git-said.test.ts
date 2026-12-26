@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What a person reads when a git command of a landing fails: the sentence with what to do, and
  * behind it the first line of git's own error (`gitSaid` of `factory/land/direct.mjs`).

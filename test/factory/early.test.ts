@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `factory/land/early.mjs`, run as the program the stage `early_result` runs, in a repository of
  * its own and with a fake `gh`: what the checks of the reviewed commit said, and where the task

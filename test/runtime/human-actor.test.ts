@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The human-only functions record who acted and through which channel when a caller (the control
  * room, a chat bridge) names them, instead of the CLI's defaults.

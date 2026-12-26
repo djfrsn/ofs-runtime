@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The base commit of a red/green proof comes from the task's log, never from the workspace
  * manifest an agent can write (decisions 235 to 237): a manifest rewritten or deleted

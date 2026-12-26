@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The environment of a proof command: the cleaned environment of every command the runtime runs
  * (`src/exec/command-env.ts`, decision 238), not the runtime's own.

@@ -1,3 +1,4 @@
+// @module-tag protection
 /** What is recorded of an answered request: the reason, and the rule when one decided (AC1). */
 import type { PermissionOption } from "@agentclientprotocol/sdk";
 import { expect, it } from "vitest";

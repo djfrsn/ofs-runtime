@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * An agent of a trial cannot read the exam, the later history or what earlier trials kept, also
  * when it asks nobody: a real process, started as `ofs bench` starts one, tries to.

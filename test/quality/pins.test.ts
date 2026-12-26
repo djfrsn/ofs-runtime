@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The pins (quality/pins.ts): a count that may only fall. These are the rules the gate rests on,
  * so each is stated as a case: a new finding fails, a pin that is too high fails, lowering never

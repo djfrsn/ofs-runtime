@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The files of the factory's other tasks (docs/harness.md, "The files of other tasks"): a stage's
  * turn reads them, with its file tools and with commands, and changes none; what the runtime keeps

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A leaf stage declared read-only (`x-ofs.readOnly`, docs/execution.md): its turn is refused the
  * tools that change files, a change it makes without asking is undone and its result rejected like

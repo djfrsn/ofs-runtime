@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The two answers to a near match (docs/cli.md, "A near match"; 918): what each records,
  * who may give one, and what the API and the numbers say before and after.

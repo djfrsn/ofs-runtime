@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * Eval (g): the machine config round trip, remote URL parsing, checkout keys, factory selection
  * and its errors, register/unregister/checkout through the CLI.

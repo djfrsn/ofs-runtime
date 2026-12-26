@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What `factory/land/mend.mjs` does so that a red target is short: a revert with the tree of a
  * green commit is not checked at all. And the `ship` gate's condition. A revert that needs a check

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * This repository's own factory when its target branch is red and an earlier commit proves the
  * revert, or does not: which checks run, whether the `ship` gate opens, and what a landing that

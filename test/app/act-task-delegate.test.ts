@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A control room that acts as a delegate (docs/ui.md, "Acting from the page"): what it may do with a
  * task is what `ofs <command> <task> --as <delegate>` may, by one rule. Each case of one table is

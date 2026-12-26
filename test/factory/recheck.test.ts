@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `factory/land/recheck.mjs`, this factory's `LAND_RECHECK`: which parts of `npm run check` it
  * runs for a given output of a failed check. A stand-in for npm on the `PATH` writes down what it

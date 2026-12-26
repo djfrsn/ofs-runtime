@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The command of this repository's own poll trigger (`factory/poll/issues.mjs`): which issues
  * become items, and how an issue's text is split into the request and the acceptance criteria.

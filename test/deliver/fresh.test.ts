@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The last look before the push is bound to the publication (docs/delivery.md, decision 413):
  * it is taken on the base the delivery asks for, which the update after the push gives the pull

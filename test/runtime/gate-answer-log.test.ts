@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A task leaves a gate only when its log holds the answer (decision 254, roadmap E5). Each
  * test writes the gate's row the way anything with write access to the state store can, and

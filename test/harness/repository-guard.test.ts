@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * No turn runs beside a file of the repository by which its agent acts without asking the runtime
  * (Antigravity's hooks). The scripted agent stands in for one whose ways name such files.

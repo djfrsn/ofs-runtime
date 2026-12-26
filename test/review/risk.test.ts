@@ -1,3 +1,4 @@
+// @module-tag protection
 /** Risk tiers: globs, rules, the declared tier, and a model that may raise the tier but never lower it. */
 import { describe, expect, it } from "vitest";
 import { matchesGlob } from "../../src/review/glob.js";

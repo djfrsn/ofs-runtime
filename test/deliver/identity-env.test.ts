@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The two environments of a delivery that acts as a named identity (docs/delivery.md): the one
  * `git` runs with, which holds nothing the identity could speak through, and the one the `gh`

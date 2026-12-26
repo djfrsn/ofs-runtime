@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `ofs say`: what the command logs, who may send a message, and the thread in `ofs show`. Which
  * prompt carries a message is in test/exec/messages.test.ts.

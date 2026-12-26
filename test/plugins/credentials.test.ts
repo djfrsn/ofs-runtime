@@ -1,3 +1,4 @@
+// @module-tag protection
 /** The credentials of a plugin (docs/plugins.md, "Credentials"): handed over, and found nowhere after. */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

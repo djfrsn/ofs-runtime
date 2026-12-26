@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Eval (d): the human-only functions refuse to run inside an agent session.
  * Eval (f): the capability check refuses a factory with hooks before any turn runs.

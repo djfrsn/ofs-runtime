@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Edges the runtime follows from the answer a person gave at a gate (`x-ofs.when: { gate }`,
  * docs/execution.md): the answer decides the edge in code, with no turn of the scope worker, and

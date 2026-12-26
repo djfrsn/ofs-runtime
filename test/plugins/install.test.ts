@@ -1,3 +1,4 @@
+// @module-tag protection
 /** Installing, linking, listing, enabling, disabling and uninstalling a plugin (docs/plugins.md). */
 import {
   existsSync,

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What `factory/land/direct.mjs` does about a failed check with `LAND_RECHECK`: what failed is run
  * once more, then on the base's tip, and the outcome is a landing, a wait or `broken`. Without it

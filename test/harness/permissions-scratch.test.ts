@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Where a turn may work outside the workspace: the task's scratch folder and the machine's
  * temporary folder, for each kind of turn (docs/harness.md, "The scratch folder"). The places are

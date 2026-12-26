@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A delivery that acts as a named GitHub identity (docs/delivery.md), end to end with the
  * scripted agent, a fake `gh`, a local bare repository as the remote and a fake forge transport:

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The loosening check on the changes `loosen.test.ts` does not make: a gate's openIf command, a
  * removed stage or worker, a nested scope, and the reasons each part of the control view gives.

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What `factory/land/mend.mjs` does so that a red target is short when no green commit has the
  * tree of the revert: it is checked once for the mending, the delivery and the landing, and that

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What `factory/land/mend.mjs` does about the one commit that broke the target branch, on real
  * repositories: the revert on the task's branch, when it becomes a fix, a person's answer, and a

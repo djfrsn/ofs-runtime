@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The file route over the fixture home: the files a factory is defined by, the text of one, and
  * every refusal. A request names a file of the listing and nothing else: no path it composes

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The quick check of this factory's delivery (quality/delivery-check.ts): what it runs, what it
  * finds on a branch that main was merged into, and that what it does not find is stopped at the

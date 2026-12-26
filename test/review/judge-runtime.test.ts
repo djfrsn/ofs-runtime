@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A review through the whole runtime (registry, git worktree, executor, CLI) with the fake
  * agent: a reviewer's verdict that disagrees with its own answers is corrected and the task goes

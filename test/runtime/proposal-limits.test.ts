@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What the task of an approved proposal may not change, and what of other tasks' logs it may not
  * publish (docs/improve.md), end to end with the scripted agent, a fake `gh` and a local bare

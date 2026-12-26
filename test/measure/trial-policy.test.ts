@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What the agents of a benchmark may read: not the exam in the factory's folder, nor the later
  * history in the checkouts of the machine, nor what earlier trials kept.

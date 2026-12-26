@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The preset of Antigravity, and the forms of its messages the runtime reads. The messages are the
  * ones `agy` 1.6.4 sent in the trial (docs/harness.md, "Antigravity"); nothing here starts it.

@@ -1,5 +1,6 @@
 import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
+import { TAGS } from "./quality/test-groups.ts";
 import { shardsByTime } from "./test/helpers/shards-by-time.ts";
 
 // The tests run in UTC on every machine. Set here, in the process that starts the workers, which
@@ -23,6 +24,7 @@ const MAX_WORKERS = Math.max(2, Math.min(availableParallelism(), 10));
 
 /** What every project of this suite runs with. */
 const shared = {
+  tags: TAGS,
   exclude: [
     "test/real/**",
     "test/browser/**",
@@ -80,6 +82,7 @@ export default defineConfig({
     // that extended this configuration would add it to its own list and run every test, so none
     // does (`extends: false`; test/quality/projects.test.ts checks the lists).
     include: ["test/**/*.test.ts"],
+    tags: TAGS,
     projects: [
       {
         extends: false,

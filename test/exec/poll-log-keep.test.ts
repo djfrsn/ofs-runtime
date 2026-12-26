@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * The lifetime of a poll's record (docs/execution.md, "Poll triggers"): `Store.recordPoll`
  * removes, in the same transaction, the records of the automation that are both older than the

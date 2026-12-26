@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What `factory/land/direct.mjs` does when the base moves while it checks a change: it keeps its
  * slot and goes round again on the new tip, with `LAND_MOVED_CHECK` for what is new where that may

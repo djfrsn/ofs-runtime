@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * Writing a benchmark task into a suite (docs/measure.md, "A task from finished work"): a write that
  * is killed at any point leaves a factory whose tasks can run, and can be given again.

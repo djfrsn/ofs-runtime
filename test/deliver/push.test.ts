@@ -1,3 +1,4 @@
+// @module-tag protection
 import { expect, it } from "vitest";
 import { branchCommit, pushTaskBranch } from "../../src/deliver/push.js";
 import { newEvent } from "../../src/exec/events.js";

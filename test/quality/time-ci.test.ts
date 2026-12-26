@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The ceilings and the time steps of .github/workflows/ci.yml (the gate) and browser.yml (the
  * browser suite) are what quality/pins/time.json says. The workflows cannot be read by the script

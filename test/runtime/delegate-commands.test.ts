@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A delegate gives a person's command for a task (`ofs retry | cancel | resolve | say <task> --as
  * <delegate>`, docs/cli.md): what a rule allows, each refusal, what is recorded and what `ofs show`

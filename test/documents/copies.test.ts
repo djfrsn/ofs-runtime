@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * The copies of a task's documents in its scratch folder (`src/documents/copies.ts`): what a
  * stage's agent finds there when its turn starts, what the prompt says of it, and what happens to

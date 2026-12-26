@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What `factory/land/direct.mjs` does with `LAND_BATCH` when several changes wait for the slot: one
  * check on all of them, one push of a commit for each, and fewer of them when they fail together.

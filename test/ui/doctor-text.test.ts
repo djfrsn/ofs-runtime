@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What is taken out of a line of `ofs doctor` before `GET /api/doctor` sends it: credentials by
  * their name or form, and paths to their end, known to this machine or not.

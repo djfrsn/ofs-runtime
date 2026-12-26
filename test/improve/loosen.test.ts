@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Eval: the mechanical check refuses a change that loosens control, compared on the resolved
  * factories (before and after), and a change to a file a proposal may not touch.

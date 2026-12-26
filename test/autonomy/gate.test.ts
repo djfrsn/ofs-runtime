@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The policy of a gate in shadow mode, run end to end with a scripted judge (docs/autonomy.md):
  * what each step decides, what the judge is given, what the log then holds, and that the gate

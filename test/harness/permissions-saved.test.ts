@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * An agent may read, with its file tool, what its own session's harness saved for it, and nothing
  * else beside it (decision 1015).

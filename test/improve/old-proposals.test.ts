@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * The proposals of an earlier version, kept as records beside a branch or a patch
  * (docs/improve.md, "Older proposals"): they are listed, shown and dismissed as before, and what

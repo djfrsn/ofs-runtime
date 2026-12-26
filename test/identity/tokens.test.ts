@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What a named identity gives the one `gh` process of a step (docs/delivery.md): the token of
  * each source, what each failure says, the request an App makes, and the cache and its expiry

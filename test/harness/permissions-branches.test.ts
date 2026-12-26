@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The permission policy on the requests `permissions.test.ts` does not make: `/dev/null`, a tool
  * request without a tool name, and overrides that are not a mapping or carry a bad pattern in a

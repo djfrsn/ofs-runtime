@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A delegate accepts a change of a factory's files (`ofs accept <task> --as <delegate>`,
  * docs/cli.md), and what `ofs accept` says first about files this build does not validate.

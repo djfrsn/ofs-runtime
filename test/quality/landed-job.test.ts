@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The first job of `.github/workflows/ci.yml` on a pull request, `landed`: its step, run as the
  * runner runs it, with a fake `gh`. It says `landed=true` only when the forge answers that the base

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A delivery check that fails when the stage it sends the task back to is at its visit limit
  * (docs/delivery.md): the stage's gate opens without an answer that accepts, or the task fails as it

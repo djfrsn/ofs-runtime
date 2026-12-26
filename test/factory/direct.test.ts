@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `factory/land/direct.mjs` on real repositories: a task's branch lands on the base branch of a
  * bare origin as one squash commit, on the factory's own check, with git alone or with a pull

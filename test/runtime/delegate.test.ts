@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Delegates for gate answers (331): `ofs answer <gate> <choice> --as <delegate>` answers a
  * gate for a person under a name they declared in the machine config, and the record says so.

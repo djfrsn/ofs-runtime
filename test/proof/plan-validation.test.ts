@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The proof plan's validation: the shape, criterion ids, proof methods, repositories, and the
  * deny list of commands an agent could not run (the rest of the plan's life is in plan.test.ts).

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Unregistering a factory and registering it again (426): its store stays under the
  * same id, so an agent may not remove a factory whose store holds tasks, nor register the path

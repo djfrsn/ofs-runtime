@@ -1,3 +1,4 @@
+// @module-tag data
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";

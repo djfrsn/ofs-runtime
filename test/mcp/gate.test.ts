@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A task started through the MCP server reaches a gate: the server shows it, no tool answers it,
  * and only the human-only module (`runtime/human.ts`, what `ofs answer` calls) continues it.

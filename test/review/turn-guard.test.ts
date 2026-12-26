@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Turns that may not change files, through the whole runtime (registry, git worktree, executor,
  * CLI) with the fake agent: the permission rules of the turn's kind with the policy the runtime

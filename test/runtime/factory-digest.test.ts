@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The digest of the factory a task runs under (docs/execution.md): an edit of the files reaches
  * new tasks only, a person is told that a task runs on older files, and moves it to the present
