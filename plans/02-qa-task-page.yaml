@@ -300,6 +300,9 @@ groups:
     title: Gate toasts go away by themselves and when the gate is answered
     note: Owner 12-26, split out of page-polish
     done: true
+  - key: X-loading-line
+    title: A card's loading line starts where its text starts
+    note: Owner reported twice; split out of page-polish 12-26
 releases:
 - needs:
   - task-page
