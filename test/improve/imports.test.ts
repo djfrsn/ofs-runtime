@@ -91,7 +91,8 @@ describe("import graph of the improve module", () => {
     for (const name of readdirSync(join(SRC, "model"))) {
       const text = readFileSync(join(SRC, "model", name), "utf8");
       expect(text, name).not.toMatch(/from\s+['"]node:/);
-      expect(text, name).not.toMatch(/^import/m);
+      // A type of this folder is no code: it is gone when the file runs.
+      expect(text, name).not.toMatch(/^import (?!type [^;]* from "\.\/)/m);
     }
   });
 });

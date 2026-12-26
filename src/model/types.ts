@@ -6,8 +6,9 @@
  *   exec  ->  runs an EffectiveFactory's blueprint through an AgentDriver
  *
  * Layers import these types and nothing else from each other where possible. This file imports
- * nothing (`test/improve/imports.test.ts`), so its few values, the turn limits below, are pure.
+ * types only (`test/improve/imports.test.ts`), so its few values, the turn limits below, are pure.
  */
+import type { ConversationEntry, ResultSink } from "./conversation.js";
 
 // ---------------------------------------------------------------------------
 // Diagnostics
@@ -351,6 +352,7 @@ export interface TurnRequest {
   onToolCalls?: (calls: readonly ToolCallRecord[]) => void;
   /** The driver opened or loaded the turn's session, before the prompt; `configured` false: its settings failed (405). */
   onSession?: (opened: OpenedSession, configured: boolean) => void;
+  results?: ResultSink; // where the driver puts what came back in the turn; omitted, none is kept
   /** Called once, when the prompt is with an agent that takes a message during a turn (docs/harness.md). */
   onSteerable?: (steer: Steer) => void;
 }
@@ -449,6 +451,7 @@ export interface TurnResult {
   /** The model that answered, when the adapter reports it (else `worker.harness.model` is logged). */
   model?: string;
   reasoning?: { level: string; source: "selected" | "default" }; // absent: not reported
+  conversation?: ConversationEntry[]; // what is in `TurnRequest.results`
 }
 /** A session opened (`new`), loaded (`load`) or kept with a changed level (`reuse`) for a turn; `reasoning` as the agent reports it. */
 export type OpenedSession = Pick<TurnResult, "model" | "reasoning"> & {

@@ -10,7 +10,7 @@ import type { Json, JsonObject } from "../model/types.js";
 import { messageOf, PluginError } from "./errors.js";
 import type { PluginPackage } from "./manifest.js";
 import type { RecordPage } from "./protocol.js";
-import { Secrets } from "./secrets.js";
+import { Secrets } from "../model/secrets.js";
 
 export interface PluginLimits {
   /** The most bytes of one message, without its line break. */

@@ -16,7 +16,9 @@ import type {
   TurnResult,
 } from "../model/types.js";
 import type { AcpAgentProcess, SessionHandlers } from "./acp-client.js";
+import type { ConversationEntry } from "../model/conversation.js";
 import type { AdapterConfig } from "./adapters.js";
+import type { TurnConversation } from "./conversation.js";
 import type { HarnessEventListener } from "./events.js";
 import type { RecordedAnswer } from "./permissions-answer.js";
 import type { LiveSession, SessionForTurn } from "./session-live.js";
@@ -270,6 +272,8 @@ export interface CollectedTurn {
   toolCalls: ToolCallRecord[];
   /** The last cost the agent reported during the turn, in USD. */
   reportedCostUsd?: number;
+  /** What each call was given and what came back, the thinking and the to-do list; absent when nobody keeps them. */
+  conversation?: ConversationEntry[];
 }
 
 export class TurnCollector {
@@ -288,22 +292,26 @@ export class TurnCollector {
   private readonly onCalls:
     | ((calls: readonly ToolCallRecord[]) => void)
     | undefined;
+  private readonly conversation: TurnConversation | undefined;
 
   /**
    * `now` is the clock the times of tool calls are read from, in milliseconds (tests inject one).
    * `onCalls` is told the calls so far each time one starts or ends, so that the turn can be
-   * reported while it runs (`TurnRequest.onToolCalls`).
+   * reported while it runs (`TurnRequest.onToolCalls`). `conversation` is given what the calls'
+   * records leave out.
    */
   constructor(
     sessionKey: string,
     emit?: HarnessEventListener,
     now: () => number = Date.now,
     onCalls?: (calls: readonly ToolCallRecord[]) => void,
+    conversation?: TurnConversation,
   ) {
     this.sessionKey = sessionKey;
     this.emit = emit;
     this.now = now;
     this.onCalls = onCalls;
+    this.conversation = conversation;
   }
 
   private time(): string {
@@ -367,6 +375,7 @@ export class TurnCollector {
     if (waitedBefore && record.status === "in_progress")
       record.begunAt ??= this.time();
     this.calls.set(id, record);
+    this.conversation?.call(id, tool, this.time());
     const news =
       known === undefined ||
       (endedBefore === undefined && record.endedAt !== undefined) ||
@@ -385,6 +394,7 @@ export class TurnCollector {
   }
 
   onUpdate(update: SessionUpdate): void {
+    this.hear(update);
     switch (update.sessionUpdate) {
       case "agent_message_chunk": {
         if (update.content.type !== "text") return;
@@ -424,6 +434,11 @@ export class TurnCollector {
       default:
         return;
     }
+  }
+
+  /** The conversation is told of its calls by `touch`: a permission request may be the first of one. */
+  private hear(update: SessionUpdate): void {
+    this.conversation?.hear(update, this.time());
   }
 
   /**
@@ -466,6 +481,7 @@ export class TurnCollector {
     };
     if (this.reportedCost !== undefined)
       out.reportedCostUsd = this.reportedCost;
+    if (this.conversation) out.conversation = this.conversation.result();
     return out;
   }
 }

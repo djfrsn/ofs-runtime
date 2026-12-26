@@ -95,6 +95,10 @@ export function isBenchRunId(value: string): boolean {
   return RUN_ID.test(value);
 }
 
+/** The folder of a factory's benchmark store, from the paths of its own store. */
+export const benchFolderOf = (paths: FactoryPaths): string =>
+  areaPaths(paths, BENCH_AREA).dir;
+
 /**
  * Opens the benchmark store of a factory: a separate database under `factories/<id>/bench/`.
  * Trials are tasks there, so they never show in the factory's task list or list of gates.

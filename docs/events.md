@@ -282,7 +282,7 @@ Module: [`turn.ts`](../src/exec/events/turn.ts).
 | `session.resumed` | `sessionKey`, `sessionId` | a resumed turn whose adapter session id differs from the last one recorded for the key |
 | `session.configured` | `kind` (of the turn it was opened for: `stage` / `edge` / `gate` / `judge`), `sessionKey`, `sessionId`, `action` (`new` / `load` / `reuse`: a session the driver kept, whose level the agent changed between turns or during one), `configured?` (`false`: the session opened but selecting its mode, model or reasoning level failed. A failed new session fails the turn; a failed load may be followed by a fresh session for the same turn, with its own `session.configured`) | the driver opened or loaded the agent session for a turn (a judge's too) and configured it, or kept one whose level differs from the last one recorded for it (before the prompt, or at once when the agent changes it during the turn); written in its own transaction, so a turn that fails still leaves it; the envelope carries the adapter, model and `reasoning` the agent last gave for the session (with `configured: false`, what it last gave, which may follow selections that succeeded before the one that failed, and never `selected`); a kept session whose level is unchanged writes none; information only, not in a deterministic trace, and a `judge` one is not counted in where the task's time went (decision 405) |
 | `turn.started` | `kind` (`stage` / `edge` / `gate` / `judge`), `sessionKey`, `attempt`, `visit?`, `trees?` (a turn that may not change files: each git worktree of the task before it — `repository`, `dir`, `head` (or null), `branch` (null: detached), and `tree` and `index`, git tree ids of its content and index, only when it had changes), `deliver?` (`true` for a turn of a delivering stage, which may not change files either), `readOnly?` (`true` for a turn of a stage declared `x-ofs.readOnly`, for the same reason), `place?` ([where it ran](#where-a-turn-or-a-command-ran)) | right before the runtime asks an agent for a turn |
-| `turn.completed` | `kind` (`stage` / `edge` / `gate` / `title`: the turn that wrote the task's title / `branch`: the turn that chose its branch; these two have no `turn.started`, no `session.configured` and no `visit`, and are not counted in where the task's time went), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt` (followed by the messages the agent took while the turn ran), `reply` (TextRefs), `toolCalls` (count), `usage?` ("What a turn cost", below), `stopReason?`, `limits?` (the windows of the agent's usage limit as it last reported them, each `id`, `label?`, `window?` (ISO 8601 duration), `usedPercent?`, `resetsAt?`; absent for an agent that reports none; [harness.md](harness.md#usage-limits)), `durationMs?`, `toolMs?`, `toolCallsTimed?` ("Where a turn's time went", below) | an agent turn returned |
+| `turn.completed` | `kind` (`stage` / `edge` / `gate` / `title`: the turn that wrote the task's title / `branch`: the turn that chose its branch; these two have no `turn.started`, no `session.configured` and no `visit`, and are not counted in where the task's time went), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt` (followed by the messages the agent took while the turn ran), `reply` (TextRefs), `toolCalls` (count), `usage?` ("What a turn cost", below), `stopReason?`, `limits?` (the windows of the agent's usage limit as it last reported them, each `id`, `label?`, `window?` (ISO 8601 duration), `usedPercent?`, `resetsAt?`; absent for an agent that reports none; [harness.md](harness.md#usage-limits)), `durationMs?`, `toolMs?`, `toolCallsTimed?` ("Where a turn's time went", below), `conversation?` ("What came back in a turn", below) | an agent turn returned |
 | `turn.limited` | `kind`, `sessionKey`, `harness` (the agent's name), `agent` (whose limit it is: the name, and what tells two sign-ins apart), `what` (`weekly limit`), `resetsAt?` (when the agent says it resets), `dueAt` (the next try, as it was then), `refused` (`true`: the agent refused this turn, whose `turn.started` this ends; `false`: it was not asked, because the agent had refused another), `message?` (what the agent said), `others?` (for a review that waits: the agents of its other reviewers, at a limit too, each `harness`, `agent` and `what`; the first of all that is free goes on) | the turn's agent is at a usage limit, so the task waits (`waiting_retry`) and uses no attempt ([execution.md](execution.md#an-agent-at-its-usage-limit)). With a `review.assigned` in the same step the task does not wait: another reviewer takes the refused turn over. `tasks.retry_due_at` stays empty: the time is of all tasks of that agent, and `runtime.db` has it. Information only, not in a deterministic trace |
 | `agent.passed_over` | `role?` (the worker's, when it declares one), `passed` (the agents passed over, each `harness` and `model`, in the order the role names them), `takes?` (`harness` and `model` of the agent that does the work), `reason` (why; without `takes` also what a person adds to the config) | nobody attends the task and the worker's agent is for attended work only ([execution.md](execution.md#an-agent-for-attended-work-only)). With `takes`: before the worker's first turn on that agent, and for a reviewer beside each `review.assigned`. Without: no agent may do the next turn and the task is held; the next look says it again only when the sentence is another. The event's `worker` is the one whose work it is |
 | `turn.corrected` | `turn` (the id of a `turn.completed` of this task), `seq` (its number in the log), `model` (the model version it ran on), `source` (where that is known from, in words), `actor` | `scripts/correct-models.mjs --add` told the log which model a past turn ran on ([cli.md](cli.md#correcting-the-model-of-past-turns)). The turn's own event stays as it is; the last correction of a turn is read by the spend report, the numbers split by model, the line of each turn in `ofs show` and the stage visits of the task's page, and `ofs log` shows both. The model on other events of the same agent (`output.accepted`, from which a decision and a review name theirs) is shown as recorded. It is no work of the task: the time report and the deterministic trace leave it out |
@@ -314,6 +314,36 @@ The times of each call (`startedAt`, `begunAt`, `endedAt`, `permissionAt`) are s
 transcript ([harness.md](harness.md#the-times-of-a-tool-call)); the log carries the sum and, on
 `permission.decided`, the time of each decision (`decidedAt`). `ofs show <task> --times` reads
 both ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)).
+
+#### What came back in a turn
+
+`conversation` of `turn.completed` says what the agent's calls were given and what came back, its
+thinking and its to-do list each time it changed. The event holds none of it, only:
+
+| Field | Meaning |
+| --- | --- |
+| `record` | A TextRef, always a blob: a JSON list of the entries in the order they happened ([`src/model/conversation.ts`](../src/model/conversation.ts)). A call has its number in the turn, its input, the files it named and its result: the kind of what came back (`change`, `file`, `picture`, `output`, `matches`, `list`, `record`, `text`, `nothing`), a command's exit code when the agent said it, and its parts. `of` is the number of the call whose helper agent an entry is of, when the agent says it. Each content is a place in the turn's file and a size, or the reason why it is not kept |
+| `entries`, `results`, `bytes` | How many entries there are, how many results of each kind, and the size of the turn's file |
+| `file` | The name of the turn's file in `factories/<id>/results/` |
+
+The contents are in that file, one for each turn, which only the person's account can read. It is
+**not** part of the log: `ofs log`, `ofs show`, `ofs verify`, the complaints and the
+[published events](published-events.md) read nothing of it.
+
+**How long.** 14 days, or what the factory sets as `x-ofs.keepResultsDays` (1 to 3650). Then the
+runtime removes the file: `ofs start` looks once an hour, and `ofs run` and `ofs resume` when their
+task ends. The number is read from the factory's present files, so a change of it holds for the
+turns there are. A factory whose files cannot be read keeps its results until they can. The record
+stays, and who reads it is told that the results are not kept any more.
+
+**What is left out** is in [harness.md](harness.md#what-came-back): the middle of a large text, a
+large picture, secrets and the contents of secret files.
+
+A turn without the field recorded nothing, and reading it says so: one from before results were
+kept, one whose driver keeps none, and the turns that write a title, choose a branch or judge. A
+turn that failed or was refused at a usage limit has no `turn.completed` and leaves no file, and
+reading it says that it did not complete. A runner that was killed in a turn
+leaves a file that no event names, which goes after the same days.
 
 #### Where a turn or a command ran
 

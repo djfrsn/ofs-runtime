@@ -305,6 +305,7 @@ describe("no answer names a folder of this machine", () => {
         const others = await pathsIn(
           visit,
           `${visit}/activity?middle=1`,
+          `${visit}/conversation`,
           ...turnsOf(activity.answer).map((turn) => `${visit}/calls/${turn}`),
           `${at}/visit/of/${first?.id}`,
         );

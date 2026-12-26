@@ -61,6 +61,7 @@ import {
   sessionMeta,
   toAcpMcpServers,
 } from "./session-setup.js";
+import { conversationOf } from "./conversation.js";
 import { namesRepositoryFile, RepositoryGuard } from "./repository-guard.js";
 import { TurnSteering } from "./steering.js";
 import { permissionQuery } from "./tool-call.js";
@@ -406,6 +407,7 @@ export class AcpAgentDriver implements AgentDriver {
       this.emit,
       Date.now,
       request.onToolCalls,
+      conversationOf(request.results, cwd, [this.parentEnv, adapter.env]),
     );
     proc.attach(live.sessionId, {
       onUpdate: (n) => {
@@ -472,6 +474,8 @@ export class AcpAgentDriver implements AgentDriver {
       stopReason: response.stopReason,
       sessionId: live.sessionId,
     };
+    if (collected.conversation !== undefined)
+      result.conversation = collected.conversation;
     noteReported(result, live);
     live.recorded = levelKey(live); // the turn's result records it
     const usage = turnUsage({

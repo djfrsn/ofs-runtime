@@ -737,6 +737,19 @@ stops a script; what is left is a link or an image that sends a person, or a req
 - **Raw output is not Markdown.** What a tool or a command printed, and a payload the page does not
   know, stay plain text. So does a task's document, a Markdown one too: it is shown as it was written.
 
+### What came back in a turn
+
+`GET /api/task/<id>/visit/<n>/conversation` answers what the agent's calls were given and what came
+back, its thinking and its to-do list, turn by turn and in order, with `all` for `<n>`
+(`src/ui/server/api/conversation.ts`). Every content is a reference with its size, kind and, where
+there is one, the reason it is not kept; a turn of which nothing is kept says why: it did not
+complete, recorded nothing, or its results were removed.
+`GET /api/task/<id>/conversation/<event>/<content>?offset=&limit=` gives one content of the turn that
+ended with that `turn.completed`: 64 KB at a time unless more is asked for, at most 1 MB, with
+`X-Next-Offset`. It is data: always `text/plain`, except a PNG, JPEG, GIF or WebP picture, which is
+sent whole as itself. One that is not kept is answered with the words that say so and
+`X-Not-Kept`. No page shows them yet.
+
 ### Where a task's time went
 
 `GET /api/task/<id>/elapsed` answers where a task's time went (`src/ui/server/api/elapsed.ts`): its

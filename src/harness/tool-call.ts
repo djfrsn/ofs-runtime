@@ -29,10 +29,25 @@ const toolInputSchema = z.object({
 
 type ToolInput = z.output<typeof toolInputSchema>;
 
-/** Claude's `_meta.claudeCode.toolName`; anything else in `_meta` is ignored. */
+/** Claude's `_meta.claudeCode`: the tool's name and the call a helper agent is of; the rest is ignored. */
 const claudeMetaSchema = z.object({
-  claudeCode: ignoredUnless(z.object({ toolName: ignoredUnless(z.string()) })),
+  claudeCode: ignoredUnless(
+    z.object({
+      toolName: ignoredUnless(z.string()),
+      parentToolUseId: ignoredUnless(z.string()),
+    }),
+  ),
 });
+
+/** The id of the call that started the helper agent an update is of; Claude's adapter says it in `_meta`. */
+export function parentCallId({
+  _meta: meta,
+}: {
+  _meta?: unknown;
+}): string | undefined {
+  const parsed = claudeMetaSchema.safeParse(meta);
+  return parsed.success ? parsed.data.claudeCode?.parentToolUseId : undefined;
+}
 
 /** Antigravity's one tool for every tool of an MCP server; which one is in its input. */
 const ANTIGRAVITY_MCP_TOOL = "call_mcp_tool";

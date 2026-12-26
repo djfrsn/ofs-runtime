@@ -1,0 +1,72 @@
+/**
+ * The answer of `GET /api/task/<id>/visit/<n>/conversation` (`conversation.ts`): the turns of a
+ * visit, or with `all` for `<n>` of the task, each with what its calls were given and what came
+ * back, the thinking and the to-do list, in the order they happened. Every content is a reference:
+ * `GET /api/task/<id>/conversation/<event>/<content>` gives it.
+ */
+import type { NotKept, ResultKind } from "../../../model/conversation.js";
+import type { TurnCallView, TurnView } from "./visit-types.js";
+
+/** Why a content cannot be had, as a word and in words. */
+export interface NotKeptView {
+  why: NotKept;
+  text: string;
+}
+
+export interface ContentView {
+  /** What it is asked for by, together with the turn's `event`. */
+  id: number;
+  /** Its size in bytes as it came. */
+  size: number;
+  /** How many of them were left out of the middle of a large text, which says where. */
+  left?: number;
+  /** Of a picture. */
+  mime?: string;
+  notKept?: NotKeptView;
+}
+
+interface ResultView {
+  kind: ResultKind;
+  /** Of a command, when the agent said it. */
+  exitCode?: number;
+  /** None for `nothing`. */
+  parts: ContentView[];
+}
+
+interface EntryBase {
+  at?: string;
+  /** The call (`n`) that started the helper agent this is of. */
+  of?: number;
+}
+
+export type ConversationEntryView = EntryBase &
+  (
+    | {
+        type: "call";
+        /** Its place among the calls of the turn, from 1. */
+        n: number;
+        /** As the activity lists it; absent only when the store has no record of the call. */
+        call?: TurnCallView;
+        input?: ContentView;
+        /** The files it named; one outside the task's workspace has no path here. */
+        locations?: { path: string; line?: number }[];
+        /** Absent when nothing was recorded for the turn, or the turn is running. */
+        result?: ResultView;
+      }
+    | { type: "thinking"; text: ContentView }
+    /** The whole list after a change: a JSON list of `{ content, status, priority }`. */
+    | { type: "todo"; list: ContentView }
+  );
+
+export interface ConversationTurnView {
+  turn: TurnView;
+  /** The `turn.completed` its contents are asked for by; absent while it runs, and for one that did not complete. */
+  event?: string;
+  /** No result of the turn can be had: it did not complete, none was recorded, or they were removed since. */
+  notKept?: NotKeptView;
+  entries: ConversationEntryView[];
+}
+
+export interface ConversationResponse {
+  turns: ConversationTurnView[];
+}

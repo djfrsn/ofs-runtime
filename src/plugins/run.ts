@@ -15,7 +15,7 @@ import {
   type RecordQuery,
   type SettingValue,
 } from "./protocol.js";
-import { Secrets } from "./secrets.js";
+import { Secrets } from "../model/secrets.js";
 
 export interface PluginRun {
   /** From the start of the process to its declarations being accepted. */

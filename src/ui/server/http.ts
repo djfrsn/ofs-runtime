@@ -170,7 +170,7 @@ export function sendDocument(
   res.end(body);
 }
 
-/** A worker's own picture, as an image under `PICTURE_CSP`. */
+/** A worker's own picture, or one that came back in a turn, as an image under `PICTURE_CSP`. */
 export function sendPicture(
   res: ServerResponse,
   type: string,

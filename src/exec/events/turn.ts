@@ -11,6 +11,7 @@ import type {
   TurnTimesPayload,
   Usage,
 } from "../event-payloads.js";
+import type { ConversationPayload } from "../results.js";
 
 export interface TurnPayloadMap {
   // --- agent turns -------------------------------------------------------------
@@ -34,6 +35,11 @@ export interface TurnPayloadMap {
     stopReason?: string;
     /** The windows of the agent's usage limit as it last reported them; absent when it reports none. */
     limits?: LimitWindow[];
+    /**
+     * What each call was given and what came back, the thinking and the to-do list. Absent in a log
+     * from before they were kept, and for a driver that keeps none.
+     */
+    conversation?: ConversationPayload;
   } & TurnTimesPayload;
   /**
    * The turn's agent has reached a usage limit, so the task waits and uses no attempt

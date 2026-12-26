@@ -1,7 +1,8 @@
 /**
- * The values of the credentials one process of a plugin was handed (docs/plugins.md,
- * "Credentials"). They are in memory while it runs and nowhere else: what the plugin sends is held
- * against them before the host keeps, shows or repeats any of it.
+ * Values that must not be kept, shown or repeated: the credentials one process of a plugin was
+ * handed (docs/plugins.md, "Credentials"), which are in memory while it runs and nowhere else, and
+ * the secret variables of a turn (`src/harness/secret-text.ts`). A text is held against them
+ * before any of it goes on.
  */
 
 /** A line of a value that is shorter says too little to be looked for by itself. */

@@ -38,6 +38,7 @@ import { routes as pullRequestRoutes } from "./api/pull-requests.js";
 import { routes as reviewsRoutes } from "./api/reviews.js";
 import { routes as visitRoutes } from "./api/visit.js";
 import { routes as activityRoutes } from "./api/visit-activity.js";
+import { routes as conversationRoutes } from "./api/conversation.js";
 import { routes as contributionRoutes } from "./api/contributions.js";
 import { routes as pluginMeasureRoutes } from "./api/plugin-measures.js";
 import { routes as automationsRoutes } from "./api/automations.js";
@@ -111,6 +112,7 @@ const ROUTES: readonly Route[] = [
   ...reviewsRoutes,
   ...visitRoutes,
   ...activityRoutes,
+  ...conversationRoutes,
   ...contributionRoutes,
   ...pluginMeasureRoutes,
   ...automationsRoutes,

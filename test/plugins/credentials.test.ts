@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { PLUGIN_LIMITS } from "../../src/plugins/connection.js";
 import { readRecords } from "../../src/plugins/extension-store.js";
-import { Secrets } from "../../src/plugins/secrets.js";
+import { Secrets } from "../../src/model/secrets.js";
 import { BESIDE } from "../helpers/beside.js";
 import { gone, pidWritten } from "../helpers/pid-file.js";
 import { cli, parseJson, useTemp } from "../runtime/helpers.js";

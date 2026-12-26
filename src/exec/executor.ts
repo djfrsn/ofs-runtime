@@ -48,6 +48,7 @@ import {
   type OutputsFile,
 } from "./command-stage.js";
 import { LiveTurnWriter } from "./live-turn.js";
+import { conversationPayload, ResultFile } from "./results.js";
 import { AgentLimitError, LimitedDriver } from "./limited-driver.js";
 import { beginWait, limitStep } from "./limit-steps.js";
 import { isObject } from "../load/json.js";
@@ -4413,6 +4414,8 @@ export class Executor {
       onTaken: (ids) => live.took(ids),
     });
     request.onSteerable = during.begin;
+    const results = new ResultFile(this.store);
+    request.results = results;
     // Like a check's duration, read from the machine's clock: the store's may be a test's.
     const began = Date.now();
     let result: TurnResult;
@@ -4420,7 +4423,7 @@ export class Executor {
       result = await this.driver.runTurn(request);
     } catch (error) {
       // The turn has returned, however it ended (see below), unless its runner died with it.
-      this.endLiveTurn(live, error);
+      this.endLiveTurn(live, error, results);
       // A failed turn is put back too, without hiding its error (if that fails, the next turn
       // puts it back); a crash does nothing on the way out (the next turn does).
       if (trees && !isSimulatedCrash(error))
@@ -4442,7 +4445,7 @@ export class Executor {
     live.detach();
     // The model and the reasoning level the agent reported, over what the factory asked for.
     const ctx = reportedContext(context, result);
-    const undone = await this.undoneAfter(live, rs, () =>
+    const undone = await this.undoneAfter({ live, results }, rs, () =>
       trees ? guardAfter(guard, guarded, trees, ctx) : undefined,
     );
 
@@ -4467,6 +4470,7 @@ export class Executor {
       stopReason: result.stopReason,
       limits: result.limits,
       durationMs,
+      conversation: conversationPayload(this.store, results, result),
       ...toolTime(result.toolCalls),
     });
     events.push(newEvent("turn.completed", completed, ctx));
@@ -4514,7 +4518,7 @@ export class Executor {
    * meanwhile, no step will end the turn, so its record ends here.
    */
   private async undoneAfter(
-    live: LiveTurnWriter,
+    { live, results }: { live: LiveTurnWriter; results: ResultFile },
     rs: RunState,
     guard: () => Promise<string | undefined> | undefined,
   ): Promise<string | undefined> {
@@ -4523,7 +4527,7 @@ export class Executor {
       if (rs.signal.aborted) throw rs.signal.reason;
       return undone;
     } catch (error) {
-      this.endLiveTurn(live, error);
+      this.endLiveTurn(live, error, results);
       throw error;
     }
   }
@@ -4532,11 +4536,18 @@ export class Executor {
    * What becomes of the record of a turn that threw: a turn that failed has returned and its
    * record goes, but a runner whose process died with the turn leaves it, because a real kill
    * runs nothing at all — and the lease it stops renewing is what tells that record from a turn
-   * that is running (`times-running.ts`).
+   * that is running (`times-running.ts`). What came back in it goes the same way.
    */
-  private endLiveTurn(live: LiveTurnWriter, error: unknown): void {
+  private endLiveTurn(
+    live: LiveTurnWriter,
+    error: unknown,
+    results: ResultFile,
+  ): void {
     if (isSimulatedCrash(error)) live.detach();
-    else live.finish();
+    else {
+      live.finish();
+      results.discard();
+    }
   }
 
   /** What the guard of a turn that may not change files needs for this task. */

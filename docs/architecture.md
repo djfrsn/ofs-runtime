@@ -100,6 +100,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | factory | `x-ofs.improve` | `{ minSignals?, minTasks? }`: when a pattern of signals is a candidate for `ofs improve` (defaults 3 and 2). `worker` and `maxTurns` are read and do nothing. See [`improve.md`](improve.md). |
 | factory | `x-ofs.agentTests` | `{ queue?, prompt? }`: what agents are told about running tests and builds of their own. `queue: true` (default `false`) tells them to use the machine's work pool; `prompt` replaces the default text. See [`work-pool.md`](work-pool.md#what-agents-are-told). |
 | factory | `x-ofs.complaints` | `false`: the agents are not asked what slowed them down, and nothing of it is recorded (default `true`). See [`complaints.md`](complaints.md). |
+| factory | `x-ofs.keepResultsDays` | How many days what came back in a turn is kept, 1 to 3650 (default 14). See [`events.md`](events.md#what-came-back-in-a-turn). |
 | MCP server entry | `x-ofs.transport` | `http` or `sse`: how a remote MCP server (one with a `url`) is reached. On entries of the factory, `workerDefaults` and workers. |
 | factory | `x-ofs.defaults` | Defaults for `maxAttempts` and `maxVisits`; `commit`: `auto` (default, the runtime commits a leaf stage's uncommitted work in the task's git worktrees when the stage ends) or `off`. |
 | factory | `x-ofs.proof` | `{ allowUnproven?, mutation?, setup? }`: carry criteria without a proof as unproven; the mutation check; a command run in each clean checkout before a proof. |

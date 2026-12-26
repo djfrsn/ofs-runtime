@@ -46,6 +46,7 @@ import { earlierWith, type EarlierTask } from "./earlier.js";
 import { checkedNewTask, type NewTask } from "./new-task.js";
 import { targetFor, targetOfParent } from "./task-target.js";
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
+import { tidyResults } from "./old-results.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 
 export { chooseFactory };
@@ -306,6 +307,7 @@ async function startOn(
   const before = earlier === undefined ? {} : { earlier };
   if (options.detach) return { task: summary, ...before };
   const out = await runTask(runtime, prepared, task.id, options);
+  await tidyResults(runtime, entry, prepared.store);
   return {
     ...before,
     task: taskSummary(
@@ -337,6 +339,7 @@ export async function continueTask(
       hooks,
       lastSeq(store, task.id),
     );
+    await tidyResults(runtime, entry, store);
     return runSummary(runtime, out);
   } finally {
     await use.done();

@@ -21,6 +21,7 @@ import { BenchRunner } from "./bench-runner.js";
 import { FoundWork } from "./found-work.js";
 import { NO_FOLLOWER, type LogFollower } from "./log-follower.js";
 import type { StopHow } from "./machine.js";
+import { OldResults } from "./old-results.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
 import { runOnBuild } from "./run-on-build.js";
@@ -282,6 +283,12 @@ function giveSlots(ready: readonly Ready[], loop: SlotLoop): number {
   return waits.size;
 }
 
+/** What is done for a factory beside its tasks, from its own store. */
+const upkeepOf = (
+  runtime: Runtime,
+  on: ConstructorParameters<typeof ComplaintSorter>[1],
+) => [new ComplaintSorter(runtime, on), new OldResults(runtime, on.wake)];
+
 export async function runStartLoop(
   runtime: Runtime,
   options: StartLoopOptions = {},
@@ -318,8 +325,8 @@ export async function runStartLoop(
   const deliveries = followerOf(options, log, wakeLoop);
   const on = { ...watch, log, wake: wakeLoop, holdMs };
   const bench = new BenchRunner(runtime, on);
-  const complaints = new ComplaintSorter(runtime, on);
-  const beside = [polls, work, bench, complaints];
+  const upkeep = upkeepOf(runtime, on);
+  const beside = [polls, work, bench, ...upkeep];
   const others = [...beside, deliveries];
   const idle = (pending: number) =>
     others.every(({ busy }) => busy === 0) && inFlight.size + pending === 0;
@@ -386,7 +393,7 @@ export async function runStartLoop(
     });
     work.look(entry, store, config);
     deliveries.look(entry, store.maxSeq());
-    complaints.look(entry, store);
+    for (const one of upkeep) one.look(entry, store);
     const tasks = runnableTasks(store, (task) => held(entry, task));
     return tasks.map((task) => ({ entry, store, task }));
   };

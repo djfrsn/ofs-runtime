@@ -15,6 +15,10 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `acp-client.ts` | One agent process: spawn, `initialize`, `session/new`, `session/load`, config options, `session/prompt`, cancel, timeouts, shutdown. |
 | `turn.ts` | Collects a turn from `session/update` notifications: text, tool calls and their times, cost. |
 | `tool-call.ts` | What a tool call says of itself: its command, the tool's name, the paths it names. |
+| `conversation.ts` | Collects what came back in a turn: each call's input and result, the thinking and the to-do list ([below](#what-came-back)). |
+| `result-content.ts` | What an agent's report of a finished call says came back, and of what kind it is. |
+| `cut-text.ts` | Cuts a large text, and keeps its errors. |
+| `secret-text.ts` | Takes secrets out of a text, and says which files are secret. |
 | `refusals.ts` | Asks an agent that ended its turn on a refusal to go on, in the same turn. |
 | `turn-watch.ts` | The stall clock of a running turn and the optional hard limit on its wall time. |
 | `prices.ts` | What a model's tokens cost: the built-in table, the machine config's `prices` over it, and how a model id is matched. |
@@ -502,6 +506,46 @@ the prices it used in `usage.estimatePrices`, when the turn's model has a price
 a reported cost is never overwritten and never estimated over, and a turn with neither stays "not
 reported" ([events.md](events.md#what-a-turn-cost)). The model priced is the one the turn records
 — what the agent reported for its model option, else the worker's `harness.model`.
+
+### What came back
+
+When a request has `results` (a place to put contents, which the executor gives for every turn of a
+stage, an edge or a gate), the collector keeps what `TurnResult.toolCalls` leaves out, and
+`TurnResult.conversation` lists it in order. Where it is kept and for how long is in
+[events.md](events.md#what-came-back-in-a-turn).
+
+- **A result** is what the agent reports with the call's final status: the `content` of ACP, and
+  the agent's `rawOutput` where `content` is empty. What a call shows before its end is what it is
+  about to do and is not kept, but for a change to a file: when the call succeeds and its end has no
+  `content`, that change is what came back. A call without any of these has `nothing`. A `change`
+  over 500 KB is cut like any text and is then no JSON any more.
+- **Size.** A text up to 500 KB (500,000 bytes) is kept whole. Of a larger one the first and the last
+  100 KB are kept, with a note where something was left out, and up to 100 KB of the lines
+  between that report an error. A picture is kept up to 2 MB; of a larger one only its size is.
+- **Secrets** are replaced before anything is written or cut: the values of the variables of the
+  runtime's environment and the adapter's `env` whose names say token, key, secret, password, auth,
+  cookie or credential, and what has the form of a known token. A value under six characters is not
+  looked for, since it would garble every text, and a secret in a picture is not found.
+- **Secret files** are known by their name: `.env` and `.env.*` (not `.env.example`, `.sample`,
+  `.template` or `.dist`), `.pem`, `.key`, `.p8`, `.p12`, `.pfx`, `.jks` and `.keystore`, SSH keys
+  (`id_rsa` and the like), `.netrc`, `.npmrc`, `.pgpass`, `.git-credentials`, `credentials`,
+  `credentials.json` and `auth.json`. When a call or its command line names one, its result is not
+  kept, nor its input unless it reads or searches. In a command line a bare `credentials`, a word like
+  `.a.key` (a filter of `jq`) and the file of `--env-file` do not count. A search over many files loses
+  the lines of such a file. A script that prints one without naming it is not noticed.
+- **Never in a log.** No content goes to `onEvent`, to an error or to the turn watch. When a content
+  cannot be written, the record says so and the turn goes on.
+
+What each adapter gives, by the forms its reports have; the forms are held by tests with scripted
+reports, and no agent was started for them:
+
+| Adapter | Results | Thinking, to-do list, helper agents |
+| --- | --- | --- |
+| Claude Code | `content` (text, changes, pictures); the exit code of a failed command from the words its result begins with | All three. Thinking only when its text is sent: the runtime does not ask for it, and the adapter does when its `env` has `CLAUDE_CODE_THINKING_DISPLAY: summarized` |
+| Codex | `content`, else its output fields in `rawOutput`, with `exit_code` | Thinking and plan when it sends them; no helper agent is named |
+| OpenCode | `content`, else `output` of `rawOutput`, with the exit code of its `metadata` | The same |
+| Antigravity | `content` when it sends it | The same |
+| Any other | What it sends in the fields of ACP; one that sends none has `nothing` for each call | The same |
 
 ## Errors
 

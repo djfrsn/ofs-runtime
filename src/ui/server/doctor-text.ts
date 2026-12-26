@@ -7,6 +7,11 @@ import { homedir, tmpdir } from "node:os";
 import { isAbsolute } from "node:path";
 import { withEnvFile } from "../../exec/home.js";
 import { isObject, isString } from "../../load/json.js";
+import {
+  CREDENTIAL_NAME,
+  MIN_CREDENTIAL,
+  withoutCredentialForms,
+} from "../../model/credential-text.js";
 import type { MachineConfig } from "../../registry/config.js";
 import type { DoctorCheckView } from "./api/doctor-types.js";
 
@@ -57,21 +62,7 @@ export function withoutPaths(text: string): string {
 const known = (path: string) =>
   `${path.replace(/[\\^$.*+?()[\]{}|/]/g, String.raw`\$&`)}${String.raw`(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}])`}`;
 
-/** A variable whose value is taken for a credential, by its name. */
-const CREDENTIAL_NAME = /TOKEN|KEY|SECRET|PASS|CREDENTIAL|AUTH|COOKIE|_PAT$/i;
-
-/** Shorter values are switches (`1`, `true`): replacing them would garble every text. */
-const MIN_CREDENTIAL = 6;
-
-/** What is a credential by its form, wherever it came from. */
-const CREDENTIAL_FORMS: readonly RegExp[] = [
-  /-----BEGIN[\s\S]*?(?:-----END[^-]*-----|$)/g,
-  /\b(?:sk-|gh[opsur]_|github_pat[_]|glpat-|xox[a-z]-|AKIA|eyJ)[\w.-]{8,}/g,
-  /\bBearer\s+\S+/gi,
-];
-
-/** The user and password of an address, and what it asks for after its path: each may be a token. */
-const ADDRESS_SIGN_IN = /(:\/\/)[^\s/@]+@/g;
+/** What an address asks for after its path: it may be a token. */
 const ADDRESS_QUERY = /(\bhttps?:\/\/[^\s?]+)\?\S+/g;
 
 /** Every text anywhere in a value of the config. */
@@ -150,9 +141,7 @@ export function cleaner(
   return (text) => {
     let out = text;
     for (const value of secret) out = out.replaceAll(value, "<credential>");
-    for (const form of CREDENTIAL_FORMS)
-      out = out.replace(form, "<credential>");
-    out = out.replace(ADDRESS_SIGN_IN, "$1");
+    out = withoutCredentialForms(out);
     if (!prose) out = out.replace(ADDRESS_QUERY, "$1");
     // By the name every document gives it: a fix may say to write a file there.
     out = out.replace(atHome, () => "$OFS_HOME");

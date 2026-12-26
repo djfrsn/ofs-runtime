@@ -362,6 +362,24 @@ function rangeOf(ctx: UiContext, taskId: string, n: string) {
   return { entry, store, task, after: span.seq - 1, end };
 }
 
+/** A turn with all of its calls. */
+export interface TurnListed {
+  turn: TurnView;
+  calls: TurnCallView[];
+}
+
+/** The turns of a visit, or with `all` those of the task, for the conversation (`conversation.ts`). */
+export function turnsOfRange(ctx: UiContext, taskId: string, n: string) {
+  const { store, task, after, end } = rangeOf(ctx, taskId, n);
+  const turns = readPieces(store, task.id, after, end).turns.map(
+    (turn): TurnListed => ({
+      turn: turn.view,
+      calls: callsOf(turn, 0, turn.calls.length),
+    }),
+  );
+  return { store, turns };
+}
+
 function activity(
   ctx: UiContext,
   taskId: string,

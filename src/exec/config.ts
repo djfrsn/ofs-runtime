@@ -108,7 +108,7 @@ export function xofs(ext: JsonObject, where: string): JsonObject {
   return x;
 }
 
-function positiveInt(
+export function positiveInt(
   value: unknown,
   where: string,
   fallback: number,
