@@ -19,6 +19,8 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `result-content.ts` | What an agent's report of a finished call says came back, and of what kind it is. |
 | `cut-text.ts` | Cuts a large text, and keeps its errors. |
 | `secret-text.ts` | Takes secrets out of a text, and says which files are secret. |
+| `secret-values.ts` | Takes out the values that stand behind a name such as `password`. |
+| `secret-command.ts` | Says whether a command line prints a secret file. |
 | `refusals.ts` | Asks an agent that ended its turn on a refusal to go on, in the same turn. |
 | `turn-watch.ts` | The stall clock of a running turn and the optional hard limit on its wall time. |
 | `prices.ts` | What a model's tokens cost: the built-in table, the machine config's `prices` over it, and how a model id is matched. |
@@ -124,9 +126,9 @@ Presets:
 
 | Type | Command | Strips | Notes |
 | --- | --- | --- | --- |
-| `claude-code` | this Node binary + `@agentclientprotocol/claude-agent-acp/dist/index.js` from this package's `node_modules` (never `PATH`) | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | model through `ANTHROPIC_MODEL` and the `model` option, reasoning through the `effort` option and `CLAUDE_CODE_EFFORT_LEVEL`, system prompt through `_meta`, mode `default`, isolation `_meta` (below). |
+| `claude-code` | this Node binary + `@agentclientprotocol/claude-agent-acp/dist/index.js` from this package's `node_modules` (never `PATH`) | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | model through `ANTHROPIC_MODEL` and the `model` option, reasoning through the `effort` option and `CLAUDE_CODE_EFFORT_LEVEL`, the text of its thinking through `CLAUDE_CODE_THINKING_DISPLAY`, system prompt through `_meta`, mode `default`, isolation `_meta` (below). |
 | `codex` | `codex-acp` | `OPENAI_API_KEY` | model through `model`, reasoning through `reasoning_effort` (offered after a model is chosen). `permissionRequests: false`: it runs in its own default mode and asks the runtime nothing ([below](#what-each-adapter-asks-about)). |
-| `opencode` | `opencode acp` | all default billing keys | model through `model`, reasoning through `effort`. |
+| `opencode` | `opencode acp` | all default billing keys | model through `model`, reasoning through `effort`. No SSE for MCP servers: 2.5.1 reports none, and a preset that declares it starts no turn. For an older one that has it, set `capabilities: { mcp: { sse: true } }`. |
 | `antigravity` | `agy acp --gemini-dir .gemini/ofs-runtime` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` | model through `model`, reasoning through `thought_level`, system prompt through `_meta`, mode `default` ([more](#antigravity)). |
 
 The machine config (read by another layer from `$OFS_HOME/config.yaml`) can override any
@@ -526,26 +528,47 @@ stage, an edge or a gate), the collector keeps what `TurnResult.toolCalls` leave
   runtime's environment and the adapter's `env` whose names say token, key, secret, password, auth,
   cookie or credential, and what has the form of a known token. A value under six characters is not
   looked for, since it would garble every text, and a secret in a picture is not found.
+- **Values with a telling name** are replaced too: what follows `secret_access_key`, `secret_key`,
+  `private_key`, `client_secret`, `password`, `passwd` or `passphrase` and a `:` or `=`, however the name is
+  written (`SecretAccessKey`, `DB_PASSWORD`), in JSON, a settings file or code. A bare value that reads
+  as code stays: a type such as `string`, `$NAME`, a call, an object, a member of `req`, `config` and the
+  like, a placeholder in `<…>`, and after a space a word of letters that ends in `;` or `,`
+  (`password: KeyObject;`). JSON stays JSON. A value printed without its name is not noticed.
 - **Secret files** are known by their name: `.env` and `.env.*` (not `.env.example`, `.sample`,
   `.template` or `.dist`), `.pem`, `.key`, `.p8`, `.p12`, `.pfx`, `.jks` and `.keystore`, SSH keys
   (`id_rsa` and the like), `.netrc`, `.npmrc`, `.pgpass`, `.git-credentials`, `credentials`,
   `credentials.json` and `auth.json`. When a call or its command line names one, its result is not
-  kept, nor its input unless it reads or searches. In a command line a bare `credentials`, a word like
-  `.a.key` (a filter of `jq`) and the file of `--env-file` do not count. A search over many files loses
-  the lines of such a file. A script that prints one without naming it is not noticed.
+  kept, nor its input unless it reads or searches. In a command line some words count only by their
+  place: a bare `credentials` where a program that prints files is given it (`cat`, `head`, `sed`), after
+  a `<`, or after a `cd` into a folder such as `~/.aws`; a word like `.a.key` unless it is a filter (of `jq`,
+  or after `--jq`) or inside a longer text; the file of `--env-file` when the line also prints the
+  environment (`docker compose config`, `env`, `printenv`, `process.env`). The word a search looks for
+  never counts. A search over many files loses the lines of such a file. A script that prints one
+  without naming it is not noticed.
 - **Never in a log.** No content goes to `onEvent`, to an error or to the turn watch. When a content
-  cannot be written, the record says so and the turn goes on.
+  cannot be written, the record says so and the turn goes on. When the turn's file is gone at its end,
+  the record says of everything that was in it that it could not be kept.
 
-What each adapter gives, by the forms its reports have; the forms are held by tests with scripted
-reports, and no agent was started for them:
+What each adapter gives. The forms are held by tests with scripted reports, and each of the four was
+seen on macOS on 2026-12-25 in short live turns with a read and some thinking, Codex and OpenCode with a
+failed command too (`test/real/thinking.test.ts` runs one turn of each):
 
 | Adapter | Results | Thinking, to-do list, helper agents |
 | --- | --- | --- |
-| Claude Code | `content` (text, changes, pictures); the exit code of a failed command from the words its result begins with | All three. Thinking only when its text is sent: the runtime does not ask for it, and the adapter does when its `env` has `CLAUDE_CODE_THINKING_DISPLAY: summarized` |
-| Codex | `content`, else its output fields in `rawOutput`, with `exit_code` | Thinking and plan when it sends them; no helper agent is named |
-| OpenCode | `content`, else `output` of `rawOutput`, with the exit code of its `metadata` | The same |
-| Antigravity | `content` when it sends it | The same |
+| Claude Code | `content` (text, changes, pictures); the exit code of a failed command from the words its result begins with | All three. Thinking as a summary, because the preset asks for it (below) |
+| Codex | `content`, else its output fields in `rawOutput`, with `exit_code`. `codex-acp` 2.16.1 sends what a command wrote and its exit code in `_meta` (`terminal_output_delta`, `terminal_exit`), which is not read: such a call has `nothing`, and one it calls a read has only `{"exit_code":0}` | Thinking as headings of a few words each, and none in a short turn; the plan when it sends one; no helper agent is named |
+| OpenCode | `content`, else `output` of `rawOutput`, with the exit code of its `metadata` | Thinking in full, from the models that give it; the plan when it sends one; no helper agent is named |
+| Antigravity | `content` | Thinking as a summary of a few sentences; the plan when it sends one; no helper agent is named |
 | Any other | What it sends in the fields of ACP; one that sends none has `nothing` for each call | The same |
+
+**Asking for the thinking.** Codex, OpenCode and Antigravity send what they give unasked. Claude Code
+sends its thinking without the text, so the preset `claude-code` sets
+`CLAUDE_CODE_THINKING_DISPLAY: summarized` for its adapter, which asks for the text and leaves the choice of when to think
+to the model, as it is without it. In one turn each way (Sonnet 5.5 at `medium`, a file read and a
+small sum) it was 198 output tokens and 3.9 s with it, 209 and 5.0 s without; on Haiku 4.5 908 and
+7.7 s, 940 and 7.6 s: no cost beyond what two turns differ by. `omitted` under
+`adapters.claude-code.env` in the machine config turns it off. The thinking of its helper agents is
+not asked for.
 
 ## Errors
 

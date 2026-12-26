@@ -41,6 +41,19 @@ describe("adapter presets", () => {
     ]);
   });
 
+  it("asks Claude Code for the text of its thinking, unless the machine config says otherwise", () => {
+    const name = "CLAUDE_CODE_THINKING_DISPLAY";
+    const env = { [name]: "omitted" };
+    expect(builtinAdapters()["claude-code"]?.env[name]).toBe("summarized");
+    const { adapters } = resolveAdapters({ "claude-code": { env } });
+    expect(adapters["claude-code"]?.env[name]).toBe("omitted");
+  });
+
+  it("declares no SSE for OpenCode, which reports none and would start no turn", () => {
+    const { mcp } = builtinAdapters()["opencode"]!.capabilities;
+    expect(mcp).toEqual({ stdio: true, http: true, sse: false });
+  });
+
   it("says that codex asks for no permission, and that the others do", () => {
     const presets = builtinAdapters();
     // Codex runs in its own default mode (no `mode`, no `sessionMeta`) and has never sent
@@ -75,7 +88,10 @@ describe("resolveAdapters", () => {
     });
     const claude = adapters["claude-code"]!;
     expect(claude.stripEnv).toEqual([]);
-    expect(claude.env).toEqual({ ANTHROPIC_MODEL: "claude-haiku-4-5" });
+    expect(claude.env).toEqual({
+      ANTHROPIC_MODEL: "claude-haiku-4-5",
+      CLAUDE_CODE_THINKING_DISPLAY: "summarized",
+    });
     expect(claude.command).toBe(process.execPath);
     expect(claude.capabilities.loadSession).toBe(true);
   });

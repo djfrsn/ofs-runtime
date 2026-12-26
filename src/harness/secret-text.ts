@@ -1,6 +1,7 @@
 /**
  * What of a result must not be written to disk (docs/harness.md, "What came back"): the values of
- * the turn's secret variables, what has the form of a token, and the contents of secret files.
+ * the turn's secret variables, what has the form of a token or a name that says it is a secret, and the
+ * contents of secret files.
  */
 import { basename } from "node:path";
 import {
@@ -9,7 +10,7 @@ import {
   withoutCredentialForms,
 } from "../model/credential-text.js";
 import { Secrets } from "../model/secrets.js";
-import { commandWords } from "./permissions-state.js";
+import { withoutNamedValues } from "./secret-values.js";
 
 export type Env = Readonly<Record<string, string | undefined>> | undefined;
 
@@ -30,12 +31,17 @@ const secretsOf = (env: Env = {}): Secrets =>
     ),
   );
 
-/** Replaces the secrets of these environments, and every known form of a token, in a text. */
+/**
+ * Replaces the secrets of these environments, every known form of a token, and the values of names
+ * that say they are secret, in a text.
+ */
 export function hider(...envs: readonly Env[]): (text: string) => string {
   const secrets = envs.map(secretsOf);
   return (text) =>
-    withoutCredentialForms(
-      secrets.reduce((hidden, one) => one.hide(hidden), text),
+    withoutNamedValues(
+      withoutCredentialForms(
+        secrets.reduce((hidden, one) => one.hide(hidden), text),
+      ),
     );
 }
 
@@ -49,21 +55,13 @@ const SECRET_FILES: readonly RegExp[] = [
   /^auth\.json$/,
 ];
 
+const hasSecretName = (name: string): boolean =>
+  SECRET_FILES.some((form) => form.test(name));
+
 export function isSecretFile(path: string): boolean {
   const name = basename(path);
-  return SECRET_FILES.some((form) => form.test(name));
+  return name === ".key" || hasSecretName(name);
 }
-
-/** Words of a command that read like a secret file and are none: a search for it, a filter of `jq`. */
-const NO_FILE = /^(?:credentials$|\.[^/]+\.key$)/;
-/** An option that gives a program its environment, and prints none of it. */
-const ENV_FILE = /--env-file(?:-if-exists)?(?:=|\s+)\S+/g;
-
-/** Whether a command line names a secret file in one of its words, by a pattern too (`.env*`). */
-export const namesSecretFile = (command: string): boolean =>
-  commandWords(command.replace(ENV_FILE, "")).some(
-    (word) => !NO_FILE.test(word) && isSecretFile(word.replace(/\*+$/, "")),
-  );
 
 /** The file a line of a search begins with: of a match (`file:`), and of a line beside one (`file-3-`). */
 const LINE_FILES: readonly RegExp[] = [
@@ -75,7 +73,10 @@ function withoutSecretMatch(line: string): string {
   for (const form of LINE_FILES) {
     const file = form.exec(line)?.[1];
     // A path of Windows, whatever this machine is.
-    if (file !== undefined && isSecretFile(file.replaceAll("\\", "/")))
+    if (
+      file !== undefined &&
+      hasSecretName(basename(file.replaceAll("\\", "/")))
+    )
       return `${file}: <not kept: a secret file>`;
   }
   return line;

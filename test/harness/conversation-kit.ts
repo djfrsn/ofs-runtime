@@ -44,8 +44,9 @@ export const textOf = (text: string): ToolCallContent[] => [
   { type: "content", content: { type: "text", text } },
 ];
 
-export const thought = (text: string): SessionUpdate => ({
+export const thought = (text: string, messageId?: string): SessionUpdate => ({
   sessionUpdate: "agent_thought_chunk",
+  ...(messageId !== undefined && { messageId }),
   content: { type: "text", text },
 });
 

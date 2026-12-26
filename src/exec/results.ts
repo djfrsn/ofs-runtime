@@ -7,6 +7,7 @@
  */
 import {
   closeSync,
+  existsSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -17,7 +18,9 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type {
+  ConversationEntry,
   ConversationSummary,
+  Kept,
   KeptPlace,
   ResultSink,
 } from "../model/conversation.js";
@@ -68,11 +71,12 @@ export class ResultFile implements ResultSink {
     }
   }
 
-  /** Closes the file; its size. */
-  end(): number {
+  /** Closes the file; its size, or undefined when what was put into it is not there any more. */
+  end(): number | undefined {
     if (this.file !== undefined) closeSync(this.file);
     this.file = undefined;
-    return this.size;
+    const kept = this.size === 0 || existsSync(join(this.folder, this.name));
+    return kept ? this.size : undefined;
   }
 
   /** Removes the file: its turn ended without a record. */
@@ -99,6 +103,19 @@ function writeWhole(file: number, content: Uint8Array, at: number): void {
 /** What `turn.completed` says of the conversation: a reference to its record, and what is in it. */
 export type ConversationPayload = ConversationSummary & { record: TextRef };
 
+const contentsOf = (entry: ConversationEntry): Kept[] => {
+  if (entry.type === "thinking") return [entry.text];
+  if (entry.type === "todo") return [entry.list];
+  return [...(entry.input ? [entry.input] : []), ...entry.result.parts];
+};
+
+function lose(kept: Kept): void {
+  if (kept.place === undefined) return;
+  delete kept.place;
+  delete kept.left;
+  kept.notKept = "not-written";
+}
+
 export function conversationPayload(
   store: Store,
   file: ResultFile,
@@ -106,6 +123,9 @@ export function conversationPayload(
 ): ConversationPayload | undefined {
   const bytes = file.end();
   if (entries === undefined) return undefined;
+  // The file went during the turn: nothing of it was ever kept, which is not the end of its days.
+  if (bytes === undefined)
+    for (const kept of entries.flatMap(contentsOf)) lose(kept);
   const results: ConversationPayload["results"] = {};
   for (const entry of entries)
     if (entry.type === "call")
@@ -114,7 +134,7 @@ export function conversationPayload(
     record: store.putText(JSON.stringify(entries), { blob: true }),
     entries: entries.length,
     results,
-    bytes,
+    bytes: bytes ?? 0,
     file: file.name,
   };
 }

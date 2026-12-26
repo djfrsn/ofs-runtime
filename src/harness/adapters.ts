@@ -130,7 +130,8 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       // The adapter is a Node script; start it with this Node binary, never from PATH.
       command: process.execPath,
       args: [claudeAdapterEntry()],
-      env: {},
+      // Without it the model's thinking comes without its text (docs/harness.md, "What came back").
+      env: { CLAUDE_CODE_THINKING_DISPLAY: "summarized" },
       stripEnv: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
       capabilities: {
         loadSession: true,
@@ -204,7 +205,8 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       stripEnv: [...DEFAULT_BILLING_KEYS],
       capabilities: {
         loadSession: true,
-        mcp: FULL_MCP,
+        // OpenCode 2.5.1 reports no SSE, and a preset that declares it starts no turn there.
+        mcp: { stdio: true, http: true, sse: false },
         modelSelection: true,
         reasoningLevel: true,
         permissionRequests: true,

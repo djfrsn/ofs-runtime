@@ -16,11 +16,11 @@ import type {
 import { isObject, isString } from "../load/json.js";
 import { cutText } from "./cut-text.js";
 import { cameBack, type CamePart, type Reported } from "./result-content.js";
+import { namesSecretFile } from "./secret-command.js";
 import {
   type Env,
   hider,
   isSecretFile,
-  namesSecretFile,
   withoutSecretMatches,
 } from "./secret-text.js";
 import {
@@ -73,7 +73,9 @@ export class TurnConversation {
   private readonly options: ConversationOptions;
   private readonly entries: ConversationEntry[] = [];
   private readonly calls = new Map<string, Call>();
-  private thought: { text: string; moment: Moment } | undefined;
+  private thought:
+    | { text: string; moment: Moment; message: string | undefined }
+    | undefined;
   /** The to-do list last written, by the helper it is of. */
   private readonly lists = new Map<string | undefined, string>();
   private ids = 0;
@@ -93,7 +95,11 @@ export class TurnConversation {
         this.endThought();
     } else if (update.sessionUpdate === "agent_thought_chunk") {
       if (update.content.type === "text")
-        this.thinking(update.content.text, moment);
+        this.thinking(
+          update.content.text,
+          moment,
+          update.messageId ?? undefined,
+        );
     } else if (update.sessionUpdate === "plan")
       this.todo(update.entries, moment);
     else if (
@@ -103,14 +109,24 @@ export class TurnConversation {
       this.todo(update.plan.entries, moment);
   }
 
-  private thinking(text: string, moment: Moment): void {
+  /** `message` is the agent's id of the thought the text is a piece of, when it says one. */
+  private thinking(
+    text: string,
+    moment: Moment,
+    message: string | undefined,
+  ): void {
     if (
       this.thought !== undefined &&
       this.thought.moment.parent !== moment.parent
     )
       this.endThought();
-    if (this.thought === undefined) this.thought = { text, moment };
-    else this.thought.text += text;
+    if (this.thought === undefined) this.thought = { text, moment, message };
+    else {
+      // Codex sends a heading for each of its thoughts, and nothing between them.
+      if (this.thought.message !== message) this.thought.text += "\n\n";
+      this.thought.text += text;
+      this.thought.message = message;
+    }
   }
 
   private endThought(): void {
@@ -271,21 +287,18 @@ export class TurnConversation {
 
   private resultOf(call: Call, reported: Reported): CallResult {
     const { kind, exitCode, parts, changes } = cameBack(call.kind, reported);
-    const all: CamePart[] =
-      changes.length === 0
-        ? parts
-        : [
-            {
-              text: this.json(
-                changes.map((c) => ({ ...c, path: this.place(c.path) })),
-              ),
-            },
-            ...parts,
-          ];
+    const came = parts.map((part) => this.part(part, call.secret));
+    if (changes.length > 0) {
+      // The secrets of each text are replaced in it: the JSON of them is not searched again.
+      const text = this.json(
+        changes.map((c) => ({ ...c, path: this.place(c.path) })),
+      );
+      came.unshift(call.secret ? this.secret(text) : this.text(text));
+    }
     return {
       kind,
       ...(exitCode !== undefined && { exitCode }),
-      parts: all.map((part) => this.part(part, call.secret)),
+      parts: came,
     };
   }
 

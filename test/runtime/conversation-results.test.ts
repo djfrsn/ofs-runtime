@@ -4,7 +4,7 @@
  * in a turn"): the record in the log, the file of each turn and how long it stays, the routes that
  * give it, and the places it never reaches. A scripted agent, a scratch home, no model.
  */
-import { existsSync, readdirSync, statSync, utimesSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import { describe, expect, it } from "vitest";
@@ -287,6 +287,35 @@ describe("the server", () => {
       const other = `/api/task/${id}/conversation/e-abcdefgh/1`;
       expect((await http(port, other)).status).toBe(404);
     });
+  });
+
+  it("says that results could not be kept when their file went during the turn (AC5)", async () => {
+    const t = await setup();
+    t.fail(() => {
+      for (const name of t.files()) rmSync(join(t.folder, name));
+    });
+    const id = await t.task();
+    expect(t.completed(id).payload.conversation).toMatchObject({
+      entries: 7,
+      bytes: 0,
+    });
+    await served(t.env, async (port) => {
+      const [turn] = (await conversationOf(port, id)).turns;
+      expect(turn?.notKept).toBeUndefined();
+      const [thinking, todo, first, , , secret] = turn?.entries ?? [];
+      const lost = { notKept: { why: "not-written" } };
+      expect(thinking).toMatchObject({ text: lost });
+      expect(todo).toMatchObject({ list: lost });
+      expect(first).toMatchObject({ input: lost, result: { parts: [lost] } });
+      // What was not kept for another reason still says that one.
+      expect(secret).toMatchObject({
+        result: { parts: [{ notKept: { why: "secret-file" } }] },
+      });
+      const content = `/api/task/${id}/conversation/${turn?.event}/1`;
+      const { body } = await http(port, content);
+      expect(body).toBe("Not kept: it could not be written to disk.");
+    });
+    expect((await t.ofs(["verify", id])).code).toBe(0);
   });
 
   it("says of a turn without results that none are kept (AC5)", async () => {

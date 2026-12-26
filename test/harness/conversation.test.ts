@@ -108,6 +108,20 @@ describe("a turn that thinks, plans, reads, changes and runs", () => {
     ]);
   });
 
+  it("keeps two thoughts apart that come one after the other (AC1)", () => {
+    const sink = new MemorySink();
+    const { conversation } = played(
+      [
+        thought("**Counting", "1"),
+        thought(" pairs**", "1"),
+        thought("**Summing**", "2"),
+      ],
+      sink,
+    );
+    expect(conversation).toHaveLength(1);
+    expect(sink.file.toString()).toBe("**Counting pairs**\n\n**Summing**");
+  });
+
   it("says which call a helper agent's calls are of", () => {
     const { conversation } = played(
       [
@@ -246,6 +260,81 @@ describe("a secret in what came back (AC3)", () => {
     expect(kept(`here: ${key}`)).toBe("here: <credential>");
   });
 
+  it.each([
+    [
+      "[default]\naws_secret_access_key = wJalr/K7+x=\nregion = eu",
+      "region = eu",
+    ],
+    ['{"SecretAccessKey": "wJalr/K7+x=", "UserName": "ann"}', "ann"],
+    ['{"text":"{\\"password\\":\\"wJalr/K7+x=\\",\\"port\\":1}"}', "port"],
+    ["DB_PASSWORD=wJalr/K7+x= npm start", "npm start"],
+    ["db:\n  password: wJalr/K7+x= and more\n  port: 1", "port: 1"],
+    ["const secret_key = 'wJalr/K7+x=';\nrun();", "run();"],
+    ["private_key: wJalr/K7+x=", "private_key"],
+    ["PASSWORD={wJalr", "PASSWORD="],
+    ["Server=db;Password=wJalr;", "Server=db"],
+  ])("is the value of a name that says so (AC3): %s", (output, stays) => {
+    const kept = one(run("show", output)).sink.file.toString();
+    expect(kept).not.toMatch(/wJalr|and more/);
+    expect(kept).toContain("<credential>");
+    expect(kept).toContain(stays);
+  });
+
+  it("leaves a change whole JSON that types a password, and hides one that sets it (AC3, AC4)", () => {
+    const type = "interface Login {\n  password: string;\n}\n";
+    const set = "DB_PASSWORD=wJalr/K7+x=\n";
+    const { sink, result } = one(change("a.ts", set, type));
+    expect(JSON.parse(sink.text(result.parts[0] ?? {}))).toEqual([
+      { path: "a.ts", oldText: "DB_PASSWORD=<credential>\n", newText: type },
+    ]);
+  });
+
+  it.each([
+    ['{"url":"db?password=wJalr","n":1}', { url: "db?password=<credential>" }],
+    [
+      '{"text":"password: string;\\n}","n":1}',
+      { text: "password: string;\n}" },
+    ],
+    [
+      '{"text":"password=wJalr\\nport=1","n":1}',
+      { text: "password=<credential>\nport=1" },
+    ],
+    [
+      '{"text":"\\"password\\": Secret;\\n","n":1}',
+      { text: '"password": "<credential>"\n' },
+    ],
+  ])("ends in JSON where its text ends (AC3): %s", (json, expected) => {
+    const { sink, result } = one(run("show", `${json}\nExit code: 1`));
+    const [line = ""] = sink.text(result.parts[0] ?? {}).split("\n");
+    expect(JSON.parse(line)).toEqual({ ...expected, n: 1 });
+  });
+
+  it("is replaced so that JSON stays JSON, a number too (AC3)", () => {
+    const rawOutput = '{"password":314159,"secret_key":"a\\"b","n":[1]}';
+    const { sink, result } = one(call("a", {}, { rawOutput }));
+    expect(JSON.parse(sink.text(result.parts[0] ?? {}))).toEqual({
+      password: "<credential>",
+      secret_key: "<credential>",
+      n: [1],
+    });
+  });
+
+  it.each([
+    "function login(name: string, password: string): void {",
+    "const user = { password: req.body.password, id };",
+    "password = hash(input);",
+    "this.password = password;",
+    "  password: hashedPassword,",
+    "  privateKey: KeyObject;",
+    'if (password === "") return;',
+    '{"password":{"type":"string"}}',
+    "DB_PASSWORD=${DB_PASSWORD}",
+    "passwords: 3 changed",
+    '{"password":"","port":1}',
+  ])("is not code that speaks of one (AC4): %s", (output) => {
+    expect(one(run("show", output)).sink.file.toString()).toContain(output);
+  });
+
   it("is replaced before a large result is cut, so no half of one stays", () => {
     const at = 100_000 - 8;
     const text = `${"x".repeat(at)}${VALUE}${"y".repeat(500_000)}`;
@@ -295,22 +384,62 @@ describe("a secret file (AC4)", () => {
     expect(kept).not.toContain(SECRET);
   });
 
-  it.each([
+  it.each<[string, SessionUpdate[]]>([
     ["an example of one", read(`${CWD}/.env.example`, "PORT=")],
-    ["a filter of jq", run("jq '.key' a.json && jq .a.key b.json", "1")],
-    ["a word that is searched for", run("grep -rn credentials docs", "1")],
-    ["what a program is started with", run("node --env-file=.env a.js", "1")],
-  ])("is not %s", (_, updates) => {
+    ["a source file named after a key", read(`${CWD}/src/keyboard.ts`, "1")],
+    ...[
+      "cat src/keyboard.ts src/key.ts",
+      "jq '.key' a.json && jq .a.key b.json",
+      "jq -r '.items[] | .tls.key' a.json",
+      "gh api user --jq .a.key",
+      "grep credentials src/",
+      "grep -rn credentials docs",
+      "cd ~/.aws && grep -A 3 -n credentials notes.md | head",
+      "rg -g '*.ts' -e credentials src",
+      "grep -rn -e port -e credentials src",
+      "rg '\\.key' src",
+      "sed -n '/credentials/p' notes.md",
+      "npm test credentials",
+      'cd app && git commit -m "credentials"',
+      "cd ~/.aws && ls -l credentials",
+      "node --env-file=.env a.js",
+      "env A=1 node --env-file .env a.js",
+      "docker compose --env-file .env -f config.yml up -d",
+      "docker compose --env-file .env.example config",
+    ].map((command): [string, SessionUpdate[]] => [command, run(command, "1")]),
+  ])("is not %s (AC4)", (_, updates) => {
     expect(one(updates).result.parts[0]?.notKept).toBeUndefined();
   });
 
-  it.each(["cat .env*", "cat ~/.aws/credentials", "openssl rsa -in a.key"])(
-    "is named by %s",
-    (command) => {
-      const [part] = one(run(command, SECRET)).result.parts;
-      expect(part?.notKept).toBe("secret-file");
-    },
-  );
+  it.each([
+    "cat .env*",
+    "cat ~/.aws/credentials",
+    "openssl rsa -in a.key",
+    "cd ~/.aws && cat credentials",
+    "cd ~/.aws; python3 -c \"print(open('credentials').read())\"",
+    "cd /srv/shop\nsudo head -5 credentials | tail -1",
+    "/bin/zsh -lc 'cd ~/.aws && cat credentials'",
+    "while read l; do echo $l; done < credentials",
+    "grep key credentials",
+    "grep --regexp=DB .env",
+    "grep -e'^DB' .env",
+    "grep --file=words .env",
+    "grep -f words .env",
+    'echo "$(cat .secret.key)"',
+    "cat .secret.key",
+    "cat .key",
+    "openssl rsa -in .secret.key",
+    "docker compose --env-file .env config",
+    "docker compose --env-file .env \\\n  config",
+    "docker compose config --env-file=.env | grep DB",
+    "docker run --rm --env-file .env alpine env",
+    "docker run --env-file .env alpine sh -c 'printenv | sort'",
+    'node --env-file=.env -e "console.log(process.env)"',
+  ])("is printed by %s (AC2)", (command) => {
+    const { sink, result } = one(run(command, SECRET));
+    expect(result.parts).toMatchObject([{ notKept: "secret-file" }]);
+    expect(sink.file.toString()).not.toContain(SECRET);
+  });
 });
 
 describe("the driver", () => {
