@@ -119,6 +119,11 @@ groups:
     title: 'Conversation results: thinking with Claude Code, three secret-file gaps'
     after:
     - X-conversation-results
+  - key: X-conversation-thinking
+    title: 'Conversation: thinking as the highlight, calls folded between thoughts'
+    after:
+    - X-conversation-entries
+    note: Owner approved 12-26; drawing AV7mQUUgrgVVN52QDgzPJ4
 - group: merged-to-running
   title: From merged to running
   tasks:
