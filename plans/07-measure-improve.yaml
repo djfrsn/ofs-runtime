@@ -56,10 +56,9 @@ groups:
     title: Test a proposed change with a benchmark before you ship it
   - key: X-old-signals
     title: Remove the automatic counts of old problems
-    note: Approved; starts after the experimental switch and the page fixes
-    by: person
+    note: Approved
     after:
-    - X-experimental
+    - X-sidebar-counts
   - key: X-complaints-rank
     title: 'Sort agents'' complaints: a kind, one row per problem, worst first'
   - key: X-complaints-page
