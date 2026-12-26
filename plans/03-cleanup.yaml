@@ -72,6 +72,7 @@ groups:
   - key: X-doctor-browser
     title: ofs doctor says what browser checks need
     note: Failed PC task t-9z4xsp, 12-26
+    done: true
 releases:
 - needs:
   - choices
