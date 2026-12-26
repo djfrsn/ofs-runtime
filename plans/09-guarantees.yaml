@@ -12,6 +12,9 @@ groups:
     title: Switched-off buttons work, such as Measure again
   - key: X-guarantees-limit
     title: A notice when a task is over its spending limit
+  - key: X-required-tests
+    title: A task can say which kinds of tests it requires, or none
+    note: Design with the first property tests; builds on the proof plan
 - group: hill-climbing
   title: Hill climbing
   tasks:
