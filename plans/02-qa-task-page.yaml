@@ -238,6 +238,7 @@ groups:
     title: 'Blueprint: optional group labels on stages, with boxes that open and close'
     after:
     - X-blueprint-drawing
+    done: true
   - key: X-blueprint-match
     title: 'Blueprint page matches its drawing: lines, the covering control, phone width, colours'
     after:
