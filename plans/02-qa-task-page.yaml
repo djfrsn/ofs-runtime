@@ -103,6 +103,7 @@ groups:
     - X-task-fixes
     - X-worker-icons
     note: Owner's brief 12-26, high priority
+    done: true
   - key: X-stage-page
     title: 'The stage page: same frame for every kind of stage, the conversation opens in place'
     after:
