@@ -93,7 +93,7 @@ const seen = (page: Page, part: string) =>
  */
 const FRAME_ALONE = { reading: true } as const;
 
-/** What goes away by itself, a toast after 5 seconds: each scheme is read on a visit of its own. */
+/** What goes away by itself, the toast of a gate after 6 seconds: each scheme is read on a visit of its own. */
 const PASSING = new Set(["gate-opens", "gates-open"]);
 
 /** The state says itself in words, axe finds nothing, and nothing is wider than the page. */

@@ -284,7 +284,7 @@ Rules they share:
 | `Popover` | A little content or a few controls that belong to one button, with the page still in use | For a decision that must be made first: `Dialog` |
 | `ListPopover` with `PopoverRows` | A few links behind the button that counts them, with a link to the page that lists them all at the end. The arrow keys move in it; a long list scrolls inside it and a long title is cut. It may change while it is open: the focus stays in it, at the same place | For several things to choose one from in a form: `Select`. For content that is not a list of links: `Popover` |
 | `Dialog` | A decision that has to be made before going on. It holds the focus, Escape closes it, and the focus returns to its button. One that no button opens (the list of the shortcuts) is given `shown`, and the focus returns to where it was | For news (`Toast`), or for content a person compares with the page |
-| `Toast` | News of something that just happened, with the word of its state. It goes by itself. Five are shown at once: with more, the oldest are hidden until there is room. One with the `id` of another replaces it whole. It may have one link, to where the thing itself stays | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
+| `Toast` | News of something that just happened, with the word of its state. It goes by itself. Five are shown at once: with more, the oldest are hidden until there is room. One with the `id` of another replaces it whole. With `inSight` its time runs only while a person can see it, also behind another window, and only the pointer or the keyboard focus on that one toast stops it. It may have one link, to where the thing itself stays | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
 | `Card` | One thing among others like it; a `line` for a line or two over the full width | Around a whole page, or inside another card |
 | `Section` | A named part of a page, with a heading and what belongs to all of it at the end of the heading's line. On a page of cards it is a `list` over rows, or a `thing`, one of several, with a quieter line under its name and, `before` it, its tile, a picture; `to` makes the name a link; as `rows` it has no padding of its own, a line under its head and between its children, which reach from edge to edge (what is no row stands in a `Words`); `foot` is one quiet line under all of it, or with `footLook="sentence"` a sentence that may wrap. A `group` is a heading over several cards, with no box of its own | Without a name for it: `Card`, or only space |
 | `Divider` | Two groups in one box that space alone does not part; `tight` between two lines, `quiet` over the last line of a card | Between cards, or between the rows of a list |
@@ -390,7 +390,11 @@ bar, and the page area under it.
   before the pill say so ("Paused since 10:42 · retrying", "Never connected · retrying"), and the
   pill and the version stay where they are; live, the bar says nothing of it.
 - **A gate that opens while the page is open** is one toast with the name of its task and a link to
-  it; several that open together are one toast with their number and a link to the Inbox.
+  it; several that open together are one toast with their number and a link to the Inbox. There is never
+  more than one: a newer one takes its place. It goes after a person could see it for six seconds
+  (while the pointer or the keyboard focus is on it, and in a tab that is not visible, the time stands
+  still; behind another window it runs), and at once when none of its gates is open any more. What
+  stays is the count in the sidebar.
 - **A page that cannot be loaded** is its title, one sentence that says what happened, and one button,
   "Reload" (`CannotLoad` of `page-missing.tsx`): no badge, no command, and nothing a person would
   have to do to the server.

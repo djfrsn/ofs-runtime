@@ -6,6 +6,7 @@ import { Toast as Base } from "@base-ui/react/toast";
 import type { ReactNode, RefObject } from "react";
 import { IconButton } from "./button.tsx";
 import { Icon } from "./icon.tsx";
+import { useInSight } from "./in-sight.ts";
 import { Link } from "./link.tsx";
 import { wordOf } from "./pill.tsx";
 import type { Place } from "./place.ts";
@@ -32,6 +33,12 @@ export interface ToastMessage {
   readonly id?: string;
   /** Milliseconds until it goes; 0 keeps it. Base UI's 5 seconds without it. */
   readonly timeout?: number;
+  /**
+   * Instead of `timeout`: milliseconds a person can see it until it goes. They stand still while the
+   * page is not visible and while the pointer or the keyboard focus is on this toast. Base UI's own
+   * time also stands still while another window is in front, and for all toasts at once.
+   */
+  readonly inSight?: number;
 }
 
 /** What Base UI carries for us from the message to its toast. */
@@ -39,46 +46,68 @@ interface ToastData {
   readonly state: State;
   readonly word: string;
   readonly link: ToastLink | undefined;
+  readonly inSight: number | undefined;
 }
 
 /** Shows a toast in the `ToastProvider` around the caller. */
 export function useToast(): (message: ToastMessage) => void {
   const { add } = Base.useToastManager<ToastData>();
-  return ({ state, word, id, title, description, timeout, link }) => {
+  return ({ state, word, id, title, description, link, ...time }) => {
+    const { inSight } = time;
+    const timeout = inSight === undefined ? time.timeout : 0;
     // Base UI lays a second toast with the same id over the first: what is not named here would stay.
-    const data = { state, word: wordOf(state, word), link };
+    const data = { state, word: wordOf(state, word), link, inSight };
     add({ id, title, description, timeout, data });
   };
+}
+
+/** Takes the toast with this id away; nothing happens when it has gone. */
+export function useCloseToast(): (id: string) => void {
+  return Base.useToastManager<ToastData>().close;
+}
+
+type Shown = ReturnType<
+  typeof Base.useToastManager<ToastData>
+>["toasts"][number];
+
+function ToastCard({ toast }: { readonly toast: Shown }) {
+  const { close } = Base.useToastManager<ToastData>();
+  const held = useInSight({
+    time: toast.data?.inSight,
+    // Every message has data of its own, also one that takes the place of another.
+    of: toast.data,
+    out: toast.limited === true || toast.transitionStatus === "ending",
+    end: () => close(toast.id),
+  });
+  return (
+    <Base.Root
+      toast={toast}
+      swipeDirection={[]}
+      className="kit-toast"
+      {...held}
+    >
+      {/* It runs while it is shown: what has ended is another toast. */}
+      <StateMark state={toast.data?.state ?? "none"} live />
+      <div className="kit-toast-text">
+        <Base.Title className="kit-toast-title" render={<p />} />
+        <div className="kit-toast-more">
+          <span className="kit-toast-word">{toast.data?.word}</span>
+          <Base.Description render={<span />} />
+        </div>
+        {toast.data?.link !== undefined && <Link {...toast.data.link} />}
+      </div>
+      <Base.Close
+        aria-hidden={false}
+        render={<IconButton label="Close" icon={<Icon name="close" />} />}
+      />
+    </Base.Root>
+  );
 }
 
 /** The newest is on top and the others keep their place under it. */
 function ToastList() {
   const { toasts } = Base.useToastManager<ToastData>();
-  return toasts.map((toast) => {
-    return (
-      <Base.Root
-        key={toast.id}
-        toast={toast}
-        swipeDirection={[]}
-        className="kit-toast"
-      >
-        {/* It runs while it is shown: what has ended is another toast. */}
-        <StateMark state={toast.data?.state ?? "none"} live />
-        <div className="kit-toast-text">
-          <Base.Title className="kit-toast-title" render={<p />} />
-          <div className="kit-toast-more">
-            <span className="kit-toast-word">{toast.data?.word}</span>
-            <Base.Description render={<span />} />
-          </div>
-          {toast.data?.link !== undefined && <Link {...toast.data.link} />}
-        </div>
-        <Base.Close
-          aria-hidden={false}
-          render={<IconButton label="Close" icon={<Icon name="close" />} />}
-        />
-      </Base.Root>
-    );
-  });
+  return toasts.map((toast) => <ToastCard key={toast.id} toast={toast} />);
 }
 
 export function ToastProvider(props: {

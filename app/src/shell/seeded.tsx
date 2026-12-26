@@ -22,7 +22,7 @@ export function SeededShell({ state }: { readonly state: string }) {
         {ALL_STATES}
       </main>
     );
-  const { services, openGates, breakStream, returnStream } = server;
+  const { services, openGates, closeGate, breakStream, returnStream } = server;
   return (
     <div className="seeded">
       <div className="seeded-window">
@@ -35,6 +35,9 @@ export function SeededShell({ state }: { readonly state: string }) {
         </Button>
         <Button dense onClick={() => openGates(3)}>
           Three gates open
+        </Button>
+        <Button dense onClick={() => closeGate()}>
+          The gate is answered
         </Button>
         <Button dense onClick={breakStream}>
           The stream breaks

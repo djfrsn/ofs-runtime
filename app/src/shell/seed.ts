@@ -38,6 +38,7 @@ import {
 } from "./seed-factories.ts";
 import type { SeedNumbers } from "./seed-headlines.ts";
 import { headlinesIn, NUMBER_STATES } from "./seed-headlines.ts";
+import { type GatesChanged, withGates, withoutNewest } from "./seed-gates.ts";
 import { recentsOf } from "./seed-recents.ts";
 import type { Services } from "./services.ts";
 
@@ -243,8 +244,6 @@ function differenceOf(
   return { name, at, page, answers, stream, experimental };
 }
 
-const TASKS = ["checkout-limits", "search-index", "gift-message"];
-
 /** The whole answer of `/api/overview`, as the Dashboard reads it too. */
 function overviewOf(seed: Seed): OverviewResponse {
   const all = seed.factories.map(({ hidden, name, running, ...of }, place) => ({
@@ -325,6 +324,8 @@ export interface SeededServer {
   readonly said: readonly Notice[];
   /** That many gates of the first factory open, and the stream tells of each. */
   readonly openGates: (count: number) => void;
+  /** The gate that opened last is answered, or `ended`: its task ends. The stream tells of it. */
+  readonly closeGate: (ended?: boolean) => void;
   /** These tasks of the first factory run from now on and no other, and the stream tells of it. */
   readonly runTasks: (ids: readonly string[]) => void;
   readonly breakStream: () => void;
@@ -350,28 +351,19 @@ export function seededServer(
     for (const stream of streams) stream.say(type, data);
   };
 
-  function openGates(count: number): void {
-    if (first === undefined) return;
-    const opened = Array.from({ length: count }, (_, at) => {
-      const number = overview.gates.length + at;
-      const name = TASKS[at % TASKS.length] ?? "gift-message";
-      return madeUpGate(first, `new${number}`, { name });
-    });
-    overview = {
-      ...overview,
-      gates: [...overview.gates, ...opened],
-      factories: overview.factories.map((one) =>
-        one.id === first.id
-          ? { ...one, openGates: one.openGates + count }
-          : one,
-      ),
-    };
-    for (const { taskId } of opened)
-      sayAll(
-        "append",
-        JSON.stringify({ factoryId: first.id, taskId, type: "gate.opened" }),
-      );
+  /** The answer from now on, with an event of each of these gates. */
+  function gatesAre({ next, gates }: GatesChanged, type: string): void {
+    overview = next;
+    for (const { factory, taskId } of gates)
+      sayAll("append", JSON.stringify({ factoryId: factory.id, taskId, type }));
   }
+  const openGates = (count: number) =>
+    gatesAre(withGates(overview, count), "gate.opened");
+  const closeGate = (ended = false) =>
+    gatesAre(
+      withoutNewest(overview),
+      ended ? "task.cancelled" : "gate.answered",
+    );
 
   function runTasks(ids: readonly string[]): void {
     if (first === undefined) return;
@@ -474,6 +466,7 @@ export function seededServer(
       pluginPages: seed.pluginPages,
     },
     openGates,
+    closeGate,
     runTasks,
     breakStream: () => sayAll("error"),
     returnStream: () => sayAll("hello"),

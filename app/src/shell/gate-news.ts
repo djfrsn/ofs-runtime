@@ -2,10 +2,15 @@
 import { useEffect, useRef } from "react";
 import type { OpenGate } from "../data/reads.ts";
 import { besideTitle, titledOf } from "../data/title.ts";
-import { type ToastMessage, useToast } from "../kit/toast.tsx";
+import { type ToastMessage, useCloseToast, useToast } from "../kit/toast.tsx";
 import { pageAddress, taskAddress } from "./address.ts";
 import { type Notice, noticesKept } from "./notices.ts";
 import { useServices } from "./services.ts";
+
+/** The one toast of gates: a newer one takes the older one's place. */
+const TOAST = "gate-news";
+/** How long a person can see it before it goes; the sidebar's count is what stays. */
+const IN_SIGHT_MS = 6000;
 
 const titled = (gate: OpenGate) =>
   titledOf({ ...gate, id: gate.taskId, title: gate.taskTitle });
@@ -70,24 +75,39 @@ function noticeOf(
   };
 }
 
-/** Shows it. The gates that were open when the page was opened are no news. */
+/**
+ * Shows it, and takes it away when none of its gates is open any more, whoever answered them or
+ * ended their tasks. The gates that were open when the page was opened are no news. The sidebar
+ * counts the same `gates`, so its count has a gate before the toast says it.
+ */
 export function useGateNews(
   gates: readonly OpenGate[] | undefined,
   here: string | undefined,
 ): void {
   const show = useToast();
+  const close = useCloseToast();
   const { notices, openStorage, addresses } = useServices();
   const known = useRef<ReadonlySet<string> | null>(null);
+  /** The gates the last toast is of, until it is taken away. */
+  const said = useRef<readonly string[]>([]);
   useEffect(() => {
     if (gates === undefined) return;
     const before = known.current;
-    known.current = new Set(gates.map(({ id }) => id));
+    const open = new Set(gates.map(({ id }) => id));
+    known.current = open;
     if (before === null) return;
     const opened = gates.filter(({ id }) => !before.has(id));
     const news = gateNews(opened, here);
-    if (news === undefined) return;
-    show(news);
+    if (news === undefined) {
+      if (said.current.length === 0 || said.current.some((id) => open.has(id)))
+        return;
+      said.current = [];
+      close(TOAST);
+      return;
+    }
+    said.current = opened.map(({ id }) => id);
+    show({ ...news, id: TOAST, inSight: IN_SIGHT_MS });
     if (noticesKept(openStorage) && notices.allowed() === "granted")
       notices.show(noticeOf(news, opened, addresses.go));
-  }, [gates, here, show, notices, openStorage, addresses]);
+  }, [gates, here, show, close, notices, openStorage, addresses]);
 }

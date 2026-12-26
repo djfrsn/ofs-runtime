@@ -146,7 +146,7 @@ describe("the tests that reach a change", () => {
 
 /** Browser tests of what every page has, or of the parts on the workbench: they run after the merge. */
 const OF_NO_PAGE =
-  /^(?:arrows|change|checkpoints-pane|controls|data-parts|factory-numbers|first-load|first-run|load|new-build|no-ring|phone-width|sections|shell|shortcuts|walkthrough|workbench)(?:-(?:closing|dark|dark-second|keyboard|motion|moves|second|states))?$/;
+  /^(?:arrows|change|checkpoints-pane|controls|data-parts|factory-numbers|first-load|first-run|load|new-build|no-ring|phone-width|sections|shell|shortcuts|walkthrough|workbench)(?:-(?:closing|dark|dark-second|keyboard|motion|moves|second|states|toasts))?$/;
 
 describe("the browser tests of a page", () => {
   const files = readdirSync(join(ROOT, NEXT)).map((name) => `${NEXT}/${name}`);
