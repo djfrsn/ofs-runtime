@@ -1,3 +1,4 @@
+// @module-tag protection
 /** Which earlier pass of a check a new delivery may count (docs/delivery.md, "What is tried again"). */
 import { expect, it } from "vitest";
 import { passedBefore } from "../../src/exec/check-again.js";

@@ -95,6 +95,23 @@ describe("the checkpoint and a new test file", () => {
     });
   });
 
+  it("is not one that a merge of a newer main brought, whatever base is named", () => {
+    const { repo, add, checkpoint } = workspace();
+    git(repo, "checkout", "-q", "-b", "newer");
+    add("test/of-main.test.ts", "new\n");
+    git(repo, "add", ".");
+    git(repo, "commit", "-m", "on main");
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+    git(repo, "checkout", "-q", "-");
+    git(repo, "merge", "-q", "--no-ff", "-m", "take in main", "newer");
+    expect(checkpoint().err).not.toContain("names its group");
+    add("test/own.test.ts", "new\n");
+    const { status, err } = checkpoint();
+    expect(status).toBe(1);
+    expect(err).toContain("test/own.test.ts: a new test file");
+    expect(err).not.toContain("of-main");
+  });
+
   it("passes with a group, and so does an older file that is changed, moved or removed without one (AC2)", () => {
     const { repo, add, checkpoint } = workspace();
     for (const group of ["data", "protection", "ordinary"])

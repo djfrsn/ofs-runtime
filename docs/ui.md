@@ -517,7 +517,7 @@ when every group and task it needs is done. This repository's releases read the 
 always from the files and never from the queue ([`releasing.md`](releasing.md#the-plan-files)).
 
 The files and the commits are read once for each commit the branches name and kept in the server's
-memory. With 300 tasks and 3,000 commits the first answer took 456 ms and the next ones 6 ms (one
+memory; where git could not give one of the files, the files are read again for the next answer. With 300 tasks and 3,000 commits the first answer took 456 ms and the next ones 6 ms (one
 run on 2026-12-25, on a busy Mac). While a page is connected the server looks at each check of the
 logs whether a branch moved, or every two seconds where only git can read the checkout's branches, and
 announces it on the event stream as `plans`, with the factory's id. A change of the queue is announced in the same way. A change of a task is announced by its events.
@@ -528,7 +528,9 @@ A runner that stops is announced by nothing, so the page asks again every 30 sec
 `plans-home.ts`, and `factory/release/plans.mjs`, for the releases of this repository, uses `read.ts`, `landed.ts` and
 `view.ts` as built. The tab [Drafts](ui/tasks.md#the-drafts) is in `app/src/plans/` too: move what they need first. Then delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-queue.test.ts`,
 `test/ui/plans-home.ts`, `app/src/plans/`, `app/src/styles/tokens/parts/plans.css`, `test/browser/next/plans.test.ts` and this
-section, and take out what names them: the route in `routes.ts`, the watch in `live.ts`, the kind
+section, `docs/decisions/plan-data.md` too, and take out what names them: the sentence on the plan among the rules of
+what the control room reads, further down here, and the link in [`queue.md`](queue.md#reading-it); the route in `routes.ts`, the watch in `live.ts` and the
+sentence on `plans` in its head, the kind
 `plans` in `app/src/data/live.ts`, its test and `stale.ts`, `PlanTabs` in the Tasks page, `PlanWay` in
 the Dashboard, the states of both in their `.bench.ts` files, tests and `test/browser/next/`, the folder in
 `app/src/kit/values.test.ts`, and what the documents of the two pages say of it.

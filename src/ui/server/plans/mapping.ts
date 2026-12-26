@@ -3,7 +3,7 @@ import { z } from "zod";
 import { parseYamlMapping } from "../../../load/yaml.js";
 import type { Diagnostic, JsonObject } from "../../../model/types.js";
 
-/** The most characters of one file. */
+/** The most bytes of one file. */
 const MOST = 256 * 1024;
 
 /** A list that a person may have left empty, or out. */
@@ -18,7 +18,7 @@ export function mappingIn(
   file: string,
   content: string,
 ): { data: JsonObject } | { reason: string } {
-  if (content.length > MOST) return { reason: "it is too large" };
+  if (Buffer.byteLength(content) > MOST) return { reason: "it is too large" };
   const problems: Diagnostic[] = [];
   const options = { file, emptyIsObject: false };
   const data = parseYamlMapping(content, options, problems);

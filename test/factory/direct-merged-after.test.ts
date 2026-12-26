@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * That no note of a moved branch can move a base (`factory/land/direct.mjs`, docs/delivery.md,
  * "Landing on the factory's own check"): what a direct landing does with the notes it finds.

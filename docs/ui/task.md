@@ -254,7 +254,7 @@ A thing the task's record does not have has no row. Who is looking at the gate, 
 the row **Looking**.
 
 Of **several gates** that wait one is shown, the oldest first, with "1 of 2" and the ways to the
-others; what was written in one is still there on the way back, and the one that is shown takes the
+others; what was written in one is still there on the way back, and the one stepped to takes the
 focus. A task that failed and looks finished
 asks that [over the page](#a-task-that-looks-finished) instead, and has the message box.
 
