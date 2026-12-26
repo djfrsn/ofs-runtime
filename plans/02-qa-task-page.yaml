@@ -156,6 +156,7 @@ groups:
     title: Each worker of a visit opens its own conversation in the timeline
     after:
     - X-conversation-near
+    done: true
 - group: merged-to-running
   title: From merged to running
   tasks:
