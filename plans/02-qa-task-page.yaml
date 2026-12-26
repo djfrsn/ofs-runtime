@@ -255,6 +255,9 @@ groups:
   - key: X-linux-shards
     title: Linux test shards well under their time limit
     note: 'Architect''s finding 12-26: 239 of 240 s'
+  - key: X-reply-menu-test
+    title: Worker menu test of the message box passes every time
+    note: Failed one run in two under load for three agents, 12-26
 - group: core-pages
   title: Every core page
   tasks:
