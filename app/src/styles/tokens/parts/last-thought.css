@@ -1,0 +1,7 @@
+/* Layer 3, for one part: what `kit/last-thought.css` alone uses, the thought a stage quotes. */
+:root {
+  --ofs-pad-last-thought: 9px 12px;
+  --ofs-size-last-thought-icon: 15px;
+  /* One line of its words: the icon stands in the middle of the first. */
+  --ofs-size-last-thought-line: 1lh;
+}

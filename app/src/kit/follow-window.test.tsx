@@ -202,3 +202,54 @@ test("what a press opened in it is not scrolled away", async () => {
   expect(area().scrollTop).toBe(0);
   expect(button()).not.toBeNull();
 });
+
+test("a row that is asked for is brought to the start with the focus, also one that came later, and held until a scroll", () => {
+  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  const asking = (count: number, goTo?: string, shows = "now") => (
+    <FollowWindow
+      label="Timeline"
+      rows={rowsOf(count)}
+      shows={{ count, shows }}
+      turned={undefined}
+      goTo={goTo}
+    >
+      {(shown) => (
+        <ol>
+          {rowsOf(shown.count).map((row) => (
+            <li key={row} id={row}>
+              {row} {shown.shows}
+            </li>
+          ))}
+        </ol>
+      )}
+    </FollowWindow>
+  );
+  const { rerender } = render(asking(20));
+  scrollTo(200);
+  // Who scrolled up does not see row 25, until it is asked for.
+  rerender(asking(40, undefined, "later"));
+  expect(screen.queryByText("row 25 later")).toBeNull();
+  rerender(asking(40, "row 25", "later"));
+  expect(area().scrollTop).toBe(2400);
+  expect(document.activeElement?.id).toBe("row 25");
+  // What stands over it is higher now: as if the row began 50 further down.
+  const add = (by: number) => {
+    const rows = [...document.querySelectorAll("li")];
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(
+      function (this: Element) {
+        const at = rows.findIndex((row) => row === this);
+        if (at < 0) return new DOMRect(0, 0, 9, HIGH);
+        return new DOMRect(0, at * ROW + by - area().scrollTop, 9, ROW);
+      },
+    );
+  };
+  add(50);
+  resize();
+  expect(area().scrollTop).toBe(2450);
+  // From a scroll by hand on, what is read is held instead.
+  fireEvent.wheel(area());
+  scrollTo(1050);
+  add(80);
+  resize();
+  expect(area().scrollTop).toBe(1080);
+});

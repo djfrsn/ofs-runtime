@@ -5,9 +5,9 @@ const MOST = 200;
  * The first words of a Markdown text on one line, without its marks: what stands for the text in a
  * row that is closed. It is drawn as words, never as markup.
  */
-export const firstWords = (text: string): string =>
+export const firstWords = (text: string, most = MOST): string =>
   text
-    .slice(0, 4 * MOST)
+    .slice(0, 4 * most)
     // The fence of a block of code, then what a line of a list, a quote or a heading begins with.
     .replaceAll(/^\s*(?:```|~~~).*$/gm, "")
     .replaceAll(/^\s*(?:(?:[#>]+|[-*+]|\d+[.)])\s+)+/gm, "")
@@ -15,4 +15,4 @@ export const firstWords = (text: string): string =>
     .replaceAll(/\*\*|__|`/g, "")
     .replaceAll(/\s+/g, " ")
     .trim()
-    .slice(0, MOST);
+    .slice(0, most);

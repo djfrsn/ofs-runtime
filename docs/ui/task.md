@@ -834,6 +834,18 @@ with "3 more" between them, which opens the rest in place. At the end of the row
 worker had a turn, an icon leads to the stage's page with `conversation=open` in the address, which
 asks it to show the conversation at once.
 
+**While an agent's stage runs**, an opened stage quotes the agent's last thought under what came of it: at
+the most two lines, from the thought's beginning, without its Markdown. The summary on the stage's page has the
+same quote under what is running now.
+
+- A press on it, or Enter, opens the conversation on the stage's page at that thought, which has the focus. The link says
+  which one: `thought=<row>` beside `conversation=open`. Once the page is there the address no longer has it.
+- A newer thought takes its place once it has words. The quote is two lines high also when its words fill one, so nothing under it moves.
+- Without a thought there is no quote and no room for one. A helper agent's thoughts are not quoted.
+- When the stage has ended the quote is gone and its outcome stands there.
+
+It is read from the visit's conversation (`last-thought.tsx`), and follows the live stream as that does.
+
 In what happened, beside that:
 
 - **A delivery** and a command are one row each, marked `runtime`. The row of a delivery that a
@@ -965,7 +977,8 @@ stays as it is.
   in this order, without the parts that have nothing to say:
   1. The stage's name and how the visit stands: "Completed in 21m 5s".
   2. The **summary**: what the visit came to, the facts of it, and who did it (the model, the worker,
-     the cost; or the person). While the stage is at work it says what is running now.
+     the cost; or the person). While the stage is at work it says what is running now, and under it
+     [the agent's last thought](#what-a-stage-did-delivery-review-waiting-conflict).
   3. The **conversation**, where an agent worked, with its number of turns.
   4. What only its kind of stage has (the table below).
   5. **Checks**, a row for each command with how it went and how long it took, which opens to the

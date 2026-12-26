@@ -8,7 +8,8 @@
  * (`/<factory>/tasks/<task>/events/<event>`), which opens the visit the event is of. Beside a view
  * stands the tab of the card about the task, `?side=artifacts` or `?side=metadata`, said only where
  * it is not the one the view opens with. `conversation=open`, beside a visit or an event, is the
- * conversation of that visit, opened in its page.
+ * conversation of that visit, opened in its page; `thought=<row>` with it is the thought to go to
+ * there, and leaves the address once that is done.
  */
 import { useCallback, useSyncExternalStore } from "react";
 import { taskAddress } from "../../shell/address.ts";
@@ -49,6 +50,8 @@ export interface TaskPlace {
   readonly side: TaskSide | undefined;
   /** The conversation of the visit is open. */
   readonly conversation: boolean;
+  /** The thought of that conversation to go to, by the id of its row. */
+  readonly thought: string | undefined;
 }
 
 const sideWith = (view: TaskView): TaskSide =>
@@ -59,6 +62,7 @@ export const sideOf = ({ view, side }: TaskPlace): TaskSide =>
   side ?? sideWith(view);
 
 const CONVERSATION = "conversation";
+const THOUGHT = "thought";
 const HERE = "http://control-room.invalid";
 
 const visitIn = (said: string | null) =>
@@ -75,6 +79,7 @@ export function readTaskPlace(address: string): TaskPlace {
     stage: visitIn(searchParams.get("stage")),
     open: visitIn(searchParams.get("open")),
     conversation: searchParams.get(CONVERSATION) === "open",
+    thought: searchParams.get(THOUGHT) ?? undefined,
   };
 }
 
@@ -88,6 +93,7 @@ export function taskPlaceAddress(
   if (place.stage !== undefined) {
     search.set("stage", String(place.stage));
     if (place.conversation === true) search.set(CONVERSATION, "open");
+    if (place.thought !== undefined) search.set(THOUGHT, place.thought);
   } else {
     const { view = "timeline", doc, side } = place;
     if (view !== "timeline") {
@@ -132,10 +138,38 @@ export function useConversation(): readonly [boolean, (open: boolean) => void] {
     (open: boolean) => {
       const here = new URL(addresses.current(), HERE);
       if (open) here.searchParams.set(CONVERSATION, "open");
-      else here.searchParams.delete(CONVERSATION);
+      else {
+        here.searchParams.delete(CONVERSATION);
+        here.searchParams.delete(THOUGHT);
+      }
       addresses.replace(here.pathname + here.search + here.hash);
     },
     [addresses],
   );
   return [readTaskPlace(address).conversation, turn];
+}
+
+/**
+ * The thought the address asks to go to in the conversation of the visit, the way to ask for one on
+ * the page that is open, and what is to be called once it was gone to: the address then no longer
+ * names it, so that asking for the same one goes there again. None makes an entry of the history.
+ */
+export function useAskedThought() {
+  const { addresses } = useServices();
+  const address = useSyncExternalStore(addresses.follow, addresses.current);
+  const open = useCallback(
+    (thought: string) => {
+      const here = new URL(addresses.current(), HERE);
+      here.searchParams.set(CONVERSATION, "open");
+      here.searchParams.set(THOUGHT, thought);
+      addresses.replace(here.pathname + here.search + here.hash);
+    },
+    [addresses],
+  );
+  const reached = useCallback(() => {
+    const here = new URL(addresses.current(), HERE);
+    here.searchParams.delete(THOUGHT);
+    addresses.replace(here.pathname + here.search + here.hash);
+  }, [addresses]);
+  return { thought: readTaskPlace(address).thought, open, reached };
 }

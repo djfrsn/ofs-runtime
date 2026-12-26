@@ -69,18 +69,27 @@ export async function open(
 /**
  * Opens a conversation that `now` gives; `tell` says that it changed, as the server does. It is of a
  * stage that has ended, or with `at work` of one that has not: then content 90 is `The whole of it`.
+ * `on the timeline` is the page of the task of that stage, whose conversation is not open. `more` are
+ * answers of the server beside that.
  */
 export async function openLive(
   now: () => ConversationTurnView,
-  stage: "ended" | "at work" = "ended",
+  stage: "ended" | "at work" | "on the timeline" = "ended",
+  more: ReadonlyMap<string, () => Response> = new Map(),
 ) {
-  const works = stage === "at work";
+  const works = stage !== "ended";
   const path = (one: string) =>
     works ? one.replace("t-depth3", "t-depth2") : one;
-  const state = works ? "visit-talk-writes" : "visit-talk-kinds";
+  const state =
+    stage === "on the timeline"
+      ? "stage-thinks"
+      : works
+        ? "visit-talk-writes"
+        : "visit-talk-kinds";
   await open(
     state,
     new Map([
+      ...more,
       [path(PATH), () => replyOf(now())()],
       [path(contentAt(90)), () => new Response("The whole of it")],
     ]),
@@ -88,10 +97,10 @@ export async function openLive(
   const [, factoryId = "", , taskId = ""] =
     seededServer(`task/${state}`)?.services.addresses.current().split(/[/?]/) ??
     [];
-  const data = JSON.stringify({ factoryId, taskId });
-  const tell = async () => {
+  const data = JSON.stringify({ factoryId, taskId, type: "stage.completed" });
+  const tell = async (message: "turn" | "append" = "turn") => {
     for (const stream of streams)
-      stream.dispatchEvent(new MessageEvent("turn", { data }));
+      stream.dispatchEvent(new MessageEvent(message, { data }));
     await pass();
     await pass();
   };

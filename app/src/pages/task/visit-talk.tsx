@@ -5,7 +5,7 @@
  * then its calls and its newest thoughts are, and what a running call wrote last.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { stageName } from "../../kit/stage-words.ts";
 import {
   AgentSaid,
@@ -17,7 +17,7 @@ import {
 import { Markdown } from "../../markdown.tsx";
 import { useServices } from "../../shell/services.ts";
 import { plural } from "./event-parts.ts";
-import { useConversation } from "./place.ts";
+import { useAskedThought, useConversation } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 import { newChoices, TalkChoices } from "./talk-choices.ts";
 import { RowEntry } from "./talk-entry.tsx";
@@ -129,7 +129,9 @@ function Entries(props: {
     conversationQuery(ask, { factory: task.factory.id, task: task.id }, n),
   );
   // As it was opened: a stage that ends while its end is read does not go back to its start.
-  const [follows] = useState(props.live);
+  const { thought, reached } = useAskedThought();
+  // The window that follows is the one that can go to an entry.
+  const [follows] = useState(props.live || thought !== undefined);
   const [choices] = useState(newChoices);
   const turns = useMemo(
     () =>
@@ -143,6 +145,11 @@ function Entries(props: {
   const entries = turns.flatMap(({ one, rows }) =>
     entriesOf(one, rows, { task: task.id, newest, now }),
   );
+  // It is gone to once it is there: the list may still be read, or be of before it.
+  const goTo = entries.some(({ id }) => id === thought) ? thought : undefined;
+  useEffect(() => {
+    if (goTo !== undefined) reached();
+  }, [goTo, reached]);
   const note =
     read.isError || read.data === null
       ? "The conversation cannot be read."
@@ -155,6 +162,7 @@ function Entries(props: {
         label={props.label}
         follows={follows}
         ids={entries.map(({ id }) => id)}
+        goTo={goTo}
       >
         {note !== undefined && <TalkNote text={note} />}
         {entries.map(({ id, drawn }) => (

@@ -88,6 +88,10 @@
   margin-top: var(--ofs-size-block-facts-top);
 }
 
+.ofs-block > .ofs-last-thought {
+  margin-block: var(--ofs-space-1);
+}
+
 .ofs-block-facts > div {
   display: grid;
   gap: 0 var(--ofs-space-3);

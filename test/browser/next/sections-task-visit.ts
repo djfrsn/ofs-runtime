@@ -85,6 +85,11 @@ export const SECTIONS: DrawnSection[] = [
     ],
   },
   {
+    id: "last-thought",
+    surfaces: PAPER,
+    states: ["one line", "more than two lines", "hover", "focus", "long text"],
+  },
+  {
     id: "result",
     surfaces: PAPER,
     states: [

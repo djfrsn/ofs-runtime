@@ -54,6 +54,8 @@ export interface StageBlockProps {
   readonly lead?: ReactNode;
   readonly mark?: BlockMark | undefined;
   readonly pull?: PullState | undefined;
+  /** Under what came of it: what the agent of a stage that runs thought last. */
+  readonly quote?: ReactNode;
   readonly facts?: readonly BlockFact[] | undefined;
   /** In the order they are to be read: those that block first. */
   readonly findings?: readonly BlockFinding[] | undefined;
@@ -162,6 +164,7 @@ export function StageBlock(props: StageBlockProps) {
           {lead}
         </p>
       )}
+      {props.quote}
       {facts.length > 0 && (
         <dl className="ofs-block-facts">
           {facts.map((fact) => (

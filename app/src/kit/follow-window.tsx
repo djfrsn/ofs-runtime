@@ -5,6 +5,7 @@
  */
 import {
   type ReactNode,
+  type RefObject,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -13,7 +14,7 @@ import {
 } from "react";
 import "./follow-window.css";
 import { RecordIcon } from "./record-icon.tsx";
-import { toStart } from "./scroller.ts";
+import { goToRow, toStart, toTopOf } from "./scroller.ts";
 
 /** As near to the end as this is at it, in pixels: a browser rounds where it scrolls to. */
 const NEAR = 8;
@@ -101,7 +102,56 @@ const Newest = (props: {
   </button>
 );
 
-export function FollowWindow<Shown>(props: {
+type Box = RefObject<HTMLDivElement | null>;
+
+/** What scrolls, with the list in it. */
+const Area = (props: {
+  readonly label: string;
+  readonly area: Box;
+  readonly list: Box;
+  readonly onScroll: () => void;
+  /** The reader is about to scroll it, or to press something in it. */
+  readonly onMove: () => void;
+  /** After a press in it. */
+  readonly onPress: () => void;
+  readonly children: ReactNode;
+}) => (
+  <div
+    ref={props.area}
+    className="ofs-window"
+    role="region"
+    aria-label={props.label}
+    // Focusable, so the keyboard can scroll it.
+    tabIndex={0}
+    onScroll={props.onScroll}
+    // A scroll alone does not say whose it is: the browser scrolls too when the list gets shorter.
+    onWheel={props.onMove}
+    onTouchMove={props.onMove}
+    onPointerDown={props.onMove}
+    onKeyDown={props.onMove}
+    // What a press in it opened is drawn right after it, and may have its own way of staying.
+    onClick={() => queueMicrotask(props.onPress)}
+  >
+    <div ref={props.list} className="ofs-window-list">
+      {props.children}
+    </div>
+  </div>
+);
+
+/** Tells when the window or what is in it has another height. */
+function useResized(area: Box, list: Box, onResize: () => void): void {
+  const resized = useEffectEvent(onResize);
+  useEffect(() => {
+    if (area.current === null || list.current === null) return;
+    if (!("ResizeObserver" in window)) return;
+    const sizes = new ResizeObserver(() => resized());
+    sizes.observe(area.current);
+    sizes.observe(list.current);
+    return () => sizes.disconnect();
+  }, [area, list]);
+}
+
+interface FollowWindowProps<Shown> {
   readonly label: string;
   /** The rows by their ids, oldest first: one that was not there before is new. */
   readonly rows: readonly string[];
@@ -111,21 +161,36 @@ export function FollowWindow<Shown>(props: {
   readonly turned: unknown;
   /** The id of the element to begin at, in place of the end. */
   readonly at?: string | undefined;
+  /**
+   * The id of the row the reader asked for, which is the id of its element too: it is brought to the
+   * start of the window and has the focus. Each time it changes to one, that is gone to.
+   */
+  readonly goTo?: string | undefined;
   readonly children: (shown: Shown) => ReactNode;
-}) {
-  const { label, rows, shows, turned, at, children } = props;
+}
+
+export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
+  const { label, rows, shows, turned, at, goTo, children } = props;
   const area = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState<{
     readonly shown: Shown;
     readonly rows: ReadonlySet<string>;
   }>();
+  const [asked, setAsked] = useState(goTo);
+  if (asked !== goTo) {
+    setAsked(goTo);
+    // It may have come after the reader left the end: the list as it is now has it.
+    if (goTo !== undefined) setLeft(undefined);
+  }
   /** Unset while the reader is anywhere else: then nothing is followed. */
   const held = useRef<Held | undefined>("newest");
   /** The reader opened something: what grows by that is not followed. */
   const byHand = useRef(false);
   const reading = useRef<Reading>(undefined);
   const seenTurn = useRef(turned);
+  /** The row that was gone to: it is held where it is until the reader moves on or a newer row is followed. */
+  const sought = useRef<HTMLElement>(undefined);
 
   const measure = () => {
     if (area.current === null) return;
@@ -137,6 +202,11 @@ export function FollowWindow<Shown>(props: {
       reading.current = undefined;
       setLeft(undefined);
     }
+  };
+
+  /** The reader is about to move in the list: from then on what they read is held, and not that row. */
+  const letGo = () => {
+    sought.current = undefined;
   };
 
   /** Until what was opened is drawn and measured, which is by the end of the next frame. */
@@ -155,6 +225,7 @@ export function FollowWindow<Shown>(props: {
     const box = area.current;
     if (held.current === undefined || box === null) return;
     held.current = "newest";
+    sought.current = undefined;
     box.scrollTop = newestOf(box);
   }, [newest, rows.length]);
 
@@ -188,11 +259,24 @@ export function FollowWindow<Shown>(props: {
     toStart(row);
     pressed();
   }, [at]);
+  useLayoutEffect(() => {
+    const row = goTo === undefined ? null : document.getElementById(goTo);
+    if (row === null || area.current === null) return;
+    goToRow(row, area.current);
+    sought.current = row;
+    pressed();
+  }, [goTo]);
 
   /** The window or what is in it has another height: the end, or what is read, stays in place. */
-  const resized = useEffectEvent(() => {
+  useResized(area, list, () => {
     const box = area.current;
     if (box === null) return;
+    // What stands over it may be read only now, and is higher then.
+    if (sought.current?.isConnected === true) {
+      toTopOf(box, sought.current);
+      measure();
+      return;
+    }
     if (held.current !== undefined && !byHand.current) {
       box.scrollTop = held.current === "end" ? endOf(box) : newestOf(box);
       return;
@@ -201,42 +285,28 @@ export function FollowWindow<Shown>(props: {
     keepReading();
     measure();
   });
-  useEffect(() => {
-    if (area.current === null || list.current === null) return;
-    if (!("ResizeObserver" in window)) return;
-    const sizes = new ResizeObserver(() => resized());
-    sizes.observe(area.current);
-    sizes.observe(list.current);
-    return () => sizes.disconnect();
-  }, []);
 
   const toNewest = () => {
+    letGo();
     if (area.current !== null) goToNewest(area.current);
   };
   const fresh =
     left === undefined ? 0 : rows.filter((id) => !left.rows.has(id)).length;
   return (
     <div className="ofs-window-frame">
-      <div
-        ref={area}
-        className="ofs-window"
-        role="region"
-        aria-label={label}
-        // Focusable, so the keyboard can scroll it.
-        tabIndex={0}
+      <Area
+        label={label}
+        area={area}
+        list={list}
         onScroll={measure}
-        // What a press in it opened is drawn right after it, and may have its own way of staying.
-        onClick={() =>
-          queueMicrotask(() => {
-            opensByHand();
-            measure();
-          })
-        }
+        onMove={letGo}
+        onPress={() => {
+          opensByHand();
+          measure();
+        }}
       >
-        <div ref={list} className="ofs-window-list">
-          {children(left === undefined ? shows : left.shown)}
-        </div>
-      </div>
+        {children(left === undefined ? shows : left.shown)}
+      </Area>
       {left !== undefined && <Newest fresh={fresh} onPress={toNewest} />}
     </div>
   );

@@ -26,6 +26,7 @@ import type {
   VisitDepthData,
 } from "./depth-reads.ts";
 import { plural } from "./event-parts.ts";
+import { LastThoughtOf } from "./last-thought.tsx";
 import { taskPlaceAddress } from "./place.ts";
 import { ChecksFact, PullFact } from "./pull-live.tsx";
 import type { AnsweredGateData, TaskData, VisitData } from "./reads.ts";
@@ -303,6 +304,9 @@ export function VisitSummary(props: SummaryProps) {
     <StageSummary
       {...outcome}
       lead={lead}
+      quote={
+        end === "run" && byWorker && <LastThoughtOf task={task} n={n} here />
+      }
       mark={lead === outcome.lead ? outcome.mark : undefined}
       by={
         person

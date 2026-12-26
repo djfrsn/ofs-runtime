@@ -83,6 +83,7 @@ export function ThoughtEntry(props: {
   return (
     <Thought
       ref={element}
+      id={row.id}
       time={timeOf(row, now)}
       now={row.now}
       waits={row.now && text === ""}

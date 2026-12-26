@@ -144,7 +144,9 @@ function OfVisit(props: ListedProps & { readonly n: number }) {
         {...(folds && { fold })}
       />
       {open && isStageRow(entry) && <TimeOfStage task={task} n={n} />}
-      {open && isBeforeOpened(task, n, entry) && <Opened task={task} n={n} />}
+      {open && isBeforeOpened(task, n, entry) && (
+        <Opened task={task} n={n} now={now} />
+      )}
     </>
   );
 }

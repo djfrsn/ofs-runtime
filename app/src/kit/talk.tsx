@@ -57,9 +57,11 @@ export function TalkEntries(props: {
   readonly follows: boolean;
   /** The entries by their ids, oldest first. */
   readonly ids: readonly string[];
+  /** The id of the entry the reader asked for, once it is there; only with `follows`. */
+  readonly goTo?: string | undefined;
   readonly children: ReactNode;
 }) {
-  const { label, follows, ids, children } = props;
+  const { label, follows, ids, goTo, children } = props;
   if (!follows)
     return (
       <ScrollWindow label={label}>
@@ -67,7 +69,13 @@ export function TalkEntries(props: {
       </ScrollWindow>
     );
   return (
-    <FollowWindow label={label} rows={ids} shows={children} turned={undefined}>
+    <FollowWindow
+      label={label}
+      rows={ids}
+      shows={children}
+      turned={undefined}
+      goTo={goTo}
+    >
       {(shown) => <ol className="ofs-talk-entries">{shown}</ol>}
     </FollowWindow>
   );

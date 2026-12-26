@@ -8,6 +8,12 @@
   margin: var(--ofs-gap-thought);
 }
 
+/* One that was gone to has the focus. Its ground would cover a ring inside its edge. */
+.ofs-thought:focus-visible {
+  border-radius: var(--ofs-radius-xl);
+  outline-offset: 0;
+}
+
 .ofs-thought-in {
   position: relative;
   display: grid;

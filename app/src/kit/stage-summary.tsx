@@ -25,6 +25,8 @@ export function StageSummary(props: {
   readonly lead?: ReactNode;
   /** Whether it went well, as a mark before the outcome. */
   readonly mark?: "good" | "bad" | undefined;
+  /** Under the outcome: what the agent of a stage that runs thought last. */
+  readonly quote?: ReactNode;
   readonly facts?: readonly SummaryFact[] | undefined;
   /** Under the facts: the things a fact counts, one line each. */
   readonly list?: ReactNode;
@@ -47,6 +49,7 @@ export function StageSummary(props: {
           <div>{lead}</div>
         </div>
       )}
+      {props.quote}
       {facts.length > 0 && (
         <dl className="ofs-summary-facts">
           {facts.map(({ label, value }) => (

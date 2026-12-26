@@ -5,6 +5,7 @@
  * is left out, and the stage's own page has the rest.
  */
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { isPaused } from "../../data/under-way.ts";
 import { AgentText } from "../../kit/agent-text.tsx";
 import { firstWords } from "../../kit/first-words.ts";
@@ -37,6 +38,7 @@ import {
   type ReviewData,
 } from "./depth-reads.ts";
 import { findingWords } from "./finding-words.ts";
+import { RunningThought } from "./last-thought.tsx";
 import { taskPlaceAddress } from "./place.ts";
 import { useIsLatest } from "./pull-live.tsx";
 import { type LivePull, useLivePull } from "./pull-reads.ts";
@@ -199,6 +201,8 @@ interface DeliveredProps {
   readonly task: TaskData;
   readonly n: number;
   readonly delivery: DeliveryData;
+  /** Its agent may have a turn, to resolve a conflict. */
+  readonly quote: ReactNode;
 }
 
 function Pulled(
@@ -206,7 +210,7 @@ function Pulled(
     readonly pull: NonNullable<DeliveryData["pullRequest"]>;
   },
 ) {
-  const { name, to, task, n, delivery, pull } = props;
+  const { name, to, task, n, delivery, quote, pull } = props;
   const live = useLivePull(task, pull.url);
   const shown = useShownPull(live, pull);
   const old = useOld(live);
@@ -218,6 +222,7 @@ function Pulled(
       to={to}
       pull={shown.state}
       lead={`#${shown.number}${shown.title ? ` ${shown.title}` : ""}`}
+      quote={quote}
       facts={factsOf(
         { label: "State", value: STATES[shown.state] },
         latest && ciFact(live, shown, old),
@@ -244,10 +249,15 @@ function ofUndelivered(delivery: DeliveryData, ended: boolean): Said {
 }
 
 function Delivered(props: DeliveredProps) {
-  const { name, to, task, n, delivery } = props;
+  const { name, to, task, n, delivery, quote } = props;
   const ended = task.stageVisits[n - 1]?.endedAt !== undefined;
   return delivery.pullRequest === undefined ? (
-    <StageBlockRow name={name} to={to} {...ofUndelivered(delivery, ended)} />
+    <StageBlockRow
+      name={name}
+      to={to}
+      {...ofUndelivered(delivery, ended)}
+      quote={quote}
+    />
   ) : (
     <Pulled {...props} pull={delivery.pullRequest} />
   );
@@ -364,8 +374,9 @@ function Work(props: {
   readonly task: TaskData;
   readonly n: number;
   readonly visit: VisitData;
+  readonly quote: ReactNode;
 }) {
-  const { task, n, visit } = props;
+  const { task, n, visit, quote } = props;
   const { adapter, model, worker } = visit;
   const commits = commitsOf(task, n, useCommits(task) ?? []);
   const lookOf = useWorkerLooks(task.factory.id);
@@ -374,6 +385,7 @@ function Work(props: {
       name={visit.stage}
       to={pageOf(task, n)}
       {...workLead(visit)}
+      quote={quote}
       facts={factsOf(filesFact(commits))}
       by={{
         model: model && <BlockModel adapter={adapter} model={model} />,
@@ -389,23 +401,27 @@ export function Opened(props: {
   readonly task: TaskData;
   /** Its place among the task's visits, from 1. */
   readonly n: number;
+  readonly now: string;
 }) {
-  const { task, n } = props;
+  const { task, n, now } = props;
   const did = useCourse(task).find((one) => one.n === n);
   const visit = task.stageVisits[n - 1];
   const { delivery, command, review } = did ?? {};
   const of = { name: visit?.stage ?? did?.stage ?? "", to: pageOf(task, n) };
+  const quote = <RunningThought task={task} n={n} now={now} />;
   if (delivery !== undefined)
-    return <Delivered {...of} task={task} n={n} delivery={delivery} />;
+    return (
+      <Delivered {...of} task={task} n={n} delivery={delivery} quote={quote} />
+    );
   if (command !== undefined && did !== undefined)
     return <StageBlockRow {...of} {...ofCommand(did, command, task)} />;
   if (review !== undefined)
-    return <StageBlockRow {...of} {...ofReview(review, visit)} />;
+    return <StageBlockRow {...of} {...ofReview(review, visit)} quote={quote} />;
   const gate = onlyAnswerOf(task, n);
   if (gate !== undefined) return <AnswerRow task={task} gate={gate} />;
   // A step of the runtime of which the log says no more than its times has nothing to show.
   return visit?.worker === undefined ? null : (
-    <Work task={task} n={n} visit={visit} />
+    <Work task={task} n={n} visit={visit} quote={quote} />
   );
 }
 

@@ -89,6 +89,8 @@ function Words(props: { readonly now: boolean; readonly children: ReactNode }) {
 }
 
 export function Thought(props: {
+  /** What it is gone to by. */
+  readonly id?: string;
   /** `9s`; absent where nothing says it. */
   readonly time?: ReactNode;
   /** The agent is at it. */
@@ -105,7 +107,7 @@ export function Thought(props: {
 }) {
   const { time, now = false, summary = false, waits = false, json } = props;
   return (
-    <li ref={props.ref} className="ofs-thought" data-now={now}>
+    <li ref={props.ref} id={props.id} className="ofs-thought" data-now={now}>
       <div className="ofs-thought-in" data-waits={waits}>
         <span className="ofs-thought-mark">
           <RecordIcon name="think" />

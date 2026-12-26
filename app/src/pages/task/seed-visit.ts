@@ -344,13 +344,14 @@ const many = (id: string): [string, object][] => [
   ],
 ];
 
-/** The visit with its conversation open, ended or under way, with these answers over its own. */
+/** The visit with its conversation open, or another place of its task, ended or under way, with these answers over its own. */
 export const talkState = (
   name: string,
   live: boolean,
   answers: [string, object][],
+  place = "?stage=4&conversation=open",
 ): PageState =>
-  state(name, live ? RUNNING : MANY, "?stage=4&conversation=open", [
+  state(name, live ? RUNNING : MANY, place, [
     ...(live ? running("t-depth2") : many("t-depth3")),
     ...answers,
   ]);

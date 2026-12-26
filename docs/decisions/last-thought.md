@@ -1,0 +1,4 @@
+| D-last-thought-1 | The quote of a running stage is two lines high also when the thought fills one. | A newer thought may be shorter or longer, and a growing one begins with a word: what stands under it would move each time. |
+| D-last-thought-2 | It shows the beginning of the thought and not its newest words. | The beginning stays the same while the thought grows, so it can be read; the newest words are in the conversation, one press away. |
+| D-last-thought-3 | The page reads the thought from the visit's conversation, with no route of its own. | It is the list the press opens, so the quote and the row it leads to are always the same. The price: the timeline of a running stage reads that list at each change of the turn. |
+| D-last-thought-4 | The address names the thought only until the page is there. | A second press on the same thought goes there again, and the address that stays is the one the open conversation has anyway. |

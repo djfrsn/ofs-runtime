@@ -488,4 +488,13 @@ export const TALK_STATES: readonly (readonly [string, PageState])[] = [
       answersOf("t-depth2", true, true),
     ),
   ],
+  [
+    "stage-thinks",
+    talkState(
+      "Running: the opened stage quotes its agent's last thought",
+      true,
+      answersOf("t-depth2", true, true),
+      "",
+    ),
+  ],
 ];
