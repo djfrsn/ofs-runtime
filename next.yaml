@@ -9,6 +9,9 @@ lanes:
   - X-page-send
   - X-hover-card
   - X-task-fixes
+  - X-worker-icons
+  - X-stage-page
+  - X-opened-stages
   - X-page-header
   - X-worker-rows
   - X-status-words
