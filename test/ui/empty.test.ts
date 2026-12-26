@@ -29,10 +29,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function overviewOf(
-  home: string,
-  readOnly = true,
-): Promise<{
+async function overviewOf(home: string): Promise<{
   overview: OverviewResponse;
   tasks: TasksResponse;
   inbox: InboxResponse;
@@ -43,7 +40,6 @@ async function overviewOf(
     home: reader,
     port: 0,
     webRoot: PAGE_ROOT,
-    readOnly,
   });
   try {
     return {
@@ -86,9 +82,6 @@ describe("an empty or fresh home", () => {
     const { overview } = await overviewOf(home);
     expect(overview.registered).toBe(0);
     expect(readdirSync(home)).toEqual([]);
-    // A server that may act adds the record of its own memory (docs/telemetry.md), and no more.
-    await overviewOf(home, false);
-    expect(readdirSync(home)).toEqual(["telemetry.db"]);
   });
 
   it("a factory registered but never run: a card with zero tasks, not a problem; no state store is created", async () => {

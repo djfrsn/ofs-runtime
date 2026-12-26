@@ -727,9 +727,6 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   agents' watch when it is not there ([harness.md](harness.md#when-the-runner-is-killed)). What an act
   writes is what its command writes ([Acting from the page](#acting-from-the-page)). With
   `--read-only` the server writes nothing but that program.
-- **It records its own memory**, unless it was started with `--read-only`: every 15 seconds, how much
-  this process holds goes into `$OFS_HOME/telemetry.db`, which holds nothing of a factory's state
-  ([telemetry.md](telemetry.md#the-memory-of-the-runtime)). `OFS_TELEMETRY=off` turns that off.
 
 What it does **not** protect against:
 

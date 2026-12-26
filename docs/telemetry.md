@@ -85,50 +85,6 @@ Where the runtime's side is missing the trace says so, for the whole task or for
 ran before this was recorded, or with recording off, or while the file could not be written, or longer
 ago than the records are kept. The rest is read from the log as always.
 
-## The memory of the runtime
-
-The runner (`ofs start`) and the control room's server (`ofs ui`, or the one `ofs start --serve`
-runs) each look at their own memory **every 15 seconds** while they run, and once when they stop: how
-much of the process is resident, and how much of the JavaScript heap is in use. `ofs trace --memory`
-reads it:
-
-```console
-$ ofs trace --memory
-memory of the runtime's processes
-  control room 71240 (0.3.0): now 171.2 MB (heap 62.0 MB), highest 174.9 MB at 2026-12-26T14:20:31.120Z
-  runner 71234 (0.3.0): now 212.4 MB (heap 88.1 MB), highest 260.3 MB at 2026-12-26T13:02:46.007Z
-jumps, of a whole process
-  2026-12-26T13:02:46.007Z runner 71234 (0.3.0): from 158.0 MB to 209.7 MB
-    ran in the process then:
-      t-k3m9qa step.run turn: 11 min 42 s
-      t-k3m9qa turn.save: 3 ms, 75 bytes
-```
-
-**A number is always that of the whole process.** Operations run beside each other in one process, and
-the memory one of them took may be given back much later, so nobody can say which of them holds what.
-What is said instead is what ran in the process then, each with the size of its own work where that is
-recorded. `ofs trace --memory --at <time>` says the same of any moment, and `--at <from>/<to>` of the
-time from one to another; the numbers are of the samples up to 15 seconds around it. The control
-room's server records no operations, so nothing is listed as running in it.
-
-**A jump** follows one rule: the least the process held resident in the five minutes that begin a
-minute after a moment is more than 20% above the most it held in the five minutes up to that moment.
-So a rise that takes at most about a minute and stays is a jump. One that a garbage collection takes
-back is none, and a slow one is none: that shows in the highest. Because of the five minutes on both
-sides, a rise is listed six minutes after it at the earliest, and not at all in the first five minutes
-of a process, in the last six before it ended, or next to a time without samples.
-
-Where samples are missing the command says so: between two samples of a process that are more than 45
-seconds apart (the file could not be written, the machine slept, or the process was held up), of a
-runner that runs and records none, or the control room it serves, and when the file cannot be read or
-written. Of a file that cannot be read it says nothing else. A process that cannot
-write keeps its samples of the last hour and writes them once it can.
-
-A control room started with `--read-only` writes nothing, so its memory is not recorded. Of the one a
-runner serves (`ofs start --serve --read-only`) the command says so by its process id. One of
-`ofs ui --read-only` leaves no trace, so the command cannot know of it, and says that it would not be
-listed. `ofs run` and the other commands are not looked at.
-
 ## Where it is kept, and for how long
 
 In `$OFS_HOME/telemetry.db`, one file for the machine, apart from the state of the factories. It
@@ -145,13 +101,12 @@ x-ofs:
 The number is read from the factory's present files, by `ofs start` once an hour and by `ofs run`
 and `ofs resume` when their task ends, once a record is older than a day; before that the number of
 the factory the task ran under holds. A runner that stops within an hour of a factory's first
-records may not have read the number yet: until the next look, 14 days hold. The totals of the runner's rounds and the
-samples of memory are of no factory and stay 14 days. When the file holds more than 256 MB, the oldest
-operations and samples go first, whatever their age.
+records may not have read the number yet: until the next look, 14 days hold. The totals of the runner's rounds are of no factory and stay
+14 days. When the file holds more than 256 MB, the oldest records go first, whatever their age.
 
 **Nothing private is in it.** The names and the words a record may use are a fixed list in
-`src/telemetry/names.ts`; beside them it holds numbers, times, the ids of tasks, factories and
-processes, and the version of ofs a process ran. There is no prompt, code, command, path or secret, and anything that is not on the list
+`src/telemetry/names.ts`; beside them it holds numbers, times and the ids of tasks, factories and
+processes. There is no prompt, code, command, path or secret, and anything that is not on the list
 is left out before it is written. The names of checks, gates and steps in a trace come from the
 event log.
 
@@ -166,8 +121,8 @@ damaged file is not mended: delete it, and a new one is made.
 
 ## What it costs
 
-Recording is **on** by default. `OFS_TELEMETRY=off` in the environment of `ofs start`, `ofs run`,
-`ofs resume` or `ofs ui` turns it off, that of memory included.
+Recording is **on** by default. `OFS_TELEMETRY=off` in the environment of `ofs start`, `ofs run` or
+`ofs resume` turns it off.
 
 Measured on 2026-12-26 with this repository's own factory, a scripted agent that answers at once and
 a local remote:
@@ -182,14 +137,5 @@ a local remote:
   to 25 December that is **1.4 MB a day**, and 5.8 MB on the busiest, with 289. A task that is sent
   back takes more.
 
-The samples of memory, measured the same day at one every 15 seconds:
-
-- **Time: 0.6% of the runtime's own time in a runner with nothing to do**, which is where the share is
-  the largest: a sample and its write take about 0.16 ms, four times a minute, against 115 ms a minute
-  of the runner's rounds over one factory. In a runner that works it is far below 0.1%: the ten tasks
-  above took 7 to 11 s of the runtime's work this time, in under 10 s on the clock, and the samples
-  0.11 to 0.15 ms of it.
-- **Disk: 0.45 MB a day** for a runner and a control room that both never stop, 39 bytes a sample.
-
-In a task of the first measurement 97% of the runtime's own time has a name. About a quarter of it has only `step.run`,
+In such a task 97% of the runtime's own time has a name. About a quarter of it has only `step.run`,
 the step around a turn, a command or a check, with nothing finer inside.

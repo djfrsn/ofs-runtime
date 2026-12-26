@@ -179,7 +179,6 @@ class Supervisor {
         ...(state === "serving" && pid !== undefined && { pid }),
         url: this.url,
         state,
-        ...(this.readOnly && { readOnly: true }),
         restarts: this.count,
         ...(this.last && {
           lastReason: this.last.reason,

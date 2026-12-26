@@ -7,13 +7,9 @@ import { join } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { z } from "zod";
 import { pidAlive } from "../runtime/presence.js";
-import type { SampleBatch } from "./memory.js";
 import type { Feature, Operation, RecordedSpan } from "./names.js";
 
-/**
- * Raised when a table changes that is there already. The file of another version is left as it is. A
- * new table raises nothing: it is added to an older file, and an older build does not look at it.
- */
+/** Raised when the tables change. The file of another version is left as it is. */
 const VERSION = 1;
 
 /** How many days a span is kept when its factory does not say. */
@@ -47,16 +43,6 @@ const TABLES = `
   PRAGMA user_version = ${VERSION};
 `;
 
-/** The memory of processes: added in place to a file from before it was recorded. */
-const MEMORY_TABLES = `
-  CREATE TABLE IF NOT EXISTS samplers (
-    process TEXT PRIMARY KEY, pid INTEGER NOT NULL, kind TEXT NOT NULL, build TEXT NOT NULL,
-    last_at INTEGER NOT NULL, ended_at INTEGER) WITHOUT ROWID;
-  CREATE TABLE IF NOT EXISTS samples (
-    at INTEGER NOT NULL, process TEXT NOT NULL, rss INTEGER NOT NULL, heap INTEGER NOT NULL,
-    PRIMARY KEY (at, process)) WITHOUT ROWID;
-`;
-
 export const telemetryFile = (home: string): string =>
   join(home, "telemetry.db");
 
@@ -83,8 +69,6 @@ interface Batch {
   counts: Iterable<Count>;
   /** Spans dropped since the last write. */
   dropped: number;
-  /** The memory of the process, when it is looked at. */
-  memory?: SampleBatch | undefined;
 }
 
 /** A row of `processes`. */
@@ -108,11 +92,6 @@ export const versionOf = (db: DatabaseSync): number =>
   ).version;
 
 export const isKnownVersion = (version: number): boolean => version === VERSION;
-
-/** Whether the file has the memory of processes: one that only an older build wrote has not. */
-export const hasMemory = (db: DatabaseSync): boolean =>
-  db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'samples'").get() !==
-  undefined;
 
 function inTransaction(db: DatabaseSync, write: () => void): void {
   db.exec("BEGIN IMMEDIATE");
@@ -138,7 +117,6 @@ function openFile(home: string): DatabaseSync {
       });
     if (!isKnownVersion(versionOf(db)))
       throw new Error("another version of ofs made it");
-    if (!hasMemory(db)) inTransaction(db, () => db.exec(MEMORY_TABLES));
     return db;
   } catch (error) {
     db.close();
@@ -174,25 +152,7 @@ export class TelemetryStore {
       for (const span of batch.spans) this.put(span);
       for (const { minute, name, feature, bucket, n, ms } of batch.counts)
         this.addCount.run(minute, name, feature, bucket, n, ms);
-      if (batch.memory !== undefined) this.putMemory(by, batch.memory);
     });
-  }
-
-  private putMemory(by: RecordingProcess, memory: SampleBatch): void {
-    const { kind, build, samples, endedAt } = memory;
-    const last = samples.at(-1);
-    if (last === undefined) return;
-    this.db
-      .prepare(
-        `INSERT INTO samplers VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE
-           SET last_at = excluded.last_at, ended_at = excluded.ended_at`,
-      )
-      .run(by.id, by.pid, kind, build, last.at, endedAt ?? null);
-    const put = this.db.prepare(
-      // Two looks in one millisecond: the later one counts.
-      "INSERT OR REPLACE INTO samples VALUES (?, ?, ?, ?)",
-    );
-    for (const { at, rss, heap } of samples) put.run(at, by.id, rss, heap);
   }
 
   private put(span: RecordedSpan): void {
@@ -249,7 +209,6 @@ export class TelemetryStore {
       this.db
         .prepare("DELETE FROM counts WHERE minute < ?")
         .run(now - KEEP_DAYS * DAY_MS);
-      this.removeMemory(now - KEEP_DAYS * DAY_MS - 1);
       while (this.usedBytes() > maxBytes && this.removeOldest());
       this.db
         .prepare(
@@ -284,30 +243,15 @@ export class TelemetryStore {
     return z.object({ used: z.number() }).parse(row).used;
   }
 
-  /** Removes the samples up to `time`, and the processes that have none after it. */
-  private removeMemory(time: number): number {
-    const removed = this.db
-      .prepare("DELETE FROM samples WHERE at <= ?")
-      .run(time);
-    this.db.prepare("DELETE FROM samplers WHERE last_at <= ?").run(time);
-    return Number(removed.changes);
-  }
-
-  /** Removes the oldest tenth of the spans and samples together; false when there is none. */
+  /** Removes the oldest tenth of the spans; false when there is none. */
   private removeOldest(): boolean {
-    const row = this.db
+    const removed = this.db
       .prepare(
-        `SELECT max(time) AS cut FROM (
-           SELECT started_at AS time FROM spans UNION ALL SELECT at FROM samples ORDER BY time
-             LIMIT ((SELECT count(*) FROM spans) + (SELECT count(*) FROM samples)) / 10 + 1)`,
+        `DELETE FROM spans WHERE id IN (SELECT id FROM spans ORDER BY started_at
+           LIMIT (SELECT count(*) / 10 + 1 FROM spans))`,
       )
-      .get();
-    const { cut } = z.object({ cut: z.number().nullable() }).parse(row);
-    if (cut === null) return false;
-    const { changes } = this.db
-      .prepare("DELETE FROM spans WHERE started_at <= ?")
-      .run(cut);
-    return Number(changes) + this.removeMemory(cut) > 0;
+      .run();
+    return Number(removed.changes) > 0;
   }
 
   close(): void {

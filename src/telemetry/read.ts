@@ -20,7 +20,7 @@ import {
 const orAbsent = <T extends z.ZodType>(of: T) =>
   of.nullable().transform((value) => value ?? undefined);
 
-export const spanRow = z
+const spanRow = z
   .object({
     id: z.string(),
     parent: orAbsent(z.string()),
@@ -83,11 +83,7 @@ export interface RecordedTask {
 }
 
 /** What `read` finds in the file; `none` when there is no file. Throws when it cannot be read. */
-export function reading<T>(
-  home: string,
-  none: T,
-  read: (db: DatabaseSync) => T,
-): T {
+function reading<T>(home: string, none: T, read: (db: DatabaseSync) => T): T {
   const file = telemetryFile(home);
   if (!existsSync(file)) return none;
   const db = new DatabaseSync(file, { readOnly: true, timeout: 2000 });

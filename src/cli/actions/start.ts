@@ -2,7 +2,6 @@
 import { AGENT_SESSION_MARKER } from "../../harness/env.js";
 import { commandActor } from "../../runtime/actor.js";
 import { slotLimit } from "../../runtime/factory-slots.js";
-import { sampleMemory } from "../../runtime/sampling.js";
 import { runStartLoop } from "../../runtime/start.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -138,26 +137,22 @@ function runnerAction(context: CliContext, opts: StartFlags): Promise<void> {
         const { pluginLimits: limits, deliveryRule: rule } = context.options;
         const { DeliveryPump } = await import("../../plugins/pump.js");
         const env = context.options.env ?? process.env;
-        const say = (line: string) => io.stdout(`${line}\n`);
-        let stopSampling: (() => void) | undefined;
         const result = await runStartLoop(runtime, {
           build: context.options.build,
           takeOver:
             opts.takeOver === true
               ? { actor: commandActor(runtime) }
               : undefined,
-          onHeld: () => {
-            stopSampling = sampleMemory(env, "runner", say);
+          onHeld: () =>
             io.stdout(
               `runner started: ${config.factories.length} factor${config.factories.length === 1 ? "y" : "ies"}, up to ${slotLimit(config, (entry) => runtime.store(entry))} tasks at a time${opts.drain ? " (drain)" : ""}\n`,
-            );
-          },
+            ),
           deliveries: (log, wake) =>
             new DeliveryPump({ env, log, wake, limits, rule }),
           drain: opts.drain === true,
-          log: say,
+          log: (line) => io.stdout(`${line}\n`),
           signal: controller.signal,
-        }).finally(() => stopSampling?.());
+        });
         io.stdout(
           `runner stopped: ${result.runs} run${result.runs === 1 ? "" : "s"}, ${result.errors} with errors\n`,
         );

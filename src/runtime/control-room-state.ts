@@ -22,8 +22,6 @@ const stateSchema = z.object({
   pid: z.number().optional(),
   url: z.string(),
   state: z.enum(["serving", "restarting"]),
-  /** It was started with `--read-only`. */
-  readOnly: z.boolean().optional(),
   /** How often the runner started the server again. */
   restarts: z.number(),
   /** Why the server last stopped, in its own words or by its exit. */

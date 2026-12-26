@@ -1066,8 +1066,7 @@ runner has stopped: after Ctrl-C or `ofs stop` the page stays up while the runni
 The page answers gates as whoever ran this command: you, when you ran it in your own terminal; the
 delegate `OFS_ACTOR` names, when a coding agent ran it, and only where your config lets that
 delegate answer; nobody otherwise ([`ui.md`](ui.md#acting-from-the-page)).
-**`--read-only`** (`ofs start --serve --read-only`) turns that off: the page changes nothing, the
-server does not record its own memory ([`ofs trace --memory`](#ofs-trace---memory---at-time---json)),
+**`--read-only`** (`ofs start --serve --read-only`) turns that off: the page changes nothing,
 and shows the command for every answer. The first line then ends in `(read-only)`.
 
 The server runs in a process of its own, which the runner starts and watches
@@ -2043,35 +2042,6 @@ without a recorded operation), `dropped` and `unreadable?`.
 
 It changes nothing; anyone may run it.
 
-### `ofs trace --memory [--at <time>] [--json]`
-
-How much memory the runtime's own processes hold: one line for each runner and each control room, the
-one that was looked at last first, with its memory now (the last sample, for one that ended), its
-highest and when that was. Five are listed, and with them all that still run; a line says how many
-more there are. Below them are the five newest jumps, when a process's memory
-rose and stayed up, each with what ran in the process then: the steps of tasks, and at most five other
-operations, the longest first. Where samples are missing it says so, and nothing else when
-`telemetry.db` cannot be read. A control room started with `--read-only` is not recorded: the command
-names the one a runner serves, and cannot know of one of `ofs ui`. A number is always that of a
-whole process, never of a task or an operation, so the command takes no task. The rule of a jump, how
-often is looked and what that costs are in [`telemetry.md`](telemetry.md#the-memory-of-the-runtime).
-
-`--at` takes an ISO date and time, or two as `<from>/<to>`, and says of that time what each process
-held and what ran in it.
-
-`--json` prints everything, sizes in bytes and times in milliseconds since the epoch: `processes`
-(`process`, `pid`, `kind`: `runner` or `control-room`, `build`, `running`, `last` and `highest`: each
-`at`, `rss` and `heap`, `missing`: each `from` and `to?`, absent while it lasts), `jumps` (`process`,
-`pid`, `kind`, `build`, `from` and `to`: the samples around the rise, `before` and `after`: the bytes
-the rule compared, `ran`: the operations, each with `id`, `parent?`, `task?`, `factory?`, `name`,
-`feature`, `startedAt`, `durationMs?`, `end?`, `waitedMs?`, `waitedFor?`, `size?` and `facts?`), `runnerWithoutSamples?` (the process id of a runner that runs and records none),
-`controlRoomWithoutSamples?` (the same of the control room it serves: `pid`, and `readOnly`, whether it only reads),
-`unreadable?` and `unwritable?`. With `--at` it is `from`, `to`, `processes` (`process`, `pid`, `kind`,
-`build`, `lowest`, `highest`, `ran`), `unreadable?` and `unwritable?`.
-
-It changes nothing; anyone may run it. A task beside `--memory`, `--at` without it, or a time that is
-none exits with 2.
-
 ### `ofs document <task> <name> [--version n] [--out <file>]`
 
 Writes one document of a task ([`execution.md`](execution.md#documents-of-a-task)) to standard
@@ -2636,8 +2606,7 @@ commands, each through the function its command calls
 coding agent's session it is the delegate `OFS_ACTOR` names, and without one it answers no gate
 and may only start and rename tasks, as `ofs run` and `ofs rename` let an agent do.
 
-**`--read-only`** turns that off: the server changes nothing and loads no code that could, does not
-record its own memory ([`ofs trace --memory`](#ofs-trace---memory---at-time---json)), and the
+**`--read-only`** turns that off: the server changes nothing and loads no code that could, and the
 page shows the command for every action.
 
 It listens on this machine's own addresses only, because `ofs ui` has no access control.

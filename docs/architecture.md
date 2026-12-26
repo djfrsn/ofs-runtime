@@ -24,7 +24,7 @@ the execution protocol against a bounded model and replay its traces in tests.
 | Deliver | `src/deliver` | a stage's commit, the task's log, `git` and `gh` | the task's branch on the remote, a pull request whose description is built from the log, and the documents of the task published on it (docs/delivery.md) |
 | Identity | `src/identity` | the machine config's `identities`, the repository a step acts on | the token of the identity a step names, as the environment of that step's one `gh` process (docs/delivery.md) |
 | Plugins | `src/plugins` | the plugins a person installed and enabled on this machine | a process per start, what the plugin registered, a report; the published events delivered to it from the runner, and the records it answers with in the extension store (docs/plugins.md). `src/plugins/sdk` is what a plugin imports |
-| Telemetry | `src/telemetry` | the runtime's operations as they run, the memory of its processes, a task's log | the records of what each operation took and each process held, the trace of one task, and when memory jumped (docs/telemetry.md) |
+| Telemetry | `src/telemetry` | the runtime's operations as they run, a task's log | the records of what each operation took, and the trace of one task (docs/telemetry.md) |
 | Published events | `src/published` | a factory's event log, read-only | the versioned events a plugin may see (docs/published-events.md) |
 
 The shared types are in [`src/model/types.ts`](../src/model/types.ts).
@@ -44,7 +44,7 @@ default `~/.ofs`. Factory files never hold machine paths.
 $OFS_HOME/
   config.yaml                         # machine config: registered factories, checkouts, adapters, sources, limits (docs/config.md)
   runtime.db                          # machine-wide run slots, the `ofs start` lock and heartbeat with the tasks it holds back and why, the request of `ofs stop`, the agents at a usage limit
-  telemetry.db                        # what the runtime's own operations took and what memory it held, 14 days of it (docs/telemetry.md)
+  telemetry.db                        # what the runtime's own operations took, 14 days of it (docs/telemetry.md)
   cli/<hash>/                         # the `ofs` that commands the runtime runs find first on their PATH (docs/config.md)
   cache/components/                   # fetched shared components (git sources)
   factories/<factory-id>/state.db     # one state store per factory

@@ -21,7 +21,6 @@ import {
   type Size,
   type SpanEnd,
 } from "./names.js";
-import { type SampledProcess, Sampler } from "./memory.js";
 import {
   type Count,
   type RecordingProcess,
@@ -77,7 +76,6 @@ export class Recorder {
   private users = 0;
   private write: NodeJS.Timeout | undefined;
   private beat: NodeJS.Timeout | undefined;
-  private sampler: Sampler | undefined;
 
   private constructor(home: string, tell: (line: string) => void) {
     this.home = home;
@@ -105,30 +103,6 @@ export class Recorder {
     }
   }
 
-  /**
-   * Looks at the memory of this process until the function it gives is called. The operations that
-   * are recorded meanwhile share the recorder, so the store has them under the same process. A
-   * process has one memory: a second call for the home while the first holds adds nothing.
-   */
-  static sample(
-    { home, tell }: { home: string; tell: (line: string) => void },
-    of: SampledProcess,
-  ): () => void {
-    const recorder = recorders.get(home) ?? new Recorder(home, tell);
-    if (recorder.sampler !== undefined) return () => undefined;
-    recorders.set(home, recorder);
-    recorder.enter();
-    const sampler = new Sampler(of, () => recorder.writeSoon());
-    recorder.sampler = sampler;
-    let over = false;
-    return () => {
-      if (over) return;
-      over = true;
-      sampler.end();
-      recorder.leave();
-    };
-  }
-
   private enter(): void {
     this.users += 1;
     if (this.beat !== undefined) return;
@@ -149,9 +123,7 @@ export class Recorder {
   }
 
   private get pending(): boolean {
-    if (this.failed) return false;
-    const memory = this.sampler?.batch !== undefined;
-    return memory || this.unwritten.size + this.counts.size > 0;
+    return !this.failed && this.unwritten.size + this.counts.size > 0;
   }
 
   begin(name: Operation, place: SpanPlace, facts: Facts | undefined): Begun {
@@ -289,9 +261,7 @@ export class Recorder {
         spans: this.unwritten.values(),
         counts: this.counts.values(),
         dropped: this.dropped,
-        memory: this.sampler?.batch,
       });
-      this.sampler?.written();
       this.unwritten.clear();
       this.counts.clear();
       this.dropped = 0;
@@ -308,8 +278,7 @@ export class Recorder {
     }
     this.failed = true;
     this.closeStore();
-    // Without a home there is nothing yet that could be recorded.
-    if (told.has(this.home) || !existsSync(this.home)) return;
+    if (told.has(this.home)) return;
     told.add(this.home);
     const why = error instanceof Error ? error.message : String(error);
     this.tell(

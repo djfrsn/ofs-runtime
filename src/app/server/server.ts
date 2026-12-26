@@ -17,7 +17,6 @@ import { fileURLToPath } from "node:url";
 import { getRequestListener } from "@hono/node-server";
 import { RESPONSE_ALREADY_SENT } from "@hono/node-server/utils/response";
 import { type Context, Hono } from "hono";
-import { sampleMemory } from "../../runtime/sampling.js";
 import { HttpError } from "../../ui/server/http.js";
 import { listenOnLoopback } from "../../ui/server/loopback.js";
 import {
@@ -243,22 +242,12 @@ export async function startAppServer(
       ? await listenOnLoopback(serve, wanted)
       : await listenOnNetwork(serve, wanted, host, options.access);
   port = listening.port;
-  // A server that only reads writes nothing at all, so its memory is not recorded.
-  const stopSampling =
-    options.readOnly === true
-      ? undefined
-      : sampleMemory(
-          stores.machine.env,
-          "control-room",
-          (line) => void process.stderr.write(`${line}\n`),
-        );
   return {
     port,
     url:
       host === undefined ? `http://127.0.0.1:${port}/` : networkUrl(host, port),
     addresses: () => listening.addresses(),
     close: async () => {
-      stopSampling?.();
       stores.close();
       await listening.close();
     },
