@@ -74,3 +74,11 @@ lanes:
   - X-runtime-page
   - X-trace-profile
   - X-trace-suggested
+- lane: Queue
+  area: Planning
+  tasks:
+  - X-queue-store
+  - X-queue-runner
+  - X-queue-details
+  - X-queue-order
+  - X-queue-check
