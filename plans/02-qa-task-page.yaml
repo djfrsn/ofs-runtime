@@ -166,6 +166,7 @@ groups:
     title: Running and waiting counts in the sidebar, with a list of what runs
     after:
     - X-experimental
+    done: true
   - key: X-wide-screen
     title: Pages stand in the middle of a large screen, and a document can fill the page
     after:
