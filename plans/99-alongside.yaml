@@ -35,6 +35,7 @@ groups:
     title: 'Runtime telemetry 4: pages, after the drawing'
     after:
     - X-trace-totals
+    dropped: true
   - key: X-trace-profile
     title: 'Runtime telemetry 5: a profile on request'
     after:
