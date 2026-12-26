@@ -70,6 +70,9 @@
   --ofs-line-strong: light-dark(var(--ofs-grey-960), var(--ofs-night-930));
   /* A transition in the blueprint: darker than a box's line, so that the way reads first. */
   --ofs-line-wire: light-dark(var(--ofs-grey-300), var(--ofs-night-500));
+  /* The Blueprint's lines: of its path and around a scope, and every other way, which is quieter. */
+  --ofs-line-path: light-dark(var(--ofs-grey-590), var(--ofs-night-510));
+  --ofs-line-detour: light-dark(var(--ofs-grey-390), var(--ofs-night-210));
   /* The dashed line of a human gate in the blueprint. */
   --ofs-line-gate: light-dark(var(--ofs-yellow-500), var(--ofs-yellow-400));
 
@@ -100,6 +103,8 @@
   /* Something that runs is blue, as the design draws it: the accent's own value. */
   --ofs-status-run: light-dark(var(--ofs-blue-600), var(--ofs-blue-400));
   --ofs-status-warn: light-dark(var(--ofs-yellow-400), var(--ofs-yellow-400));
+  /* The small square of what waits on a person, on a card of the Blueprint. */
+  --ofs-status-wait: light-dark(var(--ofs-yellow-600), var(--ofs-yellow-380));
   --ofs-status-warn-ink: light-dark(
     var(--ofs-yellow-700),
     var(--ofs-yellow-300)

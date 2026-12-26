@@ -3,20 +3,29 @@
  * measured, so the same blueprint is drawn the same way in every browser: a name is set in the
  * monospace face, whose letters are as wide as each other.
  */
-import { METRICS, type NextWords } from "./geometry.ts";
+import { type BlockWords, METRICS, type NextWords } from "./geometry.ts";
 
 /** A letter of a name on a card of the path, on a smaller one, and of the quiet words. */
-const LETTER = { card: 7.9, small: 7.3, quiet: 6.9 } as const;
+const LETTER = { card: 8.1, small: 7.5, quiet: 6.9 } as const;
+/** A letter of the name of a scope or a group, on its card and on the head of its box. */
+const BLOCK = { card: 7.9, head: 7.2 } as const;
 /** Around a name: from the card's edge to its first letter, and from the last to the edge. */
-const BEFORE = { card: 46, small: 38 } as const;
-const AFTER = 11;
+const BEFORE = { card: 47, small: 39 } as const;
+const AFTER = { card: 12, small: 10 } as const;
 /** The mark of a task at the stage, which comes after the drawing: its place is kept. */
 const NOW = 30;
 /** The arrow before where a stage goes next, with the space around the words. */
-const ARROW = 26;
+const ARROW = 25;
 
-/** The button that opens a scope or closes it, with the space before it. */
-const BUTTON = 44;
+/** On a closed scope or group: before its name, the button at the end, a hand, and the note. */
+const EDGE = 12;
+const BUTTON = 35;
+const HAND = 24;
+const APART = 9;
+
+/** On the head of a box: the icon before a scope's name, and the one after a name that closes it. */
+export const HEAD_ICON = 21;
+export const CLOSE_ICON = 24;
 
 /** `text` in lines of at most `most` letters: at its spaces, and inside a word that is longer. */
 function wrapped(text: string, most: number): string[] {
@@ -55,7 +64,7 @@ export interface CardWords {
   readonly more: number;
 }
 
-/** What a card of `width` says, and in how many lines. */
+/** What the card of a stage says at `width`, and in how many lines. */
 export function cardWords(card: {
   readonly width: number;
   readonly small: boolean;
@@ -64,12 +73,10 @@ export function cardWords(card: {
   /** A strip under the name holds the mark of a task, so the line of the name keeps no place. */
   readonly strip: boolean;
   readonly next: readonly string[];
-  /** What a closed scope keeps for the button that opens it. */
-  readonly button: boolean;
 }): CardWords {
   const size = card.small ? "small" : "card";
   const letter = LETTER[size];
-  const whole = card.width - BEFORE[size] - AFTER - (card.button ? BUTTON : 0);
+  const whole = card.width - BEFORE[size] - AFTER[size];
   const room = whole - marksRoom(card.counts) - (card.strip ? 0 : NOW);
   const words = card.next.join(", ");
   const beside =
@@ -98,21 +105,77 @@ export function cardWords(card: {
   };
 }
 
-/** The name on the head of an open scope, in the lines `room` holds. */
+/** The words of a closed scope or group, and how much higher its card is for a longer name. */
+interface ClosedWords extends CardWords {
+  readonly block: BlockWords;
+}
+
+/** What the card of a closed scope or group says at `width`: its name, and how many it holds. */
+export function blockWords(card: {
+  readonly width: number;
+  readonly name: string;
+  readonly counts: readonly number[];
+  readonly stages: number;
+  /** A person decides at a stage it holds: a hand says so. */
+  readonly decides: boolean;
+  /** Tasks may be under way in it and wait in it at once: a mark for each. */
+  readonly marks: 1 | 2;
+  /** Where it goes next, when it starts on its own. */
+  readonly next: readonly string[];
+}): ClosedWords {
+  const whole = card.width - EDGE - BUTTON;
+  const room =
+    whole -
+    marksRoom(card.counts) -
+    card.marks * NOW -
+    (card.decides ? HAND : 0);
+  const longest = Math.max(...card.name.split(" ").map((word) => word.length));
+  // As on a stage's card, a word is not broken while the marks can stand under it.
+  const marksUnder = longest * BLOCK.card > room;
+  const name = wrapped(card.name, (marksUnder ? whole : room) / BLOCK.card);
+  const note = `${card.stages} stages`.length * LETTER.quiet;
+  const oneLine = card.name.length * BLOCK.card + APART + note;
+  const beside = !marksUnder && name.length === 1 && oneLine <= room;
+  const words = card.next.join(", ");
+  const nextBeside =
+    beside && oneLine + ARROW + words.length * LETTER.quiet <= room;
+  const under =
+    words === "" || nextBeside
+      ? []
+      : wrapped(words, (whole - ARROW) / LETTER.quiet);
+  // What stands under the name begins a line of its own, so the note does too.
+  const noteBeside = beside && under.length === 0;
+  const lines =
+    name.length + (noteBeside ? 0 : 1) + under.length + (marksUnder ? 1 : 0);
+  return {
+    name,
+    block: {
+      stages: card.stages,
+      decides: card.decides,
+      beside: noteBeside,
+    },
+    next:
+      words === ""
+        ? undefined
+        : { beside: nextBeside, lines: nextBeside ? [words] : under },
+    marksUnder,
+    // The card is high enough for two lines.
+    more: Math.max(0, lines - 2) * METRICS.line,
+  };
+}
+
+/** The name on the head of an open box, in the lines `room` holds. */
 export const headWords = (name: string, room: number): string[] =>
-  wrapped(name, room / LETTER.small);
+  wrapped(name, room / BLOCK.head);
+
+/** How wide the longest word of a name is on the head of a box. */
+export const headWord = (name: string): number =>
+  Math.max(...name.split(" ").map((word) => word.length)) * BLOCK.head;
 
 /** The label over a card, in the lines `room` holds. */
 export const tagWords = (label: string, room: number): string[] =>
   wrapped(label, room / LETTER.quiet);
 
-/** What a closed group keeps beside its name: the marks of its tasks, a hand, and the icon. */
-const GROUP_END = 2 * NOW + 48;
-
-/** The name of a closed group on a card of `width`. */
-export const groupWords = (name: string, width: number): string[] =>
-  wrapped(name, (width - 2 * AFTER - GROUP_END) / LETTER.small);
-
-/** What stands at the end of the head: the marks, and the button that closes it. */
+/** What stands at the end of the head: the marks, and the space after them. */
 export const headEnd = (counts: readonly number[]) =>
-  marksRoom(counts) + NOW + BUTTON + 6;
+  marksRoom(counts) + NOW + 12;

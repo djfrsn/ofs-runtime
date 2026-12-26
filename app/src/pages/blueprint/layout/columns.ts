@@ -52,6 +52,14 @@ const wide = (tree: Tree): number =>
     withIt(tree).reduce((sum, child) => sum + wide(child), 0),
   );
 
+/** How many routes of a tree run in lanes. */
+const sideRoutes = (read: ScopeRead, tree: Tree): number =>
+  read.routes.filter(
+    ({ role, source, target }) =>
+      role === "other" && source === tree.stage && target !== source,
+  ).length +
+  tree.children.reduce((sum, child) => sum + sideRoutes(read, child), 0);
+
 function treesUnder(
   read: ScopeRead,
   parent: string,
@@ -64,8 +72,13 @@ function treesUnder(
       inside: held.has(detour.stage),
       children: treesUnder(read, detour.stage, held),
     }));
-  // What is in the box comes first, for the keyboard and in one column.
-  return trees.toSorted((a, b) => Number(b.inside) - Number(a.inside));
+  // What is in the box comes first, for the keyboard and in one column. Then the one with the fewest
+  // routes beside the path's and the detours': those leave the last one with nothing in their way.
+  return trees.toSorted(
+    (a, b) =>
+      Number(b.inside) - Number(a.inside) ||
+      sideRoutes(read, a) - sideRoutes(read, b),
+  );
 }
 
 /** The columns that are given, and where a stage may stand in them. */

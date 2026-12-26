@@ -14,7 +14,7 @@ const CARD_GAP = 8;
 
 /** Over or beside its control; a card hangs from the start of what it stands under. */
 const placed = (
-  side: "top" | "right",
+  side: "top" | "right" | "bottom",
   title: string | undefined,
   under: RefObject<HTMLElement | null> | undefined,
 ) => ({
@@ -39,8 +39,8 @@ export function Tooltip(props: {
   readonly text: string;
   /** The control it is about, one that can take the focus. */
   readonly children: ReactElement;
-  /** Beside its control, for one that stands over others in a column. */
-  readonly side?: "top" | "right";
+  /** Beside its control, for one that stands over others in a column; or under it. */
+  readonly side?: "top" | "right" | "bottom";
   /** Never shown, for a control that shows its words itself for now. */
   readonly disabled?: boolean;
   /** Keeps it shown, for the workbench. */

@@ -22,15 +22,16 @@ export interface Options {
   readonly reads?: ReadonlyMap<string, ScopeRead> | undefined;
 }
 
-const wideOf = ({ left, right }: Body) => right - left + 2 * METRICS.around;
+const wideOf = ({ reach }: Body, sides: number) =>
+  reach.right - reach.left + 2 * sides;
 
 /** Cards as wide as the window leaves them beside the lines. */
 function inOneColumn(ctx: Context, room: number): Body {
-  const { leastW, mostW } = METRICS;
-  let width = Math.min(mostW, room);
+  const { leastW, mostW, sideRoom } = METRICS;
+  let width = Math.min(mostW, room - 2 * sideRoom);
   for (let tries = 0; ; tries += 1) {
     const body = layScope(ctx, "root", width);
-    const over = wideOf(body) - room;
+    const over = wideOf(body, METRICS.closeAround) - room;
     if (over <= 0 || width === leastW || tries === 4) return body;
     width = Math.max(leastW, Math.floor(width - over));
   }
@@ -50,9 +51,10 @@ export function layoutBlueprint(plan: Plan, options: Options = {}): Drawing {
       ? layScope(ctx, "root", METRICS.cardW)
       : inOneColumn(ctx, narrow);
   const { around } = METRICS;
+  const sides = ctx.narrow ? METRICS.closeAround : around;
   return {
-    width: round(wideOf(body)),
+    width: round(wideOf(body, sides)),
     height: round(body.bottom + 2 * around),
-    ...moved(body, around - body.left, around),
+    ...moved(body, sides - body.reach.left, around),
   };
 }

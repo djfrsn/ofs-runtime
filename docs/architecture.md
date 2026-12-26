@@ -192,9 +192,10 @@ stages:
 The key is optional, and it changes the drawing only: which stages a task takes, and what an agent
 is told, are the same with and without it. The name is any text that is not blank; names, and how
 many there are, are the factory's own. Stages of one scope that follow each other on the normal path
-and have the same name stand in one box, with those of their detours that have it too. A stage with a
+and have the same name stand in one box, with their detours: a detour belongs to the group of the
+stage it leaves, unless it has another name. A box needs two stages with the name. A stage with a
 name anywhere else stays in its place and shows the name over its card, and so does one that is alone
-with its name. A stage without the key stands outside of every box. The page never guesses a group,
+with its name. Any other stage without the key stands outside of every box. The page never guesses a group,
 and says nothing where there is none ([ui/blueprint.md](ui/blueprint.md)).
 `examples/review-loop-factory` names two groups.
 

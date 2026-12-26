@@ -10,7 +10,51 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Diagram, type DiagramNode, focusDrawn } from "./diagram.tsx";
 import { pathOf } from "./diagram-marks.tsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+test("the canvas begins with the cards in its middle, with the first at its left where they do not fit, and shows what is chosen", () => {
+  const into = vi.fn();
+  // The browser of this test has no such function.
+  Object.assign(Element.prototype, { scrollIntoView: into });
+  let wide = 600;
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
+    () => wide,
+  );
+  // The cards are from 200 to 700 of 1000.
+  const draw = () =>
+    render(
+      <Diagram
+        label="A drawing"
+        width={1000}
+        height={200}
+        nodes={["a", "b"].map((id, at) => ({
+          ...BOX,
+          x: 200 + 232 * at,
+          id,
+          drawn: "card",
+          name: [id],
+          what: "Stage",
+          icon: "stage",
+        }))}
+        lines={[]}
+        selected="b"
+        onSelect={vi.fn()}
+      />,
+    ).container.querySelector(".kit-diagram-area")?.scrollLeft;
+  expect(draw()).toBe(150);
+  expect(into).toHaveBeenCalled();
+  cleanup();
+  into.mockClear();
+  // No smaller than 75%: the cards have 375 px and the canvas 300.
+  wide = 300;
+  expect(draw()).toBe(150);
+  // Again after the canvas was measured and put at its beginning.
+  expect(into.mock.calls.length).toBeGreaterThan(1);
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+});
 
 const BOX = { x: 0, y: 0, w: 268, h: 46 };
 
@@ -128,7 +172,7 @@ test("a group is one button: it opens and closes, is never chosen, and closed sa
           open,
           note: open ? undefined : "2 stages",
           running: open ? 0 : 1,
-          decides: !open,
+          decidesInside: !open,
         },
       ]}
       lines={[]}
@@ -152,6 +196,8 @@ test("a group is one button: it opens and closes, is never chosen, and closed sa
   });
   expect(closed.getAttribute("aria-expanded")).toBe("false");
   expect(closed.querySelector('[data-icon="spread"]')).not.toBeNull();
+  expect(closed.querySelector('[data-hand="true"]')).not.toBeNull();
+  expect(closed.querySelector(".kit-stage-tile")).toBeNull();
   expect(container.querySelectorAll(".kit-diagram-frame")).toHaveLength(0);
   expect(document.activeElement).toBe(closed);
 });
@@ -187,26 +233,26 @@ test("the focus is put on what is drawn, for a list beside the drawing", () => {
   expect(document.activeElement?.getAttribute("data-id")).toBe("plan");
 });
 
-test("a path of straight parts has its corners rounded, by no more than half a part", () => {
+test("a path of straight parts has its corners rounded, by no more than half a part, and ends 2 px short", () => {
   expect(pathOf([])).toBe("");
   expect(
     pathOf([
       { x: 0, y: 0 },
       { x: 0, y: 10 },
     ]),
-  ).toBe("M0 0L0 10");
+  ).toBe("M0 0L0 8");
   expect(
     pathOf([
       { x: 0, y: 0 },
       { x: 0, y: 20 },
       { x: 30, y: 20 },
     ]),
-  ).toBe("M0 0L0 14Q0 20 6 20L30 20");
+  ).toBe("M0 0L0 12Q0 20 8 20L28 20");
   expect(
     pathOf([
       { x: 0, y: 0 },
       { x: 0, y: 4 },
       { x: 30, y: 4 },
     ]),
-  ).toBe("M0 0L0 2Q0 4 6 4L30 4");
+  ).toBe("M0 0L0 2Q0 4 8 4L28 4");
 });

@@ -19,6 +19,15 @@ export interface NextWords {
   readonly lines: readonly string[];
 }
 
+/** What a closed scope or group says of the stages it holds. */
+export interface BlockWords {
+  readonly stages: number;
+  /** A person decides at one of them. */
+  readonly decides: boolean;
+  /** How many there are stands beside its name, not under it. */
+  readonly beside: boolean;
+}
+
 /** The label of a stage that stands in no box of its group, over its card. */
 interface DrawnTag {
   readonly lines: readonly string[];
@@ -51,6 +60,8 @@ export interface DrawnNode extends Box {
   /** How far from its left edge the name of a box begins: clear of the path's line. */
   readonly inset: number;
   readonly next?: NextWords | undefined;
+  /** Of a scope or a group drawn as a card. */
+  readonly block?: BlockWords | undefined;
   /** Its marks have a line under the name, which needs the whole width. */
   readonly marksUnder: boolean;
 }
@@ -96,27 +107,30 @@ export const METRICS = {
   pillH: 32,
   /** A scope that is closed; of one that is open its head, and the room around its stages. */
   closedH: 56,
-  head: 38,
+  head: 34,
   pad: 12,
-  foot: 18,
+  foot: 12,
   /** Between two stages of the path, and between two rows beside it. */
   step: 26,
+  /** From a stage of the path down to a row beside it, and from that to the next of the path. */
+  rowTop: 22,
+  rowFoot: 24,
   /** In a narrow window: from a stage to a detour under it. */
   close: 14,
   /** From the path to what stands beside it, and between two of those side by side. */
-  beside: 44,
-  column: 16,
-  /** Between two lines that run side by side, and from a box to the first of them. */
-  lane: 10,
-  firstLane: 16,
+  beside: 48,
+  column: 14,
+  /** Between two lines that run side by side, and to the first from the cards or a scope's frame. */
+  lane: 12,
+  firstLane: 14,
   /** The same in a narrow window. */
-  closeLane: 7,
-  firstCloseLane: 15,
+  closeLane: 6,
+  firstCloseLane: 12,
   /** Between two lines that run under a row of detours, and from the row to the first. */
   channel: 6,
   firstChannel: 10,
   /** In a narrow window: how far a detour is set in, and where the path's line runs. */
-  indent: 40,
+  indent: 44,
   rail: 22,
   /** Stages that start on their own: from what is above, their heading, and between two. */
   apart: 44,
@@ -125,8 +139,11 @@ export const METRICS = {
   /** The label over a stage outside its group: a line of it, and from it to the card. */
   tagLine: 16,
   tagGap: 2,
-  /** Around the whole drawing. */
+  /** Around the whole drawing, and at the sides of one in a narrow window. */
   around: 8,
+  closeAround: 4,
+  /** What a card in a narrow window leaves free at each side at the least. */
+  sideRoom: 12,
   /** The least and the most a card is wide in a narrow window. */
   leastW: 176,
   mostW: 420,

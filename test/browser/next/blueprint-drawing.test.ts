@@ -53,6 +53,17 @@ const across = (page: Page) =>
     "(() => { const a = document.querySelector('.kit-diagram-area'); return a.scrollWidth - a.clientWidth; })()",
   );
 
+/** The cards that are not wholly between the canvas's two edges. */
+const cut = (page: Page) =>
+  page.evaluate<string[]>(
+    `(() => {
+      const area = document.querySelector('.kit-diagram-area').getBoundingClientRect();
+      return [...document.querySelectorAll('.kit-diagram-node')]
+        .filter((e) => { const b = e.getBoundingClientRect(); return b.left < area.left || b.right > area.right; })
+        .map((e) => e.textContent);
+    })()`,
+  );
+
 describe("the drawing in a wide window and in one 375 wide", () => {
   it.each([
     "overview",
@@ -75,7 +86,9 @@ describe("the drawing in a wide window and in one 375 wide", () => {
             await page.locator(CARD).first().waitFor();
             await settled(page);
             expect(await page.evaluate<string[]>(WRONG)).toEqual([]);
-            expect(await across(page)).toBe(0);
+            // Only the room of the lines beside the cards may be wider than a wide canvas.
+            if (width === 375) expect(await across(page)).toBe(0);
+            else expect(await cut(page)).toEqual([]);
             await page.screenshot({
               path: join(
                 SHOTS,

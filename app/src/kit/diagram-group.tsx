@@ -5,12 +5,9 @@
  */
 import type { RefObject } from "react";
 import type { DiagramNode } from "./diagram-marks.tsx";
-import { lined, Now, saidOf } from "./diagram-node.tsx";
-import { Icon } from "./icon.tsx";
+import { BlockName, BlockWords, Hand, Now, saidOf } from "./diagram-node.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
-
-const DECIDES = "A person decides inside";
 
 export function Group(props: {
   readonly node: DiagramNode;
@@ -18,12 +15,14 @@ export function Group(props: {
   readonly onToggle: ((id: string) => void) | undefined;
 }) {
   const { node, over, onToggle } = props;
-  const { x, y, w, h, name, note, open = false } = node;
-  const decides = node.decides === true;
-  const said = [
-    ...saidOf({ ...node, decides: false }),
-    ...(decides ? [DECIDES.toLowerCase()] : []),
-  ];
+  const { x, y, w, h, name, open = false } = node;
+  const said = saidOf(node);
+  const marks = (
+    <>
+      <Now node={node} over={over} />
+      <Hand node={node} over={over} />
+    </>
+  );
   return (
     <div
       className="kit-diagram-node"
@@ -39,6 +38,7 @@ export function Group(props: {
       <Tooltip
         text={open ? "Close" : [...said, "Show its stages"].join(" · ")}
         within={over}
+        side="bottom"
         passesEscape
         when={(button) => open || button.matches(":focus-visible")}
       >
@@ -56,27 +56,20 @@ export function Group(props: {
           </span>
           {open ? (
             <>
-              <span className="kit-diagram-name" aria-hidden="true">
-                {lined(name)}
-              </span>
+              <BlockName name={name} />
               <RecordIcon name="gather" />
             </>
           ) : (
             <span className="kit-diagram-face" aria-hidden="true">
-              <span className="kit-diagram-words">
-                <span className="kit-diagram-name">{lined(name)}</span>
-                <span className="kit-diagram-note">{note}</span>
+              <span className="kit-diagram-words" data-beside={node.noteBeside}>
+                <BlockWords {...node} />
+                {node.marksUnder === true && (
+                  <span className="kit-diagram-marks">{marks}</span>
+                )}
               </span>
               <span className="kit-diagram-marks">
-                <Now node={node} over={over} />
-                {decides && (
-                  <Tooltip text={DECIDES} within={over} passesEscape>
-                    <span className="kit-diagram-mark">
-                      <Icon name="gate" />
-                    </span>
-                  </Tooltip>
-                )}
-                <span className="kit-diagram-mark">
+                {node.marksUnder !== true && marks}
+                <span className="kit-diagram-mark" data-spread="true">
                   <RecordIcon name="spread" />
                 </span>
               </span>

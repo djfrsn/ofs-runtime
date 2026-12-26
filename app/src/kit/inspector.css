@@ -80,6 +80,8 @@
 
 .kit-inspector-name[data-mono="true"] {
   font: var(--ofs-text-mono-title);
+  font-size: var(--ofs-text-group-title-size);
+  font-weight: var(--ofs-text-mono-id-weight);
 }
 
 .kit-inspector-close {

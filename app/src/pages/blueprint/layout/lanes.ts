@@ -1,10 +1,19 @@
 /**
  * The routes that are drawn only when they are asked for: back, ahead, and from a stage that starts
  * on its own. Each runs in a lane beside everything else: at the left between two stages of the
- * path, at the right to and from what stands beside it. Routes to one stage share a lane.
+ * path, at the right to and from what stands beside it. Routes to one stage share a lane, and in a
+ * wide window no other routes are in it.
  */
 import { type DrawnLine, METRICS, type Point, round } from "./geometry.ts";
-import { atLimit, comesIn, type Part, rightOf } from "./part.ts";
+import {
+  atLimit,
+  type Extent,
+  fromLane,
+  type Part,
+  rightOf,
+  toDetours,
+  toLane,
+} from "./part.ts";
 import type { Route } from "./routes.ts";
 
 export type LinkLook = "detour" | "other";
@@ -16,8 +25,6 @@ export interface Link {
   readonly target: string;
   readonly limit: boolean;
   readonly routes: readonly Route[];
-  /** What its lane leads to. */
-  readonly key: string;
   /** A way to a detour or back from one is drawn also when the others are not. */
   readonly look: LinkLook;
 }
@@ -27,8 +34,8 @@ export interface Stand {
   readonly part: Part;
   /** It stands beside the path. */
   readonly aside: boolean;
-  /** Something stands at its right: the height, under its row, of the line to each key. */
-  readonly under?: ((key: string) => number) | undefined;
+  /** Something stands at its right: the height, under its row, of the line to each target. */
+  readonly under?: ((target: string) => number) | undefined;
 }
 
 export type Stands = ReadonlyMap<string, Stand>;
@@ -49,13 +56,10 @@ export function linksOf(
     if (first === undefined) return [];
     const { source, target } = first;
     const limit = atLimit(list);
-    const key = limit ? `${target}:limit` : target;
     const look = list.some((route) => lookOf(route) === "detour")
       ? "detour"
       : "other";
-    return [
-      { id: `${id}:other`, source, target, limit, routes: list, key, look },
-    ];
+    return [{ id: `${id}:other`, source, target, limit, routes: list, look }];
   });
 }
 
@@ -73,21 +77,41 @@ const drawn = (link: Link, points: readonly Point[]): DrawnLine => ({
     }),
 });
 
-/** A stage that leads to itself: a small loop at its right. */
-const LOOP = {
-  usual: { off: 5, reach: 10 },
-  limit: { off: 12, reach: 14 },
-} as const;
+/** A stage that leads to itself: how far the loop at its right goes out, and how high it is. */
+const LOOP = { usual: 16, limit: 22, high: 20 } as const;
+
+/** Where the loop runs down: outside of the lanes that a box has at its right. */
+function loopAt(part: Part, limit: boolean): number {
+  const out = limit ? LOOP.limit : LOOP.usual;
+  const lanes = part.reach.right > rightOf(part) ? part.reach.right : undefined;
+  return lanes === undefined
+    ? rightOf(part) + out
+    : lanes + out - LOOP.usual + METRICS.closeLane;
+}
+
+/** How far to the right a part reaches with the loops of its stage. */
+export const withLoops = (
+  links: readonly Link[],
+  stage: string,
+  part: Part,
+): number =>
+  Math.max(
+    part.reach.right,
+    ...links
+      .filter(({ source, target }) => source === stage && target === stage)
+      .map((link) => loopAt(part, link.limit)),
+  );
 
 function loop(link: Link, { part }: Stand): DrawnLine {
-  const { off, reach } = link.limit ? LOOP.limit : LOOP.usual;
   const x = rightOf(part);
-  const from = part.outAt + off;
-  const to = part.inAt - off;
+  const out = loopAt(part, link.limit);
+  // It leaves where the line to its detours does; a name in several lines leaves more room.
+  const from = toDetours(part);
+  const to = Math.min(part.inAt - 11, from - LOOP.high);
   return drawn(link, [
     { x, y: from },
-    { x: x + reach, y: from },
-    { x: x + reach, y: to },
+    { x: out, y: from },
+    { x: out, y: to },
     { x, y: to },
   ]);
 }
@@ -102,34 +126,28 @@ function wayOut(
   at: number,
   count: number,
 ): Point[] {
-  const steps = Math.max(1, count - 1);
   if (under !== undefined) {
     const room = rightOf(part) - part.rail - 26;
-    const x = part.rail + 14 + at * Math.min(8, room / steps);
+    const x = part.rail + 14 + at * Math.min(7, room / Math.max(1, count - 1));
     return [
       { x, y: part.box.y + part.box.h },
-      { x, y: under(link.key) },
+      { x, y: under(link.target) },
     ];
   }
-  const first = part.near > 0 ? part.outAt - 1 : part.outAt;
-  return [
-    {
-      x: side === "left" ? part.box.x : rightOf(part),
-      y: first + at * Math.min(7, part.span / steps),
-    },
-  ];
+  const x = side === "left" ? part.box.x : rightOf(part);
+  return [{ x, y: toLane(part, at, count) }];
 }
 
 function wayIn({ part, under }: Stand, side: Side, link: Link): Point[] {
   if (under !== undefined) {
-    const x = part.rail - (link.limit ? 24 : 14);
+    const x = part.rail - 14;
     return [
-      { x, y: under(link.key) },
+      { x, y: under(link.target) },
       { x, y: part.box.y + part.box.h },
     ];
   }
   const x = side === "left" ? part.box.x : rightOf(part);
-  return [{ x, y: comesIn(part, link.limit) }];
+  return [{ x, y: fromLane(part) }];
 }
 
 interface Way {
@@ -154,12 +172,15 @@ function waysOn(side: Side, links: readonly Link[], stands: Stands): Way[] {
   });
 }
 
-/** Gives each key a lane, the shortest nearest; keys at different heights share one. */
-function lanesOf(ways: readonly Way[]): Map<string, number> {
+/**
+ * Gives each target a lane, the shortest nearest. In a narrow window those at different heights
+ * share one.
+ */
+function lanesOf(ways: readonly Way[], narrow: boolean): Map<string, number> {
   const spans = new Map<string, { top: number; end: number }>();
   for (const { link, from, to } of ways) {
-    const span = spans.get(link.key) ?? { top: from, end: from };
-    spans.set(link.key, {
+    const span = spans.get(link.target) ?? { top: from, end: from };
+    spans.set(link.target, {
       top: Math.min(span.top, from, to),
       end: Math.max(span.end, from, to),
     });
@@ -169,25 +190,38 @@ function lanesOf(ways: readonly Way[]): Map<string, number> {
   const shortest = [...spans].toSorted(
     ([, a], [, b]) => a.end - a.top - (b.end - b.top),
   );
-  for (const [key, span] of shortest) {
-    const free = lanes.findIndex((held) =>
-      held.every(
-        (other) =>
-          span.end + METRICS.lane < other.top ||
-          other.end + METRICS.lane < span.top,
-      ),
+  for (const [target, span] of shortest) {
+    const free = lanes.findIndex(
+      (held) =>
+        narrow &&
+        held.every(
+          (other) =>
+            span.end + METRICS.lane < other.top ||
+            other.end + METRICS.lane < span.top,
+        ),
     );
     const lane = free === -1 ? lanes.length : free;
     (lanes[lane] ??= []).push(span);
-    given.set(key, lane);
+    given.set(target, lane);
   }
   return given;
 }
 
-export interface Extent {
-  readonly left: number;
-  readonly right: number;
+/** Where the lanes at the right begin: after the loops they run beside, and only those. */
+function besideLoops(
+  right: number,
+  loops: readonly DrawnLine[],
+  ways: readonly Way[],
+): number {
+  const top = Math.min(...ways.flatMap(({ from, to }) => [from, to]));
+  const end = Math.max(...ways.flatMap(({ from, to }) => [from, to]));
+  const met = loops.filter(({ points }) =>
+    points.some(({ y }) => y > top - METRICS.lane && y < end + METRICS.lane),
+  );
+  return Math.max(right, ...met.flatMap(rightmost));
 }
+
+const rightmost = ({ points }: DrawnLine) => points.map((point) => point.x);
 
 /** The lines of `links`, and how wide the drawing is with them. */
 export function drawLinks(
@@ -197,26 +231,28 @@ export function drawLinks(
   narrow: boolean,
 ): Extent & { readonly lines: readonly DrawnLine[] } {
   const lines: DrawnLine[] = [];
+  const loops: DrawnLine[] = [];
   const between = { left: new Array<Link>(), right: new Array<Link>() };
   for (const link of links) {
     const source = stands.get(link.source);
     const target = stands.get(link.target);
     if (source !== undefined && source === target)
-      lines.push(loop(link, source));
+      loops.push(loop(link, source));
     else if (source?.aside === true || target?.aside === true)
       between.right.push(link);
     else between.left.push(link);
   }
-  const reach = { left, right };
+  const reach = { left, right: Math.max(right, ...loops.flatMap(rightmost)) };
   const [first, apart] = narrow
     ? [METRICS.firstCloseLane, METRICS.closeLane]
     : [METRICS.firstLane, METRICS.lane];
   for (const side of ["left", "right"] as const) {
     const ways = waysOn(side, between[side], stands);
-    const lanes = lanesOf(ways);
-    const laneX = (key: string) => {
-      const off = first + (lanes.get(key) ?? 0) * apart;
-      return side === "left" ? left - off : right + off;
+    const lanes = lanesOf(ways, narrow);
+    const edge = side === "left" ? left : besideLoops(right, loops, ways);
+    const laneX = (target: string) => {
+      const off = first + (lanes.get(target) ?? 0) * apart;
+      return side === "left" ? edge - off : edge + off;
     };
     for (const { link, out, into, from, to } of ways) {
       // Two in one row share the way under it, and need no lane.
@@ -224,10 +260,10 @@ export function drawLinks(
         lines.push(drawn(link, [...out, ...into]));
         continue;
       }
-      const x = laneX(link.key);
+      const x = laneX(link.target);
       reach[side] = (side === "left" ? Math.min : Math.max)(reach[side], x);
       lines.push(drawn(link, [...out, { x, y: from }, { x, y: to }, ...into]));
     }
   }
-  return { lines, ...reach };
+  return { lines: [...loops, ...lines], ...reach };
 }

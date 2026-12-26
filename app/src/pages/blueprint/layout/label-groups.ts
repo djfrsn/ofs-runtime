@@ -1,7 +1,8 @@
 /**
  * The groups that a factory's file names (`x-ofs.group` on a stage), as the drawing has them:
- * neighbours on the path with one label, and the detours of theirs that have it too. A stage with
- * a label anywhere else is in no group: it keeps its place, and its label is a tag on it.
+ * neighbours on the path with one label, and their detours. A detour belongs to the group of the
+ * stage it leaves, unless it has another label. A stage with a label anywhere else is in no group:
+ * it keeps its place, and its label is a tag on it.
  */
 export interface LabelGroup {
   /** `group:<its first stage>`: a label may name two groups that stand apart. */
@@ -30,9 +31,11 @@ export function labelGroupsOf(
   return runs.flatMap((run) => {
     const held = new Set(run.path);
     for (const { stage, parent } of detours)
-      if (held.has(parent) && labelOf(stage) === run.label) held.add(stage);
+      if (held.has(parent) && (labelOf(stage) ?? run.label) === run.label)
+        held.add(stage);
     // One stage by itself is next to no other of its label.
-    if (held.size < 2) return [];
+    const named = [...held].filter((stage) => labelOf(stage) !== undefined);
+    if (named.length < 2) return [];
     return [
       {
         ...run,

@@ -7,12 +7,14 @@ import { type ReactNode, type RefObject } from "react";
 import type { DiagramNode } from "./diagram-marks.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import { StageTile } from "./inspector.tsx";
+import { RecordIcon } from "./record-icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 const many = (count: number, one: string, more: string) =>
   `${count} ${count === 1 ? one : more}`;
 
 const DECIDES = "A person decides";
+const DECIDES_INSIDE = "A person decides inside";
 
 /** What each mark of a card says, those that are there. */
 function wordsOf(node: DiagramNode) {
@@ -43,7 +45,8 @@ export function saidOf(node: DiagramNode): string[] {
     next === undefined ? "" : `goes on to ${next}`,
     ahead,
     back,
-    node.decides === true ? "a person decides" : "",
+    node.decides === true ? DECIDES.toLowerCase() : "",
+    node.decidesInside === true ? DECIDES_INSIDE.toLowerCase() : "",
     checkpointWords(node.checkpoints),
     node.tag === undefined ? "" : `group ${node.tag.lines.join(" ")}`,
   ].filter((part) => part !== "");
@@ -64,7 +67,7 @@ const Mark = (props: {
   readonly now?: "run" | "wait";
 }) =>
   props.words === "" ? null : (
-    <Tooltip text={props.words} within={props.over} passesEscape>
+    <Tooltip text={props.words} within={props.over} side="bottom" passesEscape>
       <span
         className="kit-diagram-mark"
         data-now={props.now}
@@ -96,6 +99,16 @@ export const Now = ({ node, over }: Drawn) => {
   );
 };
 
+/** On a closed scope or group: a person decides at a stage it holds. */
+export const Hand = ({ node, over }: Drawn) =>
+  node.decidesInside === true ? (
+    <Tooltip text={DECIDES_INSIDE} within={over} side="bottom" passesEscape>
+      <span className="kit-diagram-mark" data-hand="true" aria-hidden="true">
+        <Icon name="gate" />
+      </span>
+    </Tooltip>
+  ) : null;
+
 /** The marks at the end of a card or of a scope's head. */
 const Marks = ({ node, over }: Drawn) => {
   const words = wordsOf(node);
@@ -114,6 +127,7 @@ const Marks = ({ node, over }: Drawn) => {
         count={node.back ?? 0}
         icon="return"
       />
+      <Hand node={node} over={over} />
     </span>
   );
 };
@@ -127,7 +141,7 @@ const Strip = ({ node, over }: Drawn) => (
 );
 
 /** The lines of one name: the stylesheet keeps their breaks. */
-export const lined = (lines: readonly string[]) => lines.join("\n");
+const lined = (lines: readonly string[]) => lines.join("\n");
 
 const Next = ({ lines }: { readonly lines: readonly string[] }) => (
   <span className="kit-diagram-next">
@@ -149,31 +163,47 @@ function Checkpoints({ names }: { readonly names: readonly string[] }) {
   );
 }
 
+/** The name of a scope or a group, which is words and no identifier. */
+export const BlockName = ({ name }: Pick<DiagramNode, "name">) => (
+  <span className="kit-diagram-name" data-block="true" aria-hidden="true">
+    {lined(name)}
+  </span>
+);
+
+/** What a closed scope or group is called, and how many stages it holds. */
+export const BlockWords = ({ name, note }: DiagramNode) => (
+  <>
+    <BlockName name={name} />
+    {note !== undefined && <span className="kit-diagram-note">{note}</span>}
+  </>
+);
+
 function Face({ node, over }: Drawn) {
-  const { next, name, note } = node;
+  const { next, name, open } = node;
   if (node.drawn === "pill")
     return <span aria-hidden="true">{node.name.join(" ")}</span>;
   if (node.drawn === "box")
     return (
       <>
         <Icon name={node.icon} />
-        <span className="kit-diagram-name" aria-hidden="true">
-          {lined(name)}
-        </span>
+        <BlockName name={name} />
       </>
     );
   return (
     <>
       <span className="kit-diagram-face" aria-hidden="true">
-        <StageTile
-          icon={node.icon}
-          hue={node.hue ?? "neutral"}
-          small={node.small === true}
-        />
-        <span className="kit-diagram-words">
-          <span className="kit-diagram-name">{lined(name)}</span>
-          {note !== undefined && (
-            <span className="kit-diagram-note">{note}</span>
+        {open === undefined && (
+          <StageTile
+            icon={node.icon}
+            hue={node.hue ?? "neutral"}
+            small={node.small === true}
+          />
+        )}
+        <span className="kit-diagram-words" data-beside={node.noteBeside}>
+          {open === undefined ? (
+            <span className="kit-diagram-name">{lined(name)}</span>
+          ) : (
+            <BlockWords {...node} />
           )}
           {next?.beside === false && <Next lines={next.lines} />}
           {node.marksUnder === true && <Marks node={node} over={over} />}
@@ -196,6 +226,7 @@ const Toggle = (props: {
   <Tooltip
     text={props.open ? "Close" : "Show its stages"}
     within={props.over}
+    side="bottom"
     passesEscape
   >
     <button
@@ -205,7 +236,7 @@ const Toggle = (props: {
       aria-label={`The stages of ${props.name}`}
       onClick={props.onToggle}
     >
-      <Icon name={props.open ? "gather" : "switch"} />
+      <RecordIcon name={props.open ? "gather" : "spread"} />
     </button>
   </Tooltip>
 );
@@ -292,13 +323,13 @@ export function Node(
         <Tooltip
           text={said.join(" · ")}
           within={over}
+          side="bottom"
           passesEscape
           when={(card) => card.matches(":focus-visible")}
         >
           {face}
         </Tooltip>
       )}
-      {box && <Marks node={node} over={over} />}
       {open !== undefined && onToggle !== undefined && (
         <Toggle
           name={name}
@@ -307,6 +338,7 @@ export function Node(
           onToggle={() => onToggle(node.id)}
         />
       )}
+      {box && <Marks node={node} over={over} />}
       {!box && <Checkpoints names={node.checkpoints ?? []} />}
     </div>
   );

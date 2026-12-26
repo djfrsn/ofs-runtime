@@ -225,14 +225,19 @@ test("the panel closes and opens again, and choosing something opens it", async 
 const scale = () =>
   within(main()).getByRole("status", { name: "Zoom" }).textContent;
 
-test("the drawing is made larger and smaller in steps, between its limits", async () => {
+test("the drawing is made larger and smaller by 10%, from 40% to 150%", async () => {
   await open("three-stages");
   expect(scale()).toBe("100%");
   await press(within(main()).getByRole("button", { name: "Zoom in" }));
-  expect(scale()).toBe("125%");
-  for (let times = 0; times < 9; times += 1)
-    await press(within(main()).getByRole("button", { name: "Zoom out" }));
-  expect(scale()).toBe("25%");
+  expect(scale()).toBe("110%");
+  for (const [name, limit] of [
+    ["Zoom in", "150%"],
+    ["Zoom out", "40%"],
+  ] as const) {
+    const button = within(main()).getByRole("button", { name });
+    while (!button.hasAttribute("disabled")) await press(button);
+    expect(scale()).toBe(limit);
+  }
   await press(
     within(main()).getByRole("button", { name: "Fit to the window" }),
   );

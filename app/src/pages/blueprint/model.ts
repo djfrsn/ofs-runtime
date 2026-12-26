@@ -127,20 +127,32 @@ export interface View {
   readonly checkpoints?: ReadonlyMap<string, readonly string[]>;
 }
 
+/** What a closed scope or group says of the stages it holds. */
+const blockOf = ({ block }: DrawnNode) =>
+  block === undefined
+    ? {}
+    : {
+        note: plural(block.stages, "stage"),
+        noteBeside: block.beside,
+        decidesInside: block.decides,
+      };
+
 /** A group: closed, it says what is in it, its scopes and all they hold included. */
 function groupOf(
   place: Pick<DiagramNode, "id" | "x" | "y" | "w" | "h" | "name">,
-  { open, inset, members = [] }: DrawnNode,
+  node: DrawnNode,
   blueprint: BlueprintData,
   live: LiveData | undefined,
   near: ReadonlySet<string>,
 ): DiagramNode {
+  const { open, inset, members = [], marksUnder } = node;
   const group = {
     ...place,
     drawn: "group" as const,
     what: "Group",
     icon: "blueprint" as const,
     inset,
+    marksUnder,
     open,
   };
   if (open) return group;
@@ -148,12 +160,7 @@ function groupOf(
   return {
     ...group,
     near: members.some((one) => near.has(stageId(one))),
-    note: plural(members.length, "stage"),
-    decides: blueprint.stages.some(
-      (stage) =>
-        held.has(stage.name) &&
-        stage.gates.some((gate) => gate.picksRoute === true),
-    ),
+    ...blockOf(node),
     ...nowAt(held, live),
   };
 }
@@ -184,7 +191,6 @@ function nodeOf(
       what: node.name.join(" "),
     };
   const scope = stage.kind === "scope";
-  const held = blueprint.scopes.find((one) => one.name === stage.name);
   return {
     ...place,
     ...lookOfStage(stage),
@@ -195,10 +201,7 @@ function nodeOf(
     tag: node.tag,
     inset: node.inset,
     marksUnder: node.marksUnder,
-    note:
-      scope && !node.open
-        ? plural(held?.stages.length ?? 0, "stage")
-        : undefined,
+    ...blockOf(node),
     decides: stage.gates.some((gate) => gate.picksRoute === true),
     ...countsOf(reads.get(stage.scope), stage.name),
     // What an open scope holds says it itself.

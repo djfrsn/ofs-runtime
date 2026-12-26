@@ -79,6 +79,21 @@ export class Sheet {
     return made;
   }
 
+  /** Whether the path's line goes on under a stage of it, or under the start. */
+  protected leadsOn(name: string): boolean {
+    const { path, ends } = this.read;
+    return name === path.at(-1) || path.length === 0 ? ends : true;
+  }
+
+  /** Whether a line beside the path begins at the start, or comes to the end. */
+  protected met(name: "start" | "end"): boolean {
+    return this.read.routes.some(
+      (route) =>
+        route.role !== "path" &&
+        (name === "start" ? route.source : route.target) === name,
+    );
+  }
+
   protected routes(role: Route["role"], source: string, target: string) {
     return this.read.routes.filter(
       (route) =>

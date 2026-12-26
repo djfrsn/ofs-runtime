@@ -35,9 +35,8 @@
 .kit-overline {
   margin: 0 0 var(--ofs-space-2);
   color: var(--ofs-ink-500);
-  font: var(--ofs-text-overline);
-  letter-spacing: var(--ofs-text-overline-tracking);
-  text-transform: uppercase;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-card-title-weight);
 }
 
 .kit-stats {
@@ -92,9 +91,18 @@
 }
 
 .kit-answers-title {
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-label);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
   font-weight: var(--ofs-text-card-title-weight);
+}
+
+/* An answer as it is written in the file. */
+.kit-answer {
+  padding: var(--ofs-pad-answer-chip);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
 }
 
 .kit-step {

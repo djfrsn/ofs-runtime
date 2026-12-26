@@ -2,14 +2,23 @@
 import { stageName } from "../../../kit/stage-words.ts";
 import type { DrawnLine, DrawnNode, Point } from "./geometry.ts";
 import { METRICS } from "./geometry.ts";
-import type { Extent } from "./lanes.ts";
 import { type LabelGroup, membersOf } from "./label-groups.ts";
-import { boxPart, cardPart, moved, type Part, type PathEnd } from "./part.ts";
+import {
+  boxPart,
+  cardPart,
+  type Extent,
+  moved,
+  type Part,
+  type PathEnd,
+} from "./part.ts";
 import { countsOf, nextOf, type PlanStage, type ScopeRead } from "./routes.ts";
 import {
+  blockWords,
   cardWords,
-  groupWords,
+  CLOSE_ICON,
+  HEAD_ICON,
   headEnd,
+  headWord,
   headWords,
   tagWords,
 } from "./words.ts";
@@ -23,8 +32,13 @@ export interface Context {
   readonly narrow: boolean;
 }
 
-/** What a scope holds, laid out from its own zero. */
+/**
+ * What a scope holds, laid out from its own zero: across from its first card to its last, or of one
+ * inside another from one side of its frame to the other.
+ */
 export interface Body extends Extent {
+  /** With the lanes beside them. */
+  readonly reach: Extent;
   readonly nodes: readonly DrawnNode[];
   readonly lines: readonly DrawnLine[];
   readonly headings: readonly Point[];
@@ -34,10 +48,21 @@ export interface Body extends Extent {
   readonly bottom: number;
 }
 
-const HEAD_ICON = 22;
-
 const decides = (stage: PlanStage) =>
   stage.gates.some((gate) => gate.picksRoute === true);
+
+/** Whether a person decides at one of these stages, or at one they hold. */
+const decidesIn = ({ stages }: Context, names: readonly string[]): boolean => {
+  const held = new Set(names);
+  // The set grows while it is read.
+  for (const name of held)
+    for (const stage of stages.values())
+      if (stage.scope === name) held.add(stage.name);
+  return [...held].some((name) => {
+    const stage = stages.get(name);
+    return stage !== undefined && decides(stage);
+  });
+};
 
 const labelOf = (stage: PlanStage) =>
   stage.displayName ?? stageName(stage.name);
@@ -84,6 +109,14 @@ function tagged(ctx: Context, stage: PlanStage, part: Part): Part {
   };
 }
 
+/** Where a stage that starts on its own goes next. */
+function nextNames(ctx: Context, stage: PlanStage): string[] {
+  const read = ctx.reads.get(stage.scope);
+  return read?.starts.includes(stage.name) === true
+    ? nextOf(read, stage.name).map((name) => placeName(ctx, name))
+    : [];
+}
+
 /** The card of a group that is closed: it stands on the path for all that the group holds. */
 export function groupCard(
   ctx: Context,
@@ -91,8 +124,17 @@ export function groupCard(
   group: LabelGroup,
   width: number,
 ): Part {
-  const name = groupWords(group.label, width);
-  const h = METRICS.closedH + (name.length - 1) * METRICS.line;
+  const members = membersOf(group);
+  const { more, ...words } = blockWords({
+    width,
+    name: group.label,
+    counts: [],
+    stages: members.length,
+    decides: decidesIn(ctx, members),
+    marks: 2,
+    next: [],
+  });
+  const h = METRICS.closedH + more;
   const node: DrawnNode = {
     id: group.id,
     kind: "group",
@@ -101,12 +143,11 @@ export function groupCard(
     y: 0,
     w: width,
     h,
-    name,
-    members: membersOf(group),
+    ...words,
+    members,
     small: false,
     open: false,
     inset: 0,
-    marksUnder: false,
   };
   const part = cardPart(node, h / 2);
   return ctx.narrow ? { ...part, rail: METRICS.rail } : part;
@@ -118,24 +159,20 @@ export function stageCard(
   width: number,
   small: boolean,
 ): Part {
-  const read = ctx.reads.get(stage.scope);
+  if (stage.kind === "scope") return closedScope(ctx, stage, width, small);
   const strip = decides(stage);
-  const alone = read?.starts.includes(stage.name) === true;
-  const next = read !== undefined && alone ? nextOf(read, stage.name) : [];
   const words = cardWords({
     width,
     small,
     name: labelOf(stage),
     counts: countsIn(ctx, stage),
     strip,
-    next: next.map((name) => placeName(ctx, name)),
-    button: stage.kind === "scope",
+    next: nextNames(ctx, stage),
   });
-  const one = small ? METRICS.smallH : METRICS.cardH;
-  const name = (stage.kind === "scope" ? METRICS.closedH : one) + words.more;
+  const name = (small ? METRICS.smallH : METRICS.cardH) + words.more;
   const node: DrawnNode = {
     ...base(stage),
-    kind: stage.kind === "scope" ? "scope" : "stage",
+    kind: "stage",
     w: width,
     h: name + (strip ? METRICS.strip : 0),
     name: words.name,
@@ -145,30 +182,76 @@ export function stageCard(
     next: words.next,
     marksUnder: words.marksUnder,
   };
-  const part = cardPart(node, name / 2);
-  return tagged(
-    ctx,
-    stage,
-    ctx.narrow ? { ...part, rail: METRICS.rail } : part,
+  return standing(ctx, stage, cardPart(node, name / 2));
+}
+
+/** The card of a stage or a closed scope, with its label, as the path's line meets it. */
+const standing = (ctx: Context, stage: PlanStage, part: Part): Part =>
+  tagged(ctx, stage, ctx.narrow ? { ...part, rail: METRICS.rail } : part);
+
+function closedScope(
+  ctx: Context,
+  stage: PlanStage,
+  width: number,
+  small: boolean,
+): Part {
+  const held = [...ctx.stages.values()].filter(
+    (one) => one.scope === stage.name,
   );
+  const { more, ...words } = blockWords({
+    width,
+    name: labelOf(stage),
+    counts: countsIn(ctx, stage),
+    stages: held.length,
+    decides: decidesIn(
+      ctx,
+      held.map((one) => one.name),
+    ),
+    marks: small ? 1 : 2,
+    next: nextNames(ctx, stage),
+  });
+  const strip = decides(stage) ? METRICS.strip : 0;
+  const h = METRICS.closedH + more;
+  const node: DrawnNode = {
+    ...base(stage),
+    kind: "scope",
+    w: width,
+    h: h + strip,
+    ...words,
+    small,
+    open: false,
+    inset: 0,
+  };
+  return standing(ctx, stage, cardPart(node, h / 2));
+}
+
+/** The sides of the frame of an open scope around what it holds, with room for its head. */
+export function frameOf(
+  ctx: Context,
+  stage: PlanStage,
+  held: Extent,
+  rail: number,
+): Extent {
+  const left = held.left - METRICS.pad;
+  const right = held.right + METRICS.pad;
+  if (ctx.narrow) return { left, right: Math.max(right, 0) };
+  // The name ends before the path's line, and the marks begin after it.
+  const named = METRICS.pad + HEAD_ICON + headWord(labelOf(stage)) + CLOSE_ICON;
+  return {
+    left: Math.min(left, rail - Math.min(146, named)),
+    right: Math.max(right, rail + headEnd(countsIn(ctx, stage))),
+  };
 }
 
 /** The box of an open scope around `body`, its head above and its strip under it. */
 export function scopeBox(ctx: Context, stage: PlanStage, body: Body): Part {
   const { pad, head, foot, strip, line } = METRICS;
   const end = headEnd(countsIn(ctx, stage));
+  const { left: x, right } = body;
   // In a wide window the name ends before the path's line, in a narrow one it begins after it.
-  const x = ctx.narrow
-    ? body.left - pad
-    : Math.min(body.left - pad, body.rail - 146);
-  const right = Math.max(
-    body.right + pad,
-    ctx.narrow ? 0 : body.rail + 8 + end,
-  );
   const inset = ctx.narrow ? body.rail - x + 10 : pad;
-  const room = ctx.narrow
-    ? right - x - inset - HEAD_ICON - end
-    : body.rail - x - inset - HEAD_ICON - 8;
+  const until = ctx.narrow ? right - end : body.rail;
+  const room = until - x - inset - HEAD_ICON - CLOSE_ICON;
   const name = headWords(labelOf(stage), room);
   const top = head + (name.length - 1) * line;
   const node: DrawnNode = {
@@ -190,6 +273,7 @@ export function scopeBox(ctx: Context, stage: PlanStage, body: Body): Part {
     stage,
     boxPart(node, {
       ...moved(body, 0, top),
+      reach: body.reach,
       rail: body.rail,
       enter: under(body.enter),
       leave: under(body.leave),

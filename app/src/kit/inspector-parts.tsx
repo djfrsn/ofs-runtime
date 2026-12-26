@@ -18,7 +18,7 @@ export const InfoNote = (props: {
   </div>
 );
 
-/** A small label in capitals over what it names. */
+/** A small label over what it names. */
 export const Overline = (props: { readonly children: ReactNode }) => (
   <div className="kit-overline">{props.children}</div>
 );
@@ -115,7 +115,9 @@ export const Answers = (props: {
     {props.answers.length > 0 && (
       <div className="kit-worker-chips">
         {props.answers.map((answer) => (
-          <Chip key={answer}>{answer}</Chip>
+          <code key={answer} className="kit-answer">
+            {answer}
+          </code>
         ))}
       </div>
     )}

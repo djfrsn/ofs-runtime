@@ -20,8 +20,10 @@
   --ofs-grey-150: #d7d5d8;
   --ofs-grey-200: #c9c7cb;
   --ofs-grey-300: #a9a7aa;
+  --ofs-grey-390: #a19fa6;
   --ofs-grey-400: #a1a1a3;
   --ofs-grey-550: #817f81;
+  --ofs-grey-590: #6f6d73;
   --ofs-grey-600: #6a686b;
   --ofs-grey-620: #646265;
   --ofs-grey-700: #575857;
@@ -47,7 +49,9 @@
   --ofs-night-110: #3a383d;
   --ofs-night-150: #4a484e;
   --ofs-night-200: #5a585d;
+  --ofs-night-210: #5f5d65;
   --ofs-night-500: #8e8c92;
+  --ofs-night-510: #8f8d94;
   --ofs-night-600: #9c9a9f;
   --ofs-night-620: #a4a2a7;
   --ofs-night-700: #b4b2b7;
@@ -165,8 +169,10 @@
   --ofs-yellow-40: #fdf5d8;
   --ofs-yellow-50: #fafbc9;
   --ofs-yellow-300: #f5cf63;
+  --ofs-yellow-380: #fbbf24;
   --ofs-yellow-400: #f2c033;
   --ofs-yellow-500: #c99a1a;
+  --ofs-yellow-600: #d98a00;
   --ofs-yellow-700: #8a5a00;
   --ofs-yellow-800: #6b5a2a;
   --ofs-yellow-940: #33290d;

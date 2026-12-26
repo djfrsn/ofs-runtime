@@ -62,8 +62,8 @@ test("a chosen stage: the routes that leave it are strong, also those not drawn 
   ).toEqual([
     "stage:implement",
     "stage:ship",
-    "stage:mend",
     "stage:merge",
+    "stage:mend",
     "end:root",
   ]);
 });

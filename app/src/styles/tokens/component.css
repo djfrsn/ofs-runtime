@@ -128,6 +128,8 @@
   --ofs-pad-inspector-head: 16px 18px 0;
   --ofs-pad-inspector-body: 14px 18px 22px;
   --ofs-pad-inspector-row: 6px 4px;
+  /* The square chip of an answer a person can give. */
+  --ofs-pad-answer-chip: 2px 7px;
   --ofs-size-inspector-tile: 30px;
   --ofs-size-inspector-row: 40px;
   /* The paper on a canvas that has no drawing: as wide as a line reads well. */

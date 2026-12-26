@@ -132,8 +132,8 @@ function NoBlueprint({ map }: { readonly map: FactoryMapData }) {
 const PHONE = 640;
 /** Under this a canvas holds one column: a detour is then set in under its stage. */
 const ONE_COLUMN = 620;
-/** What the canvas keeps free at the two sides of a drawing in one column. */
-const SIDES = { phone: 16, window: 24 } as const;
+/** What the canvas keeps free at the two sides of a drawing in one column: on a phone nothing. */
+const SIDES = { phone: 0, window: 16 } as const;
 
 /**
  * The room for a drawing in one column; nothing where the canvas is wide enough for columns, or is

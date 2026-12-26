@@ -73,7 +73,7 @@ test("a labelled stage that is next to no other of its label stays where it is, 
   expect(stageOf(apart, "s2")?.tag).toBeUndefined();
 });
 
-test("a stage without a label stands outside of every box, in a wide window and in a narrow one", () => {
+test("a detour with another label stands outside of the box, in a wide window and in a narrow one", () => {
   // It leaves the first stage of the box and joins the second.
   const plan = madeUpBlueprint({ root: ["a"] }, [
     madeUpStage(
@@ -83,7 +83,7 @@ test("a stage without a label stands outside of every box, in a wide window and 
     ),
     madeUpStage("b", ["c"], { group: "G" }),
     madeUpStage("in", ["b"], { group: "G" }),
-    madeUpStage("x", ["b"]),
+    madeUpStage("x", ["b"], { group: "Other" }),
     madeUpStage("c", ["end"]),
   ]);
   for (const narrow of [undefined, PHONE]) {
@@ -97,6 +97,45 @@ test("a stage without a label stands outside of every box, in a wide window and 
     const line = drawing.lines.find((one) => one.routes.includes("root:a:0"));
     expect(line?.look).toBe("detour");
   }
+});
+
+test("a detour without a label is of the group of the stage it leaves, and goes into its block", () => {
+  const plan = madeUpBlueprint({ root: ["a"] }, [
+    madeUpStage("a", [{ to: "x", when: "It holds." }, "b"], { group: "G" }),
+    madeUpStage("b", ["c"], { group: "G" }),
+    // One detour, and one that leaves it.
+    madeUpStage("x", [{ to: "y", when: "Or this." }, "b"]),
+    madeUpStage("y", ["b"]),
+    madeUpStage("c", [{ to: "z", when: "It holds." }, "end"]),
+    madeUpStage("z", ["end"]),
+  ]);
+  for (const narrow of [undefined, PHONE]) {
+    const open = layoutBlueprint(plan, { narrow });
+    expect(problemsOf(open, plan)).toEqual([]);
+    expect(groupsIn(open).map((node) => node.members)).toEqual([
+      ["a", "b", "x", "y"],
+    ]);
+    const closed = layoutBlueprint(plan, {
+      narrow,
+      closed: new Set(["group:a"]),
+    });
+    expect(problemsOf(closed, plan)).toEqual([]);
+    expect(closed.nodes.flatMap((node) => node.stage ?? [])).toEqual([
+      "c",
+      "z",
+    ]);
+    expect(groupsIn(closed)[0]?.block?.stages).toBe(4);
+  }
+});
+
+test("a detour without a label makes no box around one stage alone", () => {
+  const plan = madeUpBlueprint({ root: ["a"] }, [
+    madeUpStage("a", [{ to: "x", when: "It holds." }, "end"], { group: "G" }),
+    madeUpStage("x", ["end"]),
+  ]);
+  const drawing = layoutBlueprint(plan);
+  expect(groupsIn(drawing)).toEqual([]);
+  expect(stageOf(drawing, "a")?.tag?.lines).toEqual(["G"]);
 });
 
 test("a closed group is one card in its stages' place, and opening it brings them back", () => {

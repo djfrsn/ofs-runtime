@@ -9,6 +9,7 @@ import {
   type RefObject,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -22,10 +23,13 @@ import "./diagram.css";
 
 export type { DiagramLine, DiagramNode, Hue } from "./diagram-marks.tsx";
 
-const STEPS = [25, 50, 75, 100, 125, 150, 200];
-/** The smallest a drawing is made so that all of it is seen, and that its width is at first. */
+/** From 40 to 150 per cent, by ten. */
+const STEPS = Array.from({ length: 12 }, (_, at) => 40 + 10 * at);
+/** The smallest a drawing is made so that all of it is seen, and that its cards are at first. */
 const LEAST = 10;
 const FIRST = 75;
+/** What Fit leaves free over the drawing and under it. */
+const FITTED = 8;
 
 const Round = (props: {
   readonly label: string;
@@ -74,16 +78,21 @@ const Zoom = (props: {
   );
 };
 
-/** What is left of a length without the space at its two sides. */
-const without = (whole: number, ...sides: string[]) =>
-  sides.reduce((rest, side) => rest - (Number.parseFloat(side) || 0), whole);
+/** How wide the canvas is between the space at its two sides. */
+function acrossOf(area: HTMLElement): number {
+  const { paddingLeft, paddingRight } = getComputedStyle(area);
+  return [paddingLeft, paddingRight].reduce(
+    (rest, side) => rest - (Number.parseFloat(side) || 0),
+    area.clientWidth,
+  );
+}
 
-/** The room of the canvas inside its own space, across and down. */
-function roomOf(area: HTMLElement) {
-  const style = getComputedStyle(area);
+/** From the first card to the last, across: what is seen at first, whatever lines are beside it. */
+function cardsOf(nodes: readonly DiagramNode[], width: number) {
+  if (nodes.length === 0) return { from: 0, to: width };
   return {
-    across: without(area.clientWidth, style.paddingLeft, style.paddingRight),
-    down: without(area.clientHeight, style.paddingTop, style.paddingBottom),
+    from: Math.min(...nodes.map((node) => node.x)),
+    to: Math.max(...nodes.map((node) => node.x + node.w)),
   };
 }
 
@@ -158,45 +167,54 @@ export function Diagram(props: {
   readonly corner?: ReactNode;
 }) {
   const { label, width, height, nodes, selected, onSelect, all } = props;
-  /** As a person set it; until then the drawing is as large as its width has room for. */
-  const [set, setZoom] = useState<number>();
-  const [first, setFirst] = useState(100);
+  /** As a person set it; until then the drawing is as large as its cards have room for. */
+  const [set, setSet] = useState<{ zoom: number; fitted: boolean }>();
+  /** How wide the canvas is; 0 while it is not measured, as in a window that is not there yet. */
+  const [across, setAcross] = useState(0);
   const area = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
   const id = useId();
-  const zoom = set ?? first;
+  const { from, to } = cardsOf(nodes, width);
+  const first = across > 0 ? share(across, to - from, FIRST, 100) : 100;
+  const zoom = set?.zoom ?? first;
   useEffect(() => {
     const box = area.current;
     if (box === null) return;
-    const measure = () => {
-      const { across } = roomOf(box);
-      // Not measured, as in a window that is not there yet.
-      if (across > 0) setFirst(share(across, width, FIRST, 100));
-    };
+    const measure = () => setAcross(acrossOf(box));
     measure();
     if (!("ResizeObserver" in window)) return;
     const sizes = new ResizeObserver(measure);
     sizes.observe(box);
     return () => sizes.disconnect();
-  }, [width]);
+  }, []);
+  // Where the lines beside the cards have no room, the canvas begins with the cards in its middle;
+  // where the cards have none either, with the first of them at its left.
+  const untouched = set === undefined;
+  useLayoutEffect(() => {
+    if (!untouched || area.current === null || across === 0) return;
+    const free = across - ((to - from) * first) / 100;
+    area.current.scrollLeft = (from * first) / 100 - Math.max(0, free / 2);
+  }, [untouched, across, from, to, first]);
   const fit = () => {
     if (area.current === null) return;
-    const { across, down } = roomOf(area.current);
-    setZoom(
-      Math.min(
-        share(across, width, LEAST, 200),
-        share(down, height, LEAST, 200),
+    const down = area.current.clientHeight - 2 * FITTED;
+    setSet({
+      zoom: Math.min(
+        share(acrossOf(area.current), width, LEAST, 100),
+        share(down, height, LEAST, 100),
       ),
-    );
+      fitted: true,
+    });
   };
-  // What is chosen from a list beside the drawing is brought into view.
+  // What is chosen from a list beside the drawing is brought into view, also when the canvas has
+  // become narrower or wider: the effect above put it at its beginning then.
   useEffect(() => {
     if (selected === undefined || area.current === null) return;
     drawnWith(selected, area.current)?.scrollIntoView?.({
       block: "nearest",
       inline: "nearest",
     });
-  }, [selected]);
+  }, [selected, across]);
   const scale = zoom / 100;
   return (
     <div className="kit-diagram">
@@ -213,6 +231,7 @@ export function Diagram(props: {
       <div
         ref={area}
         className="kit-diagram-area"
+        data-fitted={set?.fitted === true}
         onClick={(event) => {
           if (
             event.target instanceof Element &&
@@ -262,7 +281,11 @@ export function Diagram(props: {
       {props.corner !== undefined && (
         <div className="kit-diagram-corner">{props.corner}</div>
       )}
-      <Zoom zoom={zoom} onZoom={setZoom} onFit={fit} />
+      <Zoom
+        zoom={zoom}
+        onZoom={(next) => setSet({ zoom: next, fitted: false })}
+        onFit={fit}
+      />
     </div>
   );
 }

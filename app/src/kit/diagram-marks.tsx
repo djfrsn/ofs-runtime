@@ -53,10 +53,13 @@ export interface DiagramNode extends Place {
   readonly marksUnder?: boolean;
   /** Of a box: how far in its name begins. */
   readonly inset?: number;
-  /** Quiet, under the name: "5 stages". */
+  /** Quiet, of a closed scope or group: "5 stages". Under its name, or beside it. */
   readonly note?: string | undefined;
+  readonly noteBeside?: boolean | undefined;
   /** A person's answer there picks the way on: a strip says so. */
   readonly decides?: boolean;
+  /** The same at a stage that a closed scope or group holds: a hand among its marks. */
+  readonly decidesInside?: boolean;
   /** How many ways lead back from it, and how many skip ahead. */
   readonly back?: number;
   readonly ahead?: number;
@@ -85,10 +88,27 @@ export interface DiagramLine {
   readonly state?: "strong" | "pointed" | "quiet" | undefined;
 }
 
-const CORNER = 6;
+const CORNER = 8;
+/** How far before the thing it leads to a line ends. */
+const SHORT = 2;
+
+/** The points of a line, the last of them a little before what the line leads to. */
+function shortOf(points: DiagramLine["points"]): readonly Place[] {
+  const last = points.at(-1);
+  const before = points.at(-2);
+  if (last === undefined || before === undefined) return points;
+  return [
+    ...points.slice(0, -1),
+    {
+      x: last.x - SHORT * Math.sign(last.x - before.x),
+      y: last.y - SHORT * Math.sign(last.y - before.y),
+    },
+  ];
+}
 
 /** The path of a line of straight parts, its corners rounded. */
-export function pathOf(points: DiagramLine["points"]): string {
+export function pathOf(given: DiagramLine["points"]): string {
+  const points = shortOf(given);
   const [first, ...rest] = points;
   if (first === undefined) return "";
   let d = `M${first.x} ${first.y}`;
@@ -150,11 +170,11 @@ export function Lines(props: {
             markerWidth="8"
             markerHeight="8"
             markerUnits="userSpaceOnUse"
-            refX="6.5"
-            refY="3.6"
+            refX="5.5"
+            refY="3"
             orient="auto"
           >
-            <path d="M0 0 6.5 3.6 0 7.2z" />
+            <path d="M0 0 5.5 3 0 6z" />
           </marker>
         ))}
       </defs>

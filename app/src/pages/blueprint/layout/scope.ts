@@ -7,6 +7,7 @@ import { BoxSheet } from "./boxes.ts";
 import {
   type Body,
   type Context,
+  frameOf,
   groupCard,
   isOpen,
   scopeBox,
@@ -17,22 +18,22 @@ import { folded } from "./fold.ts";
 import { laneLook, underBoxes } from "./lane-looks.ts";
 import { type DrawnNode, METRICS, round } from "./geometry.ts";
 import type { LabelGroup } from "./label-groups.ts";
-import { drawLinks, type Link, linksOf } from "./lanes.ts";
+import { drawLinks, type Link, linksOf, withLoops } from "./lanes.ts";
 import {
-  atLimit,
-  comesIn,
-  goesOut,
+  type Extent,
   type Part,
   type PathEnd,
   pillPart,
   pointPart,
+  rejoinsAt,
   rightOf,
   tagOf,
+  toDetours,
 } from "./part.ts";
 import type { ScopeRead } from "./routes.ts";
 import { idsOf, ownEnds, type Placed } from "./sheet.ts";
 
-const { step, close, indent, beside, column: between, lane } = METRICS;
+const { step, close, indent, beside, column: between } = METRICS;
 
 /** A column beside the path: where the lines in it run, and how far its parts reach from there. */
 interface Column {
@@ -58,6 +59,8 @@ class ScopeLayout extends BoxSheet {
   /** In a narrow window: what a stage in a box leads to outside of it stands under the box. */
   private readonly put: ReadonlySet<string>;
   private readonly later: Aside[] = [];
+  /** From what was placed last down to the next of the path. */
+  private apart: number = step;
 
   constructor(ctx: Context, read: ScopeRead, width: number, nested: boolean) {
     super(folded(read, ctx.closed));
@@ -89,7 +92,7 @@ class ScopeLayout extends BoxSheet {
       const made = path[at];
       if (made === undefined) continue;
       const first = this.nodes.length === 0 && above === undefined;
-      let top = first ? 0 : this.bottom + step;
+      let top = first ? 0 : this.bottom + this.apart;
       const box = read.groups.find((group) => group.path[0] === stage);
       if (box !== undefined) {
         const parts = path.slice(at, at + box.path.length);
@@ -110,12 +113,8 @@ class ScopeLayout extends BoxSheet {
     }
     const leave = this.end(name, above);
     if (!this.nested) this.otherStarts();
-    const links = drawLinks(
-      this.links,
-      this.stands,
-      this.extent(),
-      this.ctx.narrow,
-    );
+    const sides = this.sides();
+    const links = drawLinks(this.links, this.stands, sides, this.ctx.narrow);
     return {
       nodes: this.nodes,
       lines: [...this.lines, ...links.lines],
@@ -123,8 +122,8 @@ class ScopeLayout extends BoxSheet {
       rail,
       enter: enter ?? leave,
       leave,
-      left: links.left,
-      right: links.right,
+      ...sides,
+      reach: { left: links.left, right: links.right },
       bottom: this.bottom,
     };
   }
@@ -154,7 +153,8 @@ class ScopeLayout extends BoxSheet {
     if (!this.ctx.narrow) return box(METRICS.besideW);
     // Set in under the path: what it holds is as wide as its box leaves it.
     const tried = box(width);
-    return box(Math.max(120, 2 * width - tried.box.w));
+    const { left, right } = tried.reach;
+    return box(Math.max(120, 2 * width - (right - left)));
   }
 
   private pill(kind: "start" | "end", y: number): Part {
@@ -176,15 +176,6 @@ class ScopeLayout extends BoxSheet {
     return this.stand(kind, pillPart(node, this.rail), 0, y);
   }
 
-  /** Whether a line beside the path begins at the start, or comes to the end. */
-  private met(name: "start" | "end"): boolean {
-    return this.read.routes.some(
-      (route) =>
-        route.role !== "path" &&
-        (name === "start" ? route.source : route.target) === name,
-    );
-  }
-
   private point(name: "start" | "end", y: number): Part {
     return this.stand(name, pointPart({ x: this.rail, y }), 0, y);
   }
@@ -203,7 +194,7 @@ class ScopeLayout extends BoxSheet {
       return undefined;
     }
     if (!nested) {
-      const end = this.pill("end", bottom + step);
+      const end = this.pill("end", bottom + this.apart);
       if (last === undefined) return undefined;
       if (read.ends)
         this.down("path", { name, part: last }, { name: "end", part: end });
@@ -213,7 +204,6 @@ class ScopeLayout extends BoxSheet {
     const routes = idsOf(this.routes("path", name, "end"));
     const point = this.met("end") || read.path.length === 0;
     const at = point ? this.point("end", bottom + 18) : undefined;
-    if (at !== undefined) this.bottom += 5;
     if (last !== undefined && read.path.length > 0 && read.ends)
       return { y: last.leave.y, routes: [...last.leave.routes, ...routes] };
     if (last !== undefined) this.lines.push(...ownEnds(last, true, false));
@@ -227,8 +217,11 @@ class ScopeLayout extends BoxSheet {
     const y = this.bottom + METRICS.apart;
     this.headings.push({ x: 0, y });
     this.bottom = y + METRICS.heading - METRICS.between;
+    // In a narrow window they are as wide as the boxes over them.
+    const boxes = this.ctx.narrow ? this.boxes.map(({ x, w }) => x + w) : [];
+    const width = Math.max(this.width, ...boxes);
     for (const name of starts) {
-      const part = this.make(name, this.width, false);
+      const part = this.make(name, width, false);
       if (part === undefined) continue;
       const made = this.stand(name, part, 0, this.bottom + METRICS.between);
       this.lines.push(...ownEnds(made, false, false));
@@ -237,6 +230,7 @@ class ScopeLayout extends BoxSheet {
 
   /** What stands beside stage number `under` of the path. */
   private beside(under: number): void {
+    this.apart = step;
     const here = this.groups.filter((group) => group.under === under);
     const ends = this.endsBox(this.read.path[under]);
     const holds = here.some((group) => group.inOrder.some((a) => a.inside));
@@ -268,11 +262,13 @@ class ScopeLayout extends BoxSheet {
           before: 0,
           after: 0,
         });
-        held.before = Math.max(held.before, part.rail - part.box.x);
-        held.after = Math.max(held.after, rightOf(part) - part.rail);
+        const right = withLoops(this.links, stage, part);
+        held.before = Math.max(held.before, part.rail - part.reach.left);
+        held.after = Math.max(held.after, right - part.rail);
       }
     const edges = boxEdges(this.read, this.groups);
-    let x = Math.max(this.width, ...path.map(rightOf)) + beside;
+    let x = Math.max(this.width, ...path.map((part) => part.reach.right));
+    x += beside;
     for (const [at, column] of this.columns.entries()) {
       column.rail = x + column.before;
       x = column.rail + column.after + between;
@@ -294,19 +290,24 @@ class ScopeLayout extends BoxSheet {
                 source !== target &&
                 (source === aside.stage || target === aside.stage),
             )
-            .map((link) => link.key)),
+            .map((link) => link.target)),
     ]);
     return new Map([...new Set(keys)].map((key, at) => [key, at]));
   }
 
+  /** Where a row begins: under its heading, when those in it start on their own. */
+  private rowTop({ starts }: Group, [first]: readonly Aside[]): number {
+    if (!starts || first === undefined)
+      return this.bottom + (first?.level === 0 ? METRICS.rowTop : step);
+    const { rail = 0, before = 0 } = this.columns[first.column] ?? {};
+    const y = this.bottom + step;
+    this.headings.push({ x: round(rail - before), y });
+    return y + METRICS.heading;
+  }
+
   private row(group: Group, row: readonly Aside[]): void {
-    let top = this.bottom + step;
-    const [first] = row;
-    if (group.starts && first !== undefined) {
-      const { rail = 0, before = 0 } = this.columns[first.column] ?? {};
-      this.headings.push({ x: round(rail - before), y: top });
-      top += METRICS.heading;
-    }
+    const top = this.rowTop(group, row);
+    this.apart = METRICS.rowFoot;
     const channels = this.channels(row);
     const parts = row.flatMap((one) => this.parts.get(one.stage) ?? []);
     // The cards of a row begin at one height, under the labels some have over them.
@@ -348,7 +349,7 @@ class ScopeLayout extends BoxSheet {
       );
       return;
     }
-    const y = goesOut(from.part, atLimit(this.routes("detour", parent, stage)));
+    const y = toDetours(from.part);
     const x = from.part.box.w === 0 ? from.part.rail : rightOf(from.part);
     this.line(
       "detour",
@@ -369,7 +370,7 @@ class ScopeLayout extends BoxSheet {
       const to = this.stands.get(rejoins ?? "")?.part;
       if (rejoins === undefined || from === undefined || to === undefined)
         continue;
-      const y = comesIn(to, atLimit(this.routes("detour", stage, rejoins)));
+      const y = rejoinsAt(to);
       this.line(
         "detour",
         [stage, rejoins],
@@ -414,7 +415,7 @@ class ScopeLayout extends BoxSheet {
     const made = this.stand(
       stage,
       part,
-      x - part.box.x,
+      x - part.reach.left,
       this.bottom + (straight ? step : close),
       { aside: true },
     );
@@ -429,11 +430,16 @@ class ScopeLayout extends BoxSheet {
     const [first, ...others] = children;
     if (first === undefined) return;
     const goesOn = !open && !this.opens(first.stage);
-    for (const child of others) this.branch(child, x + indent);
-    this.branch(first, goesOn ? x : x + indent, goesOn);
+    // A box with lanes at its left begins further in, and its line with it.
+    const under = made.box.x + indent;
+    for (const child of others) this.branch(child, under);
+    this.branch(first, goesOn ? x : under, goesOn);
   }
 
-  /** The line to a detour that is set in: down from what it leaves, and across to its card. */
+  /**
+   * The line to a detour that is set in: across to its card from the path's line, which runs down
+   * past it. Where none does, it comes down from what it leaves first.
+   */
   private sideways(from: Placed, to: Placed, aside: boolean): void {
     const { rail, leave, box, nodes } = from.part;
     // The path's line may run far inside a box: what it leads to begins at its left edge.
@@ -442,10 +448,11 @@ class ScopeLayout extends BoxSheet {
       ? { x: box.x + METRICS.rail, y: box.y + box.h }
       : { x: rail, y: leave.y };
     const y = to.part.inAt;
+    const down = aside || !this.leadsOn(from.name) ? [at] : [];
     this.line(
       "detour",
       [from.name, to.name],
-      [at, { x: at.x, y }, { x: to.part.box.x, y }],
+      [...down, { x: at.x, y }, { x: to.part.box.x, y }],
       boxed ? [] : leave.routes,
     );
   }
@@ -455,22 +462,21 @@ class ScopeLayout extends BoxSheet {
     return stage !== undefined && isOpen(this.ctx, stage);
   }
 
-  private extent() {
+  /** What the lanes run beside: everything that is placed, and the frame around it. */
+  private sides(): Extent {
     if (!this.ctx.narrow) this.rejoin();
-    const stands = [...this.stands.values()].map((stand) => stand.part);
-    const { boxes } = this;
-    const loops = this.links.some((link) => link.source === link.target);
-    return {
-      left: Math.min(
-        0,
-        ...stands.map((part) => part.box.x),
-        ...boxes.map((box) => box.x),
-      ),
-      right: Math.max(
-        Math.max(this.width, ...stands.map(rightOf)) + (loops ? lane + 6 : 0),
-        ...boxes.map((box) => box.x + box.w),
-      ),
+    const placed = [
+      ...[...this.stands.values()].map((stand) => stand.part.reach),
+      ...this.boxes.map(({ x, w }) => ({ left: x, right: x + w })),
+    ];
+    const held = {
+      left: Math.min(0, ...placed.map((one) => one.left)),
+      right: Math.max(this.width, ...placed.map((one) => one.right)),
     };
+    const stage = this.ctx.stages.get(this.read.name);
+    return this.nested && stage !== undefined
+      ? frameOf(this.ctx, stage, held, this.rail)
+      : held;
   }
 }
 

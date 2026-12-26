@@ -1,12 +1,9 @@
 /** The boxes of the groups that a factory's file names, around what one scope's layout placed. */
 import { type Box, METRICS, round } from "./geometry.ts";
 import { type LabelGroup, membersOf } from "./label-groups.ts";
-import { type Part, rightOf } from "./part.ts";
+import type { Part } from "./part.ts";
 import { Sheet } from "./sheet.ts";
-import { headWords } from "./words.ts";
-
-/** The icon after the name on the head of a box, with the space before it. */
-const ICON = 26;
+import { CLOSE_ICON, headWords } from "./words.ts";
 
 /** A box whose stages are being placed. */
 interface Opened {
@@ -18,9 +15,9 @@ interface Opened {
 }
 
 const leftOf = (parts: readonly Part[]) =>
-  Math.min(...parts.map((part) => part.box.x)) - METRICS.pad;
+  Math.min(...parts.map((part) => part.reach.left)) - METRICS.pad;
 const endOf = (parts: readonly Part[]) =>
-  Math.max(...parts.map(rightOf)) + METRICS.pad;
+  Math.max(...parts.map((part) => part.reach.right)) + METRICS.pad;
 
 export class BoxSheet extends Sheet {
   protected readonly boxes: Box[] = [];
@@ -41,7 +38,7 @@ export class BoxSheet extends Sheet {
     const inset = this.inset(rail - x, narrow);
     // In a wide window the name ends before the path's line, in a narrow one it begins after it.
     const end = narrow ? endOf(parts) - METRICS.pad : rail - 8;
-    const name = headWords(group.label, end - x - inset - ICON);
+    const name = headWords(group.label, end - x - inset - CLOSE_ICON);
     this.opened = { group, y, name, at: this.nodes.length };
     return y + METRICS.head + (name.length - 1) * METRICS.line;
   }

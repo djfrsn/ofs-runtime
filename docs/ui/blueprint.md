@@ -12,14 +12,16 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   condition is taken (the one the runtime takes when no other holds), and where each has one, the
   route with the fewest steps to the end. Nothing in a factory's file corrects it.
 - **Beside the path**: a **detour**, a stage that a route from the path leads to, is a smaller card
-  with thinner lines at the right of the path, between the stage it leaves and the one it joins
-  again. A stage that no forward route from the start leads to is under **Other starts**, below End,
+  with thinner lines at the right of the path, between the stage it leaves and the one it
+  joins again. Two detours of one stage share the line out of it, and the one with fewer other routes is
+  nearer to the path. A stage that no forward route from the start leads to is under **Other starts**, below End,
   with where it goes next.
 - **The other routes** are a mark on the card with their number: a return arrow for those that go back,
   a double arrow for those that skip ahead. Its words ("3 ways back") are a tooltip on the mark; when
-  the keyboard comes to a card, one tooltip says all its marks. **Show all routes**, at the canvas's
-  upper left, draws every route. Those that lead to one stage share a line, and one that is taken only
-  at a visit limit is dashed. The room for them is always kept, so no stage moves.
+  the keyboard comes to a card, one tooltip says all its marks. **Show all routes**, in a row over the canvas,
+  draws every route. Those that lead to one stage share a line in a lane beside the cards, one from a
+  stage to itself is a small loop at its right, and one that is taken only at a visit limit is
+  dashed. The room for them is always kept, so no stage moves.
 - **Routes the file's `to` does not name** are among them, each with its condition: where a person
   sends the work at a visit limit (`x-ofs.atVisitLimit`), where a delivery sends it back
   (`x-ofs.deliver.rework`), and the stage that makes the proof plan again after an answer changed the
@@ -27,13 +29,14 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   runtime's own or with `ofs retry`, leads to no other stage and is not drawn.
 - **A person decides**: a strip with a hand in the card of a stage whose gate's answer picks the route.
   A gate that picks none has nothing on the card, and no gate is a box of its own.
-- **A scope**, a stage that holds others, is a frame around them with its name at its head. A button there
-  closes it, and it is then one card that says how many stages it holds.
+- **A scope**, a stage that holds others, is a frame without a fill around them, with its name at its
+  head and after the name a button that closes it. It is then one card with its name, how many stages it
+  holds, and a hand where a person decides inside.
 - **Groups**, in a factory whose file names some (`x-ofs.group` on a stage,
   [architecture.md](../architecture.md#groups-of-stages)): stages that follow each other on the path
-  with one name stand in a filled box with that name at its head, and their detours of that name with
-  them. A stage without a name is outside of the boxes: a detour of a stage in a box stands at the
-  box's right or under it, and in one column always under it. A stage whose name is not that of a
+  with one name stand in a filled box with that name at its head, and their detours with
+  them. A detour with another name is outside of the box, at its right or under it, and in one
+  column always under it. A stage of the path without a name is in no box. A stage whose name is not that of a
   neighbour stays in its place, with the name in small words over its card. The head is a button
   that closes the group. It is then one card with the name, how many stages it holds, the tasks at them now,
   a hand where a person decides inside, and the way to open it again; a press on it opens it, and so do
@@ -59,7 +62,7 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   that declare them, where the factory's own file has them. The board's "Recommended", "always
   stops" and "never pre-approvable" are not drawn: a factory's file has no word for them.
 - **Where the tasks are** is asked for after the drawing is there (`/api/factory/<id>/live`): a card
-  then has a blue dot with the number of tasks under way there, and a yellow square with how many wait
+  then has a blue dot with the number of tasks under way there, and an amber square with how many wait
   on a person. The place for one is reserved, so nothing moves when the answer comes. A scope that is
   closed counts what is in it. How many tasks entered a stage at all ("12 tasks": one that came back
   counts once) is in the panel. If the read fails, the cards have no such mark.
@@ -98,8 +101,9 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   both happen at once.
 - **The keyboard** comes to every card in the order a task does: the path, the detours beside it, then
   the other starts.
-- **The size**: at first the drawing is as wide as the canvas has room for, between 75% and 100%. It is
-  made larger and smaller in steps from 25% to 200%, and **Fit** brings all of it into the window. A
+- **The size**: at first the drawing is as large as the canvas has room for its cards, between 75% and
+  100%; the lines beside them may reach beyond it. It is made larger and smaller by 10%, from 40% to
+  150%, and **Fit** brings all of it into the window, at most at 100%. A
   large blueprint scrolls in the canvas; the page does not.
 - **Files that do not validate**: there is no blueprint to draw, so in its place the page says so in
   the middle of the canvas, with how many errors the files have, and under it a card of the
@@ -130,7 +134,7 @@ with the tooltip "Not built yet":
 | **Validate again**, **Open in editor** | Where the files do not validate | Checking the files from the page, and opening them |
 
 Where the canvas is narrower than 620 pixels the drawing has one column: a detour is set in under the
-stage it leaves. On a phone (a window under 640 pixels) the drawing has the whole page and scrolls in
+stage it leaves, with a straight line to it from the path's. On a phone (a window under 640 pixels) the drawing has the whole page and scrolls in
 its place, the buttons for its size are left out, and the panel is a sheet over its foot, at most
 half as high, which is there while something is chosen or when its button is pressed.
 

@@ -2,24 +2,31 @@
 @import "../styles/tokens/parts/diagram.css";
 
 /*
- * The canvas: the field the paper floats on. The drawing scrolls in it, under controls that stay.
+ * The canvas: the field the paper floats on. The drawing scrolls in it, under the row of its switch.
  * What is in the drawing is placed by numbers the page gives (the layout), so only looks are
  * written here.
  */
 .kit-diagram {
   position: relative;
+  display: grid;
   min-width: 0;
   min-height: 0;
   background: var(--ofs-surface-canvas);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
 
 .kit-diagram-area {
-  position: absolute;
+  position: relative;
   overflow: auto;
+  min-height: 0;
   box-sizing: border-box;
   padding: var(--ofs-pad-diagram);
-  inset: 0;
+  grid-row: 2;
   scroll-padding: var(--ofs-space-8);
+}
+
+.kit-diagram-area[data-fitted="true"] {
+  padding: var(--ofs-pad-diagram-fitted);
 }
 
 /* As large as what is drawn on it, in the middle while there is room at its sides. */
@@ -51,18 +58,17 @@
 
 .kit-diagram-line {
   fill: none;
-  stroke: var(--ofs-line-wire);
+  stroke: var(--ofs-line-detour);
   stroke-width: var(--ofs-size-diagram-side);
 }
 
 .kit-diagram-line[data-look="path"] {
-  stroke: var(--ofs-ink-500);
+  stroke: var(--ofs-line-path);
   stroke-width: var(--ofs-size-diagram-path);
 }
 
 .kit-diagram-line[data-state="quiet"] {
-  stroke: var(--ofs-line-wire);
-  stroke-width: var(--ofs-size-diagram-side);
+  stroke: var(--ofs-line-detour);
 }
 
 .kit-diagram-line[data-state="strong"] {
@@ -81,11 +87,11 @@
 
 .kit-diagram-arrow {
   overflow: visible;
-  fill: var(--ofs-line-wire);
+  fill: var(--ofs-line-detour);
 }
 
 .kit-diagram-arrow[data-head="path"] {
-  fill: var(--ofs-ink-500);
+  fill: var(--ofs-line-path);
 }
 
 .kit-diagram-arrow[data-head="strong"] {
@@ -94,7 +100,7 @@
 
 .kit-diagram-heading {
   color: var(--ofs-ink-500);
-  font: var(--ofs-text-micro);
+  font: var(--ofs-text-note);
   font-weight: var(--ofs-text-card-title-weight);
 }
 
@@ -108,7 +114,7 @@
   box-sizing: border-box;
   padding: 0;
   border: var(--ofs-border-width) solid var(--ofs-line-node);
-  border-radius: var(--ofs-radius-lg);
+  border-radius: var(--ofs-radius-diagram-card);
   background: var(--ofs-surface-card);
   box-shadow: var(--ofs-shadow-float);
   color: var(--ofs-ink-900);
@@ -152,18 +158,26 @@
 .kit-diagram-face > .kit-stage-tile {
   width: var(--ofs-size-diagram-tile);
   height: var(--ofs-size-diagram-tile);
-  border-radius: var(--ofs-radius-md);
+  border-radius: var(--ofs-radius-diagram-tile);
 }
 
 .kit-diagram-face > .kit-stage-tile[data-small="true"] {
   width: var(--ofs-size-pill);
   height: var(--ofs-size-pill);
-  border-radius: var(--ofs-radius-sm);
 }
 
 .kit-diagram-face > .kit-stage-tile[data-small="true"] > .kit-icon {
-  width: var(--ofs-size-diagram-mark-icon);
-  height: var(--ofs-size-diagram-mark-icon);
+  width: var(--ofs-size-diagram-head-icon);
+  height: var(--ofs-size-diagram-head-icon);
+}
+
+.kit-diagram-card[data-small="true"] .kit-diagram-face {
+  padding: var(--ofs-pad-diagram-small-face);
+  gap: var(--ofs-gap-diagram-small-face);
+}
+
+.kit-diagram-card[data-small="true"] .kit-diagram-strip {
+  padding: var(--ofs-pad-diagram-small-strip);
 }
 
 .kit-diagram-words {
@@ -171,15 +185,31 @@
   min-width: 0;
 }
 
+.kit-diagram-words[data-beside="true"] {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ofs-gap-diagram-face);
+}
+
 .kit-diagram-name {
   color: var(--ofs-ink-900);
   font: var(--ofs-text-mono-id);
+  font-size: var(--ofs-text-lead-size);
   line-height: var(--ofs-size-diagram-line);
   white-space: pre;
 }
 
 .kit-diagram-card[data-small="true"] .kit-diagram-name {
-  font-size: var(--ofs-text-mono-note-size);
+  font-size: var(--ofs-text-note-size);
+}
+
+/* The name of a scope or a group is words, not an identifier as a stage's is. */
+.kit-diagram-name[data-block="true"],
+.kit-diagram-card[data-small="true"] .kit-diagram-name[data-block="true"] {
+  font: var(--ofs-text-label);
+  font-size: var(--ofs-text-diagram-block-size);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-size-diagram-line);
 }
 
 /* The marks have a line of their own where the name needs the width. */
@@ -191,8 +221,9 @@
 .kit-diagram-note {
   display: block;
   color: var(--ofs-ink-500);
-  font: var(--ofs-text-micro);
+  font: var(--ofs-text-note);
   line-height: var(--ofs-size-diagram-line);
+  white-space: nowrap;
 }
 
 /* Where a stage goes that no line leads on from. */
@@ -200,7 +231,7 @@
   display: flex;
   align-items: flex-start;
   color: var(--ofs-ink-500);
-  font: var(--ofs-text-micro);
+  font: var(--ofs-text-note);
   gap: var(--ofs-gap-diagram-mark);
   line-height: var(--ofs-size-diagram-line);
   white-space: pre;
@@ -221,7 +252,7 @@
   flex: none;
   align-items: center;
   margin-inline-start: auto;
-  gap: var(--ofs-space-2);
+  gap: var(--ofs-gap-diagram-face);
 }
 
 .kit-diagram-next + .kit-diagram-marks {
@@ -232,7 +263,7 @@
   display: inline-flex;
   align-items: center;
   color: var(--ofs-ink-500);
-  font: var(--ofs-text-micro);
+  font: var(--ofs-text-note);
   font-variant-numeric: var(--ofs-numeric-in-place);
   gap: var(--ofs-gap-diagram-mark);
 }
@@ -242,10 +273,23 @@
   height: var(--ofs-size-diagram-mark-icon);
 }
 
+.kit-diagram-mark[data-hand="true"] > .kit-icon,
+.kit-diagram-strip > .kit-icon {
+  width: var(--ofs-size-diagram-hand);
+  height: var(--ofs-size-diagram-hand);
+  flex: none;
+}
+
+.kit-diagram-mark[data-spread="true"] > .kit-icon {
+  width: var(--ofs-size-diagram-head-icon);
+  height: var(--ofs-size-diagram-head-icon);
+}
+
 /* The tasks at a stage now: a dot for those under way, a square for what waits on a person. */
 .kit-diagram-mark[data-now] {
   color: var(--ofs-ink-900);
   font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-gap-diagram-now);
 }
 
 .kit-diagram-mark[data-now]::before {
@@ -258,7 +302,7 @@
 
 .kit-diagram-mark[data-now="wait"]::before {
   border-radius: var(--ofs-radius-mark);
-  background: var(--ofs-status-warn);
+  background: var(--ofs-status-wait);
 }
 
 .kit-diagram-strip {
@@ -270,8 +314,8 @@
   padding: var(--ofs-pad-diagram-strip);
   border-top: var(--ofs-border-width) solid var(--ofs-line-row);
   background: var(--ofs-surface-node);
-  color: var(--ofs-ink-800);
-  font: var(--ofs-text-micro);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-note);
   gap: var(--ofs-space-2);
 }
 
@@ -285,8 +329,8 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  border: var(--ofs-border-width) solid var(--ofs-line-group);
-  border-radius: var(--ofs-radius-xl);
+  border: var(--ofs-border-width) solid var(--ofs-line-path);
+  border-radius: var(--ofs-radius-2xl);
 }
 
 /* A group of the factory's file: filled, so that it does not look like a scope. */
@@ -306,7 +350,7 @@
 
 .kit-diagram-frame-strip {
   overflow: hidden;
-  border-radius: 0 0 var(--ofs-radius-xl) var(--ofs-radius-xl);
+  border-radius: 0 0 var(--ofs-radius-2xl) var(--ofs-radius-2xl);
   background: var(--ofs-surface-node);
 }
 
@@ -314,8 +358,7 @@
   display: flex;
   min-height: var(--ofs-size-diagram-head);
   align-items: center;
-  padding-inline-end: var(--ofs-space-1);
-  gap: var(--ofs-space-1);
+  padding-inline-end: var(--ofs-space-3);
   pointer-events: none;
 }
 
@@ -333,28 +376,25 @@
   background: transparent;
   color: var(--ofs-ink-500);
   cursor: pointer;
-  gap: var(--ofs-space-2);
+  gap: var(--ofs-gap-diagram-head);
   text-align: start;
 }
 
 .kit-diagram-head > .kit-icon {
-  width: var(--ofs-size-diagram-mark-icon);
-  height: var(--ofs-size-diagram-mark-icon);
+  width: var(--ofs-size-diagram-head-icon);
+  height: var(--ofs-size-diagram-head-icon);
   flex: none;
 }
 
-.kit-diagram-head > .kit-diagram-name {
-  padding: var(--ofs-pad-diagram-head);
-  color: inherit;
-  font-size: var(--ofs-text-mono-note-size);
-  font-weight: var(--ofs-text-card-title-weight);
+.kit-diagram-head[data-group="true"] > .kit-icon {
+  width: var(--ofs-size-diagram-close-icon);
+  height: var(--ofs-size-diagram-close-icon);
 }
 
-/* The name of a group is words, not an identifier as a stage's is. */
-[data-group="true"] .kit-diagram-name {
-  font: var(--ofs-text-label);
-  font-weight: var(--ofs-text-card-title-weight);
-  line-height: var(--ofs-size-diagram-line);
+.kit-diagram-head > .kit-diagram-name[data-block="true"] {
+  padding: var(--ofs-pad-diagram-head);
+  color: inherit;
+  font-size: var(--ofs-text-note-size);
 }
 
 /* The label of a stage outside its group, over its card. */
@@ -394,6 +434,23 @@
   color: var(--ofs-ink-900);
 }
 
+.kit-diagram-toggle > .kit-icon {
+  width: var(--ofs-size-diagram-head-icon);
+  height: var(--ofs-size-diagram-head-icon);
+}
+
+/* On a frame its icon follows the name at once. */
+.kit-diagram-head + .kit-diagram-toggle {
+  width: var(--ofs-size-hit);
+  justify-content: flex-start;
+  padding-inline-start: var(--ofs-gap-diagram-head);
+}
+
+.kit-diagram-head + .kit-diagram-toggle > .kit-icon {
+  width: var(--ofs-size-diagram-close-icon);
+  height: var(--ofs-size-diagram-close-icon);
+}
+
 /* On a closed scope's card, at its end: the card keeps its place. */
 .kit-diagram-card + .kit-diagram-toggle {
   position: absolute;
@@ -402,7 +459,7 @@
 }
 
 .kit-diagram-card:has(+ .kit-diagram-toggle) .kit-diagram-face {
-  padding-inline-end: calc(var(--ofs-size-diagram-head) + var(--ofs-space-2));
+  padding-inline-end: var(--ofs-size-diagram-head);
 }
 
 /* The checkpoint a task comes to when it leaves here: a tag on the lower edge. */
@@ -449,9 +506,33 @@
   box-shadow: var(--ofs-shadow-float);
 }
 
+/* In a row of its own over the canvas, so that no card is scrolled under it. */
 .kit-diagram-float[data-at="start"] {
+  position: static;
   padding: var(--ofs-pad-diagram-switch);
-  inset: var(--ofs-space-3) auto auto var(--ofs-space-3);
+  margin: var(--ofs-space-3) var(--ofs-space-3) var(--ofs-space-2);
+  justify-self: start;
+}
+
+.kit-diagram-float .kit-choice {
+  font: var(--ofs-text-label);
+}
+
+.kit-diagram-float .kit-switch {
+  width: var(--ofs-size-diagram-switch);
+  height: var(--ofs-size-diagram-switch-height);
+}
+
+.kit-diagram-float .kit-switch::before {
+  width: var(--ofs-size-diagram-switch-knob);
+  height: var(--ofs-size-diagram-switch-knob);
+}
+
+.kit-diagram-float .kit-switch:checked::before {
+  translate: calc(
+    var(--ofs-size-diagram-switch) -
+    var(--ofs-size-diagram-switch-height)
+  );
 }
 
 .kit-diagram-float[data-at="foot"] {
@@ -519,7 +600,7 @@
   cursor: default;
 }
 
-/* As wide as "200%", so that a step moves nothing. */
+/* As wide as "150%", so that a step moves nothing. */
 .kit-diagram-scale {
   width: var(--ofs-size-count);
   color: var(--ofs-ink-500);
@@ -530,22 +611,19 @@
 
 /* On a phone the switch is a bar over the canvas, and two fingers make the page larger. */
 @container style(--ofs-phone: 1) {
-  .kit-diagram {
-    display: grid;
-    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
-  }
-
   .kit-diagram-area {
-    position: relative;
-    padding: var(--ofs-space-6) var(--ofs-space-2);
-    grid-row: 2;
+    padding: var(--ofs-space-6) 0;
   }
 
+  /* As high as the button at its end, with a little around it. */
   .kit-diagram-float[data-at="start"] {
-    position: static;
+    min-height: calc(var(--ofs-size-icon-button) + 2 * var(--ofs-space-1));
+    box-sizing: border-box;
     border-width: 0 0 var(--ofs-border-width);
     border-radius: 0;
+    margin: 0;
     box-shadow: none;
+    justify-self: stretch;
   }
 
   .kit-diagram-float[data-at="foot"] {
