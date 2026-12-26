@@ -68,20 +68,21 @@ describe("a runner that is killed", () => {
       (await traceIn(home, id)).spans.filter(
         ({ facts }) => facts?.["phase"] === "command",
       );
+    const pid = await pidWritten(pidFile);
     try {
-      const pid = await pidWritten(pidFile);
       // Its start is written a moment after it began.
       await vi.waitFor(async () => {
         const [step] = await steps();
         expect(step).toMatchObject({ name: "step.run" });
         expect(step?.durationMs).toBeUndefined();
       });
-      runner.kill("SIGKILL");
-      await closed;
-      expect(await gone(pid)).toBe(true);
     } finally {
       runner.kill("SIGKILL");
+      await closed;
+      // On Windows a killed runner's command goes on to its end (docs/execution.md): this one has none.
+      if (process.platform === "win32") process.kill(pid, "SIGKILL");
     }
+    expect(await gone(pid)).toBe(true);
     expect(await steps()).toMatchObject([{ end: "interrupted" }]);
     const { out } = await cli(["trace", id], { home });
     expect(out).toMatch(/step\.run command: .+, interrupted\n/);
