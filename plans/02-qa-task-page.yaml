@@ -73,6 +73,7 @@ groups:
     - X-worker-rows
     - X-page-send
     note: Drawn
+    done: true
   - key: X-page-header
     title: One time in the state under the title, and no Started by line
     after:
