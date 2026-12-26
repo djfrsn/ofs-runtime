@@ -296,6 +296,7 @@ groups:
   - key: X-gate-toasts
     title: Gate toasts go away by themselves and when the gate is answered
     note: Owner 12-26, split out of page-polish
+    done: true
 releases:
 - needs:
   - task-page
