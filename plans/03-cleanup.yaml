@@ -63,6 +63,7 @@ groups:
   - key: X-one-spelling
     title: One name for each setting and option
     note: On the PC
+    done: true
   - key: X-why-waiting
     title: ofs show always says why a task isn't running
     note: On the PC
