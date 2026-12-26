@@ -2,7 +2,8 @@
 @import "../styles/tokens/parts/visit-card.css";
 
 .ofs-visit-card {
-  overflow: hidden;
+  /* Not `hidden`: that makes the card a scroller, and what sticks in it ("Latest") would not. */
+  overflow: clip;
   min-width: 0;
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-xl);

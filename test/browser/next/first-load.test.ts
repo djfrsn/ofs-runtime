@@ -6,7 +6,7 @@ import type { Page, Route } from "playwright";
 import { describe, expect, it } from "vitest";
 import type { ImproveResponse } from "../../../src/ui/server/api-types.js";
 import { appendError, taskId } from "./fixture.js";
-import { servedShell } from "./shell-support.js";
+import { boxOf, servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 
 const { on, served, factory } = servedShell();
@@ -83,12 +83,18 @@ describe("the first load of a page", () => {
   });
 });
 
-/** The page says that its list has a new event, and shows it when it is asked to. */
+/**
+ * The page says that its list has a new event, and shows it when it is asked to. The button is
+ * clicked where it is drawn, as a person does: a locator's click first scrolls to a button that is
+ * out of sight, and at the end of the list the row comes by itself and the button goes away.
+ */
 async function showsNew(page: Page, message: string): Promise<void> {
   const latest = page.locator(".ofs-latest button");
   await latest.waitFor();
   expect(await latest.innerText()).toMatch(/Latest · 1 new/);
-  await latest.click();
+  await settled(page);
+  const { x, y, width, height } = await boxOf(page, ".ofs-latest button");
+  await page.mouse.click(x + width / 2, y + height / 2);
   await expect.poll(() => mainText(page)).toContain(message);
 }
 
