@@ -245,6 +245,7 @@ groups:
     title: 'Runtime telemetry 2: memory for each process'
     after:
     - X-trace-task
+    done: true
   - key: X-trace-totals
     title: 'Runtime telemetry 3: totals and findings for each operation'
     after:
