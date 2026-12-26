@@ -85,6 +85,7 @@ groups:
     after:
     - X-sidebar-counts
     - X-elapsed-page
+    done: true
   - key: X-worker-rows
     title: One line per worker in the timeline; the line opens the stage
     after:
