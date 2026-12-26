@@ -33,12 +33,15 @@ const Refusals = z.looseObject({
 
 it("the log records the reason and the rule, and every reader of a refusal shows it", async () => {
   const { home, repo } = await registered(temp, ANTHROPIC_ONLY);
-  // The implementer asks for four things: one rule refuses two of them, and none the last.
+  // Of what the implementer asks for, one rule refuses the two pushes, another the two commands
+  // that change something outside, and none allows the read.
   const asks = [
     { kind: "execute", command: "npm test" },
     { kind: "execute", command: "git push origin main" },
     { kind: "execute", command: "git push\norigin next" },
     { kind: "read", path: "/elsewhere/notes.txt" },
+    { kind: "execute", command: "cat ../a > a; rm -rf /elsewhere/data" },
+    { kind: "execute", command: "echo x > /elsewhere/log" },
   ];
   const files = { "src/greet.js": "export const greet = () => 1;\n" };
   const rules = reviewRules({
@@ -61,7 +64,7 @@ it("the log records the reason and the rule, and every reader of a refusal shows
   const decided = (await logOf(home, taskId))
     .filter((e) => e.type === "permission.decided")
     .map((e) => e.payload);
-  expect(decided).toHaveLength(4);
+  expect(decided).toHaveLength(6);
   expect(decided[1]).toMatchObject({
     command: "git push origin main",
     decision: "denied",
@@ -80,11 +83,19 @@ it("the log records the reason and the rule, and every reader of a refusal shows
     ),
   });
   expect(decided[3]).not.toHaveProperty("rule");
+  // What a command may not change is named, and what else the line holds is not.
+  const destructive = "destructive command outside the workspace";
+  const named = `${destructive}; refused for /elsewhere/data (it is outside the workspace); write in the workspace`;
+  expect(decided[4]).toMatchObject({
+    decision: "denied",
+    reason: expect.stringContaining(named),
+  });
 
   const log = await cli(["log", taskId], { home });
   expect(log.out).toContain(
     `permission denied (${PUSHING}): execute git push origin main`,
   );
+  expect(log.out).toContain(`permission denied (${named}`);
 
   // An event written before the reason was recorded.
   const reader = new ReadHome({ env: { OFS_HOME: home } });
@@ -109,12 +120,16 @@ it("the log records the reason and the rule, and every reader of a refusal shows
   }
 
   const text = await cli(["show", taskId], { home });
-  expect(text.out).toContain("  refused requests: 4\n");
+  expect(text.out).toContain("  refused requests: 6\n");
   expect(text.out).toContain(`    2× ${PUSHING}; last: git push origin next\n`);
+  // Two targets are one reason, here and in Metrics.
+  expect(text.out).toContain(
+    `    2× ${destructive}; last: echo x > /elsewhere/log\n`,
+  );
   expect(text.out).toContain("    1× reason not recorded; last: WebFetch\n");
   const shown = await cli(["show", taskId, "--json"], { home });
   const { refusals } = parseJson(Refusals, shown.out);
-  expect(refusals.count).toBe(4);
+  expect(refusals.count).toBe(6);
   expect(refusals.reasons[0]).toEqual({
     reason: PUSHING,
     count: 2,
@@ -128,7 +143,7 @@ it("the log records the reason and the rule, and every reader of a refusal shows
   });
   // Counted by the reason alone: the folder differs from task to task.
   expect(Object.values(denials).flatMap((d) => Object.keys(d.reasons))).toEqual(
-    expect.arrayContaining([byDefault]),
+    expect.arrayContaining([byDefault, destructive]),
   );
   const old = Object.values(denials).find((d) =>
     d.examples.includes("WebFetch"),

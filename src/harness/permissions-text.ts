@@ -22,15 +22,15 @@ import {
 // ---------------------------------------------------------------------------
 
 const PRINTERS = new Set(["echo", "printf"]);
-const SEARCHERS = new Set(["grep", "egrep", "fgrep", "rg"]);
+export const SEARCHERS = new Set(["grep", "egrep", "fgrep", "rg"]);
 /** Words that may stand in front of a command. */
 const BEFORE_COMMAND =
   /^(?:if|then|elif|else|while|until|do|!|\{|time|[A-Za-z_]\w*\+?=[\s\S]*)$/;
 
-const baseName = (word: string) => word.slice(word.lastIndexOf("/") + 1);
+export const baseName = (word: string) => word.slice(word.lastIndexOf("/") + 1);
 
 /** The program of a simple command and its arguments. */
-function programOf(command: SimpleCommand): [string, Word[]] {
+export function programOf(command: SimpleCommand): [string, Word[]] {
   const at = command.words.findIndex((w) => !BEFORE_COMMAND.test(w.value));
   if (at === -1) return ["", []];
   return [command.words[at]?.value ?? "", command.words.slice(at + 1)];
@@ -52,7 +52,7 @@ function searchArguments(program: string, args: Word[]): Word[] | undefined {
 }
 
 /** Options of a search that run a program. */
-const RUNS_PROGRAM =
+export const RUNS_PROGRAM =
   /^--(?:pre|hostname-bin|open-files-in-pager)(?:=|$)|^-\w*O/;
 /** The next word is a pattern: `-e`, `-rne`, `--regexp`. */
 const PATTERN_NEXT = /^(?:-[abchHiIlLnoqrRsvwxyzEFGPUu]*e|--regexp)$/;
@@ -226,15 +226,23 @@ function cut(line: string, spans: Span[]): string {
   return rest + line.slice(at);
 }
 
-/**
- * The command line without the text in it, or the line itself when it holds none or when it is in
- * doubt what a shell would make of it.
- */
-export function withoutText(line: string): string {
-  // Text stands in quotes or in a here-document: a line with neither is not read at all.
-  if (!/['"]|<</.test(line)) return line;
+/** A line as its simple commands, and what else a shell may make of it. */
+interface ReadLine {
+  parsed: ParsedLine;
+  /** The line without the text in it. */
+  rest: string;
+  /** The text of its here-documents, and what it prints. */
+  printed: string;
+  /** Text of the line may come back as a command: it is in doubt what a shell would make of it. */
+  runsText: boolean;
+  /** A script in the line may start a process. */
+  startsProcess: boolean;
+}
+
+/** Reads a line; undefined when a part of it is not known here. */
+export function readLine(line: string): ReadLine | undefined {
   const parsed = parseLine(line);
-  if (parsed === undefined) return line;
+  if (parsed === undefined) return undefined;
   const { commands } = parsed;
   const spans = [
     ...parsed.bodies.filter((body) => !body.live),
@@ -249,10 +257,21 @@ export function withoutText(line: string): string {
   ]
     .map((span) => line.slice(span.from, span.to))
     .join("\n");
-  const asWhole =
-    RUNS_TEXT.test(rest) ||
-    runsCommands(commands) ||
-    readsBack(parsed) ||
-    mayStart(commands, rest, printed);
-  return asWhole ? line : rest;
+  const runsText =
+    RUNS_TEXT.test(rest) || runsCommands(commands) || readsBack(parsed);
+  const startsProcess = mayStart(commands, rest, printed);
+  return { parsed, rest, printed, runsText, startsProcess };
+}
+
+/**
+ * The command line without the text in it, or the line itself when it holds none or when it is in
+ * doubt what a shell would make of it.
+ */
+export function withoutText(line: string): string {
+  // Text stands in quotes or in a here-document: a line with neither is not read at all.
+  if (!/['"]|<</.test(line)) return line;
+  const read = readLine(line);
+  return read === undefined || read.runsText || read.startsProcess
+    ? line
+    : read.rest;
 }

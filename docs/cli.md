@@ -1667,8 +1667,9 @@ each with its number before, its number now, and its limit or pin. With `--json`
 
 The **refused requests** of the task's agents, for a task with any: how many the permission policy
 refused ([`harness.md`](harness.md#permission-policy)), then a line for each reason, the most
-frequent first, with how many it refused and the last of them. Requests refused before the reason
-was recorded are under `reason not recorded`. With `--json` this is the field `refusals`
+frequent first, with how many it refused and the last of them. The target and the scratch folder that
+a reason names are left out here; `ofs log` has them. Requests refused before the reason was
+recorded are under `reason not recorded`. With `--json` this is the field `refusals`
 (`{ count, reasons: [{ reason?, count, last }] }`):
 
 ```console

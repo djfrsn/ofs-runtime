@@ -102,6 +102,25 @@ describe("another task's files under Windows' names", () => {
     );
   });
 
+  it("a command that changes something outside is refused in every form of a path", () => {
+    const other = `${OTHER}\\web\\a.ts`;
+    for (const line of [
+      "rm -rf C:/elsewhere/x",
+      "echo x > D:/elsewhere/x",
+      "npm test 2>C:/elsewhere/err",
+      "cd C:/elsewhere && rm -rf x",
+      "mv a.ts C:/elsewhere",
+      `echo ok > a.txt; rm "${other}"`,
+      `cat a.ts > ${other}`,
+      `cat a.ts >> '${slashes(other)}'`,
+      `rm ${slashes(other)}`,
+      "ls ../y; rm -rf ..\\x",
+    ])
+      expect([line, run(line, STAGE)]).toEqual([line, "deny"]);
+    for (const line of ["rm -rf build/x", "cat C:/elsewhere/x > a.txt"])
+      expect([line, run(line, STAGE)]).toEqual([line, "allow"]);
+  });
+
   it("the runtime's own files and another factory's stay closed (AC3)", () => {
     for (const by of TURNS)
       for (const at of CLOSED)

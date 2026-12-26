@@ -26,6 +26,10 @@ export interface Word {
 export interface SimpleCommand {
   words: Word[];
   targets: Word[];
+  /** Those of `targets` that a redirect writes to; a stream (`2>&1`) is none. */
+  writes: Word[];
+  /** The operators and line breaks between it and the command before it. */
+  before: string;
 }
 
 export interface ParsedLine {
@@ -51,14 +55,21 @@ const HERE_DOCUMENT =
 /** `${name}` and the forms of it that hold plain text only. */
 const PARAMETER = /\$\{[\w:+\-?.#%/=,^@!*~[\]]*\}/y;
 
+/** Whether a redirect opens a file to write: not one that reads, or joins or closes a stream. */
+const writesFile = (redirection: string, file: string) =>
+  redirection.includes(">") &&
+  !(redirection.endsWith("&") && /^(?:\d+-?|-)$/.test(file));
+
 /** Reads a command line into its simple commands. Throws `Doubt` at anything it does not know. */
 class LineReader {
   private readonly line: string;
   private at = 0;
   private word: Word | undefined;
-  private command: SimpleCommand = { words: [], targets: [] };
+  private command = LineReader.empty();
   /** The next word is the file of a redirect. */
   private toTarget = false;
+  /** The redirect itself, as written. */
+  private redirection = "";
   private readonly waiting: { end: string; tabs: boolean; plain: boolean }[] =
     [];
   private readonly parsed: ParsedLine = {
@@ -69,6 +80,10 @@ class LineReader {
 
   constructor(line: string) {
     this.line = line;
+  }
+
+  private static empty(): SimpleCommand {
+    return { words: [], targets: [], writes: [], before: "" };
   }
 
   read(): ParsedLine {
@@ -104,6 +119,8 @@ class LineReader {
   private endWord(): void {
     if (this.word === undefined) return;
     (this.toTarget ? this.command.targets : this.command.words).push(this.word);
+    if (this.toTarget && writesFile(this.redirection, this.word.value))
+      this.command.writes.push(this.word);
     this.toTarget = false;
     this.word = undefined;
   }
@@ -111,9 +128,9 @@ class LineReader {
   private endCommand(): void {
     this.endWord();
     if (this.toTarget) throw new Doubt();
-    if (this.command.words.length + this.command.targets.length > 0)
-      this.parsed.commands.push(this.command);
-    this.command = { words: [], targets: [] };
+    if (this.command.words.length + this.command.targets.length === 0) return;
+    this.parsed.commands.push(this.command);
+    this.command = LineReader.empty();
   }
 
   /** The text from `from` to here. A line break in it moves a waiting here-document: not read. */
@@ -240,6 +257,7 @@ class LineReader {
       return;
     }
     this.endCommand();
+    this.command.before += char;
     for (const document of this.waiting.splice(0)) this.body(document);
   }
 
@@ -259,7 +277,20 @@ class LineReader {
     )
       throw new Doubt();
     this.endCommand();
+    this.command.before += char;
     this.at += 1;
+  }
+
+  /** The word that ends here is the number of a stream (`2>file`), and no word of the command. */
+  private isStream(): boolean {
+    const digits = this.word?.value ?? "";
+    if (this.toTarget || !/^\d+$/.test(digits)) return false;
+    const from = this.at - digits.length;
+    // With a quote or a backslash in it, it is a word as any other.
+    return (
+      this.line.slice(from, this.at) === digits &&
+      /^(?:|[\s;&|(])$/.test(this.line.charAt(from - 1))
+    );
   }
 
   private redirect(): void {
@@ -267,8 +298,10 @@ class LineReader {
       this.add(this.parentheses());
       return;
     }
+    if (this.isStream()) this.word = undefined;
     this.endWord();
     if (this.toTarget) throw new Doubt();
+    const from = this.at;
     if (this.line.startsWith("<<<", this.at)) this.at += 3;
     else if (this.line.startsWith("<<", this.at)) {
       this.hereDocument();
@@ -277,6 +310,7 @@ class LineReader {
       REDIRECT.lastIndex = this.at;
       this.at += REDIRECT.exec(this.line)?.[0].length ?? 1;
     }
+    this.redirection = this.line.slice(from, this.at);
     this.toTarget = true;
   }
 

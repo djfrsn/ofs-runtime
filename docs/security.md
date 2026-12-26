@@ -47,7 +47,7 @@ and stops an agent's ordinary work is a defect (see [Rules for a change](#rules-
 | The record | The log is what the person, a review and the numbers trust | Events are appended, never changed; `ofs verify` rebuilds a task from them and reports what they do not lead to |
 | The target branch | What lands on main is what was checked | Pushing, merging and changing a pull request are the runtime's, denied to agents |
 | Credentials | An agent's sign-in, a forge token, a plugin's key | No credential value reaches an agent, a check or a proof command; the tokens the runtime handles are held in memory and scrubbed from every text that could reach an event or a log |
-| The computer outside the workspace | A task works in its own worktree | Destructive commands outside the workspace and reads of the runtime's home are denied |
+| The computer outside the workspace | A task works in its own worktree | Commands that write, move or delete outside the workspace, and reads of the runtime's home, are denied |
 | What the control room shows | It shows the log, the code and the cost | Loopback only, no other Host, no CORS, its own content policy; no answer names a folder of this machine |
 
 The control room keeps the unsent text of its forms (a request, a message, a note) in the browser's
@@ -79,7 +79,7 @@ stops. "Open" means it is not defended, on purpose, and why.
 | A website, or anyone on the network, reads or acts through the control room | Defended | Loopback only; any other Host is refused; no CORS header; acting needs the session's token and the page's own origin ([`ui.md`](ui.md#security-model)) |
 | An agent answers its own gate, or cancels, retries or writes to a task | Guarded | The command refuses an agent, and the permission policy denies the command line. Text-based: a script or a variable gets past the policy ([`harness.md`](harness.md#what-the-rules-do-not-catch)) |
 | An agent pushes, merges or changes a pull request | Guarded | Denied by the policy; the runtime does these itself |
-| An agent destroys something outside its workspace | Guarded | Destructive commands with a path outside the workspace are denied, in the spellings the tests list |
+| An agent destroys something outside its workspace | Guarded | Each command of a line is judged by what it changes itself: the file of a redirect, and what is given to `rm`, `mv`, `chmod`, `dd`, `git clean` and the like. It is denied when that is outside the workspace, or when the line does not tell where it is and holds a path outside or a variable. What else the line reads or says does not count. The spellings are in the tests (`test/harness/permissions-targets.test.ts`). `cp`, `tee` and other programs that write where an argument says, and what a script does, are not held ([`harness.md`](harness.md#what-a-command-changes)) |
 | A credential ends up in the log or in front of an agent | Defended for what the runtime handles | Held in memory, scrubbed from events and logs. A secret an agent prints itself is in the log and on the page |
 | The state store is written by hand, past a gate | Guarded | A gate leaves only on an answer in the log, and `ofs verify` reports rows the events do not lead to. An event appended by such a process is not detected |
 | An agent's document reaches the control room from its frame | Defended | A sandboxed frame with no origin: no cookie, no storage, no way to the page above it; a browser test tries each way ([`ui.md`](ui.md)) |

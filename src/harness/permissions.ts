@@ -48,6 +48,12 @@ export interface PermissionRule {
    * language opens by naming them; not accepted in an override.
    */
   wholeLine?: boolean | undefined;
+  /**
+   * A deny rule on commands that holds for what a command of the line itself changes, and names it in
+   * the refusal (`permissions-targets.ts`); `location` and `commands` decide a line in doubt. Used by
+   * the default policy for destructive commands; not accepted in an override.
+   */
+  targets?: boolean | undefined;
   /** Shown in transcripts and returned with the decision. */
   reason?: string | undefined;
 }
@@ -253,6 +259,7 @@ export function defaultPermissionPolicy(
         kinds: ["execute"],
         location: "outside",
         commands: DESTRUCTIVE_COMMANDS,
+        targets: true,
         reason: "destructive command outside the workspace",
       },
       ...runtimeStateRules(ofsHome(env), path.join(homedir(), ".ofs")),

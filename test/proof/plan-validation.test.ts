@@ -35,8 +35,8 @@ describe("the deny list", () => {
     expect(deniedReason("ofs answer g-abcdef approve")).toBe(
       "an agent must not answer its own gate",
     );
-    expect(deniedReason("rm -rf /")).toBe(
-      "destructive command outside the workspace",
+    expect(deniedReason("rm -rf /")).toMatch(
+      /^destructive command outside the workspace; refused for \/ /,
     );
     expect(deniedReason("rm -rf build && npm test")).toBeUndefined();
     expect(deniedReason("node --test")).toBeUndefined();

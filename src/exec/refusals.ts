@@ -3,6 +3,7 @@
  * (`permission.decided`, docs/events.md): what `ofs show` lists, and the line of `ofs log`. A log
  * written before the reason was recorded says so in its place.
  */
+import { reasonAlone } from "../model/commands.js";
 import type { OfsEvent, PayloadMap } from "./events.js";
 import type { Store } from "./store.js";
 
@@ -35,7 +36,8 @@ export function taskRefusals(
   for (const { payload } of store.eventsOf(taskId, ["permission.decided"])) {
     if (payload.decision !== "denied") continue;
     count += 1;
-    const { reason } = payload;
+    // Without the target and the folder: they differ between refusals for one reason.
+    const reason = payload.reason && reasonAlone(payload.reason);
     const group = reasons.get(reason) ?? { count: 0, last: "" };
     if (reason !== undefined) group.reason = reason;
     group.count += 1;

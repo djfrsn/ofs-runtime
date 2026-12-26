@@ -4,6 +4,7 @@
  * that only checks the machine config loads no reader of command lines (`test/cli/startup.test.ts`).
  */
 import path from "node:path";
+import { TARGET_HINT } from "../model/commands.js";
 import type {
   PermissionDecision,
   PermissionPolicy,
@@ -17,6 +18,7 @@ import {
   namesUnder,
   type PathLocation,
 } from "./permissions-paths.js";
+import { refusedTarget } from "./permissions-targets.js";
 import { withoutText } from "./permissions-text.js";
 
 function compile(patterns: string[] | undefined): RegExp[] | undefined {
@@ -91,6 +93,19 @@ function withoutTextOf(
     : read;
 }
 
+const LONGEST_TARGET = 200;
+
+/** The reason of a refusal for what a command changes: what it was, why, and what to do instead. */
+function namingTarget(
+  reason: string,
+  { target, why }: { target: string; why: string },
+): string {
+  const line = target.replace(/\s+/g, " ");
+  const named =
+    line.length > LONGEST_TARGET ? `${line.slice(0, LONGEST_TARGET)}…` : line;
+  return `${reason}${TARGET_HINT}${named} (${why}); write in the workspace, or in the scratch folder where the task has one, by a plain path`;
+}
+
 /** Decides one request. Deny rules win over allow rules; `default` applies when nothing matches. */
 export function evaluatePermission(
   policy: PermissionPolicy,
@@ -110,8 +125,14 @@ export function evaluatePermission(
   };
   let allow: PermissionDecision | undefined;
   for (const [index, rule] of policy.rules.entries()) {
-    if (!matches(rule)) continue;
-    const reason = rule.reason ?? `rule ${index + 1}`;
+    const matched = matches(rule);
+    let reason = rule.reason ?? `rule ${index + 1}`;
+    if (rule.targets === true) {
+      if (rule.kinds?.includes(query.kind) === false) continue;
+      const refused = refusedTarget(query, homes, matched);
+      if (refused === undefined) continue;
+      reason = namingTarget(reason, refused);
+    } else if (!matched) continue;
     if (rule.action === "deny") return { action: "deny", reason, rule: index };
     allow ??= { action: "allow", reason, rule: index };
   }

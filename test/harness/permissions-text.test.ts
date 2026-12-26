@@ -13,6 +13,7 @@ import {
   type PermissionDecision,
   type PermissionPolicy,
 } from "../../src/harness/permissions.js";
+import { TARGET_HINT } from "../../src/model/commands.js";
 import { evaluatePermission } from "../../src/harness/permissions-decide.js";
 import { commandPaths } from "../../src/harness/permissions-paths.js";
 import { withoutText } from "../../src/harness/permissions-text.js";
@@ -169,7 +170,10 @@ describe("a file whose name holds the word answer", () => {
 describe("what is refused rightly stays refused (AC4)", () => {
   it("for the reason of its rule", () => {
     const table = refusedCommands(home);
-    expect(table.map(([command]) => [command, decide(command).reason])).toEqual(
+    // What a destructive one was refused for comes after its reason (`permissions-targets.test.ts`).
+    const reasonOf = (command: string) =>
+      decide(command).reason.split(TARGET_HINT)[0];
+    expect(table.map(([command]) => [command, reasonOf(command)])).toEqual(
       table,
     );
     expect(decisions(table.map(([command]) => command))).toEqual(

@@ -73,8 +73,8 @@ lists of states (`test/browser/next/sections-*.ts`) to the workbench, and says w
 
 Files a command writes for you (logs, measurements) go in `test-output/` in your worktree, which git
 ignores (`mkdir -p test-output` first), never in `/tmp` or the home folder. The permission policy
-denies a command that writes or deletes (a redirect, `rm`, `mv`) outside the workspace, and any word
-with a dollar sign counts as outside: write plain paths and leave out `echo exit $?`.
+denies a command that writes or deletes (a redirect, `rm`, `mv`) outside the workspace, and a target
+with a variable counts as outside: name the file you write or delete by a plain path.
 Do not hold your turn open to wait for something that takes minutes: a limit of a service that has
 to reset, a job on another machine, a queue. A turn that sleeps keeps a place other tasks wait for,
 and nobody can tell it from one that hangs. Wait with the command that knows when the thing is done

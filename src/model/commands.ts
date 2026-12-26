@@ -9,8 +9,15 @@
  * and `commandClass` keeps only the program's base name.
  */
 
-/** Between the reason of a refusal and the task's folder; what counts reasons cuts there. */
+/** Between the reason of a refusal and what it refused. */
+export const TARGET_HINT = "; refused for ";
+
+/** Between the reason of a refusal and the task's folder. */
 export const SCRATCH_HINT = "; the task's scratch folder is ";
+
+/** The reason of a refusal without what it names of one task: the same in two tasks is one reason. */
+export const reasonAlone = (reason: string): string | undefined =>
+  reason.split(TARGET_HINT)[0]?.split(SCRATCH_HINT)[0];
 
 const PATH_TOKEN = /(^|[\s(=:,'"`[])((?:~|[A-Za-z]:)?[/\\][^\s'"`(),;\]]*)/g;
 

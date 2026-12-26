@@ -599,23 +599,9 @@ policy:
   answer its own gate, `--as` included; also tools named like `ofs*answer`), `sudo`/`su`. The
   word `answer` counts when it stands alone, not inside a file's name or path, so a test run
   that names `near-match-answer.test.ts` is allowed (495);
-- deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
-  name a path outside the workspace. A word with a shell expansion (`$HOME/x`, `"$(git rev-parse
-  --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes.
-  A word does not count merely for one of these expansions, whose value is a number or a set of
-  option letters (decision 1057): the special parameters `$?`, `$!`, `$$`, `$#` and
-  `$-`, and arithmetic `$(( … ))` whose inside holds only digits, blanks, operators, parentheses
-  and these parameters. No other expansion is on the list.
-  So `npm test > out.txt; echo exit $?` is decided like `npm test > out.txt`. This holds only when
-  the rest of the word is plain text: letters, digits, `_ . , + @ % -`, quotes, `\n`, `\r`, `\t`, a
-  `name=` in front, and a `:` before the first such expansion or at the end of the word (not `:&`). With
-  anything else in it (a `/`, another expansion, a glob, another backslash) the word counts as
-  outside: `$?/../x` does, and `$?:a:h:h`, which zsh reads as the folder above the current one. So
-  does a word with `..`, because `..$!` is `..` when no job runs in the background, and a word
-  joined to a substitution. `$VAR`, `${VAR}`, `$(command)`, `$@`, `$*` and `$0`
-  to `$9` always count. Text in backticks is read word by word like the rest of the command, so
-  `` `pwd`/../x `` counts for its `/../x`. A redirect that writes nothing
-  (`2>/dev/null`, `> /dev/null`, `2>&1`) is not a write (decision 249);
+- deny a destructive command (`rm`, `mv`, `dd`, `chmod`, `git clean`, a redirect to a file and
+  similar) for a file or folder it changes outside the workspace, or one whose place the line does not
+  tell ([below](#what-a-command-changes));
 - deny the other commands that no agent of a task may run (decision 240): `ofs cancel`, `ofs retry`, `ofs accept`
   (decision 257), `ofs say`,
   `ofs improve`, `ofs improve dismiss` and `ofs improve compare` (`dismiss` and `compare`
@@ -674,6 +660,71 @@ rule allowed the request and the agent offered no one-time option to allow it wi
 it. The executor writes both into
 `permission.decided` ([events.md](events.md)), and `ofs show`, `ofs log`, the page of the task and
 Metrics show the reason of a refusal (decision 1012).
+
+#### What a command changes
+
+The rule against destructive commands asks what a command itself writes, moves or deletes, and not
+what else stands in the line (`permissions-targets.ts`, `permissions-place.ts`,
+`permissions-scripts.ts`, `D-command-targets-1`).
+The line is read into simple commands. A redirect is judged by the file it writes to; `rm`, `rmdir`,
+`unlink`, `mv`, `shred`, `truncate`, `chmod`, `chown`, `dd`, `mkfs`, `find … -delete` and `git clean`
+by the files and folders given to them, seen from the folder a `cd` before them leads to, with links
+resolved. So `cat /etc/hosts > copy.txt` runs, and `cat copy.txt > /etc/hosts` is refused. A redirect
+that writes nothing (`2>/dev/null`, `2>&1`) is not a write (decision 249).
+
+In doubt the command is refused where the whole line would have been before: when it holds a
+destructive word or a `>` anywhere and a path outside anywhere. In doubt is:
+
+- a target with a variable, or with a pattern that may match a link the command follows. A target
+  with a substitution (`$(…)`, backticks), `~user`, or a pattern that may match `..` (`.*`) is refused
+  whatever else the line holds. No variable is looked up, but for `$OFS_SCRATCH` and
+  `$TMPDIR` ([below](#the-scratch-folder));
+- a target after a `cd` whose folder is not known, and after any `cd` in a line with a loop. After
+  `cd x &&` the command runs in `x`; after `cd x;` it may also run where the line was before, since the
+  `cd` may have failed, and it must be right in both. The same holds after `… | cd x &&`: only zsh runs
+  the end of a pipeline in the shell itself;
+- a line that is not understood in every part: a form the reader does not know, a shell, `eval`,
+  `xargs` and the other cases of [the next part](#text-in-a-command-line), one that makes a link with
+  `ln`, one that sets `HOME`, `PATH`, `CDPATH` or git's folders, zsh's group without a blank
+  (`{rm x}`) and its `=rm`, a `find`, `chmod` or `chown` that follows links (`-L`), and a script that
+  starts processes when it also holds a destructive word, a `>` right before a path outside or a
+  variable, or, where the script names a folder to work in (`cd`, `cwd`), any `>` but that of an arrow
+  function (`(x) =>`) or one before a parenthesis or a `;`. With such a `>` the folder the script is
+  started in must be right too;
+- a command with a destructive word or a `>` in its arguments, such as `timeout 5 rm x`: there any path
+  outside in that command counts, also through a link, and the folder it runs in. Not for programs that
+  take their arguments as text (`echo`, `cat`, `grep`, `jq`, `git commit`, `gh pr view`, …). A `>` alone
+  does not count in `node`, `deno`, `bun`, `tsx`, `python` and `sed`; it counts in `awk` only in the
+  statement of a `print`, and in `perl` and `ruby` only after a word that opens a file or runs a command;
+- a program that is not known and is given a variable as a word of its own, or a substitution, right
+  before an option or a path outside (`caffeinate $NAME -rf /x`), a `find` with such a word after
+  `-exec`, and a substitution that holds a destructive word itself (`$(which rm)`): it may name a
+  command, and a path outside after it (in a `find`, anywhere) counts;
+- a program that writes where an argument says (`tee`, `cp`, `tar`, `sed -i`, `git reset`, an option
+  `-o`, …) with such a place outside. Alone on the line these run, as before.
+
+What a script does is not read: `python3 - <<'E'` and `node -e` may write anywhere
+([what the rules do not catch](#what-the-rules-do-not-catch)). A command line with a backslash is not
+read by its targets on Windows.
+
+The refusal names what it refused, why, and where to write:
+`destructive command outside the workspace; refused for /etc/hosts (it is outside the workspace);
+write in the workspace, or in the scratch folder where the task has one, by a plain path`. That is the
+reason `permission.decided` records. Metrics and `ofs show` count such refusals as one
+reason, without the target.
+
+For the whole line, a word with a shell expansion (`$HOME/x`, `"$(git rev-parse --show-toplevel)"`)
+counts as a path outside, because the policy cannot know what it becomes. A word does not count merely
+for one of these expansions, whose value is a number or a set of option letters (decision 1057): the
+special parameters `$?`, `$!`, `$$`, `$#` and `$-`, and arithmetic `$(( … ))` whose inside holds only
+digits, blanks, operators, parentheses and these parameters. This holds only when the rest of the word
+is plain text: letters, digits, `_ . , + @ % -`, quotes, `\n`, `\r`, `\t`, a `name=` in front, and a `:`
+before the first such expansion or at the end of the word (not `:&`). With anything else in it (a `/`,
+another expansion, a glob, another backslash) the word counts as outside: `$?/../x` does, and
+`$?:a:h:h`, which zsh reads as the folder above the current one. So does a word with `..`, because
+`..$!` is `..` when no job runs in the background, and a word joined to a substitution. `$VAR`,
+`${VAR}`, `$(command)`, `$@`, `$*` and `$0` to `$9` always count. Text in backticks is read word by word
+like the rest of the command.
 
 #### Text in a command line
 
@@ -734,8 +785,8 @@ So a file tool may read and write there, and a command may name them in a redire
 it leads, and where a link stands in the place of the scratch folder itself, nothing it leads to
 counts as the scratch folder or as a temporary one. In a command, `$OFS_SCRATCH`, `${OFS_SCRATCH}`, `$TMPDIR` and `${TMPDIR}` are read as the
 folders they name in the agent's process, unless the same line also names the variable without the `$`, because it may set it.
-Any other variable, and `$(mktemp -d)`, still counts as outside for a command that writes or
-deletes. Every other rule holds there as anywhere: a push is refused, and so is what a factory's own
+A file named by any other variable, or by `$(mktemp -d)`, is not known to a command that writes or
+deletes, which is refused. Every other rule holds there as anywhere: a push is refused, and so is what a factory's own
 deny rule matches.
 
 The agent's process gets `OFS_SCRATCH`, and `TMPDIR`, `TMP` and `TEMP` that name the
@@ -761,7 +812,7 @@ folder of a task without worktrees. An edge, a gate and a judge turn may not.
 | --- | --- |
 | A file tool that reads or searches there | as inside the workspace: allowed |
 | A file tool that edits, deletes or moves there | refused, in every turn |
-| A command that names a path there | as any command that names a path outside the workspace: allowed unless a deny rule matches. `rm`, `mv`, `git clean`, a redirect to a file and the other destructive commands are refused, also when the path is only what they read (`diff a <other>/a > out.txt`) |
+| A command that names a path there | as any command that names a path outside the workspace: allowed unless a deny rule matches. `rm`, `mv`, `git clean`, a redirect to a file and the other destructive commands are refused when what they change is there, and not when they only read it (`diff a <other>/a > out.txt`) |
 
 Refused as before are the rest of the runtime's home and the folders of other factories. So are a
 task's `.ofs-workspace.json`, the folder that holds it beside the worktrees (a search of that folder

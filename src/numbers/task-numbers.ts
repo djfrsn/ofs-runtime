@@ -3,7 +3,7 @@
  * in log order: the first of the two steps `report.ts` describes. `numbersReport` aggregates
  * these over a range and a split.
  */
-import { deniedRequestClass, SCRATCH_HINT } from "../model/commands.js";
+import { deniedRequestClass, reasonAlone } from "../model/commands.js";
 import { CORRECTION_TYPE, correctionOf } from "./corrections.js";
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
 import {
@@ -264,8 +264,7 @@ function foldDenial(
   const group = (t.denials[key] ??= { count: 0, examples: [], reasons: {} });
   group.count += 1;
   const reason = text(payload["reason"]);
-  // The folder a refusal names is the task's own: the same reason in two tasks is one reason.
-  const why = reason?.split(SCRATCH_HINT)[0];
+  const why = reason === undefined ? undefined : reasonAlone(reason);
   if (why !== undefined) bump(group.reasons, why);
   const asked = command ?? tool;
   if (asked !== undefined && group.examples.length < DENIAL_EXAMPLES)
