@@ -10,6 +10,7 @@ import { newEvent, type PayloadMap } from "./events.js";
 import { rootRunId } from "./ids.js";
 import { InterventionError, type Who } from "./interventions.js";
 import { type Conversation, recipientOf } from "./message-rule.js";
+import type { MessageWay } from "./events/message.js";
 import type { Store } from "./store.js";
 
 /** A message as it was logged. */
@@ -19,15 +20,22 @@ export interface WrittenMessage extends Conversation {
   at: string;
 }
 
+/** What is sent: the words, the worker they are for when one is named, and the way when one is chosen. */
+export interface Message {
+  to?: string;
+  text: string;
+  way?: MessageWay;
+}
+
 /**
  * Logs the message. It goes into the worker's running turn where its agent can take it, else out
- * with the worker's next prompt. The caller has checked who sends it, and that a worker named in
+ * with the worker's next prompt; one sent `after-turn` always goes the second way. The caller has checked who sends it, and that a worker named in
  * `to` is one of the factory's.
  */
 export function writeMessage(
   store: Store,
   taskId: string,
-  message: { to?: string; text: string },
+  message: Message,
   who: Who,
 ): WrittenMessage {
   if (message.text.trim() === "")
@@ -45,6 +53,7 @@ export function writeMessage(
       by: who.by,
       channel: who.channel ?? "api",
     };
+    if (message.way !== undefined) payload.way = message.way;
     if (who.interactive !== undefined) payload.interactive = who.interactive;
     noteActor(payload, who.actor);
     Object.assign(payload, who.delegated);

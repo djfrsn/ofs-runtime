@@ -12,7 +12,11 @@ import {
 } from "../exec/interventions.js";
 import type { Store } from "../exec/store.js";
 import { lastConversation } from "../exec/message-rule.js";
-import { writeMessage, type WrittenMessage } from "../exec/message-send.js";
+import {
+  writeMessage,
+  type Message,
+  type WrittenMessage,
+} from "../exec/message-send.js";
 import { taskFactory } from "../exec/factory-copy.js";
 import { runFinallyForTask } from "./finally.js";
 import {
@@ -95,12 +99,6 @@ export function retryLocated(
   return taskSummary(entry, store.getTask(task.id) ?? task, store);
 }
 
-/** What `ofs say` sends: the words, and the worker they are for when one is named. */
-export interface Message {
-  to?: string;
-  text: string;
-}
-
 /** A message sent to a task's worker, and the task. */
 export interface SentMessage extends WrittenMessage {
   task: TaskSummary;
@@ -108,7 +106,8 @@ export interface SentMessage extends WrittenMessage {
 
 /**
  * Sends words to a worker of a running task: `to`, or else the worker of the agent stage the task
- * entered last. They go into that worker's running turn, or out with its next prompt.
+ * entered last. They go into that worker's running turn, or out with its next prompt, as
+ * `writeMessage` says.
  */
 export async function sendLocated(
   { entry, store, task }: FoundTask,

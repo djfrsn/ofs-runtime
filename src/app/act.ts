@@ -246,6 +246,8 @@ export const TaskAct = z.discriminatedUnion("act", [
     to: line(200).optional(),
     /** The person's exact words. The runtime refuses blank ones. */
     text: z.string().max(100_000),
+    /** Into the running turn, or held until it ends; without it, as `into-turn`. */
+    way: z.enum(["into-turn", "after-turn"]).optional(),
   }),
   z.strictObject({
     act: z.literal("rename"),

@@ -10,6 +10,7 @@ import type { TurnKind } from "../model/types.js";
 import { noteActor, type Actor } from "./actor.js";
 import { doneByText } from "./answerer.js";
 import type { EventOf, NewEvent, OfsEvent } from "./events.js";
+import type { MessageWay } from "./events/message.js";
 import { quote } from "./finally-log.js";
 import type { Store } from "./store.js";
 
@@ -51,6 +52,8 @@ interface ThreadMessage {
   sessionKey: string;
   to: string;
   text: string;
+  /** The way the sender chose; absent when they chose none. */
+  way?: MessageWay;
   by: string;
   channel: string;
   interactive?: boolean;
@@ -104,7 +107,7 @@ function threadMessage(
   event: EventOf<"message.sent">,
   delivered: EventOf<"message.delivered"> | undefined,
 ): ThreadMessage {
-  const { to, text, by, channel, interactive, actor } = event.payload;
+  const { to, text, way, by, channel, interactive, actor } = event.payload;
   const out: ThreadMessage = {
     kind: "message",
     id: event.id,
@@ -115,6 +118,7 @@ function threadMessage(
     by,
     channel,
   };
+  if (way !== undefined) out.way = way;
   if (interactive !== undefined) out.interactive = interactive;
   noteActor(out, actor);
   const { delegate, for: person } = event.payload;
@@ -159,8 +163,11 @@ export function taskThread(
 
 /** A message's line in the text log, without its times; undefined for every other event. */
 export function describeMessageEvent(e: OfsEvent): string | undefined {
-  if (e.type === "message.sent")
-    return `message to ${e.payload.to} from ${doneByText(e.payload)} via ${e.payload.channel}: ${quote(e.payload.text)}`;
+  if (e.type === "message.sent") {
+    const held =
+      e.payload.way === "after-turn" ? ", held until its turn ends" : "";
+    return `message to ${e.payload.to} from ${doneByText(e.payload)} via ${e.payload.channel}${held}: ${quote(e.payload.text)}`;
+  }
   if (e.type !== "message.delivered") return undefined;
   const n = e.payload.messages.length;
   const during = e.payload.duringTurnAt;

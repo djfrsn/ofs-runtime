@@ -1,7 +1,7 @@
 import type { SayFlags } from "../actions/say.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs say <task> [--to <worker>] <words> [--as <delegate>] [--json]` */
+/** `ofs say <task> [--to <worker>] [--after-turn] <words> [--as <delegate>] [--json]` */
 export const sayCommand: CliCommand = {
   register(program, context) {
     program
@@ -14,6 +14,10 @@ export const sayCommand: CliCommand = {
       .option(
         "--to <worker>",
         "the worker to write to (default: the one of the agent stage the task entered last)",
+      )
+      .option(
+        "--after-turn",
+        "hold the message until the worker's turn has ended, instead of sending it into the turn that runs",
       )
       .option(
         "--as <delegate>",

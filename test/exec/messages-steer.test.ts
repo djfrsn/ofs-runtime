@@ -112,6 +112,12 @@ class Bench {
     return writeMessage(this.store, this.taskId, { text, to }, from);
   }
 
+  /** A message held until the worker's turn has ended. */
+  hold(text = WORDS) {
+    const message = { text, to: "builder", way: "after-turn" } as const;
+    return writeMessage(this.store, this.taskId, message, HUMAN);
+  }
+
   async completes(): Promise<void> {
     const { status } = await this.executor.run(this.taskId);
     expect(status).toBe("completed");
@@ -225,6 +231,89 @@ describe("a message during a turn whose agent takes it", () => {
     expect(bench.handed[0]).toContain(
       "From bot, a delegate of a person:\n\n> One.\n> Two.\n",
     );
+  });
+});
+
+describe("a message held until the turn ends", () => {
+  it("stays out of the running turn, which takes one sent without a way, and goes with the next prompt", async () => {
+    const bench: Bench = new Bench(async (turn, took) => {
+      if (first(turn) && bench.calls.length === 1) {
+        bench.hold("Held.");
+        // Sent after it and taken: the runner has looked at both.
+        bench.say("At once.");
+        await took(1);
+      }
+      return DONE;
+    });
+    await bench.completes();
+    expect(bench.handed).toHaveLength(1);
+    expect(bench.handed[0]).toContain("At once.");
+    expect(bench.handed[0]).not.toContain("Held.");
+    // By the rule for an agent that takes none: one more turn in the visit.
+    expect(bench.turns()).toEqual([
+      ["implement", false],
+      ["implement", true],
+      ["polish", false],
+    ]);
+    expect(bench.calls[1]?.prompt.startsWith(`${INTRO}Held.\n`)).toBe(true);
+    const [held, atOnce] = bench.store.eventsOf(bench.taskId, ["message.sent"]);
+    expect(held?.payload.way).toBe("after-turn");
+    expect(atOnce?.payload).not.toHaveProperty("way");
+    expect(
+      bench.delivered().map((p) => [p.messages, p.duringTurnAt !== undefined]),
+    ).toEqual([
+      [[atOnce?.id], true],
+      [[held?.id], false],
+    ]);
+    expect(renderTrace(bench.store.events(bench.taskId))).toContain(
+      "via cli, held until its turn ends: ",
+    );
+  });
+
+  it("is delivered once when its runner dies in that turn, and when it dies in the one that carries it", async () => {
+    let deaths = 0;
+    const bench: Bench = new Bench(async (turn) => {
+      if (!first(turn) || deaths === 2) return DONE;
+      if (deaths === 0) bench.hold();
+      deaths += 1;
+      return { ...DONE, crash: true };
+    });
+    for (const _ of [1, 2]) {
+      await expect(bench.executor.run(bench.taskId)).rejects.toThrow("crashed");
+      expect(bench.delivered()).toEqual([]);
+      bench.restart();
+    }
+    await bench.completes();
+    expect(bench.handed).toEqual([]);
+    expect(bench.turns()).toEqual([
+      ["implement", false],
+      ["implement", true],
+      ["implement", true],
+      ["polish", false],
+    ]);
+    expect(bench.delivered()).toHaveLength(1);
+  });
+
+  it("is delivered once when its runner is stopped after the turn and before the next prompt", async () => {
+    const stop = new AbortController();
+    const bench: Bench = new Bench(async (turn) => {
+      if (first(turn) && bench.calls.length === 1) {
+        bench.hold();
+        stop.abort();
+      }
+      return DONE;
+    });
+    const stopped = await bench.executor.run(bench.taskId, {
+      stop: stop.signal,
+    });
+    expect(stopped.status).toBe("running");
+    expect(bench.delivered()).toEqual([]);
+    bench.restart();
+    await bench.completes();
+    expect(bench.turns().filter(([, carries]) => carries)).toEqual([
+      ["implement", true],
+    ]);
+    expect(bench.delivered()).toHaveLength(1);
   });
 });
 

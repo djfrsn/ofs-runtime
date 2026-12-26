@@ -300,14 +300,16 @@ function delegatedLines(t: TaskDetail): string {
 /** Whether a person's message was delivered, for the line under it. */
 function deliveryState(
   t: TaskDetail,
-  message: { deliveredAt?: string; duringTurn?: true },
+  message: { deliveredAt?: string; duringTurn?: true; way?: string },
 ): string {
   if (message.duringTurn === true)
     return `delivered during the turn, at ${message.deliveredAt}`;
   if (message.deliveredAt !== undefined)
     return `delivered with the turn that ended at ${message.deliveredAt}`;
-  return TERMINAL_STATUSES.includes(t.status)
-    ? `not delivered: the task is ${t.status}`
+  if (TERMINAL_STATUSES.includes(t.status))
+    return `not delivered: the task is ${t.status}`;
+  return message.way === "after-turn"
+    ? "not delivered yet: it is held until this worker's turn has ended, goes with its next prompt, and counts as delivered when the turn of that prompt ends"
     : "not delivered yet: it goes into this worker's running turn where its agent can take it, else with its next prompt, and counts as delivered when that turn ends";
 }
 

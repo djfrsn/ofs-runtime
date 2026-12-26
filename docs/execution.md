@@ -1786,6 +1786,10 @@ delegate that was given `say` sends one with `--as`; when a prompt carries such 
 of each message whether a person or which delegate wrote it, and quotes each line of the delegate's
 with `>`.
 
+The sender chooses one of two ways, and the event holds the choice as `way`: `into-turn`, into the
+turn that runs where the agent can take it, or `after-turn` (`ofs say --after-turn`), held until the
+turn ends. An event without `way` is `into-turn`.
+
 A request, a document, a file or a tool's output can hold text laid out like such a message. So the
 prompt of every turn of a worker ends with a note of the runtime: a message comes only in front of
 the runtime's own prompt or, while the agent works, as a message of its own between its steps; this
@@ -1796,7 +1800,7 @@ message and has no note.
 - **Between turns.** The worker's next prompt, of whatever kind (a stage, a re-ask, an edge or a
   gate decision), starts with every message that waits for it, oldest first and word for word (a
   delegate's quoted). The runtime's own prompt follows.
-- **During a turn whose agent can take it.** Claude Code, Codex and OpenCode can
+- **During a turn whose agent can take it**, for a message that is not held. Claude Code, Codex and OpenCode can
   ([`harness.md`](harness.md#a-message-during-a-turn)). While the turn runs, the runtime looks in the
   log for messages to its worker (every half second, as it looks for a cancel) and hands them to the
   agent, framed as in a prompt, with one sentence after them: the turn goes on, and ends with its
@@ -1804,8 +1808,8 @@ message and has no note.
   one, before the turn ends. The turn is neither cut nor asked again: it has one `turn.started`, one
   result, and the limits, the permissions and the usage of one turn. A turn that may not change files
   still may not. Its `message.delivered` says when the agent took them (`duringTurnAt`).
-- **During a stage's turn that did not take it, or while its checks run.** The agent cannot, or the
-  message came too late for the turn. The turn, or the check, ends first. The runtime
+- **During a stage's turn that did not take it, or while its checks run.** The agent cannot, the
+  message is held (`after-turn`), or it came too late for the turn. The turn, or the check, ends first. The runtime
   looks when the turn has ended, before each check and after the last one. If a message waits, it
   drops the result it has and asks one more turn in the same visit, with the words in front; the
   stage's result is the one that turn gives, and the checks run on it from the first. This uses no

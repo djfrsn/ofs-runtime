@@ -178,6 +178,7 @@ export function reviewRules(
 
 export interface LogEvent {
   type: string;
+  time: string;
   stage?: string;
   worker?: string;
   adapter?: string;

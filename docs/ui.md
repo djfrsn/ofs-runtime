@@ -814,8 +814,8 @@ Each change is recorded in `$OFS_HOME/setting-changes.jsonl`, as a changed setti
 refused. The body is `task` (its id or its ticket key) and what the command takes: `reason` for a
 cancel, `note` for a retry, `note` (required) and `commit` (4 to 40 hexadecimal digits) for a
 resolve, `commit` (the whole id of the one the person was shown) for a confirm and a refuse, which
-answer [a near match](cli.md#a-near-match), `text` (the exact words) and `to` (a worker; without it the one `ofs say` would choose) for
-a message, `name` for a rename (an empty one takes the name away). Each goes through the function its command calls (`cancelTask`, `retryTask`,
+answer [a near match](cli.md#a-near-match), `text` (the exact words), `to` (a worker; without it the one `ofs say` would choose) and `way` (`into-turn`, which is
+what a body without it means, or `after-turn`, as `ofs say --after-turn`) for a message, `name` for a rename (an empty one takes the name away). Each goes through the function its command calls (`cancelTask`, `retryTask`,
 `resolveTask`, `answerNearMatch`, `acceptFactoryChange`, `sendMessage`, `renameTask`; for a delegate those of the
 same commands with `--as`, in `src/runtime/delegate-commands.ts` and `delegate-accept.ts`), so the
 log holds what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept`, `ofs say` and `ofs rename` write, with `channel:

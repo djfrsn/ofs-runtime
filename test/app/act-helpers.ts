@@ -17,13 +17,14 @@ import {
   type AppServerOptions,
   startAppServer,
 } from "../../src/app/server/server.js";
-import { updateConfig } from "../../src/registry/config.js";
+import { type RoleMapping, updateConfig } from "../../src/registry/config.js";
 import type { DelegateMapping } from "../../src/registry/delegates.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { logOf } from "../review/helpers.js";
 import {
   cli,
+  type FactoryFiles,
   fakeDrivers,
   closeBeforeRemoval,
   gateIdFrom,
@@ -52,7 +53,13 @@ export interface Gated {
 /** A scratch home with one task of a small factory waiting at its `ship` gate (approve | reject). */
 export async function atShipGate(
   prefix: string,
-  spec: { shipGateXOfs?: string } = {},
+  {
+    roles,
+    ...spec
+  }: Pick<FactoryFiles, "shipGateXOfs" | "implementerExtra"> & {
+    /** The roles of the machine config, set before the task runs. */
+    roles?: Record<string, RoleMapping>;
+  } = {},
 ): Promise<Gated> {
   const home = temp(`${prefix}-home`);
   const factory = `${prefix}-factory`;
@@ -60,6 +67,10 @@ export async function atShipGate(
     writeFactory(temp(prefix), { name: factory, repositories: [], ...spec }),
     { env: personEnv({ OFS_HOME: home }) },
   );
+  if (roles !== undefined)
+    await updateConfig(personEnv({ OFS_HOME: home }), (config) => {
+      config.roles = roles;
+    });
   const started = await cli(["run", "make a change", "--factory", factory], {
     home,
     env: PERSON,

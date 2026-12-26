@@ -2,6 +2,12 @@
 import type { Actor } from "../actor.js";
 import type { DelegatedFields } from "../event-payloads.js";
 
+/**
+ * How a message was sent: into the turn that runs, where the agent can take it, or held until the
+ * worker's turn has ended.
+ */
+export type MessageWay = "into-turn" | "after-turn";
+
 export interface MessagePayloadMap {
   // --- messages ----------------------------------------------------------------
   /**
@@ -15,6 +21,8 @@ export interface MessagePayloadMap {
     sessionKey: string;
     /** The sender's exact words. */
     text: string;
+    /** The way the sender chose; absent when they chose none, which means `into-turn`. */
+    way?: MessageWay;
     by: string;
     channel: string;
     /** Whether the command ran in an interactive terminal (absent when not known). */

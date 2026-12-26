@@ -2955,7 +2955,7 @@ are void because the policy was edited since.
 
 ## Writing to a running task
 
-### `ofs say <task> [--to <worker>] <words> [--as <delegate>] [--json]`
+### `ofs say <task> [--to <worker>] [--after-turn] <words> [--as <delegate>] [--json]`
 
 Sends your words to an agent of a task that has not ended. Quote them as one argument; they reach
 the agent exactly as you typed them. A delegate's words reach it with each line quoted by `>`.
@@ -2963,6 +2963,7 @@ the agent exactly as you typed them. A delegate's words reach it with each line 
 ```sh
 ofs say t-x7cw2p "Keep the old flag as well."
 ofs say X-search --to reviewer "The slow query is known; look at the rest."
+ofs say t-x7cw2p --after-turn "When this is done, add a line to the changelog."
 ```
 
 - `<task>` is a task id, or a ticket key of the factory the current directory chooses.
@@ -2973,6 +2974,9 @@ ofs say X-search --to reviewer "The slow query is known; look at the rest."
   and OpenCode can), the words reach it during that turn, after the step it is at. Otherwise they go
   out with that worker's next prompt: a turn of its stage that runs ends first, and the runtime then
   asks one more turn in the same visit before it accepts the stage's result ([`execution.md`](execution.md#a-persons-message-to-a-running-task)).
+- `--after-turn` holds the message until the worker's turn has ended: a turn that runs does not get
+  it, whatever the agent can take. It then goes out as to an agent that takes none during a turn: with
+  that worker's next prompt, which is one more turn in the same visit when a turn of its stage ran.
 - A message to a worker that gets no further turn before the task ends is never delivered.
   `ofs show` says so.
 - `--json` prints `id` (of the `message.sent` event), `at`, `task`, `to` and `sessionKey`.
@@ -2986,7 +2990,7 @@ It is also refused for a task that has ended, for blank words and for a worker t
 have. Every refusal exits with 2 and logs nothing.
 
 `ofs show <task>` prints the thread of each conversation a person or a delegate wrote into: the
-messages word for word, each with whether it was delivered, when, and whether that was during a turn, and one line per turn with the start of the agent's
+messages word for word, each with whether it was delivered (and of one that waits, whether it is held until the turn ends), when, and whether that was during a turn, and one line per turn with the start of the agent's
 reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.
 
 ## How far a task runs: `ofs answer --to`
@@ -3139,7 +3143,7 @@ What was found in its change after the merge is recorded with another command, `
 
 Records what was done, in words, for a task in any status, one that runs included.
 The words are required, except for a [take](#a-take). No agent is sent them: to write to an agent, use
-[`ofs say`](#ofs-say-task---to-worker-words---as-delegate---json).
+[`ofs say`](#ofs-say-task---to-worker---after-turn-words---as-delegate---json).
 
 ```sh
 ofs note X-search "reran the Windows check by hand" --kind rerun

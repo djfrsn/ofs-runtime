@@ -225,7 +225,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs gates` | The open gates of every factory (`ofs inbox` is its older name). |
 | `ofs answer <gate> [choice]` | Answers a gate. For a person, or a delegate they gave it to (`--as`). |
 | `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
-| `ofs say <task> "..."` | Writes to an agent of a running task. It gets your words in the turn it is in, or with its next prompt. For a person, or a delegate they gave it to (`--as`). |
+| `ofs say <task> "..."` | Writes to an agent of a running task. It gets your words in the turn it is in, or with its next prompt; `--after-turn` holds them until its turn ends. For a person, or a delegate they gave it to (`--as`). |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
 | `ofs meets [<commit>]` | Which open tasks would conflict with each other, or once a commit has landed, found by merging them. Reads only. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |

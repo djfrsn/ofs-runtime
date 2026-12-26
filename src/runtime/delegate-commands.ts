@@ -17,6 +17,7 @@
  */
 import { DELEGATE_BY } from "../exec/answerer.js";
 import type { Who } from "../exec/interventions.js";
+import type { Message } from "../exec/message-send.js";
 import type { NearMatchAnswer } from "../exec/resolve-task.js";
 import type { DelegableCommand } from "../registry/delegates.js";
 import { delegateActor, delegatingPerson } from "./actor.js";
@@ -31,7 +32,6 @@ import {
   sendLocated,
   type CancelOptions,
   type FoundTask,
-  type Message,
   type SentMessage,
 } from "./task-commands.js";
 

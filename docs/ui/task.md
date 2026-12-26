@@ -986,6 +986,17 @@ sent it, to which worker, when, and when it was delivered; and `reply`, whom a m
 would go to or why the task takes none, by the rule the command is held to (`recipientOf`,
 `src/exec/message-rule.ts`).
 
+The same answer holds what the page does not show yet:
+
+- `way` of a message whose sender chose one, and `state` of each: `waiting`, `delivered`, or
+  `never-delivered` because the task ended first.
+- `workers`, each worker of the blueprint the task runs under: `name`; `model`, by its everyday name;
+  `state`, which is `working` while a turn of it runs, `idle` with `lastWorkedAt`, or `not-started`;
+  and `takesMessageInTurn`. Model and agent are those of its last turn, and before its first turn
+  those this machine's roles give it. `takesMessageInTurn` is what the runtime knows of that kind of agent
+  ([`harness.md`](../harness.md#a-message-during-a-turn)): an older version of it may still take none.
+  There is no `workers` for a task whose blueprint the runtime has no copy of.
+
 A message is drawn as Markdown, as [text an agent wrote](../ui.md#text-an-agent-wrote) is, with the
 line breaks that were typed kept. One of more than about six lines is folded, and **Show all** opens
 the rest; so does the keyboard when it comes to a link past the fold. Under it stand who sent it to

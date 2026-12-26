@@ -43,6 +43,17 @@ import {
 import type { Starter } from "../access.js";
 import { ActRefused, pathless, shell } from "./refused.js";
 
+type Say = Extract<TaskAct, { act: "say" }>;
+
+/** What `ofs say` takes after the task. */
+function wordsOfSay({ to, way, text }: Say): string[] {
+  const words = to === undefined ? [] : ["--to", to];
+  if (way === "after-turn") words.push("--after-turn");
+  // Words that begin with a dash would be read as an option.
+  if (text.startsWith("-")) words.push("--");
+  return [...words, text];
+}
+
 /** The command that does the same from a terminal, given `--as` a delegate where one is named. */
 function commandOf(act: TaskAct, delegate?: string): string {
   // Before what the command takes: after the `--` of a message nothing is read as an option.
@@ -63,12 +74,7 @@ function commandOf(act: TaskAct, delegate?: string): string {
   // A name that begins with a dash would be read as an option.
   if (act.act === "rename")
     words.push(...(act.name.startsWith("-") ? ["--"] : []), act.name);
-  if (act.act === "say") {
-    if (act.to !== undefined) words.push("--to", act.to);
-    // Words that begin with a dash would be read as an option.
-    if (act.text.startsWith("-")) words.push("--");
-    words.push(act.text);
-  }
+  if (act.act === "say") words.push(...wordsOfSay(act));
   return shell(words);
 }
 
@@ -77,6 +83,13 @@ type Command = Exclude<TaskAct, { act: "rename" }>;
 type Rename = Extract<TaskAct, { act: "rename" }>;
 
 type Summary = Awaited<ReturnType<typeof cancelTask>>;
+
+/** What `say` sends, with the worker and the way only where the page named them. */
+const messageOf = ({ to, text, way }: Say) => ({
+  text,
+  ...(to !== undefined && { to }),
+  ...(way !== undefined && { way }),
+});
 
 const FROM_THE_PAGE = { channel: "control-room", interactive: false } as const;
 
@@ -116,8 +129,7 @@ async function asPerson(
     case "accept":
       return (await acceptFactoryChange(runtime, act.task, who)).task;
     case "say": {
-      const { to, text } = act;
-      const message = { text, ...(to !== undefined && { to }) };
+      const message = messageOf(act);
       return (await sendMessage(runtime, act.task, message, who)).task;
     }
   }
@@ -159,8 +171,7 @@ async function asDelegate(
     case "accept":
       return (await acceptFactoryChangeAsDelegate(runtime, act.task, who)).task;
     case "say": {
-      const { to, text } = act;
-      const message = { text, ...(to !== undefined && { to }) };
+      const message = messageOf(act);
       return (await sendMessageAsDelegate(runtime, act.task, message, who))
         .task;
     }
