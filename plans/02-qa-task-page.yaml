@@ -79,6 +79,10 @@ groups:
     after:
     - X-sidebar-counts
     - X-elapsed-page
+  - key: X-worker-rows
+    title: One line per worker in the timeline; the line opens the stage
+    after:
+    - X-task-fixes
 - group: merged-to-running
   title: From merged to running
   tasks:
