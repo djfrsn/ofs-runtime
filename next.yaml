@@ -8,6 +8,7 @@ lanes:
   - X-hover-card
   - X-task-fixes
   - X-page-header
+  - X-worker-rows
   - X-elapsed-times
   - X-elapsed-page
   - X-short-tooltips

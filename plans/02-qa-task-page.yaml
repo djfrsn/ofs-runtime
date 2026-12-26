@@ -67,6 +67,7 @@ groups:
     after:
     - X-elapsed-times
     - X-page-header
+    - X-worker-rows
     - X-page-send
     note: Drawn
   - key: X-page-header
