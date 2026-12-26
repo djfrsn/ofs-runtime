@@ -2,7 +2,8 @@
  * Delegates: the named answerers a person declares in the machine config so that an agent of
  * theirs may answer a gate for them (`ofs answer <gate> <choice> --as <delegate>`, docs/cli.md),
  * accept a change of a factory's files (`ofs accept <task> --as <delegate>`), or give a person's
- * command for a task (`ofs retry | cancel | resolve | say <task> --as <delegate>`).
+ * command for a task (`ofs retry | cancel | resolve | say <task> --as <delegate>`), or a mark only a
+ * person may give (`ofs mark --as <delegate>`).
  *
  * This module holds the shape only — the schema of the config's `delegates` map and the
  * functions that say whether a rule covers a gate, a factory or a command. Whether a given answer
@@ -40,7 +41,13 @@ const delegateRuleSchema = z
 const acceptRuleSchema = z.object({ factory: oneFactory }).strict();
 
 /** The commands of a person for a task that a delegate may be given, each by its own name. */
-const DELEGABLE_COMMANDS = ["retry", "cancel", "resolve", "say"] as const;
+const DELEGABLE_COMMANDS = [
+  "retry",
+  "cancel",
+  "resolve",
+  "say",
+  "mark",
+] as const;
 export type DelegableCommand = (typeof DELEGABLE_COMMANDS)[number];
 
 /** One factory, and the commands a delegate may give for its tasks. */

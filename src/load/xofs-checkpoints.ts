@@ -11,9 +11,11 @@ import type {
   Scope,
   Stage,
 } from "../model/types.js";
+import { type StageWays, waysOut } from "../exec/stage-ways.js";
 import { NEXT_STAGE, PULL_REQUEST } from "../exec/run-to.js";
 import { diag } from "./codes.js";
 import { isObject, isString, pointer } from "./json.js";
+import { checkStates } from "./xofs-states.js";
 
 const KEY = "x-ofs";
 
@@ -81,7 +83,7 @@ function preApprovable(stage: Stage, at: string, file: string): Diagnostic[] {
 /** `x-ofs.checkpoints`: each names a stage, and a name no other target has. */
 function checkpoints(
   list: Json | undefined,
-  stages: ReadonlySet<string>,
+  stages: ReadonlyMap<string, unknown>,
   file: string,
 ): Diagnostic[] {
   if (!Array.isArray(list)) return [];
@@ -116,24 +118,31 @@ function checkpoints(
   return out;
 }
 
-/** The checkpoints of the blueprint and the pre-approvable gates of every stage. */
+/**
+ * The checkpoints of the blueprint, the pre-approvable gates of every stage, and the states of the
+ * factory (`xofs-states.ts`), which name the same stages.
+ */
 export function checkCheckpoints(
   effective: EffectiveFactory,
   file = "factory.yaml",
 ): Diagnostic[] {
   const { blueprint } = effective;
-  if (!blueprint) return [];
+  if (!blueprint) return checkStates(effective.ext, new Map(), file);
   const out: Diagnostic[] = [];
-  const stages = new Set<string>();
+  const stages = new Map<string, StageWays>();
   const walk = (scope: Scope, at: string): void => {
     for (const stage of Object.values(scope.stages)) {
       const stageAt = pointer(at, "stages", stage.name);
-      stages.add(stage.name);
+      stages.set(stage.name, waysOut(scope, stage));
       out.push(...preApprovable(stage, stageAt, file));
       if (stage.kind === "scope") walk(stage.scope, stageAt);
     }
   };
   walk(blueprint.root, "/blueprint");
   const list = extension(blueprint.ext)["checkpoints"];
-  return [...checkpoints(list, stages, file), ...out];
+  return [
+    ...checkpoints(list, stages, file),
+    ...checkStates(effective.ext, stages, file),
+    ...out,
+  ];
 }

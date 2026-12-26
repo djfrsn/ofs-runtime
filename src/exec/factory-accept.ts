@@ -7,9 +7,11 @@
 import { noteActor } from "./actor.js";
 import { UnknownTaskError } from "./errors.js";
 import { newEvent, type PayloadMap } from "./events.js";
+import { factoryCopy } from "./factory-copy.js";
 import { factoryState, shortDigest } from "./factory-digest.js";
 import { rootRunId } from "./ids.js";
 import { InterventionError, type Who } from "./interventions.js";
+import { recordedStates } from "./state-definitions.js";
 import { TERMINAL_STATUSES, type Store } from "./store.js";
 
 /** Who accepts: a person, or a delegate with the entry of its `accept` list that allows it. */
@@ -44,6 +46,8 @@ export function acceptFactory(
       by: who.by,
       channel: who.channel ?? "api",
     };
+    const states = recordedStates(factoryCopy(store, digest)?.ext ?? {});
+    if (states !== undefined) payload.states = states;
     if (state.digest !== undefined) payload.from = state.digest;
     if (who.interactive !== undefined) payload.interactive = who.interactive;
     if (who.delegate !== undefined) payload.delegate = who.delegate;

@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /**
  * The two old variables that say what `OFS_HARNESSES` and `OFS_OPENCODE_MODEL` say: each works as
  * before for one version, and what `ofs doctor` tells a person to write gives the same choice.

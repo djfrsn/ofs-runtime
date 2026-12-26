@@ -11,6 +11,7 @@ import type {
 } from "../event-payloads.js";
 import type { FactorySourceRecord } from "../factory-source-types.js";
 import type { Position } from "../position.js";
+import type { StateDefinition } from "../task-states.js";
 
 export interface TaskPayloadMap {
   // --- task lifecycle ------------------------------------------------------
@@ -68,6 +69,8 @@ export interface TaskPayloadMap {
     startAt?: StartAt;
     position: Position;
     factoryDigest?: string;
+    /** The states the factory named then (`task-states.ts`); absent when it named none. */
+    states?: StateDefinition[];
     /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
     factorySource?: FactorySourceRecord;
     harness?: { type: string; source: string; by?: string }; // the machine's choice, 772
@@ -149,9 +152,10 @@ type Created = TaskPayloadMap["task.created"];
 
 /** What `task.created` records of a task but what the executor alone knows: where it stands. */
 export type TaskDescription = Pick<Created, "request"> & {
-  [K in Exclude<keyof Created, "request" | "position" | "factoryDigest">]?:
-    | Created[K]
-    | undefined;
+  [K in Exclude<
+    keyof Created,
+    "request" | "position" | "factoryDigest" | "states"
+  >]?: Created[K] | undefined;
 };
 
 /** A commit of one of the factory's repositories, named as `workspace.prepared` names it. */

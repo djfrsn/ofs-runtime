@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /**
  * How a person says which agent does the work, from the env file to the turns of a task: the first
  * of `OFS_HARNESSES`, `defaultHarness` of the machine config without a variable, and for one

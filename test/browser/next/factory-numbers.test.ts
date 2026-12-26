@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /**
  * The three numbers of a factory in the top bar of its pages, in a real browser: one line at every
  * width, nothing that moves when they come, none on a phone, and the way to a task beside them,

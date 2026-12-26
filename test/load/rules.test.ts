@@ -34,6 +34,7 @@ import {
   STAGES,
 } from "./rule-cases/support.js";
 import { VISIT_LIMIT_CASES } from "./rule-cases/visit-limit.js";
+import { STATE_CASES } from "./rule-cases/states.js";
 import { UI_CASES } from "./rule-cases/ui.js";
 import { XOFS_CASES } from "./rule-cases/xofs.js";
 
@@ -45,6 +46,7 @@ const cases: Case[] = [
   ...UI_CASES,
   ...VISIT_LIMIT_CASES,
   ...CHECKPOINT_CASES,
+  ...STATE_CASES,
   ...COMMAND_CASES,
   ...EDGE_GATE_CASES,
   ...PROPOSE_CHANGE_CASES,
@@ -123,6 +125,39 @@ describe("a setting that does nothing", () => {
     ] as const)
       expect(found).toContainEqual([file, at, expect.stringContaining(words)]);
   });
+});
+
+it("a state's wrong stages are named in the errors, with their places", async () => {
+  const fixture = fixtures.take("full");
+  fixture.set(
+    F,
+    ["x-ofs", "states"],
+    [
+      { name: "Tested", stages: [{ stage: "check", to: ["end"] }, "chekc"] },
+      { name: "Done", stages: [{ stage: "check", to: ["end", "wrapup"] }] },
+      { name: "Late", stages: ["triage"] },
+    ],
+  );
+  const { diagnostics } = await validateFactory(fixture.root);
+  fixtures.giveBack(fixture);
+  expect(diagnostics.map((d) => [d.pointer, d.message])).toEqual([
+    [
+      "/x-ofs/states/0/stages/1",
+      'state "Tested" names stage "chekc", which the blueprint does not have',
+    ],
+    [
+      "/x-ofs/states/1/stages/0",
+      'stage "check" is in two states, "Tested" and "Done": name it in one',
+    ],
+    [
+      "/x-ofs/states/1/stages/0",
+      'state "Done" names stage "check" with "wrapup" as a way out, which it does not have (code, end)',
+    ],
+    [
+      "/x-ofs/states/2/stages/0",
+      'state "Late" names stage "triage", which has several ways out (deliver, end): name those that say its work is good, as { stage: triage, to: [...] }',
+    ],
+  ]);
 });
 
 // ----- graph rules that inline factories cannot reach (the schema rejects them first) -----

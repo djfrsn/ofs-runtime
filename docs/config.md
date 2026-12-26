@@ -151,7 +151,8 @@ identities:
 # every answer the gate declares. A gate with `x-ofs.answeredBy: person` refuses every delegate.
 # `accept` names the factories whose changed files the delegate may accept for a task
 # (`ofs accept <task> --as <name>`); left out, none. `commands` gives it commands for the tasks
-# of a factory: retry, cancel, resolve, say (`ofs retry <task> --as <name>`); left out, none.
+# of a factory: retry, cancel, resolve, say (`ofs retry <task> --as <name>`), and mark, the marks
+# only a person may give (`ofs mark ... --as <name>`); left out, none.
 delegates:
   foreman-bot:
     gates:

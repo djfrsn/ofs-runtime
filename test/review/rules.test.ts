@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The rules of a review are a file of the factory (docs/review.md, "What the rules decide"): what
  * sends a task back under a factory's own rules, through the whole runtime with the fake agent;

@@ -7,6 +7,7 @@
 import type { ChangeKind } from "../../exec/events/improvement.js";
 import type { ChangeState } from "../../improve/change-state.js";
 import type { TaskAuthor, TaskState } from "../../measure/task-state-types.js";
+import type { TaskStates } from "../../exec/states-types.js";
 import type { AgentTime } from "../../model/agent-time.js";
 import type { ScorerCost, ScorerFacts } from "../../measure/scorer-facts.js";
 import type { BenchRunStatus } from "../../exec/events/benchmark.js";
@@ -409,6 +410,8 @@ export interface TaskRowView extends StepInRow, WithPull {
   guarantees?: GuaranteeCountsView;
   /** Its worker stopped to ask for a decision, and nobody has answered yet; absent for any other. */
   blocked?: true;
+  /** How far it is in the states of its factory, and its marks; absent without either. */
+  states?: TaskStates;
   /** What happens in it at this moment, or ended it; absent where the runtime records nothing of it. */
   doing?: TaskDoingView;
 }

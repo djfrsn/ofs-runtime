@@ -12,6 +12,7 @@ import { interventionBy, interventionText } from "../../exec/intervened.js";
 import { qaLine } from "../../exec/qa.js";
 import { refusalsText } from "../../exec/refusals.js";
 import { targetText } from "../../exec/run-to.js";
+import { statesText } from "../../exec/states-text.js";
 import { TERMINAL_STATUSES } from "../../exec/store.js";
 import {
   costTotalsText,
@@ -416,6 +417,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   );
   // A person finished this task's work by hand: the status is unchanged (335).
   if (t.resolved !== undefined) io.stdout(`  ${resolutionLine(t.resolved)}\n`);
+  io.stdout(statesText(t.states));
   io.stdout(nearMatchLines(t));
   io.stdout(interventionLines(t));
   io.stdout(delegatedLines(t));

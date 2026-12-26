@@ -12,6 +12,7 @@ import { DELIVER_CODES } from "./codes-deliver.js";
 import { FACTORY_CODES } from "./codes-factory.js";
 import { FILE_CODES } from "./codes-files.js";
 import { LIMIT_CODES } from "./codes-limit.js";
+import { STATE_CODES } from "./codes-states.js";
 import { POST_REVIEW_CODES } from "./codes-post-review.js";
 import { READ_ONLY_CODES } from "./codes-read-only.js";
 import { REVIEW_RULES_CODES } from "./codes-review-rules.js";
@@ -24,6 +25,7 @@ export const CODES = {
   ...FACTORY_CODES,
   ...LIMIT_CODES,
   ...CHECKPOINT_CODES,
+  ...STATE_CODES,
   ...POST_REVIEW_CODES,
   ...READ_ONLY_CODES,
   ...REVIEW_RULES_CODES,

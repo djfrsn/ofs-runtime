@@ -215,6 +215,7 @@ import {
 import { acceptReviewOutputs, ReviewPolicy } from "../review/policy.js";
 import type { TakenOver } from "../review/assign.js";
 import { TaskRoles, type MachineRoles } from "./task-roles.js";
+import { recordedStates } from "./state-definitions.js";
 import {
   parseEdgeReply,
   parseGateReply,
@@ -574,11 +575,11 @@ interface MessageLook extends Omit<Rejection, "reason" | "details"> {
   note?: string | undefined;
 }
 
-/** The outputs a stage's visit ended with, accepted, and the events that led to them. */
 /** A stage that takes its target in does so on the way through its checks, also with none. */
 const throughChecks = (settings: StageSettings): boolean =>
   settings.checks.length > 0 || settings.deliver?.sync === true;
 
+/** The outputs a stage's visit ended with, accepted, and the events that led to them. */
 interface AcceptedOutputs {
   stage: Stage;
   visit: number;
@@ -869,6 +870,8 @@ export class Executor {
         // keeps `ofs/<task id>` however long after the change it is first run (404).
         branch: options.branch ?? taskBranchName(taskId, options.ticket),
       };
+      const states = recordedStates(this.factory.ext);
+      if (states !== undefined) created.states = states;
       this.store.append(
         taskId,
         [

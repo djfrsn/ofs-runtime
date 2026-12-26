@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /** A review by a factory's own rules, in the frame over the made-up server (docs/review.md). */
 import {
   act,

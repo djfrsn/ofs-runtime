@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { NEAR_MATCH_EVENTS } from "../../exec/resolution.js";
 import type { Store } from "../../exec/store.js";
+import { TRACE_LOG_TYPES, type StageTrace } from "../../exec/task-states.js";
 import {
   emptyFacts,
   emptyStageFacts,
@@ -37,6 +38,7 @@ import {
   type LoggedPulls,
   PULL_EVENT_TYPES,
 } from "./api/pull-log.js";
+import { foldTrace } from "./api/states-facts.js";
 import {
   DOING_EVENT_TYPES,
   type DoingFacts,
@@ -50,7 +52,7 @@ const turnPayload = z.object({ usage: z.unknown().optional() }).catch({});
 /**
  * Every event type the index folds: the numbers of each task and stage, who answered each gate,
  * what was done to a task from outside the factory, what became of its guarantees, its pull
- * requests, and the step it is at.
+ * requests, the step it is at, and the stages and marks its states come from.
  */
 const INDEX_EVENT_TYPES: readonly string[] = [
   ...new Set([
@@ -61,6 +63,7 @@ const INDEX_EVENT_TYPES: readonly string[] = [
     ...FINDINGS_EVENT_TYPES,
     ...NEAR_MATCH_EVENTS,
     ...PULL_EVENT_TYPES,
+    ...TRACE_LOG_TYPES,
     ...DOING_EVENT_TYPES,
   ]),
 ];
@@ -82,6 +85,9 @@ export class FactoryIndex {
 
   /** What a task's log says of its pull requests, by task id; no entry where it delivered nothing. */
   readonly pulls = new Map<string, LoggedPulls>();
+
+  /** The stages a task has been in and its marks, by task id, for its states. */
+  readonly traces = new Map<string, StageTrace>();
 
   /** What the log says of the step a task is at (`api/doing-facts.ts`), by task id. */
   readonly doing = new Map<string, DoingFacts>();
@@ -123,6 +129,7 @@ export class FactoryIndex {
       foldStepIn(this.stepIns, taskId, event);
     foldFindings(this.guarantees, taskId, event);
     this.foldPull(type, taskId, event);
+    foldTrace(this.traces, taskId, event);
     foldDoing(this.doing, taskId, event);
     let facts = this.facts.get(taskId);
     if (!facts) {

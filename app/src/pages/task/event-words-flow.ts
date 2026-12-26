@@ -30,6 +30,17 @@ const HOW = new Map([
   ["limit", "by a limit"],
 ]);
 
+/**
+ * How a mark's result is drawn. It is said of a commit, maybe long after the task's end, so a red
+ * one is no failure of this task's run.
+ */
+const MARK_LOOK = new Map(
+  Object.entries({
+    green: { say: good, icon: "check" as const },
+    red: { say: plain, icon: "cross" as const },
+  }),
+);
+
 /** How many visits the limit counts, when a round the target caused left some out. */
 const toward = (counted: unknown): string | undefined =>
   num(counted) === undefined
@@ -92,6 +103,18 @@ export const SAYS_FLOW = {
       { code: str(p["task"]) ?? "" },
       ...quiet(who(p)),
     ),
+  "mark.given": (p) => {
+    const result = str(p["result"]) ?? "";
+    const { say = plain, icon = "cross" } = MARK_LOOK.get(result) ?? {};
+    return say(
+      icon,
+      "Mark ",
+      { strong: str(p["mark"]) ?? "" },
+      ` ${result} for commit `,
+      { code: shortCommit(str(p["commit"]) ?? "") },
+      ...quiet(str(p["reason"]), who(p)),
+    );
+  },
   "task.renamed": (p) =>
     str(p["name"]) === undefined
       ? plain("edit", "The task's name was taken away", ...quiet(who(p)))

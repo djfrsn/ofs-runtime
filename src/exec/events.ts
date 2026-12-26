@@ -9,6 +9,7 @@ import type {
 import type { CommandPayloadMap } from "./events/command.js";
 import type { GatePayloadMap } from "./events/gate.js";
 import type { GraphPayloadMap } from "./events/graph.js";
+import type { MarkPayloadMap } from "./events/mark.js";
 import type { MeasurePayloadMap } from "./events/measure.js";
 import type { ProofPayloadMap } from "./events/proof.js";
 import type { ReviewPayloadMap } from "./events/review.js";
@@ -86,7 +87,8 @@ export interface PayloadMap
     FindingsPayloadMap,
     ComplaintPayloadMap,
     ImprovementPayloadMap,
-    QaPayloadMap {}
+    QaPayloadMap,
+    MarkPayloadMap {}
 
 export type EventType = keyof PayloadMap;
 

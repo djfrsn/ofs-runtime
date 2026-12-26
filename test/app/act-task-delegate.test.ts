@@ -12,7 +12,7 @@ import {
   TaskRights,
 } from "../../src/app/act.js";
 import type {
-  DelegableCommand,
+  DelegableCommand as AnyDelegable,
   DelegateMapping,
 } from "../../src/registry/delegates.js";
 import { taskNumbers } from "../../src/numbers/index.js";
@@ -20,6 +20,9 @@ import { logOf } from "../review/helpers.js";
 import { cli } from "../runtime/helpers.js";
 import { AGENT, declare, refusal, room, type Room } from "./act-helpers.js";
 import { scratchTask, type Scratch } from "./act-task-helpers.js";
+
+/** The commands for one task, which the page gives too: a mark is said of a commit. */
+type DelegableCommand = Exclude<AnyDelegable, "mark">;
 
 const BOT = "foreman-bot";
 const COMMANDS = ["say", "cancel", "retry", "resolve"] as const;

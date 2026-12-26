@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /**
  * The three numbers in the top bar of a factory's pages: whose they are, what stands there without
  * a number, that the page's own answer comes first, and the way to the page beside them. Where they

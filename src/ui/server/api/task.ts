@@ -155,6 +155,12 @@ function presentFor(ctx: UiContext): typeof presentDigest {
   };
 }
 
+/** The row's states, and that none are recorded for a task from before its factory named any. */
+const statesOf = ({
+  states,
+}: ReturnType<typeof getTask>): Pick<TaskDetailView, "states"> =>
+  states === undefined ? {} : { states };
+
 async function taskDetailView(
   ctx: UiContext,
   taskId: string,
@@ -181,6 +187,7 @@ async function taskDetailView(
       : now;
   const view: TaskDetailView = {
     ...taskRow(ctx, entry, task),
+    ...statesOf(detail),
     ...stepInDetail(store, task),
     request: detail.request,
     position: detail.position,

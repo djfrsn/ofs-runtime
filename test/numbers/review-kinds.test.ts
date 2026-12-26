@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /** The numbers of reviews by a factory's own rules (docs/review.md, "What the rules decide"). */
 import { expect, it } from "vitest";
 import { reviewsReport, taskReviews } from "../../src/numbers/index.js";

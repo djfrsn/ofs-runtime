@@ -4,6 +4,7 @@
  * the factory, the time it was created and the first line of the request.
  */
 import { nearMatchText } from "../../exec/resolution.js";
+import { statesLine } from "../../exec/states-text.js";
 import { chooseFactory } from "../../runtime/choose-factory.js";
 import { TERMINAL_STATUSES } from "../../exec/store.js";
 import { listTasks, type TaskSummary } from "../../runtime/read.js";
@@ -101,8 +102,8 @@ export function tasksAction(
 }
 
 /**
- * The lines under a task's row: that it goes first, what a waiting command waits for, what holds
- * the task, and the near match that waits for an answer. A finished task waits for nothing, so it
+ * The lines under a task's row: that it goes first, what a waiting command waits for, how far it is
+ * in the states of its factory, what holds the task, and the near match that waits for an answer. A finished task waits for nothing, so it
  * goes before nobody.
  */
 function underLines(t: TaskSummary): string {
@@ -111,6 +112,8 @@ function underLines(t: TaskSummary): string {
     lines.push(
       `  near match: ${nearMatchText(t.nearMatch)} (ofs show ${t.id})\n`,
     );
+  const states = statesLine(t.states);
+  if (states !== undefined) lines.unshift(`  state: ${states}\n`);
   if (t.waiting !== undefined) lines.unshift(`  waiting: ${t.waiting}\n`);
   if (t.trigger?.urgent === true && !TERMINAL_STATUSES.includes(t.status))
     lines.unshift("  goes first\n");

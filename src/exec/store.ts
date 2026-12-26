@@ -34,6 +34,7 @@ import {
 } from "./events.js";
 import { AgentLimits } from "./agent-limits.js";
 import { AUTOMATION_TABLES, AutomationState } from "./automation-state.js";
+import { COMMIT_MARK_TABLE, CommitMarks } from "./commit-marks.js";
 import type { FactorySourceRecord } from "./factory-source-types.js";
 import {
   factoryPaths,
@@ -469,6 +470,8 @@ export class Store {
   readonly sessions: SessionTable;
   /** The schedules and the requests to run an automation now (`automation-state.ts`). */
   readonly automations: AutomationState;
+  /** What was said of the commits of this factory (`commit-marks.ts`). */
+  readonly commitMarks: CommitMarks;
   /** The agents of this machine that are at a usage limit (`agent-limits.ts`). */
   readonly agentLimits: AgentLimits;
   readonly now: () => number;
@@ -492,6 +495,7 @@ export class Store {
     this.now = now;
     this.readOnly = readOnly;
     this.automations = new AutomationState(db, () => this.assertWritable());
+    this.commitMarks = new CommitMarks(db, () => this.assertWritable());
     const machine = join(paths.home, "runtime.db");
     this.agentLimits = new AgentLimits(machine, { now, readOnly });
     this.sessions = {
@@ -528,6 +532,7 @@ export class Store {
       const seedRefusals = !store.hasPollTable("trigger_refusals");
       db.exec(POLL_TABLES);
       db.exec(AUTOMATION_TABLES);
+      db.exec(COMMIT_MARK_TABLE);
       if (seedRefusals) store.seedRefusals();
       store.checkIdentity(factory.name);
     } catch (error) {

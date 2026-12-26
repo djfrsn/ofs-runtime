@@ -17,6 +17,22 @@ repositories:
 workerDefaults:
   model: sonnet
 
+# The few names a person follows a task by (docs/execution.md, "States of a task"), in the order a
+# task reaches them. The names are the factory's own; the runtime says how far each task is.
+x-ofs:
+  states:
+    - name: Built
+      stages: [implement, wait_for_build]
+    - name: Reported
+      stages: [report]
+    # Not from a stage: said of the commit the task landed, also long after its end. A CI says
+    # `ofs mark main-checks green --commit <sha>`; only a person says `ofs mark tried green ...`.
+    # No stage here lands a commit, so a green mark reaches a task of this example only after
+    # `ofs resolve <task> --commit <sha>` said what it landed.
+    - name: Done
+      marks: [main-checks]
+      personMarks: [tried]
+
 blueprint:
   worker: foreman
   start:

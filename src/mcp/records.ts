@@ -7,6 +7,7 @@ import { noteActor, type Actor } from "../exec/actor.js";
 import type { BranchChoiceView } from "../exec/branch-log.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import type { TaskResolution } from "../exec/resolution.js";
+import { statesLine } from "../exec/states-text.js";
 import {
   costTotalsText,
   turnEffortLine,
@@ -189,6 +190,17 @@ export interface AgentTask {
   factorySource?: FactorySourceRecord;
   /** Who created the task (docs/events.md); absent for one from before that was recorded. */
   createdBy?: Actor;
+  /**
+   * The last state of its factory it has reached and how much of the next is green, in words
+   * (docs/execution.md, "States of a task"). Absent when the factory names no states.
+   */
+  state?: string;
+}
+
+/** How far the task is in its factory's states, in words, or no field at all. */
+function stateOf({ states }: TaskSummary): Pick<AgentTask, "state"> {
+  const state = statesLine(states);
+  return state === undefined ? {} : { state };
 }
 
 /** Where the task's work started, and what it lands on, as far as its log says. */
@@ -225,6 +237,7 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
   if (task.factorySource !== undefined)
     out.factorySource = { ...task.factorySource };
   if (task.createdBy !== undefined) out.createdBy = task.createdBy;
+  Object.assign(out, stateOf(task));
   if (task.delivery !== undefined) {
     out.pullRequest = {
       url: task.delivery.url,
@@ -324,6 +337,8 @@ interface AgentTaskProgress extends AgentTaskState {
   turnEffort?: string[];
   /** The findings of the last run that recorded any, and how many runs did (docs/guarantees.md). */
   findings?: TaskDetail["findings"];
+  /** Every state of its factory with its parts, and its marks; no state for a task from before them. */
+  states?: TaskDetail["states"];
   /** That the last delivery had nothing to deliver, and the base's commit that holds the work. */
   nothingDelivered?: TaskDetail["nothingDelivered"];
 }
@@ -346,6 +361,10 @@ const nothingOf = ({
   TaskDetail,
   "nothingDelivered"
 > => (nothingDelivered === undefined ? {} : { nothingDelivered });
+
+/** Every state of the task with its parts, or no field at all. */
+const statesOf = ({ states }: TaskDetail): Pick<TaskDetail, "states"> =>
+  states === undefined ? {} : { states };
 
 /** What `get_task` returns. */
 export interface AgentTaskDetail extends AgentTaskProgress {
@@ -404,6 +423,7 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
   if (task.findings !== undefined) progress.findings = task.findings;
   return {
     ...progress,
+    ...statesOf(task),
     ...nothingOf(task),
     ...effortOf(task.reportedEffort),
     workspace: task.workspace,

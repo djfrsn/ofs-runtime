@@ -161,6 +161,7 @@ const ACTIONS = {
   cancel: "cancel a task",
   resolve: "resolve a task",
   say: "write to a task",
+  mark: "give a person's mark",
 } satisfies Record<DelegableCommand, string>;
 
 /**

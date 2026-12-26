@@ -4,7 +4,6 @@
  * id or by its **ticket key** (decision 403). One task's full record is in `task-detail.ts`.
  */
 import {
-  DELIVER_LOG_TYPES,
   labelsOf,
   taskArtifacts,
   taskDelivery,
@@ -37,6 +36,7 @@ import {
 } from "../exec/resolution.js";
 import { answerCommands, type RunTo } from "../exec/run-to.js";
 import type { GateMode, OfsEvent, TaskTrigger } from "../exec/events.js";
+import type { TaskStates } from "../exec/states-types.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -46,6 +46,7 @@ import {
 } from "../exec/store.js";
 import type { GateNoteView } from "../exec/gate-note.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import { statesField, summaryTypes } from "./summary-states.js";
 
 /**
  * Where the lookups find factories and their stores: the `Runtime` (read-write) or the read-only
@@ -170,6 +171,11 @@ export interface TaskSummary {
   createdBy?: Actor;
   /** The commit that may hold this failed task's work and waits for an answer (docs/cli.md). */
   nearMatch?: NearMatch;
+  /**
+   * How far the task is in the states its factory names, and its marks (docs/execution.md, "States
+   * of a task"). Absent when the factory named none and nobody gave it a mark.
+   */
+  states?: TaskStates;
   createdAt: string;
   updatedAt: string;
 }
@@ -239,7 +245,8 @@ export function taskSummary(
   };
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.failureReason !== undefined) out.failureReason = task.failureReason;
-  const { digest } = factoryState(store, task.id);
+  const factory = factoryState(store, task.id);
+  const { digest } = factory;
   const holds = taskHolds(store, task);
   if (holds.length > 0) out.holds = holds;
   if (digest !== undefined) out.factoryDigest = digest;
@@ -249,9 +256,10 @@ export function taskSummary(
   if (task.factorySource !== undefined) out.factorySource = task.factorySource;
   if (task.trigger !== undefined) out.trigger = task.trigger;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
-  // answers all of them: the pull request, the task this one is on top of, its stack, and the
-  // effort it asked for, which is written with `task.created`.
-  const events = store.eventsOf(task.id, DELIVER_LOG_TYPES);
+  // answers all of them: the pull request, the task this one is on top of, its stack, the effort it
+  // asked for, which is written with `task.created`, and its states.
+  const events = store.eventsOf(task.id, summaryTypes(factory));
+  Object.assign(out, statesField(store, task, factory, events));
   const delivery = taskDelivery(events);
   if (delivery !== undefined) out.delivery = delivery;
   const onto = taskOnto(events);

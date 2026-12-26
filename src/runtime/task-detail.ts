@@ -322,6 +322,15 @@ function nothingDelivered(
   return nothing === undefined ? {} : { nothingDelivered: nothing };
 }
 
+/** That none are recorded, for a task without states in a factory that gave others some. */
+const noStates = (
+  store: Store,
+  { states }: TaskSummary,
+): Pick<TaskDetail, "states"> =>
+  states === undefined && store.anyEventWith("task.created", '"states":[')
+    ? { states: { states: [] } }
+    : {};
+
 /** The event that ends a task, whichever end it reaches. */
 const END_EVENTS = ["task.completed", "task.failed", "task.cancelled"] as const;
 
@@ -421,6 +430,7 @@ export function taskDetail(
     ...taskQa(store, task.id),
     ...taskFindings(store, task.id),
     ...nothingDelivered(store, summary),
+    ...noStates(store, summary),
   };
   if (task.result !== undefined) detail.result = task.result;
   const runTo = taskRunTo(store, task.id);

@@ -31,6 +31,7 @@ import { nearMatchLogText, resolvedLogText } from "./resolution.js";
 import { answerSource, runsToText } from "./run-to.js";
 import { describeStepEvent, quote, stepDurationSuffix } from "./finally-log.js";
 import { describeSlotEvent } from "./slot-log.js";
+import { describeMarkEvent } from "./states-text.js";
 import type { Store } from "./store.js";
 import { describeSessionConfigured, turnLineSuffix } from "./turn-cost.js";
 
@@ -422,6 +423,7 @@ const DESCRIBERS = [
   describeSlotEvent,
   describeLimitedEvent,
   describePassedOver,
+  describeMarkEvent,
 ];
 
 function lastLine(text: string): string {

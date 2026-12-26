@@ -1,3 +1,4 @@
+// @module-tag protection
 /** A proposal may not change what a review sends back: `x-ofs.review`, and the text of its rules file. */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

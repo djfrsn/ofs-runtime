@@ -33,7 +33,7 @@ import { locateTask, taskSummary, type TaskSummary } from "./records.js";
 import type { Runtime } from "./runtime.js";
 
 /** A full or abbreviated commit id, and nothing else: never a branch name or a revision. */
-const COMMIT_ID = /^[0-9a-fA-F]{4,40}$/;
+export const COMMIT_ID = /^[0-9a-fA-F]{4,40}$/;
 
 /** What is said of the work when a task is resolved. */
 export interface ResolvedWork {
@@ -81,7 +81,7 @@ interface FoundCommit {
  * The full id of `commit` in the first repository of the task that holds it, or undefined when
  * none does. Reads only: `git rev-parse` writes nothing.
  */
-async function findCommit(
+export async function findCommit(
   places: readonly Place[],
   commit: string,
 ): Promise<FoundCommit | undefined> {

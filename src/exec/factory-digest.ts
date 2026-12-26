@@ -18,6 +18,7 @@ import type {
 } from "../model/types.js";
 import type { FactorySourceRecord } from "./factory-source-types.js";
 import type { Store } from "./store.js";
+import type { StateDefinition } from "./task-states.js";
 
 /** How many hex characters of a digest a person is shown. */
 const SHORT = 12;
@@ -130,6 +131,8 @@ export function keepFactory(store: Store, factory: EffectiveFactory): string {
 export interface FactoryState {
   /** The digest the task runs under; absent for a task created before digests were recorded. */
   digest?: string;
+  /** The states that factory names for it; absent when it names none, or did not yet. */
+  states?: StateDefinition[] | undefined;
 }
 
 /** The task's factory state, read from its log. */
@@ -145,6 +148,8 @@ export function factoryState(store: Store, taskId: string): FactoryState {
         ? event.payload.factoryDigest
         : event.payload.digest;
     if (digest !== undefined) state.digest = digest;
+    if (event.type !== "factory.digest_recorded")
+      state.states = event.payload.states;
   }
   return state;
 }

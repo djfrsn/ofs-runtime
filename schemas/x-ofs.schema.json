@@ -8,6 +8,11 @@
       "minLength": 1,
       "pattern": "\\S"
     },
+    "markName": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "The name of a mark, as `ofs mark` takes it."
+    },
     "positiveInteger": {
       "type": "integer",
       "minimum": 1
@@ -1035,6 +1040,54 @@
         "complaints": {
           "type": "boolean",
           "description": "Whether the agents of this factory are asked, when their work is done, what slowed them down (docs/complaints.md). Default: true. false: they are not asked, and nothing is recorded."
+        },
+        "states": {
+          "type": "array",
+          "description": "The few named states a person follows a task by, in the order a task reaches them (docs/execution.md, \"States of a task\"). A state is reached when all of its parts are green and every state before it is reached. The runtime has no state of its own: a factory without this key has none.",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/nonEmptyString",
+                "description": "What the state is called, e.g. Tested."
+              },
+              "stages": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    { "$ref": "#/$defs/nonEmptyString" },
+                    {
+                      "type": "object",
+                      "required": ["stage", "to"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "stage": { "$ref": "#/$defs/nonEmptyString" },
+                        "to": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": { "$ref": "#/$defs/nonEmptyString" },
+                          "description": "The ways out that say the work of the stage is good: targets of its edges, `end` included. Left by another, the stage is not green."
+                        }
+                      }
+                    }
+                  ]
+                },
+                "description": "Stages of the blueprint, at any depth: a name, or `{ stage, to }` for one with several ways out. One is green when the task left it, with its gates answered, by a way that counts; one the task's route leaves out is not needed."
+              },
+              "marks": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/markName" },
+                "description": "Marks: what a CI or a script says of the landed commit with `ofs mark`."
+              },
+              "personMarks": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/markName" },
+                "description": "Marks that only a person may give, or a delegate whose `commands` name `mark`."
+              }
+            }
+          }
         },
         "agentTests": {
           "type": "object",

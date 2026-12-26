@@ -3,6 +3,7 @@
  * `events.ts` so that file stays small; every type is documented in `docs/events.md`.
  */
 import type { Actor } from "./actor.js";
+import type { StateDefinition } from "./task-states.js";
 
 /**
  * The executor found a gate's row saying answered while the log does not hold that answer, or
@@ -64,6 +65,8 @@ interface FactoryAcceptedPayload {
   from?: string;
   /** The digest accepted: the task runs under it from now on. */
   digest: string;
+  /** The states that factory names (`task-states.ts`); absent when it names none. */
+  states?: StateDefinition[];
   /** `human` for a person, `delegate` for a delegate of one. */
   by: string;
   channel: string;

@@ -1762,6 +1762,81 @@ The target is kept nowhere but in the log (`run-to.ts`): it is what the last `ga
 The numbers count the approval as one gate answer and leave out the answers it gave on the way:
 nobody acted at those gates.
 
+### States of a task
+
+A factory can sum up its stages in a few named states that a person follows a task by. It names
+them on the factory, in the order a task reaches them; the runtime has no state of its own, and a
+factory that names none reads everywhere as it did before.
+
+```yaml
+x-ofs:
+  states:
+    - name: Tested
+      stages:                       # stages of the blueprint, at any depth
+        - build
+        - { stage: review, to: [land] }   # it can also ask for changes: only this way counts
+    - name: Merged
+      stages: [{ stage: land, to: [end] }]
+    - name: Done
+      marks: [main-checks]          # said from outside the task, by anyone
+      personMarks: [tried]          # said by a person, or a delegate with the right
+```
+
+A stage with **several ways out** says in `to` which of them mean that its work is good. A review
+approves or asks for changes, a landing merges or fails, and the runtime cannot tell which edge is
+which, so validation refuses such a stage without `to`. It holds targets of the stage's edges, where
+`end` is the end of the scope the stage is in, or the target of `accept` at the
+[visit limit](#the-gate-at-a-visit-limit) of one of them. An edge back to the stage itself is no way
+out. Two edges to the same target cannot be told apart.
+
+A state is **reached** when all of its parts are green and every state before it is reached. A part
+is one of these:
+
+| It is | A stage | A mark |
+| --- | --- | --- |
+| `green` | the task left it, with its gates answered, by a way out that counts | the last one given is green |
+| `running`, `waiting` | the task is at it, or goes to it next; it waits at a gate, for a runner or for a retry | |
+| `failed` | the task failed at it, or left it by a way out that does not count | the last one given is red |
+| `open` | not come to yet, or the task was cancelled at it, or it ended there without a way out (`ofs run --stage`) and the state names its ways out with `to` | not given yet |
+| `not-needed` | the task's route leaves it out: no edge leads to it any more, or the task has ended | |
+
+A part that is not needed does not count, neither as green nor as missing. A state none of whose
+parts is needed is never called reached, and holds no later one back.
+
+When the work of a stage is done again, that stage and every stage the task came to after it are open
+again, and with them the states they are in. One that the new route leaves out is not needed, also
+when it was green before. The marks are taken away with them: they were given to what came of that
+work. A task that a person finished by hand (`ofs resolve`) keeps its parts as it
+left them.
+
+`ofs show` and `ofs tasks`, the control room's API and the MCP tools say how far a task is
+(field `states`). It is read from the task's log (`task-states.ts`) and, for what its route leaves
+out, from the edges of the factory version it runs under (`state-routes.ts`). The states are recorded
+with the task, in `task.created`, and again by `ofs accept`, so an old task keeps the ones it had. Once
+a task of the factory has states, one from before them says in `ofs show` that none are recorded.
+[`examples/wait-factory`](../examples/wait-factory/factory.yaml) names three.
+
+For the control room's list this costs no read: the stages and the marks are folded with the rest of
+its index. `ofs tasks` and `list_tasks` read the stage events of each task, and the edges of each
+factory version once: about 15 ms more for 300 tasks of 15 stage visits each, measured on a laptop.
+
+#### Marks
+
+[`ofs mark`](cli.md#ofs-mark-mark-greenred---commit-sha---task-task----link-url---reason-text---factory-f---as-delegate---json)
+says that a mark is green or red for a commit. No plugin and no code forge takes part: any CI or
+script on this machine can run it.
+
+- **Green** goes to every task of the factory that landed with that commit or an older one, and does
+  not have the mark yet. What a task landed is what its log says: a stage that ended with
+  `result: merged` and a `commit`, a merge the runtime noticed, or the commit of `ofs resolve`.
+  Whether a commit is older is asked of git, in the checkout this machine maps for the repository.
+- **Red** goes to the tasks the caller names, and to no task without a name. Finding out which one
+  caused it is not the runtime's work. A later green one for a commit that holds the red one's
+  takes its place; a green one for an older commit does not.
+
+What was said of a commit is kept, with a task or without (`commit-marks.ts`); `ofs mark` without
+arguments lists it. A task's own marks are in its log as `mark.given`.
+
 ### Context of a stage turn
 
 The prompt holds the task request, the documents attached to the task (see

@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /** The server's rule for a model's everyday name is the page's: neither can import the other's. */
 import { expect, it } from "vitest";
 import { modelName as onThePage } from "../../app/src/kit/model-name.ts";

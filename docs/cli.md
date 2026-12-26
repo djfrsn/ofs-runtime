@@ -1452,7 +1452,9 @@ the time it was created and the first line of the request; with `--json` they ar
 and `ticket`. A held task has a `held: ...` line under it (see `ofs show`), a task with
 [a near match](#a-near-match) that waits for an answer a `near match: ...` line (field `nearMatch`),
 and one that goes first (`x-ofs.poll.urgent`, [`execution.md`](execution.md#poll-triggers)) a line
-`goes first` until it has ended; with `--json` that is `trigger.urgent`, which stays. A task
+`goes first` until it has ended; with `--json` that is `trigger.urgent`, which stays. A task whose
+factory names [states](execution.md#states-of-a-task) has a line with the last one it reached and how
+much of the next is green, `state: Tested; Merged 0 of 1 green` (field `states`). A task
 that a person or the runtime resolved reads `failed (resolved)` or `cancelled (resolved)` in the
 status column (`ofs resolve <task>`).
 
@@ -1659,6 +1661,18 @@ With `--json` the field `checkRuns` lists every check the runtime ran for the ta
 (`event`, `seq`, `stage?`, `visit`, `attempt`, `name`, `passed`, and the `place` it ran at); a task
 without one does not have it.
 
+The **states** of the task, when its factory names any ([`execution.md`](execution.md#states-of-a-task)):
+the last one reached, then a line for each with how many of its parts are green, which one runs,
+waits or failed, and which its route does not need. With `--json` this is the field `states`
+(`reached?`, `states` with their `parts`, and `marks?`, those that are in none of its states):
+
+```console
+  states: Tested reached
+    Tested: reached, 2 of 2 green
+    Merged: 0 of 1 green; land is waiting
+    Done: 0 of 2 green
+```
+
 The **findings** of the application's guarantees, for a task with a check or a command stage that
 declares them ([`guarantees.md`](guarantees.md#from-a-factory)): a line with the number of runs,
 which command the last one was and how many guarantees it found kept and broken, then one line for
@@ -1722,7 +1736,8 @@ rows under the task add up to the task. A stretch of time belongs to the visit o
 stage ended and the choice of the next edge; a stage that is a scope has a row for its own time,
 and its stages have theirs. The task's workspace is prepared before its first runner is
 logged, so that time is `no runner` in the row before the first stage. A runner that died without a `runner.stopped` counts as running until
-the next one starts. Judge turns and scores, written after a task's run, are left out.
+the next one starts. Judge turns and scores, written after a task's run, are left out, and so are the
+marks of `ofs mark`: the days until one is given are not the task's time.
 
 The runtime checks below the table are grouped by stage, name and exact command, largest total
 time first. `--times --json` includes `checks[].runs[]` with the event id, visit, attempt, result,
@@ -2912,8 +2927,12 @@ delegates:
   foreman-bot:
     commands:
       - factory: web-factory        # one factory, by its id or its name
-        commands: [retry, say]      # any of retry, cancel, resolve, say
+        commands: [retry, say]      # any of retry, cancel, resolve, say, mark
 ```
+
+`mark` is for the marks a factory keeps for a person (`personMarks`): with it `ofs mark --as
+<delegate>` may give them in that factory. It is about a commit and not about one task, so the
+control room has no act for it.
 
 The default is none: a config without `commands` gives nobody a command, and a rule of `gates` or
 `accept` gives none either. A cancel stops work in flight and cannot be undone, so give `cancel` only to a
@@ -3339,6 +3358,42 @@ in a turn of a task is nobody's delegate, so there `--as` is refused; without it
 lists what `ofs note` recorded under `done from outside the factory`, and `ofs show --json` as
 `interventions`; `ofs log` has a line for each. `--json` prints the task's id and the record. Run
 twice, a command records twice. A refusal exits with 2 and records nothing.
+
+## Saying something of a commit
+
+### `ofs mark [<mark> <green|red> --commit <sha>] [--task <task> ...] [--link <url>] [--reason <text>] [--factory F] [--as <delegate>] [--json]`
+
+Says that a mark of the factory's [states](execution.md#states-of-a-task) is green or red for a
+commit. A green one goes to every task whose landed change the commit holds; a red one goes to the
+tasks `--task` names, and to none without it ([`execution.md`](execution.md#marks)).
+
+```console
+$ ofs mark main-checks green --commit 3f1c0a9d2b44 --link https://ci.example/runs/7
+main-checks is green for commit 3f1c0a9d2b44 (https://ci.example/runs/7)
+  given to t-k3m9qa, t-p7w2dn
+$ ofs mark main-checks red --commit 91be02c7aa10 --task t-q7w2zc --reason "two tests fail"
+main-checks is red for commit 91be02c7aa10: "two tests fail"
+  given to t-q7w2zc
+```
+
+`--task` takes a task id or a ticket key, and may name several; with a green mark each must have
+landed with the commit or before it. `--reason` is one line of at most 300 characters and `--link`
+an http address. The commit must be in this machine's checkout: the runtime does not fetch it. A
+landed task whose own commit is not known there gets no mark, and the command names it.
+
+The same command run again gives the mark to the tasks that landed since and lack it. When there is
+none, and the last thing said of that mark and commit was the same result, it records nothing and
+says so, also when only the link or the reason is another. It writes everything at once, so one that
+is stopped has recorded all of it or nothing.
+
+Without arguments it lists the last 20 things that were said of commits, those on no task included.
+`--json` prints what was `said` (with its `tasks`), whether it was `unchanged`, and the tasks passed
+over as `unknown`; for the list, the entries themselves.
+
+A mark under `marks` may be given by anyone: a person, with or without a terminal, or an agent. One
+under `personMarks` is a person's, at a terminal, or a delegate's with the command
+[`mark`](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate).
+A refusal exits with 2 and records nothing.
 
 ## Correcting the model of past turns
 

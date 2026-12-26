@@ -11,19 +11,42 @@ import {
 import { labelsOf } from "../../../deliver/state.js";
 import { factoryState } from "../../../exec/factory-digest.js";
 import { goesOnAt } from "../../../exec/limit-wait.js";
+import { taskStates } from "../../../exec/state-routes.js";
+import { newTrace } from "../../../exec/task-states.js";
 import { taskWaiting } from "../../../runtime/work-status.js";
-import type { TaskRecord } from "../../../exec/store.js";
+import type { Store, TaskRecord } from "../../../exec/store.js";
 import { taskHolds } from "../../../runtime/records.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type { TaskRowView, TasksResponse } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError } from "../http.js";
+import type { FactoryIndex } from "../index-cache.js";
 import type { Route } from "../routes.js";
 import { doingOf, momentOf } from "./doing.js";
 import { blockedInRow } from "./blocked-gates.js";
 import { pullOf } from "./named-pulls.js";
 import { startOf } from "./overview.js";
 import { stepInRow } from "./step-ins.js";
+
+/** The factory files the task runs under, and how far it is in the states they name. */
+function factoryFields(
+  store: Store,
+  { id, status }: TaskRecord,
+  { traces }: Pick<FactoryIndex, "traces">,
+): Pick<TaskRowView, "factoryDigest" | "states"> {
+  const factory = factoryState(store, id);
+  const { digest } = factory;
+  const states = taskStates(
+    store,
+    status,
+    factory,
+    traces.get(id) ?? newTrace(),
+  );
+  return {
+    ...(digest !== undefined && { factoryDigest: digest }),
+    ...(states !== undefined && { states }),
+  };
+}
 
 export function taskRow(
   ctx: UiContext,
@@ -67,10 +90,9 @@ export function taskRow(
   const startedBy = startOf(facts);
   if (startedBy !== undefined) row.startedBy = startedBy;
   if (task.failureReason !== undefined) row.failureReason = task.failureReason;
-  const { digest } = factoryState(store, task.id);
   const holds = taskHolds(store, task);
   if (holds.length > 0) row.holds = holds;
-  if (digest !== undefined) row.factoryDigest = digest;
+  Object.assign(row, factoryFields(store, task, index));
   const doing = doingOf({ store, task, index, moment, now: ctx.now() });
   if (doing !== undefined) row.doing = doing;
   return row;

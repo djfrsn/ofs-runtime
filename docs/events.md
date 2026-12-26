@@ -164,6 +164,10 @@ to 417). Every later run of the task reads the factory from that source: a branc
 its `commit`. Absent in a log written before the field was added; such a task reads the working
 tree, and its record reads "not recorded".
 
+`task.created` and `factory.accepted` also hold `states?`: the `x-ofs.states` of that factory
+([`execution.md`](execution.md#states-of-a-task)), each stage as `{ stage, to? }`. The later of the two says which
+states the task has; absent when the factory named none, and in a log written before the field was added.
+
 `task.created` also holds `harness?`: `{ type, source, by? }`, the agent this machine chose for
 workers that name none when the task was created, how (`configured`, `env`, `detected`,
 `default`) and, for `env` and `detected`, the name of the variable that decided it, never a
@@ -1014,3 +1018,16 @@ that checks this one ([`review.md`](review.md#what-was-found-after-the-merge)).
 It **changes nothing about the task** and is written after the task's end. The checks of a task are
 its `qa.recorded` by `cycle`, the last one of each. It is not one of the
 [published events](published-events.md#what-is-left-out) yet, so a plugin does not see it.
+
+## Marks from outside the task
+
+Module: [`mark.ts`](../src/exec/events/mark.ts).
+
+| Type | Payload |
+| --- | --- |
+| `mark.given` | `mark` (its name in the factory's `x-ofs.states`), `result` (`green` or `red`), `commit` (the full id of the commit it was said of: the task's landed one or a newer one, or any for a red one that named the task), `link?`, `reason?`, `by`, `delegate?`, `channel`, `interactive?`, `actor?` (who said it), and for a delegate that gave a person's mark `for` and `rule`, as on a delegate's other commands. Written by `ofs mark` into each task that gets the mark |
+
+It changes the task's [states](execution.md#states-of-a-task) and nothing else, and mostly follows the
+task's end. The newest of a name counts, until the work before it is done again. What was said of a
+commit, on a task or not, is in the table `commit_marks` of the factory's store. It is not one of the
+[published events](published-events.md#what-is-left-out) yet.
