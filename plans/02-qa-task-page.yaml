@@ -118,6 +118,9 @@ groups:
     after:
     - X-states-page
     - X-releases
+  - key: X-two-runs
+    title: 'Tests run twice: the implementer''s own runs and one whole gate at the landing'
+    note: Pull request 511, by hand
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:

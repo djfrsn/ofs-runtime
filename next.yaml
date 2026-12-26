@@ -9,6 +9,7 @@ lanes:
   - X-task-fixes
   - X-page-header
   - X-worker-rows
+  - X-status-words
   - X-elapsed-times
   - X-elapsed-page
   - X-short-tooltips
