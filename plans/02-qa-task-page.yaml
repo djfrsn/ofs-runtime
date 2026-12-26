@@ -154,10 +154,11 @@ groups:
     title: The app can read the plan and say how far each task is
     note: Tasks running on the PC show as not started until they land
   - key: X-plan-queue
-    title: 'What comes next: the lanes, in order, with what each task waits for'
+    title: 'The queue above the plans: what runs, what is next, and why a task waits'
     after:
     - X-plan-page
-    note: Needs a drawing
+    - X-hover-card
+    note: Drawn
 releases:
 - needs:
   - task-page
