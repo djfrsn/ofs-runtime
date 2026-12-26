@@ -508,7 +508,8 @@ name it in `after` and have neither ended nor begun here.
 The line is `Ticket:` whatever tracker the factory names. A task that is done or has not ended names the
 task of this factory (`task`) and its pull requests (`pulls`), where there are any. The default branch
 is what `origin/HEAD` names in the checkout, else `origin/main` or `origin/master`. A release is `met`
-when every group and task it needs is done.
+when every group and task it needs is done. This repository's releases read the entries too,
+always from the files and never from the queue ([`releasing.md`](releasing.md#the-plan-files)).
 
 The files and the commits are read once for each commit the branches name and kept in the server's
 memory. With 300 tasks and 3,000 commits the first answer took 456 ms and the next ones 6 ms (one
@@ -518,7 +519,9 @@ announces it on the event stream as `plans`, with the factory's id. A change of 
 A runner that stops is announced by nothing, so the page asks again every 30 seconds.
 
 **To remove it:** the queue reads the two branches with `read.ts`, `landed.ts`, `order.ts` and `route.ts` of
-`src/ui/server/plans/`, and `test/ui/queue.test.ts` and `test/cli/queue.test.ts` use `plans-home.ts`: move what they need first. Then delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-queue.test.ts`,
+`src/ui/server/plans/`, `test/ui/queue.test.ts` and `test/cli/queue.test.ts` use `plans-home.ts`, and
+`factory/release/plans.mjs`, for the releases of this repository, uses `read.ts`, `landed.ts` and `view.ts` as
+built: move what they need first. Then delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-queue.test.ts`,
 `test/ui/plans-home.ts`, `app/src/plans/`, `app/src/styles/tokens/parts/plans.css`, `test/browser/next/plans.test.ts` and this
 section, and take out what names them: the route in `routes.ts`, the watch in `live.ts`, the kind
 `plans` in `app/src/data/live.ts`, its test and `stale.ts`, `PlanTabs` in the Tasks page, `PlanWay` in

@@ -172,6 +172,9 @@ fail when a page is registered by a line in a shared file.
   ([`docs/plugins.md`](docs/plugins.md#credentials)).
 - **Say what was run.** `docs/status.md` and the adapter table in the README list real results
   only. Mark anything not run as not run.
+- **Say what people have to do.** A change after which people who use the runtime have to do something
+  adds a file to `docs/upgrading/` that says what. It decides the number of the next release
+  ([`docs/releasing.md`](docs/releasing.md#when-people-have-to-do-something)).
 - Every new CLI command needs a section in `docs/cli.md` (a test checks this), beside the command it
   is closest to. Not at the end of the document: there two new commands would meet.
 - **The gate is a control.** Never raise a pin, add a comment that switches a check off, or

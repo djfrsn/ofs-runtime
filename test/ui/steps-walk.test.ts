@@ -161,6 +161,10 @@ describe("the steps ahead in every example", () => {
     "examples/proof-factory": ["plan implement", end],
     // The stage `propose` is ahead of no task: only `ofs improve` starts one there.
     "examples/propose-factory": ["implement", end],
+    "examples/release-please-factory": [
+      "tested",
+      choice("tested", "release", "end"),
+    ],
     "examples/review-factory": ["implement review", end],
     "examples/review-loop-factory": [
       "implement deliver wait_for_review",

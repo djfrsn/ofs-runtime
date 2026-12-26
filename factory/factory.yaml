@@ -82,10 +82,11 @@ x-ofs:
           - "src/review/policy.ts"
           - "src/proof/collect.ts"
           - "factory/factory.yaml"
-      # What pushes to main, and the checks it relies on (docs/quality.md).
+      # What pushes to main or releases it, and the checks it relies on (docs/quality.md).
       - tier: high
         paths:
           - "factory/land/**"
+          - "factory/release/**"
           - ".github/workflows/**"
           - "quality/checkpoint.ts"
           - "quality/moved-tests.ts"
@@ -870,3 +871,59 @@ blueprint:
           when: It passed when it ran again, main is green already, or the repair helped.
           x-ofs:
             when: { output: result, in: [flaky, green, helped] }
+
+    # Entered only by the task that the automation `releases` starts for a tested commit of main
+    # (docs/releasing.md). Two commands and no agent turn.
+    tested:
+      description: >-
+        Puts the task's worktree on the tested commit that is to be released, unless a release holds it.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it puts the worktree on the commit the
+        task's item names, when no release holds that commit yet.
+      outputs: '{ "result": "release", "commit": "..." }, or { "result": "nothing", "reason": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/release/tested.mjs take
+          timeoutSeconds: 600
+          weight: 0
+          # It reads the remote and moves the task's own branch: safe to run again after a stop.
+          rerun: true
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 60, timeoutSeconds: 3600 }
+      to:
+        - stage: release
+          when: No release holds the commit yet.
+          x-ofs:
+            when: { output: result, equals: release }
+        - stage: end
+          when: There is nothing to release.
+          x-ofs:
+            when: { output: result, equals: nothing }
+
+    release:
+      description: >-
+        Releases the tested commit the worktree is on: the number, the tag, the notes and, on GitHub,
+        the release page.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it releases the commit the worktree is on.
+      outputs: >-
+        { "result": "released", "version": "...", "commit": "...", "page": "..." }, or
+        { "result": "nothing", "reason": "..." }.
+      x-ofs:
+        run:
+          shell: sh
+          # This line is the release system. Another one takes its place here, and is run on the tested
+          # commit as this one is (docs/releasing.md, "Another release system").
+          command: node factory/release/release.mjs
+          timeoutSeconds: 900
+          weight: 0
+          # A run that was cut off is found by its tag: safe to run again.
+          rerun: true
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 60, timeoutSeconds: 3600 }
+        documents:
+          - path: test-output/release-notes.md
+      to: end

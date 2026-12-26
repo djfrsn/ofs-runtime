@@ -8,9 +8,9 @@ conflict when they are merged. A change writes its rows into a file of its own,
 `docs/decisions/<word>.md` (a word for the change; only rows, in the form of this table), with a
 placeholder id in the number column and in every reference to the decision: `D-`, the word, and
 a number, in lower case. The rows wait there, also on the main branch, so the newest decisions
-are in [`decisions/`](decisions) until the next release. Before a release
-`node scripts/number-decisions.mjs` is run once: it moves the waiting rows to the end of this
-table, gives each the number after the highest, and rewrites the references. `--check` says how
+are in [`decisions/`](decisions) until a person runs `node scripts/number-decisions.mjs` on main,
+now and then: it moves the waiting rows to the end of this table, gives each the number after the
+highest, and rewrites the references. No [release](releasing.md) waits for it. `--check` says how
 many rows wait and fails on a reference without a row.
 
 | # | Decision | Reason |

@@ -1340,7 +1340,9 @@ of runs is the record, so there is no second one that could differ. For whoever 
 node scripts/tested-commit.mjs
 ```
 
-It prints the commit, or ends with 1 when there is none among the newest 100 runs.
+It prints the commit, or ends with 1 when there is none among the newest 100 runs. The automation
+[`releases`](../factory/automations/releases/automation.md) releases that commit by itself:
+[`releasing.md`](releasing.md).
 
 ### The smaller findings
 

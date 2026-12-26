@@ -1,0 +1,64 @@
+schemaVersion: "0.2.0"
+name: release-please-factory
+description: >-
+  Shows a factory that releases main by itself with a release system of the team's own, here Release
+  Please. The automation `releases` finds the newest tested commit, `tested` puts the worktree on it, and
+  the command of `release` is the release system. It is how this repository's own factory releases, with
+  another command in that one line. README.md says what Release Please does differently.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: tested
+  stages:
+    tested:
+      worker: foreman
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it puts the worktree on the commit the
+        task's item names, when no release holds that commit yet.
+      outputs: '{ "result": "release", "commit": "..." }, or { "result": "nothing", "reason": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          # This folder stands in the repository as `factory/`.
+          command: node factory/release/tested.mjs take
+          timeoutSeconds: 600
+          rerun: true
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 60, timeoutSeconds: 3600 }
+      to:
+        - stage: release
+          when: No release holds the commit yet.
+          x-ofs:
+            when: { output: result, equals: release }
+        - stage: end
+          when: There is nothing to release.
+          x-ofs:
+            when: { output: result, equals: nothing }
+
+    release:
+      worker: foreman
+      prompt: >-
+        The runtime runs a command instead of an agent turn: the release system of this team.
+      outputs: Nothing. What Release Please did is in the output of the command.
+      x-ofs:
+        run:
+          shell: sh
+          # First the tag and the release of a release pull request that was merged, then the pull
+          # request for what came after it. Of ours it would be: node factory/release/release.mjs
+          command: >-
+            token=$(gh auth token) &&
+            npx --yes release-please@17 github-release --repo-url=example/demo-app --token="$token" &&
+            npx --yes release-please@17 release-pr --repo-url=example/demo-app --token="$token"
+          timeoutSeconds: 900
+      to: end

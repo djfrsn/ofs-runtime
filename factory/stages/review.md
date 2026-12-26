@@ -22,7 +22,9 @@ of finding that block beyond the criteria, this is where they are found here:
 - **Data loss**: an event log that an older or a newer runtime can no longer read; a store or a
   worktree a person's work could be lost from.
 - **Regression**: a command, an event or a record that existed before and now behaves
-  differently for a person or an agent who uses it.
+  differently for a person or an agent who uses it. When it has to, and people have to do something for
+  it, the change adds a file to `docs/upgrading/` that says what (`docs/releasing.md`): one that is
+  missing, wrong or not needed gives the next release a wrong number and wrong notes.
 - **Harm**: a task's work or a person's answer lost when a new command or step is stopped
   halfway or run twice; two runners or two steps on one task; a setup, check or clean-up step
   that is skipped without an event saying so.

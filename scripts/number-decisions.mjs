@@ -4,8 +4,8 @@
 // would take the same one, and two branches that each append a row to one table conflict on the
 // forge. So a change writes its rows into a file of its own, docs/decisions/<word>.md, with a
 // placeholder id (`D-`, a word for the change, a number: the pattern below) in the number column
-// and in every reference to the decision. Nothing is numbered when it is merged. Before a
-// release this script is run once on the main branch: it moves the rows of those files to the
+// and in every reference to the decision. Nothing is numbered when it is merged. Now
+// and then a person runs this script on the main branch, and no release waits for it: it moves the rows of those files to the
 // end of the table, in the order of the file names, removes the files, gives each row the number
 // after the table's highest, and gives every reference in a file git does not ignore that number. A
 // placeholder row written into the table itself is numbered the same way.

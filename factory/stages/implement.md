@@ -18,7 +18,12 @@ Rules of this repository:
   not take a number: other tasks run beside yours. Write your rows into a file of your own,
   `docs/decisions/<a word for your change>.md`, with a placeholder id in the number column and
   in every reference to the row, as the head of `docs/decisions.md` describes. The numbers are
-  given before a release.
+  given later.
+- When people who use the runtime have to do something after your change (a command, a setting or a
+  stored file they rely on is gone or behaves differently), say what in a new file
+  `docs/upgrading/<a word for your change>.md`: plain sentences to them, no heading. It raises the
+  middle number of the next release, whose notes repeat it (`docs/releasing.md`). No other change
+  adds a file there.
 - Do not edit `docs/status.md` or `docs/dogfood.md`: they hold verified results only.
 - Do not commit and do not push: the runtime commits your work.
 
