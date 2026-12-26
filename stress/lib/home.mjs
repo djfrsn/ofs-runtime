@@ -54,7 +54,6 @@ const adapter = (dir) => ({
     modelSelection: true,
     reasoningLevel: true,
     permissionRequests: true,
-    hooks: [],
   },
   modelVia: { configOptions: ["model"], category: "model" },
   reasoningVia: { configOptions: ["effort"], category: "thought_level" },
@@ -179,28 +178,43 @@ async function personEnv(home) {
   return { ...env, OFS_HOME: home, OFS_HUMAN_NON_INTERACTIVE: "1" };
 }
 
+/**
+ * Runs commands with `runCli`, in this process. Only what a command answers, its standard output,
+ * is read: a warning beside it, on standard error, is quoted when the command fails.
+ */
+export function commandsOf(runCli, context) {
+  /** `{ code, out, err }`: the exit code and what it wrote to each stream. */
+  async function run(...args) {
+    let out = "";
+    let err = "";
+    const io = {
+      stdout: (text) => {
+        out += text;
+      },
+      stderr: (text) => {
+        err += text;
+      },
+    };
+    const code = await runCli(args, io, context);
+    return { code, out, err };
+  }
+  /** As `run`, gives the standard output, and throws when the command does not exit 0. */
+  async function must(...args) {
+    const { code, out, err } = await run(...args);
+    if (code !== 0)
+      throw new Error(`ofs ${args.join(" ")}: ${code}\n${out}${err}`);
+    return out;
+  }
+  return { run, must };
+}
+
 /** The `ofs` of the build on one home. */
 export async function commandLine(home, cwd) {
   const env = await personEnv(home);
   const { runCli } = await built("cli/program.js");
   return {
     env,
-    /** Runs a command in this process: `{ code, out }`. */
-    async run(...args) {
-      let out = "";
-      const add = (text) => {
-        out += text;
-      };
-      const io = { stdout: add, stderr: add };
-      const code = await runCli(args, io, { env, cwd });
-      return { code, out };
-    },
-    /** As `run`, and throws when the command does not exit 0. */
-    async must(...args) {
-      const { code, out } = await this.run(...args);
-      if (code !== 0) throw new Error(`ofs ${args.join(" ")}: ${code}\n${out}`);
-      return out;
-    },
+    ...commandsOf(runCli, { env, cwd }),
     /**
      * Starts a command as a process that leads a group of its own. `ended` resolves with its exit
      * code, or the name of the signal that ended it; `out()` is what it printed so far.
