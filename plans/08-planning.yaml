@@ -33,6 +33,7 @@ groups:
     title: The runtime starts tasks from the queue, slots per factory and lane
     after:
     - X-queue-store
+    done: true
   - key: X-queue-check
     title: Queued details checked when what they rest on changes
     after:
