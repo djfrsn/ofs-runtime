@@ -19,6 +19,10 @@ groups:
   - key: X-queue-store
     title: 'The queue in the runtime: tasks with details, lanes, drafts, Backlog, command line'
     note: 'Owner 12-26: reorder planning, runner first; brief queue-prompt.md'
+  - key: X-queue-details
+    title: 'Queue page: a task''s details in place, editable; drafts shown'
+    after:
+    - X-queue-store
 releases:
 - needs:
   - planning
