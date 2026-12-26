@@ -2307,7 +2307,10 @@ The same guard meets a take-over. If the runtime that was gone had already pushe
 `ofs/<ticket>`, the new holder's delivery is refused, every time: a person deletes or renames
 that branch on the remote, or finishes the work from it. And a returning holder whose task was
 running when the item was taken is cancelled only at its next poll; a delivery it makes before
-that is the first push, and the new holder's is then the one refused.
+that is the first push, and the new holder's is then the one refused. So it is with a cancelled task
+that is retried while another runtime holds its item: only a poll renews a claim, and with no runner
+alive `ofs retry` runs the task itself, which can deliver before any poll cancels it again. Of the two
+deliveries, the one that pushes second is refused.
 
 ## Crashes, leases and errors
 

@@ -9,7 +9,7 @@ import "./bench.css";
 export type Surface = "window" | "card" | "sidebar" | "canvas";
 
 /** The surfaces a part sits on when its section does not say otherwise. */
-const PAPER: readonly Surface[] = ["window", "card"];
+export const PAPER: readonly Surface[] = ["window", "card"];
 
 /** For a control, which stands anywhere on a page. */
 export const EVERY: readonly Surface[] = [

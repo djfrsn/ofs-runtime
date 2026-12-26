@@ -108,16 +108,18 @@ The Chromium suite (`test/browser/`, `npm run test:browser`) runs on main only, 
 24 minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
 queue in a day. A change of a page runs that page's browser tests before its review all the same, on the
 factory's machine: a file of `test/browser/next/` belongs to the page it is named after, and to
-those that `ALSO` in `quality/moved-tests.ts` names. A file that is of no single page is said to be so in
-`test/quality/checkpoint.test.ts`, which fails for one that is neither.
+those that `ALSO` in `quality/moved-tests.ts` names. A file that is of no single page is said to be
+so in `test/quality/checkpoint.test.ts`, which fails for one that is neither.
 
-One part of it is held before the merge for every change: the suite's lists
-of what the workbench must draw (`test/browser/next/sections-*.ts`) name the same sections and
-states as the workbench, in order, or `app/src/workbench/browser-lists.test.ts` in the page's gate
-fails and names the section, the state and the file. It compares names and draws nothing. Each runner of the job installs both packages, builds
-the page and launches Playwright's default headless shell, cached with FFmpeg by platform,
-Playwright version and browser manifest; every run installs system dependencies and any missing
-binaries.
+One part of it is held before the merge for every change: the suite's lists of what the workbench
+must draw (`test/browser/next/sections-*.ts`) name the same sections and states as the workbench, in
+order, each section once, and say which state is drawn on one surface only (`once`). Else
+`app/src/workbench/browser-lists.test.ts` in the page's gate fails and names the section, the state
+and the file. It draws nothing.
+
+Each runner of the job installs both packages, builds the page and launches Playwright's default
+headless shell, cached with FFmpeg by platform, Playwright version and browser manifest; every run
+installs system dependencies and any missing binaries.
 
 **Four runners share the files.** On 2026-12-24 the suite no longer fitted its ceiling of 28
 minutes: 1,485 tests, each a visit of a page of about 0.9 seconds on a runner, spread over
