@@ -60,6 +60,8 @@ groups:
     by: person
     after:
     - X-experimental
+  - key: X-complaints-rank
+    title: 'Sort agents'' complaints: a kind, one row per problem, worst first'
 releases:
 - needs:
   - scorers
