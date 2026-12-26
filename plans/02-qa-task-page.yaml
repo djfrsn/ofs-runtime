@@ -133,10 +133,10 @@ groups:
     - X-hover-card
     - X-factory-numbers
   - key: X-page-polish
-    title: Your remarks from today, in one batch
+    title: Model names, logos, the Workers list and the Automations switch
     after:
-    - X-page-send
-    - X-complaints-page
+    - X-hover-card
+    - X-experimental
   - key: X-fewer-words
     title: Labels and marks in place of sentences, on every page
   - key: X-core-pages-walk
