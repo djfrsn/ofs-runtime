@@ -221,6 +221,7 @@ groups:
     title: First ten checks, started by hand
   - key: X-red-names-task
     title: A red test on main names the task that caused it
+    done: true
   - key: X-reviewer-weak-spots
     title: Weak spots of the reviewer become proposals
   - key: X-qa-page
