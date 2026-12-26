@@ -233,14 +233,17 @@ describe("what stays failed with LAND_RECHECK", BESIDE, () => {
     const check = await at.run(a, { ...env, LAND_CHECK: missing });
     const recheck = await at.run(a, { ...env, LAND_RECHECK: missing });
     // `cmd.exe` ends with 1 for a command it does not find when it is given one line to run, so
-    // there it reads as a check that failed.
+    // there it reads as a check that failed. What failed then passes when LAND_RECHECK runs it again,
+    // and LAND_RECHECK runs once more for the rest of the check: two runs there, by design.
     if (process.platform !== "win32") {
       expect(check.outputs?.result, check.err).toBe("failed");
       expect(recheck.outputs?.result, recheck.err).toBe("failed");
       expect(recheck.outputs?.reason).toContain("LAND_RECHECK could not be");
     }
     expect(recheck.outputs?.reason ?? "").not.toContain("flaky");
-    expect(runs().length).toBeLessThanOrEqual(1);
+    expect(runs().length).toBeLessThanOrEqual(
+      process.platform === "win32" ? 2 : 1,
+    );
     expect(at.leftovers()).toEqual([]);
   });
 
