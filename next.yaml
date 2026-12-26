@@ -79,7 +79,8 @@ lanes:
   tasks:
   - X-queue-store
   - X-queue-runner
-  - X-queue-details
+  - X-queue-drafts
   - X-queue-order
+  - X-queue-slots
   - X-queue-check
   - X-task-pause
