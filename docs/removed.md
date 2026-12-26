@@ -57,14 +57,23 @@ git revert <commit>
 ```
 
 The last two had left `main` in one commit with other things (pull request 430). The branch first
-puts them back, fitted to the code of 2026-12-25, and then removes each alone. Paths of the page are
-under `app/src/`.
+puts them back, fitted to the code of 2026-12-25, and then removes each alone. Neither is
+back: on 2026-12-26 both reverts were only tried, on a copy of `main`. They had conflicts only in
+`docs/design/language.md` and `docs/ui.md`, and the page built. Paths of the page are under `app/src/`.
 
 | What | When | Commit | How to bring it back |
 | --- | --- | --- | --- |
 | The parts for an autonomy policy that no page drew: what it said of a gate (`kit/assessment.*`), its record and its settings (`kit/policy.*`, `kit/policy-settings.tsx`), with the page's reading of them (`pages/settings/autonomy-read.ts`, `autonomy-view.tsx`, `seed-autonomy.ts`) and the shape of a read that no server answered (`src/ui/server/api/autonomy-types.ts`) | 2026-12-25 | `f909d0a115c75932613fc5d0bb593b3b63505fa4` | `git revert` the commit |
-| The proof page of slice 0 (`/workbench/proof`: `app.tsx`, `chart.tsx`, `code.tsx`, `live-value.tsx`, `long-list.tsx`, `overlays.tsx`, `palette.tsx`, `styles.css`) and its tests | 2026-12-25 | `044b01528ed906f788bcdb60f9cab99ba511114e` | `git revert` the commit of the next row, which has the package cmdk, and then this one |
+| The proof page of slice 0 (`/workbench/proof`: `app.tsx`, `chart.tsx`, `code.tsx`, `live-value.tsx`, `long-list.tsx`, `overlays.tsx`, `palette.tsx`, `styles.css`) and its tests | 2026-12-25 | `044b01528ed906f788bcdb60f9cab99ba511114e` | `git revert` the commit of the next row, which has the package cmdk, then this one, then `npm ci --prefix app` |
 | `CommandList` of the kit (`kit/command-list.*`), a list to go somewhere by typing a part of its name, and the package cmdk | 2026-12-25 | `2144a947554a90cfd6fdb50110010469f7f67013` | `git revert` the commit, then `npm ci --prefix app` |
+
+## Server routes no page asked for
+
+They left `main` in one commit with other things (pull request 430), so it is not one to revert.
+
+| What | When | Commit | How to bring it back |
+| --- | --- | --- | --- |
+| `GET /api/inbox/count`, `GET /api/factory` without an id, `GET /api/factory/<id>/triggers` with its `/<automation>`, and `GET /api/blob/<factory>/<sha>` (D-unused-2) | 2026-12-25 | `1e47e46da6c401072a16d8b42333c78eabea56a4` | By hand, from what `git show <commit> -- src/ui/server test/ui` took out: the route in its file of `src/ui/server/api/`, the type of its answer in `src/ui/server/api-types.ts`, and its test. The blob route also needs its line in `src/ui/server/routes.ts` |
 
 ## Options that never did anything
 

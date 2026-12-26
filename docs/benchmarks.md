@@ -187,7 +187,7 @@ Per configuration, over all its reviews (with `--trials` each run counts). `--js
 | blocking caught / planted | Blocking defects that a finding or an unmet criterion matched, of those planted |
 | blocked / blocking | Blocking defects that were caught **and** the review sends the change back, for this or another reason. Caught and not blocked is `found, not blocked`: seen, and let through as a note |
 | minor caught / planted | Minor defects matched. A minor defect that is noted is a right answer |
-| over-strict | Minor defects the review blocks on: a finding matched to it blocks, or its criterion was marked not met |
+| over-strict | Minor defects the review blocks on: a finding matched to it blocks, or its criterion was marked not met under rules that list `criterion` |
 | false alarms / clean | Reviews of a clean case whose verdict sends the change back, of all reviews of clean cases |
 | unmatched blocking, unmatched notes | Findings that match no defect, by whether they block. The table has the total and a row per review, `--json` a count per case. Those on a `tempting` entry are included, and listed under it |
 

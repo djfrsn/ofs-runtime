@@ -1309,6 +1309,12 @@ folder, or absolute (decision `D-steps-start-1`).
   finally step starts in the workspace folder.
 - A task whose workspace an earlier version of the runtime prepared ends as it began: its steps
   start in the workspace folder, and every `cwd` is relative to it.
+- With one repository, a command written for the workspace folder has to change: `cd web-app && npm ci`
+  is now `npm ci`, and `--prefix web-app/app` is `--prefix app`. `ofs validate` looks only at `cwd` for
+  this, and says nothing of such a command.
+- With one repository, a file that a step writes by a relative path is in the worktree. Unless git
+  ignores it, it is committed with the task's work when the task goes on, after `ofs retry` for one.
+  Write a log under `$OFS_HOME`, as the example above does.
 
 **A step changes nothing.** One that fails, times out or cannot be started is
 logged (`finally.ended` with its exit code and where its output is) and the

@@ -624,8 +624,9 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   it give one trial from [the files it keeps](measure.md#what-a-trial-keeps), by its cell; a request
   names a file or a turn only by what the trial kept, and the judge's grade is in no answer. The
   agent of a later trial could [read all of it here too](measure.md#what-the-agent-can-reach). In these
-  texts, which an agent and its commands wrote, the state folder, the factory's folder, the mapped checkouts and the person's home are replaced by a name; the lines of a
-  changed file are as the agent left them.
+  texts, which an agent and its commands wrote, the state folder, the factory's folder, the mapped
+  checkouts and the person's home are replaced by a name; the lines of a changed file are as the agent
+  left them.
   `GET /api/bench-source?factory=<id>` lists the branches of the factory's repository, with git
   commands that only read and fetch nothing; a request from another site is refused.
   `GET /api/factory/<id>/branches` lists the branches every repository of the factory has, for

@@ -143,7 +143,7 @@ function rowsOf(
   });
 }
 
-/** What a trial says that has not ended: it waits, or for a run that is over it did not run. */
+/** What a trial says that has not started: it waits, or the run starts no trial any more. */
 const waitWords = (over: boolean) => (over ? "Not run" : "Waiting");
 
 function shownOf(one: BenchRunTrial, now: string, over: boolean): Shown {
@@ -174,7 +174,7 @@ export function LoggedTrials(props: {
   const { place, run, titles, now } = props;
   const { plan } = run;
   const [all, showAll] = useState(false);
-  const over = run.state === "cancelled";
+  const over = run.state === "cancelled" || run.state === "cancelling";
   const rows = rowsOf(place, titles, {
     tasks: plan.tasks,
     configurations: plan.configurations,

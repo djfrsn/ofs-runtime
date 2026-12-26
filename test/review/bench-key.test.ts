@@ -18,6 +18,7 @@ import {
   defaultSuiteDir,
   loadReviewerSuite,
 } from "../../src/review/bench/suite.js";
+import type { ReviewRules } from "../../src/review/judge.js";
 import { useTemp } from "../runtime/helpers.js";
 
 const temp = useTemp();
@@ -124,12 +125,15 @@ async function review(
   key: ReturnType<typeof keyOf>,
   findings: ReviewFinding[],
   notMet: string[] = [],
+  rules?: ReviewRules,
 ) {
   const report = await runReviewerBench({
     suite,
     configs: suite.configs.slice(1),
     cases: [],
-    fileCases: [loadFileCase(caseDir("multi"), 60_000, keysDir("multi", key))],
+    fileCases: [
+      loadFileCase(caseDir("multi"), 60_000, keysDir("multi", key), rules),
+    ],
     driverFor: () => reviewer(findings, notMet),
   });
   const [record] = report.reviews;
@@ -278,6 +282,21 @@ describe("a case with several planted defects", () => {
 
     const other = await review(key, [missing], ["AC1"]);
     expect(other.score.defects.map((d) => d.caught)).toEqual([false, false]);
+  });
+
+  it("calls an unmet criterion over-strict only under rules that send it back", async () => {
+    const key = keyOf([
+      defect("d1", [40, 40], { severity: "minor", criterion: 3 }),
+    ]);
+    const strict = await review(key, [finding(99, "criterion")], ["AC3"]);
+    expect(strict.summary.minor).toMatchObject({ caught: 1, overStrict: 1 });
+
+    const sendsBack = [{ name: "security", means: "a security hole." }];
+    const without = { digest: "", sendsBack, judging: "" };
+    for (const findings of [[], [finding(5, "security")]]) {
+      const r = await review(key, findings, ["AC3"], without);
+      expect(r.summary.minor).toMatchObject({ caught: 1, overStrict: 0 });
+    }
   });
 
   it("matches a finding to the narrowest defect it overlaps, and to a defect's other places", async () => {

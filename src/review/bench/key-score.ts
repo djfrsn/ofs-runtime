@@ -13,7 +13,8 @@ interface DefectScore {
   caught: boolean;
   /**
    * Of a blocking defect: caught, and the review sends the change back. Of a minor one: a finding
-   * matched to it blocks, or its criterion was marked not met, which is over-strict.
+   * matched to it blocks, or its criterion was marked not met under rules that send that back,
+   * which is over-strict.
    */
   blocked: boolean;
   findings: ReviewFinding[];
@@ -93,6 +94,8 @@ export function scoreAgainstKey(
   const notMet = (result?.criteria ?? [])
     .filter((c) => !c.met)
     .map((c) => c.id);
+  // Under rules that list `criterion` an unmet one comes with such a finding; others refuse it.
+  const unmetBlocks = findings.some((f) => f.blocks === "criterion");
   const omitted = (d: KeyDefect): string | undefined => {
     const id = d.criterion && criteria[d.criterion - 1];
     return id && notMet.includes(id) ? id : undefined;
@@ -139,7 +142,7 @@ export function scoreAgainstKey(
       blocked:
         d.severity === "blocking"
           ? caught && sentBack
-          : unmet || mine.some(blocks),
+          : (unmet && unmetBlocks) || mine.some(blocks),
       findings: mine,
     };
   });

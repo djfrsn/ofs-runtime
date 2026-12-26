@@ -462,6 +462,11 @@ sendsBack:
 Judge a criterion by the case it describes. Ask for one test per behaviour, not for one per line.
 ```
 
+The text under the front matter reaches the reviewer as it is written, whatever the list says. The
+default's names kinds of its list (`security`, `data-loss`, `regression`, `harm`, `false-statement`) and
+tells the reviewer where to look for them: when you take a kind off the list, take it out of the text
+too.
+
 `ofs validate` names the file and says what to correct. A task keeps the rules it started with, as it
 keeps [the rest of the factory](execution.md#the-factory-a-task-runs-under). In a stage of a
 [shared blueprint](components.md) the path is one in the folder of the factory that uses it. To measure
@@ -481,7 +486,8 @@ Beside its sentence (`evidence`) an answer can carry two fields:
 that names no file git tracks in the task's repositories, or a path that leads out of them, is left
 out of the record; so is one without a line, and a `shown` that is not `false` or stands on a
 criterion that is met. In a workspace without git a place counts when the file is in its folder. A
-criterion with `shown: false` is not met and sends the change back like any other.
+criterion with `shown: false` is not met like any other, and sends the change back where the rules list
+`criterion`.
 
 `GET /api/task/<id>/evidence` gives both under the `review` of each criterion. `ofs show` prints
 them in one line under the criterion, at most three places and how many more there are

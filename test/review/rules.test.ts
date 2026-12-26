@@ -248,6 +248,11 @@ describe("the default rules", () => {
       "- The request's wording wins over your preference.",
     ])
       expect(brief).toContain(words);
+    // Nothing of the file is left out: each meaning, and the whole text about judging.
+    const unindented = brief.replaceAll("\n  ", "\n");
+    for (const { means } of rules.sendsBack)
+      expect(unindented).toContain(`: ${means}\n`);
+    expect(brief).toContain(`\n${rules.judging}\n`);
     // No longer than the brief before the rules were a file of their own.
     expect(brief.length).toBeLessThanOrEqual(6300);
   });
@@ -368,6 +373,24 @@ describe("what a reviewer is told and held to by other rules", () => {
       ok: true,
       value: { verdict: "approved", notes: 1, criteria: [{}, { met: false }] },
     });
+  });
+
+  it("a kind of their own is its finding's category, and the reviewer is told so", () => {
+    const told = (...names: string[]) => {
+      const rules = rulesOf(rulesText(...names));
+      return [
+        ...reviewResultLines(rules),
+        JSON.stringify(reviewResultSchema(rules)),
+      ].join("\n");
+    };
+    const own = told("security", "missing-test");
+    expect(own).toContain(
+      "it is the same as `blocks`, also when that is not in this list.",
+    );
+    expect(own).toContain("`upkeep`, or the same as `blocks`");
+    const listed = told("criterion", "security");
+    expect(listed).toContain("it is the same as `blocks`.");
+    expect(listed).not.toContain("or the same as `blocks`");
   });
 
   it("a kind they do not name is asked again, with the names there are", () => {
