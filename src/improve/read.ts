@@ -5,8 +5,11 @@
  * works), the plugins' signals, the factory's files (parsed, not resolved) and the proposal
  * records; writes nothing.
  */
-import { factoryPaths, taskWorkspaceSpellings } from "../exec/home.js";
-import type { OfsEvent } from "../exec/events.js";
+import {
+  factoryPaths,
+  taskWorkspaceSpellings,
+  type FactoryPaths,
+} from "../exec/home.js";
 import { loadFactory } from "../load/index.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { Store } from "../exec/store.js";
@@ -45,6 +48,7 @@ import {
 import {
   extractSignals,
   SIGNAL_EVENT_TYPES,
+  type Signal,
   type SignalEvent,
 } from "./signals.js";
 
@@ -85,26 +89,46 @@ async function readImproveConfig(
   };
 }
 
-interface SignalLog {
-  store?: Store;
-  events: SignalEvent[];
+interface LogSignals {
+  /** Absent when the log could not be read. */
+  veil?: GradeVeil;
+  signals: Signal[];
 }
 
-/** The events the signals read, of one factory's whole log, in order. Empty when the factory has no store yet. */
-function signalEvents(
+/**
+ * The signals of one factory's whole log, in order, with one page of it in memory at a time. None
+ * when the factory has no store yet, or one that cannot be read to its end.
+ */
+function logSignals(
   source: StoreSource,
   entry: RegisteredFactory,
-): SignalLog {
-  const log: SignalLog = { events: [] };
+  { scorers, improveScorers }: ImproveConfig,
+  paths: FactoryPaths,
+): LogSignals {
+  let store: Store;
   try {
-    const store = source.store(entry);
-    const rows = store.rawEvents({ types: SIGNAL_EVENT_TYPES });
-    log.events = rows.map((r) => JSON.parse(r.body) as OfsEvent);
-    log.store = store;
+    store = source.store(entry);
   } catch {
-    // No store yet, or one that cannot be read: no signal.
+    return { signals: [] };
   }
-  return log;
+  let readable = true;
+  function* events(): Generator<SignalEvent, void> {
+    try {
+      for (const { body } of store.rawEvents({ types: SIGNAL_EVENT_TYPES })) {
+        const event: SignalEvent = JSON.parse(body);
+        yield event;
+      }
+    } catch {
+      readable = false;
+    }
+  }
+  const veil = new GradeVeil(store, scorers);
+  const signals = extractSignals(events(), {
+    improveScorers: new Set(improveScorers),
+    workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
+    trusts: ({ slug, ...made }) => veil.hides(slug, made) === undefined,
+  });
+  return readable ? { veil, signals } : { signals: [] };
 }
 
 export interface ReportRequest {
@@ -172,14 +196,7 @@ export async function improveReport(
     request.root ?? viewedSourceFolder(entry, env),
   );
   const paths = factoryPaths({ name: entry.name, root: entry.path }, env);
-  const { store, events } = signalEvents(source, entry);
-  const veil =
-    store === undefined ? undefined : new GradeVeil(store, config.scorers);
-  const ofLog = extractSignals(events, {
-    improveScorers: new Set(config.improveScorers),
-    workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
-    trusts: ({ slug, ...made }) => veil?.hides(slug, made) === undefined,
-  });
+  const { veil, signals: ofLog } = logSignals(source, entry, config, paths);
   // Loaded here: a runner reaches this module and loads nothing of the plugin host without need.
   const { pluginSignals } = await import("./plugin-signals.js");
   const ofPlugins = pluginSignals(entry.id, env);

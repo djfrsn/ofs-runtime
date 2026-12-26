@@ -7,13 +7,15 @@ nowhere else.
 
 ```sh
 npm run build
-node guarantees/check.mjs                      # all of them, about six minutes
+node guarantees/check.mjs                      # all of them, about eight minutes
 node guarantees/check.mjs --only many-tasks    # one
 ```
 
 No model, no network and no sign-in are used, and nothing is spent. Every command makes a home of its
 own in the system's temp folder and removes it; `~/.ofs` is not read. The scenarios need macOS or
-Linux. `idle-memory` needs Chrome (`OFS_UI_BROWSER`, as the browser tests).
+Linux. `idle-memory` and `long-log-memory` need Chrome (`OFS_UI_BROWSER`, as the browser tests);
+`npm run ui-memory` runs these two. It takes no options: for another number of runs or a home of your
+own, run `node scripts/ui-memory.mjs`, whose head lists them.
 
 ## What is promised
 
@@ -23,6 +25,7 @@ Linux. `idle-memory` needs Chrome (`OFS_UI_BROWSER`, as the browser tests).
 | `list-start-time` | `scripts/startup-time.mjs` | The median time of `ofs tasks` in a home with three tasks |
 | `task-time` | `stress/task-time.mjs` | The median time from the first event to the last of a task whose agents and commands take no time |
 | `idle-memory` | `scripts/ui-memory.mjs` | The resident memory of `ofs ui` with one page open and nothing going on |
+| `long-log-memory` | `scripts/ui-memory.mjs --events 140000` | The highest resident memory of `ofs ui` while every page is opened once, over a log of 140,000 made-up events of the size real ones had |
 | `many-tasks` | `stress/many-tasks.mjs` | See below |
 | `killed-runner` | `stress/killed-runner.mjs` | See below |
 | `killed-agents` | `stress/killed-agents.mjs` | See below |
@@ -177,6 +180,7 @@ depend on the speed of the machine. Lower them when the workflow has shown a wee
 | `list-start-time` | 142 to 173 ms | 700 ms | 684 ms was the median when every command loaded every module |
 | `task-time` | 1.1 to 1.3 s | 5 s | Ten processes started one after another, on slower cores |
 | `idle-memory` | 164 to 165 MB | 260 MB | Half as much again |
+| `long-log-memory` | 390 to 404 MB in ten runs | 450 MB | What the owner asked for. A server that read the log all at once reached 1,009 MB |
 | `many-tasks` | At most 6 at once of 6; 24 to 30 s | The slots; 240 s | The slots are exact. The time is only a stop for one that hangs |
 | `killed-runner` | 90 s, and 277 s at 90 tasks and 20 kills when a task was stuck | 420 s | The kills and the 160 s to end, twice |
 | `killed-agents` | None left, three times in a row | None left after 10 s | A command of a stage has 2 s to end ([`execution.md`](execution.md)) |

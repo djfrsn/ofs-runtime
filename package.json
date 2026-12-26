@@ -26,7 +26,7 @@
     "startup": "node scripts/startup-time.mjs",
     "task-overhead": "node scripts/task-overhead.mjs",
     "work-pool-bench": "node scripts/work-pool-bench.mjs",
-    "ui-memory": "node scripts/ui-memory.mjs",
+    "ui-memory": "node guarantees/check.mjs --only idle-memory long-log-memory",
     "serve-memory": "node scripts/serve-memory.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "node quality/ratchet.ts check lint lint-types",

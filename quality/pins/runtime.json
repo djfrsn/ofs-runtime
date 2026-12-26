@@ -12,9 +12,6 @@
     "src/harness/acp-client.ts": {
       "type assertion": 2
     },
-    "src/improve/read.ts": {
-      "type assertion": 1
-    },
     "src/improve/records.ts": {
       "type assertion": 1
     },
@@ -89,9 +86,6 @@
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-unknown-returns)": 1,
       "anti-slop(no-unsafe-dictionary-type)": 1
-    },
-    "src/improve/read.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/improve/records.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1

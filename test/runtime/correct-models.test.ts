@@ -55,7 +55,7 @@ function reading<T>(read: (store: ReturnType<ReadHome["store"]>) => T): T {
 }
 
 const bodies = () =>
-  reading((store) => store.rawEvents().map(({ body }) => body));
+  reading((store) => Array.from(store.rawEvents(), ({ body }) => body));
 
 /** The spend by model over everything, as the report has it. */
 const byModel = () =>

@@ -297,7 +297,10 @@ server mounts the API handlers of `src/ui/server/api/` and keeps every rule of t
 below; besides, it serves the page's fonts (`.woff2`) and answers any address of the page, however
 deep, with the page. For those who build it there is the workbench (`/workbench`).
 What the libraries needed to run under the policy, and what the server costs in memory, is in
-[Results of the proof](design/proof-results.md). `npm run ui-memory` measures the memory again.
+[Results of the proof](design/proof-results.md). `npm run ui-memory` measures the memory again, in a
+small home and in one with a log of 140,000 events, and fails above the limits of
+[`guarantees.yaml`](../guarantees.yaml). The server reads the log 500 events at a time
+(`Store.rawEvents`) and keeps only what it worked out of them.
 
 ## The numbers
 

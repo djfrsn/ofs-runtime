@@ -41,6 +41,16 @@ guarantees:
       timeoutSeconds: 120
     max: 260
 
+  - id: long-log-memory
+    says: The control room of a factory with a long past stays small, whichever of its pages you open.
+    kind: budget
+    measure:
+      run: [node, scripts/ui-memory.mjs, --events, "140000", --runs, "3", --idle, "2", --json]
+      path: medianMb
+      unit: MB
+      timeoutSeconds: 600
+    max: 450
+
   - id: many-tasks
     says: Many tasks of several factories run side by side, each to its end and once, and never more at a time than you allowed.
     kind: stress

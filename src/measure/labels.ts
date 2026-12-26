@@ -126,9 +126,8 @@ export type JudgeNow = Pick<
  */
 export function labelSamples(store: Store, scorer: JudgeNow): LabelSample[] {
   const latest = new Map<string, LabelSample>();
-  for (const e of store.allEvents()) {
+  for (const e of store.factoryEventsOf(["score.recorded"])) {
     if (
-      e.type !== "score.recorded" ||
       e.payload.slug !== scorer.slug ||
       e.payload.rubricDigest !== scorer.rubricDigest
     )

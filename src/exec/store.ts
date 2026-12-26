@@ -458,6 +458,15 @@ export interface RawEventRow {
   body: string;
 }
 
+/** Which events `Store.rawEvents` reads. */
+interface RawEventsOptions {
+  afterSeq?: number;
+  types?: readonly string[];
+}
+
+/** How many events of a log `Store.rawEvents` has in memory at a time. */
+const EVENT_PAGE = 500;
+
 /**
  * The state store of one factory: `$OFS_HOME/factories/<id>/state.db` plus content-addressed
  * blobs in `$OFS_HOME/factories/<id>/blobs/`.
@@ -851,7 +860,9 @@ export class Store {
 
   /** Every event of these types in the factory's log, of all its tasks, in log order. */
   factoryEventsOf<T extends EventType>(types: readonly T[]): Array<EventOf<T>> {
-    return this.rawEvents({ types }).map((r) => parse<EventOf<T>>(r.body));
+    return Array.from(this.rawEvents({ types }), (r) =>
+      parse<EventOf<T>>(r.body),
+    );
   }
 
   /**
@@ -930,25 +941,55 @@ export class Store {
     return row ? rawRow(row) : undefined;
   }
 
-  /** Events of the whole factory after `afterSeq`, optionally only of `types`, as stored. */
-  rawEvents(
-    options: {
-      afterSeq?: number;
-      limit?: number;
-      types?: readonly string[];
-    } = {},
-  ): RawEventRow[] {
-    const types = options.types ?? [];
+  /**
+   * Events of the whole factory after `afterSeq`, optionally only of `types`, as stored. With a
+   * `limit` they are a list. Without one they are read in pages while they are looped over, so
+   * that a long log is never in memory at once, and end with the last event the log held when the
+   * loop began: one appended meanwhile is for the next read.
+   */
+  rawEvents(options: RawEventsOptions & { limit: number }): RawEventRow[];
+  rawEvents(options?: RawEventsOptions): Iterable<RawEventRow>;
+  rawEvents({
+    limit,
+    ...from
+  }: RawEventsOptions & { limit?: number } = {}): Iterable<RawEventRow> {
+    return limit === undefined
+      ? this.pagesOfEvents(from)
+      : this.pageOfEvents(from, this.maxSeq(), limit).map(rawRow);
+  }
+
+  private *pagesOfEvents(from: RawEventsOptions): Generator<RawEventRow, void> {
+    const to = this.maxSeq();
+    let after = from.afterSeq ?? 0;
+    while (after < to) {
+      const page = this.pageOfEvents(
+        { ...from, afterSeq: after },
+        to,
+        EVENT_PAGE,
+      );
+      after = page.length < EVENT_PAGE ? to : num(page.at(-1)?.["seq"]);
+      // Each is made when it is asked for. Made a page at a time, a collection in the middle finds
+      // them all in use; V8 then took every later one for long-lived, and some 200 MB of bodies
+      // stood until a full collection (one start in fifteen).
+      for (const row of page) yield rawRow(row);
+    }
+  }
+
+  /** At most `limit` of the events up to `to`, in log order. */
+  private pageOfEvents(
+    { afterSeq = 0, types = [] }: RawEventsOptions,
+    to: number,
+    limit: number,
+  ): Row[] {
     const where =
       types.length > 0
         ? ` AND type IN (${types.map(() => "?").join(", ")})`
         : "";
-    const rows = this.db
+    return this.db
       .prepare(
-        `SELECT seq, task_id, type, body FROM events WHERE seq > ?${where} ORDER BY seq LIMIT ?`,
+        `SELECT seq, task_id, type, body FROM events WHERE seq > ? AND seq <= ?${where} ORDER BY seq LIMIT ?`,
       )
-      .all(options.afterSeq ?? 0, ...types, options.limit ?? -1);
-    return rows.map(rawRow);
+      .all(afterSeq, to, ...types, limit);
   }
 
   /** One event by id, as stored. */

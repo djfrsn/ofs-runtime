@@ -401,11 +401,11 @@ const SIGNAL_FOLDS = new Map<string, SignalFold>([
 ]);
 
 /**
- * Every signal in `events` (one factory's log, any order of tasks; each task's events in log
- * order), in log order.
+ * Every signal in `events` (one factory's log, in log order), in log order. Each event is looked at
+ * once, so a reader can give them one by one and never have them all in memory.
  */
 export function extractSignals(
-  events: readonly SignalEvent[],
+  events: Iterable<SignalEvent>,
   options: SignalOptions,
 ): Signal[] {
   const w: Walk = {
@@ -418,8 +418,7 @@ export function extractSignals(
     lastOutput: new Map(),
     failedCheck: new Set(),
   };
-  const sorted = [...events].toSorted((a, b) => a.seq - b.seq);
-  for (const e of sorted) {
+  for (const e of events) {
     const p = fieldsOf(e.payload);
     const stage = e.stage ?? w.stageOf.get(e.taskId);
     SIGNAL_FOLDS.get(e.type)?.(w, { e, p, stage, base: baseOf(e, stage) });

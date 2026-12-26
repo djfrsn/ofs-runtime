@@ -190,7 +190,7 @@ export async function loopFactory(temp: Temp, options: Options) {
     /** The tasks the automations started, oldest first, with what each was created with. */
     started: () =>
       read((store) =>
-        store.rawEvents({ types: ["task.created"] }).flatMap((row) => {
+        [...store.rawEvents({ types: ["task.created"] })].flatMap((row) => {
           const event: OfsEvent = JSON.parse(row.body);
           if (event.type !== "task.created") return [];
           const { trigger, request } = event.payload;

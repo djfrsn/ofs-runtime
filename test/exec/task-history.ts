@@ -205,7 +205,7 @@ class World {
     for (const [at, { id }] of store.listTasks().entries()) {
       const { differences } = verifyTaskState(store, id);
       if (differences.length === 0) continue;
-      const added = store.rawEvents({ afterSeq: before });
+      const added = [...store.rawEvents({ afterSeq: before })];
       throw this.fail(
         [
           `the stored state of task ${at + 1} is not what its log gives, after the step that saved ${added.map(({ type }) => type).join(", ")}:`,

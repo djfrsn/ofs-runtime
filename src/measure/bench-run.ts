@@ -205,7 +205,8 @@ export function queuedAfter(
   store: Store,
   afterSeq: number,
 ): { runId: string; seq: number }[] {
-  return store
-    .rawEvents({ afterSeq, types: ["bench.run.queued"] })
-    .map(({ taskId, seq }) => ({ runId: taskId, seq }));
+  return Array.from(
+    store.rawEvents({ afterSeq, types: ["bench.run.queued"] }),
+    ({ taskId, seq }) => ({ runId: taskId, seq }),
+  );
 }

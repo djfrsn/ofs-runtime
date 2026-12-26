@@ -43,7 +43,7 @@ Resident memory of the server process, idle with one page open (MB = 1,000,000 b
 | `ofs ui --next` | 113.4 MB | 112.0 to 114.2 MB |
 
 The new server takes about 9 MB more. How it was measured, the same for both, with
-`npm run build && npm run ui-memory` (`scripts/ui-memory.mjs`):
+`npm run build && node scripts/ui-memory.mjs`:
 
 - Each run starts the built command as its own process (`node dist/cli/main.js ui … --port 0`),
   the two servers in turn, five times each, on one scratch home: one factory, three queued tasks.
@@ -53,7 +53,8 @@ The new server takes about 9 MB more. How it was measured, the same for both, wi
   the server process is read with `ps -o rss=`. The browser's own memory is not in it.
 - Node 24.18.1, macOS on Apple silicon.
 
-The home is small, and a large one was not measured. The figures say what the servers cost by
+The home is small, and a large one was not measured then; the guarantee `long-log-memory`
+([`stress.md`](../stress.md)) does it now. The figures say what the servers cost by
 themselves, not what a view over thousands of tasks costs. They do not include a runner; the next
 section does.
 

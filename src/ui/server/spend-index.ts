@@ -42,12 +42,16 @@ export class SpendIndex {
   private read(limit?: number): boolean {
     const max = this.store.maxSeq();
     if (max <= this.lastSeq) return false;
-    const rows = this.store.rawEvents({
-      afterSeq: this.lastSeq,
-      types: SPEND_EVENT_TYPES,
-      ...(limit !== undefined && { limit }),
-    });
+    const from = { afterSeq: this.lastSeq, types: SPEND_EVENT_TYPES };
+    const rows =
+      limit === undefined
+        ? this.store.rawEvents(from)
+        : this.store.rawEvents({ ...from, limit });
+    let count = 0;
+    let last = 0;
     for (const row of rows) {
+      count += 1;
+      last = row.seq;
       const event = readEventBody(row.body);
       if (event === undefined) continue;
       let task = this.tasks.get(row.taskId);
@@ -57,9 +61,8 @@ export class SpendIndex {
       }
       foldTaskSpend(task, event);
     }
-    const last = rows.at(-1)?.seq ?? 0;
-    const more = limit !== undefined && rows.length === limit;
-    // An event written since `max` was read may be among the rows: it is folded, and passed over next.
+    const more = count === limit;
+    // An event written since `max` was read may be among the rows: it is folded, and not read again.
     this.lastSeq = more ? last : Math.max(max, last);
     return more;
   }

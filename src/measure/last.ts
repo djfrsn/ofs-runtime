@@ -16,10 +16,8 @@ export interface LastPlan {
 /** The tasks that ended, the newest end first. A score adds to a task's log and is no end. */
 function byEnd(store: ScoreTaskOptions["store"]): string[] {
   const ended = new Set<string>();
-  for (const { taskId } of store
-    .rawEvents({ types: ["task.completed", "task.failed"] })
-    .toReversed())
-    ended.add(taskId);
+  const ends = store.rawEvents({ types: ["task.completed", "task.failed"] });
+  for (const { taskId } of [...ends].toReversed()) ended.add(taskId);
   return [...ended];
 }
 

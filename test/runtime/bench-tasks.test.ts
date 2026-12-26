@@ -252,7 +252,7 @@ it("AC7: what a model found is decided by a person alone, and with a reason", as
   );
   expect(unsaid.err).toContain("needs a reason");
   const store = home.benchStore();
-  const decided = store.rawEvents({ types: ["bench.task.decided"] });
+  const decided = [...store.rawEvents({ types: ["bench.task.decided"] })];
   // Windows removes no folder with an open file in it.
   store.close();
   expect(decided).toEqual([]);

@@ -52,7 +52,10 @@ export function watchItems(
   const since = (group: string) =>
     Math.min(oldest, Date.parse(waiting[group] ?? "") || oldest);
   const read = (types: readonly string[]) =>
-    store.rawEvents({ types }).map((row): SignalEvent => JSON.parse(row.body));
+    Array.from(
+      store.rawEvents({ types }),
+      (row): SignalEvent => JSON.parse(row.body),
+    );
   const finished = (taskId: string): boolean => {
     const task = store.getTask(taskId);
     return task !== undefined && TERMINAL_STATUSES.includes(task.status);
