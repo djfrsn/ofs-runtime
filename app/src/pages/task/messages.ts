@@ -1,7 +1,7 @@
 /**
  * The messages sent to a task's workers (`GET /api/task/<id>/messages`): one a turn carried, or
- * that the task ended before, is a row at the time it was sent; one on its way stands under what
- * happened. With them, whom one sent now would go to, or why the task takes none. A server that
+ * that the task ended before, is a row at the time it was sent; one on its way, or that waits for a
+ * worker with no turn ahead, stands under what happened. With them, whom one sent now would go to, or why the task takes none. A server that
  * has no such route is read as one that takes no message.
  */
 import { queryOptions } from "@tanstack/react-query";
@@ -26,6 +26,8 @@ const Message = z.object({
   way: z.enum(["into-turn", "after-turn"]).optional().catch(undefined),
   /** The agent has it, in the turn that runs now. */
   inTurn: z.literal(true).optional().catch(undefined),
+  /** The task gives its worker no turn any more. */
+  noTurnAhead: z.literal(true).optional().catch(undefined),
 });
 
 const Worker = z.object({
@@ -146,7 +148,7 @@ function standOf(
   workers: readonly WorkerData[],
   now: string,
 ): Pick<MessageProps, "stand" | "state" | "more"> {
-  const { deliveredAt, duringTurn, inTurn: taken } = message;
+  const { deliveredAt, duringTurn, inTurn: taken, noTurnAhead } = message;
   if (deliveredAt !== undefined)
     return {
       stand: "arrived",
@@ -157,13 +159,19 @@ function standOf(
     return {
       stand: "missed",
       state: "not delivered",
-      more: ", the task ended",
+      more: `, the task ended. ${task.status === "cancelled" ? "Retry it to go on" : "ofs reopen opens it again"}`,
     };
   if (taken)
     return {
       stand: "arrived",
       state: "received",
       more: ", in the turn under way",
+    };
+  if (noTurnAhead)
+    return {
+      stand: "missed",
+      state: "not delivered",
+      more: `, no turn of ${workerName(message.to)} is ahead. Write to another worker, or open the task again with ofs reopen once it has ended`,
     };
   return {
     stand: "waits",
@@ -192,7 +200,7 @@ export const messageRows =
       ],
     }));
 
-/** A message no completed turn has carried yet, while the task goes on. */
+/** A message no completed turn has carried yet, while the task goes on, also one that none will. */
 export const isOnItsWay = (entry: Entry) =>
   entry.kind === "message" && entry.onItsWay;
 

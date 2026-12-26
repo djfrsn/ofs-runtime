@@ -159,8 +159,28 @@ three declare it. `antigravity` and an adapter added by configuration do not, an
 agent says it has no turn for it, fails the request (with an error, or with `failed` as its answer),
 or gives no answer within the grace of a cancel (10 s) after the turn ended. An agent that fails the
 request is not asked again in that turn; one with no turn for it is, while the turn runs. A message
-that was not taken when the turn ends goes by the rule for an agent that cannot
+that was not taken, or not read, when the turn ends goes by the rule for an agent that cannot
 ([`execution.md`](execution.md#a-persons-message-to-a-running-task)). One that starts a turn of its own with the message has that turn cancelled.
+
+**Taken is not read.** An agent takes a message also while it writes its last reply, and may end the turn
+without a word about it. The runtime counts it as read, and so as delivered, when a model call that
+began after it put something out: words, thinking or a tool call (`src/harness/model-calls.ts`). No agent
+reports its model calls, so that one ended is read from what it does report:
+
+- of every agent, a tool call that ends, while the model waited for it. One in the background, one of a
+  subagent of Claude Code, and a web search or an image of Codex, which run inside the model call, do not count;
+- of Claude Code and OpenCode, text under another id than the text before it;
+- of Codex, the usage it reports after each call. The ids of its text do not serve: each part of one reply has its own.
+
+`TurnResult.unreadMessages` says how many of the messages the agent took, counted from the last, were not read.
+Where the reports leave it open, a message counts as not read, and the agent is given it a second time.
+
+| Agent | A message during its last reply | What the runtime does |
+| --- | --- | --- |
+| Claude Code | Its adapter ends the turn only after a reply to the message, by its code | Delivered in the turn, by the id of that reply |
+| Codex | Taken; a further model call may write nothing, and the turn ends | Not delivered; given to the next turn. Delivered when that call writes anything |
+| OpenCode | A second cycle. It looks whether the session is active and only then hands the message over, by its code, so one at the very end can be taken with no cycle after it | Delivered in the turn, by the id of that cycle's text; without a cycle, given to the next turn |
+| Antigravity | It is handed none during a turn | Given to the next turn |
 
 What each agent did on 2026-12-24, in real sessions (a turn that ran `sleep 15` and then another
 command, and one that wrote a long reply with no tool):

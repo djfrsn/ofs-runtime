@@ -26,6 +26,11 @@ export interface TaskMessageView {
    */
   inTurn?: true;
   /**
+   * It waits, and the task gives its worker no turn any more: nobody reads it unless it is opened
+   * again at that worker's stage.
+   */
+  noTurnAhead?: true;
+  /**
    * What became of it, always given by this server: it waits for a completed turn to carry it
    * (`inTurn` too), one did, or the task ended first. A task that is retried makes the last one
    * `waiting` again.

@@ -7,6 +7,12 @@
  *   after       the reply is written and no tool call is left: it is a second cycle of the turn
  *   permission  a permission request is open: the message is held until that is answered
  *   hang        a tool call runs, and the agent never ends the turn after the message
+ *   late        the last reply is being written: the message is taken, the reply goes on to its end
+ *               and the turn ends without another cycle
+ *
+ * `MOCK_STEER_LIKE` is the agent whose reports it copies: `text-id`, the text of each model call
+ * under an id of its own (Claude Code, OpenCode), or `usage`, the usage after each call and an id
+ * for each part of a call's reply (Codex).
  *
  * The turn then says `HEARD:<text>` and, with `<kind> <path>`, asks permission for that call and
  * says ALLOWED or DENIED. The prompt is answered once, after all of it.
@@ -23,6 +29,7 @@ import {
 import { z } from "zod";
 
 const mode = process.env["MOCK_STEER"];
+const like = process.env["MOCK_STEER_LIKE"];
 
 export const steerable = z.object({
   sessionId: z.string(),
@@ -48,11 +55,30 @@ async function send(
   await client.notify("session/update", { sessionId, update });
 }
 
-const say = (client: AgentContext, sessionId: string, text: string) =>
+/** Text of the model call `call`; `part` tells the parts of one call's reply apart. */
+const say = (
+  client: AgentContext,
+  sessionId: string,
+  text: string,
+  call = 1,
+  part = 1,
+) =>
   send(client, sessionId, {
     sessionUpdate: "agent_message_chunk",
     content: { type: "text", text },
+    ...(like === "text-id" && { messageId: `call-${call}` }),
+    ...(like === "usage" && { messageId: `item-${call}-${part}` }),
   });
+
+/** The end of a model call, for an agent that reports the usage of each. */
+const callEnds = async (client: AgentContext, sessionId: string) => {
+  if (like === "usage")
+    await send(client, sessionId, {
+      sessionUpdate: "usage_update",
+      used: 10,
+      size: 100,
+    });
+};
 
 interface SteerAnswer {
   outcome: "injected" | "promptRequired" | "startedNewTurn" | "failed";
@@ -129,7 +155,7 @@ export async function steered(
     await permitted(client, sessionId, "read", "first.txt");
     open = false;
     await say(client, sessionId, `HELD:${await held}\n`);
-  } else if (when === "after") {
+  } else if (when === "after" || when === "late") {
     await say(client, sessionId, "FIRST REPLY\n");
   } else {
     await send(client, sessionId, {
@@ -141,13 +167,20 @@ export async function steered(
     });
   }
   const text = await message;
+  // The answer to the steering goes out first: no model has seen the message as it is taken.
+  await new Promise((resolve) => setImmediate(resolve));
   if (when === "tool")
     await send(client, sessionId, {
       sessionUpdate: "tool_call_update",
       toolCallId,
       status: "completed",
     });
-  await say(client, sessionId, `HEARD:${text}\n`);
+  if (when === "late") {
+    await say(client, sessionId, "THE REST\n", 1, 2);
+    return callEnds(client, sessionId);
+  }
+  if (when === "after") await callEnds(client, sessionId);
+  await say(client, sessionId, `HEARD:${text}\n`, 2);
   if (when === "hang")
     await new Promise<void>((resolve) => cancels.set(sessionId, resolve));
   if (kind === undefined) return;

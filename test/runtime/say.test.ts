@@ -96,7 +96,41 @@ describe("ofs say", () => {
       task: id,
       to: "implementer",
       sessionKey: `${id}:implementer`,
+      noTurnAhead: true,
     });
+  });
+
+  it("says when no turn will read the message, and what its sender can do", async () => {
+    const { home, id } = await gatedTask();
+    // The implementer's stage is over and nothing leads back to it; the foreman's is ahead.
+    const late = await cli(["say", id, WORDS, "--to", "implementer"], { home });
+    expect(late.code, late.err).toBe(0);
+    const says = `the task has no further turn for implementer. Write to another worker with --to <worker>, or, once the task has ended, open it again at a stage of implementer: ofs reopen ${id} --reason "<why>" --from <stage>`;
+    expect(late.out).toContain(
+      `nobody will read it as things stand: ${says}\n`,
+    );
+    expect((await cli(["show", id], { home })).out).toContain(
+      `(not delivered: ${says})`,
+    );
+    const heard = await cli(["say", id, WORDS, "--to", "foreman"], { home });
+    expect(heard.out).toContain("else with that worker's next prompt");
+    expect(heard.out).not.toContain("nobody will read it");
+  });
+
+  it("gives it to that worker when the task is opened again at its stage", async () => {
+    const { home, drivers, id, gate } = await gatedTask();
+    await cli(["say", id, WORDS, "--to", "implementer"], { home });
+    const driverFactory = drivers.factory;
+    await cli(["answer", gate, "approve"], { home, driverFactory });
+    const before = drivers.calls().length;
+    const again = await cli(
+      ["reopen", id, "--reason", "Once more.", "--from", "implement"],
+      { home, driverFactory },
+    );
+    expect(again.code, again.err).toBe(0);
+    const [turn] = drivers.calls().slice(before);
+    expect(turn?.meta.stage).toBe("implement");
+    expect(turn?.prompt).toContain(WORDS);
   });
 
   it("refuses a worker the factory does not have, blank words and a task that ended", async () => {
@@ -180,7 +214,9 @@ describe("the thread in ofs show", () => {
 
     const ended = (await cli(["show", id], { home })).out;
     expect(ended).toContain("(delivered with the turn that ended at ");
-    expect(ended).toContain("(not delivered: the task is completed)");
+    expect(ended).toContain(
+      `(not delivered: the task is completed. To have it read, open it again at a stage of implementer: ofs reopen ${id} --reason "<why>" --from <stage>)`,
+    );
     const { thread } = parseJson(
       Thread,
       (await cli(["show", id, "--json"], { home })).out,

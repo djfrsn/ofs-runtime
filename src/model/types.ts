@@ -8,6 +8,7 @@
  * Layers import these types and nothing else from each other where possible. This file imports
  * types only (`test/improve/imports.test.ts`), so its few values, the turn limits below, are pure.
  */
+import type { Steer, Steered } from "./steer.js";
 import type { ConversationEntry, ResultSink } from "./conversation.js";
 
 // ---------------------------------------------------------------------------
@@ -357,8 +358,6 @@ export interface TurnRequest {
   onSteerable?: (steer: Steer) => void;
 }
 
-/** Hands the running turn a message; false: the agent did not take it. Resolves before the turn does, never rejects. */
-export type Steer = (text: string) => Promise<boolean>;
 export interface ToolCallRecord {
   /** ACP tool kind when known: read, edit, delete, move, search, execute, think, fetch, other. */
   kind: string;
@@ -436,7 +435,7 @@ export interface LimitWindow {
   resetsAt?: string;
 }
 
-export interface TurnResult {
+export interface TurnResult extends Steered {
   /** The agent's final message text for the turn. */
   text: string;
   /** True when an existing adapter session was continued or loaded for `sessionKey`. */

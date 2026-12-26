@@ -3153,9 +3153,13 @@ ofs say t-x7cw2p --after-turn "When this is done, add a line to the changelog."
 - `--after-turn` holds the message until the worker's turn has ended: a turn that runs does not get
   it, whatever the agent can take. It then goes out as to an agent that takes none during a turn: with
   that worker's next prompt, which is one more turn in the same visit when a turn of its stage ran.
+- When the task has no further turn for that worker, because its stage is over and no way of the blueprint
+  leads back to one, the command says so, with what you can do: write to another worker, or open the task
+  again once it has ended ([`execution.md`](execution.md#a-persons-message-to-a-running-task)). The message is logged all the same.
 - A message to a worker that gets no further turn before the task ends is never delivered.
-  `ofs show` says so.
-- `--json` prints `id` (of the `message.sent` event), `at`, `task`, `to` and `sessionKey`.
+  `ofs show` says so, and how the task goes on.
+- `--json` prints `id` (of the `message.sent` event), `at`, `task`, `to` and `sessionKey`, and `noTurnAhead: true`
+  when the task has no further turn for that worker.
 
 Without `--as` only a person sends one, by the rules of [`ofs answer`](#a-person-ofs-answer-gate-choice): the
 command is refused inside an agent session and inside a coding agent, and without an interactive

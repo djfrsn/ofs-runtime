@@ -31,6 +31,7 @@
  *   MOCK_STEER      `1`: it takes a message during a turn and says so; `starts`: it starts a turn of its
  *                   own with one that comes while none runs; `refuses`: it says so and fails each
  *                   (`mock-steer.ts`)
+ *   MOCK_STEER_LIKE whose reports of its model calls it copies in such a turn (`mock-steer.ts`)
  *   MOCK_FOLDER     `kept`: the folder it is started in cannot be removed (`mock-folder.ts`)
  *
  * Prompt directives (every `@write` line runs first; then the last other line starting with `@` decides):

@@ -5,7 +5,8 @@
  * message to (`src/exec/message-rule.ts`). Sending one is an act, not of this server.
  */
 import { doneByText } from "../../../exec/answerer.js";
-import { type ThreadEntry, taskThread } from "../../../exec/message-log.js";
+import { messageThread } from "../../../exec/message-ahead.js";
+import type { ThreadEntry } from "../../../exec/message-log.js";
 import { recipientOf } from "../../../exec/message-rule.js";
 import {
   TERMINAL_STATUSES,
@@ -45,7 +46,7 @@ function messageOf(
 ): TaskMessageView[] {
   if (entry.kind !== "message") return [];
   const { id, to, text, way, at, by, actor, delegate } = entry;
-  const { deliveredAt, duringTurn } = entry;
+  const { deliveredAt, duringTurn, noTurnAhead } = entry;
   return [
     {
       id,
@@ -58,6 +59,7 @@ function messageOf(
       ...(deliveredAt !== undefined && { deliveredAt }),
       ...(duringTurn && { duringTurn }),
       ...(deliveredAt === undefined && held.has(id) && { inTurn: true }),
+      ...(noTurnAhead && { noTurnAhead }),
       state: stateOf(deliveredAt, ended),
     },
   ];
@@ -74,7 +76,7 @@ function messagesOf(
   const ended = TERMINAL_STATUSES.includes(task.status);
   const workers = workersOf(ctx, store, task.id, running);
   return {
-    messages: (taskThread(store, task.id) ?? []).flatMap((entry) =>
+    messages: (messageThread(store, task.id) ?? []).flatMap((entry) =>
       messageOf(entry, held, ended),
     ),
     reply: "refused" in to ? to : { to: to.worker },

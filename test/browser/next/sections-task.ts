@@ -179,6 +179,7 @@ const TASK_SECTION: DrawnSection = {
     "A message that waits for the next prompt",
     "A message that waits for the turn to end",
     "A message to a worker that isn't working",
+    "A message to a worker with no turn ahead",
     "An agent that takes no message during a turn",
     "A message the agent has, and one it has not",
     "A long message, the newest entry",

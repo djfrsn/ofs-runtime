@@ -4438,7 +4438,7 @@ export class Executor {
     } finally {
       during.stop();
     }
-    const heard = await during.taken(result);
+    const heard = await during.read(result);
     const said = [prompt, ...heard.map(({ text }) => text)].join("\n\n");
     // The turn's own time: `turn.completed` is appended when its step ends, which is later. It is
     // read before the record of the running turn is forgotten, so that waiting for the store's

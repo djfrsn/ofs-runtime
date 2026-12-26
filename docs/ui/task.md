@@ -1162,7 +1162,8 @@ and `check` as the command does. No page asks for any of these yet.
 The answer of `/api/task/<id>/messages` holds too:
 
 - `way` of a message whose sender chose one, and `state` of each: `waiting`, `delivered`, or
-  `never-delivered` because the task ended first.
+  `never-delivered` because the task ended first. `noTurnAhead` is true of one that waits for a worker the task
+  gives no further turn ([`execution.md`](../execution.md#a-persons-message-to-a-running-task)).
 - `workers`, each worker of the blueprint the task runs under: `name`; `stages`, those its agent works in, so none that is a command;
   `adapter`, its agent; `model`, by its everyday name;
   `state`, which is `working` while a turn of it runs, `idle` with `lastWorkedAt`, or `not-started`;
@@ -1184,9 +1185,10 @@ opens; one that never arrived stays open. All of this changes as the task's even
 | The message | Where it stands |
 | --- | --- |
 | Waits for the worker | Over the box, in every view of the task, where several scroll by themselves: "waiting", and what for: the turn under way to take it, that turn's end, or a worker that "isn't working now" |
-| The agent has it, in the turn under way | The same place: "received", drawn as one that arrived. The turn's prompt carried it, or the agent took it since. It counts as delivered when that turn ends, as in `ofs show`; a turn that fails before that leaves it waiting again |
+| The agent has it, in the turn under way | The same place: "received", drawn as one that arrived. The turn's prompt carried it, or the agent took it since. It counts as delivered when that turn ends, as in `ofs show`; a turn that fails before that, or that ends before the agent read it, leaves it waiting again |
+| Waits for a worker with no turn ahead | The same place, drawn as one that never arrived: "not delivered, no turn of Plan worker is ahead", and that a person can write to another worker, or open the task again with `ofs reopen` once it has ended |
 | Was delivered | Among what happened, at the time it was sent, with when it was delivered, and "during the turn" when it arrived in one |
-| Was not delivered before the task ended | The same place, in sight whatever came after it: "not delivered, the task ended" |
+| Was not delivered before the task ended | The same place, in sight whatever came after it: "not delivered, the task ended", and how it goes on: a cancelled task is retried, any other is opened again with `ofs reopen` |
 
 The parts it brought to the kit are `Message` (`kit/message.tsx`), a row of a `StageList`, and the box,
 `ReplyForm` (`kit/reply.tsx`), with the menu at its head, `ReplyTo` (`kit/reply-to.tsx`).

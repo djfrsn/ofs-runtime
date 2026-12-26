@@ -549,9 +549,14 @@ export class AcpAgentProcess {
    * only after it. With no turn running the agent is asked to leave the message to the runtime
    * (`promptRequired`); one that starts a turn of its own all the same has it cancelled, because
    * nothing would wait for that turn. An agent that answers `failed` (Codex) has failed the
-   * request as one that answers with an error has.
+   * request as one that answers with an error has. `onTaken` is called as the answer is read, before
+   * what the agent sends after it.
    */
-  async steer(sessionId: string, prompt: ContentBlock[]): Promise<boolean> {
+  async steer(
+    sessionId: string,
+    prompt: ContentBlock[],
+    onTaken?: () => void,
+  ): Promise<boolean> {
     const { outcome } = steeringAnswerSchema.parse(
       await this.connection.agent.request("_session/steering", {
         sessionId,
@@ -562,7 +567,9 @@ export class AcpAgentProcess {
     if (outcome === "failed")
       throw new Error("The agent could not take the message.");
     if (outcome === "startedNewTurn") await this.cancel(sessionId);
-    return outcome === "injected";
+    if (outcome !== "injected") return false;
+    onTaken?.();
+    return true;
   }
 
   /** Sends `session/cancel` and answers that session's later permission requests with `cancelled`. */

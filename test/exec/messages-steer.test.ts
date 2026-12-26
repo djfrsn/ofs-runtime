@@ -6,7 +6,8 @@
  */
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Steer, TurnRequest } from "../../src/model/types.js";
+import type { Steer } from "../../src/model/steer.js";
+import type { TurnRequest } from "../../src/model/types.js";
 import type { EventOf } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply, type FakeReply } from "../../src/exec/fake-agent.js";
@@ -396,6 +397,34 @@ describe("a message during a turn that does not take it", () => {
       ["implement", true],
     ]);
     expect(bench.delivered()).toHaveLength(1);
+  });
+
+  it("goes in front of the worker's next turn when the agent took it too late to read it", async () => {
+    let early: string | undefined;
+    let late: string | undefined;
+    const bench: Bench = new Bench(async (turn, took) => {
+      if (!first(turn) || turn.prompt.startsWith(INTRO)) return DONE;
+      early = bench.say("In time.").id;
+      await took(1);
+      late = bench.say("Too late.").id;
+      await took(2);
+      return { ...DONE, unreadMessages: 1 };
+    });
+    await bench.completes();
+    expect(bench.turns()).toEqual([
+      ["implement", false],
+      ["implement", true],
+      ["polish", false],
+    ]);
+    const again = bench.calls[1]?.prompt;
+    expect(again?.startsWith(`${INTRO}Too late.\n`)).toBe(true);
+    expect(again).not.toContain("In time.");
+    expect(
+      bench.delivered().map((p) => [p.messages, p.duringTurnAt !== undefined]),
+    ).toEqual([
+      [[early], true],
+      [[late], false],
+    ]);
   });
 
   it("is not handed to another worker's turn", async () => {

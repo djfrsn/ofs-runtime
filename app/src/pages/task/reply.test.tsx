@@ -258,12 +258,16 @@ test("the switch cannot be turned on for a worker in no turn or whose agent take
   }
 });
 
-test("a message that waits says what for: the turn's end, or a worker that isn't working", async () => {
+test("a message that waits says what for: the turn's end, or a worker that isn't working, and one no turn will read what to do", async () => {
   for (const [state, why] of [
     ["message-held", "sam →to Implement worker · waiting for the turn to end"],
     [
       "message-not-working",
       "sam →to Review worker · waiting · Review worker isn't working now",
+    ],
+    [
+      "message-no-turn",
+      "sam →to Plan worker · not delivered, no turn of Plan worker is ahead. Write to another worker, or open the task again with ofs reopen once it has ended",
     ],
   ] as const) {
     await open(state);
@@ -278,7 +282,7 @@ test("a message to a worker the task never reached is in sight once the task end
   await open("message-never");
   // Sent in the first stage, which is out of the timeline by itself.
   expect(happened().textContent).toContain(
-    "sam →to Review worker · not delivered, the task ended",
+    "sam →to Review worker · not delivered, the task ended. Retry it to go on",
   );
 });
 

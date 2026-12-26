@@ -409,13 +409,13 @@ export class AcpAgentDriver implements AgentDriver {
       request.onToolCalls,
       conversationOf(request.results, cwd, [this.parentEnv, adapter.env]),
     );
+    const steering = new TurnSteering(live, adapter, this.cancelGraceMs);
     proc.attach(live.sessionId, {
       onUpdate: (n) => {
         // A level changed during the turn is told at once: the turn may yet fail (405).
         if (noteConfig(n.update))
           reportOpened(request, { ...opened, action: "reuse" });
-        collector.onUpdate(n.update);
-        guard.onUpdate(n.update);
+        for (const to of [collector, guard, steering]) to.onUpdate(n.update);
       },
       onPermission: (p) => this.answerPermission(request, cwd, collector, p),
     });
@@ -428,7 +428,6 @@ export class AcpAgentDriver implements AgentDriver {
           request.replayContext,
         )
       : request.prompt;
-    const steering = new TurnSteering(proc, live.sessionId, this.cancelGraceMs);
     let response;
     try {
       const promptOptions: PromptOptions = {
@@ -442,7 +441,7 @@ export class AcpAgentDriver implements AgentDriver {
         [{ type: "text", text }],
         promptOptions,
       );
-      steering.offer(request, adapter);
+      steering.offer(request);
       response = await answered;
     } catch (error) {
       if (proc.exited) this.live.delete(request.sessionKey);
@@ -474,6 +473,7 @@ export class AcpAgentDriver implements AgentDriver {
       stopReason: response.stopReason,
       sessionId: live.sessionId,
     };
+    steering.note(result);
     if (collected.conversation !== undefined)
       result.conversation = collected.conversation;
     noteReported(result, live);

@@ -4,11 +4,12 @@
  * runs its runner looks there, and hands what waits for the worker to the agent. A message sent to
  * be held until the turn ends (`after-turn`) is left there for the worker's next prompt.
  *
- * Nothing is written here: the turn's step commits `message.delivered` for what the agent took. A
- * message it did not take waits on in the log, and a runner that dies before the commit leaves it
+ * Nothing is written here: the turn's step commits `message.delivered` for what the agent took and
+ * read. A message it did not take, or took too late to read, waits on in the log, and a runner that dies before the commit leaves it
  * there, so in both cases the earlier rule delivers it.
  */
-import type { Steer, TurnResult } from "../model/types.js";
+import type { Steer } from "../model/steer.js";
+import type { TurnResult } from "../model/types.js";
 import { DEFAULT_CANCEL_POLL_MS } from "./cancel-watch.js";
 import type { EventOf } from "./events.js";
 import { pendingMessages } from "./message-log.js";
@@ -101,11 +102,16 @@ export class TurnMessages {
   }
 
   /**
-   * What the agent took into the turn that gave `result`. None of it when the agent says the turn
-   * was cancelled: it may have stopped before it read them.
+   * What the agent took into the turn that gave `result` and went on to read. None of it when the
+   * agent says the turn was cancelled: it may have stopped before that.
    */
-  async taken({ stopReason }: TurnResult): Promise<readonly Taken[]> {
+  async read(result: TurnResult): Promise<readonly Taken[]> {
     await this.handing;
-    return stopReason === "cancelled" ? [] : this.heard;
+    if (result.stopReason === "cancelled") return [];
+    const { length } = this.heard;
+    return this.heard.slice(
+      0,
+      Math.max(0, length - (result.unreadMessages ?? 0)),
+    );
   }
 }

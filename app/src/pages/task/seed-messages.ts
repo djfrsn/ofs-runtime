@@ -58,6 +58,14 @@ const TO_REVIEWER: TaskMessageView = {
   from: "sam",
 };
 
+/** The stage of its worker is over, and no way leads back to one. */
+const TOO_LATE: TaskMessageView = {
+  ...TO_REVIEWER,
+  id: "m-5",
+  to: "plan-worker",
+  noTurnAhead: true,
+};
+
 /** Twenty lines and more, with a list, code, and markup that must stay words. */
 const LONG_TEXT = `Two things, from reading the first build:
 
@@ -221,6 +229,13 @@ export const MESSAGE_STATES: readonly (readonly [string, PageState])[] = [
     {
       name: "A message to a worker that isn't working",
       ...writing(RUNNING, [DELIVERED, TO_REVIEWER], taken(RUNNING)),
+    },
+  ],
+  [
+    "message-no-turn",
+    {
+      name: "A message to a worker with no turn ahead",
+      ...writing(RUNNING, [DELIVERED, TOO_LATE]),
     },
   ],
   [

@@ -13,7 +13,8 @@ import {
 } from "../../src/harness/adapters.js";
 import type { HarnessEvent } from "../../src/harness/events.js";
 import { TurnSteering } from "../../src/harness/steering.js";
-import type { Steer, TurnRequest } from "../../src/model/types.js";
+import type { Steer } from "../../src/model/steer.js";
+import type { TurnRequest } from "../../src/model/types.js";
 import { makeDriver, newKey, shared, state, work } from "./driver-kit.js";
 import { mockAdapter, turn } from "./helpers.js";
 
@@ -112,6 +113,40 @@ describe("a message during a turn", () => {
   });
 });
 
+/** What the agents that take a message during a turn report of their model calls, by their presets. */
+const KINDS = Object.entries(builtinAdapters()).flatMap(
+  ([name, { capabilities, ways }]) =>
+    capabilities.steering ? [{ name, ways }] : [],
+);
+
+describe.for(KINDS)("a message $name took", ({ ways }) => {
+  /** The scripted agent, whose reports are like that agent's. */
+  const like = (test: TestContext) =>
+    makeDriver(
+      test,
+      mockAdapter(state.dir, ways === undefined ? {} : { ways }, {
+        MOCK_STEER: "1",
+        MOCK_STEER_LIKE: ways?.callEnds ?? "",
+      }),
+    );
+
+  it("during its last reply, after which the turn ended, counts as not read", async (test) => {
+    const result = await like(test).runTurn(told("@steered late"));
+    expect(result.text.replaceAll("\n", "")).toBe("FIRST REPLYTHE REST");
+    expect(result.stopReason).toBe("end_turn");
+    expect(result.unreadMessages).toBe(1);
+  });
+
+  it.for(["tool", "after"])(
+    "and went on after counts as read (%s)",
+    async (when, test) => {
+      const result = await like(test).runTurn(told(`@steered ${when}`));
+      expect(result.text).toContain(`HEARD:${WORDS}`);
+      expect(result).not.toHaveProperty("unreadMessages");
+    },
+  );
+});
+
 describe("a message the running turn does not take", () => {
   it("is refused when the agent has no turn to put it in, and when the turn is over", async (test) => {
     const go = path.join(work.dir, "go");
@@ -175,15 +210,13 @@ describe("a message the running turn does not take", () => {
 
   it("counts as not taken when the agent never says, and holds the turn's end no longer than the grace", async () => {
     let asked = 0;
+    const never = () => {
+      asked += 1;
+      return new Promise<boolean>(() => undefined);
+    };
     const steering = new TurnSteering(
-      {
-        canSteer: true,
-        steer: () => {
-          asked += 1;
-          return new Promise(() => undefined);
-        },
-      },
-      "session",
+      { process: { canSteer: true, steer: never }, sessionId: "session" },
+      mockAdapter(state.dir),
       20,
     );
     let answer: Promise<boolean> | undefined;
@@ -192,7 +225,7 @@ describe("a message the running turn does not take", () => {
         answer = steer(WORDS);
       },
     });
-    steering.offer(request, mockAdapter(state.dir));
+    steering.offer(request);
     await steering.end();
     expect(await answer).toBe(false);
     expect(asked).toBe(1);

@@ -8,6 +8,7 @@ import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
 import { findingsText } from "../../exec/findings.js";
+import type { ThreadEntry } from "../../exec/message-log.js";
 import { interventionBy, interventionText } from "../../exec/intervened.js";
 import { qaLine } from "../../exec/qa.js";
 import { refusalsText } from "../../exec/refusals.js";
@@ -34,6 +35,7 @@ import type { TaskTimes } from "../../exec/times.js";
 import { withPresentFactory } from "../../runtime/present-factory.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
+import { endedText, noTurnText } from "../message-text.js";
 import { nearMatchLines, resolutionLine } from "../resolution-line.js";
 import {
   formatGate,
@@ -328,7 +330,10 @@ function delegatedLines(t: TaskDetail): string {
 /** Whether a person's message was delivered, for the line under it. */
 function deliveryState(
   t: TaskDetail,
-  message: { deliveredAt?: string; duringTurn?: true; way?: string },
+  message: Pick<
+    Extract<ThreadEntry, { kind: "message" }>,
+    "deliveredAt" | "duringTurn" | "way" | "noTurnAhead" | "to"
+  >,
 ): string {
   if (message.duringTurn === true)
     return `delivered during the turn, at ${message.deliveredAt}`;
@@ -340,7 +345,9 @@ function deliveryState(
   if (message.deliveredAt !== undefined)
     return `delivered with the turn that ended at ${message.deliveredAt}${sent}`;
   if (TERMINAL_STATUSES.includes(t.status))
-    return `not delivered: the task is ${t.status}${sent}`;
+    return `not delivered${sent}: ${endedText(t.status, message.to, t.id)}`;
+  if (message.noTurnAhead === true)
+    return `not delivered${sent}: ${noTurnText(message.to, t.id)}`;
   return held
     ? "not delivered yet: it is held until this worker's turn has ended, goes with its next prompt, and counts as delivered when the turn of that prompt ends"
     : "not delivered yet: it goes into this worker's running turn where its agent can take it, else with its next prompt, and counts as delivered when that turn ends";

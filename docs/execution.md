@@ -1932,13 +1932,13 @@ message and has no note.
   log for messages to its worker (every half second, as it looks for a cancel) and hands them to the
   agent, framed as in a prompt, with one sentence after them: the turn goes on, and ends with its
   whole result. The agent reads them after the tool call that runs now, or, when it has made its last
-  one, before the turn ends. Codex was seen to take one during its last reply and write nothing
-  about it ([`harness.md`](harness.md#a-message-during-a-turn)); it counts as delivered all the same,
-  and no further turn is asked. The turn is neither cut nor asked again: it has one `turn.started`, one
+  one, before the turn ends. It is delivered in that turn only when the agent went on after it took it: one it
+  took during its last reply, after which the turn ended, was not read as far as the runtime can tell
+  ([`harness.md`](harness.md#a-message-during-a-turn)) and is treated as one the turn did not take. The turn is neither cut nor asked again: it has one `turn.started`, one
   result, and the limits, the permissions and the usage of one turn. A turn that may not change files
   still may not. Its `message.delivered` says when the agent took them (`duringTurnAt`).
 - **During a stage's turn that did not take it, or while its checks run.** The agent cannot, the
-  message is held (`after-turn`), or it came too late for the turn. The turn, or the check, ends first. The runtime
+  message is held (`after-turn`), or it came too late for the turn, which may have taken it and not read it. The turn, or the check, ends first. The runtime
   looks when the turn has ended, before each check and after the last one. If a message waits, it
   drops the result it has and asks one more turn in the same visit, with the words in front; the
   stage's result is the one that turn gives, and the checks run on it from the first. This uses no
@@ -1948,12 +1948,20 @@ message and has no note.
 - **After that last look**, while the runtime commits, proves or delivers the stage's work, and
   while a gate at the end of the stage is open, a message waits for the worker's next prompt. That
   is in a later stage or visit, if there is one. A task that ends first never delivers it.
+- **When no turn of the worker is ahead**, because the work of its stage is accepted and no edge, scope or
+  delivery rework leads from where the task is to a stage in which its agent works, the person is told so: in
+  the answer of `ofs say`, in `ofs show`, and at the message on the task's page, with what they can do (write
+  to another worker, or open the task again once it has ended). The message is logged and waits: opened again
+  at a stage of that worker, the task gives it with that worker's first prompt. A way that is seldom
+  taken counts as ahead, and so does every scope the task is in for the worker that drives it, which may be
+  asked at any edge or gate (`src/exec/message-ahead.ts`).
 - **A visit without a turn** (a review the risk tier skipped) gets no extra turn for a message.
 
 A message is for the worker, not for one session: when a stage with `x-ofs.session: fresh` has
 ended, a message sent to its conversation goes to that worker's next one.
 
-`message.delivered` is committed with the turn that carried the words, in its prompt or while it ran.
+`message.delivered` is committed with the turn that carried the words, in its prompt or while it ran. A message
+the agent took too late to read gets none for that turn.
 Until then only the runner's record of the turn that runs says that the agent has them (`messages` of
 its row in `live_turns`, their ids; [events.md](events.md#the-turn-a-runner-is-running-now)): the
 task's page reads it to say "Received".

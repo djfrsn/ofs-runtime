@@ -9,6 +9,7 @@ import {
   retryTask as writeRetry,
   type Who,
 } from "../exec/interventions.js";
+import { hasNoTurnAhead } from "../exec/message-ahead.js";
 import { lastConversation } from "../exec/message-rule.js";
 import {
   writeMessage,
@@ -72,6 +73,8 @@ export function retryLocated(
 /** A message sent to a task's worker, and the task. */
 export interface SentMessage extends WrittenMessage {
   task: TaskSummary;
+  /** The task gives that worker no turn any more, so nobody reads it unless the task is opened again. */
+  noTurnAhead?: true;
 }
 
 /**
@@ -99,5 +102,8 @@ export async function sendLocated(
   return {
     ...written,
     task: taskSummary(entry, store.getTask(task.id) ?? task, store),
+    ...(hasNoTurnAhead(store, task.id, written.worker) && {
+      noTurnAhead: true,
+    }),
   };
 }

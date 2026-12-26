@@ -12,6 +12,12 @@ export interface AgentWays {
   metaName?: string;
   /** The agent ends its turn when a request is refused, so the runtime asks it to go on (`refusals.ts`). */
   endsOnRefusal?: true;
+  /**
+   * What shows that one of its model calls ended and another began, beside a tool call that ends
+   * (`model-calls.ts`): the text of each call has an id of its own (`text-id`), or the agent reports
+   * the usage after each (`usage`). The runtime learns by it whether a message was read.
+   */
+  callEnds?: "text-id" | "usage";
   /** The agent repeats its answer to a change of an option as an update, which then is no news. */
   echoesAnswers?: true;
   /**

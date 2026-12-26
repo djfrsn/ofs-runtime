@@ -68,6 +68,11 @@ interface ThreadMessage {
   deliveredAt?: string;
   /** It reached the agent while a turn was running, not in a prompt. */
   duringTurn?: true;
+  /**
+   * It waits, and the task gives its worker no turn any more (`message-ahead.ts`): it is read only
+   * when the task is opened again. Only `messageThread` there says it, and of no task that ended.
+   */
+  noTurnAhead?: true;
 }
 
 /** A completed turn in a thread. */

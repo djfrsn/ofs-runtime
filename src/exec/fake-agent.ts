@@ -55,6 +55,8 @@ export interface FakeReply {
   reasoning?: TurnResult["reasoning"];
   /** The stop reason the adapter reports. Default `end_turn`. */
   stopReason?: string;
+  /** How many of the messages it took it did not go on to read, counted from the last. */
+  unreadMessages?: number;
   /** Throw `SimulatedCrash` after applying `files`, as if the process died mid-turn. */
   crash?: boolean;
   /** Wait this long before replying (lets concurrent tasks interleave). */
@@ -146,6 +148,7 @@ export class FakeAgent implements AgentDriver {
       stopReason: reply.stopReason ?? "end_turn",
     };
     if (reply.usage) result.usage = reply.usage;
+    if (reply.unreadMessages) result.unreadMessages = reply.unreadMessages;
     if (reply.limits) result.limits = reply.limits;
     const reasoning = fakeReasoning(
       reply,

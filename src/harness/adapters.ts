@@ -169,7 +169,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       savedOutput: "claude-code",
       textOnlyMeta: { claudeCode: { options: { tools: [] } } },
       limits: "claude-code",
-      ways: { signIn: CLAUDE_SIGN_IN },
+      ways: { signIn: CLAUDE_SIGN_IN, callEnds: "text-id" },
     },
     codex: {
       command: "codex-acp",
@@ -197,6 +197,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       systemPrompt: "prompt",
       sessionMeta: {},
       limits: "codex",
+      ways: { callEnds: "usage" },
     },
     opencode: {
       command: "opencode",
@@ -217,6 +218,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       systemPrompt: "prompt",
       sessionMeta: {},
       limits: "opencode",
+      ways: { callEnds: "text-id" },
     },
     antigravity: antigravityAdapter(),
   };

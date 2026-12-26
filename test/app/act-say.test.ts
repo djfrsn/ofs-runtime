@@ -76,6 +76,7 @@ it("logs what ofs say logs: the exact words, the conversation, and the person, b
       text: WORDS,
       sentAt: expect.any(String),
       from: "sam",
+      noTurnAhead: true,
       state: "waiting",
     },
     expect.objectContaining({ text: WORDS, from: "sam" }),
@@ -258,7 +259,8 @@ it("holds a message until the turn ends where the page says so, and says it was 
     env: PERSON,
   });
   expect(said.code, said.err).toBe(0);
-  expect(said.out).toContain("it is held while a turn of that worker runs");
+  // Its stage is over: there is no turn to hold it for.
+  expect(said.out).toContain("the task has no further turn for implementer");
   expect((await sentIn(g)).map((e) => e.payload["way"])).toEqual([
     "after-turn",
     "after-turn",
@@ -266,7 +268,7 @@ it("holds a message until the turn ends where the page says so, and says it was 
   const shown = async () =>
     (await cli(["show", g.taskId], { home: g.home })).out;
   expect(await shown()).toContain(
-    "(not delivered yet: it is held until this worker's turn has ended",
+    "(not delivered; sent to be held until this worker's turn had ended: the task has no further turn for implementer.",
   );
   const waits = { way: "after-turn", state: "waiting" };
   expect((await messagesOf(r, g.taskId)).messages).toMatchObject([
@@ -285,7 +287,7 @@ it("holds a message until the turn ends where the page says so, and says it was 
     never,
   ]);
   expect(await shown()).toContain(
-    "(not delivered: the task is cancelled; sent to be held until this worker's turn had ended)",
+    `(not delivered; sent to be held until this worker's turn had ended: the task is cancelled. It goes on where it stood with: ofs retry ${g.taskId})`,
   );
   // The command of a refusal does the same from a terminal.
   expect(refusal(await r.act(SAY, { ...held, text: "x" })).command).toBe(
@@ -403,7 +405,7 @@ it("names no stage of a worker whose stages are all commands: its agent has no t
 it("reads the messages of a task whose blueprint was not kept, without its workers", async () => {
   const g = await atShipGate("say-old");
   const r = await room(g.home);
-  await r.act(SAY, { task: g.taskId, text: WORDS });
+  await r.act(SAY, { task: g.taskId, to: "foreman", text: WORDS });
   const before = await messagesOf(r, g.taskId);
   expect(before.workers).toHaveLength(2);
   const [created] = (await logOf(g.home, g.taskId)).filter(

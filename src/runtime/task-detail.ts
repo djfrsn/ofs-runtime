@@ -37,7 +37,8 @@ import {
   taskInterventions,
   type Intervention,
 } from "../exec/intervened.js";
-import { taskThread, type ThreadEntry } from "../exec/message-log.js";
+import { messageThread } from "../exec/message-ahead.js";
+import type { ThreadEntry } from "../exec/message-log.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import { type QaCheck, taskQa } from "../exec/qa.js";
 import { taskRefusals, type TaskRefusals } from "../exec/refusals.js";
@@ -455,7 +456,7 @@ export function taskDetail(
   if (task.result !== undefined) detail.result = task.result;
   const runTo = taskRunTo(store, task.id);
   if (runTo !== undefined) detail.runTo = runTo;
-  const thread = taskThread(store, task.id);
+  const thread = messageThread(store, task.id);
   if (thread !== undefined) detail.thread = thread;
   const criteriaEvents = store.eventsOf(task.id, CRITERIA_EVENTS);
   const { criteria, change } = criteriaInForce(criteriaEvents);

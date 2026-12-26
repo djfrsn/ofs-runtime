@@ -4,6 +4,7 @@ import { sendMessage } from "../../runtime/human.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { asDelegateText, commandGiver } from "../human-terminal.js";
+import { noTurnText } from "../message-text.js";
 import { json, taskName, withRuntime } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
 
@@ -43,11 +44,13 @@ export function sayAction(
         task: task.id,
         to: sent.worker,
         sessionKey: sent.sessionKey,
+        ...(sent.noTurnAhead && { noTurnAhead: true }),
       });
       return EXIT.ok;
     }
-    const goes =
-      opts.afterTurn === true
+    const goes = sent.noTurnAhead
+      ? `nobody will read it as things stand: ${noTurnText(sent.worker, task.id)}`
+      : opts.afterTurn === true
         ? "it is held while a turn of that worker runs, and goes with its next prompt"
         : "it goes into a turn that runs now where the agent can take it, else with that worker's next prompt";
     io.stdout(
