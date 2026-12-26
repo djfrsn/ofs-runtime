@@ -26,7 +26,11 @@ const AGENT = {
   model: "claude-opus-5-6",
 } as const;
 const TESTS = { kind: "execute", what: "npm test" } as const;
-const WHO = { text: "Implementer · Opus 5.6", adapter: "claude-code" };
+const WHO = {
+  text: "Implementer · Opus 5.6",
+  adapter: "claude-code",
+  model: AGENT.model,
+};
 
 test("an agent at work: for how long, its newest action with its age, and who", () => {
   expect(doing({ ...AGENT, call: { ...TESTS, at: before(8) } })).toEqual({
@@ -184,6 +188,9 @@ test("what it waits for: the machine, a limit, another run", () => {
   // Nobody said until when: only that it is tried again is known.
   expect(doing(limit, { retryDueAt: later }).now).toBe(`Tries again ${at}`);
   expect(doing(limit).now).toBeUndefined();
+  // Nor is a time promised that has passed.
+  expect(doing({ ...limit, resetsAt: before(1) }).now).toBeUndefined();
+  expect(doing(limit, { retryDueAt: NOW }).now).toBeUndefined();
   const days = new Date(Date.parse(NOW) + 50 * HOUR * 1000).toISOString();
   expect(doing({ ...limit, resetsAt: days }).now).toBe(
     `Resumes ${timeText(days).slice(5, 16)}`,
@@ -323,6 +330,12 @@ test("a server that says nothing of the moment, or in a way this page does not k
     now: "the build",
   });
   expect(say({ status: "asleep" }).state).toBe("asleep");
+});
+
+test("a model without an everyday name is its id in the words, and is not given twice", () => {
+  const { who } = doing({ ...AGENT, model: "a-model" });
+  expect(who?.text).toMatch(/^Implementer · a-model/);
+  expect(who).not.toHaveProperty("model");
 });
 
 test("OpenCode, whose mark is too high for the card, is named there; another agent has its mark", () => {

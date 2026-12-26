@@ -95,7 +95,7 @@ it("a person changes the number of tasks and the source, and the rest of the fil
       .poll(() => readConfig(h.env).limits.parallelRuns)
       .toBe(parallelRuns + 1);
 
-    // A number of its own, which leaves nobody to share the one of the config.
+    // A number of its own; the machine's stays there to be changed.
     const slots = page.getByRole("region", { name: "Slots" });
     await slots
       .getByRole("button", { name: "Fewer slots for shop-factory" })
@@ -104,7 +104,15 @@ it("a person changes the number of tasks and the source, and the rest of the fil
     await expect
       .poll(() => total.innerText())
       .toMatch(new RegExp(`0\\s+${parallelRuns}$`));
-    await page.getByText("Parallel tasks").waitFor({ state: "detached" });
+    // A step while the last one is not answered yet does nothing.
+    await page
+      .locator('.ofs-set-stepper[aria-busy="false"]')
+      .getByText(`${parallelRuns + 1}`, { exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: "One fewer" }).click();
+    await expect
+      .poll(() => readConfig(h.env).limits.parallelRuns)
+      .toBe(parallelRuns);
     await looked(page, "slots");
 
     await page.getByRole("radio", { name: /^Branch/ }).click();

@@ -1,5 +1,6 @@
 /** Factories with how many tasks run in each, their number of slots, and what both come to. */
 import { numberText } from "./format.ts";
+import { StatusPill } from "./pill.tsx";
 import { SlotStepper } from "./slot-stepper.tsx";
 import "./slots.css";
 
@@ -16,6 +17,10 @@ export interface SlotsRow {
 
 export const SlotsTable = (props: {
   readonly rows: readonly SlotsRow[];
+  /** Those whose numbers cannot be read: the total is without them. */
+  readonly unreadable?:
+    | readonly { readonly id: string; readonly name: string }[]
+    | undefined;
   readonly total: { readonly running: number; readonly slots: number };
   /** Why none of the numbers can be changed. */
   readonly off?: string | undefined;
@@ -50,6 +55,14 @@ export const SlotsTable = (props: {
                 off={props.off}
                 onChange={(slots) => props.onChange(row, slots)}
               />
+            </td>
+          </tr>
+        ))}
+        {props.unreadable?.map(({ id, name }) => (
+          <tr key={id}>
+            <th scope="row">{name}</th>
+            <td colSpan={2}>
+              <StatusPill state="fail" word="Cannot be read" />
             </td>
           </tr>
         ))}

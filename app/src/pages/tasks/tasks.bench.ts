@@ -10,6 +10,7 @@ import {
   FINISHED,
   FIVE_THOUSAND,
   LOOK_FINISHED,
+  LONG_FACTS,
   LONG_NAMES,
   NO_TASK,
   NO_TASK_NO_RUNNER,
@@ -116,6 +117,7 @@ export const BENCH: PageBench = new Map([
   ["runner-stopped", { name: "Runner not running", answers: RUNNER_STOPPED }],
   ["five-thousand", { name: "Five thousand tasks", answers: FIVE_THOUSAND }],
   ["long-names", { name: "Long names", answers: LONG_NAMES }],
+  ["long-facts", { name: "A long trigger beside a wait", answers: LONG_FACTS }],
   [
     "fields-absent",
     { name: "A server that does not say everything", answers: FIELDS_ABSENT },

@@ -77,7 +77,9 @@ it("a person makes a loop, which is written off, and switches it on from its pag
     expect(written).toContain('problems: "output-rejected"');
     expect(written).toContain("Find the cause.");
 
-    const toggle = page.getByRole("switch", { name: "On: Failed checks" });
+    const toggle = page.getByRole("switch", {
+      name: /^(On|Off): Failed checks$/,
+    });
     expect(await toggle.isChecked()).toBe(false);
     await toggle.click();
     const dialog = page.getByRole("dialog", { name: /^Switch/ });

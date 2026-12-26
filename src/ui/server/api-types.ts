@@ -421,7 +421,7 @@ export interface TaskRowView extends StepInRow, WithPull {
   failureReason?: string;
   /** What the last run of its application's guarantees found; absent for a task without any. */
   guarantees?: GuaranteeCountsView;
-  /** Its worker stopped to ask for a decision, and nobody has answered yet; absent for any other. */
+  /** At an open gate that opens only when its worker asks for a decision; absent for any other. */
   blocked?: true;
   /** How far it is in the states of its factory, and its marks; absent without either. */
   states?: TaskStates;

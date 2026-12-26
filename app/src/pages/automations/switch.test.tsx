@@ -33,7 +33,8 @@ async function open(state: string) {
 
 /** The page is hidden from who does not see while a dialog is over it. */
 const toggle = () =>
-  screen.getByRole("switch", { name: /^On: /, hidden: true });
+  screen.getByRole("switch", { name: /^(On|Off): /, hidden: true });
+const label = () => toggle().closest(".kit-choice")?.textContent;
 const flip = async () => {
   fireEvent.click(toggle());
   await pass();
@@ -50,6 +51,8 @@ const toasts = () =>
 test("switching on shows the line that is written, writes it once it is confirmed, and shows what the file says then", async () => {
   const server = await open("one-switched");
   expect(toggle()).toHaveProperty("checked", false);
+  expect(toggle().getAttribute("aria-label")).toBe("Off: stale-branches");
+  expect(label()).toBe("Off");
   await flip();
   const dialog = screen.getByRole("dialog");
   expect(dialog.textContent).toContain("Switch stale-branches on?");
@@ -72,6 +75,8 @@ test("switching on shows the line that is written, writes it once it is confirme
   // By its name: the notification is a dialog too.
   expect(screen.queryByRole("dialog", { name: /^Switch/ })).toBe(null);
   expect(toggle()).toHaveProperty("checked", true);
+  expect(toggle().getAttribute("aria-label")).toBe("On: stale-branches");
+  expect(label()).toBe("On");
   expect(toasts()).toContain("stale-branches is switched on");
 });
 

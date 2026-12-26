@@ -49,8 +49,8 @@ export interface TaskWorkerView {
    */
   adapter?: string;
   /**
-   * The everyday name of the model its last turn ran on, or, before its first one, of the model
-   * this machine gives it now. A worker that reviews may get another of its role's candidates.
+   * The id of the model its last turn ran on, or, before its first one, of the model this machine
+   * gives it now. A worker that reviews may get another of its role's candidates.
    * Absent when neither names a model: the agent then uses its own default.
    */
   model?: string;

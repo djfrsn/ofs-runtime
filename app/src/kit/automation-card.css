@@ -153,6 +153,11 @@
   background: var(--ofs-line-quiet);
 }
 
+/* "Off" is wider than "On": the switches of the cards stand under each other. */
+.ofs-automation-end .kit-choice-label {
+  min-width: var(--ofs-size-automation-switch-word);
+}
+
 /* The runner, in one line over the list: whether it runs, and what follows from that. */
 .ofs-runner-line {
   display: flex;

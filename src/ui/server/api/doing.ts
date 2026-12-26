@@ -5,13 +5,14 @@
  * those once, however many tasks it has.
  */
 import { factoryDefaults, stageSettings } from "../../../exec/config.js";
+import { onlyOnRequest } from "../../../exec/edge-gate.js";
 import { factoryCopy } from "../../../exec/factory-copy.js";
 import { factoryState } from "../../../exec/factory-digest.js";
 import { BlueprintIndex } from "../../../exec/graph.js";
 import { landingStages } from "../../../exec/intervention-landing.js";
 import { leaseHeld } from "../../../exec/lease.js";
 import { limitWaitOf } from "../../../exec/limit-wait.js";
-import type { Store, TaskRecord } from "../../../exec/store.js";
+import type { GateRecord, Store, TaskRecord } from "../../../exec/store.js";
 import type { ToolCallRecord } from "../../../model/types.js";
 import type { OpenTurn } from "../../../numbers/index.js";
 import { poolNow, type PoolStatus } from "../../../runtime/work-status.js";
@@ -56,9 +57,17 @@ interface Stages {
     string,
     { readonly names: readonly string[]; readonly attempts: number }
   >;
+  /** The gates that open without a worker asking for them (`gateKey`). */
+  readonly ownGates: ReadonlySet<string>;
 }
 
-const NO_STAGES: Stages = { landing: new Set(), checks: new Map() };
+const NO_STAGES: Stages = {
+  landing: new Set(),
+  checks: new Map(),
+  ownGates: new Set(),
+};
+
+const gateKey = (stage: string, gate: string) => JSON.stringify([stage, gate]);
 
 /** By the digest of the factory: a copy never changes. */
 const known = new WeakMap<Store, Map<string, Stages>>();
@@ -84,6 +93,13 @@ function readStages(store: Store, digest: string): Stages {
           ];
         }),
       ),
+      ownGates: new Set(
+        stages.flatMap((stage) =>
+          stage.gates
+            .filter((gate) => !onlyOnRequest(gate))
+            .map((gate) => gateKey(stage.name, gate.name)),
+        ),
+      ),
     };
   } catch {
     return NO_STAGES;
@@ -99,6 +115,15 @@ function stagesOf(store: Store, taskId: string): Stages {
   ofStore.set(digest, stages);
   return stages;
 }
+
+/**
+ * Whether the task's own factory opens this gate without a worker asking for it, as it does the gate
+ * before a change is shipped; false where its factory cannot be read.
+ */
+export const opensByItself = (
+  store: Store,
+  { taskId, stage, gate }: Pick<GateRecord, "taskId" | "stage" | "gate">,
+): boolean => stagesOf(store, taskId).ownGates.has(gateKey(stage, gate));
 
 const LONGEST = 160;
 

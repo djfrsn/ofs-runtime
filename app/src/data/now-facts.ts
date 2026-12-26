@@ -5,7 +5,8 @@
 import type { LineFact } from "../kit/line-facts.tsx";
 import { stageName } from "../kit/stage-words.ts";
 import { actionWords } from "./action-words.ts";
-import { capital, clock, firstLine, lasted, pullCount } from "./doing.ts";
+import { clockAhead } from "./clock-words.ts";
+import { capital, firstLine, lasted, pullCount } from "./doing.ts";
 import type { DoingData, DoingOf, StandingTask } from "./doing-facts.ts";
 
 /** A fact that has a value; the others are left out. */
@@ -101,16 +102,14 @@ function ofWait(
       ]);
     case "landed":
       return known(["Pushed to", pull?.base]);
-    case "limit": {
-      const at = retryDueAt ?? doing.resetsAt;
+    case "limit":
       return known(
         ["Limit", doing.what],
         [
           doing.resetsAt === undefined ? "Tries again" : "Resumes",
-          at && clock(at, now),
+          clockAhead(retryDueAt ?? doing.resetsAt, now),
         ],
       );
-    }
     case "offline":
       return known(["Runner", "Offline"]);
     // What waits on a person is said on the line itself, and an end has a row of its own.

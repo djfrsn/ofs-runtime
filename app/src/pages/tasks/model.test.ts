@@ -1,6 +1,7 @@
 /** The rules of the list, each alone: the tab of a task, what its row says, what the filters leave. */
 import { expect, test } from "vitest";
-import { clock, PAUSED } from "../../data/doing.ts";
+import { clock } from "../../data/clock-words.ts";
+import { PAUSED } from "../../data/doing.ts";
 import { madeUpCost, madeUpId } from "../../data/made-up.ts";
 import { startKey } from "../../data/start.ts";
 import { type Filters, NO_FILTERS } from "./filters.ts";
@@ -33,6 +34,7 @@ const rowTask = (id: string) => {
   if (found === undefined) throw new Error(`no task ${id}`);
   return found.task;
 };
+const AGAIN = `Tries again ${clock(rowTask("t-retry").retryDueAt ?? "", EACH.now)}`;
 const shown = (filters: Partial<Filters>) =>
   rowsFor(list, { ...NO_FILTERS, ...filters }).map(({ text }) => text);
 
@@ -203,8 +205,6 @@ test("a row without a title has the first line of the request in its place, then
   expect(called({})).toEqual(["Made up", undefined, true]);
   expect(called({ title: "" })).toEqual(["t-1", undefined, undefined]);
 });
-
-const AGAIN = `Tries again ${clock(rowTask("t-retry").retryDueAt ?? "", EACH.now)}`;
 
 test("each state has its mark and its words", () => {
   expect(rowOf("t-held")).toMatchObject({

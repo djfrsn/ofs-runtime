@@ -11,12 +11,11 @@
  * often, and the third runs git for a proposal, so it is asked for the factory the reader is in
  * and not at every event.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { listChanges, listProposals } from "../../../improve/read.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { git } from "../../../registry/git.js";
 import { readerName } from "../../../runtime/actor.js";
-import { isObject, isString } from "../../../load/json.js";
 import type {
   FrameFactoriesResponse,
   FrameFactoryView,
@@ -29,30 +28,17 @@ import { titleOf, type UiContext } from "../context.js";
 import { factoryMap } from "../factory-map.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
+import { shownVersion } from "../version.js";
 import { momentOf, waitOf, withoutRunner } from "./doing.js";
 import { stepInRow } from "./step-ins.js";
 
 /** How many tasks the frame lists. */
 const RECENT = 4;
 
-/** The version in `package.json`, read once: it does not change while the server runs. */
+/** The version of this build, read once: it does not change while the server runs. */
 let version: string | undefined;
-export function runtimeVersion(): string {
-  if (version !== undefined) return version;
-  version = "0.0.0";
-  try {
-    const pkg: unknown = JSON.parse(
-      readFileSync(
-        new URL("../../../../package.json", import.meta.url),
-        "utf8",
-      ),
-    );
-    if (isObject(pkg) && isString(pkg["version"])) version = pkg["version"];
-  } catch {
-    // A build without its package.json names no version.
-  }
-  return version;
-}
+export const runtimeVersion = (): string =>
+  (version ??= shownVersion(new URL("../../../../", import.meta.url)));
 
 /** The tasks of every readable factory that changed last, newest first. */
 function recentTasks(ctx: UiContext): RecentTaskView[] {

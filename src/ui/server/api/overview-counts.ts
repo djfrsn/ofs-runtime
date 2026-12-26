@@ -46,7 +46,7 @@ export function listedCounts(
   tasks: {
     /** Those with a gate that is open. */
     readonly atOpenGate: ReadonlySet<string>;
-    /** Those of them whose worker asked for that gate. */
+    /** Those of them whose gate opens only when a worker asks for a decision. */
     readonly blocked: ReadonlySet<string>;
     /** Those something held at some time: no other is asked whether it is held now. */
     readonly everHeld: Iterable<string>;

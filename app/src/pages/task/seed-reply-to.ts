@@ -12,8 +12,8 @@ const ENDED = new Set(["completed", "failed", "cancelled"]);
 
 /** What each made-up worker runs on; any other runs on the first of them. */
 const RUNS_ON = new Map([
-  ["review-worker", { adapter: "codex", model: "GPT-5.6 Sol" }],
-  ["deliver-worker", { adapter: "claude-code", model: "Haiku 5.5" }],
+  ["review-worker", { adapter: "codex", model: "gpt-5.6-sol" }],
+  ["deliver-worker", { adapter: "claude-code", model: "claude-haiku-5-5" }],
 ]);
 
 /** The workers of the made-up factory, and what each did in the visits of the task. */
@@ -32,7 +32,10 @@ const workersOf = ({
       return {
         name,
         stages: [stage],
-        ...(RUNS_ON.get(name) ?? { adapter: "claude-code", model: "Opus 5.6" }),
+        ...(RUNS_ON.get(name) ?? {
+          adapter: "claude-code",
+          model: "claude-opus-5-6",
+        }),
         state: working ? "working" : at === undefined ? "not-started" : "idle",
         ...(!working && at !== undefined && { lastWorkedAt: at }),
         takesMessageInTurn: true,

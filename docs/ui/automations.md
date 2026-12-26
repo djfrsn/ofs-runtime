@@ -41,7 +41,7 @@ Until a runner has taken it the card and the page say who asked, when, and what 
 refusal is said with its reason and the command. With `--read-only` the button is off and its tooltip
 has the command.
 
-**The switch "On"**, on the card and on the page of an automation, shows whether its file has it on. Pressing it opens a
+**The switch**, on the card and on the page of an automation, shows whether its file has it on, and says **On** or **Off** beside it. Pressing it opens a
 dialog with the file and the line that is written, `enabled: true` or `enabled: false`; nothing is
 written before **Switch on** or **Switch off** is pressed there. Then it sends
 `POST /api/act/automation/switch` ([ui.md](../ui.md#acting-from-the-page)), which changes that one value,
@@ -68,7 +68,7 @@ The head with **New automation**, which leads to the form below. A line that say
 and how many automations fire by themselves. Then one card for each automation: its picture by kind, its
 name (which leads to its page), what fires it, the first line of its text, when it
 last started a task, when it is due next, and its file. What stands between code marks in that line is drawn
-as code. At its end are **Run now** and [the switch](#what-it-does) **On**; one that is off names no next time. Times of day are the reader's; a schedule that is not simply "every so often" is
+as code. At its end are **Run now** and [the switch](#what-it-does), **On** or **Off**; one that is off names no next time. Times of day are the reader's; a schedule that is not simply "every so often" is
 shown as it is written, in UTC.
 
 A hook is not built in the runtime: such an automation is drawn with its card, quieter, and says "Not
@@ -80,7 +80,7 @@ that cannot be read.
 
 ## One automation
 
-At `/<factory>/automations/<name>`. The head with the switch **On**, **Poll now** or **Run now**, and
+At `/<factory>/automations/<name>`. The head with the switch, **Poll now** or **Run now**, and
 **Open in editor**, which is off. Four numbers: the last poll, the next, the tasks its polls started (of the polls shown,
 and it says so where more are kept), and the polls that failed in the last 24 hours. Then:
 
@@ -122,7 +122,7 @@ history 538 for eight polls, the columns of the form 585 and 485. What is left:
 | Parallel tasks and Queued as meters with numbers | The same rows with empty meters, "Not built yet" | The runtime has neither limit. The limits a file does set stand above them in the same rows. |
 | Controls of the form that work, filled in, and the file drawn | The same controls, off, with an example in grey where the board has a value; the file's card with its head and a sentence | The control room writes only the file of a loop; nothing here is an automation of this factory. |
 | "Open in editor", "Create" in full ink | The kit's look of a button that is off | They do nothing yet, and say "Not built yet". |
-| A switch "Active on this machine" | A switch "On", on its card and on its page, which writes the file | An automation is on or off in its file, for this machine only for now (D-run-now-8). |
+| A switch "Active on this machine" | A switch that says "On" or "Off", on its card and on its page, which writes the file | An automation is on or off in its file, for this machine only for now (D-run-now-8). |
 | "Next: In 2m" | "Next: In 2m · 14:50" | The time of day, in the reader's time zone. |
 | The line about the runner and the last card on `#fcfcfd` | `#fdfdfd`, the window's colour | No token is one step from the window; one level of 255. |
 | A card that is not polled at 86% | Only its picture is quieter | Words at 86% fall under the contrast the checks require (510). |

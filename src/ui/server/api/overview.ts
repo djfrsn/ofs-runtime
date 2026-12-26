@@ -39,7 +39,7 @@ import type { Route } from "../routes.js";
 import type { LooksFinishedView } from "./near-match-types.js";
 import { tasksThatLookFinished } from "./near-matches.js";
 import { pullOf } from "./named-pulls.js";
-import { needsDecision } from "./blocked-gates.js";
+import { blocks } from "./blocked-gates.js";
 import { momentOf } from "./doing.js";
 import {
   completedIn,
@@ -354,7 +354,9 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
         store,
         {
           atOpenGate: new Set(open.map(({ taskId }) => taskId)),
-          blocked: new Set(open.filter(needsDecision).map((g) => g.taskId)),
+          blocked: new Set(
+            open.filter((gate) => blocks(store, gate)).map((g) => g.taskId),
+          ),
           everHeld: readEverHeld(store).keys(),
           byHand,
         },

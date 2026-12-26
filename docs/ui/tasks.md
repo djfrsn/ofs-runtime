@@ -20,8 +20,9 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   **Waiting** and not under **Running**: no runner slot is held for it. One whose pull request a person must
   merge is under **Waiting on you**. **Blocked** has the tasks whose worker stopped in the middle
   of its work to ask for a decision (`blocked` of a row of `/api/tasks`: an open gate whose `mode` is
-  `requested`); such a task is not under **Waiting on you** as well, and it leaves the tab when the
-  question is answered. The arrow keys go from tab to tab.
+  `requested` and which the factory opens only on request, `openIf: requested`); such a task is not under **Waiting on you** as well, and it leaves the tab when the
+  question is answered. A gate the factory opens by itself, such as the one before shipping, is under
+  **Waiting on you** also when the worker asked for it, as it does after a landing failed. The arrow keys go from tab to tab.
 - **The bar**: a search that narrows the list as it is typed (it looks through the name, the ticket
   key, the first line of the request, the id, the stage by its name and its identifier, the state, and the
   model that has the turn by its name and its id), **Stage**, **Trigger**
@@ -36,7 +37,7 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   task's title with its ticket under it (one line for a task that has no ticket). Until a title is written the start of the
   request stands in its place, lighter and in the regular weight. At the end of the row stand, where they
   apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, what it
-  waits for in the words of [its card](#the-card-of-a-row) with when it goes on ("Tries again 14:30"; no time while no runner is on), **Queued**, **Failed at** with the stage, **Cancelled**, and **Paused** for a task that
+  waits for in the words of [its card](#the-card-of-a-row) with when it goes on ("Tries again 14:30"; no time while no runner is on, and none once that time has passed), **Queued**, **Failed at** with the stage, **Cancelled**, and **Paused** for a task that
   was running when the runner stopped, whose mark is then not that of one that runs), its stage, the chip that says who or what started it
   ([its mark and a short name](#who-started-a-task)), one small mark for each state its factory
   names with the name of the last one the task reached ([the states of a
@@ -49,7 +50,8 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   forge, and its checks ([Pull requests in a list](../ui.md#pull-requests-in-a-list)).
 - **What happens in a task now, while its row is pointed at**: after a third of a second, or at once
   with the focus of the keyboard, a card over the row says it in at most three lines: the state with its
-  icon and how long it has lasted, what happens in it, and who does it
+  icon and how long it has lasted, what happens in it, and who does it; under them the id of a model
+  that is named by its everyday name
   ([below](#the-card-of-a-row)).
 - **Finished by hand**: a failed or cancelled task a person or a delegate resolved (`ofs resolve`), and a
   completed one with a merge by hand in its log, has a hand as its mark and the green pill **Finished
@@ -156,7 +158,7 @@ The picture of a factory with no task is 320 wide between its edges, 80 under th
 
 ## The card of a row
 
-The card is 320 wide and as high as the two or three lines it has. Nothing in it wraps but a question,
+The card is 320 wide and as high as the lines it has: two or three, and the id of a model. Nothing in it wraps but a question,
 which has two lines. There is one for the list and one for the board; the pointer goes through it, Escape closes
 it, a finger does not open it, and a screen reader reads it as the description of the row. Only the
 card of a task that waits on you is filled.
@@ -175,15 +177,15 @@ card of a task that waits on you is filled.
 | **Waiting for landing slot** | The task whose change lands first, or what the landing says | Its landing has to wait |
 | **Landing**, **Landed** | That the change is checked on the newest base; where it was pushed to | |
 | **Command running**, **Waiting for next attempt** | The stage; what the command says it waits for | Any other command of the blueprint |
-| **Waiting for usage limit** | When it goes on, or when it tries again | An agent is at the limit the third line names |
-| **Waiting on you**; **Blocked** where its worker asked for the gate | The question of the open gate, or that the pull request is to be merged | |
+| **Waiting for usage limit** | When it goes on, or when it tries again, until that time has passed | An agent is at the limit the third line names |
+| **Waiting on you**; **Blocked** at a gate that opens only when its worker asks | The question of the open gate, or that the pull request is to be merged | |
 | **Held** | What holds it | |
 | **Queued** | **Waiting for a runner slot**, or **Runner offline** where no runner is there | |
 | **Paused** | **Runner stopped · resumes from last step** | It was under way when its runner stopped |
 | **Failed**, **Cancelled**, **Completed**, **Finished by hand**, how long ago | The check that failed it and after how many attempts, or the reason; the reason; the branch it was merged into; the note | It ended |
 
 The third line is who does it: the worker and its model with the mark of its agent, or who cancelled
-or finished the task. A thing the runtime does not record is left out: how many tasks are ahead of a
+or finished the task. A model is named by its everyday name, and its id stands under that. A thing the runtime does not record is left out: how many tasks are ahead of a
 queued one, since when a runner is gone or a task is held, that an `ofs run` in a terminal waits to go on
 with a task (without `ofs start` it reads **Waiting for next attempt** meanwhile), and the number of checks where not all of
 them were read. What a landing or an early check waits for is taken from its own words

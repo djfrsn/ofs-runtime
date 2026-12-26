@@ -58,7 +58,7 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   **Blocked**, **Held**, **Failed** and **Completed · 7 days**. Where every task under way
   has lost its runner, **Paused** stands in the place of **Running**; where an `ofs run` still has one,
   **Paused** stands after the others. **Blocked** are the tasks whose
-  worker asked for a decision before it goes on; they are not in **Waiting on you** as well. A server
+  worker asked for a decision before it goes on, at a gate that opens only on request; they are not in **Waiting on you** as well. A server
   that does not count them apart has "not available" there.
   **Waiting** (tasks that wait to run a step again, for the forge, the landing slot, a time or a usage limit) and **At an answered gate** (tasks whose gate is answered and
   that no runner has taken yet) are not in the design: each is left out while its count is zero and

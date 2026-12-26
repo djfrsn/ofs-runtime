@@ -74,8 +74,6 @@ test("AC5: every factory is listed with what runs, its slots and a total, and a 
     ["release-train", "1", "3"],
     ["Total", "2", "6"],
   ]);
-  // What they would share holds for none of them.
-  expect(region("Local machine").textContent).not.toContain("Parallel tasks");
   const step = (name: string) => press(slots.getByRole("button", { name }));
   // Tasks keep one beside what is reserved, and one is the least there is.
   await step("Fewer slots for docs-site");
@@ -88,6 +86,30 @@ test("AC5: every factory is listed with what runs, its slots and a total, and a 
   ]);
   expect(rows().at(-1)).toEqual(["Total", "2", "7"]);
   expect(slots.getByRole("status").textContent).toBe("storefront 3 slots");
+});
+
+test("the machine's number is there to read and to change also when each factory has its own", async () => {
+  const server = await open("machine-slots");
+  const machine = within(region("Local machine"));
+  expect(machine.getByText("Parallel tasks")).toBeDefined();
+  await press(machine.getByRole("button", { name: "One more" }));
+  expect(server.sent).toEqual([
+    ["/api/act/settings/parallel-tasks", { parallelRuns: 3 }],
+  ]);
+});
+
+test("a factory whose queue cannot be read is in the table, with a mark that says so", async () => {
+  await open("machine-slots-unread");
+  const rows = within(region("Slots")).getAllByRole("row");
+  expect(
+    rows.map((row) => [...row.children].map(({ textContent }) => textContent)),
+  ).toEqual([
+    ["Factory", "Running", "Slots"],
+    ["storefrontShares Parallel tasks", "1", "2"],
+    ["docs-siteShares Parallel tasks", "0", "1"],
+    ["release-train", "Cannot be read"],
+    ["Total", "1", "5"],
+  ]);
 });
 
 test("AC5: factories without a number of their own say that they share Parallel tasks, which is there for them", async () => {

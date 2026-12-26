@@ -204,7 +204,14 @@ export const SLOTS: SlotsResponse = {
   total: 5,
 };
 
-/** Each has its own, so what they shared holds for none. */
+/** The queue of one cannot be read. */
+export const UNREAD_SLOTS: SlotsResponse = {
+  ...SLOTS,
+  factories: SLOTS.factories.slice(0, 2),
+  unreadable: [TRAIN],
+};
+
+/** Each has its own, so none shares what the machine's config says. */
 export const OWN_SLOTS: SlotsResponse = {
   ...SLOTS,
   factories: SLOTS.factories.map((one) => ({ ...one, own: true })),

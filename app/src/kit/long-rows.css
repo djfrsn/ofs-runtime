@@ -123,6 +123,11 @@
   color: var(--ofs-ink-500);
 }
 
+.ofs-long-when {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* Where it stands: an identifier on a quiet fill with an edge, apart from the state before it. */
 .ofs-long-facts > .kit-pill[data-mono="true"] {
   min-height: var(--ofs-size-row-stage);
@@ -194,6 +199,44 @@
   background: var(--ofs-surface-active);
   color: var(--ofs-ink-400);
   transition: none;
+}
+
+/*
+ * In a wide window a row is one line: its facts have all the room but the least of the name. Where
+ * that is too little for them, its state is cut least. In a narrower window they go under the name,
+ * whole.
+ */
+@container style(not (--ofs-bar-two: 1)) {
+  .ofs-long-link {
+    display: grid;
+    grid-template-columns:
+      auto minmax(var(--ofs-size-long-name-states), 1fr)
+      minmax(0, max-content);
+  }
+
+  .ofs-long-facts {
+    flex-wrap: nowrap;
+    margin-inline-start: 0;
+  }
+
+  .ofs-long-facts > * {
+    flex: none;
+  }
+
+  .ofs-long-facts > .kit-pill {
+    overflow: hidden;
+    min-width: var(--ofs-size-long-start);
+    flex-shrink: 1;
+  }
+
+  .ofs-long-facts > .kit-pill[data-mono="true"] {
+    flex-shrink: 3;
+  }
+
+  .ofs-long-facts > .ofs-start-chip {
+    min-width: var(--ofs-size-long-start);
+    flex-shrink: 5;
+  }
 }
 
 /* On a phone the name is on two lines at most, and its facts stand under it, the age at the end. */

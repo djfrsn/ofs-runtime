@@ -57,13 +57,19 @@ test("the card of a row names the state of its task, and only what waits on the 
   const cards = [
     [
       "agent",
-      /^Agent working 14m Running tests · (?:8|9|\d\d)s ago +Implementer · Opus 5\.6$/,
+      /^Agent working 14m Running tests · (?:8|9|\d\d)s ago +Implementer · Opus 5\.6 claude-opus-5-6$/,
     ],
-    ["quiet", /^Agent quiet 6m Last ran tests .* · turn 21m$/],
+    ["quiet", /^Agent quiet 6m Last ran tests .* · turn 21m claude-opus-5-6$/],
     ["check", /^Check running 4\ds browser *$/],
     ["checks", /^Checks running 2m browser 2\/32 of 3 done *$/],
-    ["fixing", /^Fixing a failed check 3m browser · attempt 2\/3 .*Opus 5\.6$/],
-    ["in-review", /^In review 5m Round 2 +Reviewer · GPT-6\.3 Astra$/],
+    [
+      "fixing",
+      /^Fixing a failed check 3m browser · attempt 2\/3 .*Opus 5\.6 claude-opus-5-6$/,
+    ],
+    [
+      "in-review",
+      /^In review 5m Round 2 +Reviewer · GPT-6\.3 Astra gpt-6\.3-astra$/,
+    ],
     ["back", /^Sent back by review 4m 3 points/],
     ["forge", /^Waiting for GitHub checks 7m +4\/64 of 6 done *$/],
     ["forge-again", /^Waiting for GitHub checks 2m Rerun: browser-linux 4\/6/],

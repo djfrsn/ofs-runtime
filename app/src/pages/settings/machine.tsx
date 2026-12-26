@@ -23,11 +23,10 @@ import { OPEN_CONFIG, parallelTasks, useSettingActs } from "./acts.ts";
 import type { GroupPart, Shown } from "./parts.ts";
 import { sourceQuery } from "./reads.ts";
 import { Slots } from "./slots.tsx";
-import { isShared, slotsQuery } from "./slots-read.ts";
 import { Source } from "./source.tsx";
 import { HOME, secondsWords, sinceWords, turnWords } from "./words.ts";
 
-/** How many tasks the factories without a number of slots of their own run at once, together. */
+/** How many tasks this machine runs at once, which holds whatever numbers its factories have. */
 function ParallelTasks({ limits }: Shown["doctor"]) {
   const acting = useSettingActs();
   return (
@@ -36,11 +35,12 @@ function ParallelTasks({ limits }: Shown["doctor"]) {
         label="Parallel tasks"
         under={
           <>
-            The factories without a number of slots of their own share it, and
-            tasks beyond it wait in the queue. A change takes effect at once,
-            for the tasks that wait already too, and no running task is stopped.
-            It is <SettingCode text="limits.parallelRuns" /> in the machine
-            config. {acting.off}
+            The most of this machine, whatever number of slots its factories
+            have. Those without a number of their own share what the others
+            leave. Tasks beyond it wait in the queue. A change takes effect at
+            once and stops no running task. It is{" "}
+            <SettingCode text="limits.parallelRuns" /> in the machine config.{" "}
+            {acting.off}
           </>
         }
       >
@@ -70,8 +70,6 @@ function ParallelTasks({ limits }: Shown["doctor"]) {
 
 function LocalMachine({ doctor }: Shown) {
   const { runner, runtime, now } = doctor;
-  const { ask } = useServices();
-  const { data: slots } = useQuery(slotsQuery(ask));
   const running =
     runner.startedAt === undefined
       ? "The server does not say since when."
@@ -113,7 +111,7 @@ function LocalMachine({ doctor }: Shown) {
           about="opens the folder of the runtime's home"
         />
       </Setting>
-      {isShared(slots) && <ParallelTasks {...doctor} />}
+      <ParallelTasks {...doctor} />
       <Setting
         label="Queue tasks while offline"
         under="A task that is queued while no runner runs waits, and starts when the runner comes back. Nothing needs to be turned on for it."

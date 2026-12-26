@@ -81,7 +81,9 @@ test("a schedule says when it last started its task and is due next by the reade
 });
 
 const switchOf = (name: string) =>
-  within(card(name)).getByRole("switch", { name: `On: ${name}` });
+  within(card(name)).getByRole("switch", {
+    name: new RegExp(`^(On|Off): ${name}$`),
+  });
 
 test("each card has its automation's own switch: it asks first, writes the same file, and then shows the new state (AC5)", async () => {
   const server = await open("switched");
@@ -363,7 +365,7 @@ test("an automation that never polled, a schedule, a hook, one that waits, and o
   cleanup();
   await open("one-asked-no-runner");
   expect(words()).toContain("nothing starts until a runner is on.");
-  expect(within(main()).getByRole("switch", { name: /^On: / })).toHaveProperty(
+  expect(within(main()).getByRole("switch", { name: /^Off: / })).toHaveProperty(
     "checked",
     false,
   );

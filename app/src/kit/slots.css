@@ -162,6 +162,24 @@
   inset: var(--ofs-size-slots-hit) 0;
 }
 
+/*
+ * The middle of a lent slot, or all of one that is narrower than this, lies over the hit area of a
+ * line beside it: a press on the slot is the slot's, however many slots there are.
+ */
+.ofs-slots-cell[data-is="lent"]::before {
+  position: absolute;
+  z-index: 2;
+  content: "";
+  inset: var(--ofs-size-slots-hit)
+    max(
+      -1 *
+      var(--ofs-size-slots-cell-line),
+      50% -
+      var(--ofs-size-slots-lent-hit) /
+      2
+    );
+}
+
 /* The line between two lanes. */
 .ofs-slots-line {
   position: relative;
@@ -181,8 +199,8 @@
 }
 
 /*
- * What a hand hits is wider than the space of the line, and lies over the ends of the slots beside it.
- * A lent slot under it is still hit under the bar.
+ * What a hand hits is wider than the space of the line, and lies over the ends of the slots beside it,
+ * but not over the middle of a lent one.
  */
 button.ofs-slots-line {
   width: var(--ofs-size-hit);

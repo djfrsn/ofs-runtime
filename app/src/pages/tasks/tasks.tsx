@@ -34,6 +34,7 @@ import {
   showsFinished,
   listsFinished,
 } from "./columns.ts";
+import { useDue } from "./due.ts";
 import {
   type Filters,
   filtersSearch,
@@ -189,7 +190,8 @@ function NewTask(props: { readonly label: string; readonly command: string }) {
 function Listing(
   props: Scope & { readonly data: TasksData; readonly shown: Shown },
 ) {
-  const { factory, every, data, shown } = props;
+  const { factory, every, shown } = props;
+  const data = useDue(props.data);
   const { filters, search, set } = useFilters({ factory, every });
   const list = useMemo(() => listOf(data, every), [data, every]);
   const says = useMemo(() => cardsOf(data), [data]);

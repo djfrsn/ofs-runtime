@@ -19,7 +19,6 @@ import {
   type AdapterConfig,
   resolveAdapters,
 } from "../../../harness/adapters.js";
-import { modelName } from "../../../model/model-name.js";
 import type { EffectiveWorker, Scope } from "../../../model/types.js";
 import { asCorrected, correctedModels } from "../../../numbers/corrections.js";
 import { unattendedWorkers } from "../../../review/attended.js";
@@ -133,7 +132,7 @@ export function workersOf(
       state: "not-started",
       ...agentOf(adapters, turn?.adapter ?? harness?.type),
     };
-    if (model !== "") view.model = modelName(model);
+    if (model !== "") view.model = model;
     if (turn === undefined) return view;
     if (turn.id === running?.startedEvent) view.state = "working";
     else {

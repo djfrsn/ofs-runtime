@@ -145,22 +145,47 @@ async function firstOf(found: Promise<Box[]>): Promise<Box> {
 
 const middle = ({ x, width }: Box) => Math.round(x + width / 2);
 
-describe("the design's sizes, in a window 1332 by 1011", () => {
-  /** The state in that window, and the boxes a selector names there. */
-  const at1332 = (
-    state: string,
-    body: (find: (selector: string) => Promise<Box[]>) => Promise<void>,
-  ) =>
-    on(`/workbench/shell?state=tasks/${state}`, async (page) => {
-      await page.setViewportSize({ width: 1332, height: 1011 });
-      await page.getByRole("tablist", { name: "Tasks by state" }).waitFor();
-      await settled(page);
-      await page.screenshot({
-        path: join(SHOTS, `next-tasks-${state}-1332.png`),
-      });
-      await body((selector) => boxesOf(page, selector));
+/** The state in a window 1332 by 1011, and the boxes a selector names there. */
+const at1332 = (
+  state: string,
+  body: (find: (selector: string) => Promise<Box[]>) => Promise<void>,
+) =>
+  on(`/workbench/shell?state=tasks/${state}`, async (page) => {
+    await page.setViewportSize({ width: 1332, height: 1011 });
+    await page.getByRole("tablist", { name: "Tasks by state" }).waitFor();
+    await settled(page);
+    await page.screenshot({
+      path: join(SHOTS, `next-tasks-${state}-1332.png`),
     });
+    await body((selector) => boxesOf(page, selector));
+  });
 
+it("AC3: a long trigger beside a wait and its time stay on the one line of the row", async () => {
+  await at1332("long-facts", async (find) => {
+    const [row, facts, ages] = await Promise.all([
+      firstOf(find('.ofs-long-link[href$="/t-heal"]')),
+      find('.ofs-long-link[href$="/t-heal"] > .ofs-long-facts > *'),
+      find(".ofs-long-age"),
+    ]);
+    expect(row.height).toBe(58);
+    expect(facts).toHaveLength(6);
+    const middles = facts.map(({ y, height }) => Math.round(y + height / 2));
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(3);
+    for (const [at, { x }] of facts.entries()) {
+      const before = facts[at - 1];
+      if (before !== undefined) expect(x).toBeGreaterThan(rightOf(before));
+    }
+    expect(new Set(ages.map((age) => Math.round(rightOf(age)))).size).toBe(1);
+    // When it goes on is not cut.
+    const [time, pill] = await Promise.all([
+      firstOf(find(".ofs-long-when")),
+      firstOf(find('[href$="/t-heal"] .ofs-long-plain')),
+    ]);
+    expect(rightOf(time)).toBeLessThan(rightOf(pill));
+  });
+});
+
+describe("the design's sizes, in a window 1332 by 1011", () => {
   it("the tabs are 28 high and 2 apart, and the first begins 2 before the title", async () => {
     await at1332("one-of-each", async (find) => {
       const title = await firstOf(find("main h1"));

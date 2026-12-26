@@ -22,6 +22,7 @@ const { on, factory } = servedShell();
 const STATES: [state: string, words: RegExp][] = [
   ["machine", /Online · pid 48213/],
   ["machine-refused", /fix-tests|Fix tests/],
+  ["machine-slots-unread", /Cannot be read/],
   ["agents", /CLAUDE_CODE_OAUTH_TOKEN; ANTHROPIC_API_KEY set and not passed/],
   ["agents-nothing", /Program not found/],
   ["gates", /release-desk-bot/],

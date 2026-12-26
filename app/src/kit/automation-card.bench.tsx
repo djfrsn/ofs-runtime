@@ -18,7 +18,7 @@ const end = (on: boolean) => (
       Run now
     </Button>
     <EndRule />
-    <Switch label="On" checked={on} onChange={() => undefined} />
+    <Switch label={on ? "On" : "Off"} checked={on} onChange={() => undefined} />
   </>
 );
 

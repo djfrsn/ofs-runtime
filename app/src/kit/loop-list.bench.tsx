@@ -20,8 +20,8 @@ const row = (title: string, on: boolean, more: Partial<LoopRow> = {}) => ({
   toggle: (
     <Switch
       bare
-      label="On"
-      aria-label={`On: ${title}`}
+      label={on ? "On" : "Off"}
+      aria-label={`${on ? "On" : "Off"}: ${title}`}
       checked={on}
       onChange={() => undefined}
     />

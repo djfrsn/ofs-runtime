@@ -42,7 +42,9 @@ its own. Its parent is the tested commit, and it changes these lines and nothing
 
 The release compares the two commits before it tags, and tags nothing when anything else differs. No
 branch gets that commit. So the files on main go on saying the version they said, and the tags are what
-says which version is the last. To compare a release yourself: `git diff v0.3.1^ v0.3.1`.
+says which version is the last. The control room shows the newest release its build is at or after:
+`npm run build` asks git for it (`scripts/build-release.mjs`) and writes `dist/app/release.json`. A checkout
+without the tags shows the version of its files, and so does `ofs --version` everywhere. To compare a release yourself: `git diff v0.3.1^ v0.3.1`.
 
 ## The number
 

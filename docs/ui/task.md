@@ -1035,7 +1035,7 @@ has it. A level the page does not know has no bars.
 ### The name of a model
 
 The page calls a model by its everyday name, made from its id by one rule
-(`src/model/model-name.ts`, which the server uses too): `claude-sonnet-5-5` is "Sonnet 5.5",
+(`app/src/kit/model-name.ts`; the server sends ids): `claude-sonnet-5-5` is "Sonnet 5.5",
 `gpt-5.6-luna` is "GPT-5.6 Luna", `gemini-4-carbon` is "Gemini Carbon", `kimi-k3` is "Kimi K3". The
 id is the title of the name. The rule names the families it knows; an id of any other stays as it is, and so does
 every id in a file that is shown and in a command that is copied. So it is on every page.
@@ -1365,7 +1365,7 @@ command under them.
 
 **Whom it goes to** is the name at the head of the box, with what that worker is doing beside it:
 "Working now", "Worked 24m ago" or "Not started". The name is a menu of every worker of the task's
-blueprint, each with its icon, the mark of its agent, the everyday name of its model and what it is doing.
+blueprint, each with its icon, the mark of its agent, the everyday name of its model, with its id as the title, and what it is doing.
 A worker is named as a stage is, `lifecycle-worker` as "Lifecycle worker"; its id is the title, and stands as it is in a command. Until
 a person chooses one, the box writes to the worker of the agent stage the task entered last, and before an
 agent has worked to the first worker whose agent has a stage. Words that stand in the box stay in it for the
@@ -1406,7 +1406,7 @@ The answer of `/api/task/<id>/messages` holds too:
   `never-delivered` because the task ended first. `noTurnAhead` is true of one that waits for a worker the task
   gives no further turn ([`execution.md`](../execution.md#a-persons-message-to-a-running-task)).
 - `workers`, each worker of the blueprint the task runs under: `name`; `stages`, those its agent works in, so none that is a command;
-  `adapter`, its agent; `model`, by its everyday name;
+  `adapter`, its agent; `model`, by its id;
   `state`, which is `working` while a turn of it runs, `idle` with `lastWorkedAt`, or `not-started`;
   and `takesMessageInTurn`. Model and agent are those of its last turn, and before its first turn
   those this machine's roles give it. `takesMessageInTurn` is what the runtime knows of that kind of agent

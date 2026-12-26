@@ -12,7 +12,11 @@ export const EACH_NOW = [
     state: "Agent working",
     time: "14m",
     now: "Running tests · 8s ago",
-    who: { text: "Implementer · Opus 5.6", adapter: "claude-code" },
+    who: {
+      text: "Implementer · Opus 5.6",
+      adapter: "claude-code",
+      model: "claude-opus-5-6",
+    },
   },
   {
     tone: "quiet",
@@ -20,7 +24,11 @@ export const EACH_NOW = [
     state: "Agent quiet",
     time: "6m",
     now: "Last ran tests",
-    who: { text: "Implementer · Opus 5.6 · turn 21m", adapter: "claude-code" },
+    who: {
+      text: "Implementer · Opus 5.6 · turn 21m",
+      adapter: "claude-code",
+      model: "claude-opus-5-6",
+    },
   },
   {
     tone: "run",
@@ -43,7 +51,11 @@ export const EACH_NOW = [
     state: "Fixing a failed check",
     time: "3m",
     now: "browser · attempt 2/3",
-    who: { text: "Implementer · Opus 5.6", adapter: "claude-code" },
+    who: {
+      text: "Implementer · Opus 5.6",
+      adapter: "claude-code",
+      model: "claude-opus-5-6",
+    },
   },
   {
     tone: "run",
@@ -51,7 +63,11 @@ export const EACH_NOW = [
     state: "In review",
     time: "5m",
     now: "Round 2",
-    who: { text: "Reviewer · GPT-6.3 Astra", adapter: "codex" },
+    who: {
+      text: "Reviewer · GPT-6.3 Astra",
+      adapter: "codex",
+      model: "gpt-6.3-astra",
+    },
   },
   {
     tone: "run",
@@ -59,7 +75,11 @@ export const EACH_NOW = [
     state: "Sent back by review",
     time: "4m",
     now: "3 points",
-    who: { text: "Implementer · Opus 5.6", adapter: "claude-code" },
+    who: {
+      text: "Implementer · Opus 5.6",
+      adapter: "claude-code",
+      model: "claude-opus-5-6",
+    },
   },
   {
     tone: "wait",
@@ -185,7 +205,7 @@ export const LONG_NOW = [
     time: "yesterday",
     now: UNBROKEN,
     count: { done: 118, of: 240 },
-    who: { text: LONG, adapter: "claude-code" },
+    who: { text: LONG, adapter: "claude-code", model: UNBROKEN },
   },
   { tone: "you", icon: "you", state: "Waiting on you", time: "3d", now: LONG },
 ] as const;

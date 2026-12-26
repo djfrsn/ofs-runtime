@@ -2,8 +2,10 @@
 :root {
   /* The mark of a pull request with its number, and its checks, to the end of the row. */
   --ofs-size-long-pull: 156px;
-  /* The least room of a name before its facts go under it, in a row that says its states too. */
+  /* The least room of a name in a wide window, and in a narrow one in a row that says its states too. */
   --ofs-size-long-name-states: 200px;
+  /* The least of a pill and of how a task began, where a row is short of room: a mark. */
+  --ofs-size-long-start: 28px;
   /* A row's name, and at its end what it cost and how old it is. */
   --ofs-text-long-name: 400 0.90625rem / 1.5 var(--ofs-font-sans); /* 14.5px */
   --ofs-text-long-figure:
