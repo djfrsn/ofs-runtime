@@ -9,6 +9,7 @@ import { readCriteria, readCriteriaText } from "../criteria-file.js";
 export interface QueueFlags {
   factory?: string;
   json?: boolean;
+  dryRun?: boolean;
   from?: string;
   title?: string;
   request?: string;

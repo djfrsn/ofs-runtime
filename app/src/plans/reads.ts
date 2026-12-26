@@ -128,9 +128,22 @@ const plansQuery = (ask: Ask, factory: string) =>
 export const plansAddress = (factory: string) =>
   `${pageAddress(factory, "tasks")}?tab=plans`;
 
+const searchOf = (address: string) =>
+  new URL(address, "http://control-room.invalid").searchParams;
+
 export const asksForPlans = (address: string) =>
-  new URL(address, "http://control-room.invalid").searchParams.get("tab") ===
-  "plans";
+  searchOf(address).get("tab") === "plans";
+
+/** The most tasks an address names; the first is where the list opens. */
+const MOST_NEW = 100;
+
+/** The queue, opened on tasks that were just committed to it. */
+export const newInQueue = (factory: string, keys: readonly string[]) =>
+  `${plansAddress(factory)}&${new URLSearchParams(keys.slice(0, MOST_NEW).map((key) => ["new", key]))}`;
+
+/** The tasks an address says are new in the queue. */
+export const newIn = (address: string): readonly string[] =>
+  searchOf(address).getAll("new");
 
 const keyOf = (factory: string) => `ofs-app-plans/${factory}`;
 

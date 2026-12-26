@@ -1,0 +1,322 @@
+@import "../kit/kit.css";
+@import "../styles/tokens/parts/task-window.css";
+
+.ofs-task-where > i {
+  margin: 0 var(--ofs-space-2);
+  color: var(--ofs-ink-400);
+  font-style: normal;
+}
+
+.ofs-task-place {
+  margin-inline-end: var(--ofs-size-count-gap);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-task-divider {
+  height: var(--ofs-size-task-divider);
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-node);
+  margin: var(--ofs-pad-task-divider);
+}
+
+.ofs-task-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--ofs-pad-task-title);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-task-title-gap);
+}
+
+.ofs-task-title[data-removed] > .kit-big-title {
+  color: var(--ofs-ink-500);
+  text-decoration: line-through;
+}
+
+.ofs-task-columns {
+  display: grid;
+  align-items: start;
+  gap: var(--ofs-size-task-columns-gap);
+  grid-template-columns: minmax(0, 1fr) var(--ofs-size-task-aside);
+}
+
+.ofs-task-main,
+.ofs-task-text {
+  display: grid;
+  gap: var(--ofs-space-8);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-task-main {
+  max-width: var(--ofs-size-task-text);
+  font: var(--ofs-text-task);
+  overflow-wrap: anywhere;
+}
+
+:is(.ofs-task, .ofs-task-aside, .ofs-task-request) :is(h3, ul, ol, p, dl, dd) {
+  margin: 0;
+}
+
+.ofs-task-main h3 {
+  margin: 0 0 var(--ofs-space-2);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+}
+
+.ofs-task-main h3 > span {
+  margin-inline-start: var(--ofs-space-1);
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-body-weight);
+}
+
+/* The request as it was written: its own headings are smaller than those of the window. */
+.ofs-task-request {
+  display: grid;
+  font: var(--ofs-text-task);
+  gap: var(--ofs-size-count-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-task-request :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-task-request
+  > :not(:first-child, [data-changed]):is(
+    [data-reads],
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6
+  ):is(:has(> :is(h1, h2, h3, h4, h5, h6)), :not([data-reads])) {
+  margin-top: var(--ofs-size-task-heading);
+}
+
+/* A document is as wide as the window, and its lines are as long as those of a request. */
+.ofs-task-document > .ofs-task-request {
+  max-width: var(--ofs-size-task-text);
+  overflow-wrap: anywhere;
+}
+
+.ofs-task-request > :is(ul, ol),
+.ofs-task-criteria {
+  display: grid;
+  padding: 0 0 0 var(--ofs-size-task-list);
+  gap: var(--ofs-size-task-item-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-task-criteria {
+  gap: var(--ofs-space-2);
+}
+
+.ofs-task-criteria > li::marker {
+  color: var(--ofs-ink-500);
+}
+
+:is(.ofs-task-request, .ofs-task-criteria) :not(pre) > code {
+  padding: var(--ofs-pad-task-code);
+  border-radius: var(--ofs-size-task-code-corner);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+}
+
+.ofs-task-request pre {
+  overflow: auto;
+  padding: var(--ofs-space-3);
+  border-radius: var(--ofs-radius-md);
+  margin: 0;
+  background: var(--ofs-surface-muted);
+  font: var(--ofs-text-mono-code);
+}
+
+.ofs-task-request pre > code {
+  font: inherit;
+}
+
+/* What was there before is red, what is there now is green; each is also said. */
+.ofs-task [data-changed] {
+  padding: var(--ofs-pad-task-line);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-task [data-changed="before"] {
+  background: var(--ofs-status-fail-bg);
+}
+
+.ofs-task li[data-changed] {
+  padding-inline-start: var(--ofs-size-task-list);
+  margin-inline-start: calc(-1 * var(--ofs-size-task-list));
+  list-style: none;
+}
+
+.ofs-task-bare {
+  display: grid;
+  justify-items: start;
+  padding: var(--ofs-pad-task-bare);
+  border: var(--ofs-border-width) dashed var(--ofs-line-group);
+  border-radius: var(--ofs-radius-xl);
+  font: var(--ofs-text-body);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-task-changes > dl {
+  display: grid;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-task-changes > dl > div {
+  display: grid;
+  gap: var(--ofs-space-1);
+}
+
+.ofs-task-changes dt {
+  font: var(--ofs-text-label);
+}
+
+/* Beside the text. */
+.ofs-task-aside {
+  position: sticky;
+  top: 0;
+  display: grid;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-task-aside-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-task-aside h3 {
+  margin: 0 0 var(--ofs-size-count-gap);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-task-aside ul {
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-task-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ofs-size-task-item-gap);
+}
+
+.ofs-task-chips > li {
+  max-width: 100%;
+}
+
+.ofs-task-aside .ofs-task-chip {
+  min-height: var(--ofs-size-hit);
+}
+
+.ofs-task-aside .ofs-task-documents {
+  display: grid;
+  margin: var(--ofs-pad-task-document-out);
+}
+
+.ofs-task-documents button {
+  display: flex;
+  width: 100%;
+  min-height: var(--ofs-size-task-document);
+  align-items: center;
+  padding: var(--ofs-pad-task-document);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: none;
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.ofs-task-documents button > .kit-icon {
+  flex: none;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-task-documents button:hover {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-task-aside > dl {
+  display: grid;
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-task-aside > dl > div {
+  display: grid;
+  grid-template-columns: var(--ofs-size-task-label) minmax(0, 1fr);
+}
+
+.ofs-task-aside dt {
+  color: var(--ofs-ink-500);
+}
+
+.ofs-task-aside dd {
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-task-aside dd > a {
+  color: inherit;
+}
+
+.ofs-task-acts {
+  display: grid;
+  justify-items: start;
+  gap: var(--ofs-space-2);
+}
+
+/* A document has the whole window: its frame is as high as what is left of it. */
+.ofs-task-document {
+  display: flex;
+  box-sizing: border-box;
+  min-height: 100%;
+  flex-direction: column;
+  gap: var(--ofs-space-4);
+}
+
+.ofs-task-document > .ofs-documents-frame {
+  flex: 1;
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xl);
+}
+
+/* Without the room beside it, what belongs to the task stands under its text. */
+@container style(--ofs-task-stacked: 1) {
+  .ofs-task-columns {
+    gap: var(--ofs-size-task-stacked-gap);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ofs-task-aside {
+    position: static;
+    padding-top: var(--ofs-size-task-aside-gap);
+    border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  }
+}
+
+@container style(--ofs-phone: 1) {
+  .ofs-task-where {
+    display: none;
+  }
+
+  .ofs-task-aside .ofs-task-chip,
+  .ofs-task-documents button,
+  .ofs-task .kit-button {
+    min-height: var(--ofs-size-task-hit);
+  }
+}

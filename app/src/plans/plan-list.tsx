@@ -1,10 +1,17 @@
-/** The queue, and every plan of a factory in order, the current one open. It reads and changes nothing. */
-import type { ReactNode } from "react";
+/** The queue, and every plan of a factory in order, the current one open. The window of a task opens over it. */
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import { Command } from "../kit/command.tsx";
 import { Content, Unavailable } from "../kit/data-state.tsx";
 import { numberText } from "../kit/format.ts";
 import { addressOf } from "../kit/place.ts";
 import { taskAddress } from "../shell/address.ts";
+import { useServices } from "../shell/services.ts";
 import { type Folds, groupKey, planKey, useFolds } from "./folds.ts";
 import { foldsOver, lanesOf } from "./lanes.ts";
 import {
@@ -32,14 +39,18 @@ import {
   VersionTag,
 } from "./plan-parts.tsx";
 import { rowOf, usePlaces } from "./places.ts";
+import { useQueueActs } from "./queue-acts.ts";
+import { type QueueData, useQueue } from "./queue-reads.ts";
 import { Queue } from "./queue.tsx";
 import {
   type GroupData,
+  newIn,
   type PlanData,
   type PlansData,
   type TaskData,
   usePlans,
 } from "./reads.ts";
+import { TaskWindow, useOpened } from "./task-window.tsx";
 import { type Around, WaitList, Waits } from "./waits.tsx";
 import "./plans.css";
 
@@ -104,7 +115,18 @@ function Task(props: {
         <Mark of={state} />
         <span className="ofs-plans-task-name">
           {task.task === undefined ? (
-            <span>{title}</span>
+            around.holds(key) ? (
+              <button
+                type="button"
+                className="ofs-plans-to"
+                data-opens={key}
+                onClick={({ currentTarget }) => around.read(key, currentTarget)}
+              >
+                {title}
+              </button>
+            ) : (
+              <span>{title}</span>
+            )
           ) : (
             <a
               className="ofs-plans-to"
@@ -321,17 +343,38 @@ function foldsIn(plans: readonly PlanData[], key: string): string[] {
     : [planKey(plan), groupKey(plan, group.group)];
 }
 
+/** The tasks the address says a commit has just brought. */
+function useFresh(): ReadonlySet<string> {
+  const { addresses } = useServices();
+  const address = useSyncExternalStore(addresses.follow, addresses.current);
+  return useMemo(() => new Set(newIn(address)), [address]);
+}
+
+/** The window of a task over the list; without the queue there is none. */
+function Window(props: {
+  readonly factory: string;
+  readonly queue: QueueData;
+  readonly of: ReturnType<typeof useOpened>;
+}) {
+  const acts = useQueueActs(props.factory);
+  return <TaskWindow {...props} acts={acts} />;
+}
+
 function Listing(props: {
   readonly factory: string;
   readonly data: PlansData;
 }) {
   const { factory, data } = props;
+  const { data: held } = useQueue(factory);
   const { unread } = data;
   const plans = data.plans ?? [];
   const folds = useFolds(plans);
   const byKey = new Map(plans.flatMap(tasksOf).map((task) => [task.key, task]));
   const { root, marked, go } = usePlaces();
   const lanes = lanesOf(data.queue, byKey);
+  const fresh = useFresh();
+  const of = useOpened(root);
+  const keys = new Set(held?.tasks.map(({ key }) => key));
   const around: InList = {
     factory,
     folds,
@@ -342,8 +385,21 @@ function Listing(props: {
       folds.open(at === "plan" ? foldsIn(plans, key) : foldsOver(lanes, key));
       go(place);
     },
+    read: of.open,
+    holds: (key) => keys.has(key),
+    fresh,
     queued: new Set(lanes.flatMap(({ tasks }) => tasks.map(({ key }) => key))),
   };
+  const [first] = fresh;
+  // Once the first of them is there: the list opens on what was committed.
+  const ready = first !== undefined && around.queued.has(first);
+  const show = useEffectEvent((key: string) =>
+    around.show({ at: "queue", key }),
+  );
+  // Again only for another commit: a change of the queue does not bring the reader back.
+  useEffect(() => {
+    if (ready) show(first);
+  }, [ready, first]);
   return (
     <div className="ofs-plans" ref={root}>
       <Queue around={around} data={data} lanes={lanes} />
@@ -365,6 +421,7 @@ function Listing(props: {
           ))}
         </ol>
       )}
+      {held !== undefined && <Window factory={factory} queue={held} of={of} />}
     </div>
   );
 }

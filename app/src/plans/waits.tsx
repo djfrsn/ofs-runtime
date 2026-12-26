@@ -14,6 +14,12 @@ export interface Around {
   readonly marked: Place | undefined;
   /** Opens what a task is in, at one of its places, and brings the reader there. */
   readonly show: (place: Place) => void;
+  /** Opens a task the queue holds in its window. */
+  readonly read: (key: string, from: HTMLElement) => void;
+  /** Whether the queue holds the task, so that there is a window of it. */
+  readonly holds: (key: string) => boolean;
+  /** The tasks a commit has just brought. */
+  readonly fresh: ReadonlySet<string>;
 }
 
 /** The first by its name, and how many more, which open under the row. */

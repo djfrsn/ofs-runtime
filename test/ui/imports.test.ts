@@ -199,7 +199,11 @@ describe("imports of the acting folder", () => {
       "registry/registry: RegistryError",
       "registry/registry: mapCheckout",
       "registry/registry: registerFactory",
+      // The factory whose queue is changed (`act/queue.ts`), found as `ofs queue` finds it.
+      "registry/registry: selectFactory",
       "runtime/actor: personActor",
+      // The session a change of the queue is of, when an agent started the server.
+      "runtime/agent-marker: agentSession",
       "runtime/api: startTask",
       "runtime/ask-automation: askToRun",
       "runtime/automation-file: AutomationFileError",

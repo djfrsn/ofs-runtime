@@ -29,6 +29,22 @@
   inset: auto 0 0;
 }
 
+.ofs-plans-tab-count {
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-body-weight);
+}
+
+.ofs-plans-tab-news {
+  display: inline-block;
+  width: var(--ofs-size-plans-tab-news);
+  height: var(--ofs-size-plans-tab-news);
+  border-radius: var(--ofs-radius-pill);
+  margin-inline-start: var(--ofs-size-count-gap);
+  background: var(--ofs-accent);
+  vertical-align: middle;
+}
+
 /* The marks: each has a shape of its own as well as a colour. */
 .ofs-plans-mark {
   display: inline-flex;
@@ -996,6 +1012,13 @@
 
 /* On a phone the number, the bar and the key go, and what stands at a row's end goes under its name. */
 @container style(--ofs-phone: 1) {
+  .ofs-plans-tabs > a {
+    display: flex;
+    min-height: var(--ofs-size-plans-jump-phone);
+    align-items: center;
+    gap: var(--ofs-space-1);
+  }
+
   .ofs-plans-head > :is(.ofs-plans-place, .ofs-plans-bar),
   .ofs-plans-way > .ofs-plans-bar,
   .ofs-plans-tag-number,

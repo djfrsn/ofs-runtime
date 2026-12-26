@@ -43,6 +43,7 @@ import {
   BenchStartBody,
 } from "../../act-bench.js";
 import { QA_PATH, QaBody } from "../../act-qa.js";
+import { QUEUE_ACT_PATH, QUEUE_ACTS, QueueAct } from "../../act-queue.js";
 import { LABEL_PATH, LabelBody } from "../../act-label.js";
 import { DismissBody, DISMISS_PATH } from "../../act-improve.js";
 import {
@@ -80,6 +81,7 @@ import { labelFor } from "./label.js";
 import { dismissFor } from "./improve.js";
 import { ActRefused, refusal } from "./refused.js";
 import { qaFor } from "./qa.js";
+import { changeQueueFor } from "./queue.js";
 import { disableFor, enableFor } from "./plugins.js";
 import { registerFor } from "./register.js";
 import { actOnRunner, type RunnerStart } from "./runner.js";
@@ -196,6 +198,19 @@ export function mountAct(
       body,
     ),
   );
+  // A change of the queue (docs/queue.md): an agent may make one too, as on the command line.
+  for (const kind of QUEUE_ACTS)
+    app.post(`${QUEUE_ACT_PATH}/${kind}`, async (c) => {
+      const body = bodyIn(QueueAct, withAct(await c.req.text(), kind));
+      try {
+        return c.json(
+          await changeQueueFor(env, starterOf(c.get("identity"), false), body),
+        );
+      } catch (error) {
+        if (error instanceof ActRefused) return refusal(error);
+        throw error;
+      }
+    });
   // The act is named by the address, so a request is to one command and its body cannot say another.
   for (const kind of TASK_ACTS)
     app.post(`${TASK_ACT_PATH}/${kind}`, async (c) => {

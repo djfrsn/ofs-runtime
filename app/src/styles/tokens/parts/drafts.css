@@ -1,0 +1,52 @@
+/* Layer 3, for one part: what `plans/drafts.css` alone uses. */
+:root {
+  --ofs-size-drafts-head: 34px;
+  --ofs-pad-drafts-row: 8px 18px;
+  --ofs-pad-drafts-row-phone: 12px 14px;
+  --ofs-size-drafts-row: 56px;
+  --ofs-size-drafts-when: 140px;
+  --ofs-size-drafts-changes: 96px;
+  --ofs-size-drafts-row-gap: 3px 10px;
+  --ofs-pad-drafts-none: 44px 16px;
+  --ofs-size-drafts-bone: 12px;
+  --ofs-size-drafts-hit: 44px; /* what a finger must hit */
+  --ofs-size-drafts-back: 30px;
+  --ofs-size-drafts-pill: 20px;
+  --ofs-size-draft-about: 640px;
+  --ofs-text-draft-name: 600 1.25rem / 1.4 var(--ofs-font-sans); /* 20px */
+  --ofs-size-draft-rename: 380px;
+  --ofs-pad-draft-facts: 6px 0 16px;
+  --ofs-size-draft-facts-gap: 4px 14px;
+  --ofs-pad-draft-changes: 8px 8px 8px 16px;
+  --ofs-pad-draft-features: 8px 14px 14px;
+  --ofs-pad-draft-features-phone: 4px 8px 12px;
+  --ofs-size-draft-feature: 300px; /* the least; as many stand beside each other as fit */
+  --ofs-size-draft-row: 42px;
+  --ofs-radius-draft-feature: 11px;
+  --ofs-size-draft-grip: 28px;
+  --ofs-size-draft-grip-height: 34px;
+  --ofs-size-draft-top: 30px;
+  --ofs-size-draft-mark: 16px; /* `plans.css` draws it */
+  --ofs-size-draft-rail: 24px; /* one step in: from the middle of a mark to the next one's */
+  --ofs-size-draft-turn: 14px;
+  --ofs-size-draft-wire: 1.6px;
+  --ofs-pad-draft-row: 6px 0 6px 9px;
+  --ofs-pad-draft-chip: 1px 9px 1px 5px;
+  --ofs-size-draft-chip: 24px;
+  --ofs-size-draft-chip-mark: 12px;
+  --ofs-size-draft-chip-pip: 4px;
+  --ofs-size-draft-line: 3px;
+  --ofs-size-draft-line-in: 10px;
+  --ofs-size-draft-line-dot: 9px;
+  --ofs-fade-draft-lifted: 0.38;
+  --ofs-size-draft-ghost: 300px;
+  --ofs-pad-draft-ghost: 9px 12px;
+  --ofs-pad-draft-ghost-at: 12px 0 0 14px;
+  --ofs-size-commit-row: 40px;
+  --ofs-radius-commit-row: 9px;
+  --ofs-pad-commit-row: 0 14px;
+  --ofs-size-commit-lanes: 220px;
+  --ofs-size-commit-seat: 34px;
+  --ofs-pad-commit-seat: 5px 9px;
+  --ofs-size-commit-seats-gap: 5px;
+}

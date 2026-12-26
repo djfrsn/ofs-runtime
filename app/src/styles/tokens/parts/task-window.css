@@ -1,0 +1,31 @@
+/* Layer 3, for one part: what `plans/task-window.css` alone uses. */
+:root {
+  --ofs-pad-task-title: 0 0 20px;
+  --ofs-size-task-title-gap: 6px 12px;
+  --ofs-size-task-aside: 248px;
+  --ofs-size-task-columns-gap: 48px;
+  --ofs-size-task-stacked-gap: 30px;
+  --ofs-size-task-text: 700px; /* as wide as the drawing's 74 characters */
+  --ofs-text-task: 400 0.9375rem / 1.6 var(--ofs-font-sans); /* 15px */
+  --ofs-size-task-list: 24px;
+  --ofs-pad-task-line: 3px 8px;
+  --ofs-size-task-item-gap: 5px;
+  --ofs-size-task-heading: 14px;
+  --ofs-pad-task-code: 1px 5px;
+  --ofs-size-task-code-corner: 5px;
+  --ofs-size-task-aside-gap: 22px;
+  --ofs-size-task-label: 76px;
+  --ofs-size-task-document: 32px;
+  --ofs-pad-task-document: 4px 7px;
+  --ofs-pad-task-document-out: 0 -7px;
+  --ofs-pad-task-bare: 18px 20px;
+  --ofs-size-task-divider: 18px;
+  --ofs-pad-task-divider: 0 6px;
+  --ofs-size-task-hit: 44px;
+}
+
+@media (width < 960px) {
+  :root {
+    --ofs-task-stacked: 1;
+  }
+}

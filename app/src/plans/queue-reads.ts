@@ -1,0 +1,238 @@
+/**
+ * What the control room reads of a factory's queue (`GET /api/factory/<id>/queue`, `QueueView` of
+ * the runtime): the drafts, and every task with its request, criteria and documents. What a commit
+ * or a move would do is asked of the server too, and never worked out here.
+ */
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from "@tanstack/react-query";
+import { z } from "zod";
+import type { Ask } from "../data/reads.ts";
+import { pageAddress } from "../shell/address.ts";
+import { useServices } from "../shell/services.ts";
+
+const Document = z.object({
+  name: z.string(),
+  title: z.string(),
+  kind: z.enum(["html", "markdown", "text"]),
+  size: z.number(),
+  sha256: z.string(),
+});
+
+const Content = z.object({
+  title: z.string(),
+  request: z.string(),
+  criteria: z.array(z.string()),
+  documents: z.array(Document),
+  after: z.array(z.string()),
+  files: z.array(z.string()),
+  branch: z.string().nullable(),
+  on: z.string().nullable(),
+  feature: z.string().nullable(),
+  note: z.string().nullable(),
+});
+
+const Task = Content.extend({
+  key: z.string(),
+  state: z.enum([
+    "draft",
+    "queued",
+    "started",
+    "landed",
+    "failed",
+    "cancelled",
+    "dropped",
+  ]),
+  taskId: z.string().nullable(),
+  paused: z.boolean(),
+  place: z
+    .object({
+      lane: z.string().optional(),
+      pool: z.literal(true).optional(),
+      backlog: z.literal(true).optional(),
+      draft: z.string().optional(),
+    })
+    .optional(),
+  waitsFor: z.array(
+    z.object({
+      key: z.string(),
+      title: z.string().optional(),
+      landed: z.boolean(),
+      dropped: z.boolean().optional(),
+    }),
+  ),
+  needsDetails: z.boolean(),
+  news: z.enum(["new", "changed", "removed"]).optional(),
+  removed: z.boolean().optional(),
+  /** What each changed field said before. */
+  was: Content.partial().optional(),
+  /** An agent is writing it. */
+  editing: z.boolean().optional(),
+  editedAt: z.string().optional(),
+});
+
+const Draft = z.object({
+  id: z.string(),
+  name: z.string(),
+  about: z.string().nullable(),
+  /** In their order. */
+  tasks: z.array(z.string()),
+  news: z.object({ new: z.number(), changed: z.number(), removed: z.number() }),
+  /** An agent is editing it. */
+  editing: z.boolean(),
+  editedAt: z.string().optional(),
+});
+
+export const Queue = z.object({
+  now: z.string(),
+  factory: z.object({ id: z.string(), name: z.string() }),
+  /** What an act names as the state it rests on. */
+  version: z.number(),
+  lanes: z.array(
+    z.object({
+      name: z.string(),
+      paused: z.boolean(),
+      tasks: z.array(z.string()),
+    }),
+  ),
+  pool: z.object({ tasks: z.array(z.string()) }).optional(),
+  backlog: z.array(z.string()),
+  drafts: z.array(Draft),
+  tasks: z.array(Task),
+});
+
+const Preview = z.object({
+  version: z.number(),
+  moved: z.array(z.string()),
+  /** The waiting tasks of the lane, as they would stand. */
+  order: z.array(z.string()),
+});
+
+const Steps = z.object({
+  steps: z.array(
+    z.object({
+      to: z.enum(["top", "up", "down", "end"]),
+      /** What would come along. */
+      moved: z.array(z.string()),
+    }),
+  ),
+});
+
+export type QueueData = z.infer<typeof Queue>;
+export type DraftData = z.infer<typeof Draft>;
+export type QueuedTask = z.infer<typeof Task>;
+export type DocumentData = z.infer<typeof Document>;
+export type PreviewData = z.infer<typeof Preview>;
+export type StepData = z.infer<typeof Steps>["steps"][number];
+
+export const queuePath = (factory: string) =>
+  `/api/factory/${encodeURIComponent(factory)}/queue`;
+
+/** The address of a document of a task; its contents are in it, so that it is read again once they change. */
+export const queuedDocumentPath = (
+  factory: string,
+  key: string,
+  { name, sha256 }: DocumentData,
+) =>
+  `${queuePath(factory)}/task/${encodeURIComponent(key)}/document/${encodeURIComponent(name)}?of=${sha256.slice(0, 12)}`;
+
+export interface CommitWhere {
+  readonly draft: string;
+  /** None for a queue that is one pool. */
+  readonly lane: string | undefined;
+  readonly front: boolean;
+}
+
+export const previewPath = (
+  factory: string,
+  { draft, lane, front }: CommitWhere,
+) => {
+  const asked = new URLSearchParams({ draft });
+  if (lane !== undefined) asked.set("lane", lane);
+  if (front) asked.set("front", "1");
+  return `${queuePath(factory)}/commit?${asked}`;
+};
+
+export const stepsPath = (factory: string, keys: readonly string[]) =>
+  `${queuePath(factory)}/steps?${new URLSearchParams(keys.map((key) => ["key", key]))}`;
+
+async function read<Data>(
+  ask: Ask,
+  path: string,
+  schema: z.ZodType<Data>,
+): Promise<Data> {
+  const reply = await ask(path);
+  if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
+  return schema.parse(await reply.json());
+}
+
+/** Every change of the queue is told as `plans`, and a task that starts or ends as `gates`. */
+const follows = (factory: string) => ({
+  follows: [
+    { factory, kind: "plans" as const },
+    { factory, kind: "gates" as const },
+  ],
+});
+
+export const queueKey = (factory: string) => ["queue", factory] as const;
+
+/** The mark of an agent's writing ends by the clock, and no change of the queue tells of that. */
+const EDITING_MS = 15_000;
+
+export const queueQuery = (ask: Ask, factory: string) =>
+  queryOptions({
+    queryKey: queueKey(factory),
+    queryFn: () => read(ask, queuePath(factory), Queue),
+    meta: follows(factory),
+    refetchInterval: ({ state }) =>
+      state.data?.drafts.some(({ editing }) => editing) ? EDITING_MS : false,
+    retry: false,
+  });
+
+export function useQueue(factory: string) {
+  const { ask } = useServices();
+  return useQuery(queueQuery(ask, factory));
+}
+
+/** Where the tasks of a draft would sit; the last answer stands until the next one is here. */
+export function usePreview(
+  factory: string,
+  where: CommitWhere,
+  asks: { readonly on: boolean },
+) {
+  const { ask } = useServices();
+  const path = previewPath(factory, where);
+  return useQuery({
+    queryKey: [...queueKey(factory), path],
+    queryFn: () => read(ask, path, Preview),
+    enabled: asks.on,
+    meta: follows(factory),
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+/** The steps these tasks can take where they stand. */
+export const readSteps = async (
+  ask: Ask,
+  factory: string,
+  keys: readonly string[],
+): Promise<readonly StepData[]> =>
+  (await read(ask, stepsPath(factory, keys), Steps)).steps;
+
+/** The drafts are a tab of the Tasks page, and each has an address in it. */
+export const draftsAddress = (factory: string, draft?: string) =>
+  `${pageAddress(factory, "tasks")}?tab=drafts${draft === undefined ? "" : `&draft=${encodeURIComponent(draft)}`}`;
+
+const searchOf = (address: string) =>
+  new URL(address, "http://control-room.invalid").searchParams;
+
+export const asksForDrafts = (address: string) =>
+  searchOf(address).get("tab") === "drafts";
+
+/** The draft an address names. */
+export const draftIn = (address: string) =>
+  searchOf(address).get("draft") ?? undefined;

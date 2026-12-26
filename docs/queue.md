@@ -2,11 +2,13 @@
 
 The queue of a factory holds the work that is planned: every task with its whole
 request, its acceptance criteria and its documents, in the order it is to be done. A person and their
-agents write it with [`ofs queue`](cli.md#the-queue), and the control room reads it.
+agents write it with [`ofs queue`](cli.md#the-queue). The control room shows it, and a draft can be tidied
+and committed [there](ui/tasks.md#the-drafts).
 
 **The runner starts what is in it.** While `ofs start` runs, each slot that frees goes to
 [the next ready task](#which-task-starts) of the lane whose turn it is. `ofs run` starts a task by hand as
-before. The control room has no page that changes the queue.
+before. The control room has no page yet that moves what stands in the queue, or that changes its lanes,
+pauses and slots.
 
 | File | What it does |
 | --- | --- |
@@ -21,6 +23,7 @@ before. The control room has no page that changes the queue.
 | `src/queue/history.ts` | Which changes are about a task |
 | `src/queue/write.ts` | The one way it is written |
 | `src/queue/view.ts`, `lane-views.ts` | The one way it is read, for the command and the control room |
+| `src/queue/preview.ts` | What a move or a commit would do, asked before it is done |
 | `src/queue/import.ts`, `export.ts`, `documents.ts` | Plans kept as files, YAML, documents |
 | `src/queue/plans.ts` | The queue as the tab Plans reads it |
 
@@ -157,7 +160,12 @@ until the commit.
 **A commit** puts the tasks at the end of a lane or at its front, in their order, and closes the draft. Tasks
 that were removed are deleted then. A commit is not stopped by an agent that is still writing, by changes
 nobody saw or by tasks that need details: it says so. A write to a closed draft is refused with the keys its tasks are queued under.
-Undoing the commit opens the draft again, as long as none of its tasks has started or ended.
+Undoing the commit opens the draft again, as long as none of its tasks has started or ended. While a runner
+is on, the first of them that is ready may start at once. `--dry-run` says where the tasks would sit and
+what would come along, and changes nothing.
+
+**No page writes a task.** The control room has no field for a task or its text, and its server takes none:
+agents write them, with the commands above.
 
 ## Changes
 
@@ -187,11 +195,14 @@ Backlog, the open drafts, and every task with where it stands, what it waits for
 and whether it can start. Each lane has the tasks that run, how many of them are in lent slots, and the
 task that is next with why it has not started. `nextFree` is the lane, or the other work, that gets the next slot
 that frees. `unplanned` is there while tasks outside the queue run or wait and no lane has that name. The text of a document is not in it; `ofs queue show <key> --document <name>`
-prints one. The live stream announces a change as `plans`.
+prints one, and `GET …/queue/task/<key>/document/<name>` serves one as the documents of a task are served.
+`GET …/queue/commit?draft=<id>&lane=<name>&front=1` answers as `ofs queue draft commit --dry-run` does, and
+`GET …/queue/steps?key=<key>` says which of the steps top, up, down and end would change something for these
+tasks, each with what would come along. The live stream announces a change as `plans`.
 
 **The tab Plans** reads the queue once a task is queued or a lane has a name, and [the branch
-`plans`](ui.md#the-plan-kept-as-files) until then. A queue that has only drafts does not count, and drafts
-are not in the tab. A committed draft is a plan there, by its name; tasks that came with none are in the plan "Queue".
+`plans`](ui.md#the-plan-kept-as-files) until then. A queue that has only drafts does not count: drafts have
+[a tab of their own](ui/tasks.md#the-drafts). A committed draft is a plan there, by its name; tasks that came with none are in the plan "Queue".
 
 ## Bringing in plans kept as files
 

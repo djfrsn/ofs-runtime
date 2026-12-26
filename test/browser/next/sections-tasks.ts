@@ -52,9 +52,35 @@ export const SECTIONS: DrawnSection[] = [
       "A plan file that cannot be read",
       "The plans, long names",
       "The plans are not here yet",
+      "The drafts",
+      "No draft",
+      "The drafts are not here yet",
+      "A draft an agent is changing",
+      "A draft without changes",
+      "A draft with no task yet",
+      "A draft of a queue without lanes",
+      "A draft the reader may not change",
+      "A draft, long names",
+      "The queue, opened on new tasks",
       "Loading",
       "Unavailable",
     ],
+  },
+  // What a draft and the window of a task are made of.
+  {
+    id: "action-menu",
+    surfaces: ["window"],
+    states: ["few", "long text"],
+  },
+  {
+    id: "copied",
+    surfaces: ["window"],
+    states: ["short text", "long text"],
+  },
+  {
+    id: "big-window",
+    surfaces: ["window"],
+    states: ["open", "long text", "opens over the page"],
   },
   // The parts of a page that is one long list.
   {

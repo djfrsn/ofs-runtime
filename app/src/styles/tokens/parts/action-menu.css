@@ -1,0 +1,6 @@
+/* Layer 3, for one part: what `kit/action-menu.css` alone uses. */
+:root {
+  --ofs-size-action-menu: 232px;
+  --ofs-size-action-gap: 10px;
+  --ofs-size-action-phone: 44px;
+}

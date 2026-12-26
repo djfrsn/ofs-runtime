@@ -21,7 +21,7 @@ import type { Route } from "../routes.js";
 import { findTask } from "./task.js";
 
 /** The name from the address: a usage error when it is not one, before anything is read. */
-function nameOf(raw: string): string {
+export function nameOf(raw: string): string {
   let decoded: string;
   try {
     decoded = decodeURIComponent(raw);

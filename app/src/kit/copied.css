@@ -1,0 +1,38 @@
+@import "./kit.css";
+@import "./field.css";
+@import "../styles/tokens/parts/copied.css";
+
+/* Also over a dialog. */
+.kit-copied-place {
+  z-index: 3;
+}
+
+.kit-copied {
+  display: grid;
+  width: var(--ofs-size-copied);
+  max-width: var(--ofs-size-copied-most);
+  padding: var(--ofs-pad-copied);
+  font: var(--ofs-text-lead);
+  outline: none;
+}
+
+.kit-copied > b {
+  display: flex;
+  align-items: center;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-size-count-gap);
+}
+
+.kit-copied > b > .kit-icon {
+  color: var(--ofs-status-ok);
+}
+
+.kit-copied > p {
+  margin: var(--ofs-size-pip-gap) 0 0;
+}
+
+.kit-copied > .kit-copied-text {
+  margin: var(--ofs-space-2) 0 0;
+  resize: none;
+}

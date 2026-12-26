@@ -2,41 +2,135 @@
  *   GET /api/factory/<id>/queue   the queue of the factory: its lanes, the Backlog, the drafts and
  *                                 every task with its details and what it waits for; what each lane
  *                                 runs, which task is next, and who gets the next free slot
+ *   GET …/queue/commit?draft=<id>&lane=<name>&front=1
+ *                                 where the tasks of a draft would sit (`ofs queue draft commit
+ *                                 --dry-run`)
+ *   GET …/queue/steps?key=<key>   the steps these tasks can take where they stand, each with what
+ *                                 would come along; `key` once for each
+ *   GET …/queue/task/<key>/document/<name>
+ *                                 one document of a task, served as a task's documents are
+ *                                 (`../api/documents.ts`)
  *
- * What `ofs queue list --json` prints (docs/queue.md). It follows the live message `plans`.
+ * The first is what `ofs queue list --json` prints (docs/queue.md). It follows the live message
+ * `plans`. None of them writes.
  */
+import type { Store } from "../../../exec/store.js";
+import { documentText } from "../../../queue/documents.js";
+import type { Facts } from "../../../queue/facts.js";
 import { machineOf } from "../../../queue/lane-views.js";
+import { QueueError } from "../../../queue/model.js";
+import { commitPreview, stepsOf } from "../../../queue/preview.js";
 import { factsFrom } from "../../../queue/read-facts.js";
-import { queueView } from "../../../queue/view.js";
+import { readQueue, queueView } from "../../../queue/view.js";
+import type { RegisteredFactory } from "../../../registry/config.js";
 import { runLimits } from "../../../runtime/factory-slots.js";
-import { refuseOtherSites } from "../http.js";
+import { nameOf } from "../api/documents.js";
+import {
+  askedByFrame,
+  HttpError,
+  refuseOtherSites,
+  sendDocument,
+} from "../http.js";
+import { NOTHING_LANDED } from "../plans/landed.js";
 import { factoryNamed, landedOf } from "../plans/route.js";
 import type { Route } from "../routes.js";
+
+interface Asked {
+  home: Parameters<Route["handle"]>[0]["ctx"]["home"];
+  entry: RegisteredFactory;
+  url: URL;
+  store: Store | undefined;
+  facts: Facts;
+}
+
+/** What is asked of the factory's queue: its store, and what landed and began. */
+async function asked(
+  { ctx, params, res, url }: Parameters<Route["handle"]>[0],
+  answer: (asked: Asked) => object,
+): Promise<object> {
+  // It starts git, so no page of another site may have a browser ask for it.
+  refuseOtherSites(res.req);
+  const entry = factoryNamed(ctx, params["id"] ?? "");
+  const { landed } = await landedOf(ctx, entry);
+  const { home } = ctx;
+  const store = home.storeOrNone(entry);
+  const { limits } = home.config();
+  const facts = factsFrom(landed, { entry, store, limits });
+  try {
+    return {
+      now: ctx.nowIso(),
+      factory: { id: entry.id, name: entry.name },
+      ...answer({ home, entry, url, store, facts }),
+    };
+  } catch (error) {
+    if (error instanceof QueueError) throw new HttpError(404, error.message);
+    throw error;
+  }
+}
 
 export const routes: Route[] = [
   {
     pattern: /^\/api\/factory\/(?<id>[^/]+)\/queue$/,
-    handle: async ({ ctx, params, res }) => {
-      // It starts git, so no page of another site may have a browser ask for it.
-      refuseOtherSites(res.req);
-      const entry = factoryNamed(ctx, params["id"] ?? "");
-      const { landed } = await landedOf(ctx, entry);
-      const { home } = ctx;
-      const store = home.storeOrNone(entry);
-      return {
-        now: ctx.nowIso(),
-        factory: { id: entry.id, name: entry.name },
-        ...queueView(
+    handle: (request) =>
+      asked(request, ({ home, entry, store, facts }) => {
+        const limits = runLimits(home.config(), (one) => home.tryStore(one));
+        const machine = machineOf(home.machine(), entry, store, limits);
+        return queueView(store, facts, machine);
+      }),
+  },
+  {
+    pattern: /^\/api\/factory\/(?<id>[^/]+)\/queue\/commit$/,
+    handle: (request) =>
+      asked(request, ({ url: { searchParams }, store, facts }) => {
+        const lane = searchParams.get("lane");
+        const { version, moved, notes, order } = commitPreview(
           store,
-          factsFrom(landed, { entry, store, limits: home.config().limits }),
-          machineOf(
-            home.machine(),
-            entry,
-            store,
-            runLimits(home.config(), (one) => home.tryStore(one)),
-          ),
-        ),
-      };
+          facts,
+          searchParams.get("draft") ?? "",
+          {
+            ...(lane !== null && { lane }),
+            front: searchParams.get("front") === "1",
+          },
+        );
+        return { version, moved, notes, order };
+      }),
+  },
+  {
+    pattern: /^\/api\/factory\/(?<id>[^/]+)\/queue\/steps$/,
+    handle: (request) =>
+      asked(request, ({ url: { searchParams }, store, facts }) => ({
+        steps: stepsOf(store, facts, searchParams.getAll("key")),
+      })),
+  },
+  {
+    // `.+`, as for the documents of a task: a name with a slash is refused by its own rule.
+    pattern:
+      /^\/api\/factory\/(?<id>[^/]+)\/queue\/task\/(?<key>[^/]+)\/document\/(?<name>.+)$/,
+    handle: ({ ctx, params, res }) => {
+      const name = nameOf(params["name"] ?? "");
+      const entry = factoryNamed(ctx, params["id"] ?? "");
+      const store = ctx.home.storeOrNone(entry);
+      const { limits } = ctx.home.config();
+      const facts = factsFrom(NOTHING_LANDED, { entry, store, limits });
+      const { tasks } = readQueue(store, facts);
+      const document = [...tasks]
+        .find(([key]) => encodeURIComponent(key) === params["key"])?.[1]
+        .documents.find((one) => one.name === name);
+      if (store === undefined || document === undefined)
+        throw new HttpError(404, "this task has no document of that name");
+      let text: string;
+      try {
+        text = documentText(store, document);
+      } catch {
+        throw new HttpError(
+          404,
+          "the text of this document is not in the factory's store",
+        );
+      }
+      sendDocument(res, document.kind, text, {
+        framed: askedByFrame(res.req),
+      });
+      return undefined;
     },
   },
 ];

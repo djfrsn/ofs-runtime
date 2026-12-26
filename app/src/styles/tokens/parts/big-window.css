@@ -1,0 +1,17 @@
+/* Layer 3, for one part: what `kit/big-window.css` alone uses. */
+:root {
+  --ofs-size-big-window: 1080px;
+  --ofs-size-big-height: 860px;
+  --ofs-size-big-beside: 48px;
+  --ofs-size-big-over: 64px;
+  --ofs-size-big-full: 24px;
+  --ofs-size-big-head: 52px;
+  --ofs-size-big-hit: 44px;
+  --ofs-radius-big-window: 16px;
+  --ofs-pad-big-head: 0 12px 0 28px;
+  --ofs-pad-big-head-phone: 0 6px 0 16px;
+  --ofs-pad-big-body: 26px 28px 44px;
+  --ofs-pad-big-body-phone: 20px 16px 40px;
+  --ofs-text-big-title: 700 1.4375rem / 1.3 var(--ofs-font-sans); /* 23px */
+  --ofs-text-big-title-tracking: -0.3px;
+}

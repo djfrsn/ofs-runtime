@@ -103,6 +103,17 @@ const PATHS = {
   // names a file and a repository with.
   document: "M4 2h5.33L12 4.67V14H4zM9.33 2v2.67H12",
   folder: "M2.33 4.33h4L7.67 6h6v6.67H2.33z",
+  // What moves a row of an ordered list, and the window over a page.
+  grip: [4, 8, 12]
+    .flatMap((y) => [ring(5.67, y, 0.4), ring(10.33, y, 0.4)])
+    .join(""),
+  dots: [3.67, 8, 12.33].map((x) => ring(x, 8, 0.4)).join(""),
+  top: "M3.33 3h9.34M8 13.33V6M4.67 9 8 5.67 11.33 9",
+  bottom: "M3.33 13h9.34M8 2.67v7.66M4.67 7 8 10.33 11.33 7",
+  higher: "M4 9.67l4-4 4 4",
+  fill: "M9.67 3H13v3.33M6.33 13H3V9.67M12.67 3.33l-4 4M3.33 12.67l4-4",
+  copy: "M5.67 5.67H13V13H5.67zM10.33 5.67V3H3v7.33h2.67",
+  bin: "M3 4.67h10M6.33 4.67V3h3.34v1.67M4.33 4.67 5 13h6l.67-8.33",
 };
 
 export type IconName = keyof typeof PATHS;

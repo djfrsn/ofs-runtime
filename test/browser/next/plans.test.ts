@@ -206,11 +206,15 @@ it("on a phone the lanes stand under each other, and each way is as large as a f
   });
 });
 
-it("AC4: a factory of the served home that keeps no plans has no tab and no row", async () => {
+it("AC4: a factory of the served home that keeps no plans has no tab Plans and no row", async () => {
   await on(`/${factory("storefront")}/tasks`, async (page) => {
     await page.locator(".ofs-long-link").first().waitFor();
     await settled(page);
-    expect(await page.locator(".ofs-plans-tabs").count()).toBe(0);
+    const tabs = page.locator(".ofs-plans-tabs a");
+    expect((await tabs.allTextContents()).map((name) => name.trim())).toEqual([
+      "Tasks",
+      "Drafts",
+    ]);
   });
   await on(`/${factory("storefront")}/dashboard`, async (page) => {
     await settled(page);

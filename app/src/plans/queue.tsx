@@ -49,12 +49,20 @@ function Row(props: { readonly around: Around; readonly task: TaskData }) {
     <li
       className="ofs-plans-next"
       data-mark={state}
-      {...rowOf({ at: "queue", key }, around.marked)}
+      {...rowOf({ at: "queue", key }, around.marked, around.fresh.has(key))}
     >
       <Mark of={state} />
       <div className="ofs-plans-next-body">
         {task.task === undefined ? (
-          <button type="button" className="ofs-plans-next-to" onClick={toPlan}>
+          <button
+            type="button"
+            className="ofs-plans-next-to"
+            data-opens={key}
+            onClick={({ currentTarget }) => {
+              if (around.holds(key)) around.read(key, currentTarget);
+              else toPlan();
+            }}
+          >
             {title}
           </button>
         ) : (

@@ -68,6 +68,9 @@ export interface Written {
   order?: string[];
 }
 
+/** Something was changed since the version a write rests on. */
+export class QueueChangedError extends QueueError {}
+
 export const editingNow = (store: Store) =>
   store.queue.editing(store.now() - EDITING_MS);
 
@@ -93,7 +96,7 @@ function assertNewest(w: Writing, kind: ChangeKind | "seen"): void {
     );
   const since = store.queue.changes(from).filter(({ aside }) => !aside);
   if (since.length === 0) return;
-  throw new QueueError(
+  throw new QueueChangedError(
     `nothing was changed: this rests on version ${from}, and since then\n${since.map((one) => `  ${changeLine(one)}`).join("\n")}\nread it again (ofs queue list, or ofs queue draft show) and give --from ${version}`,
   );
 }

@@ -1,10 +1,10 @@
 /**
  * A short word about something that just happened. It goes by itself, so nothing else is in it but
- * a link to what it is about.
+ * a link to what it is about, or the one press that takes back what was just done.
  */
 import { Toast as Base } from "@base-ui/react/toast";
 import type { ReactNode, RefObject } from "react";
-import { IconButton } from "./button.tsx";
+import { Button, IconButton } from "./button.tsx";
 import { Icon } from "./icon.tsx";
 import { useInSight } from "./in-sight.ts";
 import { Link } from "./link.tsx";
@@ -21,6 +21,12 @@ interface ToastLink {
   readonly to: Place;
 }
 
+/** One thing to press, which closes the toast. */
+interface ToastAct {
+  readonly text: string;
+  readonly onPress: () => void;
+}
+
 export interface ToastMessage {
   readonly state: State;
   /** The word of the state, when its own does not fit: "Saved", not "Passed". */
@@ -29,6 +35,8 @@ export interface ToastMessage {
   readonly description?: string;
   /** Where the thing itself is: it is there after the toast has gone. */
   readonly link?: ToastLink;
+  /** What takes it back. */
+  readonly act?: ToastAct;
   /** A second toast with the same id takes the place of the first; nothing of the first is left. */
   readonly id?: string;
   /** Milliseconds until it goes; 0 keeps it. Base UI's 5 seconds without it. */
@@ -46,17 +54,18 @@ interface ToastData {
   readonly state: State;
   readonly word: string;
   readonly link: ToastLink | undefined;
+  readonly act: ToastAct | undefined;
   readonly inSight: number | undefined;
 }
 
 /** Shows a toast in the `ToastProvider` around the caller. */
 export function useToast(): (message: ToastMessage) => void {
   const { add } = Base.useToastManager<ToastData>();
-  return ({ state, word, id, title, description, link, ...time }) => {
+  return ({ state, word, id, title, description, link, act, ...time }) => {
     const { inSight } = time;
     const timeout = inSight === undefined ? time.timeout : 0;
     // Base UI lays a second toast with the same id over the first: what is not named here would stay.
-    const data = { state, word: wordOf(state, word), link, inSight };
+    const data = { state, word: wordOf(state, word), link, act, inSight };
     add({ id, title, description, timeout, data });
   };
 }
@@ -72,6 +81,7 @@ type Shown = ReturnType<
 
 function ToastCard({ toast }: { readonly toast: Shown }) {
   const { close } = Base.useToastManager<ToastData>();
+  const act = toast.data?.act;
   const held = useInSight({
     time: toast.data?.inSight,
     // Every message has data of its own, also one that takes the place of another.
@@ -96,6 +106,17 @@ function ToastCard({ toast }: { readonly toast: Shown }) {
         </div>
         {toast.data?.link !== undefined && <Link {...toast.data.link} />}
       </div>
+      {act !== undefined && (
+        <Button
+          size="small"
+          onClick={() => {
+            close(toast.id);
+            act.onPress();
+          }}
+        >
+          {act.text}
+        </Button>
+      )}
       <Base.Close
         aria-hidden={false}
         render={<IconButton label="Close" icon={<Icon name="close" />} />}

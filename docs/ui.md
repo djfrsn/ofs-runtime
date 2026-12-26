@@ -519,9 +519,9 @@ announces it on the event stream as `plans`, with the factory's id. A change of 
 A runner that stops is announced by nothing, so the page asks again every 30 seconds.
 
 **To remove it:** the queue reads the two branches with `read.ts`, `landed.ts`, `order.ts` and `route.ts` of
-`src/ui/server/plans/`, `test/ui/queue.test.ts` and `test/cli/queue.test.ts` use `plans-home.ts`, and
-`factory/release/plans.mjs`, for the releases of this repository, uses `read.ts`, `landed.ts` and `view.ts` as
-built: move what they need first. Then delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-queue.test.ts`,
+`src/ui/server/plans/`, `test/ui/queue.test.ts`, `test/cli/queue.test.ts` and `test/app/queue-helpers.ts` use
+`plans-home.ts`, and `factory/release/plans.mjs`, for the releases of this repository, uses `read.ts`, `landed.ts` and
+`view.ts` as built. The tab [Drafts](ui/tasks.md#the-drafts) is in `app/src/plans/` too: move what they need first. Then delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-queue.test.ts`,
 `test/ui/plans-home.ts`, `app/src/plans/`, `app/src/styles/tokens/parts/plans.css`, `test/browser/next/plans.test.ts` and this
 section, and take out what names them: the route in `routes.ts`, the watch in `live.ts`, the kind
 `plans` in `app/src/data/live.ts`, its test and `stale.ts`, `PlanTabs` in the Tasks page, `PlanWay` in
@@ -625,7 +625,8 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   commands that only read and fetch nothing; a request from another site is refused.
   `GET /api/factory/<id>/plans` reads [the plan kept as files](#the-plan-kept-as-files) and the
   messages of the default branch's commits in the same way, and `GET /api/factory/<id>/queue` reads
-  [the queue](queue.md#reading-it) with those messages.
+  [the queue](queue.md#reading-it) with those messages, as the two routes under it do that say what a commit
+  and what a move would do. A third serves a document of a queued task from the factory's store.
 - **Reads a factory's files only to draw its blueprint and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response, but for what an agent or a
@@ -952,6 +953,15 @@ the server polls nothing and starts no task. The answer is `does` (`poll` or `ta
 request that waits was made), `kept` (false when one waited already) and `runnerAlive`. An automation
 the factory does not have, and one that is off in its file when no person asks, are answered 422, an
 unknown factory 404, each with the command.
+
+**Changing the queue** is `POST /api/act/queue/<act>`, behind the same checks, for whoever may start a
+task. The acts are `move`, `drop`, `restore`, `undo`, `rename-draft`, `discard-draft`, `commit` and
+`seen`, each through the function its [`ofs queue`](cli.md#the-queue) command calls. Every body has `factory`
+(the id) and `from`, the [version](queue.md#changes) the page read, with the keys, the draft, the place or
+the number of the change it is about (`QueueAct`, `src/app/act-queue.ts`). **No act takes the text of a
+task**: a body with a field more is answered 400, an act of another name 404. What was changed since the
+page read it is not written over, but answered 409; what the queue refuses 422, an unknown factory 404, each
+with the command. What an agent's session does here is news in a draft, as from a terminal.
 
 **Writing an automation's file is a person's alone**, behind the same checks; a delegate, an agent's session
 and a worker get 403. The three acts go through `src/runtime/automation-file.ts`, write in the factory's folder and commit

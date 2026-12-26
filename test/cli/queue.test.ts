@@ -238,6 +238,25 @@ describe("ofs queue", () => {
   });
 });
 
+it("says with --dry-run what a move and a commit would do, and changes nothing", async () => {
+  const q = await shop();
+  await q.ok("add", "X-1", "--title", "One");
+  await q.ok("draft", "new", "Search");
+  await q.ok("draft", "add", "Search", "X-a", "--title", "A");
+  await q.ok("draft", "add", "Search", "X-b", "--title", "B");
+  const before = await q.list();
+  const move = await q.ok("move", "X-b", "--top", "--dry-run");
+  expect(move).toContain("nothing was changed. It would have moved X-b");
+  expect(move).toContain("\norder: X-b, X-a\n");
+  const asked = ["draft", "commit", "Search", "--front", "--dry-run"];
+  expect(JSON.parse(await q.ok(...asked, "--json"))).toMatchObject({
+    change: null,
+    version: before.version,
+    order: ["X-a", "X-b", "X-1"],
+  });
+  expect(await q.list()).toEqual(before);
+});
+
 it("prints what docs/cli.md shows", async () => {
   const cliDoc = new URL("../../docs/cli.md", import.meta.url);
   const [, section = ""] = readFileSync(cliDoc, "utf8").split(

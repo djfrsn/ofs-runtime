@@ -8,6 +8,7 @@ const all = (value: string, before: string[] = []): string[] => [
   value,
 ];
 const LANE = "the lane's name";
+const DRY_RUN = "say what it would do, and change nothing";
 
 /** The commands that rest on no version: those that read, and an agent's word that it is done. */
 const NO_VERSION: readonly QueueCall[] = [
@@ -102,7 +103,8 @@ function declareTasks(queue: Command, declare: Declare): void {
     )
     .option("--queue", "to the only lane, or to the queue when it has no lanes")
     .option("--front", "with --lane or --queue: at the front")
-    .option("--backlog", "to the Backlog, with what needs them");
+    .option("--backlog", "to the Backlog, with what needs them")
+    .option("--dry-run", DRY_RUN);
   declare(
     queue,
     "drop <key>",
@@ -206,7 +208,8 @@ function declareDrafts(queue: Command, declare: Declare): void {
     "draftCommit",
   )
     .option("--lane <lane>", `${LANE} (default: the only one)`)
-    .option("--front", "at the front of the lane");
+    .option("--front", "at the front of the lane")
+    .option("--dry-run", DRY_RUN);
   declare(
     draft,
     "discard <draft>",

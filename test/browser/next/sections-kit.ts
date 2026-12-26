@@ -170,9 +170,10 @@ export const SECTIONS: DrawnSection[] = [
       "ok, fail, run, warn, merge (five, the most shown at once)",
       "no description, long text",
       "with a link",
+      "with a press that takes it back",
       "arrives",
     ],
-    late: { part: ".kit-toast", count: 8 },
+    late: { part: ".kit-toast", count: 9 },
   },
   {
     id: "nav",

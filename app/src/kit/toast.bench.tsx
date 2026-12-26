@@ -33,6 +33,16 @@ const WITH_LINK: readonly ToastMessage[] = [
   },
 ];
 
+const WITH_ACT: readonly ToastMessage[] = [
+  {
+    id: "act",
+    state: "ok",
+    word: "Moved",
+    title: "Moved 3 tasks",
+    act: { text: "Undo", onPress: () => {} },
+  },
+];
+
 /** Shows its toasts once and keeps them. */
 function Shown(props: { readonly messages: readonly ToastMessage[] }) {
   const show = useToast();
@@ -95,6 +105,14 @@ const TOAST_STATES: readonly BenchState[] = [
     draw: () => (
       <Staged label="Toasts with a link">
         <Shown messages={WITH_LINK} />
+      </Staged>
+    ),
+  },
+  {
+    name: "with a press that takes it back",
+    draw: () => (
+      <Staged label="Toasts with a press">
+        <Shown messages={WITH_ACT} />
       </Staged>
     ),
   },

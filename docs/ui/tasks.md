@@ -263,10 +263,11 @@ the address. An old address of the tasks that names no factory leads to
 
 ## The plans
 
-A factory whose repository has [the plan kept as files](../ui.md#the-plan-kept-as-files) has two tabs over
-the page: **Tasks**, and **Plans** at `/<factory>/tasks?tab=plans`. So has one whose [queue](../queue.md#reading-it)
-holds a task or a lane; the tab then shows the queue and not the files. Without either there are no
-tabs, and that address shows the list of tasks. This browser remembers that a factory has plans
+Over the page are the tabs **Tasks** and [**Drafts**](#the-drafts). A factory whose repository has
+[the plan kept as files](../ui.md#the-plan-kept-as-files) has **Plans** between them, at
+`/<factory>/tasks?tab=plans`. So has one whose [queue](../queue.md#reading-it) holds a task or a lane; the
+tab then shows the queue and not the files. Without either there is no such tab, and that address shows
+the list of tasks. This browser remembers that a factory has plans
 (`ofs-app-plans/<factory>` in its storage), so the tabs have their place before the answer comes.
 The page asks `GET /api/factory/<id>/plans` and takes the order, the state of each task and the counts from it.
 The parts are in [`app/src/plans/`](../../app/src/plans).
@@ -299,4 +300,58 @@ The parts are in [`app/src/plans/`](../../app/src/plans).
 
 The list follows the plan while it is open. What a person opened or closed stays so until the page is
 left or loaded again. On a phone the lanes stand under each other, the place, the bar and the keys are left out, and what stands at the end of a row goes under a long name.
-Nothing here changes a plan or starts a task.
+Nothing in the list changes a plan or starts a task. The name of a task the queue has opens
+[its window](#a-task-in-full).
+
+## The drafts
+
+**Drafts**, at `/<factory>/tasks?tab=drafts`, has the number of [drafts](../queue.md#drafts) in its tab, and a
+blue dot while one of them has changes nobody marked as seen. A draft is a row with its name, how
+many tasks and features it has, how many need details, what changed and when it was edited, or
+that an agent is editing it. Nothing in a draft can start, and nothing on the page offers it.
+
+**Agents write drafts, and the page has no field for a task or its text.** **New draft** copies a prompt to
+paste to an agent. So do **Continue with agent** in the menu of a draft, and **Ask agent to change** and **Ask
+agent to write them** in the window of a task. A note at the button says that it is copied and goes by itself; where the
+browser refuses to copy, it holds the prompt to copy by hand and stays. The words are in
+[`prompts.ts`](../../app/src/plans/prompts.ts).
+
+**A draft** opens at `?tab=drafts&draft=<id>`:
+
+- **Its tasks** stand under their features in their order, with a line from a task to the one it waits for.
+  What else it waits for is named after "After", and opens. A row has the counts of its criteria and documents, or **Needs details**.
+- **What changed** since the draft was last marked as seen is counted over the list and marked on each task:
+  new, changed, removed. The marks stay until **Mark as seen**; opening the draft does not take them away.
+- **A task or a feature moves** by its handle: dragged, by the menu a press opens, or with Alt and an arrow key.
+  The menu leaves out the steps that change nothing and says how many tasks come along ("+2"). A move is
+  made at once and offers **Undo**. A task that was removed stays in its place, struck through.
+- **Its menu** renames it, copies the prompt to go on with, or deletes it, with **Undo**.
+- **Commit** asks for the lane and for its end or its front, and lists where the tasks would sit, as the
+  runtime answers it. A queue without lanes asks for no lane. It says when an agent is still editing, when changes were not seen
+  and when tasks need details; none of these stops it. Then the tab Plans opens on the new tasks. **Undo**
+  stays until it is closed, and is refused once one of them has started.
+
+Whoever may start a task may do this ([Acting from the page](../ui.md#acting-from-the-page)). For anybody else the page only reads.
+
+### A task in full
+
+A task of a draft or of the queue opens in a large window: its request as it was written, its criteria
+with their number, its documents, what it waits for and what waits for it, its branch, its ticket once
+it is queued, and when it was edited. Once it was begun the window says **Started**, **Landed**, **Failed** or
+**Cancelled**, and offers no change. **Fill the page** gives it the whole page; on a phone it has the whole screen. The arrows
+lead to the task before and after it in its draft or lane, a name under **After** or **Needed by** to that task. A
+document opens in the same window, with the way back over it.
+
+Where a text was changed, the old line stands in red over the new one in green, and **Restore old text**
+brings the old one back. **Restore task** brings back a removed one. A task an agent is writing cannot be removed.
+What an agent changes while the window is open is shown at once: the window stays open, and what is being
+read stays where it is on the screen. Closed, the window gives the focus back to the row.
+
+### What these brought to the kit
+
+| Component | For | Not for |
+| --- | --- | --- |
+| `BigWindow`, `BigWindowTitle` | One thing that is read in full, over the page. It can fill the page, and is the whole screen on a phone. Its content scrolls under its head, and the caller names what gets the focus back | A decision (`Dialog`) |
+| `ActionMenu` | What can be done with one thing, at the control that was pressed. Each row does something and closes it | A choice that lasts (`Menu`) |
+| `useCopied`, `Copied` | A text to paste elsewhere: says at the button that it is copied and what to do next, and goes by itself. Refused by the browser, it holds the text | A value in a row that is copied as it is (`CopyButton`) |
+| `Toast` with `act` | News that can be taken back: one press in the toast | A way to a page |

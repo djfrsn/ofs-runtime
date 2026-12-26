@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 const tabs = () =>
-  screen.queryByRole("navigation", { name: "Tasks and plans" });
+  screen.queryByRole("navigation", { name: "Tasks, plans and drafts" });
 const card = (name: string) => screen.getByRole("region", { name });
 const mark = (key: string) =>
   row(key).getAllByRole("img")[0]?.getAttribute("aria-label");

@@ -1,0 +1,123 @@
+@import "./overlay.css";
+@import "../styles/tokens/parts/big-window.css";
+
+/* Centred by its margins and not by a transform, so its edges lie on whole pixels. */
+.kit-big-window {
+  position: fixed;
+  z-index: 1;
+  display: flex;
+  overflow: hidden;
+  width: min(var(--ofs-size-big-window), 100% - var(--ofs-size-big-beside));
+  height: min(var(--ofs-size-big-height), 100% - var(--ofs-size-big-over));
+  flex-direction: column;
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-big-window);
+  margin: auto;
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-toast);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+  inset: 0;
+  transition:
+    opacity var(--ofs-duration-panel) var(--ofs-ease),
+    translate var(--ofs-duration-panel) var(--ofs-ease);
+}
+
+.kit-big-window[data-full="true"] {
+  width: calc(100% - var(--ofs-size-big-full));
+  height: calc(100% - var(--ofs-size-big-full));
+}
+
+.kit-big-window[data-starting-style] {
+  opacity: 0;
+  translate: 0 var(--ofs-space-2);
+}
+
+.kit-big-window[data-ending-style] {
+  opacity: 0;
+  transition: opacity var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-big-window[data-closed] {
+  pointer-events: none;
+}
+
+.kit-big-head {
+  display: flex;
+  height: var(--ofs-size-big-head);
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ofs-pad-big-head);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-3);
+}
+
+.kit-big-where {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-big-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ofs-size-pip-gap);
+}
+
+.kit-big-body {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding: var(--ofs-pad-big-body);
+  /* The page itself keeps what is read in its place (`plans/reading.ts`), in every browser. */
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
+.kit-big-body:focus-visible {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.kit-big-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-big-title);
+  letter-spacing: var(--ofs-text-big-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+@container style(--ofs-phone: 1) {
+  .kit-big-window,
+  .kit-big-window[data-full="true"] {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .kit-big-head {
+    padding: var(--ofs-pad-big-head-phone);
+  }
+
+  .kit-big-body {
+    padding: var(--ofs-pad-big-body-phone);
+  }
+
+  .kit-big-fill {
+    display: none;
+  }
+
+  .kit-big-controls .kit-button {
+    width: var(--ofs-size-big-hit);
+    height: var(--ofs-size-big-hit);
+  }
+
+  .kit-big-title {
+    font: var(--ofs-text-section-title);
+  }
+}

@@ -1,0 +1,6 @@
+/* Layer 3, for one part: what `kit/copied.css` alone uses. */
+:root {
+  --ofs-size-copied: 300px;
+  --ofs-size-copied-most: calc(100vw - 24px);
+  --ofs-pad-copied: 12px 14px;
+}

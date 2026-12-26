@@ -117,7 +117,7 @@ export interface QueueView {
 }
 
 /** The queue of a store with what the facts say of it; nothing is written. */
-function readQueue(store: Store | undefined, facts: Facts): Queue {
+export function readQueue(store: Store | undefined, facts: Facts): Queue {
   const queue = queueOf(fieldsOf(store?.queue.fields() ?? []), facts.slots);
   observe(queue, facts);
   return queue;

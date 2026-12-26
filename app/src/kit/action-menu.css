@@ -1,0 +1,52 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/action-menu.css";
+
+.kit-action-menu {
+  min-width: var(--ofs-size-action-menu);
+  padding: var(--ofs-space-1);
+  outline: none;
+}
+
+.kit-action {
+  display: flex;
+  min-height: var(--ofs-size-nav-row);
+  align-items: center;
+  padding: var(--ofs-space-1) var(--ofs-space-2);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-900);
+  cursor: default;
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-size-action-gap);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.kit-action > .kit-icon {
+  flex: none;
+  color: var(--ofs-ink-500);
+}
+
+.kit-action[data-highlighted] {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-action:active {
+  background: var(--ofs-surface-active);
+}
+
+.kit-action-words {
+  min-width: 0;
+  flex: 1;
+}
+
+.kit-action-end {
+  flex: none;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+@container style(--ofs-phone: 1) {
+  .kit-action {
+    min-height: var(--ofs-size-action-phone);
+  }
+}

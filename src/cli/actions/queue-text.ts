@@ -203,7 +203,9 @@ export function writtenText(written: Written): string {
   const { summary, version, change, notes, order } = written;
   const lines = [
     change === null ? summary : `${summary} (change ${change})`,
-    ...(order === undefined ? [] : [`order now: ${order.join(", ")}`]),
+    ...(order === undefined
+      ? []
+      : [`${change === null ? "order" : "order now"}: ${order.join(", ")}`]),
     ...notes.map((note) => `note: ${note}`),
     `version ${version}`,
   ];

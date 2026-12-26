@@ -3659,7 +3659,7 @@ Backlog
 | `add <key> --title <text>` | Adds a task to the end of `--lane <lane>`, to its `--front`, or to the `--backlog` |
 | `set <key>` | Changes what the options name, and nothing else |
 | `attach <key> <file...>`, `detach <key> <name>` | Attaches documents, or takes one away. One of the same name is replaced |
-| `move <key...>` | Moves tasks together: `--top`, `--up`, `--down`, `--end`, `--before <key>`, `--lane <lane> [--front]`, `--queue [--front]` (the only lane, or the queue without lanes) or `--backlog` |
+| `move <key...>` | Moves tasks together: `--top`, `--up`, `--down`, `--end`, `--before <key>`, `--lane <lane> [--front]`, `--queue [--front]` (the only lane, or the queue without lanes) or `--backlog`. With `--dry-run` it says what would move and changes nothing |
 | `drop <key>` | Decides against a queued task, or removes one from its draft |
 | `restore <key>` | Brings back a task removed from its draft, or gives a changed one the text it had |
 | `put-back <key>` | Lets a task that failed or was cancelled start again, as a new task. For a person |
@@ -3669,7 +3669,7 @@ Backlog
 | `slots <what> <number>` | `total`, the most of the factory's work that runs at once, or how many of those are kept for `benchmarks`, `automations` or `repairs`. Either gives the factory [a number of its own](queue.md#pauses-and-slots) |
 | `draft new <name> [--about <text>]`, `rename <draft> <name>`, `show <draft>` | Makes a draft, names it anew, shows it with what is new, changed and removed |
 | `draft add <draft> <key> --title <text>` | Adds a task to a draft. `set`, `attach`, `move` and `drop` work on it as on any other |
-| `draft commit <draft> [--lane <lane>] [--front]` | Puts its tasks in a lane, in their order, and closes it |
+| `draft commit <draft> [--lane <lane>] [--front] [--dry-run]` | Puts its tasks in a lane, in their order, and closes it. With `--dry-run` it says where they would sit and changes nothing |
 | `draft discard <draft>` | Deletes a draft with its tasks |
 | `draft done <draft>` | An agent says that it is done writing |
 | `draft seen <draft>` | Marks what is new, changed and removed as seen |

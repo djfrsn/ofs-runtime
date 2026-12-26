@@ -16,10 +16,15 @@ export interface Places {
 }
 
 /** What a row says of itself, so that it is found. */
-export const rowOf = ({ at, key }: Place, marked: Place | undefined) => ({
+export const rowOf = (
+  { at, key }: Place,
+  marked: Place | undefined,
+  fresh = false,
+) => ({
   "data-at": at,
   "data-key": key,
-  "data-marked": marked?.at === at && marked.key === key ? "true" : undefined,
+  "data-marked":
+    fresh || (marked?.at === at && marked.key === key) ? "true" : undefined,
   tabIndex: -1,
 });
 

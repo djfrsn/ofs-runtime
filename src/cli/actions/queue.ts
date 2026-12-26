@@ -41,6 +41,7 @@ import {
 } from "../../queue/lanes.js";
 import { machineOf } from "../../queue/lane-views.js";
 import { type Queue, QueueError, RESERVED } from "../../queue/model.js";
+import { previewOf } from "../../queue/preview.js";
 import { readFacts } from "../../queue/read-facts.js";
 import { setLaneSlots, setSlots } from "../../queue/slots.js";
 import { queueView } from "../../queue/view.js";
@@ -98,11 +99,19 @@ const newId = () => shortId("l");
 
 type Act = (queue: Queue, writer: Writer) => Done;
 
-/** A command that is one change: its kind for the record, and what it does. */
+/** A command that is one change: its kind for the record, and what it does or, with `--dry-run`, would do. */
 const change =
   (kind: ChangeKind, actOf: (asked: Asked) => Act) =>
-  (asked: Asked): Written =>
-    changeQueue(asked.writing, kind, actOf(asked));
+  (asked: Asked): Written => {
+    const { flags, writing } = asked;
+    if (flags.dryRun !== true) return changeQueue(writing, kind, actOf(asked));
+    const { same: _, ...would } = previewOf(
+      writing.store,
+      writing.facts,
+      actOf(asked),
+    );
+    return would;
+  };
 
 function add(asked: Asked, key: string, where: Where): Act {
   const { cwd, flags, writing } = asked;
