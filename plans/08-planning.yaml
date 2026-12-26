@@ -53,6 +53,10 @@ groups:
     after:
     - X-queue-runner
     - X-queue-order
+  - key: X-queue-notes
+    title: 'Queue: hold starts at a usage limit or fast failures, put-back, unattended, slots'
+    after:
+    - X-queue-runner
 releases:
 - needs:
   - planning
