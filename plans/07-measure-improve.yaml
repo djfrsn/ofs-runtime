@@ -54,6 +54,10 @@ groups:
     title: The list of loops, each with its switch
   - key: X-improve-bench
     title: Test a proposed change with a benchmark before you ship it
+  - key: X-old-signals
+    title: Remove the automatic counts of old problems
+    note: Waits for your yes
+    by: person
 releases:
 - needs:
   - scorers
