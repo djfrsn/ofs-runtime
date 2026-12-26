@@ -121,8 +121,10 @@ is every other factory.
 - **Loosened: a mistake that the implementer and the reviewer both miss** in code that is no guard now
   reaches main without a person's look, and from there the next release ([`releasing.md`](releasing.md)).
   That is accepted because such a change is small, can be reverted, and
-  is on a list the person can read. The facts come from the log and from git, never from
+  is on a list the person can read. The facts come from the log, from git and from the queue's history, never from
   a model's rating of risk; the verdict and the severity of a finding are the reviewer's word.
+- **Loosened: a task the queue started** may land unasked too, since a queue entry is the person's word that
+  the task may start. Not when an agent of a task wrote or last changed the entry: no task plans one that lands unasked.
 - **Where it stops.** A process of the same user that writes events into the store by hand can make the
   facts hold, as it can already pass a gate (the row on the state store above). A task that a coding agent's
   session started outside any task counts as the person's: the log cannot tell which session it was.

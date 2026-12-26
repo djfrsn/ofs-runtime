@@ -1338,11 +1338,19 @@ is a change that its review approved and that touches no guard, when **all** of 
 | `guards` | no changed file is a guard: the factory, the quality gate, the scripts, the workflows, packages, lock files and configurations of the checks, the documents of the rules, the code of permissions, secrets and answers, and a test file of the group `protection` or `data`, before or after the change. The list is at the top of [`facts.mjs`](../factory/ship/facts.mjs) |
 | `tests` | no test file is deleted or moved, and no test gets a `.skip`, `.only`, `.todo`, a retry or a higher time limit |
 | `returns` | the landing never sent the task back, nor did an answer `rework` at the `ship` gate, nobody accepted it at a visit limit, and no message to it waits for its answer |
-| `starter` | a person, a delegate, a coding agent's session outside any task, or the automation `small-findings` started the task; not another task, another automation, the [queue](queue.md), a proposal or complaints |
+| `starter` | a person, a delegate, a coding agent's session outside any task, or the automation `small-findings` started the task, or one of the first three planned it and the [queue](queue.md) started it; not another task, another automation, a proposal or complaints |
 | `size` | at most 40 files changed |
 
-No model is asked. The script [`factory/ship/facts.mjs`](../factory/ship/facts.mjs) reads the task's log
-and git, and what it cannot read does not hold.
+**A task the queue started** goes by the [history of its entry](queue.md#changes) up to the start
+(D-ship-queue-1). A person, a delegate or a coding agent's session outside any task must have written all
+that the task was given (title, request, criteria, documents, branch), and must have changed the entry last. Putting
+it into a lane, the Backlog or a draft counts as a change, and a new place in the list it stands in does not. Each document is
+the word of who attached it as it is, and one that is gone of who took it away. When an agent of a task did one of these, the gate says that another
+task planned it. A text that was brought back stays its writer's. When the history does not say who wrote the entry,
+the fact does not hold.
+
+No model is asked. The script [`factory/ship/facts.mjs`](../factory/ship/facts.mjs) reads the task's log,
+git and the queue's history, and what it cannot read does not hold.
 
 - **The stage `ship_facts`** runs it after the delivery and records the facts, the number of findings and
   the files as its outputs.

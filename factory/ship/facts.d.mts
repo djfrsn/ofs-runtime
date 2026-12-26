@@ -1,3 +1,5 @@
+import type { PlanChange } from "./planned.mjs";
+
 /** An event of a task's log, as far as this reads it. */
 export interface LogEvent {
   id?: string;
@@ -67,7 +69,12 @@ export function isGuarded(path: string): boolean;
 /** What the change of one test file weakens; undefined for nothing. */
 export function weakens(diff: string, fresh: boolean): string | undefined;
 
-export function factsOf(log: readonly LogEvent[], change: Change): Facts;
+export function factsOf(
+  log: readonly LogEvent[],
+  change: Change,
+  /** The task's id and, for one the queue started, the history of its entry there. */
+  planned?: { id?: string; history?: readonly PlanChange[] | undefined },
+): Facts;
 
 export function listOf(
   tasks: readonly Task[],

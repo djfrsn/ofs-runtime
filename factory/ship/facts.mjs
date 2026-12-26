@@ -1,7 +1,7 @@
 // Says whether a delivered change may land without a person's answer (docs/delivery.md, "What lands
 // without an answer"): its review approved it with nothing above a low note, and it touches no guard.
-// Each fact is read from the runtime's log of the task and from git. No model is asked, and what cannot
-// be read does not hold.
+// Each fact is read from the runtime's log of the task, from git and, for a task the queue started, from
+// the queue's history. No model is asked, and what cannot be read does not hold.
 //
 //   node factory/ship/facts.mjs            prints the facts as JSON; exit code 0 when nobody has to be
 //                                          asked, 1 for everything else. The `ship` gate asks this.
@@ -23,6 +23,7 @@ import { parseArgs } from "node:util";
 import { git, gitSaid, plain } from "../land/direct.mjs";
 import { groupNamed } from "../land/groups.mjs";
 import { FACTORY, logOf, ofs } from "../poll/findings.mjs";
+import { historyOf, planProblem } from "./planned.mjs";
 
 const STAGE = "ship_facts";
 /** Most files of a change that lands unasked: above it a person should at least see the title. */
@@ -336,7 +337,13 @@ function returnProblem(log) {
   return waits && `a message to its ${plain(waits.payload.to, 40)} is not answered yet`;
 }
 
-function starterProblem(log) {
+// A coding agent's session outside any task counts as the person's own, as for the runtime
+// (`askedFor` in src/exec/attended.ts): the log cannot tell whose session it was.
+const isAccepted = (actor) => actor?.ofTask !== true && ["person", "delegate", "agent"].includes(actor?.kind);
+
+const queueStart = (log) => log.find(({ type }) => type === "queue.started")?.payload;
+
+function starterProblem(log, { id, history }) {
   const { trigger, actor } = log.find(({ type }) => type === "task.created")?.payload ?? {};
   if (trigger !== undefined)
     return trigger.automation === SMALL_FINDINGS
@@ -344,19 +351,19 @@ function starterProblem(log) {
       : `the automation ${plain(trigger.automation, 60)} started it`;
   if (log.some(({ type }) => type === "task.from_proposal")) return "a proposal started it";
   if (log.some(({ type }) => type === "complaint.fix_started")) return "it was started for complaints";
-  if (log.some(({ type }) => type === "queue.started")) return "the queue started it";
+  const start = queueStart(log);
+  if (start !== undefined) return planProblem(history, { key: start.key, id }, isAccepted);
   if (actor?.ofTask === true) return "another task started it";
-  // A coding agent's session outside any task counts as the person's own, as for the runtime
-  // (`askedFor` in src/exec/attended.ts): the log cannot tell whose session it was.
-  return ["person", "delegate", "agent"].includes(actor?.kind)
-    ? undefined
-    : "its log names nobody who started it";
+  return isAccepted(actor) ? undefined : "its log names nobody who started it";
 }
 
 const more = ([first, ...rest]) => `${plain(first, 200)}${rest.length > 0 ? ` and ${rest.length} more` : ""}`;
 
-/** Each fact with whether it holds and, when it does not, why in a few words. */
-export function factsOf(log, { head, clean, files, guarded, weaker }) {
+/**
+ * Each fact with whether it holds and, when it does not, why in a few words. `planned` has the task's
+ * id and, for one the queue started, the `history` of its entry there.
+ */
+export function factsOf(log, { head, clean, files, guarded, weaker }, planned = {}) {
   const at = lastOutputs(log, "review");
   const review = outputsOf(log[at]);
   const { findings = [] } = review;
@@ -367,7 +374,7 @@ export function factsOf(log, { head, clean, files, guarded, weaker }) {
     guards: guarded.length > 0 ? `it touches a guard: ${more(guarded)}` : undefined,
     tests: weaker.length > 0 ? more(weaker) : undefined,
     returns: returnProblem(log),
-    starter: starterProblem(log),
+    starter: starterProblem(log, planned),
     size:
       files.length > MOST_FILES || files.length === 0
         ? `it changes ${files.length} files, and ${files.length === 0 ? "at least one is expected" : `${MOST_FILES} is the most`}`
@@ -394,7 +401,9 @@ function look(env, on) {
     const { OFS_TASK_ID: id = "" } = env;
     if (!/^t-[a-z0-9]+$/.test(id)) throw new Error("OFS_TASK_ID names no task");
     const log = logOf(id);
-    const found = factsOf(log, changeOf(env.OFS_TASK_BASE));
+    const start = queueStart(log);
+    const planned = { id, history: start && historyOf(start.key) };
+    const found = factsOf(log, changeOf(env.OFS_TASK_BASE), planned);
     const at = lastOutputs(log, STAGE);
     const recorded = at > lastOutputs(log, "deliver") ? outputsOf(log[at]).on : undefined;
     if (on === undefined && recorded === undefined) return unread("its facts were not recorded");
