@@ -63,6 +63,7 @@ groups:
     title: 'Where a task''s time went, stretch by stretch: the record and the read'
     after:
     - X-hover-card
+    done: true
   - key: X-elapsed-page
     title: Elapsed time in the Stages card, and the timeline by kind of time
     after:
