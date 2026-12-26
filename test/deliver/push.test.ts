@@ -32,15 +32,25 @@ it("pins a guarded push to the branch tip checked in this step", async () => {
     calls.push(args.join(" "));
     return { code: 0, stdout: commit, stderr: "" };
   };
-  for (const events of [
-    [],
-    [check("b".repeat(40))],
-    [check(commit), check(commit, false)],
+  const other = "b".repeat(40);
+  for (const guard of [
+    { pending: [] },
+    { pending: [check(other)] },
+    { pending: [check(commit), check(commit, false)] },
+    // A check that failed is not made good by the commit the stage found.
+    { pending: [check(commit, false)], pinned: commit },
+    // No check: only the clean commit the step found is pushed.
+    { pending: [], pinned: other },
   ])
-    expect(await branchCommit("git", target, run, events)).toHaveProperty(
+    expect(await branchCommit("git", target, run, guard)).toHaveProperty(
       "problem",
     );
-  const head = await branchCommit("git", target, run, [check(commit)]);
+  expect(
+    await branchCommit("git", target, run, { pending: [], pinned: commit }),
+  ).toEqual({ commit, source: commit });
+  const head = await branchCommit("git", target, run, {
+    pending: [check(commit)],
+  });
   if ("problem" in head) throw new Error(head.problem.reason);
   await pushTaskBranch("git", target, run, head);
   expect(calls.at(-1)).toContain(

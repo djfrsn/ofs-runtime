@@ -22,6 +22,7 @@ import { documentEvents, type DocumentCandidate } from "../documents/attach.js";
 import { documentsForTurn } from "../documents/copies.js";
 import { withDocuments } from "../documents/prompt.js";
 import { collectStageDocuments } from "../documents/stage.js";
+import { agentTestsNote } from "./agent-tests.js";
 import { noteActor, type Actor } from "./actor.js";
 import {
   assertMayRun,
@@ -558,6 +559,10 @@ interface MessageLook extends Omit<Rejection, "reason" | "details"> {
 }
 
 /** The outputs a stage's visit ended with, accepted, and the events that led to them. */
+/** A stage that takes its target in does so on the way through its checks, also with none. */
+const throughChecks = (settings: StageSettings): boolean =>
+  settings.checks.length > 0 || settings.deliver?.sync === true;
+
 interface AcceptedOutputs {
   stage: Stage;
   visit: number;
@@ -566,6 +571,8 @@ interface AcceptedOutputs {
   /** The gates requested and answered in the visit. */
   requested: string[];
   events: NewEvent[];
+  /** For a delivering stage without checks: the clean commit found in the worktree, which is pushed. */
+  candidate?: string | undefined;
 }
 
 /** The last look before the push of a stage that syncs: the delivery's hook, and what it found. */
@@ -2281,7 +2288,12 @@ export class Executor {
       visit: turn.visit,
       maxVisits: settings.maxVisits,
       workspace: rs.workspace,
-      protocol: stageProtocol(stage, settings.outputSchema, stage.gates),
+      protocol: stageProtocol(
+        stage,
+        settings.outputSchema,
+        stage.gates,
+        this.testsNote(),
+      ),
       context: ctx,
       limitInTheWay: (worker) =>
         driver instanceof LimitedDriver
@@ -2379,6 +2391,7 @@ export class Executor {
           ),
           outputSchema: settings.outputSchema,
           requestable,
+          testsNote: this.testsNote(),
           documents: documents.section,
           criteria: storedCriteriaSection(this.store, rs.task.id),
           decisions: this.decisionsPrompt(rs.task.id, settings),
@@ -2460,7 +2473,7 @@ export class Executor {
       ...judgedEvents,
       ...this.complaints(rs, phase.visit, reply.complaints, ctx),
     ];
-    if (settings.checks.length > 0) {
+    if (throughChecks(settings)) {
       const next = withPhase(pos, {
         kind: "checks",
         stage: stage.name,
@@ -2578,6 +2591,7 @@ export class Executor {
       note: look.note,
       outputSchema: settings.outputSchema,
       requestable: stage.gates.filter((g) => !phase.requested.includes(g.name)),
+      testsNote: this.testsNote(),
     });
     const commit: Commit = {
       step: "message",
@@ -3080,6 +3094,7 @@ export class Executor {
       maxAttempts: settings.maxAttempts,
       outputSchema: settings.outputSchema,
       requestable: stage.gates.filter((g) => !phase.requested.includes(g.name)),
+      testsNote: this.testsNote(),
     };
     if (details !== undefined) retryInput.details = details;
     const next = withPhase(pos, {
@@ -3386,12 +3401,38 @@ export class Executor {
         phase,
         stage,
         settings,
-        reason:
-          "Delivery requires the clean commit recorded at stage start. Check did not run.",
+        reason: "Delivery requires the clean commit recorded at stage start.",
         events: [],
       },
       target,
     );
+  }
+
+  /**
+   * No check is left to run. A delivering stage without any still takes the target in here, and
+   * pushes only the clean commit it then finds.
+   */
+  private async afterChecks(
+    rs: RunState,
+    pos: Position,
+    phase: ChecksPhase,
+  ): Promise<Commit> {
+    const stage = this.leaf(phase.stage);
+    let candidate: string | undefined;
+    if (this.settings(stage).checks.length === 0) {
+      const ready = await this.deliveryReady(rs, pos, phase);
+      if ("step" in ready) return ready;
+      candidate = ready.candidate;
+    }
+    return this.completeStage(rs, pos, {
+      stage,
+      visit: phase.visit,
+      attempt: phase.attempt,
+      outputs: phase.outputs,
+      requested: phase.requested,
+      events: [],
+      candidate,
+    });
   }
 
   private async stepChecks(
@@ -3406,15 +3447,7 @@ export class Executor {
     const again = this.messageTurn(rs, pos, { ...look, events: [] });
     if (again !== undefined) return again;
     const check = settings.checks[phase.index];
-    if (!check)
-      return this.completeStage(rs, pos, {
-        stage,
-        visit: phase.visit,
-        attempt: phase.attempt,
-        outputs: phase.outputs,
-        requested: phase.requested,
-        events: [],
-      });
+    if (!check) return this.afterChecks(rs, pos, phase);
     const target = settings.deliver?.rework;
     const ready = await this.deliveryReady(rs, pos, phase);
     if ("step" in ready) return ready;
@@ -3611,6 +3644,12 @@ export class Executor {
       cwd: rs.workspace.cwd,
       context: ctx,
     });
+    const soFar = [
+      ...events,
+      ...committed,
+      ...evidence.events,
+      ...documents.events,
+    ];
     if (documents.failed !== undefined) {
       const leaf = this.leaf(stage.name);
       return this.reject(rs, pos, {
@@ -3618,12 +3657,7 @@ export class Executor {
         stage: leaf,
         settings: this.settings(leaf),
         reason: documents.failed,
-        events: [
-          ...events,
-          ...committed,
-          ...evidence.events,
-          ...documents.events,
-        ],
+        events: soFar,
       });
     }
     // The last look at a synced target, taken by the delivery just before the push: a target that
@@ -3638,12 +3672,8 @@ export class Executor {
         visit,
         attempt,
         outputs,
-        pending: [
-          ...events,
-          ...committed,
-          ...evidence.events,
-          ...documents.events,
-        ],
+        pending: soFar,
+        pinned: accepted.candidate,
         beforePush: look.hook,
       },
       ctx,
@@ -4098,6 +4128,7 @@ export class Executor {
             requestable: leaf.gates.filter(
               (g) => !phase.requested.includes(g.name),
             ),
+            testsNote: this.testsNote(),
           }),
         ),
       };
@@ -4510,6 +4541,8 @@ export class Executor {
       outputs: Json;
       /** The events of this step, which is not stored yet: the test plan is built from them too. */
       pending: readonly NewEvent[];
+      /** The commit a delivery without checks is pinned to. */
+      pinned?: string | undefined;
       /** The last look of a stage that syncs, just before the push. */
       beforePush?: BeforePush | undefined;
     },
@@ -4528,6 +4561,7 @@ export class Executor {
         outputs: at.outputs,
         events: this.store.events(rs.task.id),
         pending: at.pending,
+        pinned: at.pinned,
         beforePush: at.beforePush,
         landing: landingStages(this.graph.allStages()),
         tracker: factoryTracker(this.factory),
@@ -4685,6 +4719,11 @@ export class Executor {
       request: rs.task.request,
       workspace: rs.workspace,
     });
+  }
+
+  /** What this factory's agents are told about running tests of their own. */
+  private testsNote(): string {
+    return agentTestsNote(this.factory.ext);
   }
 
   private settings(stage: Stage): StageSettings {

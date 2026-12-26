@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { gitSaid } from "../../factory/land/direct.mjs";
 import { git, it as landing } from "./direct-repos.js";
-import { it as mending } from "./mend-setup.js";
 
 /** Puts a worktree on a branch without a commit, so git cannot name its commit. */
 const unborn = (tree: string) =>
@@ -36,19 +35,6 @@ describe("a git command that fails", () => {
       );
     },
   );
-
-  mending("is named by the mending with git's own words", async ({ m }) => {
-    // A setting that git reads only when it writes the files of a worktree.
-    const ran = await m.run(m.broken(), {
-      GIT_CONFIG_COUNT: "1",
-      GIT_CONFIG_KEY_0: "checkout.workers",
-      GIT_CONFIG_VALUE_0: "many",
-    });
-    expect(ran.code).toBe(1);
-    expect(ran.err).toMatch(
-      /^mend: git could not make a scratch worktree; run ofs retry; git said: fatal: \S.*\n$/,
-    );
-  });
 });
 
 const said = (err: string) => gitSaid({ err });

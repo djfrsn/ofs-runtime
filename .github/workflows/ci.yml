@@ -1,58 +1,40 @@
 name: ci
 
 on:
-  # Everything. A change that landed on the factory's own check was checked on one machine only,
-  # and this is where Windows sees it first (docs/quality.md, "What runs on main").
+  # Main, where a change that landed on the factory's own check meets Linux, Windows and the browser
+  # for the first time (docs/delivery.md, "After the merge").
   push:
     branches: [main]
+  # A person's. That of a task of the factory runs nothing: see the condition of the jobs.
   pull_request:
   # A merge queue checks each pull request on top of the ones queued before it.
   merge_group:
+  # By hand, for a branch whose Linux and Windows result is wanted before it lands.
+  workflow_dispatch:
+
+# On main one run goes on and the newest commit waits: a landing during a run takes the place of the
+# one that waited, whose run is cancelled before it began. So a run covers every landing since the
+# last, and no commit is tested twice. A second attempt, which the factory asks for when something
+# failed, waits for nobody. Any other run is a group of its own.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_attempt == 1 && 'main' || github.run_id }}
+  cancel-in-progress: false
 
 # Every job has a ceiling (timeout-minutes), and so has the step that runs its tests. The numbers
 # are quality/pins/time.json, and test/quality/time-ci.test.ts fails when this file and that one
 # differ: a ceiling is not raised by editing this file alone (docs/quality.md, "Time is pinned").
 #
-# The browser suite is a workflow of its own (browser.yml): the forge runs a run's failed jobs
-# again only when the whole run has ended, and a red required check is not to wait for it.
-#
-# Every job but the first needs `landed`, and skips when that says that the base already holds the
-# commit. On a push to main and in the merge queue `landed` is skipped and says nothing, so the
-# others run; so they do when it failed.
+# Every job is skipped for a pull request from a branch `ofs/...` of this repository, a task's of the
+# factory: the landing runs the whole gate, and main the rest. A fork cannot skip them by the name
+# of its branch.
 jobs:
-  # Asks the forge whether the base holds the pull request's commit. The factory's landing moves the
-  # pull request's branch to the commit it lands and pushes main at once after it: that push checks
-  # the commit, and this run need not (docs/delivery.md, "Landing on the factory's own check").
-  landed:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 1
-    permissions:
-      contents: read
-    outputs:
-      landed: ${{ steps.ask.outputs.landed }}
-    steps:
-      # `behind_by` counts the commits of the pull request that the base does not hold. No answer
-      # sets nothing: the tests run.
-      - name: Whether the base holds the commit
-        id: ask
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: |
-          behind="$(gh api "repos/$GITHUB_REPOSITORY/compare/$HEAD_SHA...$BASE_REF" --jq .behind_by)" || behind=unknown
-          echo "Commits of the pull request that the base does not hold: $behind"
-          if [ "$behind" = 0 ]; then echo "landed=true" >> "$GITHUB_OUTPUT"; fi
-
   # The gate on Linux (docs/quality.md) in parts that run side by side: everything of
   # `npm run check` but the tests here and in `linux-app`, the root tests on three runners in
   # `linux-tests`, their time and coverage as one suite in `linux-report`, the page's tests on two
   # in `linux-app-tests`. `test` gathers them all. They run on a push to main as well: the watch on
   # main reads their result there.
   linux-checks:
-    needs: landed
-    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
+    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -71,13 +53,16 @@ jobs:
       - name: The gate rejects what it exists to reject
         if: always()
         run: npm run test:floor
+      # As a user starts it: what was built above loads.
+      - name: Start
+        if: always()
+        run: node dist/cli/main.js --version
 
   # The page's tests with coverage, their files dealt to two runners by the time each took on CI, as
   # those of `linux-tests` are (app/vitest.config.ts, test/weights/app-linux.json). `linux-app` holds
   # the two together to the floor.
   linux-app-tests:
-    needs: landed
-    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
+    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
     strategy:
       fail-fast: false
       matrix:
@@ -115,8 +100,8 @@ jobs:
   # and its build, and the coverage of its tests as one. It runs whatever became of the shards, and
   # after them, so that one runner does both.
   linux-app:
-    needs: [landed, linux-app-tests]
-    if: always() && needs.landed.outputs.landed != 'true'
+    needs: [linux-app-tests]
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -162,8 +147,7 @@ jobs:
   # CI (test/helpers/shards-by-time.ts, test/weights/linux.json). A runner alone covers part of
   # the source, so it is held to no floor here; `linux-report` holds the three together to it.
   linux-tests:
-    needs: landed
-    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
+    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
     strategy:
       fail-fast: false
       matrix:
@@ -200,8 +184,8 @@ jobs:
   # The root suite on Linux as one: the time of its files, the coverage floor, and the report
   # of the whole run. It runs whatever became of the shards.
   linux-report:
-    needs: [landed, linux-tests]
-    if: always() && needs.landed.outputs.landed != 'true'
+    needs: [linux-tests]
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -250,8 +234,8 @@ jobs:
   # The required check `test`: the gate on Linux. It fails when a part failed, was cancelled, was ended
   # at its ceiling or did not run.
   test:
-    needs: [landed, linux-checks, linux-app-tests, linux-app, linux-tests, linux-report]
-    if: always() && needs.landed.outputs.landed != 'true'
+    needs: [linux-checks, linux-app-tests, linux-app, linux-tests, linux-report]
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
     runs-on: ubuntu-latest
     timeout-minutes: 11
     steps:
@@ -268,8 +252,7 @@ jobs:
   # tests. Here everything but the root tests, each part as its own step so that one failure
   # does not hide the next.
   windows-checks:
-    needs: landed
-    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
+    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
     runs-on: windows-latest
     timeout-minutes: 7
     steps:
@@ -292,12 +275,15 @@ jobs:
       - name: Build
         if: always()
         run: npm run build
+      # As a user starts it: what was built above loads.
+      - name: Start
+        if: always()
+        run: node dist/cli/main.js --version
 
   # The page's tests on two runners, as on Linux (test/weights/app-windows.json). In bash, as every
   # step here that passes flags through npm: PowerShell may take the `--` before them for its own.
   windows-app-tests:
-    needs: landed
-    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
+    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
     strategy:
       fail-fast: false
       matrix:
@@ -337,8 +323,8 @@ jobs:
   # The rest of the app package's check, as on Linux. Coverage names files by their paths, so that
   # of a Windows runner is read on Windows.
   windows-app:
-    needs: [landed, windows-app-tests]
-    if: always() && needs.landed.outputs.landed != 'true'
+    needs: [windows-app-tests]
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
     runs-on: windows-latest
     timeout-minutes: 7
     permissions:
@@ -388,8 +374,7 @@ jobs:
   # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` makes one
   # report of the six.
   windows-tests:
-    needs: landed
-    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
+    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
     strategy:
       fail-fast: false
       matrix:
@@ -439,8 +424,8 @@ jobs:
   # The root suite on Windows as one: the time of its files and the report
   # of the whole run. It runs whatever became of the shards.
   windows-report:
-    needs: [landed, windows-tests]
-    if: always() && needs.landed.outputs.landed != 'true'
+    needs: [windows-tests]
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -478,8 +463,8 @@ jobs:
   # The required check `test-windows`: the gate on Windows. It fails when a part failed, was cancelled, was ended
   # at its ceiling or did not run.
   test-windows:
-    needs: [landed, windows-checks, windows-app-tests, windows-app, windows-tests, windows-report]
-    if: always() && needs.landed.outputs.landed != 'true'
+    needs: [windows-checks, windows-app-tests, windows-app, windows-tests, windows-report]
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
@@ -492,11 +477,96 @@ jobs:
           WINDOWS_REPORT_RESULT: ${{ needs.windows-report.result }}
         run: test "$WINDOWS_CHECKS_RESULT" = success && test "$WINDOWS_APP_TESTS_RESULT" = success && test "$WINDOWS_APP_RESULT" = success && test "$WINDOWS_TESTS_RESULT" = success && test "$WINDOWS_REPORT_RESULT" = success
 
+  # The control room in a real browser, on main only: a test that raced once dropped every change that
+  # waited behind it. Its files are spread over four runners; each runs its files one at a time.
+  # `test-browser` below gathers the four.
+  browser-tests:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 29
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # Playwright's own Chromium on CI (a developer's machine uses its installed Chrome; see
+      # docs/ui.md). The lockfile pins Playwright. Its browser manifest pins the shell and FFmpeg.
+      - name: Cache Playwright headless shell and FFmpeg
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/playwright-core/package.json', 'node_modules/playwright-core/browsers.json') }}
+      # Always install system dependencies and any missing binaries, even on cache hits.
+      - run: npx playwright install --with-deps --only-shell chromium
+      # Root prepare already built dist/app/page on this checkout.
+      # The reporters are the two a run on CI has by default, and the JSON report.
+      - name: Browser tests
+        run: npx vitest run --config vitest.browser.config.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=vitest-report.json
+        timeout-minutes: 28
+        env:
+          OFS_UI_BROWSER: chromium
+      # For `test-browser`, which makes one report of the four.
+      - name: Keep the shard's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-report-browser-${{ matrix.shard }}
+          path: vitest-report.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
+
+  # The browser suite as one: the time of its files, the report of the whole run, and one result.
+  test-browser:
+    needs: browser-tests
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          install: false
+      # The time report needs the root's packages; nothing is built for it.
+      - run: npm ci --ignore-scripts
+      - name: Fetch the reports of the shards
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-report-browser-*' --dir shard-reports
+      - name: The reports as one
+        if: always()
+        run: node quality/time.ts merge vitest-report.json shard-reports/*/vitest-report.json
+      - name: Test time
+        if: always()
+        run: node quality/time.ts check browser vitest-report.json
+      # Kept for the weights. A failed upload does not fail the job.
+      - name: Keep the test report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-report-browser
+          path: vitest-report.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
+      # A shard that failed, or that the forge ended at its ceiling, fails this job too.
+      - name: Require every shard
+        if: always()
+        env:
+          BROWSER_RESULT: ${{ needs.browser-tests.result }}
+        run: test "$BROWSER_RESULT" = success
+
   # On main, after everything else: warns of each job that used more than 80% of its ceiling, and
   # writes it to this job's summary (docs/quality.md, "Time is pinned"). No required check needs it,
   # and it is not to fail the run: a step that fails does not fail the job, nor the job the run.
   job-times:
-    needs: [landed, test, test-windows]
+    needs: [test, test-windows, test-browser]
     if: always() && github.ref == 'refs/heads/main'
     continue-on-error: true
     runs-on: ubuntu-latest

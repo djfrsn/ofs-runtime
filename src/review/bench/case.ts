@@ -26,6 +26,7 @@ import { basename, join, resolve } from "node:path";
 import { z } from "zod";
 import { criteriaOf, parseCriteria } from "../../exec/criteria.js";
 import type { TaskCriterion } from "../../exec/events.js";
+import { SHARED_MACHINE_NOTE } from "../../exec/agent-tests.js";
 import { stageProtocol } from "../../exec/prompts.js";
 import { gitDiff, renderDiff, type RenderedDiff } from "../diff.js";
 import type { LooseEvent, ReviewContext } from "../evidence.js";
@@ -41,9 +42,14 @@ import { defaultReviewRules } from "../rules.js";
 import { loadCaseKey, refuseKeyInCase, type CaseKey } from "./key.js";
 import type { BenchCase } from "./suite.js";
 
-/** The result protocol of a benchmark review: the one a review stage's turn is given. */
+/** The result protocol of a benchmark review: the one a review stage's turn is given, with the default text on tests, because no factory is read here. */
 export const benchProtocol = (rules: ReviewRules): string =>
-  stageProtocol({ name: "review" }, reviewResultSchema(rules), []);
+  stageProtocol(
+    { name: "review" },
+    reviewResultSchema(rules),
+    [],
+    SHARED_MACHINE_NOTE,
+  );
 
 export interface PreparedCase {
   id: string;

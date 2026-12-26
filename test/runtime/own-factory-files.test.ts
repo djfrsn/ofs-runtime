@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { loadFactory } from "../../src/load/index.js";
 import { git } from "../helpers/delivery.js";
+import { commitAgain } from "../helpers/repo-again.js";
 import { copyRepo } from "../helpers/repo-template.js";
 import { writeRoles } from "../review/helpers.js";
 import { MIXED } from "../review/machines.js";
@@ -29,7 +30,6 @@ import {
   ownFactorySettings,
   ownFactoryStages,
   readFactoryYaml,
-  sparing,
 } from "./own-factory-yaml.js";
 import { cli, parseJson, present, useTemp } from "./helpers.js";
 
@@ -42,7 +42,7 @@ const ValidateReport = z.looseObject({
   diagnostics: z.array(z.looseObject({ code: z.string() })),
 });
 
-/** A command stage that lands or mends, as far as these tests read it. */
+/** The command of the stage that lands, as far as these tests read it. */
 const LandingRun = z.looseObject({
   command: z.string(),
   timeoutSeconds: z.number(),
@@ -99,8 +99,8 @@ describe("factory/", () => {
   });
 
   // Other pull requests merge while a task runs: the delivery brings the branch up to date with
-  // main before its check, so the check runs on what will land (docs/delivery.md).
-  it("syncs the task's branch with main before the delivery check", () => {
+  // main, so a conflict is found before the landing (docs/delivery.md).
+  it("syncs the task's branch with main at the delivery", () => {
     expect(ownFactoryStages()["deliver"]?.["x-ofs"]?.deliver).toMatchObject({
       rework: "implement",
       sync: true,
@@ -108,34 +108,22 @@ describe("factory/", () => {
     });
   });
 
-  // The line of a landing that waits for a mend task stays the same for as long as that task is
-  // open, and landings are held 28800 s at most (docs/delivery.md, "When the target branch is
-  // red"): a shorter limit would fail every task that waits (651).
-  it("lets a landing wait for as long as a mend task may hold landings", () => {
+  // What a landing says while it waits its turn may stay the same for long: a limit shorter than the
+  // stage's own would fail a task that only waits (651).
+  it("lets a landing wait its turn for as long as the stage may take", () => {
     expect(ownFactoryStages()["land"]?.["x-ofs"]?.["run"]).toMatchObject({
       retry: { unchangedSeconds: 28800, timeoutSeconds: 28800 },
     });
   });
 
-  // Main moves by the check of this machine, so each of these belongs to the others: one of them
-  // changed alone leaves landings that do not wait for a mend task, or a slot nobody gives back.
-  it("lands on its own check, and holds landings while main is mended", () => {
-    const stages = ownFactoryStages();
-    const run = Object.fromEntries(
-      ["land", "mend", "mend_revert"].map((name) => [
-        name,
-        LandingRun.parse(stages[name]?.["x-ofs"]?.["run"]),
-      ]),
+  it("lands on its own check, within the bounds of the stage", () => {
+    const { command, env, timeoutSeconds } = LandingRun.parse(
+      ownFactoryStages()["land"]?.["x-ofs"]?.["run"],
     );
-    for (const [name, { env }] of Object.entries(run))
-      expect(env.LAND_BY, name).toBe("direct");
-    expect(new Set(Object.values(run).map((r) => r.env.LAND_CHECK)).size).toBe(
-      1,
-    );
-    expect(run["land"]?.command).toBe("node factory/land/mend.mjs land");
+    expect(env.LAND_BY).toBe("direct");
+    expect(command).toBe("node factory/land/mend.mjs land");
     // The check and both runs of the recheck are inside the command: bounds that do not fit land
-    // nothing. And `mend` tells by the check's bound alone when a slot was left.
-    const { env, timeoutSeconds } = present(run["land"], "the landing's run");
+    // nothing.
     const check = Number(env.LAND_CHECK_TIMEOUT_SECONDS);
     const recheck = Number(env.LAND_RECHECK_TIMEOUT_SECONDS);
     expect(timeoutSeconds).toBeGreaterThanOrEqual(check + 2 * recheck + 300);
@@ -147,33 +135,43 @@ describe("factory/", () => {
     );
     expect(moved).toBeLessThanOrEqual(check);
     expect(ownFactorySettings()).toMatchObject({
-      finally: [{ command: "node factory/land/mend.mjs release" }],
+      finally: [{ command: "node factory/land/direct.mjs release" }],
     });
   });
 
   // The step that takes a cancelled task out of the line is the `finally` of the test above.
-  it("lands up to four waiting changes on one check", () => {
+  it("AC6: lands up to sixteen waiting changes on one check", () => {
     const env = ownFactoryStages()["land"]?.["x-ofs"]?.run?.env;
-    expect(env?.["LAND_BATCH"]).toBe("4");
+    expect(env?.["LAND_BATCH"]).toBe("16");
     expect(env?.["LAND_MOVED_FULL_FILES"]?.split(" ")).toContain(
       "test/harness/fixtures/mock-agent.ts",
     );
   });
 
-  it("polls main every minute, and lands a proven revert without asking", async () => {
+  it("AC4: polls main every minute, and starts its repair first in line", async () => {
     const { loaded } = await loadFactory(FACTORY);
     expect(loaded?.automations["self-healing"]?.data).toMatchObject({
       triggers: [{ schedule: { cron: "* * * * *" } }],
-    });
-    // Beside the strategy, and nowhere else: `mend.mjs` keeps it for the gate's condition.
-    expect(ownFactoryStages()["mend"]?.["x-ofs"]?.run?.env).toMatchObject({
-      MEND_STRATEGY: "strategy.revert-first.mjs",
-      MEND_PROVEN_REVERT: "land",
+      "x-ofs": { poll: { urgent: true } },
     });
   });
 
+  it("asks a person after the delivery, once for a change that was accepted", () => {
+    // Nobody is asked at the gate again for a change that a person accepted before, and only then:
+    // a change the gate let through unasked goes through it again.
+    expect(ownFactoryStages()["deliver"]?.to).toMatchObject([
+      { stage: "end", "x-ofs": { when: { equals: "nothing" } } },
+      { stage: "ship", "x-ofs": { when: { of: "mend" } } },
+      {
+        stage: "land",
+        "x-ofs": { when: { gate: "ship", of: "ship", equals: "ship" } },
+      },
+      { stage: "ship" },
+    ]);
+  });
+
   it("sends a broken landing to the implementer and asks a person only for a failed one", () => {
-    const { land, deliver } = ownFactoryStages();
+    const { land } = ownFactoryStages();
     expect(land?.["x-ofs"]).toMatchObject({
       maxVisits: 4,
       atVisitLimit: { accept: "merge" },
@@ -182,17 +180,9 @@ describe("factory/", () => {
     expect(land?.to).toMatchObject([
       { stage: "deliver", "x-ofs": { when: { equals: "behind" } } },
       { stage: "implement", "x-ofs": { when: { equals: "broken" } } },
-      { stage: "ship_note", "x-ofs": { when: { equals: "failed" } } },
+      { stage: "ship", "x-ofs": { when: { equals: "failed" } } },
+      { stage: "mend", "x-ofs": { when: { of: "mend" } } },
       { stage: "end", "x-ofs": { when: { in: ["merged", "delivered"] } } },
-    ]);
-    // Nobody is asked at the gate again for a change that a person accepted before, and only then:
-    // a change the gate let through unasked goes through it again.
-    expect(deliver?.to).toMatchObject([
-      {
-        stage: "land",
-        "x-ofs": { when: { gate: "ship", of: "ship", equals: "ship" } },
-      },
-      { stage: "ship_note" },
     ]);
   });
 
@@ -210,6 +200,30 @@ describe("factory/", () => {
       expect(prompt.text, prompt.name).not.toContain("merge-base");
   });
 });
+
+// The install builds, and a main that does not build is what one of these tasks has to take back.
+it.skipIf(process.platform === "win32")(
+  "AC5: starts a task also when main does not build, and none when nothing can be installed",
+  () => {
+    const setup = z
+      .array(z.looseObject({ command: z.string() }))
+      .parse(ownFactorySettings()?.setup);
+    const command = present(setup[0], "the setup").command;
+    const installs = (npm: string) => {
+      const bin = temp("npm");
+      writeFileSync(join(bin, "npm"), `#!/bin/sh\n${npm}\n`, { mode: 0o755 });
+      const path = [bin, process.env["PATH"]].join(delimiter);
+      return spawnSync("sh", ["-c", command], { env: { PATH: path } }).status;
+    };
+    // Without scripts the package is not built.
+    expect(
+      installs(
+        'case "$*" in *--prefix*|*--ignore-scripts*) exit 0;; esac; exit 1',
+      ),
+    ).toBe(0);
+    expect(installs("exit 1")).not.toBe(0);
+  },
+);
 
 /** A file, by its path from `factory/`, with every run of blanks and line ends as one blank. */
 const words = (file: string): string =>
@@ -242,21 +256,21 @@ it("tells the implementer which required test holds the browser suite's lists of
   expect(existsSync(join(FACTORY, "..", test))).toBe(true);
 });
 
-// The delivery's check is quick only because the landing runs the whole one on what lands
-// (docs/delivery.md): with another way of landing it has to be the whole one again.
-it("runs a quick check at the delivery, and the whole one before the review and wherever main is changed", () => {
+// The owner, 2026-12-25: tests run twice, when the implementer runs them and at the landing.
+it("AC1: runs the whole suite at the landing and nothing after the implementer's turn before it", () => {
   const stages = ownFactoryStages();
-  const whole = /npm run check"?$/;
-  const [delivery] = stages["deliver"]?.["x-ofs"]?.checks ?? [];
-  expect(delivery?.["run"]).toMatch(/ofs exec --weight 6 -- .*:delivery"$/s);
-  expect(stages["implement"]?.["x-ofs"]?.checks).toMatchObject([
-    { run: expect.stringMatching(whole) },
-  ]);
-  for (const name of ["land", "mend", "mend_revert"])
-    expect(stages[name]?.["x-ofs"]?.run?.env, name).toMatchObject({
-      LAND_BY: "direct",
-      LAND_CHECK: expect.stringMatching(whole),
-    });
+  const whole = /npm run check\b(?!:)/;
+  for (const name of ["implement", "review", "deliver"])
+    expect(stages[name]?.["x-ofs"]?.checks, name).toBeUndefined();
+  expect(words("stages/review.md")).toContain("Run no tests");
+  const runs = Object.entries(stages).filter(([, stage]) =>
+    whole.test(JSON.stringify(stage)),
+  );
+  expect(runs.map(([name]) => name)).toEqual(["land"]);
+  expect(stages["land"]?.["x-ofs"]?.run?.env).toMatchObject({
+    LAND_BY: "direct",
+    LAND_CHECK: expect.stringMatching(whole),
+  });
 });
 
 // A task shares the machine, so a budget measured on one is no verdict and its wait for the whole
@@ -297,44 +311,41 @@ it("brings no task but one of the automation after-landing to a stage that measu
     "qa-after-merge": undefined,
     "repeated-problems": "propose",
     "self-healing": "mend",
+    "small-findings": undefined,
   });
 });
 
-/** A repository whose `mend.mjs` spares every check, and whether the delivery's check asks it. */
+/**
+ * What asks `mend.mjs` at the ship gate, in a repository where that script always says that nobody is
+ * asked. The commit after the base touches `src/`, so the gate opens whenever the script is not asked.
+ */
 function sparingRepo(dir: string) {
   const repo = copyRepo(dir, { "factory/land/mend.mjs": "process.exit(0);\n" });
   const base = git(repo, "rev-parse", "HEAD");
+  commitAgain(repo, { "src/a.ts": "export const a = 1;\n" }, "Change it");
+  const opens = openIf();
   const spares = (OFS_TASK_BASE = base) =>
-    spawnSync(sparing(), {
+    spawnSync(opens, {
       cwd: repo,
       shell: true,
       env: { ...process.env, OFS_TASK_BASE },
-    }).status === 0;
+    }).status === 1;
   return { repo, spares };
 }
 
-/** The part of a command that compares `factory/` with main's. */
-const guard = (text: string) =>
-  /const b=process\.env\.OFS_TASK_BASE,.*?here\(\)===there\(\)/s.exec(
-    text,
-  )?.[0];
-
-describe("what this factory asks of a script in the task's worktree", () => {
-  // Both ask a script of the task's worktree, and only when `factory/` there is main's own.
-  it("compares factory/ with main's in the same words before the check and at the gate", () => {
-    const openIf = z
-      .looseObject({
-        gates: z.object({
-          ship: z.looseObject({
-            "x-ofs": z.looseObject({ openIf: z.object({ run: z.string() }) }),
-          }),
+/** The condition of the ship gate. */
+const openIf = (): string =>
+  z
+    .looseObject({
+      gates: z.object({
+        ship: z.looseObject({
+          "x-ofs": z.looseObject({ openIf: z.object({ run: z.string() }) }),
         }),
-      })
-      .parse(ownFactoryStages()["ship"]).gates.ship["x-ofs"].openIf.run;
-    expect(guard(openIf)).toBeDefined();
-    expect(guard(sparing())).toBe(guard(openIf));
-  });
+      }),
+    })
+    .parse(ownFactoryStages()["ship"]).gates.ship["x-ofs"].openIf.run;
 
+describe("what the ship gate asks of a script in the task's worktree", () => {
   it("asks mend.mjs only while every file of factory/ is main's own, as it is on disk", () => {
     const { repo: dir, spares } = sparingRepo(join(temp("asks"), "repo"));
     expect(spares()).toBe(true);

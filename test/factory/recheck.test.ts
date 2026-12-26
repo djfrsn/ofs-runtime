@@ -4,7 +4,7 @@
  * runs for a given output of a failed check. A stand-in for npm on the `PATH` writes down what it
  * is asked for; the chains in the outputs are the ones of this repository's own packages.
  */
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   mkdirSync,
@@ -76,7 +76,12 @@ const TWO = `${fail("test/a.test.ts")} \u001B[41m FAIL \u001B[49m test/b.test.ts
  */
 function recheck(
   printed: string,
-  options: { on?: string; files?: string[]; failing?: string } = {},
+  options: {
+    on?: string;
+    files?: string[];
+    failing?: string;
+    before?: (work: string) => void;
+  } = {},
 ) {
   const work = join(dir, "work");
   const bin = join(dir, "bin");
@@ -91,6 +96,7 @@ function recheck(
     );
   }
   for (const file of options.files ?? []) writeFileSync(join(work, file), "");
+  options.before?.(work);
   const npm = join(bin, "npm.cjs");
   writeFileSync(
     npm,
@@ -121,6 +127,7 @@ function recheck(
   return {
     code: ran.status,
     last: ran.stdout.trim().split("\n").at(-1),
+    out: ran.stdout,
     err: ran.stderr,
     calls: readFileSync(calls, "utf8").split("\n").filter(Boolean),
   };
@@ -128,32 +135,25 @@ function recheck(
 
 const FILES = ["test/a.test.ts", "test/b.test.ts"];
 const ALONE = ".: run test -- test/a.test.ts test/b.test.ts";
-const LATER = [".: run test:coverage", ".: run test:floor", ".: run check:app"];
+const LATER = [".: run test:floor", ".: run check:app"];
 const INSTALLS = ["app", "."].map((at) => `${at}: ci --no-audit --no-fund`);
 
 describe("recheck.mjs with the change", () => {
-  it("runs the files that failed alone, then every part the check had not passed", () => {
+  it("runs only the files that failed, alone", () => {
     for (const said of [TWO, COLOURED]) {
       const ran = recheck(output(".", "test:coverage", said), { files: FILES });
       expect(ran.code, ran.err).toBe(0);
-      expect(ran.calls).toEqual([ALONE, ...LATER]);
+      expect(ran.calls).toEqual([ALONE]);
       expect(ran.last).toBe("flaky: test/a.test.ts, test/b.test.ts");
     }
   });
 
-  it("stops at the first of them that fails", () => {
+  it("fails when they fail again", () => {
     const printed = output(".", "test:coverage", TWO);
     const alone = recheck(printed, { files: FILES, failing: ALONE });
     expect(alone.code).toBe(1);
     expect(alone.calls).toEqual([ALONE]);
     expect(alone.last).toContain("test/a.test.ts, test/b.test.ts");
-    const later = recheck(printed, {
-      files: FILES,
-      failing: ".: run check:app",
-    });
-    expect(later.code).toBe(1);
-    expect(later.calls).toEqual([ALONE, ...LATER.slice(0, 3)]);
-    expect(later.last).toBe("recheck: npm run check:app failed in .");
   });
 
   it("follows the check into app/", () => {
@@ -166,45 +166,115 @@ describe("recheck.mjs with the change", () => {
         files: ["app/src/x.test.tsx"],
       });
       expect(ran.code, ran.err).toBe(0);
-      expect(ran.calls).toEqual([
-        "app: run test -- src/x.test.tsx",
-        "app: run test:coverage",
+      expect(ran.calls).toEqual(["app: run test -- src/x.test.tsx"]);
+      expect(ran.last).toBe("flaky: app/src/x.test.tsx");
+      expect(recheck(outputInside(said), { on: "rest" }).calls).toEqual([
         "app: run test:floor",
         "app: run build",
       ]);
-      expect(ran.last).toBe("flaky: app/src/x.test.tsx");
     }
   });
 
   it("fails and runs nothing when the output names no failed test", () => {
-    for (const printed of [
-      output(".", "typecheck", "src/a.ts(1,1): error TS2322: no\n"),
-      output(".", "test:coverage", "ERROR: Coverage for lines (89%)\n"),
+    for (const [printed, code] of [
+      [output(".", "typecheck", "src/a.ts(1,1): error TS2322: no\n"), 1],
+      // Only the whole suite could tell: the landing then checks fewer changes.
+      [output(".", "test:coverage", "ERROR: Coverage for lines (89%)\n"), 90],
       // The floor runs wrong fixtures: a test's name there is no failed test of the suite.
-      output(".", "test:floor", fail("test/a.test.ts")),
-      "npm error code E404\n",
-      "",
-    ]) {
+      [output(".", "test:floor", fail("test/a.test.ts")), 1],
+    ] as const) {
       const ran = recheck(printed, { files: FILES });
-      expect(ran.code).toBe(1);
+      expect(ran.code).toBe(code);
       expect(ran.calls).toEqual([]);
       expect(ran.last).toContain("nothing was run again");
     }
   });
+
+  it("installs again when the check was never reached, and then runs all of it", () => {
+    const printed = "npm error code E404\n";
+    const passes = recheck(printed);
+    expect(passes.code, passes.err).toBe(0);
+    expect(passes.calls).toEqual(INSTALLS);
+    expect(passes.last).toContain("flaky: the install");
+    expect(recheck(printed, { on: "rest" }).calls).toEqual([".: run check"]);
+    expect(recheck(printed, { failing: INSTALLS[1] ?? "" }).code).toBe(1);
+  });
 });
 
-describe("recheck.mjs on the base's tip", () => {
-  it("installs, then runs the same without the files the base does not have", () => {
+describe("recheck.mjs for the rest of the check", () => {
+  it("runs every part after the failed one, up to one that fails", () => {
+    const printed = output(".", "test:coverage", TWO);
+    const passes = recheck(printed, { on: "rest" });
+    expect(passes.code, passes.err).toBe(0);
+    expect(passes.calls).toEqual(LATER);
+    const fails = recheck(printed, { on: "rest", failing: LATER[0] ?? "" });
+    expect(fails.code).toBe(1);
+    expect(fails.calls).toEqual(LATER.slice(0, 1));
+  });
+
+  it("prints what the next look needs to find a failure in it", () => {
+    // The formatter failed; the tests were in the rest, and one of them fails there.
+    const first = recheck(output(".", "format:check", "no\n"), { on: "rest" });
+    const printed =
+      first.out.split("\n").slice(0, 1).join("") +
+      starts(".", "pins") +
+      starts(".", "test:coverage") +
+      fail("test/a.test.ts");
+    const files = { files: FILES };
+    expect(recheck(printed, files).last).toBe("flaky: test/a.test.ts");
+    expect(recheck(printed, { on: "rest" }).calls).toEqual(LATER);
+  });
+});
+
+describe("recheck.mjs on another commit", () => {
+  it("installs, then runs the files that this commit has", () => {
     const ran = recheck(output(".", "test:coverage", TWO), {
       on: "base",
       files: ["test/a.test.ts"],
     });
     expect(ran.code, ran.err).toBe(0);
-    expect(ran.calls).toEqual([
-      ...INSTALLS,
-      ".: run test -- test/a.test.ts",
-      ...LATER,
-    ]);
+    expect(ran.calls).toEqual([...INSTALLS, ".: run test -- test/a.test.ts"]);
+  });
+
+  it("installs and builds only for what differs from the last commit", () => {
+    const work = join(dir, "work");
+    const git = (...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@t", ...args],
+        {
+          cwd: work,
+          stdio: "pipe",
+        },
+      );
+    const printed = output(".", "test:coverage", TWO);
+    const commit = (file: string) => () => {
+      writeFileSync(join(work, file), `${file}\n`);
+      git("add", "-A");
+      git("commit", "-q", "-m", file);
+    };
+    const start = () => {
+      git("init", "-q");
+      mkdirSync(join(work, "node_modules"));
+      writeFileSync(join(work, ".gitignore"), "node_modules\n");
+      commit("README.md")();
+    };
+    // The check installed the packages of the commit it failed on.
+    recheck(printed, { files: FILES, before: start });
+    const part = (file: string, failing = "") =>
+      recheck(printed, {
+        on: "part",
+        files: FILES,
+        failing,
+        before: commit(file),
+      }).calls;
+    expect(part("test/c.test.ts")).toEqual([ALONE]);
+    const BUILD = ".: run build";
+    expect(part("src/a.ts", BUILD)).toEqual([BUILD]);
+    // What was not built is built at the next commit, whatever that changes.
+    expect(part("test/d.test.ts")).toEqual([BUILD, ALONE]);
+    expect(part("app/package-lock.json")).toEqual([INSTALLS[0], BUILD, ALONE]);
+    expect(part("package-lock.json")).toEqual([INSTALLS[1], ALONE]);
   });
 
   it("runs the part that failed when no test did, so a type error is known to be the change's", () => {
@@ -217,7 +287,7 @@ describe("recheck.mjs on the base's tip", () => {
       failing: ".: run typecheck",
     });
     expect(fails.code).toBe(1);
-    // An install failed: whether the base installs is all there is to ask.
+    // An install failed: whether this commit installs is all there is to ask.
     expect(recheck("npm error\n", { on: "base" }).calls).toEqual(INSTALLS);
   });
 });

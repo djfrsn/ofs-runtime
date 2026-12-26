@@ -5,7 +5,6 @@ code and tests next to what you will change. For a fresh workspace run
 `npm ci --prefix app --no-audit --no-fund` and then `npm ci --no-audit --no-fund`. On later visits
 keep the installed packages. Repeat the affected install if a manifest, lockfile, toolchain or npm
 configuration changes, or packages are missing, stale or damaged. A root install runs the build.
-Prepare both packages for the checkpoint.
 
 Rules of this repository:
 
@@ -48,28 +47,29 @@ line says what you need. Then give the answer you recommend and why, and what yo
 The dependencies of the repository and of `app/` are installed before your turn. Install again only
 after you changed a `package.json` or a lock file.
 
-Run focused tests for each behaviour you change, through the machine's work pool so that the tasks
-beside yours and your own tests do not slow each other: `ofs exec -- npx vitest run <path>` for the
-runtime or `ofs exec -- npm --prefix app test -- <path>` for the page. Check adjacent consumers of
-shared code. For a review correction test the fix and its callers. For broad changes exercise every
-affected area. Use `npm run pins` for changes to the controls. Report the commands and results.
+**You own proving that your change works.** Run whatever you need for that, and no more: nothing repeats
+your tests after your turn, the reviewer reads the change and runs none, and the landing runs the whole
+gate once, on your change together with others. What fails there comes back to you, and holds the others up.
+
+- `npx vitest run <path>` for the runtime, `npm --prefix app test -- <path>` for the page. Run the tests
+  of each behaviour you change, and those of the code that uses it.
+- `npm run checkpoint` is the short way before you end: the types, the format, the pins, the tests near
+  what you changed in both packages, and the browser tests of a page you changed. When the types, the
+  format or the pins fail at the landing, every change that waited there is tried again.
+- The whole suite is the landing's to run. Run it only when the work needs a number from it.
+- A test that fails and has nothing to do with your change, and passes alone, failed because the machine is
+  busy. Name it in your summary. Never raise a timeout, add a retry or skip a test for it.
+
+Report the commands and their results.
+
+When you change a page (`app/src/pages/<page>/`), run its browser tests, as the checkpoint does: the files of
+`test/browser/next/` that begin with its name, and those the list `ALSO` in `quality/moved-tests.ts`
+gives it. The other pages' run after the merge. A new file that does not begin with the name of its page
+goes into that list.
 
 When you change a page of the control room or a `*.bench.tsx` or `*.bench.ts` file, run
 `app/src/workbench/browser-lists.test.ts`: this test of the required gate holds the browser suite's
 lists of states (`test/browser/next/sections-*.ts`) to the workbench, and says where to add a state.
-
-Leave the implementation checkpoint and the full gate to the runtime. This overrides any
-end-of-turn gate in CLAUDE.md. Never run the whole suite or `npm run check` during this stage.
-That includes the suite in parts: do not run a list of test folders that together make most of
-`test/`, and do not run `npm run check:app`, `npm run test:coverage` or `npm run test:floor` as a
-last pass before you end your turn. A run names the test files of what you changed, or the one
-folder they are in. "Did I break something elsewhere" is the question the runtime's gate answers
-about a minute after you end your turn, at no cost to you.
-The one exception: run the whole suite when the work needs a result from it, such as a criterion that
-asks for a count, a time or a total over it. The suite shares the machine with the tasks beside
-yours, so run it through the pool, where it waits in a queue for its turn
-(`ofs exec --weight 15 -- npx vitest run`), and report the number and the command in your result.
-Never run it for confidence: the checkpoint and the landing run the gate.
 
 Files a command writes for you (logs, measurements) go in `test-output/` in your worktree, which git
 ignores (`mkdir -p test-output` first), never in `/tmp` or the home folder. The permission policy
@@ -87,26 +87,27 @@ When a criterion cannot be proved in this stage at all (it needs the forge, a pu
 machine), say so in one sentence of your result, with what you could prove. Do not invent a proof
 and do not repeat the attempt.
 
-When you end your turn the runtime runs the checkpoint and then `npm run check` on the packages
-you installed. If that fails you get its output in this same conversation and fix what it names.
-After review, delivery takes in main and runs clean installs and a quick check
-(`npm run check:delivery`), and the landing runs the full gate. A failed delivery check starts
-a new implementation visit with the output. Fix the failure and expect a fresh review.
+When you end your turn the review starts. After it the delivery takes in main, and the change waits for a
+person and then for the landing.
+
+When the outputs above hold a stage `mend`, this task repairs main. `facts` holds what failed, with the
+errors, and the landing that brought it when it could be told. Do what `start` says first, when there
+is one. Then mend what failed, keep what the landing was for, and change nothing else. Where the test
+is wrong and not the change, correct the test, or delete it when it only pins down an old detail, and
+say in the summary which it was. When `result` is `again`, a repair of this task landed and did not
+help: look for another cause than the last one. When it is `ask`, two did not, and the answer at the
+gate says what to try.
 
 When the outputs above hold a stage `land` whose `result` is `broken`, the change was approved and
 its landing failed: this is a failed landing and not a review, unless a later review among the
 outputs has findings. Main's newest commit with the change on it does not pass the full gate, and
-nothing was pushed. `reason` holds the end of the output. When there is a `start`, main has moved
+nothing was pushed. `reason` holds the end of the output. Mend it, and run what failed. When there is a `start`, main has moved
 since this branch last took it in: do what `start` says first, if the branch does not hold that
 commit yet, and then fix what fails on the two together.
 
 When the outputs above hold a stage `mended` whose `exit` is 1, the budget the request names was
 still broken with the change as it was then: `answer` has the number and the limit. Bring it back
 within the limit, and change no limit.
-
-If the runtime's run failed in a test your change cannot have touched, run that test file alone.
-If it passes alone, say so in your summary and name the test; do not raise a timeout, add a retry
-or skip the test.
 
 `npm run check` is the quality gate (`docs/quality.md`). New code meets every rule. Never raise a
 pin in `quality/pins/`, never add a comment that switches a check off, and never weaken a

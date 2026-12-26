@@ -4,12 +4,12 @@
  * as it is (`looseObject`), so a copy written back from this is the same factory with the one
  * change a test made. `ofs validate` is what really holds the file to its schema.
  */
-import { cpSync, writeFileSync, readFileSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
-import { pull, QUEUE_SCRIPT } from "../factory/queue-forge.js";
+import { pull } from "../factory/queue-forge.js";
 import type { GhReply } from "../helpers/fake-gh.js";
 import { present } from "./helpers.js";
 import { parse, stringify } from "yaml";
@@ -17,17 +17,6 @@ import { z } from "zod";
 
 /** The factory folder of this repository. */
 export const FACTORY = fileURLToPath(new URL("../../factory", import.meta.url));
-
-/** What stands between the two commands of the delivery's check. */
-const ELSE = " || ofs exec ";
-
-/** What the delivery's check of this factory runs first: with exit code 0 nothing else runs. */
-export function sparing(): string {
-  const [check] = ownFactoryStages()["deliver"]?.["x-ofs"]?.checks ?? [];
-  const run = z.string().parse(check?.["run"]);
-  expect(run).toContain(ELSE);
-  return present(run.split(ELSE)[0], "the first command of the check");
-}
 
 /** One `x-ofs.checks` entry, as a test reads it. */
 const Check = z.looseObject({ name: z.string() });
@@ -86,7 +75,7 @@ export function ownFactorySettings(): FactoryYamlDocument["blueprint"]["x-ofs"] 
 }
 
 /**
- * The command that stands in for the factory's checkpoint. It records what the
+ * A check the copy has after `implement` and the factory has not. It records what the
  * runtime gave it, commits the work as an agent could, and then points
  * `refs/remotes/origin/HEAD` at that commit.
  */
@@ -117,16 +106,11 @@ git("update-ref", "refs/remotes/origin/HEAD", "HEAD");
 }
 
 /**
- * A copy of `factory/` whose checks are stand-in commands and whose setup is empty. Everything else —
+ * A copy of `factory/` with the check above, a landing that checks nothing and no setup. Everything else —
  * the stages, the edges, the `deliver` stage and the `ship` gate's `openIf` — is the file as this
- * repository holds it, but for the early checks: they are off unless `early` says `wait`, the
- * value the file has, and off is the two edges its comment names (`own-factory-early.test.ts`).
+ * repository holds it.
  */
-export function factoryCopy(
-  dir: string,
-  log: string,
-  early: "off" | "wait" = "off",
-): string {
+export function factoryCopy(dir: string, log: string): string {
   const root = join(dir, "ofs-runtime");
   cpSync(FACTORY, root, { recursive: true });
   const script = join(root, "stand-in-check.mjs");
@@ -137,37 +121,17 @@ export function factoryCopy(
     doc.blueprint.stages["implement"]?.["x-ofs"],
     "x-ofs of the implement stage",
   );
-  // The checks this replaces, so a rename of either is noticed here and not silently skipped.
-  expect(settings.checks).toMatchObject([
-    { name: "checkpoint", run: "npm run checkpoint && npm run check" },
-  ]);
-  const delivery = present(
-    doc.blueprint.stages["deliver"]?.["x-ofs"],
-    "delivery settings",
-  );
-  expect(delivery.checks).toMatchObject([
-    {
-      name: "check",
-      run: expect.stringContaining(
-        'npm ci --no-audit --no-fund --prefix app && npm ci --no-audit --no-fund && npm run check:delivery"',
-      ),
-    },
-  ]);
-  delivery.checks = [
-    {
-      name: "check",
-      // What spares a proven revert the check stays in front of it, as the file has it.
-      run: `${sparing()} || node -e "const fs=require('node:fs');if(fs.existsSync('broken') && fs.readFileSync('broken','utf8')==='bad')throw Error('broken candidate');if(fs.existsSync('dirty') && !fs.existsSync('extra'))fs.writeFileSync('extra','changed')"`,
-    },
-  ];
+  // The factory runs no check between the implementer's turn and the landing. The copy has one, which
+  // only records what the runtime gives to a stage's command.
+  expect(settings.checks).toBeUndefined();
   settings.checks = [
-    { name: "checkpoint", run: `node "${script}"`, timeoutSeconds: 120 },
+    { name: "stand-in", run: `node "${script}"`, timeoutSeconds: 120 },
   ];
   // The check of the note asks `ofs`, which only a built runner puts on the path of a command. It is
   // tested in `own-factory-note.test.ts`.
   const ship = present(
-    doc.blueprint.stages["ship_note"]?.["x-ofs"],
-    "x-ofs of ship_note",
+    doc.blueprint.stages["ship"]?.["x-ofs"],
+    "x-ofs of ship",
   );
   expect(ship.checks).toMatchObject([{ name: "note" }]);
   ship.checks = [];
@@ -178,13 +142,6 @@ export function factoryCopy(
   );
   expect(landing["LAND_CHECK"]).toContain("npm run check");
   landing["LAND_CHECK"] = 'node -e "process.exit(0)"';
-  for (const name of ["implement", "mended"]) {
-    const edges = edgesOf(doc, name);
-    const last = present(edges.at(-1), `the last edge of ${name}`);
-    expect(last.stage).toBe("early_checks");
-    if (early === "off") last.stage = "review";
-    present(doc.blueprint.stages[name], name).to = edges;
-  }
   // The setup installs the repository's dependencies; the copy has none to install.
   const whole = present(doc.blueprint["x-ofs"], "x-ofs of the blueprint");
   expect(whole.setup).toMatchObject([
@@ -233,7 +190,7 @@ export function ownFactoryRules(
     },
     {
       kind: "stage",
-      stage: "ship_note",
+      stage: "ship",
       // The note names the pull request, which the stage reads from the outputs of `deliver`.
       reply: (turn) =>
         reply.done({
@@ -261,19 +218,14 @@ export function ownCriteriaFile(dir: string): string {
  * What the repository of a task of this factory holds for the landing: the scripts, as the task's
  * own branch holds them here (`node factory/land/mend.mjs land` runs in the task's worktree).
  */
-export const LANDING_SEED = {
-  "factory/land/queue.mjs": readFileSync(QUEUE_SCRIPT, "utf8"),
-  "factory/land/direct.mjs": readFileSync(
-    join(FACTORY, "land/direct.mjs"),
-    "utf8",
-  ),
-  "factory/land/waiting.mjs": readFileSync(
-    join(FACTORY, "land/waiting.mjs"),
-    "utf8",
-  ),
-  "factory/land/mend.mjs": readFileSync(join(FACTORY, "land/mend.mjs"), "utf8"),
-  "factory/poll/main.mjs": readFileSync(join(FACTORY, "poll/main.mjs"), "utf8"),
-};
+export const LANDING_SEED = Object.fromEntries(
+  readdirSync(join(FACTORY, "land"))
+    .filter((name) => name.endsWith(".mjs"))
+    .map((name) => [
+      `factory/land/${name}`,
+      readFileSync(join(FACTORY, "land", name), "utf8"),
+    ]),
+);
 
 /**
  * The forge's replies with the landing's reads after them (`land` asks with `gh pr view`, `merge`

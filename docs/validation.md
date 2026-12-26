@@ -251,7 +251,7 @@ expanded graph.
 | `x-ofs/deliver-with-run` | error | x-ofs | code | `x-ofs.deliver` next to `x-ofs.run`: a command stage runs no turn, so nothing supplies the words of the pull request's description. |
 | `x-ofs/deliver-with-review` | error | x-ofs | code | `x-ofs.deliver` next to `x-ofs.review`: both set the stage's output schema, and a review stage may not change files. |
 | `x-ofs/deliver-with-output-schema` | error | x-ofs | code | `x-ofs.deliver` next to `x-ofs.outputSchema`: the runtime sets the outputs of a delivering stage (the title, the summary, the approach and the key functions). |
-| `x-ofs/deliver-rework` | error | x-ofs | code (post-expansion) | Delivery rework needs stage checks and a writable sibling agent stage. |
+| `x-ofs/deliver-rework` | error | x-ofs | code (post-expansion) | Delivery rework needs stage checks or `sync`, and a writable sibling agent stage. |
 | `x-ofs/deliver-sync` | error | x-ofs | code (post-expansion) | `x-ofs.deliver.sync` needs `x-ofs.deliver.rework`: a conflict of the merge goes back to that stage. |
 | `x-ofs/deliver-several-repositories` | error | x-ofs | code (post-expansion) | A factory whose task workspace holds several repositories declares `x-ofs.deliver`: this patch delivers one repository per task. |
 | `x-ofs/invalid-tracker` | error | x-ofs | code | `x-ofs.tracker.url` cannot hold a ticket key: it is not an https address, or it does not hold `{key}` exactly once. |

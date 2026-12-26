@@ -92,7 +92,7 @@ task of this repository has gone through it yet.
   were, file for file, those of a commit whose checks had passed. And after the `ship` answer the
   task waited 4 minutes for a free run slot behind eight others, while every landing waited for it.
   The first is changed since, and so is the wait for the watch, which polled every ten minutes then
-  ([delivery.md](../delivery.md#a-tree-is-checked-once)). It has run in tests only: no red main has been
+  ([delivery.md](../delivery.md#when-the-target-branch-is-red)). It has run in tests only: no red main has been
   mended this way yet.
 - **Tried a second time** on 2026-12-24 (UTC), with a test that fails on purpose pushed to main at
   21:59:46 (task `t-g69u58`, pull request 342). The required check `test` failed at 22:03:46, the mend

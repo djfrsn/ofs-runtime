@@ -10,6 +10,8 @@
 //   moved/<head>.json     the pull request's branch that the landing of the branch at <head> moved to
 //                         the commit it was about to land, and the commit it held; there until the
 //                         commit has landed or the branch is back
+//   broken/<head>.json    what the check of a batch found of the branch at <head>, whose change broke
+//                         it: read once, by that task's own landing
 //   failed.json           the combinations of several changes that failed a check
 import { createHash } from "node:crypto";
 import {
@@ -124,9 +126,24 @@ export function movedBranches(dir) {
     );
 }
 
-/** Removes the receipts and the noted moves older than `ms`: their tasks have looked long ago. */
+const verdictFile = (dir, head) => join(dir, "broken", `${head}.json`);
+
+/** What a batch found of the branch at `head`, whose change broke it: `{ base, reason, ran, moved }`. */
+export function readVerdict(dir, head) {
+  const verdict = read(verdictFile(dir, head));
+  const whole = ["base", "reason", "ran", "moved"].every(
+    (name) => typeof verdict?.[name] === "string",
+  );
+  return whole ? verdict : undefined;
+}
+
+export const writeVerdict = (dir, head, verdict) => write(verdictFile(dir, head), verdict);
+
+export const dropVerdict = (dir, head) => rmSync(verdictFile(dir, head), { force: true });
+
+/** Removes what is older than `ms` of what a task is told: it has looked long ago. */
 export function forgetOlder(dir, ms) {
-  for (const folder of ["landed", "moved"])
+  for (const folder of ["landed", "moved", "broken"])
     for (const name of namesIn(join(dir, folder))) {
       const file = join(dir, folder, name);
       try {

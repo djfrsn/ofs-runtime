@@ -1,21 +1,13 @@
 # Verification in the OFS factory
 
 This repository requires a clean full gate on **what lands**, including documentation and
-visit-limit acceptance. A reviewer can reject a draft after a quick
-checkpoint. The factory never treats a checkpoint as a pass of the full gate.
+visit-limit acceptance.
 
-**Since 2026-12-24 this repository's own factory runs that gate at the landing, and a quick check at
-the delivery** ([delivery.md](delivery.md#this-factorys-delivery-check), which also says what can stand for the
-gate at a landing). Where this page speaks of
-the full gate at delivery it describes the policy as [it was studied on 2026-12-20](history/verification-2026-12-20.md), which is still
-the one for a factory that does not land on its own check.
-
-**Since decision 389 this repository's own factory also runs the whole gate after each
-implementation turn**, on the implementer's installed packages, right after the checkpoint
-(`npm run checkpoint && npm run check`). The gate took about 45 s on the machine of the study.
-A failure it finds after review costs another implementation visit, another review and another
-delivery gate, and the old logs had 21 failed gates in 65. The rest of this page describes the
-checkpoint-only policy as it was studied.
+**This repository's own factory runs that gate once, at the landing**, and no check before it: the
+implementer tests its change as it likes
+([delivery.md](delivery.md#how-this-factory-lands-a-change)). Where this page speaks of a check after a turn or of the full gate at
+delivery it describes the policy as [it was studied on 2026-12-20](history/verification-2026-12-20.md),
+which is still the one for a factory that does not land on its own check.
 
 ## Adopting the policy
 
@@ -58,7 +50,7 @@ that fails merges nothing new: the check stays on the commit it would have run o
 fetch — the reviewed commit, or a merge the runtime made earlier in the visit — and the log says
 the sync did not happen. The
 checkpoint after implementation keeps comparing against `OFS_TASK_BASE`, which after a sync is
-the merge base with `main`, so the scope it picks is still the task's own change
+the merge base with `main`, so the tests it picks are still those of the task's own change
 ([delivery.md](delivery.md#syncing-with-the-target-branch)).
 
 Keep preparation and dependent verification in one command if both must run after interruption.
@@ -69,10 +61,10 @@ ignored build outputs. Rebuild what the checks consume or use a throwaway checko
 | Owner | Decision in this repository |
 | --- | --- |
 | Worker | On a new workspace install `app`, then root. Keep dependencies for development. Reinstall the affected package after input or toolchain changes or missing, stale or damaged modules. Exercise affected paths and callers. Report focused commands. |
-| Application | `npm run checkpoint` compares the worktree to the runtime's logged `OFS_TASK_BASE`, including earlier commits, staged and unstaged files, deleted names and untracked nonignored files. The script owns the path rules. It first refuses a new test file that names no group ([quality.md](quality.md#a-test-file-names-its-group)). |
-| Factory | The implementer gets checkpoint failures in the same conversation. The reviewer reads machine evidence and the diff. The reporter cannot edit. A failed final check goes to a new implementation visit and another review. |
+| Application | `npm run checkpoint` compares the worktree to the runtime's logged `OFS_TASK_BASE`, including earlier commits, staged and unstaged files, deleted names and untracked nonignored files. The script owns the rule which tests run. It first refuses a new test file that names no group ([quality.md](quality.md#a-test-file-names-its-group)). |
+| Factory | The reviewer reads the diff and runs no tests. The reporter cannot edit. A change that fails at the landing goes to a new implementation visit and another review. |
 | Runtime | Run commands with the existing cleaned environment, timeout and cancellation rules. Persist results, rejections, repair context and visit counts. Keep project path rules out of execution code. |
-| CI | Independently check every PR and every merge group, in parts that run side by side ([quality.md](quality.md#what-ci-runs)); a push to main runs the same parts again, and the browser suite. Linux runs coverage, floor tests and the page's check. Windows runs its existing platform steps. npm download caches use both lockfiles. |
+| CI | Independently check every person's PR and every merge group, in parts that run side by side ([quality.md](quality.md#what-ci-runs)); a push to main runs the same parts again, and the browser suite. Linux runs coverage, floor tests and the page's check. Windows runs its existing platform steps. npm download caches use both lockfiles. |
 
 Planning has no separate stage here. Reviewers consume the latest results per stage and name.
 Earlier delivery results are history. Ship rework goes through the same path again.
@@ -83,19 +75,15 @@ No real-model test runs in CI.
 
 ### Choosing feedback
 
-| Paths, all relative to the task base | Checkpoint |
-| --- | --- |
-| Only `docs/` or `README.md` | Documentation contract tests, including links and registered diagnostics |
-| Only `app/src/` | Type checks of the control room's page and its tests (`app/`) |
-| Only `src/` and `test/`, excluding `src/ui/` | Root type check |
-| Shared server types, mixed areas, manifests, controls, no changes, missing or invalid base, unreadable diff | Both type checks |
-
-The fallback broadens static feedback. It cannot reduce final testing. Use `npm test -- test/exec/times.test.ts`
+`npm run checkpoint` runs the types, the format and the pins of both packages, the tests of
+`quality/repository-rules.ts`, then the tests near a file changed since the task base, and the browser tests of a changed page. While a merge is not committed yet it compares with the commit that is merged in,
+so that what main brought is not taken for the change. Without a base it fails: what changed is not known then.
+It cannot reduce final testing. Use `npm test -- test/exec/times.test.ts`
 or `npm --prefix app test -- src/shell/address.test.ts` for focused behavioural feedback.
 Persistence, permissions, execution and cross-cutting changes need callers and integration
 boundaries exercised during development. Risk rules still control reviewer escalation.
 Path rules alone miss imports, schema consumers, dynamic loading, shell commands and packaged
-assets. No calculated dependency subset replaces coverage, packaging, end-to-end or browser tests.
+assets. The calculated subset does not replace coverage, packaging, end-to-end or browser tests.
 The landing has one use for such a subset, after the full gate passed on the same change and main
 moved by a few commits: `npm run checkpoint:moved`
 ([delivery.md](delivery.md#when-the-base-moves-during-a-landing)). The forge's full checks on main

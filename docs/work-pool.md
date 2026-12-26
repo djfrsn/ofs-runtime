@@ -9,6 +9,36 @@ rejected are in [`design/work-pool.md`](design/work-pool.md); the commands are `
 ([`config.md`](config.md)), and a factory's side is `weight` and `OFS_UNITS`
 ([`execution.md`](execution.md#checks-and-commands-under-the-work-pool-weight)).
 
+## What agents are told
+
+An agent's own test runs and builds go through the pool only when the agent starts them with
+`ofs exec`. Whether a factory's agents are told to do that is a setting of the factory, off by
+default:
+
+```yaml
+x-ofs:
+  agentTests:
+    queue: false        # default
+    prompt: "..."       # optional, replaces the default text
+```
+
+- **`queue: false`:** every stage's turn is told "You share this machine with other agents working
+  at the same time. Run the fewest tests that verify your work."
+- **`queue: true`:** it is told that, and then to run tests, builds and other heavy commands as
+  `ofs exec -- <command>`.
+- **`prompt`** replaces the whole default text, with the queue on or off. An empty one says
+  nothing. The runtime adds nothing to it, so with the queue on your text has to name `ofs exec`:
+  without it no command of an agent waits in the queue.
+
+The setting is about agents' own commands only. The checks and command stages of a factory go
+through the pool as before, by their `weight`, and `ofs exec` works with the queue off too. The size
+of the pool belongs to the machine (`limits.work.units`).
+
+**Before you upgrade:** earlier versions told the agents of every factory to use `ofs exec`. Now
+they are told so only where `factory.yaml` says `queue: true`. Add it to keep what you had.
+
+## What this page measures
+
 This page holds what was measured, and what the defaults rest on. Every figure was taken on one
 30-core macOS machine on 2026-12-23 while other tasks ran on it; the load average beside each
 figure is the machine's, not the bench's. Take them as that machine on that day:
@@ -210,7 +240,7 @@ few tasks: `maxItems` is how many one poll may start.
 A command's weight should be the number of processes it keeps busy at its widest. For this
 repository:
 
-- The whole suite runs ten test files at a time (`maxWorkers` in `vitest.config.ts`), and many
+- The whole suite at the landing runs ten test files at a time (`VITEST_MAX_WORKERS`; any other run four, `vitest.config.ts`), and many
   of those files start processes of their own: the built CLI, git, a scripted agent. On
   2026-12-23, three tasks of a batch of eight reached their delivery check at the same moment
   (`npm ci` three times, then `npm run check`). The load went to 80 to 100 on 30 cores, about
@@ -218,8 +248,7 @@ repository:
   `test/quality/clock.test.ts` timed out in tasks that had not touched them; each of those
   tasks paid a whole further round of implement, review and deliver. The tasks had implemented
   side by side without trouble: it is the checks that have to take turns.
-- So `factory/factory.yaml` declares a weight of 15 for each whole check, the checkpoint's and the
-  landing's (1203; the delivery's quick check has 6, 849): two side by
+- So `factory/factory.yaml` declares a weight of 15 for the whole check of the landing (1203): two side by
   side on a 30-core machine, where three was what broke. The declaration is only a floor, so it is the smallest honest figure; once a check has run three
   times the pool charges what it measured when that is more. On a machine of 15 cores or fewer
   it is the whole pool.

@@ -8,7 +8,8 @@ import { shardsByTime } from "./test/helpers/shards-by-time.ts";
 process.env["TZ"] = "UTC";
 
 /**
- * How many test files run at the same time (one worker process each). The default is one per
+ * How many test files run at the same time (one worker process each): 4, for a machine that others
+ * share; the landing's whole run asks for more with `VITEST_MAX_WORKERS`. Vitest's own default is one per
  * core, and the files of this suite run git, the built CLI and whole fixture homes: on a machine
  * with many cores that also runs a runtime process beside the suite, a few dozen of them at once
  * only fight for the machine — the wall time is decided by a handful of long files — and a worker
@@ -17,10 +18,12 @@ process.env["TZ"] = "UTC";
  *
  * Measured on a 30-core macOS machine, the whole suite: 10 workers 30 s, 20 workers 28 s, 28
  * workers 28 s. The time past 10 is the longest file (`test/harness/turn-limits.test.ts`, 23 s of
- * real timers a test waits out), and the sum of the files' own times doubles, so the cap stays.
+ * real timers a test waits out), and the sum of the files' own times doubles, so the whole run asks for 10.
  * Before the shared fake `gh` (380) the same runs took 72 s, 69 s and 68 s.
  */
-const MAX_WORKERS = Math.max(2, Math.min(availableParallelism(), 10));
+const MAX_WORKERS =
+  Number(process.env["VITEST_MAX_WORKERS"]) ||
+  Math.max(2, Math.min(availableParallelism(), 4));
 
 /** What every project of this suite runs with. */
 const shared = {

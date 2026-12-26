@@ -86,7 +86,7 @@ describe("a landing check that fails, with LAND_RECHECK", BESIDE, () => {
     expect(git(at.origin, "rev-parse", "main^")).toBe(before);
     expect(ran.outputs?.note).toMatch(/flaky: test\/greeting\.test\.ts$/);
     expect(ran.outputs?.checked).toContain("LAND_RECHECK");
-    // Once, with the change, and with the whole of what the check printed. No setting of the
+    // With the change, and with the whole of what the check printed; then what is left. No setting of the
     // landing reached it: the check of this repository is the suite that tests the landing.
     expect(runs()).toMatchObject([
       {
@@ -94,6 +94,7 @@ describe("a landing check that fails, with LAND_RECHECK", BESIDE, () => {
         whole: true,
         settings: ["LAND_RECHECK_ON", "LAND_RECHECK_OUTPUT"],
       },
+      { on: "rest", whole: true },
     ]);
     expect(runs()[0]?.size).toBeGreaterThan(100_000);
     expect(at.leftovers()).toEqual([]);
@@ -158,7 +159,8 @@ describe("a landing check that fails, with LAND_RECHECK", BESIDE, () => {
 
     const [change, base] = runs();
     expect([change?.on, base?.on]).toEqual(["change", "base"]);
-    expect(base?.cwd).not.toBe(change?.cwd);
+    // One worktree, put to the base: what the check installed is there still.
+    expect(base?.cwd).toBe(change?.cwd);
     // The slot is this landing's in both runs, and its age counts from the run under way.
     for (const run of [change, base]) {
       expect(run?.slot.task).toBe("t-looks1");
@@ -185,6 +187,30 @@ describe("a landing check that fails, with LAND_RECHECK", BESIDE, () => {
 });
 
 describe("what stays failed with LAND_RECHECK", BESIDE, () => {
+  it("is a check whose rest fails each time, after five looks", async ({
+    at,
+  }) => {
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    const { env, runs } = looking(
+      at,
+      FAILS,
+      'if (process.env.LAND_RECHECK_ON === "rest") { console.log("the rest failed"); process.exit(1); }',
+    );
+    const ran = await at.run(a, env);
+    expect(ran.outputs?.result, ran.err).toBe("failed");
+    expect(ran.outputs?.reason).toMatch(/the rest failed$/);
+    expect(runs()).toHaveLength(10);
+
+    // A run beyond the two that the stage's limit is known to hold starts only while it fits.
+    const tight = await at.run(a, {
+      ...env,
+      LAND_CHECK_TIMEOUT_SECONDS: "100",
+      OFS_STAGE_TIMEOUT_SECONDS: "350",
+    });
+    expect(tight.outputs?.result, tight.err).toBe("failed");
+    expect(runs()).toHaveLength(12);
+  });
+
   it("is a push the remote refuses to a base that has not moved", async ({
     at,
   }) => {

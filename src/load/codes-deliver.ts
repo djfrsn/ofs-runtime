@@ -51,7 +51,8 @@ export const DELIVER_CODES = {
     section: "x-ofs",
     by: "code",
     severity: "error",
-    summary: "Delivery rework needs checks and a writable sibling agent stage.",
+    summary:
+      "Delivery rework needs checks or `sync`, and a writable sibling agent stage.",
     postExpansion: true,
   },
   "x-ofs/deliver-sync": {

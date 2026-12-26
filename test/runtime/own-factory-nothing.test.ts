@@ -2,7 +2,7 @@
  * This repository's own factory when a task's work turns out to be on main already
  * (docs/delivery.md, "Nothing to deliver"): the review reads the criteria against the tree as it
  * is, an approval completes the task without a pull request, and anything else goes back to the
- * implementer. The rest of the route is in `own-factory-early.test.ts` and `own-factory.test.ts`.
+ * implementer. The rest of the route is in `own-factory.test.ts`.
  */
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -25,6 +25,7 @@ import {
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
 import {
   factoryCopy,
+  LANDING_SEED,
   ownCriteriaFile,
   ownFactoryRules,
 } from "./own-factory-yaml.js";
@@ -57,15 +58,11 @@ async function run(input: {
   reviews?: FakeRule[];
 }) {
   const home = temp("home");
-  const factory = factoryCopy(
-    temp("factory"),
-    join(temp("checks"), "log"),
-    "wait",
-  );
+  const factory = factoryCopy(temp("factory"), join(temp("checks"), "log"));
   const { remote, checkout } = makeDeliveryRepos(
     temp("remote"),
     temp("checkout"),
-    { "src/exec/keep.ts": "export const keep = 1;\n" },
+    { ...LANDING_SEED, "src/exec/keep.ts": "export const keep = 1;\n" },
     "ofs-runtime",
   );
   mapRoles(home, ["reporter"]);
@@ -75,21 +72,11 @@ async function run(input: {
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
   const gh = setupGh(temp("gh"), home, [
-    ...noPrThen(42, PR_URL, true),
+    ...noPrThen(42, PR_URL),
     createsPr(PR_URL),
   ]);
   const drivers = fakeDrivers([
     ...(input.reviews ?? []),
-    {
-      kind: "stage",
-      stage: "early_checks",
-      reply: reply.done({
-        title: "Add greet()",
-        summary: "Adds greet().",
-        approach: "A draft: the review has not ended.",
-        keyFunctions: [],
-      }),
-    },
     ...ownFactoryRules(PR_URL, input.files),
   ]);
   const opts = {
@@ -131,12 +118,11 @@ describe.concurrent("factory/ when the work is on main already", () => {
     const t = await run({ files: () => ({}) });
     expect(stagesOf(t.events), t.said).toEqual([
       "implement",
-      "early_checks",
       "review",
-      "nothing_to_land",
+      "pages_changed",
+      "deliver",
     ]);
     expect(t.gh.calls()).toEqual([]);
-    expect(t.prompts("early_checks")).toHaveLength(1);
     expect(t.of("task.completed")).toHaveLength(1);
     // Done autonomously, with no pull request and no landing to count.
     const { total } = numbersReport([taskNumbers(t.id, t.events)]);
@@ -163,15 +149,12 @@ describe.concurrent("factory/ when the work is on main already", () => {
           : { "src/exec/greet.ts": "export const greet = () => 'hi';\n" },
       reviews: [{ kind: "stage", stage: "review", visit: 1, reply: REFUSED }],
     });
-    expect(stagesOf(t.events).slice(0, 8), t.said).toEqual([
+    expect(stagesOf(t.events).slice(0, 5), t.said).toEqual([
       "implement",
-      "early_checks",
       "review",
-      "nothing_to_land",
       "implement",
-      "early_checks",
-      "early_started",
       "review",
+      "pages_changed",
     ]);
     expect(t.prompts("implement")[1]).toContain(FINDING);
     // The second round had a change, and one pull request was opened for it.

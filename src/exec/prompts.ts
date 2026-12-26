@@ -93,17 +93,12 @@ export function withWords(prompt: string, words: readonly GateWords[]): string {
   ].join("\n");
 }
 
-/**
- * What every stage's turn is told about the machine's work pool (1195): two sentences,
- * and no tool's name, because a factory's test command is its own.
- */
-const WORK_POOL_NOTE =
-  "Run tests, builds and other commands that keep the processor busy as `ofs exec -- <command>`: every task on this machine shares its processors through it, and the command starts as soon as there is room. If `ofs` is not found or does not know `exec`, run the command as it is.";
-
+/** How a stage's turn ends; `testsNote` is what it is told about its own tests (`agent-tests.ts`). */
 export function stageProtocol(
   stage: Pick<LeafStage, "name">,
   outputSchema: JsonObject | undefined,
   requestable: Gate[],
+  testsNote: string,
 ): string {
   const lines = [
     "## Result protocol",
@@ -130,7 +125,7 @@ export function stageProtocol(
   }
   lines.push(
     `Claims in prose are not checked; only this block and the stage's checks count (stage \`${stage.name}\`).`,
-    WORK_POOL_NOTE,
+    ...(testsNote === "" ? [] : [testsNote]),
   );
   return lines.join("\n");
 }
@@ -144,6 +139,8 @@ export function stagePrompt(input: {
   words?: readonly GateWords[];
   outputSchema: JsonObject | undefined;
   requestable: Gate[];
+  /** What the turn is told about its own tests, or "" (`agent-tests.ts`). */
+  testsNote: string;
   /** The "Documents attached to this task" section, or "" (`src/documents/prompt.ts`). */
   documents?: string;
   /** The "Acceptance criteria" section, or "" (`criteria.ts`): the criteria given with the request. */
@@ -178,7 +175,12 @@ export function stagePrompt(input: {
     ...heading("Instructions", stage.prompt),
     ...heading("Expected outputs", stage.outputs),
     ...(input.decisions ? [input.decisions, ""] : []),
-    stageProtocol(stage, input.outputSchema, input.requestable),
+    stageProtocol(
+      stage,
+      input.outputSchema,
+      input.requestable,
+      input.testsNote,
+    ),
   ].join("\n");
 }
 
@@ -191,6 +193,8 @@ export function retryPrompt(input: {
   maxAttempts: number;
   outputSchema: JsonObject | undefined;
   requestable: Gate[];
+  /** What the turn is told about its own tests, or "" (`agent-tests.ts`). */
+  testsNote: string;
 }): string {
   const lines = [
     `# Stage \`${input.stage.name}\`: not accepted yet`,
@@ -203,7 +207,12 @@ export function retryPrompt(input: {
     "",
     `Fix this and reply again. This is attempt ${input.attempt} of ${input.maxAttempts + 1}.`,
     "",
-    stageProtocol(input.stage, input.outputSchema, input.requestable),
+    stageProtocol(
+      input.stage,
+      input.outputSchema,
+      input.requestable,
+      input.testsNote,
+    ),
   );
   return lines.join("\n");
 }
@@ -215,6 +224,8 @@ export function afterGatePrompt(input: {
   answer: GateAnswer;
   outputSchema: JsonObject | undefined;
   requestable: Gate[];
+  /** What the turn is told about its own tests, or "" (`agent-tests.ts`). */
+  testsNote: string;
 }): string {
   return [
     `# Stage \`${input.stage.name}\`: gate \`${input.answer.gate}\` answered`,
@@ -223,7 +234,12 @@ export function afterGatePrompt(input: {
     `The gate's id is \`${input.gateId}\`.`,
     "Continue the stage with this answer.",
     "",
-    stageProtocol(input.stage, input.outputSchema, input.requestable),
+    stageProtocol(
+      input.stage,
+      input.outputSchema,
+      input.requestable,
+      input.testsNote,
+    ),
   ].join("\n");
 }
 
@@ -308,6 +324,8 @@ export function messageTurnPrompt(input: {
   note: string | undefined;
   outputSchema: JsonObject | undefined;
   requestable: Gate[];
+  /** What the turn is told about its own tests, or "" (`agent-tests.ts`). */
+  testsNote: string;
 }): string {
   return [
     `# Stage \`${input.stage.name}\`: go on with the message above`,
@@ -315,7 +333,12 @@ export function messageTurnPrompt(input: {
     "It arrived before your last result was accepted, so that result was not used. Do what the message asks, then give the stage's whole result again.",
     ...(input.note === undefined ? [] : ["", input.note]),
     "",
-    stageProtocol(input.stage, input.outputSchema, input.requestable),
+    stageProtocol(
+      input.stage,
+      input.outputSchema,
+      input.requestable,
+      input.testsNote,
+    ),
   ].join("\n");
 }
 

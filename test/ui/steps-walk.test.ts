@@ -111,31 +111,29 @@ describe("the steps ahead in this repository's factory", () => {
   beforeAll(async () => {
     own = await load("factory");
   });
-  const EARLY = ["implement", "early_checks", "early_started", "review"];
-  const started = { early_started: { checks: "started" } };
+  const way = ["implement", "review", "pages_changed", "deliver"];
 
   it("are the ones up to the first choice only the run settles", () => {
     expect(ahead(own, ["implement"])).toEqual({
-      steps: ["early_checks", "early_started", "review"],
-      ends: choice("review", "early_result", "pages_changed"),
-    });
-  });
-
-  it("go further once the log holds what a condition reads", () => {
-    expect(ahead(own, EARLY, { outputs: started })).toEqual({
-      steps: ["early_result", "pages_changed"],
+      steps: ["review", "pages_changed"],
       ends: choice("pages_changed", "walkthrough", "deliver"),
     });
   });
 
+  it("go further once the log holds what a condition reads", () => {
+    const outputs = { pages_changed: { pages: "none" } };
+    const phase = leaving("pages_changed");
+    expect(ahead(own, way.slice(0, 3), { phase, outputs })).toMatchObject({
+      steps: ["deliver", "ship", "land"],
+    });
+  });
+
   it("go to the end of the task from the delivery, past the ways of a rework, a conflict and a failed landing", () => {
-    const way = [...EARLY, "early_result", "pages_changed", "deliver"];
-    const outputs = { ...started };
-    expect(ahead(own, way, { outputs })).toEqual({
-      steps: ["ship_note", "ship", "land"],
+    expect(ahead(own, way)).toEqual({
+      steps: ["ship", "land"],
       ends: end,
     });
-    expect(ahead(own, [...way, "ship_note", "ship"], { outputs })).toEqual({
+    expect(ahead(own, [...way, "ship"])).toEqual({
       steps: ["land"],
       ends: end,
     });

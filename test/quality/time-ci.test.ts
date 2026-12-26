@@ -1,7 +1,7 @@
 // @module-tag protection
 /**
- * The ceilings and the time steps of .github/workflows/ci.yml (the gate) and browser.yml (the
- * browser suite) are what quality/pins/time.json says. The workflows cannot be read by the script
+ * The ceilings and the time steps of .github/workflows/ci.yml, and the ceiling of suspects.yml, are
+ * what quality/pins/time.json says. The workflows cannot be read by the script
  * that reads the pins, so this test holds them together: a ceiling raised in a workflow alone
  * fails here, and so does a job without one,
  * a test step that writes no report, and a suite whose time is no longer printed. Every suite is
@@ -9,7 +9,8 @@
  * The two required checks, `test` and `test-windows`, only gather: each fails unless every job it
  * needs succeeded. What `npm run check` chains is what the Linux jobs run, part by part, and what
  * the page's own check chains is what the page's jobs run on each system. A run on main warns of
- * the jobs that came close to their ceiling, and nothing of that can fail it.
+ * the jobs that came close to their ceiling, and nothing of that can fail it. And when the workflow
+ * tests a commit, and when not (docs/delivery.md, "After the merge").
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -48,13 +49,13 @@ const expression = (text: string) => ["$", `{{ ${text} }}`].join("");
 /** A shard's number and how many there are, as the workflow writes them. */
 const SHARD = ["$", "{{ matrix.shard }}"].join("");
 const SHARDS = ["$", "{{ strategy.job-total }}"].join("");
-/** The job that says whether the base holds a pull request's commit: then no other one runs. */
-const LANDED = "landed";
-const NOT_LANDED = `needs.${LANDED}.outputs.landed != 'true'`;
-/** What a job of the gate that needs only that one has as its condition: it may have failed. */
-const FIRST = expression(`!cancelled() && ${NOT_LANDED}`);
+/** Not for the pull request of a task of the factory: a branch `ofs/...` of this repository. */
+const NO_TASK =
+  "github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')";
+/** What a job of the gate that needs no other one has as its condition. */
+const FIRST = expression(NO_TASK);
 /** The condition of one that runs whatever became of the ones it needs. */
-const ALWAYS = `always() && ${NOT_LANDED}`;
+const ALWAYS = `always() && (${NO_TASK})`;
 
 function read(path: string): string {
   return readFileSync(
@@ -75,6 +76,9 @@ const Step = z.object({
 
 const Workflow = z.object({
   on: z.record(z.string(), z.unknown()),
+  concurrency: z
+    .object({ group: z.string(), "cancel-in-progress": z.boolean() })
+    .optional(),
   jobs: z.record(
     z.string(),
     z.object({
@@ -86,7 +90,9 @@ const Workflow = z.object({
         .union([z.string().transform((job) => [job]), z.array(z.string())])
         .optional(),
       strategy: z
-        .object({ matrix: z.object({ shard: z.array(z.number()) }) })
+        .object({
+          matrix: z.object({ shard: z.array(z.number()).default([]) }),
+        })
         .optional(),
       steps: z.array(Step),
     }),
@@ -95,9 +101,9 @@ const Workflow = z.object({
 
 const pins = parsePins(read("quality/pins/time.json"));
 const ci = Workflow.parse(parse(read(".github/workflows/ci.yml")));
-const browser = Workflow.parse(parse(read(".github/workflows/browser.yml")));
-/** The jobs of both; no name is in the two, which a test below holds. */
-const workflow = { jobs: { ...ci.jobs, ...browser.jobs } };
+const suspects = Workflow.parse(parse(read(".github/workflows/suspects.yml")));
+/** The jobs of both. */
+const workflow = { jobs: { ...ci.jobs, ...suspects.jobs } };
 const suites = Object.keys(SUITES).filter((name): name is Suite =>
   Object.hasOwn(SUITES, name),
 );
@@ -106,9 +112,8 @@ function stepsOf(job: string): z.infer<typeof Step>[] {
   return workflow.jobs[job]?.steps ?? [];
 }
 
-/** The jobs it needs, but for the one that says whether there is anything to test. */
 function needsOf(job: string): string[] {
-  return (workflow.jobs[job]?.needs ?? []).filter((need) => need !== LANDED);
+  return workflow.jobs[job]?.needs ?? [];
 }
 
 /** The name the workflow gives a needed job's result in a step's environment. */
@@ -128,26 +133,43 @@ function writesReport(step: z.infer<typeof Step>): boolean {
   );
 }
 
-describe("the two workflows", () => {
-  it("the gate runs on every change and on main, the browser suite apart from it on main", () => {
-    const main = { branches: ["main"] };
+describe("when a commit is tested", () => {
+  it("is on main after a landing, for a pull request, in the merge queue, and when the factory asks", () => {
     expect(ci.on).toEqual({
-      push: main,
+      push: { branches: ["main"] },
       pull_request: null,
       merge_group: null,
-    });
-    expect(browser.on).toEqual({
-      push: main,
-      schedule: [{ cron: "17 */2 * * *" }],
       workflow_dispatch: null,
     });
-    // A failed required check runs again only when its whole run has ended: nothing else is in it.
-    const suite = [TESTS.browser, REPORTS.browser];
-    expect(Object.keys(browser.jobs)).toEqual(suite);
-    expect(Object.keys(ci.jobs).toSorted()).toEqual(
-      [LANDED, ...GATES, ...GATES.flatMap(needsOf), TIMES].toSorted(),
-    );
   });
+
+  it("AC9: is one at a time on main, the newest next, and a second attempt waits for nobody", () => {
+    // The forge keeps one run of a group going and the newest one waiting.
+    expect(ci.concurrency).toEqual({
+      group: `ci-${expression("github.ref == 'refs/heads/main' && github.run_attempt == 1 && 'main' || github.run_id")}`,
+      "cancel-in-progress": false,
+    });
+  });
+
+  it("is on Linux, Windows and in the browser on main, in one run, and without the browser elsewhere", () => {
+    const suite = [TESTS.browser, REPORTS.browser];
+    expect(Object.keys(ci.jobs).toSorted()).toEqual(
+      [...GATES, ...GATES.flatMap(needsOf), ...suite, TIMES].toSorted(),
+    );
+    expect(ci.jobs[TESTS.browser]?.if).toBe("github.ref == 'refs/heads/main'");
+    expect(ci.jobs[REPORTS.browser]?.if).toBe(ON_MAIN);
+  });
+
+  it.each(["linux-checks", "windows-checks"])(
+    "starts what was built in %s, which says whether main starts",
+    (job) => {
+      const steps = stepsOf(job);
+      expect(steps.at(-1)).toMatchObject({
+        name: "Start",
+        run: "node dist/cli/main.js --version",
+      });
+    },
+  );
 });
 
 describe("the ceilings of the CI jobs", () => {
@@ -175,7 +197,9 @@ describe("the ceilings of the CI jobs", () => {
       }
       expect(limited, name).toHaveLength(1);
       expect(limited[0]?.["timeout-minutes"], name).toBe(testsMinutes);
-      expect(limited[0] && writesReport(limited[0]), name).toBe(true);
+      // The search for a landing reads how its jobs ended, and no report.
+      if (!Object.hasOwn(suspects.jobs, name))
+        expect(limited[0] && writesReport(limited[0]), name).toBe(true);
       // The step ends first, as a failure, so that the steps after it still run.
       expect(testsMinutes, name).toBeLessThan(minutes);
     }
@@ -186,18 +210,13 @@ describe("the jobs close to their ceiling", () => {
   const command = "node quality/time.ts jobs";
 
   it("are looked for on main when every other job of the gate has ended, by a job no check needs and that fails nothing, nor does a step of it", () => {
-    expect(needsOf(TIMES)).toEqual([...GATES]);
+    expect(needsOf(TIMES)).toEqual([...GATES, REPORTS.browser]);
     expect(workflow.jobs[TIMES]?.if).toBe(ON_MAIN);
     expect(workflow.jobs[TIMES]?.["continue-on-error"]).toBe(true);
     expect(GATES.flatMap(needsOf)).not.toContain(TIMES);
     const steps = stepsOf(TIMES);
     expect(steps.at(-1)?.run).toBe(command);
     for (const step of steps) expect(step["continue-on-error"]).toBe(true);
-  });
-
-  it("are looked for on main where the browser suite's runners are gathered", () => {
-    const step = stepsOf(REPORTS.browser).find(({ run }) => run === command);
-    expect(step).toMatchObject({ if: ON_MAIN, "continue-on-error": true });
   });
 });
 
@@ -234,7 +253,7 @@ describe("the time step of each suite", () => {
       // this order: fetch every shard's report, make one of them, print the time of that one.
       expect(needsOf(job)).toEqual([tests]);
       expect(workflow.jobs[job]?.if).toBe(
-        suite === "browser" ? "always()" : ALWAYS,
+        suite === "browser" ? ON_MAIN : ALWAYS,
       );
       const steps = stepsOf(job).map((step) => step.run ?? "");
       const fetch = steps.findIndex(
@@ -280,8 +299,8 @@ describe("the required checks", () => {
       const needs = needsOf(gate);
       expect(needs.length).toBeGreaterThan(1);
       // It runs whatever became of the jobs it needs: a failed need would otherwise skip it, and
-      // a required check that was skipped counts as passed. It is skipped only for a
-      // commit that the base holds already.
+      // a required check that was skipped counts as passed. It is skipped only for the pull request
+      // of a task, which the landing checks.
       expect(job?.if).toBe(ALWAYS);
       expect(job?.steps).toHaveLength(1);
       const [step] = job?.steps ?? [];
@@ -321,25 +340,24 @@ describe("the required checks", () => {
     ]);
   });
 
-  it("need only jobs that run on every event of their workflow, but for a commit that the base holds", () => {
+  it("AC1: need only jobs that run on every event of their workflow, but for the pull request of a task", () => {
     for (const need of GATES.flatMap(needsOf))
       expect(workflow.jobs[need]?.if, need).toBe(
         needsOf(need).length === 0 ? FIRST : ALWAYS,
       );
   });
 
-  it("are in the one workflow that a pull request starts, whose every other job needs the one that asks the forge", () => {
+  it("AC1: are in the one workflow that a pull request starts, which runs nothing for a task's", () => {
     const started = readdirSync(
       fileURLToPath(new URL("../../.github/workflows", import.meta.url)),
     ).filter((name) =>
       /^ {2}pull_request/m.test(read(`.github/workflows/${name}`)),
     );
     expect(started).toEqual(["ci.yml"]);
-    const { [LANDED]: asks, ...others } = ci.jobs;
-    // Skipped on a push and in the queue, where it says nothing and the others run.
-    expect(asks?.if).toBe("github.event_name == 'pull_request'");
-    for (const [name, job] of Object.entries(others))
-      expect(job.needs, name).toContain(LANDED);
+    for (const [name, job] of Object.entries(ci.jobs))
+      expect([FIRST, ALWAYS, ON_MAIN, "github.ref == 'refs/heads/main'"], name)
+        // Each keeps a task's pull request out: that one is on no branch `main`.
+        .toContain(job.if);
   });
 });
 

@@ -27,6 +27,8 @@ export const MEND = fileURLToPath(
 /** One run of a check: which, on which commit and files, and what the landing told it. */
 const Seen = z.object({
   kind: z.string(),
+  /** Which run of the recheck; empty for the check itself. */
+  on: z.string(),
   commit: z.string(),
   files: z.array(z.string()),
   heads: z.string(),
@@ -70,10 +72,14 @@ function batchOf(at: Landing) {
   const { dir } = at;
 
   /**
-   * The settings of a landing whose check fails where a file `bad` is. `during` is what happens while
-   * the first check runs, as the body of a script; `runs` are the checks so far.
+   * The settings of a landing whose check fails where a file `bad` is, or as `fails` says. `during` is
+   * what happens while the first check runs. Both are bodies of a script; `runs` are the checks so
+   * far, and `whole` those of them that were no run of the recheck.
    */
-  function checking(during = "") {
+  function checking(
+    during = "",
+    fails = 'if (files.includes("bad")) { console.log("bad is there"); process.exit(1); }',
+  ) {
     const notes = join(dir, "runs");
     writeFileSync(notes, "");
     const script = (kind: string) =>
@@ -89,13 +95,19 @@ function batchOf(at: Landing) {
           .map((name) => name.replaceAll("\\\\", "/")).sort();
         const gitDir = fs.readFileSync(".git", "utf8").replace("gitdir: ", "").trim();
         fs.appendFileSync(${JSON.stringify(notes)}, JSON.stringify({
-          kind: "${kind}", files, commit: fs.readFileSync(gitDir + "/HEAD", "utf8").trim(),
+          kind: "${kind}", on: process.env.LAND_RECHECK_ON ?? "", files, commit: fs.readFileSync(gitDir + "/HEAD", "utf8").trim(),
           heads: process.env.LAND_MOVED_CHANGE ?? "",
           moved: process.env.LAND_MOVED_FILES ? JSON.parse(fs.readFileSync(process.env.LAND_MOVED_FILES, "utf8")) : { base: [], change: [] },
         }) + "\\n");
         if (first) { ${during} }
-        if (files.includes("bad")) { console.log("bad is there"); process.exit(1); }`,
+        const text = (name) => files.includes(name) ? fs.readFileSync(name, "utf8") : "";
+        ${fails}`,
       );
+    const runs = () =>
+      readFileSync(notes, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => Seen.parse(JSON.parse(line)));
     return {
       env: {
         LAND_BATCH: "4",
@@ -103,11 +115,8 @@ function batchOf(at: Landing) {
         CHECK_FILE: script("full"),
         SHORT_FILE: script("short"),
       },
-      runs: () =>
-        readFileSync(notes, "utf8")
-          .split("\n")
-          .filter(Boolean)
-          .map((line) => Seen.parse(JSON.parse(line))),
+      runs,
+      whole: () => runs().filter((run) => run.on === ""),
     };
   }
 

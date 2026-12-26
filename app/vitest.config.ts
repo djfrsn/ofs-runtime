@@ -40,6 +40,8 @@ export default defineConfig({
   test: {
     // Each file gets a fresh worker and DOM; threads avoid a new Node process per file.
     pool: "threads",
+    // Test files at the same time. The machine is shared: the landing's whole run asks for more.
+    maxWorkers: Number(process.env["VITEST_MAX_WORKERS"]) || 4,
     isolate: true,
     environment: "happy-dom",
     include: ["src/**/*.test.{ts,tsx}"],

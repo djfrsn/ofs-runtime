@@ -168,7 +168,6 @@ it("starts an implement visit with the reason when a landing is broken, and land
     "review",
     "pages_changed",
     "deliver",
-    "ship_note",
     "ship",
     "land",
     "implement",
