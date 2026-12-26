@@ -7,11 +7,10 @@ import { buildOf, type LeavingRunner, leavingRunners } from "./handover.js";
 import {
   type MachineTiming,
   pidAlive,
-  processRowSchema,
   type RuntimeProcessInfo,
   type SlotHolder,
-  slotRowsSchema,
 } from "./machine.js";
+import { processRowSchema, slotRowsSchema } from "./machine-rows.js";
 
 /** What `readMachineStatus` reports: live run slots and whether an `ofs start` process is alive. */
 export interface MachineStatus {

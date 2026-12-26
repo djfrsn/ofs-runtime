@@ -9,6 +9,7 @@ import { TaskBusyError } from "../exec/errors.js";
 import type { RunOutcome } from "../exec/executor.js";
 import { FactoryCopyError } from "../exec/factory-copy.js";
 import { factoryState, shortDigest } from "../exec/factory-digest.js";
+import { leaseHeld } from "../exec/lease.js";
 import { oneTryEach } from "../exec/limit-wait.js";
 import {
   TERMINAL_STATUSES,
@@ -22,12 +23,13 @@ import { NO_FOLLOWER, type LogFollower } from "./log-follower.js";
 import type { HeldRuntime, StopHow } from "./machine.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { BesideTasks } from "./beside-tasks.js";
-import { runnable } from "./run.js";
 import { runOnBuild } from "./run-on-build.js";
+import { notLoaded, RunnerHolds, scope, taskKey } from "./runner-holds.js";
 import { sleep } from "./sleep.js";
 import { SlotAsker, slotRequestOf, type WaitedSlot } from "./slots.js";
 import { aborted, stepCount, watchStop } from "./stop.js";
 import { noteHandovers, OldRunners, thisBuild } from "./taking-over.js";
+import { whyNot, type WhyNot } from "./why-not.js";
 
 export class RuntimeBusyError extends Error {
   readonly pid: number;
@@ -76,33 +78,34 @@ export interface StartLoopResult {
   quit: boolean;
 }
 
-/** The lease of a task that a live runner holds. */
-function leased(store: Store, taskId: string): boolean {
-  const lease = store.leaseOwner(taskId);
-  return lease !== undefined && lease.expiresAt > store.now();
-}
-
 /**
  * Tasks a runner should run now, in creation order: queued, answered and interrupted
  * ones, those whose wait for a command stage (`x-ofs.run.retry`) or a limit is over, and finished
  * ones whose `x-ofs.finally` steps a dead process left unfinished. A task waiting for a due time
- * that has not come is not one: `runnable` says so, and the loop looks again at the next poll. A
+ * that has not come is not one: `whyNot` says so, and the loop looks again at the next poll. A
  * finished task found to owe nothing is settled in the store: no runner reads it again.
  */
 function runnableTasks(
   store: Store,
-  held: (task: TaskRecord) => boolean,
+  held: (task: TaskRecord) => WhyNot | undefined,
 ): TaskRecord[] {
   const out: TaskRecord[] = [];
   const settled: string[] = [];
   // Read before the tasks: an end written after this is not settled by this look.
   const seq = store.maxSeq();
   for (const task of store.tasksToLookAt()) {
-    const finished = TERMINAL_STATUSES.includes(task.status);
-    if (held(task) || leased(store, task.id)) continue;
-    const steps = finished ? taskFinallySteps(store, task.id) : [];
-    if (runnable(store, task.id, steps)) out.push(task);
-    else if (finished) settled.push(task.id);
+    const { is } = whyNot(store, task.id, {
+      steps: () => taskFinallySteps(store, task.id),
+      runner: () => held(task),
+    });
+    if (is === "ready") out.push(task);
+    // Not while a runner still has it, which may have steps of the end to record.
+    else if (
+      is === "finished" &&
+      held(task) === undefined &&
+      !leaseHeld(store, task.id)
+    )
+      settled.push(task.id);
   }
   try {
     if (settled.length > 0) store.settleEnds(settled, seq);
@@ -119,11 +122,6 @@ const describeTask = (entry: RegisteredFactory, task: TaskRecord) =>
 const filesOf = (runtime: Runtime, entry: RegisteredFactory, taskId: string) =>
   factoryState(runtime.store(entry), taskId).digest;
 
-/** What a skip sets aside: the whole factory, or the tasks that run on one copy of its files. */
-function scope(entry: RegisteredFactory, files?: string): string {
-  return files === undefined ? entry.id : `${entry.id}\n${files}`;
-}
-
 const scopeText = (files: string | undefined): string =>
   files === undefined ? "" : `, its tasks on files ${shortDigest(files)}`;
 
@@ -132,23 +130,22 @@ const scopeText = (files: string | undefined): string =>
  * run on one copy of its files (this machine cannot run it). Each is left alone for `delayMs` and
  * then looked at again. The reason is logged once, and again only when it changes.
  */
-function brokenFactories(log: (line: string) => void, delayMs: number) {
-  const known = new Map<string, { until: number; said: string }>();
-  const skippedScope = (key: string) =>
-    (known.get(key)?.until ?? 0) > Date.now();
+function brokenFactories(
+  log: (line: string) => void,
+  delayMs: number,
+  holds: RunnerHolds,
+) {
   return {
     skip(entry: RegisteredFactory, said: string, files?: string): void {
-      const key = scope(entry, files);
-      if (known.get(key)?.said !== said)
+      const until = Date.now() + delayMs;
+      if (holds.set(scope(entry.id, files), until, notLoaded(said)))
         log(
           `skipping factory ${entry.name} (${entry.id})${scopeText(files)}: ${said}`,
         );
-      known.set(key, { until: Date.now() + delayMs, said });
     },
-    /** The whole factory is set aside, or (with `files`) the tasks on those are. */
-    skipped: (entry: RegisteredFactory, files?: string): boolean =>
-      skippedScope(scope(entry)) ||
-      (files !== undefined && skippedScope(scope(entry, files))),
+    /** The whole factory is set aside. */
+    skipped: (entry: RegisteredFactory): boolean =>
+      holds.on(scope(entry.id)) !== undefined,
   };
 }
 
@@ -158,8 +155,8 @@ interface FailureContext {
   log: (line: string) => void;
   broken: ReturnType<typeof brokenFactories>;
   result: StartLoopResult;
-  /** Leaves the task alone: for the retry delay, or until this time. */
-  block: (key: string, until?: number) => void;
+  /** Leaves the task alone for the retry delay, or until this time; `why` is for other processes. */
+  block: (key: string, why?: string, until?: number) => void;
 }
 
 /** Logs why a run stopped; a factory that cannot be used and a failed task both wait before they are looked at again. */
@@ -175,8 +172,9 @@ function reportFailure(
     // Not an error of the run: the task waits for a person, and its log says so too. It is
     // looked at again after the delay, when it may have been moved to the present files. A
     // finished task cannot be moved, so it is said once.
-    const finished = TERMINAL_STATUSES.includes(task.status);
-    ctx.block(key, finished ? Number.POSITIVE_INFINITY : undefined);
+    if (TERMINAL_STATUSES.includes(task.status))
+      ctx.block(key, undefined, Number.POSITIVE_INFINITY);
+    else ctx.block(key, notLoaded(error.message));
     ctx.log(error.message);
   } else if (error instanceof FactoryNotRunnableError) {
     // The list holds the errors that stop the factory and the warnings found with them, so each line says which it is.
@@ -185,10 +183,9 @@ function reportFailure(
     ctx.broken.skip(entry, said, filesOf(ctx.runtime, entry, task.id));
   } else {
     ctx.result.errors += 1;
-    ctx.block(key);
-    ctx.log(
-      `${describeTask(entry, task)} stopped with an error: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    const message = messageOf(error);
+    ctx.block(key, `its last run stopped with an error: ${message}`);
+    ctx.log(`${describeTask(entry, task)} stopped with an error: ${message}`);
   }
 }
 
@@ -253,9 +250,6 @@ interface Ready {
   task: TaskRecord;
 }
 
-const taskKey = (entry: RegisteredFactory, task: TaskRecord) =>
-  `${entry.id}/${task.id}`;
-
 /** What `giveSlots` asks and changes of the loop. */
 interface SlotLoop {
   asker: SlotAsker;
@@ -263,7 +257,7 @@ interface SlotLoop {
   /** Reads whether this runner was asked to stop. */
   look: () => void;
   stop: AbortSignal;
-  held: (entry: RegisteredFactory, task: TaskRecord) => boolean;
+  held: (entry: RegisteredFactory, task: TaskRecord) => WhyNot | undefined;
   launch: (
     entry: RegisteredFactory,
     task: TaskRecord,
@@ -289,9 +283,9 @@ function giveSlots(ready: readonly Ready[], loop: SlotLoop): number {
     loop.look();
     if (loop.stop.aborted) break;
     // A run may have ended, or been set aside, while the list was read.
-    if (loop.held(entry, task)) continue;
+    if (loop.held(entry, task) !== undefined) continue;
     const slot = loop.asker.tryAcquire(request);
-    if (slot === undefined) waits.add(taskKey(entry, task));
+    if (slot === undefined) waits.add(taskKey(entry.id, task.id));
     else loop.launch(entry, task, slot);
   }
   // A task that is not ready any more (cancelled, run by another process) keeps no place.
@@ -319,7 +313,7 @@ export async function runStartLoop(
   runtime.configFile.onNotice = log;
   const inFlight = new Map<string, Promise<void>>();
   const asker = new SlotAsker(runtime.machine);
-  const blockedUntil = new Map<string, number>();
+  const holds = new RunnerHolds(lock.tellHolds);
   const result: StartLoopResult = { runs: 0, errors: 0, quit: false };
   let wake: (() => void) | undefined;
   const watch = watchStop({
@@ -335,11 +329,12 @@ export async function runStartLoop(
   const holdMs = options.drain
     ? Number.POSITIVE_INFINITY
     : (options.retryDelayMs ?? 60_000);
-  const broken = brokenFactories(log, holdMs);
+  const broken = brokenFactories(log, holdMs, holds);
 
   /** Holds a task back: until the next look after the delay, or for good under `--drain`. */
-  const block = (key: string, until = Date.now() + holdMs) =>
-    blockedUntil.set(key, until);
+  const block = (key: string, why?: string, until = Date.now() + holdMs) => {
+    holds.set(key, until, why);
+  };
   const failures: FailureContext = { runtime, log, broken, result, block };
   const wakeLoop = () => wake?.();
   const old = new OldRunners(runtime);
@@ -356,7 +351,7 @@ export async function runStartLoop(
     task: TaskRecord,
     slot: WaitedSlot,
   ) => {
-    const key = taskKey(entry, task);
+    const key = taskKey(entry.id, task.id);
     result.runs += 1;
     log(`running ${describeTask(entry, task)} (${task.status})`);
     const run = (async () => {
@@ -368,9 +363,9 @@ export async function runStartLoop(
         });
         // A finished task was run for the steps its end owed: once per process is enough.
         if (TERMINAL_STATUSES.includes(task.status))
-          block(key, Number.POSITIVE_INFINITY);
+          block(key, undefined, Number.POSITIVE_INFINITY);
         // It waits for an edit of the machine config: looked at again after the delay.
-        if (outcome.held !== undefined) block(key);
+        if (outcome.held !== undefined) block(key, outcome.held);
         log(`${describeTask(entry, task)} ${outcomeText(outcome)}`);
       } catch (error) {
         reportFailure(failures, { entry, task, key }, error);
@@ -385,14 +380,10 @@ export async function runStartLoop(
     inFlight.set(key, run);
   };
 
-  const held = (entry: RegisteredFactory, task: TaskRecord) => {
-    const key = taskKey(entry, task);
-    return (
-      inFlight.has(key) ||
-      (blockedUntil.get(key) ?? 0) > Date.now() ||
-      broken.skipped(entry, filesOf(runtime, entry, task.id))
-    );
-  };
+  const held: SlotLoop["held"] = (entry, { id }) =>
+    inFlight.has(taskKey(entry.id, id))
+      ? { is: "running" }
+      : holds.of(entry.id, id, filesOf(runtime, entry, id));
 
   /** The tasks of the factory that could run now. Its triggers and other work are looked at too. */
   const readyOf = async (
@@ -430,6 +421,7 @@ export async function runStartLoop(
       bench.first(config);
       const pending = giveSlots(ready, { ...slots, limits: config.limits });
       bench.rest(config);
+      holds.publish();
       // After the slots, so that no run waits for it; a task that got none is titled all the same.
       for (const { entry, task } of ready) runtime.writeTitle(entry, task.id);
       // Drained: no run, no task that waits for a slot, and no poll that may queue one.
@@ -443,6 +435,7 @@ export async function runStartLoop(
     }
     // No slot is asked for any more, while the steps that run may take long to end.
     asker.end();
+    holds.end();
     // Said now, and again with each thing that ends.
     wake = () => lock.stillDoes(beside.keys);
     wake();

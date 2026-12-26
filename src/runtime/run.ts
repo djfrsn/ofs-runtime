@@ -6,25 +6,14 @@
 import type { Actor } from "../exec/actor.js";
 import { TaskBusyError, UnknownTaskError } from "../exec/errors.js";
 import type { OfsEvent } from "../exec/events.js";
-import { factoryState } from "../exec/factory-digest.js";
-import {
-  endOwes,
-  finallySteps,
-  FINALLY_LOG_TYPES,
-  type FinallyStep,
-} from "../exec/finally-steps.js";
-import { limitWaitOf, limitWords, waitLeft } from "../exec/limit-wait.js";
-import {
-  TERMINAL_STATUSES,
-  type GateRecord,
-  type Store,
-  type TaskRecord,
-  type TaskStatus,
-} from "../exec/store.js";
+import { finallySteps } from "../exec/finally-steps.js";
+import { limitWaitOf, limitWords } from "../exec/limit-wait.js";
+import type { GateRecord, Store, TaskStatus } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 import { sleep } from "./sleep.js";
 import { SlotAsker, slotRequestOf, type WaitedSlot } from "./slots.js";
+import { whyNot } from "./why-not.js";
 
 /**
  * A run of the task stopped with an error before the task reached a stable state (for example
@@ -130,38 +119,6 @@ function outcome(
   return out;
 }
 
-/**
- * True when the task can make progress now: not waiting on an open gate, not waiting for a due
- * time that has not come, and either not finished or still owing the `x-ofs.finally` steps of
- * the end it reached (the crash rule, docs/execution.md): to run, or to record as not run when
- * the factory's files changed. The log names those, so `steps` may be empty by then.
- */
-export function runnable(
-  store: Store,
-  taskId: string,
-  steps: readonly FinallyStep[] = [],
-): boolean {
-  const task = store.getTask(taskId);
-  if (!task) return false;
-  if (TERMINAL_STATUSES.includes(task.status)) {
-    // `ofs start` asks it of a finished task until it owes nothing (`Store.settleEnds`), so it
-    // reads the few event types that decide it and not the task's whole log.
-    // A task with no factory digest in its log ended before digests: it owes no step. One with
-    // a digest may owe them; the run decides, under the factory's files as they are then.
-    return (
-      endOwes(store.eventsOf(taskId, FINALLY_LOG_TYPES), steps) &&
-      factoryState(store, taskId).digest !== undefined
-    );
-  }
-  if (
-    task.status === "waiting_gate" &&
-    store.listGates({ taskId, status: "open" }).length > 0
-  ) {
-    return false;
-  }
-  return waitLeft(store, task) === undefined;
-}
-
 /** Waits for a free slot (machine limit and factory share), after the tasks that go first. */
 async function acquireSlot(
   runtime: Runtime,
@@ -224,16 +181,20 @@ export async function runTask(
   if (!store.getTask(taskId)) throw new UnknownTaskError(taskId);
   for (;;) {
     seq = emitNew(store, taskId, seq, hooks.onEvent);
-    // A command stage that waits to be run again holds no run slot, and neither does a task whose
-    // agent is at its usage limit: this process waits for the recorded time with nothing
-    // acquired, and says so once (docs/cli.md).
-    if (await waitForRetry(runtime, store, taskId, hooks, told)) {
+    const why = whyNot(store, taskId, { steps: () => steps });
+    if (hooks.signal?.aborted) return outcome(store, entry, taskId, followed);
+    // A command stage that waits to be run again holds no run slot and no lease, and neither does
+    // a task whose agent is at its usage limit: this process waits for the recorded time with
+    // nothing acquired, so other tasks of the factory keep running and `ofs cancel` takes effect
+    // at once (decision 275). It says so once (docs/cli.md).
+    if (why.is === "time") {
+      if (!told) hooks.onRetryWait?.(waitMessage(store, taskId, why.until));
       told = true;
+      const left = Math.max(0, why.until - store.now());
+      await sleep(Math.min(runtime.pollMs, left), hooks.signal).done;
       continue;
     }
-    if (!runnable(store, taskId, steps) || hooks.signal?.aborted)
-      return outcome(store, entry, taskId, followed);
-    if (leaseHeld(store, taskId)) {
+    if (why.is === "running") {
       if (!followed)
         hooks.onFollow?.(
           `task ${taskId} is being run by another process; following its log`,
@@ -242,6 +203,7 @@ export async function runTask(
       seq = await follow(runtime, store, taskId, seq, hooks);
       continue;
     }
+    if (why.is !== "ready") return outcome(store, entry, taskId, followed);
     // Before the wait for a slot: a title takes none.
     runtime.writeTitle(entry, taskId, prepared);
     const slot = await acquireSlot(runtime, entry, taskId, hooks);
@@ -273,51 +235,20 @@ export async function runTask(
     seq = emitNew(store, taskId, seq, hooks.onEvent);
     // A run that ended in such a wait is not the end of this call: the loop waits for that time
     // (holding nothing) and goes on then.
-    if (!leaseHeld(store, taskId) && !waitsForRetry(store, taskId))
+    const { is } = whyNot(store, taskId, { steps: () => steps });
+    if (is !== "running" && is !== "time")
       return outcome(store, entry, taskId, followed);
   }
 }
 
-/** Whether the task waits for a time that has not come. */
-function waitsForRetry(store: Store, taskId: string): boolean {
-  const task = store.getTask(taskId);
-  return task !== undefined && waitLeft(store, task) !== undefined;
-}
-
 /** What `ofs run` says once when its task waits: for a limit of its agent, or for a command's next run. */
-function waitMessage(store: Store, task: TaskRecord, left: number): string {
-  const limited = limitWaitOf(store, task);
-  if (limited !== undefined)
-    return `task ${task.id} waits: ${limitWords(store, limited)}`;
-  const due = new Date(store.now() + left).toISOString();
-  return `task ${task.id} waits for the next run of its command stage, due at ${due} (in ${Math.ceil(left / 1000)}s)`;
-}
-
-/**
- * Waits one poll interval while the task waits for the next run of a command stage or for its
- * agent's usage limit, and returns true when it did (the caller looks again). No run slot and no
- * lease is held meanwhile, so other tasks of the factory keep running and `ofs cancel` takes
- * effect at once (decision 275).
- */
-async function waitForRetry(
-  runtime: Runtime,
-  store: Store,
-  taskId: string,
-  hooks: RunHooks,
-  told: boolean,
-): Promise<boolean> {
+function waitMessage(store: Store, taskId: string, until: number): string {
   const task = store.getTask(taskId);
-  if (!task) return false;
-  const left = waitLeft(store, task);
-  if (left === undefined || hooks.signal?.aborted) return false;
-  if (!told) hooks.onRetryWait?.(waitMessage(store, task, left));
-  await sleep(Math.min(runtime.pollMs, left), hooks.signal).done;
-  return true;
-}
-
-function leaseHeld(store: Store, taskId: string): boolean {
-  const lease = store.leaseOwner(taskId);
-  return lease !== undefined && lease.expiresAt > store.now();
+  const limited = task && limitWaitOf(store, task);
+  if (limited !== undefined)
+    return `task ${taskId} waits: ${limitWords(store, limited)}`;
+  const due = new Date(until).toISOString();
+  return `task ${taskId} waits for the next run of its command stage, due at ${due} (in ${Math.ceil((until - store.now()) / 1000)}s)`;
 }
 
 /** Follows a task another process runs, until its lease is gone or the task settles. */
@@ -329,11 +260,7 @@ async function follow(
   hooks: RunHooks,
 ): Promise<number> {
   let seq = since;
-  while (
-    leaseHeld(store, taskId) &&
-    runnable(store, taskId) &&
-    !hooks.signal?.aborted
-  ) {
+  while (whyNot(store, taskId).is === "running" && !hooks.signal?.aborted) {
     await sleep(runtime.pollMs, hooks.signal).done;
     seq = emitNew(store, taskId, seq, hooks.onEvent);
   }

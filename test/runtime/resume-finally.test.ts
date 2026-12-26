@@ -2,7 +2,7 @@
  * `ofs resume` on a terminal task whose `x-ofs.finally` steps a dead process left mid-run: the
  * crash rule (docs/execution.md, spec point 15) says the next process that looks at the factory
  * completes what is left, and names `ofs start` and `ofs resume` as that process. `ofs start`
- * (via `continueTask`/`Executor.run`, see `runnable` in `src/runtime/run.ts`) already does this;
+ * (via `continueTask`/`Executor.run`, see `whyNot` in `src/runtime/why-not.ts`) already does this;
  * `ofs resume`'s CLI layer used to return early for every terminal task before checking.
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

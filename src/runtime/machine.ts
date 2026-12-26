@@ -8,7 +8,8 @@
  *   heartbeat; a slot whose process is gone, or whose heartbeat stopped, is taken over. Who may
  *   take one, and which tasks go first, is in `slots.ts`.
  * - **The `ofs start` lock and heartbeat.** One long-running runner per `$OFS_HOME`.
- *   Other commands read its heartbeat to know whether one is alive.
+ *   Other commands read its heartbeat to know whether one is alive. Its row also says what it
+ *   holds back and why (`runner-holds.ts`), which ends with it.
  * - **The request to stop.** `ofs stop` writes it for the process that holds the lock, and that
  *   process looks for it: a signal would end a process at once on Windows.
  * - **A runner that hands over.** While another one takes over from it, it keeps a row beside the
@@ -35,9 +36,15 @@ import {
   writeStop,
 } from "./handover.js";
 import {
+  lacksHolds,
+  processRowSchema,
+  slotRowsSchema,
+} from "./machine-rows.js";
+import {
   freeSlot,
   leaveQueue,
   takeSlot,
+  waitsForSlot,
   QUEUE_TABLES,
   type SlotRequest,
 } from "./slots.js";
@@ -75,6 +82,8 @@ export interface RuntimeProcessInfo {
   startedAt: number;
   heartbeatAt: number;
   alive: boolean;
+  /** What it holds back, as it wrote it (`runner-holds.ts`). */
+  holds?: string | undefined;
 }
 
 export interface Held {
@@ -86,6 +95,8 @@ export type StopHow = "after-steps" | "now";
 
 /** The `ofs start` lock as its holder has it. */
 export interface HeldRuntime extends Held {
+  /** Writes what the runner holds back, for other processes to read (`runtimeProcess`). */
+  tellHolds(holds: string): void;
   /** What `ofs stop` asked of this process so far. */
   stopAsked(): StopHow | undefined;
   /** Who asked it; undefined when nobody did, or the request does not say. */
@@ -138,39 +149,6 @@ interface LockAsk {
   takeOver?: { actor: Actor } | undefined;
 }
 
-/** A row of `slots` (every column NOT NULL), read as a `SlotHolder`. */
-const slotRowSchema = z
-  .object({
-    owner: z.coerce.string(),
-    pid: z.coerce.number(),
-    factory_id: z.coerce.string(),
-    task_id: z.coerce.string(),
-    acquired_at: z.coerce.number(),
-    heartbeat_at: z.coerce.number(),
-  })
-  .transform(
-    (r): SlotHolder => ({
-      owner: r.owner,
-      pid: r.pid,
-      factoryId: r.factory_id,
-      taskId: r.task_id,
-      acquiredAt: r.acquired_at,
-      heartbeatAt: r.heartbeat_at,
-    }),
-  );
-
-export const slotRowsSchema = z.array(slotRowSchema);
-
-/** The `start` row of `processes` (every column NOT NULL), when there is one. */
-export const processRowSchema = z
-  .object({
-    owner: z.coerce.string(),
-    pid: z.coerce.number(),
-    started_at: z.coerce.number(),
-    heartbeat_at: z.coerce.number(),
-  })
-  .optional();
-
 /** The owner of the `start` row. */
 const ownerRowSchema = z.object({ owner: z.coerce.string() });
 
@@ -219,13 +197,20 @@ export class MachineState {
         acquired_at INTEGER NOT NULL, heartbeat_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS processes (
         name TEXT PRIMARY KEY, owner TEXT NOT NULL, pid INTEGER NOT NULL,
-        started_at INTEGER NOT NULL, heartbeat_at INTEGER NOT NULL);
+        started_at INTEGER NOT NULL, heartbeat_at INTEGER NOT NULL, holds TEXT);
       CREATE TABLE IF NOT EXISTS stop_requests (owner TEXT PRIMARY KEY, how TEXT);
       CREATE TABLE IF NOT EXISTS stop_actors (owner TEXT PRIMARY KEY, actor TEXT NOT NULL);
       ${QUEUE_TABLES}
       ${RUNNERS_TABLE}
     `);
-    return new MachineState(db, timing);
+    const machine = new MachineState(db, timing);
+    if (lacksHolds(db))
+      machine.tx(() => {
+        // Again, now that no other process can add it in between.
+        if (lacksHolds(db))
+          db.exec("ALTER TABLE processes ADD COLUMN holds TEXT");
+      });
+    return machine;
   }
 
   close(): void {
@@ -317,6 +302,13 @@ export class MachineState {
     }
   }
 
+  /** Whether a live process waits for a slot for the task. */
+  waitsForSlot(factoryId: string, taskId: string): boolean {
+    return waitsForSlot(this.db, { factoryId, taskId }, (pid, heartbeatAt) =>
+      this.stale(pid, heartbeatAt),
+    );
+  }
+
   // -------------------------------------------------------------------------
   // The runner (`ofs start`)
   // -------------------------------------------------------------------------
@@ -331,6 +323,7 @@ export class MachineState {
       startedAt: r.started_at,
       heartbeatAt: r.heartbeat_at,
       alive: !this.stale(r.pid, r.heartbeat_at),
+      holds: r.holds ?? undefined,
     };
   }
 
@@ -383,7 +376,8 @@ export class MachineState {
         .prepare(
           `INSERT INTO processes (name, owner, pid, started_at, heartbeat_at) VALUES ('start', ?, ?, ?, ?)
            ON CONFLICT (name) DO UPDATE SET owner = excluded.owner, pid = excluded.pid,
-             started_at = excluded.started_at, heartbeat_at = excluded.heartbeat_at`,
+             started_at = excluded.started_at, heartbeat_at = excluded.heartbeat_at,
+             holds = NULL`,
         )
         .run(owner, process.pid, now, now);
       // The row says that this process looks for a request.
@@ -403,6 +397,14 @@ export class MachineState {
       owner,
     );
     return {
+      // Throws when the database is busy: the runner then writes it with its next look.
+      tellHolds: (holds) => {
+        this.db
+          .prepare(
+            "UPDATE processes SET holds = ? WHERE name = 'start' AND owner = ?",
+          )
+          .run(holds, owner);
+      },
       stopAsked: () => this.stopAsked(owner),
       stopActor: () => this.stopActor(owner),
       handedTo: () => tried(() => handedOver(this.db, owner)),

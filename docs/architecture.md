@@ -41,7 +41,7 @@ default `~/.ofs`. Factory files never hold machine paths.
 ```text
 $OFS_HOME/
   config.yaml                         # machine config: registered factories, checkouts, adapters, sources, limits (docs/config.md)
-  runtime.db                          # machine-wide run slots, the `ofs start` lock and heartbeat, the request of `ofs stop`, the agents at a usage limit
+  runtime.db                          # machine-wide run slots, the `ofs start` lock and heartbeat with the tasks it holds back and why, the request of `ofs stop`, the agents at a usage limit
   cli/<hash>/                         # the `ofs` that commands the runtime runs find first on their PATH (docs/config.md)
   cache/components/                   # fetched shared components (git sources)
   factories/<factory-id>/state.db     # one state store per factory

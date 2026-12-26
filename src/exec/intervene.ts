@@ -14,6 +14,7 @@ import {
 import { rootRunId } from "./ids.js";
 import type { Intervention } from "./intervened.js";
 import { InterventionError } from "./interventions.js";
+import { leaseHeld } from "./lease.js";
 import { TERMINAL_STATUSES, type Store } from "./store.js";
 
 /** The kinds that are words alone: a take has a commit and a branch too (`writeTake`). */
@@ -42,8 +43,7 @@ export function assertTakeable(store: Store, taskId: string): void {
   if (!task) throw new UnknownTaskError(taskId);
   if (task.status === "waiting_gate" || TERMINAL_STATUSES.includes(task.status))
     return;
-  const lease = store.leaseOwner(taskId);
-  if (lease === undefined || lease.expiresAt <= store.now()) return;
+  if (!leaseHeld(store, taskId)) return;
   throw new InterventionError(
     `task ${taskId} is being run by a worker, which can still change its work: record the take when the task waits at a gate or has ended (or say what you did now with ofs note ${taskId} "<text>")`,
   );

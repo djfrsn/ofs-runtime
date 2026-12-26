@@ -16,6 +16,7 @@ import { UnknownTaskError } from "./errors.js";
 import type { OfsEvent } from "./events.js";
 import type { BlueprintIndex } from "./graph.js";
 import { landedOf } from "./landed.js";
+import { leaseHeld } from "./lease.js";
 import { lastReopened, workEvents } from "./rounds.js";
 import type { Store, TaskRecord } from "./store.js";
 import { taskBranchName, taskCreatedBranch } from "./task-branch.js";
@@ -204,8 +205,7 @@ function notNow(store: Store, task: TaskRecord): string | undefined {
     return `task ${id} was cancelled, and goes on where it stood with: ofs retry ${id}`;
   if (status !== "completed" && status !== "failed")
     return `task ${id} is ${status}: only a completed or a failed task is opened again`;
-  const lease = store.leaseOwner(id);
-  if (lease !== undefined && lease.expiresAt > store.now())
+  if (leaseHeld(store, id))
     return `task ${id} is ${status} and something still works on it: the steps of its end run, or its workspace is being removed; try again when that is done`;
   const fix = otherRunningFix(store, id);
   return fix === undefined

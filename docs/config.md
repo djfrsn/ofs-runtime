@@ -695,7 +695,7 @@ Not under this rule:
 $OFS_HOME/
   config.yaml                          # this file
   .env                                 # optional: NAME=value lines read under the environment of every command (below)
-  runtime.db                           # run slots, the `ofs start` lock and heartbeat, the request of `ofs stop`, the agents at a usage limit
+  runtime.db                           # run slots, the `ofs start` lock and heartbeat with the tasks it holds back and why, the request of `ofs stop`, the agents at a usage limit
   cache/                               # fetched components (later)
   factory-sources/<hash>/<commit>/     # a factory's folder at a commit of its source branch, read once
   factory-sources/rebuilt.log          # one line for each copy that did not match its commit and was rebuilt

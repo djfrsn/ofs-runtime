@@ -220,6 +220,23 @@ function waitersIn(
   return [...out];
 }
 
+/** Whether a live process waits for a slot for the task. Reads only. */
+export function waitsForSlot(
+  db: DatabaseSync,
+  { factoryId, taskId }: Pick<SlotRequest, "factoryId" | "taskId">,
+  stale: Stale,
+): boolean {
+  const rows = db
+    .prepare(
+      `SELECT * FROM (SELECT * FROM urgent_waiters UNION ALL SELECT * FROM waiters)
+        WHERE factory_id = ? AND task_id = ?`,
+    )
+    .all(factoryId, taskId);
+  return waiterRows
+    .parse(rows)
+    .some((row) => !stale(row.pid, row.heartbeat_at));
+}
+
 const keyOf = ({
   factoryId,
   taskId,

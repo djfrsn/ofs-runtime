@@ -1,4 +1,5 @@
 /** Since when a task runs, and since when no runner is there to go on with it, from its own log. */
+import { leaseHeld } from "../../../exec/lease.js";
 import type { Store, TaskRecord } from "../../../exec/store.js";
 import type { TaskDetailView } from "../api-types.js";
 
@@ -27,8 +28,7 @@ export function runSinceOf(
  */
 export function asItRuns(store: Store, task: TaskRecord): TaskRecord {
   if (task.status !== "queued") return task;
-  const lease = store.leaseOwner(task.id);
-  if (lease === undefined || lease.expiresAt <= store.now()) return task;
+  if (!leaseHeld(store, task.id)) return task;
   return runSinceOf(store, task.id).runSince === undefined
     ? task
     : { ...task, status: "running" };

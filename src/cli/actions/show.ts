@@ -26,6 +26,7 @@ import {
   type TaskDetail,
 } from "../../runtime/read.js";
 import { locateTask } from "../../runtime/records.js";
+import { standsStill } from "../../runtime/runner-holds.js";
 import type { Runtime } from "../../runtime/runtime.js";
 import * as folders from "../../runtime/scratch.js";
 import { agentTimeText } from "../../model/agent-time.js";
@@ -198,7 +199,8 @@ async function shown(
     runtime,
     await withTaskDecisions(runtime, getTask(runtime, named)),
   );
-  const { store } = locateTask(runtime, task.id);
+  const located = locateTask(runtime, task.id);
+  const { store } = located;
   folders.noteScratch(task, store);
   // A running task may wait for the machine's work pool; read only for one that runs.
   if (task.status === "running" && task.waiting === undefined) {
@@ -206,6 +208,11 @@ async function shown(
     const waiting = poolWaits(home).get(task.id);
     if (waiting !== undefined) task.waiting = waiting;
   }
+  // A task whose own wait is over keeps its words, and says beside them why it still stands.
+  const still = standsStill(runtime.machine, located);
+  if (still !== undefined)
+    task.waiting =
+      task.waiting === undefined ? still : `${task.waiting}; ${still}`;
   const reviewed =
     task.criteria === undefined
       ? new Map<string, string>()

@@ -1,9 +1,8 @@
 /** The work of `ofs resume`; `src/cli/commands/resume.ts` declares the command. */
-import { endOwes, FINALLY_LOG_TYPES } from "../../exec/finally-steps.js";
 import { getTask } from "../../runtime/api.js";
 import { taskFinallySteps } from "../../runtime/finally.js";
 import { locateTask } from "../../runtime/records.js";
-import type { Runtime } from "../../runtime/runtime.js";
+import { whyNot } from "../../runtime/why-not.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { continueHere } from "../continue.js";
@@ -19,19 +18,6 @@ export interface ResumeFlags {
   json?: boolean;
 }
 
-/**
- * Whether the task's last end still owes some of the factory's `x-ofs.finally` steps: the crash
- * rule (docs/execution.md). A terminal task with none owed needs no run here; one that does is
- * completed by this process, the same as `ofs start` would (`Executor.run`, `runnable`).
- */
-function owesFinally(runtime: Runtime, taskId: string): boolean {
-  const { store } = locateTask(runtime, taskId);
-  return endOwes(
-    store.eventsOf(taskId, FINALLY_LOG_TYPES),
-    taskFinallySteps(store, taskId),
-  );
-}
-
 export function resumeAction(
   context: CliContext,
   taskId: string,
@@ -43,11 +29,13 @@ export function resumeAction(
     const task = getTask(runtime, await taskIdOf(runtime, taskId, runtime));
     // Every line names the task as a run does: its id with its ticket key beside it.
     const named = taskName(task.id, task.ticket);
-    if (
-      !opts.json &&
-      ["completed", "failed", "cancelled"].includes(task.status) &&
-      !owesFinally(runtime, task.id)
-    ) {
+    const { store } = locateTask(runtime, task.id);
+    // A task whose end still owes `x-ofs.finally` steps is not `finished` here: this process runs
+    // them, as `ofs start` would (the crash rule, docs/execution.md).
+    const { is } = whyNot(store, task.id, {
+      steps: () => taskFinallySteps(store, task.id),
+    });
+    if (!opts.json && is === "finished") {
       io.stdout(
         `${named} is ${task.status}${task.status === "failed" ? `; retry it with: ofs retry ${task.id}` : ""}\n`,
       );
@@ -55,7 +43,7 @@ export function resumeAction(
         io.stdout(formatRepositories(task.repositories));
       return task.status === "completed" ? EXIT.ok : EXIT.failed;
     }
-    if (!opts.json && task.openGates.length > 0) {
+    if (!opts.json && is === "gate") {
       io.stdout(`${named} waits at a gate; answer it first\n`);
       for (const gate of task.openGates) io.stdout(formatGate(gate));
       return EXIT.ok;

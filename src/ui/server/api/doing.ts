@@ -9,6 +9,7 @@ import { factoryCopy } from "../../../exec/factory-copy.js";
 import { factoryState } from "../../../exec/factory-digest.js";
 import { BlueprintIndex } from "../../../exec/graph.js";
 import { landingStages } from "../../../exec/intervention-landing.js";
+import { leaseHeld } from "../../../exec/lease.js";
 import { limitWaitOf } from "../../../exec/limit-wait.js";
 import type { Store, TaskRecord } from "../../../exec/store.js";
 import type { ToolCallRecord } from "../../../model/types.js";
@@ -294,8 +295,7 @@ export function withoutRunner({ store, task, moment }: Runnable): boolean {
   if (moment.runner()) return false;
   if (task.status !== "running") return true;
   // `ofs run` runs a task without an `ofs start`: whoever holds the task is its runner.
-  const lease = store.leaseOwner(task.id);
-  return lease === undefined || lease.expiresAt <= store.now();
+  return !leaseHeld(store, task.id);
 }
 
 function runningAt(asked: Asked): TaskDoingView | undefined {

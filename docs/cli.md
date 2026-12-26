@@ -1961,8 +1961,24 @@ and always for a limit
 [execution.md](execution.md#an-agent-at-its-usage-limit)). A reviewed task with several reviewers to
 choose from shows the last one chosen and why
 (`reviewer: codex/gpt-6.1-sol (its turn)`; [review.md](review.md#reviewers-take-turns)). `ofs tasks` prints
-the same line under such a task. A
-task whose `x-ofs.finally` steps did not all succeed shows one line per step with the end it
+the same line under such a task.
+
+A task that could go on by itself and does not run says why on the `waiting:` line of `ofs show`
+too (field `waiting` of its `--json`), as far as a live runner knows it:
+
+| The line | When |
+| --- | --- |
+| `waiting: for a free slot` | A runner, or an `ofs run` in another terminal, asks for a [run slot](config.md) for it and gets none. |
+| `waiting: its factory cannot be loaded: <why>; ofs start looks at it again at <time>` | This machine cannot run the factory, or not the files the task started with. When the runtime has no usable copy of those files, the line says so without a runner too. |
+| `waiting: its last run stopped with an error: <error>; ofs start looks at it again at <time>` | `ofs start` leaves the task alone for a minute after an error. |
+| `waiting: <what a person has to add>; ofs start looks at it again at <time>` | No agent is named that may do the task's next turn. |
+
+Under `--drain` there is no time: that process does not look again. When the wait of a
+`waiting_retry` task is over and it still does not run, the reason follows what the line said before
+(`waiting: landing: checks running; for a free slot`). What a runner says ends with it: nothing of it
+is shown after it stopped, died or handed over to another. A task at an open gate has no such line.
+
+A task whose `x-ofs.finally` steps did not all succeed shows one line per step with the end it
 followed, what happened (`fail`, `timeout`, `not-started`, `started` for a step the process
 died in, or `not-run` for one a stopped process left and changed factory files kept from running)
 and where its output is or why it did not run, so a failed cleanup is not silent
