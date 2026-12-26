@@ -47,6 +47,11 @@ groups:
     after:
     - X-queue-store
     note: 'Owner 12-26: drafts-lanes-backlog brief; no forms'
+  - key: X-queue-slots
+    title: 'Queue page: slots per factory and lane, reserved for other work'
+    after:
+    - X-queue-runner
+    - X-queue-order
 releases:
 - needs:
   - planning
