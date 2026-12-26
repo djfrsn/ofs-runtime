@@ -53,6 +53,9 @@ runtime or `ofs exec -- npm --prefix app test -- <path>` for the page. Check adj
 shared code. For a review correction test the fix and its callers. For broad changes exercise every
 affected area. Use `npm run pins` for changes to the controls. Report the commands and results.
 
+When you change a page (`app/src/pages/<page>/`), the checkpoint runs the browser tests that begin with
+its name (`test/browser/next/<page>*.test.ts`). The other pages' run after the merge.
+
 When you change a page of the control room or a `*.bench.tsx` or `*.bench.ts` file, run
 `app/src/workbench/browser-lists.test.ts`: this test of the required gate holds the browser suite's
 lists of states (`test/browser/next/sections-*.ts`) to the workbench, and says where to add a state.
@@ -62,8 +65,8 @@ end-of-turn gate in CLAUDE.md. Never run the whole suite or `npm run check` duri
 That includes the suite in parts: do not run a list of test folders that together make most of
 `test/`, and do not run `npm run check:app`, `npm run test:coverage` or `npm run test:floor` as a
 last pass before you end your turn. A run names the test files of what you changed, or the one
-folder they are in. "Did I break something elsewhere" is the question the runtime's gate answers
-about a minute after you end your turn, at no cost to you.
+folder they are in. "Did I break something elsewhere" is the question the landing answers, which
+runs the whole gate, and the runs on main after it.
 The one exception: run the whole suite when the work needs a result from it, such as a criterion that
 asks for a count, a time or a total over it. The suite shares the machine with the tasks beside
 yours, so run it through the pool, where it waits in a queue for its turn
@@ -86,11 +89,25 @@ When a criterion cannot be proved in this stage at all (it needs the forge, a pu
 machine), say so in one sentence of your result, with what you could prove. Do not invent a proof
 and do not repeat the attempt.
 
-When you end your turn the runtime runs the checkpoint and then `npm run check` on the packages
-you installed. If that fails you get its output in this same conversation and fix what it names.
-After review, delivery takes in main and runs clean installs and a quick check
-(`npm run check:delivery`), and the landing runs the full gate. A failed delivery check starts
-a new implementation visit with the output. Fix the failure and expect a fresh review.
+When you end your turn the runtime runs the checkpoint (`npm run checkpoint`): the types, the format,
+the pins, the tests near what you changed in both packages, and the browser tests of a page you
+changed. If that fails you get its output in this same conversation and fix what it names. Then the
+review starts. After it, delivery takes in main and runs a quick check (`npm run check:delivery`), and
+the landing runs the full gate once. A failed delivery check starts a new implementation visit with
+the output. Fix the failure and expect a fresh review.
+
+When the outputs above hold a stage `full_checks` whose `result` is `red`, the change touches a path
+that is checked on Linux and Windows before it lands, and what `failures` lists failed there twice and
+does not fail on main. Fix it. A fault of Windows alone you find by reading: this machine may not
+have one.
+
+When the outputs above hold a stage `mend`, this task repairs main. `facts` holds what failed, with the
+errors, and the landing that brought it when it could be told. Do what `start` says first, when there
+is one. Then mend what failed, keep what the landing was for, and change nothing else. Where the test
+is wrong and not the change, correct the test, or delete it when it only pins down an old detail, and
+say in the summary which it was. When `result` is `again`, a repair of this task landed and did not
+help: look for another cause than the last one. When it is `ask`, two did not, and the answer at the
+gate says what to try.
 
 When the outputs above hold a stage `land` whose `result` is `broken`, the change was approved and
 its landing failed: this is a failed landing and not a review, unless a later review among the

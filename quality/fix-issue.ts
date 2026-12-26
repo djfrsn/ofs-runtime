@@ -43,9 +43,6 @@ const openIssueSchema = z.object({
 /** An open issue on the forge that asks for a fix. */
 export type OpenIssue = z.infer<typeof openIssueSchema>;
 
-/** Who the forge says wrote what this repository's workflows write (factory/poll/issues.mjs). */
-export const WORKFLOW = "github-actions[bot]";
-
 /** How long the forge may take for one answer: a job that asks has a ceiling of minutes. */
 const ANSWER_LIMIT = 15_000;
 

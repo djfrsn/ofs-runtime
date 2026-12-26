@@ -110,6 +110,7 @@ describe("the setup of a CI job", () => {
       "linux-app-tests",
       "linux-checks",
       "linux-tests",
+      "suspect",
       "windows-app",
       "windows-app-tests",
       "windows-checks",

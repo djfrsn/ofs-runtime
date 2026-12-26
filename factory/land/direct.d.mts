@@ -41,14 +41,6 @@ export function landingPaths(cwd?: string): {
   tree: string;
 };
 
-/** Says why the tree that would land needs no run of the command, or nothing. */
-type Vouch = (landing: {
-  tree: string;
-  command: string;
-  base: string;
-  tip: string;
-}) => string | undefined;
-
 interface Options {
   /** The task repairs the base: it lands alone and goes first. */
   mend?: boolean;
@@ -57,13 +49,11 @@ interface Options {
 /** One landing attempt: the outcome, or `{ waiting }` to run again later. */
 export function land(
   env: NodeJS.ProcessEnv,
-  vouch?: Vouch,
   options?: Options,
 ): Promise<Record<string, string>>;
 
 /** Runs one attempt and writes its outcome to `OFS_OUTPUTS_FILE`. */
 export function main(
   env?: NodeJS.ProcessEnv,
-  vouch?: Vouch,
   options?: Options,
 ): Promise<void>;

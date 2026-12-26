@@ -3,7 +3,6 @@
  * check on all of them, one push of a commit for each, and fewer of them when they fail together.
  * What stops a batch halfway is in `direct-batch-stops.test.ts`.
  */
-import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect } from "vitest";
@@ -15,11 +14,11 @@ import {
   AB,
   ABC,
   type Batch,
-  DIRECT,
   it,
   RECHECK,
   SHORT,
 } from "./direct-batch-setup.js";
+import { ownFactoryStages } from "../runtime/own-factory-yaml.js";
 import { git } from "./direct-repos.js";
 
 const pullUrl = (number: number) => `https://forge.test/o/r/pull/${number}`;
@@ -78,8 +77,34 @@ describe("several changes that wait for the slot", BESIDE, () => {
     expect(t.at.leftovers()).toEqual([]);
     expect(readdirSync(join(dirname(t.at.slot), "waiting"))).toEqual([]);
   });
+});
 
-  it("have the titles of their pull requests, which each task closes itself", async ({
+describe("many that were accepted meanwhile", BESIDE, () => {
+  it("AC6: ten that were accepted during a landing's check land on the one run after it, but for one that conflicts", async ({
+    t,
+  }) => {
+    const { checking, look, inLine } = t;
+    const names = Array.from({ length: 10 }, (_, n) => `t-${n}`);
+    for (const name of names) t.at.task(name, { [`${name}.txt`]: "x\n" });
+    // It writes the same file as the second one.
+    t.at.task("t-late", { "t-1.txt": "y\n" });
+    const { env, runs } = checking();
+    const own = ownFactoryStages()["land"]?.["x-ofs"]?.run?.env;
+    const batch = { ...env, LAND_BATCH: own?.["LAND_BATCH"] };
+    inLine([...names, "t-late"], batch);
+
+    const first = await look("t-0", batch);
+
+    expect(first.outputs?.result, first.err).toBe("merged");
+    expect(runs()).toHaveLength(1);
+    expect(runs()[0]?.commit).toBe(t.at.tip());
+    expect(git(t.at.origin, "rev-list", "--count", "main")).toBe("11");
+    expect(git(t.at.origin, "show", "main:t-1.txt")).toBe("x");
+  });
+});
+
+describe("a batch", BESIDE, () => {
+  it("has the titles of its pull requests, which each task closes itself", async ({
     t,
   }) => {
     const { checking, look, waitInLine, abc } = t;
@@ -122,7 +147,7 @@ describe("several changes that wait for the slot", BESIDE, () => {
     expect(closed()[1]?.args[4]).toContain("(tasks t-a, t-b)");
   });
 
-  it("take no more than the limit, and one at a time without one", async ({
+  it("takes no more than the limit, and one at a time without one", async ({
     t,
   }) => {
     const { checking, look, waitInLine, inLine, abc } = t;
@@ -140,7 +165,7 @@ describe("several changes that wait for the slot", BESIDE, () => {
     );
   });
 
-  it("leave out one that conflicts, which is tried again after them", async ({
+  it("leaves out one that conflicts, which is tried again after them", async ({
     t,
   }) => {
     const { checking, look, inLine, abc } = t;
@@ -307,40 +332,5 @@ describe("what a landing says at its end", BESIDE, () => {
     expect(a.outputs?.result, a.err).toBe("merged");
     expect(a.outputs?.moved).toBe("1");
     expect(a.outputs?.note).toContain("flaky: test/greeting.test.ts");
-  });
-
-  it("says in the comment what vouched for a change that needed no check", ({
-    t,
-  }) => {
-    const a = t.at.task("t-a", { "a.txt": "a\n" });
-    const url = "https://forge.test/o/r/pull/1";
-    const pull = { number: 1, title: "A", body: "", state: "OPEN" };
-    const gh = fakeGh(t.dir, [
-      { match: ["pr", "view"], stdout: JSON.stringify(pull) },
-      { match: ["pr", "close"] },
-    ]);
-    const script = t.at.checkFile(
-      "vouches.mjs",
-      `import { main } from ${JSON.stringify(DIRECT.href)};
-      await main(process.env, () => "no check ran: the tree is that of an earlier commit");`,
-    );
-    const ran = spawnSync(process.execPath, [script], {
-      cwd: a,
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        ...gh.env,
-        ...t.checking().env,
-        PULL_REQUEST: url,
-        OFS_OUTPUTS_FILE: join(t.dir, "vouched.json"),
-        OFS_STAGE_TIMEOUT_SECONDS: "",
-      },
-    });
-    expect(ran.status, ran.stderr).toBe(0);
-    const comment = gh.calls().at(-1)?.args[4];
-    expect(comment).toContain(
-      "What vouches for it: the tree is that of an earlier commit. Checks this landing ran: none.",
-    );
-    expect(comment).not.toContain("on the strength of");
   });
 });

@@ -77,9 +77,9 @@ started them read only their stage times.
    suite in that turn, and when it last changed a file. Read the machine's load with them.
    A load the running work does not explain is a finding, not a number: list the busiest
    processes and who started them before anything else is started.
-   With them, read the newest runs of both workflows on main, `ci` and `browser`. The browser
-   suite is not a required check, so nothing stops on it: on 2026-12-24 it was red for 13
-   landings before the foreman looked.
+   With them, read the newest runs of the workflow `ci` on main: Linux, Windows and the browser
+   suite run there after a landing, and nothing stops on them. Each failure has one repair, a task
+   `X-heal-...` of the automation `self-healing`; one that has none is a finding.
 4. **Limits that mean "act now", not "keep waiting".**
    - A turn longer than 45 minutes: read what the agent is doing.
    - More than two whole-suite runs in one turn, or 20 minutes with test runs and no file

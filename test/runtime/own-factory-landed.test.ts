@@ -10,7 +10,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { stringify } from "yaml";
-import { reply } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import { BESIDE } from "../helpers/beside.js";
@@ -25,6 +24,7 @@ import { createsPr, editsPr, noPrThen } from "../helpers/fake-gh.js";
 import {
   FACTORY,
   factoryCopy,
+  LANDING_SEED,
   ownCriteriaFile,
   ownFactoryRules,
 } from "./own-factory-yaml.js";
@@ -73,6 +73,7 @@ const BUDGETS = stringify({
   ],
 });
 const SEED = {
+  ...LANDING_SEED,
   ...packageOf("root"),
   "app/package.json": app["package.json"],
   "app/package-lock.json": app["package-lock.json"],
@@ -109,19 +110,7 @@ function ofsFolder(installs: boolean): string {
 
 /** The turns of a task whose implementer leaves these files at each visit. */
 const turns = (files: (visit: number) => Record<string, string>) =>
-  fakeDrivers([
-    {
-      kind: "stage",
-      stage: "early_checks",
-      reply: reply.done({
-        title: "Be quick again",
-        summary: "Mends the budget.",
-        approach: "A draft: the review has not ended.",
-        keyFunctions: [],
-      }),
-    },
-    ...ownFactoryRules(PR_URL, files),
-  ]);
+  fakeDrivers([...ownFactoryRules(PR_URL, files)]);
 
 /**
  * A machine with the factory as it ships, `after-landing` switched on, and one task that a person
@@ -129,13 +118,7 @@ const turns = (files: (visit: number) => Record<string, string>) =>
  */
 async function machine({ installs }: { installs: boolean }) {
   const home = temp("home");
-  // The early checks as the factory has them: with them the runtime looks for a review or a gate
-  // between the stage a task starts at and the draft pull request.
-  const factory = factoryCopy(
-    temp("factory"),
-    join(temp("checks"), "log"),
-    "wait",
-  );
+  const factory = factoryCopy(temp("factory"), join(temp("checks"), "log"));
   // The automation is off in its file (D-suite-time-6); here a person has switched it on.
   const file = join(factory, "automations/after-landing/automation.md");
   writeFileSync(
@@ -155,7 +138,7 @@ async function machine({ installs }: { installs: boolean }) {
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
   const gh = setupGh(temp("gh"), home, [
-    ...noPrThen(42, PR_URL, true),
+    ...noPrThen(42, PR_URL),
     createsPr(PR_URL),
     editsPr(PR_URL),
   ]);
@@ -218,7 +201,7 @@ async function machine({ installs }: { installs: boolean }) {
   };
 }
 
-// `mended` and `early_started` name the shell `sh`, which Windows has not.
+// `mended` names the shell `sh`, which Windows has not.
 describe.skipIf(process.platform === "win32")(
   "factory/ after a landing",
   BESIDE,
@@ -228,9 +211,9 @@ describe.skipIf(process.platform === "win32")(
       expect(m.task(m.byPerson)?.status).toBe("completed");
       expect(m.stages(m.byPerson)).toEqual([
         "implement",
-        "early_checks",
         "review",
-        "nothing_to_land",
+        "pages_changed",
+        "deliver",
       ]);
 
       const commit = m.push({ speed: "60" });
@@ -250,13 +233,10 @@ describe.skipIf(process.platform === "win32")(
         "mended",
         "implement",
         "mended",
-        "early_checks",
-        "early_started",
         "review",
-        "early_result",
         "pages_changed",
         "deliver",
-        "ship_note",
+        "full_checks",
         "ship",
       ]);
       expect(m.task(id)?.status).toBe("waiting_gate");

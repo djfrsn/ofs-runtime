@@ -30,13 +30,13 @@ const PR_URL = "https://github.com/gigabrain-os/ofs-runtime/pull/42";
 const MADE_UP = "https://github.com/another-organisation/placeholder";
 const NOTE = `${PR_URL}\n\nAdds greet() and its test.`;
 
-/** A factory of two stages: one that ends as `deliver` does, and this factory's `ship_note`. */
+/** A factory of two stages: one that ends as `deliver` does, and this factory's `ship`. */
 function smallFactory(): string {
   const dir = writeFactory(temp("factory"), {
     name: "notes",
     repositories: [],
   });
-  const ship = present(ownFactoryStages()["ship_note"], "the stage ship_note");
+  const ship = present(ownFactoryStages()["ship"], "the stage ship");
   const stage = { worker: "implementer", prompt: "Do it.", outputs: "Words." };
   writeFileSync(
     join(dir, "factory.yaml"),
@@ -49,8 +49,8 @@ function smallFactory(): string {
         worker: "foreman",
         start: { to: "deliver" },
         stages: {
-          deliver: { ...stage, to: "ship_note" },
-          ship_note: { ...stage, "x-ofs": ship["x-ofs"], to: "end" },
+          deliver: { ...stage, to: "ship" },
+          ship: { ...stage, "x-ofs": ship["x-ofs"], to: "end" },
         },
       },
     }),
@@ -70,7 +70,7 @@ function withOfs(): NodeJS.ProcessEnv {
   return { ...process.env, PATH: path, Path: path };
 }
 
-/** Runs a task whose `ship_note` answers with these notes, one for each time it is asked. */
+/** Runs a task whose `ship` answers with these notes, one for each time it is asked. */
 async function noted(delivered: JsonObject, notes: readonly string[]) {
   const home = temp("home");
   const root = smallFactory();
@@ -80,7 +80,7 @@ async function noted(delivered: JsonObject, notes: readonly string[]) {
     { kind: "stage", stage: "deliver", reply: reply.done(delivered) },
     {
       kind: "stage",
-      stage: "ship_note",
+      stage: "ship",
       reply: (turn) =>
         reply.done({
           note: present(notes[(turn.meta.attempt ?? 1) - 1], "another note"),
@@ -103,16 +103,16 @@ async function noted(delivered: JsonObject, notes: readonly string[]) {
     /** The first prompt of the stage, and what it was told after each rejected note. */
     told: drivers
       .calls()
-      .flatMap((c) => (c.meta.stage === "ship_note" ? [c.prompt] : [])),
+      .flatMap((c) => (c.meta.stage === "ship" ? [c.prompt] : [])),
     accepted: events.flatMap((e) =>
-      e.type === "output.accepted" && e.stage === "ship_note"
+      e.type === "output.accepted" && e.stage === "ship"
         ? [e.payload.outputs]
         : [],
     ),
   };
 }
 
-describe("the note of the stage ship_note", () => {
+describe("the note of the stage ship", () => {
   it("is asked for again, with the reason, until it is the task's pull request and a summary", async () => {
     const { told, accepted } = await noted({ pullRequest: PR_URL }, [
       `${MADE_UP}\n\nAdds greet() and its test.`,

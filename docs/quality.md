@@ -6,9 +6,9 @@ One command is the bar for every change:
 npm run check
 ```
 
-A person runs it locally. This factory runs it after each implementation turn, and again
-after clean installs on what a landing is about to push. Its delivery runs a quick check in between,
-`npm run check:delivery` ([delivery.md](delivery.md#this-factorys-delivery-check)).
+A person runs it locally. This repository's factory runs it once for a change: at the landing, after
+clean installs, on what it is about to push
+([delivery.md](delivery.md#how-this-factory-lands-a-change)). Before that it runs quicker checks.
 CI runs its parts side by side on pull requests and merge groups ([What CI runs](#what-ci-runs)). During implementation, use focused tests
 and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy
 and the adoption guide. Once dependencies are installed, the gate needs no model,
@@ -94,39 +94,28 @@ job switches them on for that drive and fails when the folder did not get one.
 
 #### What runs on main
 
-The whole gate, on Linux and on Windows, and the browser suite
-([below](#the-browser-suite-runs-after-the-merge)). This repository's factory lands a change on
-its own check, on one machine, and pushes it past the queue with the ruleset's bypass
-([dogfood.md](dogfood.md#landing-on-its-own-check)): the run on main is where another system sees
-the change first, and what the factory's watch on main reads. A change that came through the merge
-queue is checked twice that way; the queue is what a pull request by hand still takes. On a pull
-request the first job, `landed`, asks the forge whether the base already holds the commit, and the
-other jobs skip when it does: a landing has just put it there
-([delivery.md](delivery.md#landing-on-the-factorys-own-check)).
+The whole gate on Linux and on Windows, and the browser suite, in one run on main's newest commit. This
+repository's factory lands a change on its own check, on one machine, and pushes it past the queue with
+the ruleset's bypass ([dogfood.md](dogfood.md#landing-on-its-own-check)): the run on main is where
+another system and the browser see the change first. Which commit is tested, and what a red run starts,
+is in [delivery.md](delivery.md#after-the-merge). The pull request of a task of the factory runs nothing.
 
 ### The browser suite runs after the merge
 
-The Chromium suite (`test/browser/`, `npm run test:browser`) is not part of the required `test`
-check and does not run on a pull request or in the merge queue. It runs on every push to main,
-every two hours and on request (the `browser-tests` job of `.github/workflows/browser.yml`), and a red run on main opens one issue
-that starts a task ([below](#a-red-browser-suite-starts-a-task)). The owner decided this on 2026-12-23: the suite took 20 to 24
-minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
-queue in a day, each time with every change behind them. What it gives up: a change that breaks a
-page in the browser can reach main and is found after, so whoever changes a page runs that page's
-browser files before the pull request.
-This repository's factory also starts the suite on the branch of a task that changes the page, beside
-its review ([delivery.md](delivery.md#the-browser-suite-beside-the-review)); the suite stays no
-required check, and the landing does not wait for it. One part of it is held before the merge: the suite's lists
+The Chromium suite (`test/browser/`, `npm run test:browser`) runs on main only, in the job
+`browser-tests` of `ci.yml`. The owner decided on 2026-12-23 that no landing waits for it: it took 20 to
+24 minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
+queue in a day. A change of a page runs that page's browser tests before its review all the same, on the
+factory's machine: a file of `test/browser/next/` belongs to the page it is named after
+(`browserTestsOfPage` in `quality/moved-tests.ts`).
+
+One part of it is held before the merge for every change: the suite's lists
 of what the workbench must draw (`test/browser/next/sections-*.ts`) name the same sections and
 states as the workbench, in order, or `app/src/workbench/browser-lists.test.ts` in the page's gate
 fails and names the section, the state and the file. It compares names and draws nothing. Each runner of the job installs both packages, builds
 the page and launches Playwright's default headless shell, cached with FFmpeg by platform,
 Playwright version and browser manifest; every run installs system dependencies and any missing
 binaries.
-
-**It is a workflow of its own.** The forge runs a workflow run's failed jobs again only when the
-whole run has ended, and the task that mends main waits for that. In one workflow with the gate, this
-suite, which is not required, kept a red required check waiting (877).
 
 **Four runners share the files.** On 2026-12-24 the suite no longer fitted its ceiling of 28
 minutes: 1,485 tests, each a visit of a page of about 0.9 seconds on a runner, spread over
@@ -147,8 +136,7 @@ node quality/time.ts weights reports/<run>/vitest-report.json
 
 `test-browser` runs after the four, whatever became of them: it makes one report of theirs
 (`node quality/time.ts merge`), prints its time as one suite, keeps it as
-`vitest-report-browser`, fails when a runner failed or was ended at its ceiling, and opens,
-comments on or closes the issue. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
+`vitest-report-browser`, and fails when a runner failed or was ended at its ceiling. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
 --shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
 checks (`sections.test.ts`, `sections-dark.test.ts` and `sections-moves.test.ts` were one file
 of 300 seconds), and one that makes the same check of every section is split by the sections: the
@@ -158,31 +146,9 @@ check in light is in `sections.test.ts` and `sections-second.test.ts`, the one i
 
 #### A red browser suite starts a task
 
-The suite stops no landing, so a break has to ask for its own mending. At the end of a run on main
-`test-browser` calls `node quality/browser-red.ts`, which reads the last 100 runs of the workflow and
-does one of these (`quality/browser-issue.ts`):
-
-- **Red, and no issue open:** it opens one with the label `factory`, so the poll starts a task
-  ([dogfood.md](dogfood.md)). The title names the first failed test, or the file that failed itself,
-  and how many more there are, in at most 80 characters: "Browser suite red: every state is drawn
-  and 2 more". When no report names one it is "The browser suite is red on main". The issue names the commit it was first red
-  at, the last green run before that, the failed tests by file and name with the first lines of each
-  failure (ten at most, then a count), and the run.
-- **Red, and the issue is open:** a comment, and no second issue or task. An open issue without the
-  label gets it, with the text above.
-- **Green, and the issue is open:** it closes the issue with a comment that names the commit.
-- **Contradicted by a newer finished run:** nothing. Runs overlap, so an old one may end last, and
-  it must not ask for a fix of what is green again or close the issue of a later break.
-
-One red run may be chance. The issue tells the task to look first whether main's newest finished
-browser run is green, and to change nothing if so; it says so when the suite was red at two commits
-or more in a row. The issue stays open when the fix lands and closes with the green run that proves
-it, because runs of older commits still end red in between and would open another. The cost: when
-the task's change does not help, the issue stays open with a comment for each red run, and a person
-has to start the next task (558). CI finds the issue, among the ones it wrote
-itself, by a line in its text that the forge does not show, so a run that fails at another test
-comments on the same issue; or by the title "The browser suite is red on main", which every such
-issue had before. `test/quality/browser-red.test.ts` holds all of this but the workflow's own run.
+As any other failure on main does: the watch reads the browser's results in the same run, and starts one
+repair that names the landing and the test
+([delivery.md](delivery.md#when-the-target-branch-is-red)). It opens no issue.
 
 ## What it checks
 
@@ -354,7 +320,7 @@ The checks behind the pins, each of which can be run alone (`node quality/ratche
 
 ## Time is pinned
 
-**Each CI job has a ceiling** (`timeout-minutes` in `.github/workflows/ci.yml` and `browser.yml`), and
+**Each CI job has a ceiling** (`timeout-minutes` in `.github/workflows/ci.yml`), and
 so has the step that runs its tests. The numbers are in
 [`quality/pins/time.json`](../quality/pins/time.json), and `test/quality/time-ci.test.ts` fails when the
 workflows and that file differ. **A ceiling rises only by the owner's decision**; it is lowered by
@@ -363,9 +329,9 @@ ends the step as a failure, so the steps after it still run, the time report amo
 
 **A run on main warns before that.** `node quality/time.ts jobs` asks the forge what each job of the run
 took, and a job that used more than 80% of its ceiling is a warning of the run with its name, its time
-and its ceiling. The same lines are in the summary of the job that asks: `job-times` in `ci.yml`, after
-every other job, and `test-browser` in `browser.yml`. It fails nothing, and says so when the forge does
-not answer. Those two jobs still run when they ask, so they are not measured (D-page-shards-2).
+and its ceiling. The same lines are in the summary of the job that asks, `job-times`, after
+every other job. It fails nothing, and says so when the forge does
+not answer. It still runs when it asks, so it is not measured.
 
 **The time of the tests has no limit and raises no alarm.** Tests grow with the project, so their time
 rises, and that is no fault. Each run prints what its tests took: the job that gathers a suite's runners
@@ -421,9 +387,8 @@ how long a person waits for a result, and how many source and test files there w
   attempts too, divided by the pull requests merged into main. The medians are of the runs that tested
   something and passed at the first attempt.
 - **The wait** is from the creation of such a run to the end of its last job, without `job-times`.
-- **The browser suite is not in it**: that is a workflow of its own and no required check. A task that
-  changes the page does wait for its run ([delivery.md](delivery.md#the-browser-suite-beside-the-review)),
-  and that wait is not measured here.
+- **The browser suite is in it** since it is a part of `ci`, on main only. A week from before that is not
+  like one after it.
 - **A job that only runs from forks have** is in the row `other`: its name is text of a stranger, and the
   table goes into a task's request.
 - **With too few runs** in a week, under 20 that passed at the first attempt or under 10 landed changes, it says

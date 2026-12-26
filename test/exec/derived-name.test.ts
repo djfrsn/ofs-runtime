@@ -6,9 +6,9 @@
 import { describe, expect, it } from "vitest";
 import { itemsOf } from "../../factory/poll/issues.mjs";
 import { derivedName } from "../../src/exec/derived-name.js";
-import { decide } from "../../quality/browser-issue.ts";
 import { FIX_LABEL } from "../../quality/fix-issue.ts";
 import { guaranteeIssue } from "../../quality/guarantee-issue.ts";
+import { historyIssue } from "../../quality/history-issue.ts";
 
 const LONG =
   "Every task has a title: one short statement of what it is about, so a person can tell tasks apart.";
@@ -128,22 +128,10 @@ describe("the name derived from a request", () => {
 
 describe("the names of this repository's own issues", () => {
   const RUN = "https://example.test/runs/1";
-  const run = {
-    id: 5,
-    event: "push",
-    conclusion: null,
-    head_sha: "c5",
-    created_at: "2026-01-01T10:05:00Z",
-    html_url: RUN,
-  };
-  const red = decide({
-    colour: "red",
-    id: "5",
-    runs: [run],
-    open: [],
-    failures: [],
-  });
-  const browser = "issue" in red ? red.issue : undefined;
+  const history = historyIssue(
+    { file: "test/exec/task-history.test.ts", message: "a rule broke" },
+    RUN,
+  );
   const guarantee = guaranteeIssue(
     {
       id: "many-tasks",
@@ -159,10 +147,9 @@ describe("the names of this repository's own issues", () => {
     RUN,
   );
 
-  it.each([[guarantee], [browser]])(
+  it.each([[guarantee], [history]])(
     "are their titles, and their requests give the same without one (%#)",
     (issue) => {
-      if (issue === undefined) throw new Error("the writer made no issue");
       const [item] = itemsOf([
         {
           number: 9,
