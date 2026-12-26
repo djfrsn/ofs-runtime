@@ -330,6 +330,7 @@ groups:
     after:
     - X-hover-card
     - X-experimental
+    done: true
   - key: X-fewer-words
     title: Labels and marks in place of sentences, on every page
   - key: X-core-pages-walk
