@@ -209,6 +209,12 @@ groups:
     after:
     - X-trace-memory
     - X-performance-page
+  - key: X-trace-suggested
+    title: 'Telemetry: time on a stage page opens the trace; Performance tab in Metrics'
+    after:
+    - X-runtime-page
+    note: 'Drawn as Suggested; the owner has not commented: ask him first'
+    by: person
 - group: core-pages
   title: Every core page
   tasks:
