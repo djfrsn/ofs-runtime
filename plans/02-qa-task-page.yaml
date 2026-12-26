@@ -184,6 +184,7 @@ groups:
     after:
     - X-states-page
     - X-releases
+    done: true
   - key: X-two-runs
     title: 'Tests run twice: the implementer''s own runs and one whole gate at the landing'
     note: Pull request 511, by hand
