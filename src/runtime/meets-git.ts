@@ -35,7 +35,7 @@ import { FALLBACK_IDENTITY } from "../registry/worktrees.js";
 
 /** How long one git command may take. */
 const TIMEOUT_MS = 30_000;
-/** How often a worktree that is busy is looked at, and how long between two looks. */
+/** How often a busy worktree is looked at, or a git that failed is asked, and the time between. */
 const LOOKS = 5;
 const PAUSE_MS = 200;
 
@@ -137,15 +137,28 @@ export function commitOf(
   ]);
 }
 
-/** The newest commit two commits share. */
+/**
+ * The newest commit two commits share; undefined when they share none, which git says with exit
+ * code 1 and no message. A git that failed has not said so: it is asked again for about a second
+ * (D-meets-history-1).
+ */
 export async function parted(
   git: Git,
   one: string,
   other: string,
 ): Promise<string | undefined> {
-  const found = await git(["merge-base", one, other]);
-  const sha = found.stdout.trim();
-  return found.code === 0 && SHA.test(sha) ? sha : undefined;
+  for (let looks = 1; ; looks += 1) {
+    const { code, stdout, stderr } = await git(["merge-base", one, other]);
+    const sha = stdout.trim();
+    if (code === 0 && SHA.test(sha)) return sha;
+    const said = tail(stderr);
+    if (code === 1 && said === "") return undefined;
+    if (looks === LOOKS)
+      throw new Unavailable(
+        `git could not say which commit it shares with its target (exit code ${code ?? "none"}): ${said}`,
+      );
+    await sleep(PAUSE_MS);
+  }
 }
 
 /** The commit a name a person typed stands for in the repository of `git`. */

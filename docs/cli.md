@@ -1599,6 +1599,7 @@ there is no repository to look in: the name is not checked, and the exit code is
 - **A task that cannot be read** has a line `not compared: ...` with the reason, and the others are
   answered: its workspace is gone or broken, or git is at work in it (a lock, or a merge, a rebase,
   a cherry-pick or a revert that is not finished). A busy one is looked at for about a second first.
+  A git that fails to say which commit a task shares with its target is asked again for as long.
 - **Tasks with different target branches**, or in different clones of a repository, are not compared
   with each other. A task with several repositories is compared in each.
 

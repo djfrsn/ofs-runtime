@@ -6,6 +6,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import type { ProgramResult } from "../../src/deliver/programs.js";
+import { parted } from "../../src/runtime/meets-git.js";
 import { countLaunches } from "../helpers/count-spawns.js";
 import { gitIn } from "./helpers.js";
 import {
@@ -325,6 +327,49 @@ describe("ofs meets, a checkout that declares a filter", () => {
           'the checkout\'s own git configuration (local) declares the filter "own", which the runtime does not run',
       },
     ]);
+  });
+});
+
+describe("ofs meets, the commit a task shares with its target", () => {
+  const sha = "a".repeat(40);
+  const shared = { code: 0, stdout: `${sha}\n`, stderr: "" };
+  const died = { code: 3221225794, stdout: "", stderr: "" };
+  const unread = { code: 128, stdout: "", stderr: "fatal: not read\n" };
+  /** A `git` that ends as each of `ends` in turn, the last one from then on. */
+  const gitThat = (...ends: ProgramResult[]) => {
+    let asked = 0;
+    const git = () => {
+      asked += 1;
+      return Promise.resolve(ends[asked - 1] ?? ends.at(-1) ?? shared);
+    };
+    return { git, asked: () => asked };
+  };
+
+  it("asks a git that failed again, and does not say that they share no history", async () => {
+    const { git, asked } = gitThat(died, unread, shared);
+    expect(await parted(git, sha, sha)).toBe(sha);
+    expect(asked()).toBe(3);
+  });
+
+  it("gives git's own words when it keeps failing", async () => {
+    const { git, asked } = gitThat(unread);
+    await expect(parted(git, sha, sha)).rejects.toThrow(
+      "(exit code 128): fatal: not read",
+    );
+    expect(asked()).toBe(5);
+  });
+
+  it("asks once when git says that they share none", async () => {
+    const s = await openTasks(1);
+    const other = gitIn(s.checkout, "commit-tree", "HEAD^{tree}", "-m", "own");
+    commit(s.tree(0), { "lines.txt": lines({ 3: "first" }) });
+    gitIn(s.tree(0), "reset", "-q", "--hard", other);
+    expect(places(await s.report())).toMatchObject([
+      { state: "unavailable", reason: "it shares no history with main" },
+    ]);
+    const { git, asked } = gitThat({ code: 1, stdout: "", stderr: "" });
+    expect(await parted(git, sha, sha)).toBeUndefined();
+    expect(asked()).toBe(1);
   });
 });
 
