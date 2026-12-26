@@ -54,6 +54,11 @@ groups:
     - X-page-parity
     - X-task-states
     - X-task-reopen
+  - key: X-conversation-near
+    title: Get to an agent's conversation from the timeline
+    after:
+    - X-task-fixes
+    note: Being drawn
 - group: merged-to-running
   title: From merged to running
   tasks:
