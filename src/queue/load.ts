@@ -10,6 +10,7 @@ import { type Facts, hasLanded } from "./facts.js";
 import {
   type Lane,
   needsDetails,
+  newLane,
   type Place,
   placeOf,
   type Queue,
@@ -56,7 +57,14 @@ function ownReason(
   if (state === "failed" || state === "cancelled")
     return { is: "ended", as: state, taskId };
   if (state !== "queued" || place?.kind !== "lane") return { is: "aside" };
-  if (queue.paused) return { is: "paused", what: "queue" };
+  if (queue.paused) {
+    const { stopped } = queue;
+    return {
+      is: "paused",
+      what: "queue",
+      ...(stopped !== null && { stopped }),
+    };
+  }
   if (place.lane.paused) return { is: "paused", what: "lane" };
   if (task.paused) return { is: "paused", what: "task" };
   if (task.byPerson) return { is: "person" };
@@ -110,11 +118,7 @@ const isUnplanned = ({ name }: Lane): boolean =>
 /** The lanes, and one with no slots for what was started outside the queue where there is none. */
 function lanesOf(queue: Queue): Lane[] {
   if (queue.lanes.some(isUnplanned)) return queue.lanes;
-  const id = "unplanned";
-  return [
-    ...queue.lanes,
-    { id, name: UNPLANNED, slots: 0, paused: false, tasks: [] },
-  ];
+  return [...queue.lanes, newLane("unplanned", { name: UNPLANNED })];
 }
 
 const each = <T>(value: (kind: Reserved) => T) => ({

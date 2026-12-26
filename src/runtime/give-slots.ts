@@ -16,10 +16,12 @@ import {
   type QueueDesk,
   type QueueLook,
 } from "./queue-desk.js";
+import { limitOfQueue } from "./queue-limit.js";
 import { QueueChangedError, startQueued } from "./queue-start.js";
 import {
   queueKey,
   queueKeys,
+  queueLimitKey,
   type RunnerHolds,
   taskKey,
 } from "./runner-holds.js";
@@ -157,6 +159,10 @@ class Round {
       .toSorted((a, b) => a.createdAt - b.createdAt)
       .map(({ id }) => id);
     try {
+      const stopped = queue.desk.stopFailing(at);
+      if (stopped !== undefined)
+        queue.log(`${entry.name}: the queue stopped by itself: ${stopped}`);
+      await this.holdAtLimit(at);
       const look = await queue.desk.look(at, {
         config,
         waiting,
@@ -173,6 +179,18 @@ class Round {
       this.hold(at, undefined, `its queue cannot be read: ${messageOf(error)}`);
       return undefined;
     }
+  }
+
+  /** Holds the whole queue while its tasks would only join one that waits at a usage limit. */
+  private async holdAtLimit(at: Desk): Promise<void> {
+    const { runtime, queue } = this.loop;
+    const { entry, store } = at;
+    if (store.queue.version() === 0) return;
+    const key = queueLimitKey(entry.id);
+    const text = await limitOfQueue(runtime, at);
+    if (text === undefined) queue.holds.clear(key);
+    else if (queue.holds.set(key, Number.POSITIVE_INFINITY, text))
+      queue.log(`${entry.name}: queue: ${text}`);
   }
 
   /** Has what queued tasks wait for looked up, at once when the task that does it just ended. */

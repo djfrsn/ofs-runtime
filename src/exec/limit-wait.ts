@@ -24,9 +24,11 @@ export function limitWaitOf(
 
 /** An agent whose limit a task waits for. */
 type Awaited = Pick<Limited, "harness" | "agent" | "what">;
+/** One agent, or several of which any will do. */
+type AwaitedAgents = Awaited & Pick<Limited, "others">;
 
 /** The agents of which the first that takes turns again ends the wait: the turn's own first. */
-export const awaited = (limited: Limited): readonly Awaited[] => [
+export const awaited = (limited: AwaitedAgents): readonly Awaited[] => [
   limited,
   ...(limited.others ?? []),
 ];
@@ -38,7 +40,7 @@ interface NextAgent {
 }
 
 /** The agent among them that is free, or else due first. */
-function nextOf(store: Store, limited: Limited): NextAgent {
+function nextOf(store: Store, limited: AwaitedAgents): NextAgent {
   let next: Required<NextAgent> | undefined;
   for (const agent of awaited(limited)) {
     const standing = store.agentLimits.standing(agent.agent);
@@ -114,7 +116,7 @@ export const localTime = (ms: number): string =>
   });
 
 /** The one line of a task that waits for a limit: which agent's, which one, and until when. */
-export function limitWords(store: Store, limited: Limited): string {
+export function limitWords(store: Store, limited: AwaitedAgents): string {
   const { agent, standing } = nextOf(store, limited);
   const { harness } = agent;
   if (standing === undefined)

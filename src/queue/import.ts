@@ -132,7 +132,11 @@ function addPlan(queue: Queue, plan: Plan): void {
 }
 
 /** Adds the tasks of the plans that no import brought and that are not there; gives their keys. */
-function addTasks(queue: Queue, plans: readonly Plan[]): Set<string> {
+function addTasks(
+  queue: Queue,
+  plans: readonly Plan[],
+  { ended }: Facts,
+): Set<string> {
   const added = new Set<string>();
   for (const plan of plans)
     for (const group of plan.groups)
@@ -156,6 +160,8 @@ function addTasks(queue: Queue, plans: readonly Plan[]): Set<string> {
             pulls: task.landed,
             byPerson: task.by === "person",
             paused: Boolean(plan.paused) && state === "queued",
+            // What failed or was cancelled before it came says nothing of it.
+            past: state === "queued" ? (ended.get(task.key)?.id ?? null) : null,
             state,
           }),
         );
@@ -221,7 +227,7 @@ function importPlans(
       queue.plans.every(({ name }) => name !== plan.plan)
     )
       addPlan(queue, plan);
-  const added = addTasks(queue, plans);
+  const added = addTasks(queue, plans, facts);
   // First, so that no lane is given what has landed.
   observe(queue, facts);
   const placed = new Set(

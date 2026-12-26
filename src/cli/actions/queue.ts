@@ -22,8 +22,6 @@ import {
   laneNamed,
   moveTasks,
   openDraft,
-  pause,
-  putBack,
   restoreTask,
   setTask,
   taskNamed,
@@ -41,6 +39,7 @@ import {
 } from "../../queue/lanes.js";
 import { machineOf } from "../../queue/lane-views.js";
 import { type Queue, QueueError, RESERVED } from "../../queue/model.js";
+import { forPerson, pause, putBack } from "../../queue/pause.js";
 import { previewOf } from "../../queue/preview.js";
 import { readFacts } from "../../queue/read-facts.js";
 import { setLaneSlots, setSlots } from "../../queue/slots.js";
@@ -133,7 +132,7 @@ const paused = (isPaused: boolean) =>
       ...(task !== undefined && { task }),
       ...(lane !== undefined && { lane }),
     };
-    return (queue) => pause(queue, what, isPaused);
+    return (queue, writer) => pause(queue, writer, what, isPaused);
   });
 
 async function importAsked(asked: Asked): Promise<Written> {
@@ -207,19 +206,20 @@ const WRITES = {
         restoreTask(queue, key),
   ),
   putBack: change("put-back", ({ args: [key = ""], writing: { session } }) => {
-    if (session !== undefined)
-      throw new QueueError(
-        `whether ${key} starts again is for a person to say, as with ofs retry`,
-      );
+    if (session !== undefined) throw forPerson(key);
     return (queue) => putBack(queue, key);
   }),
   pause: paused(true),
   resume: paused(false),
-  slots: change("slots", ({ args: [what, text] }) => {
+  slots: change("slots", ({ args: [what, text], writing: { session } }) => {
     const named = (["total", ...RESERVED] as const).find((one) => one === what);
     if (named === undefined)
       throw new QueueError(
         `slots are of total, ${RESERVED.join(", ")}; a lane's are set with ofs queue lane slots`,
+      );
+    if (named === "total" && session !== undefined)
+      throw new QueueError(
+        "how many tasks run at once is for a person to set, because it decides what the machine and the agents' plans are used for at one time; the slots kept for other work and those of the lanes are open to an agent",
       );
     const slots = count(text, "the number of slots");
     return (queue) => {

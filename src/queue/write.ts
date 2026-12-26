@@ -19,6 +19,7 @@ import {
   queueOf,
 } from "./model.js";
 import { settle } from "./order.js";
+import { whyStop } from "./stop.js";
 import { undo } from "./undo.js";
 
 /** How long a draft is marked as written after the last write of an agent's session. */
@@ -128,6 +129,35 @@ export function noteFacts(w: Pick<Writing, "store" | "facts">): Queue {
   return queue;
 }
 
+/**
+ * Pauses the queue when what it started last says that starting does not help (`stop.ts`); gives the
+ * reason when it did. One that is paused already stays as it is. The change makes older writes
+ * stale: whoever resumes the queue has seen why it stopped.
+ */
+export function stopQueue(store: Store): string | undefined {
+  if (store.queue.version() === 0) return undefined;
+  return store.transaction(() => {
+    const queue = queueOf(fieldsOf(store.queue.fields()));
+    if (queue.paused) return undefined;
+    const why = whyStop(store, queue.resumed ?? 0);
+    if (why === undefined) return undefined;
+    const before = flat(queue);
+    Object.assign(queue, { paused: true, stopped: why });
+    store.queue.add(
+      {
+        actor: RUNTIME_ACTOR,
+        kind: "stop",
+        summary: `stopped the queue: ${why}`,
+        diffs: diffsOf(before, flat(queue)),
+        aside: false,
+        undoes: null,
+      },
+      store.now(),
+    );
+    return why;
+  });
+}
+
 interface Kept {
   kind: ChangeKind | "seen";
   aside: boolean;
@@ -227,7 +257,11 @@ export function changeQueue(
     assertNewest(w, kind);
     const queue = noteFacts(w);
     const before = flat(queue);
-    const done = act(queue, { session, editing: editingNow(store) });
+    const done = act(queue, {
+      session,
+      editing: editingNow(store),
+      now: store.now(),
+    });
     const written = keep(w, before, queue, done, { kind, aside: false });
     noteEditing(w, done, queue);
     return written;

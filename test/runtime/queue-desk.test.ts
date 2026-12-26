@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { nextTurn } from "../../src/queue/choose.js";
 import { MachineState } from "../../src/runtime/machine.js";
+import { thisBuild } from "../../src/runtime/taking-over.js";
 import { nextOf, QueueDesk } from "../../src/runtime/queue-desk.js";
 import {
   QueueChangedError,
@@ -102,7 +103,7 @@ it("a task by hand waits behind a lane that is owed a slot while a runner is the
   expect(await desk.isTurnOf(at, id, runtime.config())).toBe(true);
   const machine = MachineState.open({ OFS_HOME: home });
   closeBeforeRemoval(() => machine.close());
-  const { held } = machine.acquireRuntimeLock();
+  const { held } = machine.acquireRuntimeLock({ build: thisBuild() });
   expect(await desk.isTurnOf(at, id, runtime.config())).toBe(false);
   // The runner says that it leaves the queued one alone.
   held?.tellHolds(
@@ -113,11 +114,40 @@ it("a task by hand waits behind a lane that is owed a slot while a runner is the
   held?.release();
 });
 
+it("AC5: beside a runner that starts nothing queued, the queue says so and a task by hand does not wait", async () => {
+  await plan("X-a", []);
+  const { id } = await run("by hand");
+  const { runtime, at, desk } = process();
+  const machine = MachineState.open({ OFS_HOME: home });
+  closeBeforeRemoval(() => machine.close());
+  const isTurn = () => desk.isTurnOf(at, id, runtime.config());
+
+  const now = machine.acquireRuntimeLock({ build: thisBuild() }).held;
+  expect(await isTurn()).toBe(false);
+  expect(await queue("list")).toContain("next: X-a: it is starting");
+  machine.askToStop("after-steps", { kind: "person", name: "sam", via: "cli" });
+  expect(await isTurn()).toBe(true);
+  const stopping = await queue("list");
+  expect(stopping).not.toMatch(/is starting|can start/);
+  expect(stopping).toContain(
+    "next: X-a: the runner is stopping and starts no more tasks (ofs start)",
+  );
+  now?.release();
+
+  const older = { ...thisBuild(), beside: 1 };
+  const before = machine.acquireRuntimeLock({ build: older }).held;
+  expect(await isTurn()).toBe(true);
+  const old = await queue("list");
+  expect(old).not.toMatch(/is starting|can start/);
+  expect(old).toContain("the runner is of a build from before the queue");
+  before?.release();
+});
+
 it("a slot that another factory took of those they share is said to be what is missing", async () => {
   await plan("X-a", []);
   const machine = MachineState.open({ OFS_HOME: home });
   closeBeforeRemoval(() => machine.close());
-  const { held } = machine.acquireRuntimeLock();
+  const { held } = machine.acquireRuntimeLock({ build: thisBuild() });
   for (const taskId of ["t-1", "t-2"])
     machine.tryAcquireSlot({ factoryId: "f-other", taskId, limit: 2 });
   expect((await list()).pool?.next).toMatchObject({

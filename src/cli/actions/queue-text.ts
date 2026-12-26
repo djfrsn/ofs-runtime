@@ -20,12 +20,16 @@ function overText({
   state,
   taskId,
   removed,
+  paused,
 }: QueueTaskView): string | undefined {
   if (removed === true) return "removed";
   if (state === "queued" || state === "draft") return undefined;
   if (state === "landed" || state === "dropped") return state;
   const as = `${state} as ${taskId ?? "a task"}`;
-  return state === "started" ? as : `${as}: retry that, or put this back`;
+  if (state === "started") return as;
+  return paused
+    ? `${as}, paused: resume it to start it again`
+    : `${as}: retry that, or put this back`;
 }
 
 /** What is new of a task. */
@@ -108,10 +112,12 @@ function nextFreeLine(nextFree: QueueView["nextFree"]): string[] {
 }
 
 export function listText(factory: string, view: QueueView): string {
-  const { slots, lanes, pool, unplanned, backlog, drafts, nextFree } = view;
+  const { slots, lanes, pool, unplanned, backlog, drafts, nextFree, stopped } =
+    view;
   const lines = [
     `queue of ${factory}, version ${view.version}${view.paused ? ", paused" : ""}`,
     `${plural(slots.total, "slot")}: ${slots.tasks} for tasks, ${slots.benchmarks} for benchmarks, ${slots.automations} for automations, ${slots.repairs} for repairs; ${slots.used} in use`,
+    ...(stopped === undefined ? [] : [`stopped by itself: ${stopped}`]),
     ...nextFreeLine(nextFree),
   ];
   if (pool !== undefined)

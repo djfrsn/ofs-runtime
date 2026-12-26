@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { newEvent } from "../../src/exec/events.js";
 import type { QueueView } from "../../src/queue/view.js";
 import { cli, useTemp } from "../runtime/helpers.js";
 import { commit, planned } from "../ui/plans-home.js";
@@ -80,9 +81,9 @@ async function shop(plans?: Record<string, string>, order?: string) {
     writeFileSync(path, text);
     return path;
   };
-  const task = async (key: string) =>
+  const queued = async (key: string) =>
     (await list()).tasks.find((one) => one.key === key);
-  return { ...made, dir, run, ok, list, file, task };
+  return { ...made, dir, run, ok, list, file, queued };
 }
 
 const AGENT = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s1" };
@@ -127,7 +128,7 @@ describe("ofs queue", () => {
       state: "queued",
       place: { lane: "Main", at: 0 },
     };
-    expect(await q.task("X-search")).toMatchObject(expected);
+    expect(await q.queued("X-search")).toMatchObject(expected);
     const shown = JSON.parse(await q.ok("show", "X-search", "--json"));
     expect(shown).toMatchObject(expected);
     expect(shown.documents).toMatchObject([
@@ -172,7 +173,7 @@ describe("ofs queue", () => {
       { name: "Main", slots: 4, paused: false, tasks: ["X-b", "X-a"] },
     ]);
     expect(rest.tasks.find(({ key }) => key === "X-c")?.state).toBe("dropped");
-    expect(await q.task("X-a")).toMatchObject({
+    expect(await q.queued("X-a")).toMatchObject({
       note: "Soon",
       documents: [{ name: "a.md" }],
     });
@@ -184,7 +185,7 @@ describe("ofs queue", () => {
 
     const dropped = JSON.parse(await q.ok("history", "X-c", "--json"));
     await q.ok("undo", String(dropped.changes.at(-1).seq));
-    expect((await q.task("X-c"))?.state).toBe("queued");
+    expect((await q.queued("X-c"))?.state).toBe("queued");
     expect(parse(await q.ok("export")).lanes[1]).toMatchObject({
       lane: "Main",
       tasks: [{ key: "X-b" }, { key: "X-a", after: ["X-b"] }],
@@ -223,7 +224,7 @@ describe("ofs queue", () => {
     );
     expect(stale.code).toBe(2);
     expect(stale.err).toContain("renamed the draft Search to Find");
-    expect((await q.task("X-a"))?.title).toBe("A");
+    expect((await q.queued("X-a"))?.title).toBe("A");
 
     await written("draft", "done", "Find");
     expect(await q.ok("draft", "show", "Find")).toContain("1 new");
@@ -272,6 +273,30 @@ it("prints what docs/cli.md shows", async () => {
       ([word, quoted]) => quoted ?? word,
     );
     expect(await q.ok(...args)).toBe(shown.join("\n"));
+  }
+});
+
+it("AC8: a person sets how many tasks run at once, an agent only how they are divided", async () => {
+  const q = await shop();
+  await q.ok("lane", "add", "Main");
+  const agent = async (...args: string[]) => {
+    const { version } = await q.list();
+    return await q.run([...args, "--from", String(version)], AGENT);
+  };
+  const refused = await agent("slots", "total", "9");
+  expect(refused.code).toBe(2);
+  expect(refused.err).toContain(
+    "how many tasks run at once is for a person to set",
+  );
+  expect((await q.list()).slots.total).toBe(2);
+  await q.ok("slots", "total", "9");
+  expect((await q.list()).slots.total).toBe(9);
+  for (const args of [
+    ["slots", "repairs", "1"],
+    ["lane", "slots", "Main", "8"],
+  ]) {
+    const { code, err } = await agent(...args);
+    expect(code, err).toBe(0);
   }
 });
 
@@ -332,13 +357,13 @@ describe("ofs queue import", () => {
       "X-never": "dropped",
       "X-later": "queued",
     });
-    expect(await q.task("X-index")).toMatchObject({
+    expect(await q.queued("X-index")).toMatchObject({
       feature: "The index",
       request: "Build it",
       criteria: ["It is built", "It is fast"],
       documents: [{ name: "design.md", title: "The index" }],
     });
-    expect(await q.task("X-later")).toMatchObject({
+    expect(await q.queued("X-later")).toMatchObject({
       on: "Windows PC",
       paused: true,
     });
@@ -368,6 +393,47 @@ describe("ofs queue import", () => {
     const { lanes, backlog } = await q.list();
     expect(lanes).toEqual(changed.lanes);
     expect(backlog).toEqual([...changed.backlog, "X-more"]);
+  });
+
+  it("AC6: a key whose tasks from before all failed or were cancelled comes in ready", async () => {
+    const q = await shop(FILES, ORDER);
+    for (const [ticket, state] of [
+      ["X-index", "failed"],
+      ["X-words", "cancelled"],
+    ] as const) {
+      const ended =
+        state === "failed"
+          ? newEvent("task.failed", { reason: "no npm", step: "turn" })
+          : newEvent("task.cancelled", {
+              reason: "",
+              by: "sam",
+              channel: "cli",
+            });
+      const position = {
+        stack: [],
+        phase: { kind: "edges" as const, attempt: 1 },
+      };
+      await q.task(ticket, [
+        ended,
+        newEvent("step.committed", { step: "test", status: state, position }),
+      ]);
+    }
+    for (const name of ["index", "words"]) {
+      q.file(`requests/${name}.md`, "Do it\n");
+      q.file(`requests/${name}.criteria.md`, "- It is there\n");
+    }
+    await q.ok(
+      "import",
+      "--from-branch",
+      "--requests",
+      join(q.dir, "requests"),
+    );
+    for (const key of ["X-index", "X-words"])
+      expect(await q.queued(key)).toMatchObject({
+        state: "queued",
+        taskId: null,
+        canStart: true,
+      });
   });
 
   it("imports nothing when a file cannot be read", async () => {

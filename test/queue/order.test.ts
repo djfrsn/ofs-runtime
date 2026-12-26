@@ -130,7 +130,7 @@ function targetOf(act: Act): Target {
   return to;
 }
 
-const WRITER = { session: undefined, editing: [] };
+const WRITER = { session: undefined, editing: [], now: 0 };
 
 function made({ needs, starts }: History): Queue {
   const queue = queueOf(new Map());

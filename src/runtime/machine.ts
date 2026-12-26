@@ -3,13 +3,12 @@
  * database (`$OFS_HOME/runtime.db`, every change in a `BEGIN IMMEDIATE` transaction):
  *
  * - **Run slots.** At most a factory's own number of tasks run at the same time, and at most
- *   `limits.parallelRuns` of all factories without one (`factory-slots.ts`). A runner holds a slot only while it runs a task
- *   (a task waiting at a gate holds none). Each slot names its process and is kept alive by a
- *   heartbeat; a slot whose process is gone, or whose heartbeat stopped, is taken over. Who may
+ *   `limits.parallelRuns` of all factories without one (`factory-slots.ts`). A runner holds a slot
+ *   only while it runs a task, not while the task waits at a gate. Each slot names its process and
+ *   has a heartbeat; one whose process is gone, or whose heartbeat stopped, is taken over. Who may
  *   take one, and which tasks go first, is in `slots.ts`.
- * - **The `ofs start` lock and heartbeat.** One long-running runner per `$OFS_HOME`.
- *   Other commands read its heartbeat to know whether one is alive. Its row also says what it
- *   holds back and why (`runner-holds.ts`), which ends with it.
+ * - **The `ofs start` lock and heartbeat.** One long-running runner per `$OFS_HOME`. Its heartbeat
+ *   tells other commands that it is alive, and its row what it holds back (`runner-holds.ts`).
  * - **The request to stop.** `ofs stop` writes it for the process that holds the lock, and that
  *   process looks for it: a signal would end a process at once on Windows.
  * - **A runner that hands over.** While another one takes over from it, it keeps a row beside the
@@ -27,6 +26,7 @@ import {
   handedOver,
   type HandedTo,
   handOver,
+  haltOf,
   type LeavingRunner,
   leavingRunners,
   type RunnerBuild,
@@ -293,7 +293,7 @@ export class MachineState {
     const row = processRowSchema.parse(
       this.db.prepare("SELECT * FROM processes WHERE name = 'start'").get(),
     );
-    return row && processInfo(row, this.presenceOf);
+    return row && processInfo(row, this.presenceOf, haltOf(this.db, row.owner));
   }
 
   /** The runners that hand over, the oldest first: those that are alive, and those that are silent. */

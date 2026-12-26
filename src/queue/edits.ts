@@ -30,6 +30,8 @@ export interface Writer {
   session: string | undefined;
   /** The sessions that write a draft at this moment. */
   editing: readonly QueueEditing[];
+  /** Clock ms of the write. */
+  now: number;
 }
 
 /** What an act did. */
@@ -131,11 +133,25 @@ function assertWaiting(key: string, task: QueueTask): void {
   );
 }
 
+/** Its task failed or was cancelled. */
+export const hasEnded = ({ state }: QueueTask): boolean =>
+  state === "failed" || state === "cancelled";
+
+/** Refuses a task whose text no start will use: one that ended can be changed once it is paused. */
+function assertCanChange(key: string, task: QueueTask): void {
+  if (!hasEnded(task) || !task.paused) assertWaiting(key, task);
+}
+
 /** Why a task that began or ended is not moved or changed. */
-function stateWords(key: string, { state, taskId }: QueueTask): string {
+function stateWords(key: string, task: QueueTask): string {
+  const { state, taskId, paused } = task;
   const as = taskId === null ? "" : ` as ${taskId}`;
-  if (state === "failed" || state === "cancelled")
-    return `${state === "failed" ? "" : "was "}${state}${as}: retry that task, or put it back with ofs queue put-back ${key} before it is moved or changed`;
+  if (hasEnded(task)) {
+    const ended = `${state === "failed" ? "" : "was "}${state}${as}`;
+    return paused
+      ? `${ended} and is paused: its text can be changed, and to move or drop it, put it back first with ofs queue put-back ${key}, which leaves it paused`
+      : `${ended}. Put back, it starts at its next turn, which can be at once, so pause it first: ofs queue pause ${key}, then change it, then ofs queue resume ${key}, which puts it back. Or retry that task`;
+  }
   const did = state === "started" ? `has started${as}` : `was ${state}`;
   return `${did} and can no longer be moved or changed`;
 }
@@ -231,7 +247,7 @@ export function setTask(
   given: SomeContent,
 ): Done {
   const task = taskNamed(queue, key);
-  assertWaiting(key, task);
+  assertCanChange(key, task);
   checked(key, given);
   const place = placeOf(queue, key);
   const draft = place?.kind === "draft" ? place.draft : undefined;
@@ -258,7 +274,7 @@ export function restoreTask(queue: Queue, key: string): Done {
   }
   if (Object.keys(task.was).length === 0)
     throw new QueueError(`${key} was not removed and has no old text`);
-  assertWaiting(key, task);
+  assertCanChange(key, task);
   queue.tasks.set(key, newTask({ ...task, ...task.was, was: {} }));
   return { ...done, summary: `gave ${key} its old text back` };
 }
@@ -394,17 +410,6 @@ export function dropTask(queue: Queue, writer: Writer, key: string): Done {
   return { summary: `removed ${key} from the draft ${draft.name}`, draft };
 }
 
-/** Queues a task again that failed or was cancelled, where it stands: it may start once more. */
-export function putBack(queue: Queue, key: string): Done {
-  const task = taskNamed(queue, key);
-  if (task.state !== "failed" && task.state !== "cancelled")
-    throw new QueueError(
-      `${key} did not fail and was not cancelled, so there is nothing to put back`,
-    );
-  queue.tasks.set(key, { ...task, state: "queued", taskId: null });
-  return { summary: `put ${key} back: it can start again`, task: key };
-}
-
 /**
  * Forgets tasks that are gone from the store: nothing waits for them, and they stand nowhere. Gives
  * a note for each task that is left and waited for one of them.
@@ -428,29 +433,4 @@ export function forget(queue: Queue, keys: readonly string[]): string[] {
       tasksIn(queue, place).filter((key) => !keys.includes(key)),
     );
   return notes;
-}
-
-/** Pauses or resumes the whole queue, a lane or a task; the three are kept apart. */
-export function pause(
-  queue: Queue,
-  what: { lane?: string; task?: string },
-  paused: boolean,
-): Done {
-  const word = paused ? "paused" : "resumed";
-  if (what.task !== undefined) {
-    const task = taskNamed(queue, what.task);
-    if (task.state !== "queued")
-      throw new QueueError(
-        `${what.task} is not a queued task that waits, so it cannot be ${word}`,
-      );
-    queue.tasks.set(what.task, { ...task, paused });
-    return { summary: `${word} ${what.task}` };
-  }
-  if (what.lane !== undefined) {
-    const lane = laneNamed(queue, what.lane);
-    lane.paused = paused;
-    return { summary: `${word} the lane ${lane.name}` };
-  }
-  queue.paused = paused;
-  return { summary: `${word} the queue` };
 }

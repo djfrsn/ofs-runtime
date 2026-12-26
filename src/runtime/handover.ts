@@ -15,7 +15,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { type Actor, actorIn } from "../exec/actor.js";
+import type { Halt } from "./machine-rows.js";
 import type { PresenceOf } from "./presence.js";
+import { QUEUE_SINCE } from "./runtime-tables.js";
 
 /** A build of the runtime, as two runners of one home compare it. */
 export interface RunnerBuild {
@@ -275,6 +277,14 @@ export const stopOf = (
   stopRow.parse(
     db.prepare("SELECT how FROM stop_requests WHERE owner = ?").get(owner),
   )?.how;
+
+/** Why the runner `owner` starts no queued task; undefined for one that does. */
+export function haltOf(db: DatabaseSync, owner: string): Halt | undefined {
+  const asked = hasTables(db, "stop_requests") ? stopOf(db, owner) : null;
+  if (asked != null) return "stopping";
+  const beside = rulesOf(db, owner)?.beside ?? 0;
+  return beside < QUEUE_SINCE ? "older" : undefined;
+}
 
 /**
  * Writes the request where the runner looks for it; false when it is of a version that does not look.

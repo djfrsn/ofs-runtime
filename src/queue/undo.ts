@@ -21,7 +21,7 @@ import {
   tasksIn,
   taskSlots,
 } from "./model.js";
-import { share } from "./slots.js";
+import { settleSlots, share } from "./slots.js";
 
 /** The changes that can be taken back, and what a person calls each. */
 const CAN_UNDO: ReadonlySet<string> = new Set([
@@ -37,7 +37,7 @@ const isIndex = ({ thing, field }: QueueDiff): boolean =>
   thing === "queue" && ["lanes", "drafts", "plans"].includes(field);
 
 const isSlots = ({ thing, field }: QueueDiff): boolean =>
-  thing.startsWith("lane:") && field === "slots";
+  thing.startsWith("lane:") && (field === "slots" || field === "given");
 
 /** `now` with each of `wanted` that is missing put after the one it stood after in `before`. */
 function putBack(
@@ -171,11 +171,14 @@ function merged(fields: Fields, change: QueueChange, slots: number): Queue {
     const back = queue.lanes.find(({ id }) =>
       change.diffs.some(
         (diff) =>
-          diff.thing === `lane:${id}` && isSlots(diff) && diff.new === null,
+          diff.thing === `lane:${id}` &&
+          diff.field === "slots" &&
+          diff.new === null,
       ),
     );
     if (back !== undefined) back.slots = Math.min(back.slots, taskSlots(queue));
     share(queue, back);
+    if (back !== undefined) settleSlots(queue);
   }
   return queue;
 }

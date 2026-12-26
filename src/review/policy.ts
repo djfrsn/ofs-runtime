@@ -55,7 +55,7 @@ import { previousReviewHead, repairDiff } from "./repair.js";
 import { earlierReviews } from "./rounds.js";
 import { computeRisk, riskConfig, type ModelTier } from "./risk.js";
 import { deriveFamily, workerRole, type RoleMapping } from "./roles.js";
-import type { AuthorModel } from "./select.js";
+import { reviewerCandidates, type AuthorModel } from "./select.js";
 import type { RuledReviewSettings } from "./rules.js";
 import { rawReview } from "./settings.js";
 
@@ -144,14 +144,19 @@ function findStage(
   return factory.blueprint ? walk(factory.blueprint.root) : undefined;
 }
 
+/** Whether the stage is a review (`x-ofs.review`). */
+export function isReview({ ext }: Pick<Stage, "ext">): boolean {
+  const value = rawReview(ext);
+  return value !== undefined && value !== null && value !== false;
+}
+
 function isReviewStage(
   factory: Pick<EffectiveFactory, "blueprint">,
   name: string | undefined,
 ): boolean {
   if (name === undefined) return false;
   const stage = findStage(factory, name);
-  const value = stage ? rawReview(stage.ext) : undefined;
-  return value !== undefined && value !== null && value !== false;
+  return stage !== undefined && isReview(stage);
 }
 
 /**
@@ -282,6 +287,20 @@ export class ReviewPolicy {
   ): RoleMapping | undefined {
     const role = worker ? workerRole(worker) : undefined;
     return role !== undefined ? this.roles[role] : undefined;
+  }
+
+  /** The review worker as each reviewer of its role that is not for high risk alone. */
+  reviewersOf(worker: EffectiveWorker): EffectiveWorker[] {
+    const { harness } = worker;
+    return reviewerCandidates(
+      this.mappingOf(worker),
+      harness,
+      "medium",
+      this.attended?.mayRun,
+    ).map(({ adapter, model }) => ({
+      ...worker,
+      harness: { ...harness, type: adapter, model },
+    }));
   }
 
   /** The author's adapter, model and family (a role mapping's `family` overrides the derived one). */

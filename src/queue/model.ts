@@ -99,6 +99,11 @@ const laneSchema = z.object({
   name: z.string().nullable().default(null),
   /** For tasks. The pool has all of the factory's, and none are written for it. */
   slots: z.number().default(0),
+  /**
+   * The slots it had when somebody last divided them, while the factory's number is another than
+   * then; `null`: `slots` says it. When the number is what it was, the lane has these again.
+   */
+  given: z.number().nullable().default(null),
   paused: z.boolean().default(false),
   tasks: z.array(z.string()).default([]),
 });
@@ -148,6 +153,10 @@ export const UNPLANNED = "Unplanned";
 
 const queueSchema = z.object({
   paused: z.boolean().default(false),
+  /** Why the runner paused it by itself (`stop.ts`); `null` when it did not. */
+  stopped: z.string().nullable().default(null),
+  /** Clock ms of the last time the paused queue was resumed: what failed before counts no more. */
+  resumed: z.number().nullable().default(null),
   /** The number a person gave the factory; `null`: what the machine's config gives it. */
   total: z.number().nullable().default(null),
   benchmarks: z.number().default(0),
@@ -279,7 +288,10 @@ export function flat(queue: Queue): Fields {
   for (const lane of lanes)
     fields.set(
       `lane:${lane.id}`,
-      said(laneSchema, lane.name === null ? { ...lane, slots: 0 } : lane),
+      said(
+        laneSchema,
+        lane.name === null ? { ...lane, slots: 0, given: null } : lane,
+      ),
     );
   for (const draft of drafts)
     fields.set(`draft:${draft.id}`, said(draftSchema, draft));

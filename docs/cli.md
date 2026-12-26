@@ -3663,10 +3663,10 @@ Backlog
 | `drop <key>` | Decides against a queued task, or removes one from its draft |
 | `restore <key>` | Brings back a task removed from its draft, or gives a changed one the text it had |
 | `put-back <key>` | Lets a task that failed or was cancelled start again, as a new task. For a person |
-| `pause [<key>]`, `resume [<key>]` | The whole queue, a lane (`--lane <lane>`) or a task |
+| `pause [<key>]`, `resume [<key>]` | The whole queue, a lane (`--lane <lane>`) or a task. A task that failed or was cancelled can be paused, [changed and resumed](queue.md#changing-a-task-that-failed), which puts it back: that resume is for a person. `resume` also starts a queue that [stopped by itself](queue.md#when-starting-does-not-help) |
 | `lane add <name>`, `rename <lane> <name>`, `delete <lane>`, `order <lane...>` | The lanes. `order` names each once |
 | `lane slots <lane> <number>` | Gives a lane so many slots; the others share the rest |
-| `slots <what> <number>` | `total`, the most of the factory's work that runs at once, or how many of those are kept for `benchmarks`, `automations` or `repairs`. Either gives the factory [a number of its own](queue.md#pauses-and-slots) |
+| `slots <what> <number>` | `total`, the most of the factory's work that runs at once, for a person to set, or how many of those are kept for `benchmarks`, `automations` or `repairs`. Either gives the factory [a number of its own](queue.md#pauses-and-slots) |
 | `draft new <name> [--about <text>]`, `rename <draft> <name>`, `show <draft>` | Makes a draft, names it anew, shows it with what is new, changed and removed |
 | `draft add <draft> <key> --title <text>` | Adds a task to a draft. `set`, `attach`, `move` and `drop` work on it as on any other |
 | `draft commit <draft> [--lane <lane>] [--front] [--dry-run]` | Puts its tasks in a lane, in their order, and closes it. With `--dry-run` it says where they would sit and changes nothing |
@@ -3684,8 +3684,8 @@ as `ofs run` reads it), `--after <key>`, `--files <path>`, `--branch <name>`,
 `--after`, `--files` and `--attach` may be given several times. With `set`, an empty text empties the
 field, and `--after` and `--files` give the whole list anew. `<key>` is the ticket the task will have.
 
-**A person and an agent may use every command** but two, and the history says which of them it was: `draft
-done` is an agent's, and `put-back` a person's. A person may leave out `--from`. An agent gives it with every write but
+**A person and an agent may use every command** but these, and the history says which of them it was: `draft
+done` is an agent's; `put-back`, the `resume` of a task that failed or was cancelled, and `slots total` are a person's. A person may leave out `--from`. An agent gives it with every write but
 `draft new`, `draft done`, `draft seen` and `import`: it is the version its last read or write printed. When
 the queue was changed since, the command names each change, writes nothing and exits with 2.
 

@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { ofsHome } from "../exec/home.js";
 import {
   buildOf,
+  haltOf,
   type LeavingRunner,
   leavingRunners,
   type Outlived,
@@ -79,7 +80,11 @@ export function readMachineStatus(
         )
       : undefined;
     if (r) {
-      const shown: ShownRunner = processInfo(r, presenceOf);
+      const shown: ShownRunner = processInfo(
+        r,
+        presenceOf,
+        haltOf(db, r.owner),
+      );
       const build = buildOf(db, r.owner);
       if (build !== undefined) shown.version = build.version;
       const outlived = outlivedBy(db, r.owner);

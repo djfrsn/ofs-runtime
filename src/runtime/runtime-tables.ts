@@ -15,6 +15,8 @@ import { DatabaseSync } from "node:sqlite";
  * a slot or a lease: raise it for one by hand.
  */
 export const BESIDE_FORMAT = 2;
+/** The first `BESIDE_FORMAT` whose runners start queued tasks (docs/queue.md). */
+export const QUEUE_SINCE = 2;
 
 /** Who waits for a run slot, and whose slot goes first (`slots.ts`). */
 const QUEUE_TABLES = `

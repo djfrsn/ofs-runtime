@@ -12,8 +12,8 @@ import type { Lane, Queue, Reserved } from "./model.js";
 
 /** The machine as a reader finds it. */
 export interface MachineView extends Machine {
-  /** A runner is alive: without one nothing starts by itself. */
-  runner: boolean;
+  /** A runner is alive: without one nothing starts by itself. One that is stopping starts nothing more. */
+  runner: boolean | "stopping";
   /** The slots it shares with other factories are all taken, whatever its own number says. */
   full: boolean;
 }
@@ -45,9 +45,8 @@ export function machineOf(
       .filter(({ factoryId }) => factoryId === id)
       .map(({ taskId }) => taskId)
       .toSorted((a, b) => createdAt(a) - createdAt(b)),
-    held: (key) =>
-      runner ? heldInQueue(runtimeProcess.holds, id, key) : undefined,
-    runner,
+    held: (key) => (runner ? heldInQueue(runtimeProcess, id, key) : undefined),
+    runner: runner && runtimeProcess.halt === "stopping" ? "stopping" : runner,
     full: slots.filter(({ factoryId }) => counts(factoryId)).length >= limit,
   };
 }
@@ -83,6 +82,8 @@ const listed = (keys: readonly string[]) => keys.join(", ");
 function whyNotText(why: WhyNot): string | undefined {
   if (why.is === "ended")
     return `${why.taskId ?? "its task"} ${why.as === "failed" ? "failed" : "was cancelled"}: retry it, or put it back`;
+  if (why.is === "paused" && why.stopped !== undefined)
+    return `the queue stopped by itself: ${why.stopped}`;
   if (why.is === "paused")
     return why.what === "task" ? "it is paused" : `the ${why.what} is paused`;
   if (why.is === "details") return "it has no request or no criterion";
@@ -108,6 +109,8 @@ function slotText(
   { runner, full }: MachineView,
 ): string {
   if (!runner) return "no runner is there to start it (ofs start)";
+  if (runner === "stopping")
+    return "the runner is stopping: the next one starts it (ofs start)";
   const first = turn !== undefined && !("other" in turn) && turn.lane.id === id;
   if (freeOf(load) <= 0) {
     const kept = load.total - usedOf(load);

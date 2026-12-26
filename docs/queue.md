@@ -15,8 +15,9 @@ pauses and slots.
 | `src/exec/queue-record.ts` | The tables in the factory's store: the fields, the changes, who is writing |
 | `src/queue/model.ts` | What a queue holds, and how it is made of fields |
 | `src/queue/order.ts`, `slots.ts` | The rule of the order; the sums of the slots |
-| `src/queue/edits.ts`, `lanes.ts`, `drafts.ts`, `undo.ts` | What can be done with it (pure) |
+| `src/queue/edits.ts`, `pause.ts`, `lanes.ts`, `drafts.ts`, `undo.ts` | What can be done with it (pure) |
 | `src/queue/facts.ts`, `read-facts.ts` | What has started, ended and landed |
+| `src/queue/stop.ts`, `src/runtime/queue-limit.ts` | When starting does not help: failures in a row; an agent at its limit |
 | `src/queue/choose.ts`, `load.ts` | Who gets the next free slot (pure); what runs and what is ready |
 | `src/runtime/queue-desk.ts`, `give-slots.ts` | The runner's side: whose turn it is, and the start |
 | `src/runtime/factory-slots.ts` | How many tasks a factory may run at once |
@@ -43,14 +44,26 @@ not start.
 | `draft` | It is in a draft |
 | `queued` | It stands in a lane or in the Backlog |
 | `started` | A task of the factory carries its key as ticket, whether the runner or a person started it, and did not fail and was not cancelled. One that failed and was [resolved](cli.md#resolved-by-the-runtime) counts too |
-| `failed`, `cancelled` | That task did. It does not start again by itself: a person retries the task (`ofs retry`), or puts the key back in the queue (`ofs queue put-back <key>`), and then a new task is started for it |
+| `failed`, `cancelled` | That task did. It does not start again by itself: a person retries the task (`ofs retry`), or puts the key back in the queue (`ofs queue put-back <key>`), and then a new task is started for it. [To change it first, pause it](#changing-a-task-that-failed) |
 | `landed` | A commit of the default branch has the line `Ticket: <key>`; or all pull requests an import listed for it are on that branch; or the import said it was done |
 | `dropped` | It was decided against. Nothing waits for it |
 
 All but `draft`, `queued` and `dropped` are worked out at every read. The runner and the next write record them, as a change of the
 runtime's. What failed or was cancelled before its key was queued, or put back, says nothing of it. A key that
-has started or ended can no longer be moved or changed. An `after` may name a key the queue does not have: it is
+has started or landed can no longer be moved or changed. An `after` may name a key the queue does not have: it is
 waited for until a commit names it.
+
+### Changing a task that failed
+
+A task that is put back starts at its next turn, which can be at once. So one that failed or was cancelled and
+is to say something else is paused first:
+
+1. `ofs queue pause <key>`. Its state stays `failed` or `cancelled`.
+2. `ofs queue set <key> …`, and `attach` or `detach`. Without the pause these are refused, with this way in the refusal.
+3. `ofs queue resume <key>` puts it back, and a new task starts with the changed text.
+
+To move or drop it, put it back while it is paused: it then waits in the queue until it is resumed. An agent may
+pause and change it. That it starts again is for a person to say, by `resume` as by `put-back`.
 
 ## Lanes, the pool and the Backlog
 
@@ -89,8 +102,12 @@ factories without a number of their own share `limits.parallelRuns` as before. O
 Some slots can be kept for benchmarks, automations and
 repairs, none until they are set. Keeping one makes the factory's number its own, as it is then. The rest is for tasks, never less than one, and the lanes share all
 of it: setting one lane's number, or the factory's, divides what is left among the others in the ratio
-they have. A new lane takes one slot from the lane with the most, or has none when that lane has only one. A
+they have. When the factory's number is lowered, by a person or in the config, and raised back, each lane has the slots
+it had: the ratio is of the slots the lanes had when a lane was last given a number, added or deleted. A new lane takes one slot from the lane with the most, or has none when that lane has only one. A
 lane with no slots runs only in slots that are lent to it.
+
+**Who sets it.** Only a person sets the factory's number: `ofs queue slots total` by an agent is refused. The slots kept
+for other work and those of the lanes are open to agents.
 
 With a higher number, ready tasks start at the runner's next look. With a lower one nothing is stopped, and nothing starts
 until fewer run than it says. A task that waits for a person's answer, for a time or for a usage limit holds no slot.
@@ -137,10 +154,50 @@ were in use. `ofs show` prints it.
 it alone for a minute, and goes on with the others; `ofs queue list` has the reason. While git cannot
 say what has landed, nothing of the queue starts.
 
+**A runner that starts none.** A runner that was asked to stop, and one of a build from before the queue, start
+nothing of it. `ofs queue list` says which of the two it is, and `ofs run` waits behind no queued task then.
+
 **What a task waits for** has landed when the checkout's copy of the default branch has it. While a queued task waits,
 the runner fetches that branch every `resolve.fetchMinutes`
 ([`config.md`](config.md)), and once at the moment the task it waits for ends. With `0` it fetches nothing, and
 somebody has to.
+
+## When starting does not help
+
+The queue is meant to run while nobody looks, so it does not start one task after the other into the same wall.
+
+**An agent at its usage limit.** While a task of the factory waits at
+[an agent's usage limit](execution.md#an-agent-at-its-usage-limit), no queued task starts that would use the same agent:
+the agent of any stage of the blueprint, by the machine's roles as they are now, and for a review only when every reviewer
+is at a limit. Each says so in `ofs queue list`, with the time the limit ends where the agent gave one. When no task waits at
+the limit, one is started, which then does. When the limit is over the waiting task goes first, and
+as soon as the agent answers it the others start. Tasks that ran already when the limit was met wait as well, so with
+several slots several may.
+
+**Two in a row that fail soon.** When the last **2** tasks the queue started failed within **10 minutes** of their start,
+the queue pauses itself. `ofs queue list` says that it stopped by itself, which tasks they were and why they failed, and
+the runner prints it. It stays so, also for another runner, until a person or an agent runs `ofs queue resume`; what was started before
+that no longer counts. What runs goes on.
+
+- A task whose run stops with an error, and is tried again and again, counts as failed until it takes a step. So does one that
+  [no agent may do](#nobody-attends-a-queued-task).
+- "In a row" is by the order of the starts. One that completed, came to a gate, or worked for longer than 10 minutes ends the row. One
+  that was cancelled or has run for less says nothing and is passed over.
+- Tasks that were started by hand do not count.
+
+## Nobody attends a queued task
+
+A task the queue starts counts as one [nobody attends](execution.md#an-agent-for-attended-work-only), like the task of a
+schedule: the runtime starts it, at any hour, whoever wrote it into the queue. From that follows:
+
+- **An agent that may only run attended** (Antigravity on a person's sign-in) does none of its work. The next of the
+  role's `candidates` that may does it, and the task's log says who was passed over. When none is named, the task is held until
+  the config names one.
+- **Gates** open and wait as in any other task, and hold no slot. Once a person answers one, the task is attended from
+  then on, and such an agent may do what is left of it. A delegate's answer does not count. A gate's judge on such an agent is not
+  asked, and the gate goes to a person.
+
+Work that is to be done by such an agent is started by hand, with `ofs run`.
 
 ## Drafts
 
@@ -190,7 +247,7 @@ exists yet that an event could belong to. The start is one, of the task it made.
 ## Reading it
 
 `ofs queue list --json` and `GET /api/factory/<id>/queue` give the same (`QueueView` in `src/queue/view.ts`),
-the route with the time and the factory beside it. It has the version, the slots, the lanes or the pool, the
+the route with the time and the factory beside it. It has the version, why the queue `stopped` by itself, the slots, the lanes or the pool, the
 Backlog, the open drafts, and every task with where it stands, what it waits for and whether that has landed,
 and whether it can start. Each lane has the tasks that run, how many of them are in lent slots, and the
 task that is next with why it has not started. `nextFree` is the lane, or the other work, that gets the next slot

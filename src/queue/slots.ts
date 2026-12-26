@@ -26,14 +26,26 @@ function split(count: number, weights: readonly number[]): number[] {
   return slots;
 }
 
-/** Gives the lanes but `kept` the slots that are left, in the ratio they have. */
+const givenOf = ({ given, slots }: Lane): number => given ?? slots;
+
+/** The lanes were divided anew: what each has now is what it was given. */
+export function settleSlots(queue: Queue): void {
+  for (const lane of queue.lanes) lane.given = null;
+}
+
+/** Gives the lanes but `kept` the slots that are left, in the ratio they were given. */
 export function share(queue: Queue, kept?: Lane): void {
   const others = queue.lanes.filter((lane) => lane !== kept);
   const slots = split(
     taskSlots(queue) - (kept?.slots ?? 0),
-    others.map((lane) => lane.slots),
+    others.map(givenOf),
   );
-  for (const [at, lane] of others.entries()) lane.slots = slots[at] ?? 0;
+  for (const [at, lane] of others.entries()) {
+    const given = givenOf(lane);
+    lane.slots = slots[at] ?? 0;
+    // Kept, so that the lanes have the same slots again once the number is what it was.
+    lane.given = given === lane.slots ? null : given;
+  }
 }
 
 function whole(count: number, least: number): void {
@@ -81,11 +93,13 @@ export function setLaneSlots(queue: Queue, lane: Lane, count: number): void {
     );
   lane.slots = count;
   share(queue, lane);
+  settleSlots(queue);
 }
 
 /** What a new lane takes from the lane with the most: one slot, unless that has only one. */
 export function slotForNewLane(queue: Queue): number {
   const most = queue.lanes.reduce((a, b) => (b.slots > a.slots ? b : a));
+  settleSlots(queue);
   if (most.slots <= 1) return 0;
   most.slots -= 1;
   return 1;

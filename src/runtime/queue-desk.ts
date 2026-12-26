@@ -10,7 +10,7 @@ import { type Facts, observe, tasksIn } from "../queue/facts.js";
 import { isInUse, loadOf, type QueueLoad, waitsOf } from "../queue/load.js";
 import { type Fields, fieldsOf, type Queue, queueOf } from "../queue/model.js";
 import { factsFrom, LandedReader } from "../queue/read-facts.js";
-import { noteFacts } from "../queue/write.js";
+import { noteFacts, stopQueue } from "../queue/write.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { runLimits, slotsAsked } from "./factory-slots.js";
 import { heldInQueue } from "./runner-holds.js";
@@ -44,6 +44,8 @@ export class QueueDesk {
     string,
     { version: number; fields: Fields }
   >();
+  /** The version of the queue and the last event `stopFailing` looked at, by the factory. */
+  private readonly judged = new Map<string, string>();
   private readonly tasks = new Map<
     string,
     { seq: number; tasks: ReturnType<typeof tasksIn> }
@@ -104,6 +106,19 @@ export class QueueDesk {
       store.transaction(() => store.queue.setOwed(now));
   }
 
+  /**
+   * Stops the queue when the tasks it started last failed soon after their start; gives the reason
+   * when it did. The runner's alone.
+   */
+  stopFailing({ entry, store }: Desk): string | undefined {
+    const at = `${store.queue.version()} ${store.maxSeq()}`;
+    // Only a new event can be a failure, and only a change can end a pause.
+    if (this.judged.get(entry.id) === at) return undefined;
+    const why = stopQueue(store);
+    this.judged.set(entry.id, at);
+    return why;
+  }
+
   /** Whether a slot is free for the factory, by what every process of the machine holds. */
   hasRoom({ entry, store }: Desk, config: MachineConfig): boolean {
     const limits = runLimits(config, (one) => this.runtime.store(one));
@@ -115,7 +130,7 @@ export class QueueDesk {
 
   /**
    * Whether it is the turn of this task, which a process of its own runs (`ofs run`). Without a
-   * runner nothing queued starts, so it waits for none of that.
+   * runner that starts queued tasks none of them does, so it waits for none of that.
    */
   async isTurnOf(
     desk: Desk,
@@ -132,7 +147,7 @@ export class QueueDesk {
     const runner = machine.runtimeProcess();
     const held = (key: string): WhyNot | undefined =>
       runner?.alive === true
-        ? heldInQueue(runner.holds, entry.id, key)
+        ? heldInQueue(runner, entry.id, key)
         : { is: "held" };
     const look = await this.look(desk, {
       config,

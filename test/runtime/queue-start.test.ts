@@ -290,6 +290,27 @@ it("AC8: a started task that was cancelled or failed does not start again until 
   expect((await tasksPerKey()).get("X-a")).toBe(2);
 });
 
+it("AC3: a failed task that is paused, changed and resumed while the runner is there starts with the changed text", async () => {
+  const a = await plan("X-a", [], "fail");
+  const runs = runner(oldBuild);
+  a.go();
+  await runs.said(/X-a[\s\S]* failed/);
+  const failed = await idOf("X-a");
+  await queue("pause", "X-a");
+  await queue("set", "X-a", "--request", "Another way\n@write change.txt none");
+  expect(await queue("list")).toContain(
+    `(failed as ${failed}, paused: resume it to start it again)`,
+  );
+  expect(await queue("resume", "X-a")).toContain("resumed X-a and put it back");
+  await runs.said(/waiting_gate/);
+  const next = await idOf("X-a");
+  expect(next).not.toBe(failed);
+  const [created] = await eventsOf({ id: next });
+  expect(created?.payload).toMatchObject({
+    request: "Another way\n@write change.txt none",
+  });
+});
+
 it("AC10: during a takeover each queued task is started once", async () => {
   await queue("slots", "total", "3");
   const keys = ["X-a", "X-b", "X-c", "X-d", "X-e", "X-f"];

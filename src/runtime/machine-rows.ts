@@ -11,6 +11,9 @@ export interface SlotHolder {
   heartbeatAt: number;
 }
 
+/** Why a runner starts no queued task: it was asked to stop, or its build does not know the queue. */
+export type Halt = "stopping" | "older";
+
 export interface RuntimeProcessInfo {
   pid: number;
   startedAt: number;
@@ -20,6 +23,8 @@ export interface RuntimeProcessInfo {
   silent: boolean;
   /** What it holds back, as it wrote it (`runner-holds.ts`). */
   holds?: string | undefined;
+  /** Absent while it starts queued tasks. */
+  halt?: Halt;
 }
 
 /** A row of `slots` (every column NOT NULL), read as a `SlotHolder`. */
@@ -61,9 +66,11 @@ export const processRowSchema = processRow.optional();
 export function processInfo(
   row: z.output<typeof processRow>,
   presenceOf: PresenceOf,
+  halt?: Halt,
 ): RuntimeProcessInfo {
   const at = presenceOf(row.pid, row.heartbeat_at);
   return {
+    ...(halt !== undefined && { halt }),
     pid: row.pid,
     startedAt: row.started_at,
     heartbeatAt: row.heartbeat_at,

@@ -92,6 +92,8 @@ export interface QueueView {
   /** What a write names as the state it rests on. */
   version: number;
   paused: boolean;
+  /** Why the runner paused it by itself, until it is resumed. */
+  stopped?: string;
   slots: {
     total: number;
     tasks: number;
@@ -270,5 +272,6 @@ function viewOf(
       }),
     tasks,
   };
+  if (queue.stopped !== null) view.stopped = queue.stopped;
   return view;
 }

@@ -185,6 +185,15 @@ export async function limitedHome(
       ids.map((id) => storeOf(name).getTask(id)?.status),
     /** Everything a runner does until no task may go on. */
     drain: () => runStartLoop(runtime, { drain: true }),
+    /** A runner that goes on until the test ends it: its holds can be read meanwhile. */
+    runner: () => {
+      const end = new AbortController();
+      const ran = runStartLoop(runtime, { signal: end.signal });
+      return async () => {
+        end.abort();
+        await ran;
+      };
+    },
     restart: async () => {
       await runtime.close();
       runtime = open();

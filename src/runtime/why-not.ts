@@ -48,7 +48,7 @@ export type Unstarted =
   | { is: "aside" }
   /** The task that did it failed or was cancelled, and a person has not put it back. */
   | { is: "ended"; as: "failed" | "cancelled"; taskId: string | null }
-  | { is: "paused"; what: "queue" | "lane" | "task" }
+  | { is: "paused"; what: "queue" | "lane" | "task"; stopped?: string }
   /** It has no request or no criterion. */
   | { is: "details" }
   | { is: "person" }

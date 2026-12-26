@@ -96,6 +96,14 @@ export class AgentLimits {
     this.db = undefined;
   }
 
+  /** Whether any agent of the machine is at a limit. */
+  any(): boolean {
+    const db = this.withTable();
+    return (
+      db?.prepare("SELECT 1 FROM agent_limits LIMIT 1").get() !== undefined
+    );
+  }
+
   /** The limit the agent is at; undefined while it takes turns. */
   standing(agent: string): LimitWait | undefined {
     const row = this.row(agent);
@@ -183,15 +191,18 @@ export class AgentLimits {
     return isTrying(row, now) && row.trying !== taskId ? "wait" : "try";
   }
 
-  private row(agent: string): Row | undefined {
+  /** The database, once a limit was written to it. */
+  private withTable(): DatabaseSync | undefined {
     const db = this.open();
-    if (db === undefined) return undefined;
     const table = db
-      .prepare("SELECT 1 FROM sqlite_master WHERE name = 'agent_limits'")
+      ?.prepare("SELECT 1 FROM sqlite_master WHERE name = 'agent_limits'")
       .get();
-    if (table === undefined) return undefined;
-    const row = db
-      .prepare("SELECT * FROM agent_limits WHERE agent = ?")
+    return table === undefined ? undefined : db;
+  }
+
+  private row(agent: string): Row | undefined {
+    const row = this.withTable()
+      ?.prepare("SELECT * FROM agent_limits WHERE agent = ?")
       .get(agent);
     return row && rowSchema.parse(row);
   }

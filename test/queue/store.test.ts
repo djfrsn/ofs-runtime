@@ -5,12 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { renameDraft, seeDraft } from "../../src/queue/drafts.js";
-import {
-  dropTask,
-  pause,
-  restoreTask,
-  setTask,
-} from "../../src/queue/edits.js";
+import { dropTask, restoreTask, setTask } from "../../src/queue/edits.js";
+import { pause } from "../../src/queue/pause.js";
 import { deleteLane, renameLane } from "../../src/queue/lanes.js";
 import type { SomeContent } from "../../src/queue/model.js";
 import { setLaneSlots, setSlots } from "../../src/queue/slots.js";
@@ -107,8 +103,8 @@ describe("the record", () => {
   it("refuses an agent's write that names no version, and one that names none there is", () => {
     const q = twoLanes();
     const stop = (session?: string, from?: number) =>
-      changeQueue({ ...q.writing(session), from }, "pause", (queue) =>
-        pause(queue, {}, true),
+      changeQueue({ ...q.writing(session), from }, "pause", (queue, by) =>
+        pause(queue, by, {}, true),
       );
     expect(() => stop(undefined, 99)).toThrow(/the newest is 2/);
     expect(() => stop("s1")).toThrow(/names the version it read.*--from 2/);
@@ -147,14 +143,15 @@ describe("the record", () => {
       return [view.paused, view.lanes[0]?.paused, taskIn(q, "X-a").paused];
     };
     const all = [{}, MAIN, { task: "X-a" }];
-    for (const what of all) q.act("pause", (queue) => pause(queue, what, true));
+    for (const what of all)
+      q.act("pause", (queue, by) => pause(queue, by, what, true));
     q.again();
     expect(paused()).toEqual([true, true, true]);
-    q.act("resume", (queue) => pause(queue, {}, false));
+    q.act("resume", (queue, by) => pause(queue, by, {}, false));
     expect(paused()).toEqual([false, true, true]);
     expect(taskIn(q, "X-a").canStart).toBe(false);
     for (const what of all.slice(1))
-      q.act("resume", (queue) => pause(queue, what, false));
+      q.act("resume", (queue, by) => pause(queue, by, what, false));
     expect(paused()).toEqual([false, false, false]);
     const kinds = q.store.queue.changes().map(({ kind }) => kind);
     expect(kinds.filter((kind) => kind === "pause")).toHaveLength(3);

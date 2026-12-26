@@ -12,6 +12,7 @@ import { factoryState } from "../exec/factory-digest.js";
 import { localTime } from "../exec/limit-wait.js";
 import { TERMINAL_STATUSES } from "../exec/store.js";
 import type { MachineState } from "./machine.js";
+import type { Halt, RuntimeProcessInfo } from "./machine-rows.js";
 import type { locateTask } from "./records.js";
 import { whyNot, type Hold, type WhyNot } from "./why-not.js";
 
@@ -56,6 +57,11 @@ export class RunnerHolds {
     const changed = this.all.get(key)?.text !== text;
     this.all.set(key, text === undefined ? { until } : { until, text });
     return changed;
+  }
+
+  /** It is left alone no longer. */
+  clear(key: string): void {
+    this.all.delete(key);
   }
 
   /** The hold on exactly this key, while it lasts. */
@@ -112,10 +118,15 @@ export class RunnerHolds {
 export const queueKey = (factoryId: string, key?: string): string =>
   taskKey(factoryId, key === undefined ? "queue" : `queue:${key}`);
 
+/** The whole queue, while its tasks would only wait for an agent at its usage limit. */
+export const queueLimitKey = (factoryId: string): string =>
+  taskKey(factoryId, "queue limit");
+
 /** Everything a hold that keeps a queued task can be on. */
 export const queueKeys = (factoryId: string, key: string): string[] => [
   scope(factoryId),
   queueKey(factoryId),
+  queueLimitKey(factoryId),
   queueKey(factoryId, key),
 ];
 
@@ -124,12 +135,20 @@ const readHolds = (holds: string | undefined): z.infer<typeof toldSchema> =>
     ? {}
     : (toldSchema.safeParse(JSON.parse(holds)).data ?? {});
 
-/** What a runner holds back of a queue, by the `holds` of its row. */
+/** Why a runner that is alive starts no task of any queue. */
+const HALTED = {
+  stopping: "the runner is stopping and starts no more tasks (ofs start)",
+  older:
+    "the runner is of a build from before the queue and starts nothing of it (ofs stop, then ofs start)",
+} satisfies Record<Halt, string>;
+
+/** What a runner that is alive holds back of a queue: all of it when it starts nothing. */
 export function heldInQueue(
-  holds: string | undefined,
+  { halt, holds }: Pick<RuntimeProcessInfo, "halt" | "holds">,
   factoryId: string,
   key: string,
 ): Hold | undefined {
+  if (halt !== undefined) return { is: "held", text: HALTED[halt] };
   const told = readHolds(holds);
   const on = queueKeys(factoryId, key).find((one) => told[one] !== undefined);
   return on === undefined ? undefined : { is: "held", ...told[on] };

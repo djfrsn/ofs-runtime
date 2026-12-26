@@ -8,7 +8,7 @@ import {
   QueueError,
 } from "./model.js";
 import { move } from "./order.js";
-import { share, slotForNewLane } from "./slots.js";
+import { settleSlots, share, slotForNewLane } from "./slots.js";
 
 function checkedName(queue: Queue, name: string, own?: Lane): string {
   const trimmed = name.trim();
@@ -34,7 +34,10 @@ export function addLane(queue: Queue, name: string, id: string): Done {
   if (pool === undefined) {
     const slots = slotForNewLane(queue);
     queue.lanes.push(newLane(id, { name: checked, slots }));
-  } else pool.name = checked;
+  } else {
+    pool.name = checked;
+    settleSlots(queue);
+  }
   return { summary: `added the lane ${checked}` };
 }
 
@@ -80,6 +83,7 @@ export function deleteLane(queue: Queue, named: string): Done {
     const beside = queue.lanes[Math.max(at - 1, 0)];
     beside?.tasks.push(...lane.tasks);
     share(queue);
+    settleSlots(queue);
   }
   const gone = [...waiting, ...moved];
   return {

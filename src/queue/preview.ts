@@ -22,7 +22,8 @@ export function previewOf(
     const queue = readQueue(store, facts);
     const before = flat(queue);
     const editing = store === undefined ? [] : editingNow(store);
-    const done = act(queue, { session: undefined, editing });
+    const now = store?.now() ?? Date.now();
+    const done = act(queue, { session: undefined, editing, now });
     const moved = [...new Set([...(done.moved ?? []), ...settle(queue)])];
     const written: Written & { same: boolean } = {
       version: store?.queue.version() ?? 0,
