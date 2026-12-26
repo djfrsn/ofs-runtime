@@ -77,6 +77,7 @@ groups:
     title: Doctor's browser line compares installed packages with the lock file
     after:
     - X-doctor-browser
+    done: true
 releases:
 - needs:
   - choices
