@@ -634,7 +634,10 @@ After the stage turn, in this order:
    environment of [`config.md`](config.md) and the task's base
    ([The base a command is given](#the-base-a-command-is-given))). Only
    the exit code counts; the agent's claims count for nothing. A non-zero exit
-   is a rejection; the output tail goes back to the stage. Each check is its own
+   is a rejection; the output tail goes back to the stage. When that tail holds
+   Playwright's error of a browser that did not start, the reason says *no
+   browser could be started* before it names the command, and the output in the
+   log begins with it. Each check is its own
    committed step. Only a **leaf** stage runs checks: a stage that holds nested
    stages ends with its gates, so `x-ofs.checks` on one is refused at
    `ofs validate` (`x-ofs/checks-on-scope-stage`) rather than skipped in

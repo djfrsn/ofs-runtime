@@ -1367,7 +1367,8 @@ Builds, then drives the page (`dist/app/page`) in a real browser with Playwright
 vitest (`vitest.browser.config.ts`). Not part of `npm test`. The browser is chosen by
 `OFS_UI_BROWSER`: `chrome` (default: the installed Google Chrome; nothing is downloaded),
 `msedge`, or `chromium` (Playwright's own build: run `npx playwright install chromium` first; CI
-does this and sets `OFS_UI_BROWSER=chromium`).
+does this and sets `OFS_UI_BROWSER=chromium`). `npm run check:browser` starts that browser once and
+names it, or gives the command that installs it.
 
 The fixture home of a run is made in a folder of that run's own (`mkdtemp` under `/tmp` when the
 machine has a writable one, else the system temporary folder) and removed again when the run ends:

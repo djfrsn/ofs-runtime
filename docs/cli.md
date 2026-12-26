@@ -383,6 +383,9 @@ A factory whose files are older than the ones on the remote branch of their chec
 `<factory> files`, also with `--offline`: by how many commits that change the factory, since when, and
 when that branch was last fetched. The doctor does not fetch it
 ([`config.md`](config.md#when-the-checkout-is-behind)).
+A factory whose repository has browser tests gets a line `<factory> browser of <repository>`: the
+browser they start on this machine, or why it cannot be started and what mends it
+([below](#what-the-browser-line-means)).
 A factory without the built-in scorer gets a line `<factory> quality scorer`: the command that copies
 its file into the factory ([`measure.md`](measure.md#the-built-in-scorer-quality)). It is no problem,
 and the doctor writes nothing.
@@ -418,6 +421,7 @@ that would, and says so in that check's own line instead of answering it:
 | the fetch of a factory read from a remote-tracking branch | it asks the remote; the factory is checked at the branch as last fetched ([config.md](config.md#where-a-factory-is-read-from)) |
 | the `sign-in <adapter>` checks | each opens a session with the agent |
 | `default branch checks` (`gh auth status`, `gh api graphql`) | both ask the host |
+| `<factory> browser of <repository>` (`npm run check:browser`) | it is a script of the repository, and the runtime cannot know that it asks nobody |
 
 What is left still answers the question that fails most often and needs nothing outside this
 machine: whether this machine declares each identity a factory names at all.
@@ -526,6 +530,27 @@ read, and nothing of the pull request is printed but its number.
 
 A factory that declares no delivery has no such line, and an old or missing `gh` is no problem
 for it.
+
+#### What the browser line means
+
+A repository says that it has browser tests with a script `check:browser` in its `package.json`.
+`ofs doctor` looks for it in the checkout and runs it there (`npm run -s check:browser`), with the
+environment of a check ([`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why)) and
+for 30 seconds at most. The script starts the browser the tests would use, closes it and prints one
+line: the browser, with exit 0, or, with any other exit, why there is none, ending in
+`; run: <the command that mends it>`.
+
+| What the script does | The line |
+| --- | --- |
+| exits with 0 | `ok`: the browser it printed, `started once to prove it` |
+| exits with anything else | `fail`: `no browser could be started for the browser tests`, the checkout, and what the script printed |
+| takes longer than 30 seconds | it is ended, and the line is a `fail` that says so |
+
+A repository without the script has no such line, whatever its tests are. The packages of the
+checkout have to be installed, since the script of this repository
+([`scripts/check-browser.mjs`](../scripts/check-browser.mjs)) uses its Playwright; it says so when
+they are not. What a machine needs is in
+[`another-machine.md`](another-machine.md#a-browser-for-the-browser-checks).
 
 ### `ofs models <adapter> [--model <id>] [--json]`
 

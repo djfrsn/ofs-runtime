@@ -575,6 +575,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/architecture.md`](docs/architecture.md) | The layers, the state folder, the `x-ofs` settings |
 | [`docs/cli.md`](docs/cli.md) | Every command, exit codes, who can answer a gate |
 | [`docs/config.md`](docs/config.md) | The machine config |
+| [`docs/another-machine.md`](docs/another-machine.md) | What another machine needs before it takes a factory's tasks, a browser for its browser checks included |
 | [`docs/validation.md`](docs/validation.md) | Every rule `ofs validate` checks |
 | [`docs/components.md`](docs/components.md) | `extends`, sources, versions, parameters |
 | [`docs/execution.md`](docs/execution.md), [`docs/events.md`](docs/events.md) | How a task runs; the event log |

@@ -41,6 +41,7 @@
     "test:group": "node quality/test-group.ts",
     "test:real": "vitest run --config vitest.real.config.ts",
     "test:browser": "npm run build && vitest run --config vitest.browser.config.ts",
+    "check:browser": "node scripts/check-browser.mjs",
     "ui:fixture": "node dist/ui/fixture/make-fixture-home.js",
     "checkpoint": "node quality/checkpoint.ts",
     "check:fast:root": "npm run -s format:check && npm run -s typecheck && node quality/ratchet.ts check lint assertions types",

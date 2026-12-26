@@ -84,6 +84,7 @@ import {
 } from "./finally-steps.js";
 import { LEASE, stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
+import { checkVerdict } from "./check-failure.js";
 import { checkDetails, findingsEvents, findingsLimit } from "./findings.js";
 import {
   declaredWeight,
@@ -722,16 +723,6 @@ function answerOf(gate: GateRecord, visit: number): GateAnswer {
   if (gate.choice !== undefined) answer.choice = gate.choice;
   if (gate.text !== undefined) answer.text = gate.text;
   return answer;
-}
-
-function checkFailure(
-  run: CommandResult,
-  changed: boolean,
-  seconds: number,
-): string {
-  if (changed) return "changed the delivery candidate";
-  if (run.timedOut) return `timed out after ${seconds}s`;
-  return `exited with code ${run.exitCode ?? "none"}`;
 }
 
 /**
@@ -3574,7 +3565,7 @@ export class Executor {
       candidate !== undefined &&
       candidate !== (await this.deliveryCandidate(rs, phase));
     if (rs.signal.aborted) throw rs.signal.reason;
-    const passed = run.exitCode === 0 && !run.timedOut && !changed;
+    const { reason, output } = checkVerdict(check, run, changed);
     const ran = newEvent(
       "check.ran",
       defined({
@@ -3584,16 +3575,11 @@ export class Executor {
         name: check.name,
         command: check.run,
         place: LOCAL_PLACE,
-        passed,
+        passed: reason === undefined,
         exitCode: run.exitCode,
         timedOut: run.timedOut,
         durationMs: Date.now() - started,
-        output: this.store.putText(
-          changed
-            ? run.output + "\nDelivery candidate changed during verification."
-            : run.output,
-          { blob: true },
-        ),
+        output: this.store.putText(output, { blob: true }),
       }),
       checkContext,
     );
@@ -3606,9 +3592,7 @@ export class Executor {
       context: checkContext,
     });
     const ranEvents = [...pooled.events, ran, ...found];
-    if (!passed) {
-      const why = checkFailure(run, changed, check.timeoutSeconds);
-      const reason = `check ${check.name} failed: \`${check.run}\` ${why}`;
+    if (reason !== undefined) {
       const rejection = {
         phase,
         stage,
