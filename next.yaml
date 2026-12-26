@@ -64,6 +64,7 @@ lanes:
   - X-landing-says
   - X-build-handover
   - X-send-backs
+  - X-loop-quiet
   - X-ship-facts
   - X-trace-task
   - X-trace-page
