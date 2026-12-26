@@ -81,6 +81,10 @@ groups:
     after:
     - X-complaints-rank
     note: Designed; built with the rest of this plan
+  - key: X-item-pages
+    title: The page and one page for each item, as drawn
+    after:
+    - X-one-item-list
 releases:
 - needs:
   - scorers
