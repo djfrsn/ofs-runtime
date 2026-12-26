@@ -114,7 +114,7 @@ describe("the numbers of a factory in the top bar", () => {
       await on(
         `/${factory("storefront")}/tasks/${task}`,
         async (page) => {
-          await page.locator(".ofs-gate").first().waitFor();
+          await page.locator(".ofs-question").first().waitFor();
           await page.locator(".shell-version").waitFor();
           await settled(page, { reading: true });
           expect(await page.locator(VALUES).count()).toBe(0);
