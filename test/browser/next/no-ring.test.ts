@@ -173,13 +173,17 @@ describe("a page that was just loaded", () => {
         // the kit, so a count of presses from the top of the page would run out one day.
         const sections = page.getByRole("navigation", { name: "Sections" });
         await sections.getByRole("link").last().focus();
-        for (let stop = 0; stop < 200; stop += 1) {
+        // It goes on to the end of what the section draws, so that no row is left out.
+        let left = false;
+        for (let stop = 0; stop < 500 && !left; stop += 1) {
           await page.keyboard.press("Tab");
           const at = await page.evaluate<string>(
-            "(() => { const at = document.activeElement; return at.closest('.bench-component') && at.getAttribute('role') === 'tab' ? String(at.getAttribute('aria-disabled') === 'true') : ''; })()",
+            "(() => { const at = document.activeElement; return at.closest('.bench-component') === null ? 'outside' : at.getAttribute('role') !== 'tab' ? 'other' : at.getAttribute('aria-disabled') === 'true' ? 'off' : 'on'; })()",
           );
-          if (at !== "") kitStops.push(at === "true");
+          left = at === "outside";
+          if (at === "on" || at === "off") kitStops.push(at === "off");
         }
+        expect(left, `${section}: Tab came to the end`).toBe(true);
         // It came to the rows of tabs, and in none of them to a tab that is off.
         expect(kitStops.length, section).toBeGreaterThanOrEqual(least);
         expect(kitStops.filter(Boolean), section).toEqual([]);
