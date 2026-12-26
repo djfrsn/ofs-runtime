@@ -252,6 +252,9 @@ groups:
     after:
     - X-send-backs
     note: Owner 12-26; the look took 25 s
+  - key: X-linux-shards
+    title: Linux test shards well under their time limit
+    note: 'Architect''s finding 12-26: 239 of 240 s'
 - group: core-pages
   title: Every core page
   tasks:
