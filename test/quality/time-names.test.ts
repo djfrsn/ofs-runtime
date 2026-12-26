@@ -51,10 +51,14 @@ function run(suite: string, root: string) {
   };
 }
 
-it("weights leaves out a file the repository does not hold, and names it", () => {
+it("weights leaves out a file the repository does not hold, names it, and keeps the time of a file newer than the run", () => {
   const repo = temp("repo");
   mkdirSync(join(repo, "test", "weights"), { recursive: true });
   writeFileSync(join(repo, "test", "a.test.ts"), "");
+  writeFileSync(join(repo, "test", "newer.test.ts"), "");
+  const weights = join(repo, "test", "weights", "windows.json");
+  const before = { "test/gone.test.ts": 9, "test/newer.test.ts": 30 };
+  writeFileSync(weights, JSON.stringify(before));
   git(repo, "init", "--quiet");
   git(repo, "add", ".");
   const result = (name: string) => ({
@@ -72,11 +76,10 @@ it("weights leaves out a file the repository does not hold, and names it", () =>
   );
   expect(ran.status, ran.stderr).toBe(0);
   expect(ran.stderr).toContain(`${WINDOWS}/test/gone.test.ts`);
-  expect(
-    JSON.parse(
-      readFileSync(join(repo, "test", "weights", "windows.json"), "utf8"),
-    ),
-  ).toEqual({ "test/a.test.ts": 2 });
+  expect(JSON.parse(readFileSync(weights, "utf8"))).toEqual({
+    "test/a.test.ts": 2,
+    "test/newer.test.ts": 30,
+  });
 });
 
 it.each([

@@ -683,7 +683,7 @@ blueprint:
                 const holds=(...a)=>own&&s(process.execPath,a,{stdio:'ignore',timeout:240000}).status===0;
                 if(holds('factory/land/mend.mjs','unasked','main'))process.exit(1);if(!b)process.exit(0);
                 const a=['diff','--quiet',b,'HEAD','--','.'];
-                for(const p of ['src/ui','src/numbers','test/ui','test/browser','test/numbers','docs'])a.push(':(exclude)'+p);
+                for(const p of ['src/ui','src/numbers','test/ui','test/browser','test/numbers','test/weights','docs'])a.push(':(exclude)'+p);
                 const r=require('node:child_process').spawnSync('git',a,{stdio:'ignore'});
                 process.exit(r.status===0||holds('factory/ship/facts.mjs')?1:0)"
       to:
@@ -919,6 +919,36 @@ blueprint:
           when: It passed when it ran again, main is green already, or the repair helped.
           x-ofs:
             when: { output: result, in: [flaky, green, helped] }
+
+    # Entered only by the task that the automation `test-times` starts (automations/test-times/automation.md).
+    # No agent turn: the recorded times are written from the reports of main's newest green run.
+    test_times:
+      description: >-
+        Writes the recorded times that deal the test files to CI's runners, from main's newest green run.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it writes the recorded test times and
+        commits them.
+      outputs: '{ "result": "refreshed" }, or { "result": "nothing", "reason": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/checking/times.mjs write
+          timeoutSeconds: 900
+          weight: 0
+          # It writes the same files from the newest run and commits only a difference.
+          rerun: true
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 60, timeoutSeconds: 3600 }
+      to:
+        - stage: deliver
+          when: The times changed.
+          x-ofs:
+            when: { output: result, equals: refreshed }
+        - stage: end
+          when: The times are fresh already.
+          x-ofs:
+            when: { output: result, equals: nothing }
 
     # Entered only by the task that the automation `releases` starts for a tested commit of main
     # (docs/releasing.md). Two commands and no agent turn.

@@ -2,8 +2,8 @@
 displayName: What checking a change costs
 # Once a week `ofs start` measures what checking a change took on the forge, and starts one task to
 # make it cheaper when it has become clearly dearer than after the last improvement
-# (docs/quality.md, "What checking costs"). `enabled: true` turns it on.
-enabled: false
+# (docs/quality.md, "What checking costs"). `enabled: false` turns it off.
+enabled: true
 triggers:
   # Mondays at 07:00, read in UTC. Only `ofs start` polls.
   - provider: schedule

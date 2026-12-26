@@ -16,10 +16,10 @@ const SCRIPT = join(FACTORY, "checking", "cost.mjs");
 const AUTOMATION = join(FACTORY, "automations/checking-cost/automation.md");
 
 describe("the automation's file", () => {
-  it("is a loop that is off, runs once a week and has one task open at most, with the number in its command", async () => {
+  it("is a loop that is on, runs once a week and has one task open at most, with the number in its command", async () => {
     const { loaded } = await loadFactory(FACTORY);
     expect(loaded?.automations["checking-cost"]?.data).toMatchObject({
-      enabled: false,
+      enabled: true,
       triggers: [{ schedule: { cron: "0 7 * * 1" } }],
       "x-ofs": {
         loop: "self-improvement",

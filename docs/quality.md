@@ -57,8 +57,14 @@ longest first, each to the runner with the least so far, as the browser suite's 
 are per system, in `test/weights/linux.json` and `test/weights/windows.json`: a file that starts
 many processes costs six times more on Windows and not on Linux. A file that is in neither
 counts as a middling one. A file that two projects run (the server tests of `test/ui`) goes to
-one runner with both runs. Write the weights again from a report of the whole suite when the
-runners have drifted apart; the command reads from the report which suite it is:
+one runner with both runs.
+
+The automation [`test-times`](../factory/automations/test-times/automation.md) keeps the times of
+all five suites fresh, the browser suite's too. Once a day it reads the reports of main's newest green
+run; when files without a recorded time hold 5% or more of a suite's time, a task writes the times again
+and lands them. A command does the work: the only agent turns are those that write the pull request and
+its note. By hand it is one suite at a time, from a report of the whole suite; the command reads
+from the report which suite it is:
 
 ```sh
 gh run download <run> -n vitest-report-gate-windows -D reports/<run>
@@ -140,8 +146,7 @@ clipboard, hold measured time against a limit or record in real time run after t
 their paths, which gave one runner a third of the suite's time: `test/browser/shards.ts` deals
 them by what each took on CI, the longest first, each to the runner with the least so far. The
 times are in `test/browser/weights.json`; a file that is not in it counts as a middling one, so a
-new file adds no line there. Write it again from a report of the whole suite when the runners
-have drifted apart:
+new file adds no line there. `test-times` writes it again ([above](#what-ci-runs)); by hand:
 
 ```sh
 gh run download <run> -n vitest-report-browser -D reports/<run>
@@ -489,7 +494,7 @@ how long a person waits for a result, and how many source and test files there w
 
 **The loop** [`checking-cost`](../factory/automations/checking-cost/automation.md) makes the same
 measurement on Mondays and starts at most one task, with the whole measurement in its request. It is
-switched off until a person turns it on. A task starts when machine minutes for each landed change, or the
+on since 2026-12-26. A task starts when machine minutes for each landed change, or the
 wait, are 25% or more over the week of the last improvement (`--over` in the loop's file). That week is
 the seven days from the landing of the last task with the ticket `X-cheaper-checks`, or from the day
 `--since` in the file while no task created after that day has landed. Nothing starts while

@@ -326,6 +326,7 @@ it("brings no task but one of the automation after-landing to a stage that measu
   );
   expect(Object.fromEntries(starts)).toEqual({
     "after-landing": "broken",
+    "checking-cost": undefined,
     deploys: "deploy",
     "failed-grades": "propose",
     issues: undefined,
@@ -335,6 +336,7 @@ it("brings no task but one of the automation after-landing to a stage that measu
     "self-healing": "mend",
     "send-backs": "send_backs",
     "small-findings": undefined,
+    "test-times": "test_times",
   });
 });
 

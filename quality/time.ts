@@ -11,8 +11,14 @@
  * browser. No time of a test fails anything or asks for a fix: only a job's ceiling ends a run.
  */
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import { plain } from "./fix-issue.ts";
 import {
   type FileSpan,
@@ -43,6 +49,7 @@ const WEIGHT_FILES = {
   "app-linux": join("test", "weights", "app-linux.json"),
   "app-windows": join("test", "weights", "app-windows.json"),
 } satisfies Record<Suite | PageSuite, string>;
+const Weights = z.record(z.string(), z.number());
 const USAGE =
   "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | merge <out.json> <report.json>... | weights <report.json> | jobs";
 
@@ -184,7 +191,8 @@ function suiteOfReport(
  * Writes what each file of a suite took, in whole seconds, for dealing the files to CI's runners
  * (test/helpers/shards-by-time.ts). From a report of the whole suite on CI; which suite, the
  * report says. A file that two projects ran weighs what both runs took. A file that this
- * repository does not hold (removed since that run) is left out, and named.
+ * repository does not hold (removed since that run) is left out, and named; one that is newer than
+ * the run keeps the time written for it.
  */
 function weights(path: string | undefined): number {
   if (path === undefined) throw new Error(USAGE);
@@ -201,11 +209,17 @@ function weights(path: string | undefined): number {
     }
     took.set(name, (took.get(name) ?? 0) + seconds);
   }
+  const out = WEIGHT_FILES[suite];
+  const before = existsSync(out) ? readFileSync(out, "utf8") : "{}";
+  for (const [file, written] of Object.entries(
+    Weights.parse(JSON.parse(before)),
+  )) {
+    if (known.has(file) && !took.has(file)) took.set(file, written);
+  }
   const seconds: Record<string, number> = {};
   for (const file of [...took.keys()].toSorted((a, b) => a.localeCompare(b))) {
     seconds[file] = Math.ceil(took.get(file) ?? 0);
   }
-  const out = WEIGHT_FILES[suite];
   writeFileSync(out, `${JSON.stringify(seconds, null, 2)}\n`);
   console.log(`${out}: ${took.size} files of ${suite}`);
   return 0;
