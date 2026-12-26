@@ -78,6 +78,7 @@ groups:
     after:
     - X-task-fixes
     note: Drawn
+    done: true
   - key: X-short-tooltips
     title: Tooltips of one sentence, two at most
     after:
