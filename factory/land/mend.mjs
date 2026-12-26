@@ -380,9 +380,10 @@ function leaveRevert(landing, tip, tree, why) {
     "commit the revert",
     { input: `${lines.join("\n")}\n` },
   );
-  if (!git(["merge", "--ff-only", "--quiet", commit]).ok)
+  const moved = git(["merge", "--ff-only", "--quiet", commit]);
+  if (!moved.ok)
     throw new Error(
-      `the revert cannot be put on the task's branch, which holds commits or changes that ${tip.slice(0, 12)} does not: cancel this task and revert ${landing.sha} by hand`,
+      `the revert cannot be put on the task's branch, which holds commits or changes that ${tip.slice(0, 12)} does not: cancel this task and revert ${landing.sha} by hand${gitSaid(moved)}`,
     );
   return commit;
 }

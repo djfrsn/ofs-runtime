@@ -490,7 +490,8 @@ and the command says so. A task that is in the suite already is left alone.
 A command that was stopped halfway leaves the factory valid, and can be given again. The task's file
 and `suite.yaml` have to change together, so `suite.yaml` is away for that moment: a command killed
 right then leaves a suite the factory ignores, with a warning. The old `suite.yaml` is then in the
-suite's folder as `.adding/before.yaml`, and the next `ofs bench candidate` puts it back first.
+suite's folder as `.adding/before.yaml`, and the same command given again puts it back first. So does
+any later `ofs bench candidate` of the factory that is not refused before it reads the suites.
 
 ### Checking a task
 

@@ -226,6 +226,26 @@ describe("mend.mjs when main or the repair moved on", BESIDE, () => {
     expect(ran.reason).toContain("its revert does not apply");
   });
 
+  it("says what git said when the task's branch cannot take the revert", async ({
+    m,
+  }) => {
+    const sha = m.land("Lose the build", { "lost.txt": "x\n" });
+    m.gh.script(
+      forge({
+        main: twiceRed(m, sha, [NO_BUILD]),
+        suspects: [searched(sha, { [m.green]: "success", [sha]: "failure" })],
+      }),
+    );
+    commitAgain(m.tree, { "own.txt": "x\n" }, "Work of its own");
+    const own = headOf(m);
+    const ran = await m.run(sha);
+    expect(ran.code).toBe(1);
+    expect(ran.err).toMatch(
+      /cannot be put on the task's branch.* by hand; git said: fatal: \S/,
+    );
+    expect(headOf(m)).toBe(own);
+  });
+
   it("leaves a failure alone that a newer commit no longer has", async ({
     m,
   }) => {

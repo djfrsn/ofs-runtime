@@ -1256,9 +1256,10 @@ leads there. It has no row for the start, the end, or a stage that only holds ot
   task went there. A stage that ran and is ahead again stands once, among those ahead.
 - **A gate** stands after its stage once it was asked, approved ahead or passed without being
   opened; one that has the name of its stage is no row, and the stage's row is the one that waits.
-- **A checkpoint** stands after its stage: one the task stopped at or passed, and one ahead while its
-  stage is on the path. One of a stage that holds others stands after the last step listed of those,
-  and one of a [small step](#small-steps) after the step that is folded into. One whose stage is not on
+- **A checkpoint** stands after its stage: one the task stopped at or passed, and, until the task
+  has ended, one ahead while its stage is on the path. One of a stage that holds others stands after the
+  last step listed of those, and one of a [small step](#small-steps), or of a stage that holds only
+  small steps, after the step that is folded into. One whose stage is not on
   the path, as beyond the end of the steps ahead, is not listed.
 
 The dot is green for what is passed, a yellow square where the task waits or is

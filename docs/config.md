@@ -519,8 +519,9 @@ run on the older files
   change nothing of it alone are not spoken of.
 - **Nothing is fetched** (D-missing-run-3). The remote branch is compared as it was last fetched,
   and the sentence says when that was: the last `git fetch` that found the branch as it is, or the
-  last time the branch moved here. A fetch that found nothing new and wrote no `FETCH_HEAD` leaves no
-  trace, so the true time can be later. After a fresh clone git may not know it, and the sentence says so.
+  last time the branch moved here, which a `git push` does too. A fetch that found nothing new leaves no
+  trace here when it wrote no `FETCH_HEAD` or was made in another worktree of the repository, so the
+  true time can be later. After a fresh clone git may not know it, and the sentence says so.
 - **Nothing is said** where there is nothing to compare: outside git, on a detached HEAD, on a branch
   without a remote one, when git cannot read it, and for a source such as `origin/main`, which is
   fetched for every new task.

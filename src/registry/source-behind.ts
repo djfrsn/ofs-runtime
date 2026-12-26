@@ -96,8 +96,9 @@ function fetchTime(
 
 /**
  * When the remote branch was last fetched: the last fetch that found it as it is, or the last time
- * it moved here, whichever is later. A fetch that writes no `FETCH_HEAD` and finds nothing new
- * leaves no trace, so the true time may be later and is never earlier.
+ * it moved here, whichever is later; a push moves it too. A fetch that finds nothing new leaves no
+ * trace when it writes no `FETCH_HEAD` or is made in another worktree, which has a `FETCH_HEAD` of
+ * its own, so the true time may be later.
  */
 async function fetchedAt(
   repo: string,

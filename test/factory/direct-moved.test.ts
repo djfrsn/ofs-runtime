@@ -403,7 +403,7 @@ describe(
       expect(number.err).toContain("LAND_MOVED_MAX_TIMES is often");
       const path = await at.run(a, { ...env, LAND_MOVED_FULL_FILES: ":(no)x" });
       expect(path.code).toBe(1);
-      expect(path.err).toContain("LAND_MOVED_FULL_FILES");
+      expect(path.err).toMatch(/LAND_MOVED_FULL_FILES.*; git said: fatal: \S/);
       expect(runs()).toEqual([]);
       expect(existsSync(at.slot)).toBe(false);
     });

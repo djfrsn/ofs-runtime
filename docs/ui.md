@@ -935,8 +935,9 @@ A refusal is `{ "error": …, "command": … }`: the reason, and where there is 
 command that gives the same answer from a terminal. No answer carries a CORS header, no cookie is
 set, `form-action 'none'` stays in the policy, and no answer names a path of this machine.
 
-Every answer that names a task has `name`, `ticket` and `standIn`, each only when it is so: `standIn`
-says that the name was derived from the request and no title has taken its place yet.
+An answer that says what a task is called has `name`, `ticket` and `standIn`, each only when it is so: `standIn`
+says that the name was derived from the request and no title has taken its place yet. Some name a task by
+its id alone, as the judge's verdicts after a label walk do.
 
 **Starting a task** is `POST /api/act/start`, behind the same checks. Its body is `factory` (the
 id), `request`, and any of `ticket`, `name`, `criteria`, `documents` and `causedBy` (the landed task

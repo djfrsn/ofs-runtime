@@ -134,6 +134,8 @@ async function inTab(
 it("a server on a newer build: the page that is clicked appears, and nothing is asked on the way", async () => {
   await inTab("tasks", async ({ page, alerts, loads }) => {
     await title(page).filter({ hasText: "Tasks" }).waitFor();
+    // The links need the server's first answer: stopped before it, the page may say so in an alert.
+    await inSidebar(page, "Factory definition").waitFor();
     const before = await running(page);
     await stop();
     await start(newer);
