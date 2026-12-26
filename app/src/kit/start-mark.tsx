@@ -1,8 +1,10 @@
 /**
  * Who or what started a thing: a mark for its kind (a person, an agent, an automation) and a short
- * name. `StartChip` is it among the facts of a row, `StartName` in a line of text.
+ * name. `StartChip` is it among the facts of a row, `StartName` in a line of text, `StarterChip`
+ * beside the state of the one thing a page shows.
  */
 import { createContext, type ReactNode, useContext } from "react";
+import { Tooltip } from "./tooltip.tsx";
 import "./start-mark.css";
 
 export type StartKind = "person" | "agent" | "automation";
@@ -13,7 +15,7 @@ export interface ShownStart {
   readonly name: string;
   /** By which way, or what for: `CLI`, `Schedule`, `#412`. */
   readonly more?: string | undefined;
-  /** The whole of it in a sentence, as its title. */
+  /** Who or what, and how, as its title: `Started by agent · Terminal`. */
   readonly detail: string;
 }
 
@@ -55,17 +57,29 @@ export const StartMark = ({ kind }: { readonly kind: StartKind }) => (
   </svg>
 );
 
-function Named({ start }: { readonly start: ShownStart }) {
-  const { kind, name, more } = start;
+/** Its name as this reader reads it. */
+function useCalled({ kind, name }: ShownStart): string {
   const reader = useContext(Reader);
-  const called = kind === "person" && name === reader ? "You" : name;
+  return kind === "person" && name === reader ? "You" : name;
+}
+
+/** What it is, for who does not see it; a name that is the kind says it. */
+const SpokenKind = ({
+  start: { kind, name },
+}: {
+  readonly start: ShownStart;
+}) =>
+  name !== KIND_WORD[kind] && (
+    <span className="kit-spoken">{KIND_WORD[kind]}: </span>
+  );
+
+function Named({ start }: { readonly start: ShownStart }) {
+  const { kind, more } = start;
+  const called = useCalled(start);
   return (
     <>
       <StartMark kind={kind} />
-      {/* What the mark says, for who does not see it; a name that is the kind says it. */}
-      {name !== KIND_WORD[kind] && (
-        <span className="kit-spoken">{KIND_WORD[kind]}: </span>
-      )}
+      <SpokenKind start={start} />
       <span className="ofs-start-name">
         {more === undefined ? called : `${called} · ${more}`}
       </span>
@@ -84,3 +98,19 @@ export const StartName = ({ start }: { readonly start: ShownStart }) => (
     <Named start={start} />
   </span>
 );
+
+/**
+ * Who or what alone, whole however long; how is said while the pointer or the focus is on it, and
+ * after a press.
+ */
+export function StarterChip({ start }: { readonly start: ShownStart }) {
+  const called = useCalled(start);
+  return (
+    <Tooltip text={start.detail} stays>
+      <span className="ofs-starter" tabIndex={0}>
+        <SpokenKind start={start} />
+        {called}
+      </span>
+    </Tooltip>
+  );
+}

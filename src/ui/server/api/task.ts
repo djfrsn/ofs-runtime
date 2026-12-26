@@ -54,6 +54,7 @@ import type { Json } from "../../../model/types.js";
 import { slimEvent, valueAt } from "../slim.js";
 import { taskVeil } from "../grade-veil.js";
 import { withoutRunner } from "./doing.js";
+import { asItRuns, runSinceOf } from "./run-times.js";
 import { taskRow } from "./tasks.js";
 
 const TASK_ID = /^t-[a-z0-9]{4,16}$/;
@@ -166,7 +167,8 @@ async function taskDetailView(
   ctx: UiContext,
   taskId: string,
 ): Promise<TaskResponse> {
-  const { entry, store, task } = findTask(ctx, taskId);
+  const { entry, store, task: kept } = findTask(ctx, taskId);
+  const task = asItRuns(store, kept);
   const now = ctx.now();
   // This server's clock, so a gate's note is as stale here as it is in the inbox and the overview.
   // The effort of each turn is on its event (the events endpoint), so the header reads none.
@@ -204,6 +206,7 @@ async function taskDetailView(
       if (r.headCommit !== undefined) repository.headCommit = r.headCommit;
       return repository;
     }),
+    ...runSinceOf(store, taskId),
     durationMs: Math.max(0, end - task.createdAt),
     agentTime: { ...facts.agentTime },
     visits: facts.visits,

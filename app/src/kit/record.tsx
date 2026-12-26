@@ -64,8 +64,8 @@ export const RecordTicket = (props: { readonly ticket: string | undefined }) =>
   );
 
 /**
- * The name of the record under the way back to the list it is of, then its state and how it began
- * (`marks`), and one quiet line of who started it and when (`facts`).
+ * The name of the record under the way back to the list it is of, then its state and who started it
+ * (`marks`) and its ticket.
  */
 export function RecordHead(props: {
   readonly back: { readonly text: string; readonly to: Place };
@@ -79,11 +79,10 @@ export function RecordHead(props: {
   /** The pencil beside the name, that changes it in its place. */
   readonly rename?: Rename;
   readonly marks?: ReactNode;
-  readonly facts?: ReactNode;
   /** A quiet act on the whole record, at the end of the line of its state. */
   readonly act?: ReactNode;
 }) {
-  const { back, title, known, standIn, rename, marks, facts, act } = props;
+  const { back, title, known, standIn, rename, marks, act } = props;
   return (
     <header className="ofs-record-page-head">
       <a className="ofs-record-page-back" href={addressOf(back.to)}>
@@ -98,9 +97,6 @@ export function RecordHead(props: {
       />
       <div className="ofs-record-page-marks">
         {marks} <RecordTicket ticket={props.ticket} />{" "}
-        {facts !== undefined && (
-          <span className="ofs-record-page-facts">{facts}</span>
-        )}
         {act !== undefined && (
           <span className="ofs-record-page-act">{act}</span>
         )}

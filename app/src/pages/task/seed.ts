@@ -61,6 +61,7 @@ const check = (name: string, passed: boolean) => ({
   runs: 1,
   failedBefore: false,
 });
+const inTerminal = (kind: string, name: string) => ({ kind, name, via: "cli" });
 export const task = (
   id: string,
   other: Partial<TaskDetailView>,
@@ -77,10 +78,7 @@ export const task = (
   rework: 0,
   factoryDigest: "4be19c07aa31",
   createdBy: { kind: "person", name: "sam", via: "cli" },
-  startedBy: {
-    kind: "manual",
-    by: { kind: "person", name: "sam", via: "cli" },
-  },
+  startedBy: { kind: "manual", by: inTerminal("person", "sam") },
   request:
     "Build the search index at night instead of on every save, and keep the old index until the new one is whole.",
   position: { scopes: [], phase: "stage", stage: "plan" },
@@ -255,6 +253,7 @@ export const HELD = task("t-held1", {
       kind: "no-agent",
       message:
         "Nobody attends the task, and no agent is named that may do the next turn of the worker tester",
+      since: minutesAgo(5),
     },
   ],
   factoryNow: "a07d33e2910c",
@@ -343,6 +342,7 @@ const RESOLVED = task("t-fixed1", {
 
 export const COMPLETE = task("t-done1", {
   status: "completed",
+  startedBy: { kind: "manual", by: inTerminal("agent", "agent") },
   statusSince: minutesAgo(4),
   finishedAt: minutesAgo(4),
   stage: "deliver",

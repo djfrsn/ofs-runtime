@@ -81,6 +81,7 @@ export function gateHolds(store: Store, taskId: string): TaskHold[] {
       kind: "gate-reopened",
       gateId: event.payload.gateId,
       message: event.payload.reason,
+      since: event.time,
     });
   }
   return [...open.values()];

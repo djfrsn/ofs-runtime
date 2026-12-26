@@ -159,7 +159,7 @@ test("a row is named by the task's name, links to the task and says how it was s
     start: {
       kind: "person",
       name: "sam",
-      detail: "Started by sam in the control room",
+      detail: "Started by sam · Control room",
     },
     cost: "≥ $0.38",
   });
@@ -167,7 +167,7 @@ test("a row is named by the task's name, links to the task and says how it was s
     kind: "automation",
     name: "issues",
     more: "#412",
-    detail: "Started by the poll trigger issues for 412",
+    detail: "Started by issues · Poll",
   });
   expect(rowOf("t-run").pill).toBeUndefined();
   expect(rowOf("t-review").back).toBe(2);

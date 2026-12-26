@@ -129,7 +129,7 @@ test("a proposal a loop started names the loop (AC9)", async () => {
   );
   expect(history()).toEqual(["StartedAutomation: repeated-problems · 12m ago"]);
   const named = within(page).getAllByTitle(
-    "Started by the loop repeated-problems",
+    "Started by repeated-problems · Loop",
   );
   expect(
     named.map((one) => one.querySelectorAll("[data-start=automation]").length),

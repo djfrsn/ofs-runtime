@@ -9,38 +9,38 @@ test.each([
     by("person", "sam", "cli"),
     "manual",
     ["person", "sam", "CLI"],
-    "Started by sam in a terminal",
+    "Started by sam · Terminal",
   ],
   [
     by("person", "sam", "control-room"),
     "manual",
     ["person", "sam", undefined],
-    "Started by sam in the control room",
+    "Started by sam · Control room",
   ],
   [
     by("agent", "agent", "cli"),
     "agent",
     ["agent", "Agent", "CLI"],
-    "Started by an agent in a terminal",
+    "Started by agent · Terminal",
   ],
   [
     by("delegate", "foreman-bot", "mcp"),
     "agent",
     ["agent", "foreman-bot", undefined],
-    "Started by foreman-bot through an agent's session",
+    "Started by foreman-bot · MCP",
   ],
   // An older log: that nobody's trigger started it is all it says.
   [
     { kind: "manual" } as const,
     "manual",
     ["person", "Person", undefined],
-    "Started by hand",
+    "Started by person",
   ],
   [
     { kind: "trigger", automation: "issues", key: "412" } as const,
     "by:issues",
     ["automation", "issues", "#412"],
-    "Started by the poll trigger issues for 412",
+    "Started by issues · Poll",
   ],
   [
     {
@@ -51,7 +51,7 @@ test.each([
     } as const,
     "by:repeated-problems",
     ["automation", "repeated-problems", undefined],
-    "Started by the loop repeated-problems",
+    "Started by repeated-problems · Loop",
   ],
   [
     {
@@ -62,7 +62,7 @@ test.each([
     } as const,
     "by:self-healing",
     ["automation", "self-healing", "4be1c0d"],
-    "Started by the loop self-healing for 4be1c0d",
+    "Started by self-healing · Loop",
   ],
   [
     {
@@ -73,7 +73,7 @@ test.each([
     } as const,
     "by:nightly",
     ["automation", "nightly", "Schedule"],
-    "Started by the schedule of nightly",
+    "Started by nightly · Schedule",
   ],
   [
     {
@@ -85,7 +85,7 @@ test.each([
     } as const,
     "by:nightly",
     ["automation", "nightly", "Run now"],
-    "Started by nightly, run now by sam in the control room",
+    "Started by nightly · Run now",
   ],
 ])("%j is %s, and says %s", (start, key, [kind, name, more], detail) => {
   expect(startKey(start)).toBe(key);

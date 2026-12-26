@@ -7,10 +7,12 @@ import type { UiContext } from "../context.js";
 import type { Route } from "../routes.js";
 import { doingOf, momentOf } from "./doing.js";
 import type { TaskNowResponse } from "./doing-types.js";
+import { asItRuns } from "./run-times.js";
 import { findTask } from "./task.js";
 
 function taskNow(ctx: UiContext, taskId: string): TaskNowResponse {
-  const { entry, store, task } = findTask(ctx, taskId);
+  const { entry, store, task: kept } = findTask(ctx, taskId);
+  const task = asItRuns(store, kept);
   const index = ctx.index(entry);
   const { statusSince } = index.task(taskId);
   const moment = momentOf(ctx);

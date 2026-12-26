@@ -193,7 +193,7 @@ Module: [`runner.ts`](../src/exec/events/runner.ts).
 
 | Type | Payload | When |
 | --- | --- | --- |
-| `runner.started` | `runner`, `takeover?: { previousRunner }` | first step of a `run` call that does work, or at once when it took over a stale lease |
+| `runner.started` | `runner`, `takeover?: { previousRunner }` | first step of a `run` call that does work: with its commit, so after the `turn.started` or `command.started` of that step, and before a setup step or a check runs; or at once when it took over a stale lease |
 | `slot.waited` | `waitedMs` | the task waited for a run slot of the machine before this run (`limits.parallelRuns` or its factory's share was used up, or a task that goes first was before it). Written with `runner.started`, and only when it waited. Counted by the process that runs the task, from its first ask, so the time a queued task spends while no process asks for it is not in it. Not in a deterministic trace |
 | `runner.stopped` | `runner`, `status`, `branchTip?` (the commit the task's branch was at, when git's files say it; the next run compares it, [`delivery.md`](delivery.md#what-the-runtime-notices)) | a `run` call that did work returns normally. Missing after a crash |
 | `error` | `during` (phase), `message`, `cut?` | the driver or workspace provider threw. Position unchanged |

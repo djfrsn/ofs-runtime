@@ -15,7 +15,7 @@ import {
   GuaranteeStack,
   GuaranteeTable,
 } from "../../kit/guarantees.tsx";
-import { FactNote, type FactRow } from "../../kit/record.tsx";
+import type { FactRow } from "../../kit/record.tsx";
 import { useServices } from "../../shell/services.ts";
 import { useNarrow } from "../dashboard/narrow.ts";
 import { nextOf, type NextWords } from "./guarantee-next.ts";
@@ -234,17 +234,15 @@ export function GuaranteesEntry(props: {
   );
 }
 
-/** The line among the facts of a task that has begun: that a run is recorded, and what it found. */
+/** The line among the facts of a task that has begun: what the last run found; none without a run. */
 export function guaranteeFacts(task: TaskData): FactRow[] {
   if (task.status === "queued" || isStarting(task)) return [];
-  const label = "Guarantees";
-  if (task.findings === undefined)
-    return [{ label, value: <FactNote text="None recorded" /> }];
+  if (task.findings === undefined) return [];
   const { end, pill, alone } = standing(task.findings);
   const [first = pill, ...more] = alone;
   return [
     {
-      label,
+      label: "Guarantees",
       value: (
         <GuaranteeFact
           end={end}

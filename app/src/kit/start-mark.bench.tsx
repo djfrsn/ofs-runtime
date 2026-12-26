@@ -5,6 +5,7 @@ import {
   Reader,
   type ShownStart,
   StartChip,
+  StarterChip,
   StartName,
 } from "./start-mark.tsx";
 
@@ -51,6 +52,22 @@ const STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "beside a state",
+    draw: () => (
+      <Reader value="release-desk">
+        <Row>
+          {STARTS.slice(0, 6).map((one) => (
+            <StarterChip key={`${one.name} ${one.more}`} start={one} />
+          ))}
+        </Row>
+      </Reader>
+    ),
+  },
+  {
+    name: "beside a state, long text",
+    draw: () => <StarterChip start={start("automation", UNBROKEN)} />,
+  },
+  {
     name: "long text",
     draw: () =>
       chips([
@@ -61,5 +78,9 @@ const STATES: readonly BenchState[] = [
 ];
 
 export const SECTIONS: readonly BenchSection[] = [
-  { id: "start-mark", title: "StartChip, StartName", states: STATES },
+  {
+    id: "start-mark",
+    title: "StartChip, StartName, StarterChip",
+    states: STATES,
+  },
 ];

@@ -221,9 +221,13 @@ test("a loop names the task it started, and the task names the loop (AC9)", asyn
   expect(server.services.addresses.current()).toBe(
     `/${FACTORY.id}/tasks/${LOOP_TASK}`,
   );
-  expect(main().textContent).toContain("Started by Automation: self-healing");
-  const [named] = within(main()).getAllByTitle(/^Started by the loop/);
-  expect(named?.title).toContain("Started by the loop self-healing");
+  const chip = main().querySelector<HTMLElement>(".ofs-starter");
+  expect(chip?.textContent).toBe("Automation: self-healing");
+  act(() => chip?.focus());
+  await pass();
+  expect(within(main()).getByRole("tooltip").textContent).toBe(
+    "Started by self-healing · Loop",
+  );
 });
 
 test("a list without a loop, or that cannot be read, says so", async () => {

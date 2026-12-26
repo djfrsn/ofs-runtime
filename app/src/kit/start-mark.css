@@ -35,3 +35,19 @@
 .ofs-start > .ofs-start-name {
   overflow-wrap: anywhere;
 }
+
+/* Beside a state, as high as its pill. A long name breaks into lines and is never cut. */
+.ofs-starter {
+  display: inline-flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--ofs-size-pill);
+  align-items: center;
+  padding: var(--ofs-pad-chip);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  overflow-wrap: anywhere;
+}

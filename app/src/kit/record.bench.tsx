@@ -76,7 +76,6 @@ const Renaming = (props: { readonly rename: Rename }) => (
     title="search-index"
     rename={props.rename}
     marks={<Chip text="Manual" />}
-    facts="Started by sam in a terminal · 18m ago"
   />
 );
 
@@ -124,7 +123,6 @@ const RECORD_STATES: readonly BenchState[] = [
             <Chip text="Manual" />
           </>
         }
-        facts="Started by sam in a terminal · 18m ago"
       />
     ),
   },
@@ -173,7 +171,6 @@ const RECORD_STATES: readonly BenchState[] = [
         ticket={TITLES[2].ticket}
         rename={renaming()}
         marks={<StatusPill state="run" word="Running" bare />}
-        facts="Started by sam in a terminal · 18m ago"
       />
     ),
   },
@@ -186,7 +183,6 @@ const RECORD_STATES: readonly BenchState[] = [
         standIn
         rename={renaming()}
         marks={<StatusPill state="run" word="Running" bare />}
-        facts="Started by sam in a terminal · 18m ago"
       />
     ),
   },
@@ -197,7 +193,6 @@ const RECORD_STATES: readonly BenchState[] = [
         back={{ text: "Tasks", to: TASKS }}
         title="search-index"
         marks={<Chip text="Manual" />}
-        facts="Started by sam in a terminal · 18m ago"
         act={<Button look="ghost">Cancel task</Button>}
       />
     ),
@@ -209,7 +204,6 @@ const RECORD_STATES: readonly BenchState[] = [
         back={{ text: "Tasks", to: TASKS }}
         title={UNBROKEN}
         marks={<Chip text="Manual" />}
-        facts={LONG}
       />
     ),
   },

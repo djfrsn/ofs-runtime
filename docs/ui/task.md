@@ -21,12 +21,14 @@ On the left, from top to bottom:
 
 - **The way back** to the tasks, and under it **the task's title** (the start of its request, lighter,
   until it has one; all it is known by is the title of the heading). The top bar's crumb and the window's title say the same.
-- **Its state** as a pill (**Waiting on you**, **Running**, **Paused** in place of it while no runner
+- **Its state** as a pill (**Waiting on you**, also for a pull request a person must merge,
+  **Running**, **Paused** in place of it while no runner
   is there, **Starting** while a runner has taken
   it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
-  **Waiting to run again**), a pill **Resolved** when the runner found its work in the
-  target branch, the chip that says how
-  it was started, as on the Dashboard, and in words who started it and how long ago.
+  **Waiting** for one that is to run again), with [the only time of the line](#the-time-of-a-state); a pill
+  **Resolved** when the runner found its work in the target branch; a chip with the name of who or
+  what started it; and its ticket. While the pointer or the focus is on the chip, and after a press, it
+  says how: "Started by agent · Terminal" ([Who started a task](tasks.md#who-started-a-task)).
   A failed or cancelled task whose work seems to have landed has a green pill **Looks finished**
   after its state, until a person answers ([below](#a-task-that-looks-finished)).
   A task a person landed has one green pill in place of both, **Finished by hand**, with the first
@@ -96,7 +98,7 @@ included: `38m`, and from an hour on `1.4h`. While a turn runs its time is count
 goes up. What a turn cost is known when it ends, so until the first has ended "Cost so far" says
 "After the first turn". How long a task that ended took
 from its start to its end is in the row "Ended". Where a turn recorded no time it says so (`≥ 34m · one turn recorded no time`), and a task
-without a turn has "None recorded".
+without a turn has no such row. A row that would only say that there is nothing is left out.
 
 A task that failed asks what becomes of it [under the timeline](#what-a-task-asks-a-person). One that
 was cancelled has a notice over both columns: where it stopped, why, on which branch its commits
@@ -113,6 +115,23 @@ A link to another page opens that page at its top. The browser's Back returns to
 area was scrolled to, as on every page of the control room until it is loaded again; the timeline
 opens on the current state again. A link
 that stays on the task (to a visit of a stage, a view or a tab) does not scroll the page by itself.
+
+## The time of a state
+
+"For" is said of a state that goes on, and counts from when it began; "ago" of a task that is over, and
+counts from its end. It goes on while the page is open. From an hour on "for" has the minutes too
+(`1h 32m`), and from a day on both have the days alone (`3 days`).
+
+| State | Counts from |
+| --- | --- |
+| Running, Starting | The first sign in the log of a runner at work since the task was started, or since it was retried last (`runSince`): `runner.started`, `turn.started` or `command.started`. A wait in between does not begin it anew. A retried task is `queued` in the store until its first step ends; the page says "Running" as soon as a runner that holds it is at work |
+| Waiting on you | When the first of the gates that are open now was opened, or the retry that came after that; of a pull request to merge, when that wait began |
+| Queued | When it was started or retried |
+| Waiting | When it began to wait for what it waits for now; without a runner, when it was looked at last |
+| Paused | When its runner stopped or, where that was gone without a word, when its hold on the task ran out. Without a record of either there is no time |
+| Held | When what holds it was recorded |
+| Completed, Failed, Cancelled | Its end |
+| Finished by hand | When a person finished it |
 
 ## The window of the timeline
 
@@ -432,8 +451,8 @@ its log, and the card says of how many it is the last.
 - **One that was not measured**, or not judged, is neither red nor green, and says why.
 - **Nothing was checked**: the errors of the checker (a mistake in the application's file), or why
   its answer cannot be read.
-- **Among the facts**, a line **Guarantees** has the counts, or "None recorded" on a task that has begun
-  and has no run in its log. That is all the page shows of a task without guarantees.
+- **Among the facts**, a line **Guarantees** has the counts. A task with no run in its log has no such
+  line, and the page shows nothing of guarantees.
 
 Every text of a finding is the application's and is drawn as plain text. On a narrow window (under 900
 pixels) the rows are stacked, each with its kind, limit and numbers in one line.

@@ -196,7 +196,9 @@ Every place that says who or what started a task has the mark of its kind and a 
 (their name, **You** for whoever this control room acts as, **Person** where the log has no name), an
 agent (its name, or **Agent**), or an automation (its name). After it stands the way, **CLI** or
 **MCP**, or what the automation started it for: **Schedule**, **Run now**, the number of an issue. The
-whole of it is the title. The page of the task, the lists, the Dashboard, the Inbox, a proposal that is a task and the settings
+title says who or what, and how: "Started by sam · Terminal", and after the dot **Control room**,
+**MCP**, **Schedule**, **Run now**, **Loop** or **Poll**. Beside the state on the page of a task the
+name stands alone, without the mark, and the same words show on hover and focus. The page of the task, the lists, the Dashboard, the Inbox, a proposal that is a task and the settings
 take it from `startWord` of `app/src/data/start.ts`.
 
 ## What is not built yet

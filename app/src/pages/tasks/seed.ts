@@ -50,6 +50,7 @@ const atLeast = (usd: number) => madeUpCost(usd, { notReported: 2 });
 const HELD = {
   kind: "no-agent",
   message: "No agent is named that may do its next turn",
+  since: minutesAgo(5),
 };
 
 /** One row of each kind the list can show, in the order of the design. */

@@ -362,6 +362,8 @@ export interface TaskHoldView {
   kind: string;
   /** What happened and what a person runs. */
   message: string;
+  /** When it began to hold the task. */
+  since: string;
   gateId?: string;
 }
 
@@ -708,6 +710,11 @@ export interface TaskDetailView
   documents: TaskDocumentView[];
   /** What a command stage listed and could not attach, and why; absent when there is nothing. */
   documentsLeftOut?: DocumentLeftOutView[] | undefined;
+  /**
+   * When the log first shows a runner at work on the task since it was started, or since it was
+   * retried last: its run that holds now counts from there. Absent while it shows none.
+   */
+  runSince?: string;
   /** Wall time from `task.created` to the terminal event (to now while it has not finished), waiting included. */
   durationMs: number;
   /**

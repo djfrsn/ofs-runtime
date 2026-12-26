@@ -127,7 +127,9 @@
   color: var(--ofs-status-run);
 }
 
+/* What waits on a person is square, as its mark is. */
 .kit-pill[data-state="warn"] > .kit-pill-dot {
+  border-radius: var(--ofs-radius-3xs);
   color: var(--ofs-status-warn);
 }
 

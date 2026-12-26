@@ -1042,6 +1042,8 @@ export class Executor {
       if (TERMINAL_STATUSES.includes(task.status)) return;
       const pos = this.store.getPosition(taskId);
       at.during = pos.phase.kind;
+      // A turn and a command say that they began; a check is in the log only once it has ended.
+      if (pos.phase.kind === "checks") this.noteTaken(taskId, runner);
       let commit: Commit | undefined;
       try {
         try {
@@ -1172,14 +1174,7 @@ export class Executor {
       commands: this.commands,
       signal,
       stopping,
-      onStep: () =>
-        this.store.transaction(() => {
-          const lease = this.store.leaseOwner(taskId);
-          if (!lease || lease.owner !== runner.owner)
-            throw new LeaseLostError(taskId);
-          if (!runner.started)
-            this.appendRunnerEvent(taskId, runner, "started");
-        }),
+      onStep: () => this.noteTaken(taskId, runner),
     });
     if (result.kind === "done") return true;
     if (result.kind === "failed") {
@@ -1297,6 +1292,17 @@ export class Executor {
       );
       commit.also?.();
       return true;
+    });
+  }
+
+  /** Has the log say that this runner is at work, before work that writes nothing as it begins. */
+  private noteTaken(taskId: string, runner: RunnerState): void {
+    if (runner.started) return;
+    this.store.transaction(() => {
+      const lease = this.store.leaseOwner(taskId);
+      if (!lease || lease.owner !== runner.owner)
+        throw new LeaseLostError(taskId);
+      this.appendRunnerEvent(taskId, runner, "started");
     });
   }
 

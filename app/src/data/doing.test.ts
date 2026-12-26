@@ -232,7 +232,7 @@ test("queued stands alone, or says that no runner is there", () => {
     state: "Queued",
     now: "Runner offline",
   });
-  // Since when a task that was running stands still is not recorded.
+  // Since when a task that was running stands still is said on its own page.
   expect(doing({ kind: "offline" })).toEqual({
     tone: "warn",
     icon: "offline",

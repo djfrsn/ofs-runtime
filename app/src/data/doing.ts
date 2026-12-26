@@ -180,8 +180,8 @@ export const isPaused = ({
   status === "running" && holds.length === 0 && doing?.kind === "offline";
 
 /**
- * Since when no runner is there is recorded nowhere; since when a task is queued is. One that waits
- * for a time keeps the words of that.
+ * A task that was under way says that it is paused, and not since when; one that is queued says how
+ * long it is. One that waits for a time keeps the words of that.
  */
 function offlineWords(task: StandingTask, now: string): NowWords | undefined {
   const said = {

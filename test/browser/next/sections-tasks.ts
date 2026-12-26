@@ -128,7 +128,13 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "start-mark",
     surfaces: PAPER,
-    states: ["chips", "in a line of text", "long text"],
+    states: [
+      "chips",
+      "in a line of text",
+      "beside a state",
+      "beside a state, long text",
+      "long text",
+    ],
   },
   {
     id: "first-use",

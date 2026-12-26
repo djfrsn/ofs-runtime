@@ -230,7 +230,7 @@
   flex-wrap: wrap;
   align-items: center;
   margin: var(--ofs-space-2) 0 0;
-  gap: var(--ofs-space-2);
+  gap: var(--ofs-space-2) var(--ofs-space-3);
 }
 
 /* The start of the request in the place of a title is not set as one. */
@@ -262,6 +262,8 @@
 /* In a row of facts a pill is taller than the line, and the row keeps the line's height. */
 .ofs-fact-row > dd > .kit-pill {
   margin: calc(var(--ofs-space-1) * -1 + var(--ofs-border-width)) 0;
+  /* Its dot has no line of text to stand on. */
+  vertical-align: middle;
 }
 
 /* So is the mark of a pull request: as high as a hand must hit, in a row of the line's height. */
@@ -269,12 +271,6 @@
   margin-block: calc(-1 * var(--ofs-space-2));
   margin-inline-start: calc(-1 * var(--ofs-space-1));
   vertical-align: middle;
-}
-
-.ofs-record-page-facts {
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-  line-height: var(--ofs-line-single);
 }
 
 .ofs-record-page-ticket {

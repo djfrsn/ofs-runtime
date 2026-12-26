@@ -30,15 +30,14 @@ export const StartedBy = z
 
 type Start = z.infer<typeof StartedBy>;
 
+/** How a person or an agent came in, as a label. */
 const VIA = new Map([
-  ["cli", "in a terminal"],
-  ["mcp", "through an agent's session"],
-  ["control-room", "in the control room"],
-  ["poll", "by a poll trigger"],
-  ["runtime", "by the runtime"],
+  ["cli", "Terminal"],
+  ["mcp", "MCP"],
+  ["control-room", "Control room"],
+  ["poll", "Poll"],
+  ["runtime", "Runtime"],
 ]);
-
-const viaWords = (via: string) => VIA.get(via) ?? `through ${via}`;
 
 const AGENTS = new Set(["agent", "delegate"]);
 
@@ -49,10 +48,6 @@ export function startKey(start: Start): string {
   return AGENTS.has(start.by?.kind ?? "") ? "agent" : "manual";
 }
 
-/** `sam in the control room`. */
-const whoWords = (by: { readonly name: string; readonly via: string }) =>
-  `${by.name === "agent" ? "an agent" : by.name} ${viaWords(by.via)}`;
-
 /** The key of what a loop found in the log is made of ids, and says nothing to a reader. */
 const FOUND_IN_LOG = /^p-[0-9a-f]{8}-[0-9a-f]{12}$/;
 
@@ -60,18 +55,19 @@ const FOUND_IN_LOG = /^p-[0-9a-f]{8}-[0-9a-f]{12}$/;
 export const itemWord = (key: string): string | undefined =>
   FOUND_IN_LOG.test(key) ? undefined : key;
 
-/** Which automation started it, and what for. */
-function triggerWords(
-  start: Extract<NonNullable<Start>, { kind: "trigger" }>,
-): string {
-  const { automation, key, cause, by, loop } = start;
-  if (cause === "schedule") return `Started by the schedule of ${automation}`;
-  if (cause === "asked")
-    return `Started by ${automation}, run now${by === undefined ? "" : ` by ${whoWords(by)}`}`;
-  const item = itemWord(key);
-  const from = `Started by the ${loop === undefined ? "poll trigger" : "loop"} ${automation}`;
-  return item === undefined ? from : `${from} for ${item}`;
+/** How an automation came to start it: by its schedule, by hand, as a loop or by its poll. */
+function howOf({
+  cause,
+  loop,
+}: Extract<NonNullable<Start>, { kind: "trigger" }>): string {
+  if (cause === "schedule") return "Schedule";
+  if (cause === "asked") return "Run now";
+  return loop === undefined ? "Poll" : "Loop";
 }
+
+/** `Started by agent · Terminal`: who or what, and how where it is known. */
+const detailOf = (who: string, how?: string) =>
+  `Started by ${who}${how === undefined ? "" : ` · ${how}`}`;
 
 /** The ways in that are worth a word: a page of the control room is where the reader is anyway. */
 const WAYS = new Map([
@@ -104,18 +100,18 @@ export function startWord(start: Start): ShownStart | undefined {
       kind: "automation",
       name: start.automation,
       more: forWhat(start),
-      detail: triggerWords(start),
+      detail: detailOf(start.automation, howOf(start)),
     };
   const { by } = start;
   const kind = startKey(start) === "agent" ? "agent" : "person";
   if (by === undefined)
-    return { kind, name: KIND_WORD[kind], detail: "Started by hand" };
+    return { kind, name: KIND_WORD[kind], detail: detailOf(kind) };
   const named = !NOBODY.has(by.name);
   return {
     kind,
     name: named ? by.name : KIND_WORD[kind],
     // The name of an agent says enough; a person is at one of several places.
     more: named && kind === "agent" ? undefined : WAYS.get(by.via),
-    detail: `Started by ${whoWords(by)}`,
+    detail: detailOf(named ? by.name : kind, VIA.get(by.via) ?? by.via),
   };
 }

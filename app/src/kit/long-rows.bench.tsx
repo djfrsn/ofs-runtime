@@ -12,7 +12,7 @@ const MANUAL: ShownStart = {
   kind: "person",
   name: "sam",
   more: "CLI",
-  detail: "Started by sam in a terminal",
+  detail: "Started by sam · Terminal",
 };
 
 const ROWS: readonly LongRow[] = [
@@ -54,7 +54,7 @@ const ROWS: readonly LongRow[] = [
       kind: "automation",
       name: "issues",
       more: "#7",
-      detail: "Started by the poll trigger issues for 7",
+      detail: "Started by issues · Poll",
     },
     cost: COST,
     at: "2026-01-15T08:42:00.000Z",

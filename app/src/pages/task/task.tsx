@@ -70,7 +70,7 @@ import { useShownStages } from "./shown-stages.ts";
 import { Side } from "./side.tsx";
 import { foldSmall, type SmallSteps, smallStepsOf } from "./small-steps.ts";
 import { SummarySlot, taskViews } from "./slots.tsx";
-import { StartedChip, startedLine } from "./started.tsx";
+import { StartedChip } from "./started.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { EndPills } from "./state.tsx";
 import { LooksFinishedFirst } from "./looks-finished.tsx";
@@ -198,8 +198,10 @@ function Whole(props: {
   readonly evidence: EvidenceData | null;
   readonly messages: MessagesData;
   readonly now: string;
+  /** When the answer of that time came, by this machine's clock. */
+  readonly cameAt: number;
 }) {
-  const { task, blueprint, course, evidence, messages, now } = props;
+  const { task, blueprint, course, evidence, messages, now, cameAt } = props;
   const small = useSmallSteps(task, blueprint, course);
   const entries = useEntries({ ...props, small });
   const views = taskViews(task);
@@ -248,7 +250,7 @@ function Whole(props: {
         }}
         marks={
           <>
-            <EndPills task={task} commit />
+            <EndPills task={task} at={{ now, cameAt }} />
             <StartedChip task={task} />
             {/* The facts, which have it too, are out of sight then. */}
             {oneColumn && delivery !== undefined && (
@@ -256,7 +258,6 @@ function Whole(props: {
             )}
           </>
         }
-        facts={startedLine(task, now)}
         act={<HeadCancel task={task} />}
       />
       <SummarySlot views={views} />
@@ -433,6 +434,7 @@ export function Page(props: PageProps) {
         evidence={evidence.data ?? null}
         messages={messages.data ?? NO_MESSAGES}
         now={task.data.now}
+        cameAt={task.dataUpdatedAt}
       />
     </Content>
   );

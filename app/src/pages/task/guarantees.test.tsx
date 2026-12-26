@@ -181,9 +181,10 @@ test("a narrow page has kept ones as one line without a count beside it", async 
   expect(row?.textContent).toBe("6 guarantees keptEach guarantee");
 });
 
-test("a task without any has only a line among its facts", async () => {
+test("a task without any has no row about them", async () => {
   await open("running");
-  expect(main()).toContain("GuaranteesNone recorded");
+  expect(main()).toContain("Agent time");
+  expect(main()).not.toContain("Guarantees");
   expect(screen.queryByRole("button", { name: "Each guarantee" })).toBeNull();
 });
 

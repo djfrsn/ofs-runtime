@@ -157,7 +157,7 @@ export function attendedHolds(store: Store, taskId: string): TaskHold[] {
   );
   return last.seq < since
     ? []
-    : [{ kind: "no-agent", message: last.payload.reason }];
+    : [{ kind: "no-agent", message: last.payload.reason, since: last.time }];
 }
 
 /**

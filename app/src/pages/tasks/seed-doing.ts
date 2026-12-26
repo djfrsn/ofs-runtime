@@ -169,6 +169,7 @@ const OTHERS: TaskRowView[] = [
       {
         kind: "no-agent",
         message: "No agent is named that may do its next turn",
+        since: minutesAgo(5),
       },
     ],
   }),

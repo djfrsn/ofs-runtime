@@ -29,6 +29,7 @@ const Shown = z.object({
       z.object({
         kind: z.string(),
         message: z.string(),
+        since: z.iso.datetime(),
         gateId: z.string().optional(),
       }),
     )
@@ -68,6 +69,12 @@ async function expectHeld(s: Scratch, kind: string): Promise<void> {
   const [hold] = shown.holds ?? [];
   expect(hold?.kind).toBe("gate-reopened");
   expect(hold?.gateId).toBe(s.gateId);
+  expect(hold?.since).toBe(
+    readValue(
+      s.db,
+      `SELECT json_extract(body, '$.time') FROM events WHERE task_id = '${s.taskId}' AND type = 'gate.reopened'`,
+    ),
+  );
   expect(hold?.message).toContain(`gate ship (${s.gateId})`);
   expect(hold?.message).toContain(kind);
   expect(hold?.message).toContain(`ofs verify ${s.taskId}`);

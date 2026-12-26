@@ -203,8 +203,12 @@ function TimeSoFar(props: {
   return tookText(props.ms + Math.max(0, at - Date.parse(props.startedAt)));
 }
 
-/** How long its agents worked, which is not how long it took: `Ended` says that. */
-function agentTimeFact(task: TaskData, now: string, cameAt: number): FactRow {
+/** How long its agents worked, which is not how long it took: `Ended` says that. None without a time. */
+function agentTimeFact(
+  task: TaskData,
+  now: string,
+  cameAt: number,
+): FactRow | undefined {
   const { agentTime, turnInProgress: turn } = task;
   const label = "Agent time";
   const runs = turn?.runtimeAlive === true;
@@ -220,8 +224,7 @@ function agentTimeFact(task: TaskData, now: string, cameAt: number): FactRow {
         />
       ),
     };
-  if (agentTime === undefined || agentTime.ms === null)
-    return { label, value: <FactNote text="None recorded" /> };
+  if (agentTime === undefined || agentTime.ms === null) return undefined;
   const { ms, notRecorded } = agentTime;
   if (notRecorded === 0) return { label, value: hoursText(ms) };
   const silent = notRecorded === 1 ? "one turn" : `${notRecorded} turns`;
@@ -303,7 +306,8 @@ function costFacts(task: TaskData, now: string, cameAt: number) {
         </>
       ),
     });
-  rows.push(agentTimeFact(task, now, cameAt));
+  const agentTime = agentTimeFact(task, now, cameAt);
+  if (agentTime !== undefined) rows.push(agentTime);
   return rows;
 }
 

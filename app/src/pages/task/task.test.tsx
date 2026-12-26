@@ -129,13 +129,13 @@ test("Metadata: the agent time stands after the cost, in minutes under an hour a
   expect(fact("Agent time")).toBe("1.4h");
 });
 
-test("Metadata: a turn that recorded no time is said, and a task without a turn has no time, not a zero", async () => {
+test("Metadata: a turn that recorded no time is said, and a task without a turn has no row, not a zero", async () => {
   await open("failed");
   expect(fact("Agent time")).toBe("≥ 34m · one turn recorded no time");
   for (const state of ["queued", "starting"]) {
     cleanup();
     await open(state);
-    expect(fact("Agent time")).toBe("None recorded");
+    expect(screen.queryByText("Agent time", { selector: "dt" })).toBeNull();
   }
 });
 
@@ -182,7 +182,7 @@ test("a cancelled task has its board's retry, and is not marked resolved from it
   expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
 });
 
-test("the pill of a failed task has a round dot, in the head and among the facts, and no other state's has", async () => {
+test("the pill of a state has a dot, in the head and among the facts, and that of a held task its mark", async () => {
   await open("failed");
   expect(document.querySelectorAll(".kit-pill-dot")).toHaveLength(2);
   cleanup();
@@ -196,7 +196,7 @@ test("a failed task that is resolved has no way to resolve it again", async () =
   cleanup();
   await open("resolved");
   expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
-  expect(main()).toContain("Finished by hand ·c41a9b2Person: sam · CLI");
+  expect(main()).toContain("Finished by hand 2m ago ·c41a9b2Person: sam");
 });
 
 test("what happened takes rows from more than one source, each at its own time", () => {
@@ -317,13 +317,13 @@ test("the page says who started the task with the mark of its kind, wherever it 
   const marks = screen
     .getByRole("main")
     .querySelectorAll("[data-start=person]");
-  // After its state, in the line under its name, and among its facts.
-  expect(marks).toHaveLength(3);
-  expect(main()).toContain("Started by Person: sam · CLI · 1h ago");
+  // Among its facts; the chip after its state has the name alone.
+  expect(marks).toHaveLength(1);
+  expect(main()).toContain("Started byPerson: sam · CLI");
   cleanup();
   await open("queued");
   expect(
     screen.getByRole("main").querySelectorAll("[data-start=automation]"),
-  ).toHaveLength(3);
+  ).toHaveLength(1);
   expect(main()).toContain("Automation: nightly-issues · issue 214");
 });

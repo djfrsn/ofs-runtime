@@ -63,7 +63,7 @@ test.each([
     "finished-by-hand",
     "Moved it to sam/search-index in example-org/storefront, at commit 9f2c1d7.",
   ],
-  ["finished-by-hand", "Finished by hand ·9c41e7a"],
+  ["finished-by-hand", "Finished by hand 2m ago ·9c41e7a"],
   [
     "finished-by-hand",
     "It counts as finished, with help.The task failed: the check unit-tests failed 3 times.",

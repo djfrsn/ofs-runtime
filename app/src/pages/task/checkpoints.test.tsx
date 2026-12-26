@@ -198,7 +198,7 @@ test("a gate an answer approved ahead is listed as that, once, and leads to the 
 test("a task told to run to a checkpoint says how far while it runs", async () => {
   await open("running-to-checkpoint");
   expect(fact("Run to")).toBe("reviewed · said at approve-plan");
-  expect(fact("Checkpoints")).toBe("None reached yet");
+  expect(screen.queryByText("Checkpoints", { selector: "dt" })).toBeNull();
   expect(path()).toEqual(
     expect.arrayContaining([
       ["ahead", expect.stringMatching(/^built.*checkpoint$/)],

@@ -139,6 +139,7 @@ const Visit = z.object({
 const Hold = z.object({
   kind: z.string(),
   message: z.string(),
+  since: z.string().optional(),
   gateId: z.string().optional(),
 });
 
@@ -252,6 +253,8 @@ const Task = z.object({
       headCommit: z.string().optional(),
     }),
   ),
+  /** When a runner was first at work on it since it was started or retried; an older server does not say. */
+  runSince: z.string().optional(),
   durationMs: z.number(),
   /** How long its agent turns took together. A server of an older version does not say. */
   agentTime: z

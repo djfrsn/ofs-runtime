@@ -149,10 +149,10 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
   // The state's mark stands at the start of the row, and not a second time in its words.
   expect(needs().querySelector(".kit-pill .kit-mark")).toBeNull();
   expect(within(needs()).getByText("issues · #60").parentElement?.title).toBe(
-    "Started by the poll trigger issues for #60",
+    "Started by issues · Poll",
   );
   expect(within(needs()).getAllByText("Person")[0]?.parentElement?.title).toBe(
-    "Started by hand",
+    "Started by person",
   );
   // The two that are not built are off; the retry works.
   const off = within(needs())

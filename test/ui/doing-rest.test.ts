@@ -45,6 +45,29 @@ const cancel = (task: Script) =>
     },
   });
 
+const underWayAt910 = (task: Script) => {
+  task.go(910);
+  task.write({ type: "runner.started", payload: { runner: "r.1" } });
+  task.step("running", turnAt("implement"));
+};
+
+const taken = (task: Script, minutes: number) => {
+  task.go(minutes);
+  task.write({ type: "runner.started", payload: { runner: "r.1" } });
+};
+const retried = (task: Script, minutes: number) => {
+  task.go(minutes);
+  task.write({
+    type: "task.retried",
+    payload: {
+      by: "human",
+      channel: "cli",
+      previousFailure: "",
+      position: { stack: [], phase: turnAt("implement") },
+    },
+  });
+};
+
 describe("a task nobody works on", () => {
   it("says which usage limit its agent is at, and until when only where that is known", async () => {
     const limited = (resetsAt?: string) =>
@@ -133,6 +156,31 @@ describe("a task nobody works on", () => {
       task.turn("implement");
     });
     expect(await home.doing(id)).toEqual({ kind: "offline" });
+  });
+
+  it("says since when no runner has a task that was under way: its stop, or the end of its hold", async () => {
+    const stopped = await home.task("Stopped", (task) => {
+      underWayAt910(task);
+      task.go(920);
+      task.write({
+        type: "runner.stopped",
+        payload: { runner: "r.1", status: "running" },
+      });
+    });
+    expect(await home.doing(stopped)).toEqual({
+      kind: "offline",
+      since: at(920),
+    });
+    // Its runner was gone without a word: it had the task for the hour of its lease.
+    const gone = await home.task("Gone", (task) => {
+      underWayAt910(task);
+      task.runs();
+      task.go(980);
+    });
+    expect(await home.doing(gone)).toEqual({
+      kind: "offline",
+      since: at(970),
+    });
   });
 });
 
@@ -230,5 +278,75 @@ describe("a task that ended", () => {
     });
     home.startRunner();
     expect(await home.doing(again)).toBeUndefined();
+  });
+});
+
+describe("when the run of a task began", () => {
+  const read = async (id: string) =>
+    (await json<TaskResponse>(home.port, `/api/task/${id}`)).task;
+  /** A run whose first step is a turn: `runner.started` comes with the commit of that step. */
+  const turned = (task: Script, from: number, to: number) => {
+    task.go(from);
+    task.turn("implement");
+    task.go(to);
+    task.ended("implement");
+    taken(task, to);
+    task.step("running", turnAt("implement"));
+  };
+  const failedThenRetried = (task: Script) => {
+    turned(task, 1400, 1410);
+    task.step("failed", turnAt("implement"));
+    retried(task, 1420);
+  };
+
+  it("is when a runner was first at work, not when it was made or taken again", async () => {
+    const id = await home.task("Taken twice", (task) => {
+      task.go(1300);
+      turned(task, 1310, 1320);
+      taken(task, 1340);
+    });
+    expect((await read(id)).runSince).toBe(at(1310));
+  });
+
+  it("is that of the last retry: nothing while it waits, and its turn as soon as that runs", async () => {
+    const waits = await read(await home.task("Retried", failedThenRetried));
+    expect(waits.status).toBe("queued");
+    expect(waits.runSince).toBeUndefined();
+
+    const id = await home.task("Works again", (task) => {
+      failedThenRetried(task);
+      task.go(1425);
+      task.turn("implement");
+      task.runs([]);
+      task.go(1465);
+    });
+    const works = await read(id);
+    expect(works).toMatchObject({ status: "running", runSince: at(1425) });
+    expect(works.turnInProgress?.startedAt).toBe(at(1425));
+    const now = await json<{ status: string }>(
+      home.port,
+      `/api/task/${id}/now`,
+    );
+    expect(now.status).toBe("running");
+  });
+
+  it("stays that of the turn once its step is committed", async () => {
+    const id = await home.task("Went on", (task) => {
+      failedThenRetried(task);
+      turned(task, 1470, 1510);
+    });
+    expect(await read(id)).toMatchObject({
+      status: "running",
+      runSince: at(1470),
+    });
+  });
+
+  it("does not make a task run whose runner left before the first step ended", async () => {
+    const id = await home.task("Left again", (task) => {
+      failedThenRetried(task);
+      task.go(1520);
+      task.turn("implement");
+    });
+    expect((await read(id)).status).toBe("queued");
   });
 });

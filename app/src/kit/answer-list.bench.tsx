@@ -29,7 +29,7 @@ const ROWS: readonly AnswerRow[] = [
       kind: "agent",
       name: "Agent",
       more: "MCP",
-      detail: "Started by an agent through an agent's session",
+      detail: "Started by agent · MCP",
     },
   }),
   row("t-2", {
@@ -45,7 +45,7 @@ const ROWS: readonly AnswerRow[] = [
       kind: "automation",
       name: "nightly",
       more: "Schedule",
-      detail: "Started by the schedule of nightly",
+      detail: "Started by nightly · Schedule",
     },
     at: hoursAgo(3),
   }),

@@ -139,20 +139,16 @@ export function checkpointFacts(data: TaskCheckpointsData): FactRow[] {
       ),
     });
   }
-  rows.push({
-    label: "Checkpoints",
-    value:
-      reached.length === 0 ? (
-        <FactNote text="None reached yet" />
-      ) : (
-        reached.map((name, at) => (
-          <span key={name}>
-            {at > 0 && ", "}
-            <FactCode text={name} />
-            {name === stop?.checkpoint ? " stopped here" : " passed"}
-          </span>
-        ))
-      ),
-  });
+  if (reached.length > 0)
+    rows.push({
+      label: "Checkpoints",
+      value: reached.map((name, at) => (
+        <span key={name}>
+          {at > 0 && ", "}
+          <FactCode text={name} />
+          {name === stop?.checkpoint ? " stopped here" : " passed"}
+        </span>
+      )),
+    });
   return rows;
 }

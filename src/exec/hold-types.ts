@@ -89,6 +89,8 @@ export interface TaskHold {
   kind: "gate-reopened" | "no-agent";
   /** What happened and what a person runs. */
   message: string;
+  /** When it began to hold the task. */
+  since: string;
   /** The gate, for `gate-reopened`. */
   gateId?: string;
 }

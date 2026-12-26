@@ -76,7 +76,7 @@ const Facts = z.discriminatedUnion("kind", [
     resetsAt: z.string().optional(),
   }),
   z.object({ kind: z.literal("gate"), since, question: z.string() }),
-  z.object({ kind: z.literal("offline") }),
+  z.object({ kind: z.literal("offline"), since: since.optional() }),
   z.object({
     kind: z.literal("check-failed"),
     name: z.string(),

@@ -18,6 +18,7 @@ import { titleOf, type UiContext } from "../context.js";
 import type { FactoryIndex } from "../index-cache.js";
 import type { DoingFacts } from "./doing-facts.js";
 import type { AgainView, CallNowView, TaskDoingView } from "./doing-types.js";
+import { leftSince } from "./run-times.js";
 
 /** What is read once for all the tasks of an answer, and only when one of them needs it. */
 export interface Moment {
@@ -298,8 +299,11 @@ export function withoutRunner({ store, task, moment }: Runnable): boolean {
 }
 
 function runningAt(asked: Asked): TaskDoingView | undefined {
-  const { task, index } = asked;
-  if (withoutRunner(asked)) return { kind: "offline" };
+  const { store, task, index } = asked;
+  if (withoutRunner(asked)) {
+    const since = leftSince(store, task.id);
+    return { kind: "offline", ...(since !== undefined && { since }) };
+  }
   const { openTurn } = index.task(task.id);
   const waits = machineAt(asked, openTurn !== undefined);
   if (waits !== undefined) return waits;

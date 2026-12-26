@@ -69,8 +69,8 @@ export type TaskDoingView =
     })
   /** A gate is open. */
   | (Since & { kind: "gate"; question: string })
-  /** No runner is there to go on with it. */
-  | { kind: "offline" }
+  /** No runner is there to go on with it; `since`: of one that was under way, where it is recorded. */
+  | { kind: "offline"; since?: string }
   /** It failed because this check did not pass in any of its attempts. */
   | { kind: "check-failed"; name: string; attempts: number }
   /** Somebody cancelled it. */
