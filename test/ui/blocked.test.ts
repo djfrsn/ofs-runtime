@@ -113,8 +113,8 @@ it("a gate the factory opens by itself waits on a person, once, also where the w
     blocked: undefined,
     counted: 0,
     waiting: [taskId],
-    // The page of the task still has the worker's question.
-    gates: [gateId],
+    // The page of the task draws it as the gate it is, and not as the worker's question.
+    gates: [],
   });
   // What the sidebar counts.
   const overview: OverviewResponse = JSON.parse(

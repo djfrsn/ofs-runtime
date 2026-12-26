@@ -16,6 +16,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { askedWords } from "./asked-words.ts";
+import { blockedPath } from "./blocked.tsx";
 import { ACTING_STATES } from "./seed-acting.ts";
 import { made, RUNNING, WAITING } from "./seed.ts";
 
@@ -174,6 +175,30 @@ test("an agent's question has its recommendation and its reasons in rows of thei
   await open("question-parts");
   expect(asks()).toMatch(/^Should the nightly job build from orders/);
   expect(rows().slice(0, 2)).toEqual(["Recommended", "Why it stopped"]);
+});
+
+test("AC5: a ship gate the worker asked for early has the rows of a ship gate", async () => {
+  const { say } = await open("question-ship");
+  const openGates = WAITING.openGates.map((one) => ({
+    ...one,
+    stage: "implement",
+    question:
+      "Reason: Main had moved.\n\nThe landing failed and is mended. Ship it again?",
+    presented: "",
+  }));
+  const task = `/api/task/${WAITING.id}`;
+  await say(
+    new Map([
+      [task, made({ ...WAITING, openGates }).answers.get(task) ?? {}],
+      // The server names only the gates that block, as `test/ui/blocked.test.ts` has it.
+      [blockedPath(WAITING.id), { gates: [] }],
+    ]),
+  );
+  expect(asks()).toBe("Ship it again?");
+  expect(rows()).toEqual(
+    expect.arrayContaining(["Context", "Review", "Criteria", "Checks"]),
+  );
+  expect(rows()).not.toContain("Reason");
 });
 
 test("an agent's question that is one text is shown as that, once, and is answered in words", async () => {

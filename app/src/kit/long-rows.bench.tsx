@@ -212,6 +212,27 @@ const pulls = [
   ...long.slice(0, 1).map((row) => ({ ...row, id: "long", pull: LONG_PULL })),
 ];
 
+/** All that a row can say at once, beside the time it goes on: the least of it is cut first. */
+const crowded = ROWS.slice(2, 3).map(
+  ({ guarantees: _none, ...row }): LongRow => ({
+    ...row,
+    text: "Keep the index of the archive in step with the orders of the day",
+    ticket: "X-archive-index",
+    mark: "queued",
+    state: "Waiting for next attempt",
+    stepIns: 12,
+    pill: {
+      state: "none",
+      word: "Waiting for next attempt",
+      when: "Tries again 14:30",
+      detail: "The forge did not answer",
+    },
+    place: { text: "Wait for review" },
+    pull: EACH_PULL[0],
+    cost: "≥ $16.20",
+  }),
+);
+
 const many = Array.from({ length: 250 }, (_, round) =>
   ROWS.map((row, at) => ({
     ...row,
@@ -232,6 +253,7 @@ const LONG_ROWS_STATES: readonly BenchState[] = [
   { name: "Pointed at, complete", draw: pointedAt("5") },
   { name: "Pointed at, failed", draw: pointedAt("6") },
   { name: "Pull requests", draw: listOf(pulls) },
+  { name: "Crowded, with a retry time", draw: listOf(crowded) },
   { name: "Two thousand rows", only: "window", draw: listOf(many) },
 ];
 

@@ -12,7 +12,8 @@ task; what arrives moves nothing. It has two columns, the left one at most 780 w
 The page is as high as the page area, and only [the timeline scrolls](#the-window-of-the-timeline): the
 title, the right column and the box of a reply stay in place. The timeline is at least 320 high: where
 the page area has less room for it the page scrolls too, and the box of a reply, or what the task asks,
-stays in sight at its bottom. The Evidence view, and what opens in the
+stays in sight at its bottom. What the task asks stands right under a timeline that is lower than its
+room: the timeline is then as high as its rows. The Evidence view, and what opens in the
 place of the timeline, scroll in the same place. A right column higher than the page scrolls by itself.
 In a window under 1220 pixels the page has one column, and the right one begins under the box of a
 reply, where the page area scrolls to it.
@@ -25,7 +26,7 @@ On the left, from top to bottom:
   **Running**, **Paused** in place of it while no runner
   is there, **Starting** while a runner has taken
   it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
-  **Blocked** where its worker asked for the gate, and
+  **Blocked** at a gate that opens only when its worker asks, and
   what it waits for where it is to run a step again: **Waiting for landing slot**), with [the only time of the line](#the-time-of-a-state); a pill
   **Resolved** when the runner found its work in the target branch; a chip with the name of who or
   what started it; and its ticket. While the pointer or the focus is on the chip, and after a press, it
@@ -235,7 +236,7 @@ the timeline is in sight over the question.
 | What is asked | The question | The rows |
 | --- | --- | --- |
 | A gate of the blueprint | Its last sentence where that ends with a question mark, else its first. The rest is the row **Context**, in the lines and with the marks it was written in: a gate's text is no Markdown | **Built** (what the last stage with a commit says it did), **Review** (verdict, risk, reviewer, findings), what the stage gave the gate, **Criteria** and **Checks** (those of the pull request, or the ones the runtime ran) |
-| What a worker asked in the middle of its work (`/api/task/<id>/blocked` names its gates) | The same | The parts its text names, such as "Recommended:" or "Why it stopped:" at the start of a line, and **Commits**. A text that names none is shown as it is, open |
+| What a worker asked in the middle of its work, at a gate that opens only when it asks (`/api/task/<id>/blocked` names those). One the factory opens by itself is a gate of the blueprint, also where the worker asked for it early | The same | The parts its text names, such as "Recommended:" or "Why it stopped:" at the start of a line, and **Commits**. A text that names none is shown as it is, open |
 | A task that failed, until it is retried or settled | The check that failed and its stage | **Reason**, **Last attempt** with how many of how many, **Before that**, and **Kept**: the commits, or the branch |
 | A task that stopped at a checkpoint | **Reached checkpoint** and its name | **Ran** and **Still ahead** ([below](#at-a-checkpoint)) |
 

@@ -329,7 +329,7 @@ export const IN_STATES: TaskRowView[] = [
 
 export const WITH_STATES = answers(answerOf(IN_STATES));
 
-/** One of each kind, and one that a loop started for a commit and that waits for its next attempt. */
+/** One of each kind, and one that a loop started for a commit and that waits for its next attempt after people stepped in. */
 export const LONG_FACTS = answers(
   answerOf([
     task("heal", 9, {
@@ -339,6 +339,8 @@ export const LONG_FACTS = answers(
       stage: "wait-for-ci",
       retryDueAt: minutesAgo(-12),
       rework: 2,
+      stepIns: 2,
+      pull: RUNNING,
       startedBy: {
         kind: "trigger",
         automation: "self-healing",

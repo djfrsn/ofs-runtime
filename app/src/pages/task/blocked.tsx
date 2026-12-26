@@ -1,6 +1,7 @@
 /**
  * A gate the worker asked for itself, because it needs a decision (`GET /api/task/<id>/blocked`):
- * which of the open gates are. A server without the route, or one that does not answer it, is read
+ * which of the open gates are. One the factory opens by itself is none, also where the worker asked
+ * for it early. A server without the route, or one that does not answer it, is read
  * as naming none.
  */
 import { queryOptions, useQuery } from "@tanstack/react-query";
@@ -34,7 +35,7 @@ const blockedQuery = (ask: Ask, factory: string, id: string) =>
     meta: { follows: [{ factory, kind: `task:${id}` }] },
   });
 
-/** Whether the worker of the gate's stage asked for it. */
+/** Whether the gate is a question of the worker of its stage. */
 export function useAsked(task: TaskData, gate: OpenGateData): boolean {
   const { ask } = useServices();
   const { data = NONE } = useQuery(blockedQuery(ask, task.factory.id, task.id));

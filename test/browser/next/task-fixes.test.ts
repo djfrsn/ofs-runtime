@@ -50,6 +50,10 @@ async function shoot(page: Page, name: string) {
   await settled(page);
 }
 
+/** How high the window is with all of its rows in sight. */
+const allOf = (page: Page) =>
+  page.evaluate<number>("document.querySelector('.ofs-window').scrollHeight");
+
 /** The part of the window that is drawn between the top bar and what is docked under it. */
 async function inSight(page: Page, docked: string) {
   const area = await boxOf(page, ".ofs-window");
@@ -83,12 +87,13 @@ describe("the timeline in a low window", () => {
     ["question-ship", ".ofs-question"],
     ["waiting", ".ofs-question"],
   ])(
-    "%s: it is at least 320 px, the page scrolls to all of it, and %s stays in sight",
+    "%s: it is at least 320 px or as high as its rows, the page scrolls to all of it, and %s stays in sight",
     async (state, docked) => {
       await at(state, OWNER, async (page) => {
-        expect(
-          (await boxOf(page, ".ofs-window")).height,
-        ).toBeGreaterThanOrEqual(LEAST);
+        const { height } = await boxOf(page, ".ofs-window");
+        // A question stands right under rows that are lower than that.
+        if (docked !== ".ofs-question" || height < (await allOf(page)))
+          expect(height).toBeGreaterThanOrEqual(LEAST);
         await expectDocked(page, docked, OWNER.height);
         await shoot(page, `low-${state}`);
         // Nothing of it is over the page's start before, nor under the box at its end.

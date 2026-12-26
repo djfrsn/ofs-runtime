@@ -222,9 +222,15 @@
   color: var(--ofs-ink-500);
 }
 
-/* With the time it goes on it may be longer than a card is wide: it takes a second line then. */
-.ofs-board-facts > .ofs-long-plain > .kit-pill-word {
+/* It may be longer than a card is wide: it takes a second line then. */
+.ofs-board-facts > .ofs-long-plain > :is(.kit-pill-word, .ofs-long-when) {
   white-space: normal;
+}
+
+/* With the time it goes on it is one text, which breaks where a text does, and not two side by side. */
+.ofs-board-facts > .ofs-long-plain:has(> .ofs-long-when) {
+  display: block;
+  align-content: center;
 }
 
 .ofs-board-facts > .kit-chip {

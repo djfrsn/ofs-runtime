@@ -83,7 +83,6 @@ test.each([
   ["review-loop", "Review skipped"],
   ["landing", "landing: in the merge queue"],
   ["landing", "Runs again in1m "],
-  ["landing", "No agent is running. Waiting costs nothing."],
   ["command-ran", "Unit testsruntime38s"],
   // Beside what happened: the facts the course gives.
   [
@@ -104,6 +103,12 @@ test.each([
   fireEvent.click(screen.getByRole("tab", { name: "Metadata" }));
   await pass();
   expect(page + main()).toContain(words);
+});
+
+test("AC2: a wait does not say that nothing runs or costs", async () => {
+  await open("landing");
+  expect(main()).toContain("Runs again in");
+  expect(main()).not.toMatch(/no agent is running|costs nothing/i);
 });
 
 test("a state of before has no course: its rows are as they were", async () => {

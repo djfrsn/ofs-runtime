@@ -6,6 +6,10 @@
   --ofs-size-long-name-states: 200px;
   /* The least of a pill and of how a task began, where a row is short of room: a mark. */
   --ofs-size-long-start: 28px;
+  /* The least of the word of a state before the time it goes on: its first letter, and that it is cut. */
+  --ofs-size-long-word: 24px;
+  /* How much sooner than what stands beside it a part is cut: as good as all of it before that. */
+  --ofs-shrink-long-facts: 1000;
   /* A row's name, and at its end what it cost and how old it is. */
   --ofs-text-long-name: 400 0.90625rem / 1.5 var(--ofs-font-sans); /* 14.5px */
   --ofs-text-long-figure:

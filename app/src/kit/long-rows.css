@@ -202,19 +202,24 @@
 }
 
 /*
- * In a wide window a row is one line: its facts have all the room but the least of the name. Where
- * that is too little for them, its state is cut least. In a narrower window they go under the name,
- * whole.
+ * In a wide window a row is one line. The facts have all the room but the least of the name, and
+ * where that is too little how it began and where it stands are cut first, then the word of the
+ * state, and never when it goes on. Only a row whose facts are at their least takes from the name,
+ * so they never lie over it. In a narrower window they go under the name, whole.
  */
 @container style(not (--ofs-bar-two: 1)) {
   .ofs-long-link {
-    display: grid;
-    grid-template-columns:
-      auto minmax(var(--ofs-size-long-name-states), 1fr)
-      minmax(0, max-content);
+    flex-wrap: nowrap;
+  }
+
+  .ofs-long-text,
+  .ofs-long-link:has(.ofs-state-marks) > .ofs-long-text {
+    flex: 1 1 var(--ofs-size-long-name-states);
   }
 
   .ofs-long-facts {
+    min-width: auto;
+    flex: 0 var(--ofs-shrink-long-facts) auto;
     flex-wrap: nowrap;
     margin-inline-start: 0;
   }
@@ -223,19 +228,29 @@
     flex: none;
   }
 
-  .ofs-long-facts > .kit-pill {
+  /* As a grid each can say how narrow it gets: a flex box would ask for the room of its whole word. */
+  .ofs-long-facts > :is(.kit-pill, .ofs-start-chip) {
+    display: inline-grid;
     overflow: hidden;
     min-width: var(--ofs-size-long-start);
     flex-shrink: 1;
+    grid-template-columns: minmax(0, max-content);
   }
 
-  .ofs-long-facts > .kit-pill[data-mono="true"] {
-    flex-shrink: 3;
+  .ofs-long-facts > .kit-pill:has(> .ofs-long-when) {
+    overflow: visible;
+    min-width: auto;
+    grid-template-columns:
+      minmax(var(--ofs-size-long-word), max-content)
+      max-content;
   }
 
-  .ofs-long-facts > .ofs-start-chip {
-    min-width: var(--ofs-size-long-start);
-    flex-shrink: 5;
+  .ofs-long-facts > :is(.kit-pill, .ofs-start-chip):has(> svg) {
+    grid-template-columns: max-content minmax(0, max-content);
+  }
+
+  .ofs-long-facts > :is(.kit-pill[data-mono="true"], .ofs-start-chip) {
+    flex-shrink: var(--ofs-shrink-long-facts);
   }
 }
 

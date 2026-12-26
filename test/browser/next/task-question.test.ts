@@ -61,6 +61,35 @@ async function expectInSight(page: Page, { height }: { height: number }) {
   }
 }
 
+describe("where it stands in a high window", () => {
+  it.each([
+    { width: 1220, height: 1300 },
+    { width: 2000, height: 1300 },
+  ])(
+    "AC1: under a timeline of one stage it stands right under the rows, $width wide",
+    async (size) => {
+      await at("waiting", size, async (page) => {
+        const gap = async () => {
+          const rows = await boxOf(page, ".ofs-window-list");
+          return (await boxOf(page, BOX)).y - (rows.y + rows.height);
+        };
+        expect(await gap()).toBeGreaterThan(0);
+        expect(await gap()).toBeLessThan(40);
+        // It goes down with the rows that open over it, and back.
+        const was = (await boxOf(page, BOX)).y;
+        const earlier = page.getByRole("button", { name: /earlier stages$/ });
+        await earlier.click();
+        await expect
+          .poll(async () => (await boxOf(page, BOX)).y)
+          .toBeGreaterThan(was);
+        expect(await gap()).toBeLessThan(40);
+        await earlier.click();
+        await expect.poll(async () => (await boxOf(page, BOX)).y).toBe(was);
+      });
+    },
+  );
+});
+
 describe("what a task asks", () => {
   it.each([
     "question-ship",

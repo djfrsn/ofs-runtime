@@ -112,6 +112,24 @@ const BOARD_STATES: readonly BenchState[] = [
     },
     { id: "b", name: UNBROKEN, cards: [] },
   ]),
+  state("a long wait", [
+    {
+      id: "a",
+      name: "Implement",
+      cards: ["Waiting", "Waiting for next attempt"].map((word) =>
+        card(word, "price-rounding", {
+          mark: "queued",
+          state: word,
+          pill: {
+            state: "none",
+            word,
+            when: "Tries again 14:30",
+            detail: "The forge did not answer",
+          },
+        }),
+      ),
+    },
+  ]),
   state("pull requests", [
     {
       id: "a",

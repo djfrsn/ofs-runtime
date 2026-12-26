@@ -50,6 +50,25 @@ function heldAt(area: HTMLElement): Held | undefined {
   return endOf(area) - area.scrollTop <= NEAR ? "end" : undefined;
 }
 
+/**
+ * Says at the tabs the window is in how high what is in it is, and how high the tabs are with all of
+ * that in sight. Where a question stands under them they get no higher (`record.css`), so that it
+ * follows what it is about. The view that leaves is not drawn, and says nothing.
+ */
+function sayHeight(area: HTMLElement, rows: HTMLElement) {
+  const tabs = area.closest<HTMLElement>(".kit-tabs-root");
+  if (tabs === null || area.offsetHeight === 0) return;
+  const { paddingTop, paddingBottom } = getComputedStyle(area);
+  const all = Math.ceil(
+    rows.getBoundingClientRect().height +
+      Number.parseFloat(paddingTop) +
+      Number.parseFloat(paddingBottom),
+  );
+  const around = tabs.offsetHeight - area.offsetHeight;
+  tabs.style.setProperty("--ofs-window-rows", `${all}px`);
+  tabs.style.setProperty("--ofs-window-tabs", `${around + all}px`);
+}
+
 /** The row at the top of what is seen, and how far under the window's edge it begins. */
 interface Reading {
   readonly row: Element;
@@ -66,22 +85,33 @@ function readingIn(area: HTMLElement): Reading | undefined {
 }
 
 /** Something else of a page that scrolls in the same place: one view of it, from its beginning. */
-export const ScrollWindow = (props: {
+export function ScrollWindow(props: {
   readonly label: string;
   /** Beside the window of a page: as high as what is in it, up to a few rows. */
   readonly low?: boolean;
   readonly children: ReactNode;
-}) => (
-  <div
-    className="ofs-window"
-    data-low={props.low}
-    role="region"
-    aria-label={props.label}
-    tabIndex={0}
-  >
-    {props.children}
-  </div>
-);
+}) {
+  const area = useRef<HTMLDivElement>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  useResized(area, rows, () => {
+    if (area.current !== null && rows.current !== null)
+      sayHeight(area.current, rows.current);
+  });
+  return (
+    <div
+      ref={area}
+      className="ofs-window"
+      data-low={props.low}
+      role="region"
+      aria-label={props.label}
+      tabIndex={0}
+    >
+      <div ref={rows} className="ofs-window-list">
+        {props.children}
+      </div>
+    </div>
+  );
+}
 
 /** Scrolls to the newest, and gives the window the focus: the button that had it goes there. */
 function goToNewest(area: HTMLElement) {
@@ -324,6 +354,7 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
   useResized(area, list, () => {
     const box = area.current;
     if (box === null) return;
+    if (list.current !== null) sayHeight(box, list.current);
     // What stands over it may be read only now, and is higher then.
     if (sought.current?.isConnected === true) {
       toTopOf(box, sought.current);

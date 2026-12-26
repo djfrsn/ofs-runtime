@@ -1,7 +1,7 @@
 /**
  * A stage that waits to run its command again, as a card among what happened: what it waits for,
  * when its next run is due and when the waiting ends, the runs so far, the last of them, and the
- * places of what the control room cannot say or do about a wait yet.
+ * places of what the control room cannot say about a wait yet.
  */
 import type { ReactNode } from "react";
 import { RecordIcon } from "./record-icon.tsx";
@@ -196,35 +196,4 @@ export const WaitNote = (props: { readonly children: ReactNode }) => (
     <RecordIcon name="info" />
     <span>{props.children}</span>
   </p>
-);
-
-/** The foot: what the waiting costs, and what a person can do about it. */
-export const WaitFoot = (props: {
-  readonly text: string;
-  readonly children?: ReactNode;
-}) => (
-  <div className="ofs-wait-foot">
-    <span>{props.text}</span>
-    {props.children}
-  </div>
-);
-
-/** A button of the foot that cannot be worked yet. */
-export const WaitOff = (props: {
-  readonly text: string;
-  readonly about: string;
-  readonly look: "quiet" | "plain";
-}) => (
-  <Tooltip text="Not built yet">
-    <button
-      type="button"
-      className="ofs-wait-off"
-      data-look={props.look}
-      aria-disabled="true"
-    >
-      {props.look === "plain" && <RecordIcon name="clock" />}
-      {props.text}
-      <span className="kit-spoken">: {props.about}</span>
-    </button>
-  </Tooltip>
 );

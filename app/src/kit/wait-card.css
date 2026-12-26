@@ -354,50 +354,6 @@
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
-.ofs-wait-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ofs-space-2);
-}
-
-.ofs-wait-foot > span {
-  flex: 1 1 var(--ofs-size-wait-foot);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-micro);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-wait-off {
-  display: inline-flex;
-  height: var(--ofs-size-wait-button);
-  box-sizing: border-box;
-  align-items: center;
-  margin: 0;
-  padding: var(--ofs-pad-wait-button-quiet);
-  border: 0;
-  border-radius: var(--ofs-radius-md);
-  background: transparent;
-  color: var(--ofs-ink-disabled);
-  cursor: default;
-  font: var(--ofs-text-lead);
-  font-weight: var(--ofs-text-label-weight);
-  gap: var(--ofs-size-wait-button-gap);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-wait-off[data-look="plain"] {
-  padding: var(--ofs-pad-wait-button);
-  border: var(--ofs-border-width) solid var(--ofs-line-group);
-  background: var(--ofs-surface-card);
-}
-
-.ofs-wait-off > .kit-icon {
-  width: var(--ofs-size-banner-icon);
-  height: var(--ofs-size-banner-icon);
-  stroke-width: var(--ofs-size-icon-line-fine);
-}
-
 /* On a phone a long name of a check is on as many lines as it needs. */
 @container style(--ofs-phone: 1) {
   .ofs-wait-chip {

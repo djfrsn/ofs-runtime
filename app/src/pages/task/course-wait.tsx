@@ -11,7 +11,6 @@ import {
   WaitBar,
   WaitCard,
   WaitChip,
-  WaitFoot,
   WaitLast,
   WaitLead,
   WaitNote,
@@ -306,7 +305,6 @@ function Waiting(props: WaitingProps) {
         If the runner restarts, this wait goes on at the recorded time. One that
         came due meanwhile happens once, when the runner is back.
       </WaitNote>
-      <WaitFoot text="No agent is running. Waiting costs nothing." />
     </WaitCard>
   );
 }

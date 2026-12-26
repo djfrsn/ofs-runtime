@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
 import { colour, inEachScheme, settled, style } from "./support.js";
-import { type Box, boxesOf, endOf, rightOf } from "./tasks-support.js";
+import { type Box, boxesOf, endOf, firstOf, rightOf } from "./tasks-support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -137,12 +137,6 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
   });
 });
 
-async function firstOf(found: Promise<Box[]>): Promise<Box> {
-  const [box] = await found;
-  if (box === undefined) throw new Error("it is not drawn");
-  return box;
-}
-
 const middle = ({ x, width }: Box) => Math.round(x + width / 2);
 
 /** The state in a window 1332 by 1011, and the boxes a selector names there. */
@@ -168,7 +162,7 @@ it("AC3: a long trigger beside a wait and its time stay on the one line of the r
       find(".ofs-long-age"),
     ]);
     expect(row.height).toBe(58);
-    expect(facts).toHaveLength(6);
+    expect(facts).toHaveLength(7);
     const middles = facts.map(({ y, height }) => Math.round(y + height / 2));
     expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(3);
     for (const [at, { x }] of facts.entries()) {
