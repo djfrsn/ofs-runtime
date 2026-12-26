@@ -59,6 +59,18 @@ x-ofs:
           - "src/runtime/clean.ts"
           - "src/plugins/extension-store.ts"
           - "src/plugins/settings-store.ts"
+          - "src/plugins/store.ts"
+          - "src/plugins/job-table.ts"
+          - "src/plugins/own-records.ts"
+          - "src/improve/records.ts"
+          - "src/improve/record-write.ts"
+          - "src/measure/agreement.ts"
+          - "src/measure/label-write.ts"
+          - "src/measure/candidate-write.ts"
+          - "src/measure/report-files.ts"
+          - "src/measure/trial-keep.ts"
+          - "src/runtime/automation-file.ts"
+          - "src/app/server/act/setting-changes.ts"
       # Who is asked, and what an agent may do.
       - tier: high
         paths:
@@ -104,7 +116,8 @@ blueprint:
     # Once per task, after its worktree is made and before the first stage (docs/execution.md):
     # every implementer used to spend its first minute finding the dependencies missing and
     # installing them. Not repeated when a task changes a lock file; the delivery check still
-    # installs from clean.
+    # installs from clean. The install builds. When main does not build, it is made without the build:
+    # the task that takes the broken landing back out has to start.
     # Every task's end takes its change out of the line of those that wait to land, so that nothing of
     # a cancelled task lands with others (LAND_BATCH).
     finally:
@@ -117,7 +130,7 @@ blueprint:
         shell: sh
         command: >-
           npm ci --no-audit --no-fund --prefix app &&
-          npm ci --no-audit --no-fund
+          { npm ci --no-audit --no-fund || npm ci --no-audit --no-fund --ignore-scripts; }
         timeoutSeconds: 900
   start:
     to: implement
@@ -490,7 +503,7 @@ blueprint:
         The runtime runs a command instead of an agent turn: it has the forge check a change to a path
         of the list on Linux and Windows, and waits for the result.
       outputs: >-
-        { "result": "go" | "red" | "behind", "checks": "none" | "green" | "red" | "main", "reason": "...",
+        { "result": "go" | "red" | "behind", "checks": "none" | "green" | "main" | "red", "reason": "...",
         "run": "...", "failures": [...], "flaky": [...] }.
       x-ofs:
         run:
@@ -510,7 +523,12 @@ blueprint:
               src/exec/agent-limits.ts src/exec/home.ts src/proof/blobs.ts src/documents/copies.ts
               src/registry/config-file.ts src/registry/config-edit.ts src/registry/manifest.ts
               src/runtime/work-db.ts src/runtime/machine.ts src/runtime/clean.ts
-              src/plugins/extension-store.ts src/plugins/settings-store.ts
+              src/plugins/extension-store.ts src/plugins/settings-store.ts src/plugins/store.ts
+              src/plugins/job-table.ts src/plugins/own-records.ts
+              src/improve/records.ts src/improve/record-write.ts
+              src/measure/agreement.ts src/measure/label-write.ts src/measure/candidate-write.ts
+              src/measure/report-files.ts src/measure/trial-keep.ts
+              src/runtime/automation-file.ts src/app/server/act/setting-changes.ts
               src/runtime/human.ts src/exec/gates.ts src/harness/permissions*.ts src/harness/env.ts
               src/review/risk.ts src/review/policy.ts src/proof/collect.ts factory/factory.yaml
               factory/land .github/workflows
@@ -519,7 +537,7 @@ blueprint:
           retry:
             intervalSeconds: 30
             # A run takes about 20 minutes, and what failed runs once more. While main fails the same,
-            # it waits for the repair of main.
+            # it waits for the repair of main, unless it is one.
             timeoutSeconds: 28800
       to:
         - stage: implement
@@ -818,7 +836,6 @@ blueprint:
           exitCodes: { 0: success, 75: retry }
           retry:
             intervalSeconds: 30
-            unchangedSeconds: 7200
             timeoutSeconds: 28800
       gates:
         # Opens only when two repairs landed and did not help.

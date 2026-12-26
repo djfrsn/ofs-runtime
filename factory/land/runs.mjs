@@ -211,19 +211,20 @@ const isCut = (job) => job.conclusion === "cancelled" || job.conclusion === "tim
 /** What a failed job says by itself: that it was cut off, or each step that failed. */
 function stepsOf(job, base, follows) {
   const system = systemOf(base);
-  const of = (what, build) => ({
+  const of = (what, build, blind) => ({
     key: `${system}: ${base}: ${what}`,
     system,
     name: `${base}: ${what}`,
     build,
+    blind: blind || build || TESTS[base] !== undefined,
     error: logOf(job),
   });
-  if (isCut(job)) return [of("cut off by the forge", false)];
+  if (isCut(job)) return [of("cut off by the forge", false, true)];
   const steps = (job.steps ?? []).filter((step) => isFailed(step.conclusion));
-  if (steps.length === 0) return [of("failed", false)];
+  if (steps.length === 0) return [of("failed", false, true)];
   return steps
     .filter((step) => !(follows && FOLLOWS.test(step.name)))
-    .map((step) => of(step.name, BUILDS.test(step.name)));
+    .map((step) => of(step.name, BUILDS.test(step.name), false));
 }
 
 function readFailures(run) {
@@ -241,7 +242,7 @@ function readFailures(run) {
   // What stops the build stops everything else, so it is named first.
   if (once.length > 0) return once.toSorted((a, b) => Number(b.build ?? 0) - Number(a.build ?? 0));
   const name = `the run ended as ${plain(run.conclusion, 40)} and names no failed job`;
-  return [{ key: "the run", system: "Linux", name, error: "" }];
+  return [{ key: "the run", system: "Linux", name, blind: true, error: "" }];
 }
 
 const keptFolder = () =>
@@ -260,8 +261,8 @@ function keep(folder, file, failures) {
 
 /**
  * What failed in the newest attempt of an ended run: `{ key, system, name, error }`, with `suite` and
- * `file` for a test, and `build` when it says that main does not build or start. The same failure in
- * two runs has the same `key`.
+ * `file` for a test, and `build` when it says that main does not build or start. `blind` says that it
+ * kept tests of its system from being run or read. The same failure in two runs has the same `key`.
  */
 export function failuresOf(run) {
   const folder = keptFolder();
@@ -275,6 +276,13 @@ export function failuresOf(run) {
   if (file) keep(folder, file, failures);
   return failures;
 }
+
+/** Whether `failures`, all of a run, keep it unknown how the tests of a system are in that run. */
+export const hides = (failures, system) => failures.some((one) => one.blind && one.system === system);
+
+/** Whether a run in which `failures` failed shows that another failure is not there. */
+export const showsGone = (failures, { key, system }) =>
+  !failures.some((one) => one.key === key) && !hides(failures, system);
 
 /** The names of failures as one text, at most `limit` characters. */
 export const namesOf = (failures, limit) =>

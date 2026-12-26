@@ -53,8 +53,10 @@ runtime or `ofs exec -- npm --prefix app test -- <path>` for the page. Check adj
 shared code. For a review correction test the fix and its callers. For broad changes exercise every
 affected area. Use `npm run pins` for changes to the controls. Report the commands and results.
 
-When you change a page (`app/src/pages/<page>/`), the checkpoint runs the browser tests that begin with
-its name (`test/browser/next/<page>*.test.ts`). The other pages' run after the merge.
+When you change a page (`app/src/pages/<page>/`), the checkpoint runs its browser tests: the files of
+`test/browser/next/` that begin with its name, and those the list `ALSO` in `quality/moved-tests.ts`
+gives it. The other pages' run after the merge. A new file that does not begin with the name of its page
+goes into that list.
 
 When you change a page of the control room or a `*.bench.tsx` or `*.bench.ts` file, run
 `app/src/workbench/browser-lists.test.ts`: this test of the required gate holds the browser suite's
@@ -98,7 +100,8 @@ the output. Fix the failure and expect a fresh review.
 
 When the outputs above hold a stage `full_checks` whose `result` is `red`, the change touches a path
 that is checked on Linux and Windows before it lands, and what `failures` lists failed there twice and
-does not fail on main. Fix it. A fault of Windows alone you find by reading: this machine may not
+does not fail on main. In a task that repairs main it is also what the repair is there to mend and did
+not, and what keeps the tests from running on main too. Fix it. A fault of Windows alone you find by reading: this machine may not
 have one.
 
 When the outputs above hold a stage `mend`, this task repairs main. `facts` holds what failed, with the

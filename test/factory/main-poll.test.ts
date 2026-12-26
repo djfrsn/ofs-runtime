@@ -52,11 +52,15 @@ const landed = (from: string, to: string, titles: Record<string, string>) => ({
 });
 
 /** The runs of main, newest first, as `brokenOf` reads them: each with the names that failed. */
-function brokenIn(...runs: (Partial<MadeRun> & { fails?: string[] })[]) {
+function brokenIn(
+  ...runs: (Partial<MadeRun> & { fails?: string[]; blind?: boolean })[]
+) {
   const names = new Map<number, string[]>();
-  const made = runs.map(({ fails, ...run }, i) => {
+  const blind = new Set<number>();
+  const made = runs.map(({ fails, blind: hides, ...run }, i) => {
     const id = 100 - i;
     names.set(id, fails ?? []);
+    if (hides === true) blind.add(id);
     return listed({
       id,
       sha: sha(i),
@@ -70,6 +74,7 @@ function brokenIn(...runs: (Partial<MadeRun> & { fails?: string[] })[]) {
       system: "Windows",
       name,
       error: "",
+      blind: blind.has(run.id),
     })),
   ).map(({ run, failures, before }) => ({
     run: run.id,
@@ -83,6 +88,16 @@ describe("which failures start a repair", () => {
     expect(
       brokenIn({ fails: ["a"] }, { fails: ["a"] }, { fails: ["a"] }, {}),
     ).toEqual([{ run: 98, failures: ["a"], before: 97 }]);
+  });
+
+  it("is the same one past a run that could not say whether it is there", () => {
+    const hidden = { fails: ["no build"], blind: true };
+    expect(brokenIn({ fails: ["a"] }, hidden, { fails: ["a"] }, {})).toEqual([
+      { run: 98, failures: ["a"], before: 97 },
+    ]);
+    expect(brokenIn({ fails: ["a"] }, hidden, {})).toEqual([
+      { run: 100, failures: ["a"], before: 99 },
+    ]);
   });
 
   it("is another one for what a later landing brought", () => {

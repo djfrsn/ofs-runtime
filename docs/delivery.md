@@ -1196,7 +1196,8 @@ the work is done. Like the landing this is no setting of the runtime: it is stag
 - **The check after a turn** is `npm run checkpoint` ([`quality/checkpoint.ts`](../quality/checkpoint.ts)):
   the quick check [of the delivery](#this-factorys-delivery-check), then, in both packages, the tests
   that name a changed file, and those that reach one through others while they are at most 60 files. A change under
-  `app/src/pages/<page>/` also runs the browser tests that are named after the page. A change to what
+  `app/src/pages/<page>/` also runs the page's browser tests: the files named after it, and those the list
+  `ALSO` in [`quality/moved-tests.ts`](../quality/moved-tests.ts) gives it. A change to what
   the pages share runs none of them: they all run after the merge.
 - **The review** sends work back only when a criterion does not hold, or for what
   [`review.md`](../factory/stages/review.md) lists: security, data loss, regression, harm, and a false
@@ -1224,6 +1225,11 @@ on the task's branch, which there is Linux and Windows, and waits.
 | failed for the first time | what failed runs once more |
 | failed again, and main fails the same | it waits until main is mended. Then the delivery takes main in and the new commit is checked |
 | failed again, and not on main | `implement`, with what failed and the start of each error |
+
+**A repair of main waits for no repair**, or it would wait for itself, or two of them for each other. What
+it is there to mend and still fails goes to `implement`, and so does what keeps tests from running on main
+too, such as a build that fails. Any other failure that main has as well is another repair's, and this one
+goes on: it is the one case in which a change of the list lands on a run that is not green.
 
 ### The forge's checks beside the review
 
@@ -2096,6 +2102,8 @@ runs before it to the one it was seen in first. The failures that began in one r
 item starts one task, ever. So
 
 - a failure that stands while its repair is under way starts no second one, whatever lands meanwhile;
+- a red run that could not say whether the failure is there, because nothing was built or a job was cut
+  off, is passed over;
 - another failure, which came with a later landing, has a repair of its own;
 - while a red run runs again, nothing new is said.
 
@@ -2122,7 +2130,8 @@ there, no test is of a special group, and only a main that does not build or sta
 **Fixing forward has no time limit.** Other changes go on landing. Where the test is wrong and not the
 change, the repair corrects the test, or deletes it when it only pins down an old detail.
 
-**After the repair landed** the task waits until main was tested with it. The failure is gone: the task
+**After the repair landed** the task waits until main was tested with it, by a run that shows whether the
+failure is there. The failure is gone: the task
 ends. It is not: an implementer goes on. After two repairs that did not help the gate `mend` opens, with
 the answers `again` and `stop`.
 
@@ -2131,7 +2140,8 @@ the answers `again` and `stop`.
 had its turn, or has not looked for `LAND_WAIT_STALE_SECONDS`. It lands alone, never in a batch.
 
 **The `ship` gate** asks about a repair as about any change. It stays closed for one only: exactly the
-revert that `mend` decided on, on main's newest commit and with nothing else in it (882). The gate asks
+revert that `mend` decided on, with nothing else in it (882). Main may have moved since the delivery took
+it in: the landing checks the revert on what is there then. The gate asks
 `mend.mjs unasked main` for that. The script is a file of the task's own worktree, so the gate first
 compares every file under `factory/` there with main's at `OFS_TASK_BASE`: with any difference, a link
 included, it is not asked and the gate opens (883). A revert that changes `factory/` is therefore asked
@@ -2148,6 +2158,8 @@ it asked the forge for, so nothing is asked for twice, and the repairs that land
   one run waiting on main and leaves a second attempt out of that line is read from its rules.
 - A search takes one runner for each suspect. Past 40 landings, or after an hour, the repair starts
   without the answer and names all of them.
+- A run that somebody had run again before `mend` looked counts as failed twice; the search then runs the
+  failure once more in any case before a change is taken out.
 - When other tests fail the second time than the first, what fails now is mended, and nothing is taken
   out.
 - One task is started for a key, also when that task was cancelled or failed: what is still red then is

@@ -18,7 +18,13 @@ import { commitAgain, refOf } from "../helpers/repo-again.js";
 import { copyRepo } from "../helpers/repo-template.js";
 import { present, useTemp } from "../runtime/helpers.js";
 import { ownFactoryStages } from "../runtime/own-factory-yaml.js";
-import { forge, type MadeRun, onWindows } from "./main-forge.js";
+import {
+  forge,
+  type MadeRun,
+  NO_BUILD,
+  onWindows,
+  type Red,
+} from "./main-forge.js";
 
 const SCRIPT = fileURLToPath(
   new URL("../../factory/land/full.mjs", import.meta.url),
@@ -47,6 +53,12 @@ function changing(file: string) {
   const outputs = join(dir, "outputs.json");
   return {
     base,
+    /** What the stage `mend` left in the git folder of a task that repairs main. */
+    mends: (key: string) =>
+      writeFileSync(
+        join(repo, ".git", "ofs-mend.json"),
+        JSON.stringify({ failures: [{ key, system: "Windows" }] }),
+      ),
     asked: () =>
       gh
         .calls()
@@ -155,6 +167,48 @@ describe("a red check of such a path", BESIDE, () => {
     // A branch that holds a green main has only itself to blame.
     const own = await task.look(red, [{ id: 8, sha: task.base }, ...main]);
     expect(own).toMatchObject({ code: 0, result: "red" });
+  });
+});
+
+/** A run of the task's commit that failed in both attempts. */
+const twice = (red: Red[]) => [{ id: 9, red, attempt: 2 }];
+
+describe("a repair of main on such a path", BESIDE, () => {
+  const OTHER = [onWindows("test/exec/log.test.ts")];
+
+  it("goes back to its implementer with what it did not mend, and does not wait for itself", async () => {
+    const task = changing("src/exec/store.ts");
+    task.mends("Windows: test/exec/store.test.ts > it works");
+    const main = [{ id: 7, sha: task.base, red: [...RED, ...OTHER] }];
+    const ran = await task.look(twice(RED), main);
+    expect(ran).toMatchObject({ code: 0, result: "red" });
+    expect(ran.failures.map(({ name }) => name)).toEqual([
+      "test/exec/store.test.ts > it works",
+    ]);
+  });
+
+  it("does not wait for what another repair is there to mend, but for its own fault goes back", async () => {
+    const task = changing("src/exec/store.ts");
+    task.mends("Windows: test/exec/store.test.ts > it works");
+    const main = [{ id: 7, sha: task.base, red: [...RED, ...OTHER] }];
+    const ran = await task.look(twice(OTHER), main);
+    expect(ran).toMatchObject({ code: 0, result: "go", checks: "main" });
+    const broke = [onWindows("test/exec/new.test.ts")];
+    const own = await task.look(
+      [{ id: 10, red: [...OTHER, ...broke], attempt: 2 }],
+      main,
+    );
+    expect(own).toMatchObject({ code: 0, result: "red" });
+    expect(own.failures).toHaveLength(1);
+  });
+
+  it("AC2: does not go on while the build fails on main too, which hides whether it passes", async () => {
+    const task = changing("src/exec/store.ts");
+    task.mends("Windows: test/exec/store.test.ts > it works");
+    const none = [{ ...NO_BUILD, job: "windows-checks" }];
+    const main = [{ id: 7, sha: task.base, red: [...RED, ...none] }];
+    const ran = await task.look(twice(none), main);
+    expect(ran).toMatchObject({ code: 0, result: "red" });
   });
 });
 

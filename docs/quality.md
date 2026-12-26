@@ -106,8 +106,9 @@ The Chromium suite (`test/browser/`, `npm run test:browser`) runs on main only, 
 `browser-tests` of `ci.yml`. The owner decided on 2026-12-23 that no landing waits for it: it took 20 to
 24 minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
 queue in a day. A change of a page runs that page's browser tests before its review all the same, on the
-factory's machine: a file of `test/browser/next/` belongs to the page it is named after
-(`browserTestsOfPage` in `quality/moved-tests.ts`).
+factory's machine: a file of `test/browser/next/` belongs to the page it is named after, and to
+those that `ALSO` in `quality/moved-tests.ts` names. A file that is of no single page is said to be so in
+`test/quality/checkpoint.test.ts`, which fails for one that is neither.
 
 One part of it is held before the merge for every change: the suite's lists
 of what the workbench must draw (`test/browser/next/sections-*.ts`) name the same sections and

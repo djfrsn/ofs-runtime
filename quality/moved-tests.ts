@@ -115,14 +115,48 @@ export function changedFiles(cwd: string, base: string): string[] {
   ];
 }
 
-/** Browser tests that are about a page and do not begin with its name. */
+/**
+ * The browser tests of a page that do not begin with its name. `test/quality/checkpoint.test.ts` fails
+ * for a file that no page has and that is not said there to be of no single page.
+ */
 const ALSO = new Map([
-  ["benchmarks", ["act-bench", "measure-pages"]],
-  ["scorers", ["measure-pages"]],
+  ["automations", ["loop-new"]],
+  ["benchmarks", ["act-bench", "measure-pages", "measure-pages-live"]],
+  ["blueprint", ["checkpoints"]],
+  [
+    "dashboard",
+    ["act-task", "looks-finished", "pull-mark", "runner-act", "titles"],
+  ],
+  ["improvement", ["act-improve", "titles"]],
+  ["inbox", ["pull-mark"]],
+  ["metrics", ["dashboard-numbers", "pull-request-outcomes"]],
+  ["new-task", ["act", "drafts"]],
+  ["scorers", ["measure-pages", "measure-pages-live"]],
+  ["settings", ["contributions"]],
+  [
+    "task",
+    [
+      "act",
+      "act-run-to",
+      "act-task",
+      "checkpoints",
+      "closed-gates",
+      "contributions",
+      "drafts",
+      "guarantees",
+      "looks-finished",
+      "path",
+      "pull-request-outcomes",
+    ],
+  ],
+  [
+    "tasks",
+    ["contributions", "guarantees", "looks-finished", "pull-mark", "titles"],
+  ],
 ]);
 const BROWSER_TEST = /^test\/browser\/next\/(.+)\.test\.ts$/;
 
-/** The browser tests of a page: a file is named after its page, `task-visit.test.ts` after `task`. */
+/** The browser tests of a page: those named after it, as `task-visit.test.ts` is, and those above. */
 export const browserTestsOfPage = (
   files: readonly string[],
   page: string,
@@ -131,9 +165,9 @@ export const browserTestsOfPage = (
     const name = BROWSER_TEST.exec(file)?.[1];
     return (
       name !== undefined &&
-      [page, ...(ALSO.get(page) ?? [])].some(
-        (of) => name === of || name.startsWith(`${of}-`),
-      )
+      (name === page ||
+        name.startsWith(`${page}-`) ||
+        ALSO.get(page)?.includes(name))
     );
   });
 

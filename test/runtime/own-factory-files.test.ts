@@ -210,6 +210,30 @@ describe("factory/", () => {
   });
 });
 
+// The install builds, and a main that does not build is what one of these tasks has to take back.
+it.skipIf(process.platform === "win32")(
+  "AC5: starts a task also when main does not build, and none when nothing can be installed",
+  () => {
+    const setup = z
+      .array(z.looseObject({ command: z.string() }))
+      .parse(ownFactorySettings()?.setup);
+    const command = present(setup[0], "the setup").command;
+    const installs = (npm: string) => {
+      const bin = temp("npm");
+      writeFileSync(join(bin, "npm"), `#!/bin/sh\n${npm}\n`, { mode: 0o755 });
+      const path = [bin, process.env["PATH"]].join(delimiter);
+      return spawnSync("sh", ["-c", command], { env: { PATH: path } }).status;
+    };
+    // Without scripts the package is not built.
+    expect(
+      installs(
+        'case "$*" in *--prefix*|*--ignore-scripts*) exit 0;; esac; exit 1',
+      ),
+    ).toBe(0);
+    expect(installs("exit 1")).not.toBe(0);
+  },
+);
+
 /** A file, by its path from `factory/`, with every run of blanks and line ends as one blank. */
 const words = (file: string): string =>
   readFileSync(join(FACTORY, file), "utf8").replaceAll(/\s+/g, " ");

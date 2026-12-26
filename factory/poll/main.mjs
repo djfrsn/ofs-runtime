@@ -26,6 +26,7 @@ import {
   passed,
   REPOSITORY,
   runsAt,
+  showsGone,
   tested,
 } from "../land/runs.mjs";
 import { answer, plain } from "../land/queue.mjs";
@@ -53,11 +54,13 @@ export function brokenOf(runs, failures) {
   if (stretch.some((run) => run.run_attempt > 1 && run.status !== "completed")) return [];
   const line = runs.filter(tested);
   const reds = stretch.filter(tested);
-  const keysOf = reds.map((run) => new Set(failures(run).map(({ key }) => key)));
+  const failedIn = reds.map((run) => failures(run));
   const found = new Map();
-  for (const failure of failures(reds[0])) {
+  for (const failure of failedIn[0]) {
     let first = 0;
-    while (keysOf[first + 1]?.has(failure.key)) first += 1;
+    // Past a run that could not say whether it is there: it had no build, or was cut off.
+    for (let at = 1; at < reds.length && !showsGone(failedIn[at], failure); at += 1)
+      if (failedIn[at].some(({ key }) => key === failure.key)) first = at;
     const known = found.get(first) ?? { run: reds[first], failures: [], before: line[first + 1] };
     known.failures.push(failure);
     found.set(first, known);

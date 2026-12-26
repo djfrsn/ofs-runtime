@@ -5,7 +5,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
@@ -126,6 +126,10 @@ describe("the tests that reach a change", () => {
   });
 });
 
+/** Browser tests of what every page has, or of the parts on the workbench: they run after the merge. */
+const OF_NO_PAGE =
+  /^(?:arrows|change|checkpoints-pane|controls|data-parts|first-load|first-run|load|new-build|no-ring|phone-width|sections|shell|shortcuts|walkthrough|workbench)(?:-(?:closing|dark|dark-second|keyboard|motion|moves|second|states))?$/;
+
 describe("the browser tests of a page", () => {
   const files = readdirSync(join(ROOT, NEXT)).map((name) => `${NEXT}/${name}`);
 
@@ -136,6 +140,23 @@ describe("the browser tests of a page", () => {
     expect(pages.length).toBeGreaterThan(5);
     for (const { name } of pages)
       expect(browserTestsOfPage(files, name), name).not.toEqual([]);
+    // A test that begins with no page's name is given to its pages in quality/moved-tests.ts.
+    const claimed = new Set(
+      pages.flatMap(({ name }) => browserTestsOfPage(files, name)),
+    );
+    const nobodys = files.filter(
+      (file) => file.endsWith(".test.ts") && !claimed.has(file),
+    );
+    expect(
+      nobodys.filter((file) => !OF_NO_PAGE.test(basename(file, ".test.ts"))),
+    ).toEqual([]);
+  });
+
+  it("AC7: are also those that are named after what they show", () => {
+    const run = browserTestsOf(files, ["app/src/pages/task/closed-gates.tsx"]);
+    for (const name of ["closed-gates", "path", "act-task", "task-visit"])
+      expect(run).toContain(`${NEXT}/${name}.test.ts`);
+    expect(run).not.toContain(`${NEXT}/loop-new.test.ts`);
   });
 
   it("are not those of a page whose name begins the same, and a changed one is among them", () => {

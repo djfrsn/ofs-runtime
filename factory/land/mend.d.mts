@@ -1,3 +1,6 @@
+/** What a task that repairs main is there to mend; nothing for any other task. */
+export function toMend(): { key: string; system: string }[] | undefined;
+
 /** The landing that broke it, from how each commit ended, oldest first; or why it cannot be told. */
 export function culpritOf(
   commits: readonly string[],

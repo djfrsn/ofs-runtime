@@ -6,12 +6,14 @@
 //
 // The exit codes are those of `queue.mjs`; the outputs:
 //
-//   { "result": "go", "checks": "none" | "green", "reason", "run" }
+//   { "result": "go", "checks": "none" | "green" | "main", "reason", "run" }
+//       main: only for a repair of main. What failed is not what it is there to mend, and main fails it
 //   { "result": "red", "checks": "red", "reason", "run", "failures": [{ system, name, error }] }
 //   { "result": "behind", "checks": "main", "reason", "run" }
 //       main failed the same, and is mended by now: the branch has to take main in and be checked
 //
-// While main fails the same nothing is said of the change, so it waits for main to be mended.
+// While main fails the same nothing is said of the change, so it waits for main to be mended. A task
+// that repairs main waits for no repair: it would wait for itself, or two of them for each other.
 //
 // Failed jobs run once more before they count, and what passed then is in `flaky`. A run is found by
 // its commit, so a second run of this script asks for nothing again; the one small file it keeps in
@@ -23,6 +25,7 @@ import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { git, gitSaid, plain } from "./direct.mjs";
+import { toMend } from "./mend.mjs";
 import { gh } from "./queue.mjs";
 import {
   askedRunsPath,
@@ -124,10 +127,24 @@ function look(env) {
   const held = main.find(({ head_sha }) => git(["merge-base", "--is-ancestor", head_sha, "HEAD"]).ok);
   const failsNow = failedIn(main[0]);
   const failedThen = failedIn(held);
-  const own = failures.filter(({ key }) => !failsNow.has(key) && !failedThen.has(key));
+  const mends = toMend();
+  const its = new Set(mends?.map(({ key }) => key));
+  // Another repair's, and it hides nothing of this one.
+  const others = failures.filter(
+    ({ key, blind }) => mends !== undefined && !its.has(key) && !blind && failsNow.has(key),
+  );
+  const left = failures.filter((failure) => !others.includes(failure));
+  if (left.length === 0)
+    return {
+      result: "go",
+      checks: "main",
+      reason: plain(`what this repair is there to mend is gone on ${short}; main fails these too, and they are another repair's: ${namesOf(others, 600)}`, REASON),
+      ...seen,
+    };
+  const own = left.filter(({ key }) => (failsNow.has(key) ? mends !== undefined : !failedThen.has(key)));
   if (own.length === 0) {
-    const names = namesOf(failures, 100);
-    if (failures.some(({ key }) => failsNow.has(key)))
+    const names = namesOf(left, 100);
+    if (left.some(({ key }) => failsNow.has(key)))
       return wait(`main has to be mended first, it fails the same: ${names}`);
     return {
       result: "behind",

@@ -60,6 +60,7 @@ import {
   rerun,
   runPath,
   runsAt,
+  showsGone,
   startCall,
   SUSPECTS,
   suspectRunsPath,
@@ -118,6 +119,9 @@ function writeState(more) {
   writeFileSync(`${file}.next`, JSON.stringify({ ...readState(), ...more }));
   renameSync(`${file}.next`, file);
 }
+
+/** What a task that repairs main is there to mend, as `{ key, system }`; nothing for any other task. */
+export const toMend = () => readState().failures;
 
 // ---- 1. The failure, once more ----
 
@@ -447,9 +451,8 @@ function settings(env) {
 function goneSince(id, failures) {
   const [newest] = runsAt(mainRunsPath).filter(tested);
   if (newest === undefined || newest.id <= Number(id)) return undefined;
-  if (passed(newest)) return newest.head_sha;
-  const still = new Set(failuresOf(newest).map(({ key }) => key));
-  return failures.some(({ key }) => still.has(key)) ? undefined : newest.head_sha;
+  const now = passed(newest) ? [] : failuresOf(newest);
+  return failures.every((failure) => showsGone(now, failure)) ? newest.head_sha : undefined;
 }
 
 async function mend(env, at) {
@@ -496,7 +499,7 @@ async function mend(env, at) {
     if (revert.tree === undefined) [result, reason] = ["fix", `${reason}, but ${revert.why}`];
     else commit = leaveRevert(landing, tip, revert.tree, `${reason}: ${namesOf(heavy, 300)}`);
   }
-  writeState({ failures: failures.map(({ key }) => key) });
+  writeState({ failures: failures.map(({ key, system }) => ({ key, system })) });
   const said = landing === null ? `; the landing is not known (${facts.found})` : `; it came with ${landing.sha.slice(0, 12)} "${landing.title}"`;
   return {
     result,
@@ -510,14 +513,17 @@ async function mend(env, at) {
 // ---- 5. After a repair landed ----
 
 /** Whether the repair that landed last helped, from the newest tested commit that holds it. */
-function afterRepair({ base, remote }, { repairs, failures: keys = [] }) {
+function afterRepair({ base, remote }, { repairs, failures = [] }) {
   const tip = fetchTip(remote, base);
   if (tip === undefined) return wait(`${base} could not be fetched from ${remote}, asking again`);
   const landed = repairs.at(-1);
   const run = runsAt(mainRunsPath).find((one) => tested(one) && within(landed, one.head_sha));
   if (run === undefined) return wait(`main has not been tested with the repair ${landed.slice(0, 12)} yet`);
-  const known = new Set(keys);
-  const left = passed(run) ? [] : failuresOf(run).filter(({ key }) => known.has(key));
+  const known = new Set(failures.map(({ key }) => key));
+  const failed = passed(run) ? [] : failuresOf(run);
+  const left = failed.filter(({ key }) => known.has(key));
+  if (left.length === 0 && !failures.every((failure) => showsGone(failed, failure)))
+    return wait(`main at ${run.head_sha.slice(0, 12)} does not show whether the repair helped: ${namesOf(failed, 100)}`);
   if (left.length === 0)
     return { result: "helped", reason: `the repair ${landed.slice(0, 12)} helped: what failed is gone at ${run.head_sha}` };
   const facts = { red: run.head_sha, tip, repairs, failures: written(left), run: run.html_url };
@@ -578,8 +584,9 @@ function asks() {
 
 /**
  * The `ship` gate stays closed (exit code 0) for one change only: the revert that the stage `mend`
- * decided on, as the runtime's own log has it, on main's newest commit, and nothing else. No file an
- * agent can write is believed.
+ * decided on, as the runtime's own log has it, on the commit of main that the delivery took in, and
+ * nothing else. Main may have moved since: the landing checks the revert on what is there then. No file
+ * an agent can write is believed.
  */
 function unasked(env, base, remote = "origin") {
   process.exitCode = 1;
@@ -594,7 +601,8 @@ function unasked(env, base, remote = "origin") {
   const worked = log.slice(at + 1).some(({ type, stage: name }) => type === "stage.started" && name === "implement");
   const tip = env.OFS_TASK_BASE ?? "";
   if (result !== "revert" || worked || ![sha, tip].every((id) => /^[0-9a-f]{40,64}$/.test(id))) return;
-  if (git(["status", "--porcelain"]).out !== "" || fetchTip(remote, base) !== tip) return;
+  const newest = fetchTip(remote, base);
+  if (git(["status", "--porcelain"]).out !== "" || newest === undefined || !within(tip, newest)) return;
   if (!within(sha, tip) || !within(tip, "HEAD")) return;
   if (revertTree(sha, tip).tree !== must(["rev-parse", "HEAD^{tree}"], "read the task's branch")) return;
   process.exitCode = 0;

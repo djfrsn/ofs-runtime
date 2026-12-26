@@ -22,6 +22,8 @@ export interface Failure {
   file?: string;
   /** It says that main does not build or start. */
   build?: boolean;
+  /** It kept tests of its system from being run or read. */
+  blind?: boolean;
 }
 
 export const HOST: string;
@@ -47,4 +49,9 @@ export function tested(run: Run): boolean;
 export function passed(run: Run): boolean;
 export function fileOf(path: string): string;
 export function failuresOf(run: Run): Failure[];
+export function hides(failures: readonly Failure[], system: string): boolean;
+export function showsGone(
+  failures: readonly Failure[],
+  failure: Pick<Failure, "key" | "system">,
+): boolean;
 export function namesOf(failures: readonly Failure[], limit: number): string;

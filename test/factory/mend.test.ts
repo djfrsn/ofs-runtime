@@ -178,6 +178,9 @@ describe("mend.mjs", BESIDE, () => {
     const gate = () =>
       m.run(after, ["unasked", "main"], { OFS_TASK_BASE: after });
     expect((await gate()).code).toBe(0);
+    // Nor is anybody when another change landed while the forge checked the revert.
+    m.land("Land meanwhile", { "next.txt": "n\n" });
+    expect((await gate()).code).toBe(0);
     git(m.tree, "commit", "-q", "--allow-empty", "-m", "nothing more");
     expect((await gate()).code).toBe(0);
     git(m.tree, "rm", "-q", "more.txt");
@@ -268,8 +271,14 @@ describe("mend.mjs when main or the repair moved on", BESIDE, () => {
     expect(second.result, second.err).toBe("ask");
     expect(second.reason).toContain("2 repairs did not help");
     expect((await m.run(sha, ["asks"])).code).toBe(0);
+    // A main that does not build does not say whether it helped.
+    const blind = await repair(RUN + 3, {
+      red: [{ ...NO_BUILD, job: "windows-checks" }],
+    });
+    expect(blind.code, blind.err).toBe(75);
+    expect(blind.waiting).toContain("does not show whether the repair helped");
     // Another failure is another repair's: this one is done.
-    const third = await repair(RUN + 3, { red: [onWindows(SAVED)] });
+    const third = await repair(RUN + 4, { red: [onWindows(SAVED)] });
     expect(third.result, third.err).toBe("helped");
   });
 
