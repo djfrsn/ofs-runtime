@@ -140,6 +140,9 @@ groups:
     after:
     - X-task-fixes
     - X-page-send
+  - key: X-plan-page
+    title: The plan as a page in the app, for now read only
+    note: Waits for the drawing
 releases:
 - needs:
   - task-page
