@@ -239,7 +239,8 @@
 
 .ofs-record-page:has(.ofs-documents[data-expanded])
   > :not(.ofs-record-page-main),
-.ofs-record-page-main:has(.ofs-documents[data-expanded]) > :not(.ofs-window) {
+.ofs-record-page-main:has(.ofs-documents[data-expanded])
+  > :not(:has(> .ofs-documents[data-expanded])) {
   display: none;
 }
 

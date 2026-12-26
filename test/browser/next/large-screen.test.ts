@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
-import { attachDocument } from "./document-support.js";
+import { attachDocument, sendMessage } from "./document-support.js";
 import { taskId } from "./fixture.js";
 import { boxOf, servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";
@@ -218,7 +218,7 @@ const DOCUMENT = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Notices</title>
 <style>body{margin:0;font:16px/1.5 sans-serif}p{height:40px;margin:0}</style></head>
 <body><label>Name <input id="name"></label><b id="wide"></b><b id="loads"></b>
-${Array.from({ length: 100 }, (_, at) => `<p>Line ${at}</p>`).join("")}
+${Array.from({ length: 100 }, (_, at) => `<p>Line ${at}</p>`).join("\n")}
 <script>
 const say = () => { document.getElementById("wide").textContent = String(innerWidth); };
 addEventListener("resize", say);
@@ -239,8 +239,9 @@ async function opened(
   width: number,
   height: number,
   body: (page: Page) => Promise<void>,
+  task = "completed",
 ) {
-  const id = taskId(served(), "completed");
+  const id = taskId(served(), task);
   attachDocument(served(), factory("storefront"), id, {
     name: "notices.html",
     content: DOCUMENT,
@@ -393,6 +394,63 @@ describe("a document that fills the page", () => {
       await inside(page).locator("#name").click();
       await shrink(page).click();
       await back();
+    });
+  });
+});
+
+describe("a document that fills the page, with more on the page or in it", () => {
+  it("fills the area also while a message to a worker is on its way", async () => {
+    sendMessage(served(), factory("storefront"), taskId(served(), "running"), {
+      to: "implementer",
+      text: "Keep the old names.",
+    });
+    await opened(
+      2000,
+      1000,
+      async (page) => {
+        const messages = page.getByRole("region", {
+          name: "Messages on their way",
+        });
+        await messages.waitFor();
+        await expand(page).click();
+        await settled(page);
+        expect(await messages.isVisible()).toBe(false);
+        const area = await boxOf(page, "#page");
+        const shown = await boxOf(page, ".ofs-documents-shown");
+        expect(area.height - shown.height).toBe(24);
+        await page.keyboard.press("Escape");
+        await messages.waitFor();
+      },
+      "running",
+    );
+  });
+
+  it("its source stands where it was scrolled to, unless the reader scrolled on", async () => {
+    // High enough that the box is higher once it fills the page.
+    await opened(2000, 1400, async (page) => {
+      await page.getByRole("button", { name: "Source", exact: true }).click();
+      const source = page.locator(".ofs-documents-text");
+      await source.getByText("Line 99").waitFor();
+      await settled(page);
+      const line = () => source.evaluate((box) => box.scrollTop);
+      const scroll = (to: number) =>
+        source.evaluate((box, top) => {
+          box.scrollTop = top;
+        }, to);
+      await scroll(100_000);
+      const end = await line();
+      await expand(page).click();
+      await settled(page);
+      expect(await line()).toBeLessThan(end);
+      await page.keyboard.press("Escape");
+      await settled(page);
+      expect(await line()).toBe(end);
+      await expand(page).click();
+      await settled(page);
+      await scroll(300);
+      await page.keyboard.press("Escape");
+      await settled(page);
+      expect(await line()).toBe(300);
     });
   });
 });

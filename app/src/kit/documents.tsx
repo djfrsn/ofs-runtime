@@ -35,19 +35,23 @@ interface Stood {
   readonly part: Element;
   readonly top: number;
   readonly left: number;
+  /** For a part of the document itself: where it came to stand when the document was expanded. */
+  readonly landed?: number;
 }
 
-/** What is scrolled around the document: a part that is not shown for a while forgets it. */
-function scrolledAround(shown: Element): readonly Stood[] {
+/** What is scrolled on the page: a part that is not shown for a while forgets it. */
+function scrolledOn(shown: Element): readonly Stood[] {
   const page = shown.closest("main") ?? shown;
   return [page, ...page.querySelectorAll("*")]
-    .filter(
-      (part) =>
-        (part.scrollTop !== 0 || part.scrollLeft !== 0) &&
-        part.closest(".ofs-documents-shown") === null,
-    )
+    .filter((part) => part.scrollTop !== 0 || part.scrollLeft !== 0)
     .map((part) => ({ part, top: part.scrollTop, left: part.scrollLeft }));
 }
+
+/** A higher box may have less to scroll. Who scrolls on in it from there has moved it. */
+const landing = (one: Stood): Stood =>
+  one.part.closest(".ofs-documents-shown") === null
+    ? one
+    : { ...one, landed: one.part.scrollTop };
 
 export interface Expanded {
   readonly on: boolean;
@@ -70,12 +74,17 @@ export function useExpanded(): Expanded {
   const stood = useRef<readonly Stood[]>(undefined);
   const turn = (next: boolean) => {
     if (next && region.current !== null)
-      stood.current = scrolledAround(region.current);
+      stood.current = scrolledOn(region.current);
     setOn(next);
   };
   useLayoutEffect(() => {
-    if (on || stood.current === undefined) return;
-    for (const { part, top, left } of stood.current) {
+    if (stood.current === undefined) return;
+    if (on) {
+      stood.current = stood.current.map(landing);
+      return;
+    }
+    for (const { part, top, left, landed } of stood.current) {
+      if (landed !== undefined && landed !== part.scrollTop) continue;
       part.scrollTop = top;
       part.scrollLeft = left;
     }
