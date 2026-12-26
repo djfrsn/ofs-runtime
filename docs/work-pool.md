@@ -229,11 +229,22 @@ What it **cannot** do:
   above, as if there were no such task; when its process ends, or has not asked for its slot for
   60 s, the slot is free for the others.
 - Go before another such task. Between them the turns, the arrival and the 60 s limit decide, as
-  between ordinary tasks; for a run slot, whichever asks first once one is free.
+  between ordinary tasks; a run slot goes to the one that began to wait for it first.
 
 That is about one task. An automation that starts such tasks without end takes every slot that
 comes free, and ordinary tasks then wait for a slot as long as that lasts. The setting is for a
 few tasks: `maxItems` is how many one poll may start.
+
+### Work that was accepted
+
+A task also goes first for a run slot, whatever its automation says, when it asks for the step that
+an answered gate released, or for the next run of a command stage that asked to be run again
+(`x-ofs.run.retry`). It stands in one line with the tasks above, in the order in which they began to
+wait; nothing that runs is stopped, and the factory's share holds. This is for the slot alone: in
+the work pool the commands of such a task take their turn as before. It ends with the step: once a
+stage had its turn or its command after the answer, the task asks for its next slot as an ordinary
+one, unless its command asked to be run again (D-accepted-first-1, D-accepted-first-2,
+D-accepted-first-3).
 
 ## Weights
 

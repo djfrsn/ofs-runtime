@@ -2021,8 +2021,8 @@ opens it to write.
 error of `ofs validate`) the tasks the trigger starts go first: such a task gets the next free
 run slot before every ordinary task of every factory on the machine, whichever process asks
 (`ofs start`, `ofs run`, `ofs resume`), and its commands get the next free units of the work
-pool. Nothing that runs is stopped, and two such tasks take turns as others do. What it can and
-cannot do to the other tasks is in [work-pool.md](work-pool.md#a-task-that-goes-first). It is
+pool. Nothing that runs is stopped. Of two such tasks the one that began to wait first gets the
+slot, and in the pool they take turns as others do. What it can and cannot do to the other tasks is in [work-pool.md](work-pool.md#a-task-that-goes-first). It is
 for work that others wait for, such as mending a branch no change can land on. The setting is
 read when a task is created and recorded on it (`trigger.urgent`), so a later edit changes no
 task that exists. Only the automation's file sets it: `ofs run` and `start_task` have no such

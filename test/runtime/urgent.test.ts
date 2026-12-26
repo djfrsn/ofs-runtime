@@ -56,19 +56,44 @@ describe("a run slot, for a task that goes first", () => {
     expect(one.asker.tryAcquire(ordinary)?.waitedMs).toBe(6_000);
   });
 
-  it("is given among urgent tasks as among ordinary ones: to the first that asks", () => {
-    for (const urgent of [true, false]) {
-      const { one, two } = machines();
-      const holder = one.asker.tryAcquire(ask("t-holder"));
-      expect(one.asker.tryAcquire(ask("t-a", { urgent }))).toBeUndefined();
-      expect(two.asker.tryAcquire(ask("t-b", { urgent }))).toBeUndefined();
-      holder?.release();
-      const second = two.asker.tryAcquire(ask("t-b", { urgent }));
-      expect(second).toBeDefined();
-      expect(one.asker.tryAcquire(ask("t-a", { urgent }))).toBeUndefined();
-      second?.release();
-      expect(one.asker.tryAcquire(ask("t-a", { urgent }))).toBeDefined();
-    }
+  it("is given among urgent tasks to the one that began to wait first, whichever process asks", () => {
+    const { clock, one, two } = machines();
+    const holder = one.asker.tryAcquire(ask("t-holder"));
+    const first = ask("t-a", { urgent: true });
+    const second = ask("t-b", { urgent: true, slotOnly: true });
+    expect(one.asker.tryAcquire(first)).toBeUndefined();
+    clock.now += 1_000;
+    expect(two.asker.tryAcquire(second)).toBeUndefined();
+    // Asking again does not cost the first its place.
+    clock.now += 1_000;
+    expect(one.asker.tryAcquire(first)).toBeUndefined();
+    holder?.release();
+    expect(two.asker.tryAcquire(second)).toBeUndefined();
+    const slot = one.asker.tryAcquire(first);
+    expect(slot).toBeDefined();
+    slot?.release();
+    expect(two.asker.tryAcquire(second)).toBeDefined();
+  });
+
+  it("is given among ordinary tasks to the first that asks once it is free", () => {
+    const { one, two } = machines();
+    const holder = one.asker.tryAcquire(ask("t-holder"));
+    expect(one.asker.tryAcquire(ask("t-a"))).toBeUndefined();
+    expect(two.asker.tryAcquire(ask("t-b"))).toBeUndefined();
+    holder?.release();
+    expect(two.asker.tryAcquire(ask("t-b"))).toBeDefined();
+    expect(one.asker.tryAcquire(ask("t-a"))).toBeUndefined();
+  });
+
+  it("is not kept free by a task that waits on but goes first no longer", () => {
+    const { one, two } = machines();
+    const holder = one.asker.tryAcquire(ask("t-holder"));
+    const accepted = ask("t-a", { urgent: true, slotOnly: true });
+    expect(one.asker.tryAcquire(accepted)).toBeUndefined();
+    // Another process ran its step meanwhile, and this one asks for the next.
+    expect(one.asker.tryAcquire(ask("t-a"))).toBeUndefined();
+    holder?.release();
+    expect(two.asker.tryAcquire(ask("t-b"))).toBeDefined();
   });
 
   it("is left for as many urgent tasks as wait, and no more", () => {
@@ -191,7 +216,15 @@ describe("the work pool, for a task that goes first", () => {
     };
     const labels = (rows: "holders" | "waiters") =>
       readWorkPool(env, { now: clock.now, staleMs })[rows].map((r) => r.label);
-    return { env, clock, slots, a: open(), b: open(), labels };
+    return {
+      env,
+      clock,
+      asker: one.asker,
+      slots,
+      a: open(),
+      b: open(),
+      labels,
+    };
   }
 
   it("grants its command first, its checks as its agent's, and stops nothing that runs", async () => {
@@ -240,8 +273,18 @@ describe("the work pool, for a task that goes first", () => {
   });
 
   it("knows a task by its run slot: without one its commands wait their turn", async () => {
-    for (const slot of ["held", "given back", "of a killed runner"]) {
-      const { env, slots, a, b } = pools();
+    for (const slot of [
+      "held",
+      "given back",
+      "of a killed runner",
+      "first for the slot alone",
+    ]) {
+      const { env, asker, slots, a, b } = pools();
+      if (slot === "first for the slot alone") {
+        slots[0]?.release();
+        const request = { limit: 9, urgent: true, slotOnly: true };
+        expect(asker.tryAcquire(ask("t-u1", request))).toBeDefined();
+      }
       if (slot === "given back") slots[0]?.release();
       if (slot === "of a killed runner") {
         // Nobody has asked for a slot since, so its rows are still there.

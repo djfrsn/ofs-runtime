@@ -3,10 +3,12 @@
  * (`machine.ts`): the machine's limit, a factory's share, and the tasks that go first.
  *
  * A task goes first when the automation that started it says so (`x-ofs.poll.urgent`), which its
- * `task.created` records. While such a task waits for a slot it has a row in `urgent_waiters`, so
- * that every process that asks for another task leaves it the slot it could take. While it holds
- * one it has a row in `urgent_slots`, by which the work pool knows its commands
- * (`work-pool.ts`): no command says so of itself.
+ * `task.created` records, and also when it asks for the step an answered gate released or for the
+ * next run of a command stage that waited. While such a task waits for a slot it has a row in
+ * `urgent_waiters`, so that every process that asks for another task leaves it the slot it could
+ * take; among themselves they go in the order in which they began to wait. A task that goes first
+ * by its automation has a row in `urgent_slots` while it holds a slot, by which the work pool knows
+ * its commands (`work-pool.ts`): no command says so of itself.
  *
  * A trial of a benchmark goes last: it takes a slot only when no task waits for one it could take.
  * So a task that waits, in whatever process, has a row too (`waiters`), which trials alone look at.
@@ -14,6 +16,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { limitWaitOf } from "../exec/limit-wait.js";
 import type { Store } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 
@@ -34,8 +37,10 @@ export interface SlotRequest {
   taskId: string;
   limit: number;
   share?: number;
-  /** The task goes before every one that is not urgent. */
+  /** The task goes before every one that is not urgent, and after the urgent ones that wait longer. */
   urgent?: boolean;
+  /** `urgent` is for the slot alone: the task's commands take their turn in the work pool. */
+  slotOnly?: boolean;
   /** A benchmark's trial, which leaves a slot for every task that waits. */
   last?: boolean;
 }
@@ -47,6 +52,36 @@ function goesFirst(store: Store, taskId: string): boolean {
     .some(
       (e) => e.type === "task.created" && e.payload.trigger?.urgent === true,
     );
+}
+
+/** What releases a step of a task, and what shows that the step ran or that none is left. */
+const RELEASE_EVENTS = [
+  "gate.answered",
+  "turn.completed",
+  "command.started",
+  "task.completed",
+  "task.failed",
+  "task.cancelled",
+] as const;
+
+/**
+ * Whether the task's next step is the one an answered gate released: since the answer no stage had
+ * its turn or its command. It is read from the log, so a runner that stopped in between changes
+ * nothing. The turns that choose an edge or write a title are no step of a stage.
+ */
+function releasedByGate(store: Store, taskId: string): boolean {
+  const last = store
+    .eventsOf(taskId, RELEASE_EVENTS)
+    .findLast((e) => e.type !== "turn.completed" || e.payload.kind === "stage");
+  return last?.type === "gate.answered";
+}
+
+/** Whether the task waited to run the command of its stage again, and not for a usage limit. */
+function runsCommandAgain(store: Store, taskId: string): boolean {
+  const task = store.getTask(taskId);
+  return (
+    task?.status === "waiting_retry" && limitWaitOf(store, task) === undefined
+  );
 }
 
 /** The request for a slot for one task of `entry`, under the machine's limits as they are now. */
@@ -62,6 +97,13 @@ export function slotRequestOf(
     limit: limits.parallelRuns,
     urgent: goesFirst(store, taskId),
   };
+  if (
+    request.urgent !== true &&
+    (runsCommandAgain(store, taskId) || releasedByGate(store, taskId))
+  ) {
+    request.urgent = true;
+    request.slotOnly = true;
+  }
   const share = shareOf(entry, limits);
   if (share !== undefined) request.share = share;
   return request;
@@ -151,14 +193,19 @@ function liveSlots(
 /** Who waits: the urgent tasks, or the others. */
 type Queue = "urgent_waiters" | "waiters";
 
-/** The tasks of a queue, each once; the rows of a process that is gone or silent go. */
+/**
+ * The tasks of a queue, each once, the one that began to wait first at the head: a row keeps its
+ * `rowid` as long as its task waits. The rows of a process that is gone or silent go.
+ */
 function waitersIn(
   db: DatabaseSync,
   queue: Queue,
   stale: Stale,
 ): [string, Waiter][] {
   const out = new Map<string, Waiter>();
-  const rows = waiterRows.parse(db.prepare(`SELECT * FROM ${queue}`).all());
+  const rows = waiterRows.parse(
+    db.prepare(`SELECT * FROM ${queue} ORDER BY rowid`).all(),
+  );
   for (const row of rows) {
     const factoryId = row.factory_id;
     const taskId = row.task_id;
@@ -168,10 +215,16 @@ function waitersIn(
     }
     const waiter: Waiter = { factoryId };
     if (row.share !== null) waiter.share = row.share;
-    out.set(`${factoryId}/${taskId}`, waiter);
+    out.set(keyOf({ factoryId, taskId }), waiter);
   }
   return [...out];
 }
+
+const keyOf = ({
+  factoryId,
+  taskId,
+}: Pick<SlotRequest, "factoryId" | "taskId">): string =>
+  `${factoryId}/${taskId}`;
 
 /** The tasks that wait and go before the one of `request`. */
 function goingBefore(
@@ -179,8 +232,11 @@ function goingBefore(
   request: SlotRequest,
   stale: Stale,
 ): Map<string, Waiter> {
-  if (request.urgent === true) return new Map();
   const urgent = waitersIn(db, "urgent_waiters", stale);
+  if (request.urgent === true) {
+    const own = urgent.findIndex(([key]) => key === keyOf(request));
+    return new Map(own === -1 ? urgent : urgent.slice(0, own));
+  }
   if (request.last !== true) return new Map(urgent);
   return new Map([...waitersIn(db, "waiters", stale), ...urgent]);
 }
@@ -205,25 +261,24 @@ export function takeSlot(db: DatabaseSync, ask: SlotAsk): boolean {
   const held = liveSlots(db, ask.stale);
   const waiting = goingBefore(db, request, ask.stale);
   // One that another process runs by now keeps no slot from the others, whoever still asks for it.
-  for (const slot of held) waiting.delete(`${slot.factoryId}/${slot.taskId}`);
+  for (const slot of held) waiting.delete(keyOf(slot));
+  // Nor does the task itself, when another process waits with it.
+  waiting.delete(keyOf(request));
   const free = mayTakeSlot(
     held.map((slot) => slot.factoryId),
     [...waiting.values()],
     request,
   );
   if (!free) {
-    const queue = request.urgent === true ? "urgent_waiters" : "waiters";
     if (request.last !== true && asker !== undefined)
-      db.prepare(
-        `REPLACE INTO ${queue} (asker, factory_id, task_id, pid, share, heartbeat_at) VALUES (?, ?, ?, ?, ?, ?)`,
-      ).run(asker, factoryId, taskId, process.pid, request.share ?? null, now);
+      joinQueue(db, asker, request, now);
     return false;
   }
   if (asker !== undefined) leaveQueue(db, asker, request);
   db.prepare(
     "INSERT INTO slots (owner, pid, factory_id, task_id, acquired_at, heartbeat_at) VALUES (?, ?, ?, ?, ?, ?)",
   ).run(ask.owner, process.pid, factoryId, taskId, now, now);
-  if (request.urgent === true)
+  if (request.urgent === true && request.slotOnly !== true)
     db.prepare("INSERT INTO urgent_slots (owner, task_id) VALUES (?, ?)").run(
       ask.owner,
       taskId,
@@ -231,16 +286,45 @@ export function takeSlot(db: DatabaseSync, ask: SlotAsk): boolean {
   return true;
 }
 
+/** Writes the task down as waiting. One that waits already keeps its place; it has one in one queue. */
+function joinQueue(
+  db: DatabaseSync,
+  asker: string,
+  request: SlotRequest,
+  now: number,
+): void {
+  const { factoryId, taskId, share = null } = request;
+  const queues: [Queue, Queue] =
+    request.urgent === true
+      ? ["urgent_waiters", "waiters"]
+      : ["waiters", "urgent_waiters"];
+  const [queue, other] = queues;
+  leave(db, other, asker, request);
+  db.prepare(
+    `INSERT INTO ${queue} (asker, factory_id, task_id, pid, share, heartbeat_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (asker, factory_id, task_id) DO UPDATE SET share = excluded.share, heartbeat_at = excluded.heartbeat_at`,
+  ).run(asker, factoryId, taskId, process.pid, share, now);
+}
+
+function leave(
+  db: DatabaseSync,
+  queue: Queue,
+  asker: string,
+  { factoryId, taskId }: Pick<SlotRequest, "factoryId" | "taskId">,
+): void {
+  db.prepare(
+    `DELETE FROM ${queue} WHERE asker = ? AND factory_id = ? AND task_id = ?`,
+  ).run(asker, factoryId, taskId);
+}
+
 /** The task no longer waits for a slot in the name of `asker`. */
 export function leaveQueue(
   db: DatabaseSync,
   asker: string,
-  { factoryId, taskId }: Pick<SlotRequest, "factoryId" | "taskId">,
+  task: Pick<SlotRequest, "factoryId" | "taskId">,
 ): void {
-  for (const queue of ["urgent_waiters", "waiters"] satisfies Queue[])
-    db.prepare(
-      `DELETE FROM ${queue} WHERE asker = ? AND factory_id = ? AND task_id = ?`,
-    ).run(asker, factoryId, taskId);
+  leave(db, "urgent_waiters", asker, task);
+  leave(db, "waiters", asker, task);
 }
 
 /** The slot `owner` is given back. Inside a transaction. */
@@ -250,9 +334,10 @@ export function freeSlot(db: DatabaseSync, owner: string): void {
 }
 
 /**
- * The urgent tasks that hold a run slot, whose commands go first in the work pool. A slot of a
- * process that is gone or silent does not count, though nobody has freed it yet. None in a
- * database without the two tables: the pool may have made it before any task ran.
+ * The tasks that hold a run slot and whose commands go first in the work pool: those that go first,
+ * but for the slot alone (`slotOnly`). A slot of a process that is gone or silent does not count,
+ * though nobody has freed it yet. None in a database without the two tables: the pool may have made
+ * it before any task ran.
  */
 export function urgentTasks(
   db: DatabaseSync,
@@ -312,7 +397,7 @@ export class SlotAsker {
 
   /** A slot for the task when it may have one now. */
   tryAcquire(request: SlotRequest): WaitedSlot | undefined {
-    const key = `${request.factoryId}/${request.taskId}`;
+    const key = keyOf(request);
     const wait = this.waits.get(key);
     const askedAt = this.machine.now();
     const held = this.machine.tryAcquireSlot(request, this.id);
