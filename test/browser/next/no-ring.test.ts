@@ -169,8 +169,10 @@ describe("a page that was just loaded", () => {
         const off = page.locator(`.bench-component ${OFF}`);
         expect(await off.count(), section).toBeGreaterThanOrEqual(least);
         const kitStops: boolean[] = [];
-        // The links to the workbench's sections come first, one stop each, and there are more of
-        // them with every part of the kit.
+        // Tab goes on from the last link to a section: there is one more of them with every part of
+        // the kit, so a count of presses from the top of the page would run out one day.
+        const sections = page.getByRole("navigation", { name: "Sections" });
+        await sections.getByRole("link").last().focus();
         for (let stop = 0; stop < 200; stop += 1) {
           await page.keyboard.press("Tab");
           const at = await page.evaluate<string>(
