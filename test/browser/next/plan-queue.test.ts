@@ -390,3 +390,97 @@ it("AC8: with the keyboard alone at 360 px everything can be done, and it is the
     { width: 360, height: 800 },
   );
 });
+
+/** The lanes, what is kept for other work, and the factory's number, by the queue. */
+const slots = async (queue: Queued) => {
+  const { lanes, slots: has } = await queue.read();
+  const { total, benchmarks, automations, repairs } = has;
+  return {
+    lanes: lanes.map((lane) => lane.slots),
+    kept: [benchmarks, automations, repairs],
+    total,
+  };
+};
+const line = (page: Page) =>
+  page.getByRole("slider", { name: "Slots between Main and Side" });
+const between = (page: Page) => line(page).getAttribute("aria-valuetext");
+
+describe("the slots", () => {
+  it("AC1: a line that is dragged takes slots from one lane to the other, and Escape leaves them", async () => {
+    await onBoard(async (page, queue) => {
+      await queue.person("slots", "total", "4");
+      await expect.poll(() => between(page)).toBe("Main 2, Side 2");
+      const pull = async (lanes: number) => {
+        const { x, y } = await middle(page, ".ofs-slots-line");
+        const bar = await page.locator(".ofs-slots-bar").boundingBox();
+        if (bar === null) throw new Error("no bar");
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + (bar.width * lanes) / 4, y, { steps: 4 });
+      };
+      await pull(-2);
+      expect(await between(page)).toBe("Main 0, Side 4");
+      await page.keyboard.press("Escape");
+      expect(await between(page)).toBe("Main 2, Side 2");
+      await page.mouse.up();
+      await pull(1);
+      await page.mouse.up();
+      await expect.poll(async () => (await slots(queue)).lanes).toEqual([3, 1]);
+      await page.reload();
+      await expect.poll(() => between(page)).toBe("Main 3, Side 1");
+    });
+  });
+
+  it("AC1, AC2, AC6: at 360 px every number is changed with the keyboard alone, the focus stays, and it is so after a reload", async () => {
+    await onBoard(
+      async (page, queue) => {
+        const press = async (name: string, times = 1) => {
+          await button(page, name).focus();
+          for (let at = 0; at < times; at += 1)
+            await page.keyboard.press("Enter");
+          expect(
+            await page.evaluate(
+              "document.activeElement.getAttribute('aria-label')",
+            ),
+          ).toBe(name);
+        };
+        await press("More slots in this factory", 4);
+        await expect.poll(async () => (await slots(queue)).total).toBe(6);
+        await press("Fewer slots for Main", 2);
+        await expect
+          .poll(async () => (await slots(queue)).lanes)
+          .toEqual([1, 5]);
+        await line(page).focus();
+        await page.keyboard.press("ArrowRight");
+        await expect
+          .poll(async () => (await slots(queue)).lanes)
+          .toEqual([2, 4]);
+        const other = page.getByRole("button", { name: /^Other work/ });
+        await other.focus();
+        await page.keyboard.press("Enter");
+        const asked = page.getByRole("dialog", { name: "Reserve slots" });
+        await asked.waitFor();
+        await press("More slots for Benchmarks");
+        await press("More slots for Repairs of main");
+        const now = { lanes: [1, 3], kept: [1, 0, 1], total: 6 };
+        await expect.poll(() => slots(queue)).toEqual(now);
+        await expect
+          .poll(() => asked.getByRole("status").innerText())
+          .toBe(
+            "6 slots: Main 1 slot, Side 3 slots, Benchmarks 1 slot, Repairs of main 1 slot",
+          );
+        await page.keyboard.press("Escape");
+        await asked.waitFor({ state: "detached" });
+        await expect
+          .poll(() =>
+            other.evaluate((one) => one === one.ownerDocument.activeElement),
+          )
+          .toBe(true);
+        await page.reload();
+        await expect.poll(() => between(page)).toBe("Main 1, Side 3");
+        expect(await other.innerText()).toMatch(/2 reserved/);
+      },
+      { width: 360, height: 800 },
+    );
+  });
+});

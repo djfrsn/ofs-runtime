@@ -10,6 +10,37 @@ const touched = (of: string) =>
   ["rest", "hover", "focus-visible", "pressed"].map((how) => `${of}, ${how}`);
 
 export const SECTIONS: DrawnSection[] = [
+  {
+    id: "slots-bar",
+    surfaces: PAPER,
+    states: [
+      "In use, free and lent",
+      "Slots kept for other work",
+      "A lane without slots",
+      "Without lanes",
+      "Its lines cannot be moved",
+      "Hover",
+      "Focus",
+      "Long text",
+    ],
+  },
+  {
+    id: "slot-stepper",
+    surfaces: PAPER,
+    states: [
+      "A number",
+      "In words",
+      "Spare only, no fewer",
+      "Hover",
+      "Focus",
+      "Off",
+    ],
+  },
+  {
+    id: "slots-table",
+    surfaces: PAPER,
+    states: ["Three factories", "Long text"],
+  },
   // `tasks.test.ts` has what is drawn there.
   {
     id: "tasks",
@@ -64,6 +95,7 @@ export const SECTIONS: DrawnSection[] = [
       "The queue, opened on new tasks",
       "The queue",
       "The queue, a lane and a task paused",
+      "The queue, slots reserved for other work",
       "The queue without lanes",
       "The queue, nothing in it",
       "The queue, seven lanes",

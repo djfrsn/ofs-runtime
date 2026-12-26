@@ -8,7 +8,8 @@ import type { FactorySourceResponse } from "../../../../src/ui/server/api/factor
 import { minutesAgo } from "../../data/made-up.ts";
 import type { MadeUpAct } from "../bench.ts";
 import { DOCTOR_PATH } from "./reads.ts";
-import { FROM_BRANCH, SET_UP, SHOP } from "./seed.ts";
+import { FROM_BRANCH, OWN_SLOTS, SET_UP, SHOP } from "./seed.ts";
+import { SLOTS_PATH } from "./slots-read.ts";
 
 const MAY = { may: true };
 
@@ -99,6 +100,27 @@ const changes = (doctor: DoctorResponse): MadeUpAct => ({
 export const CHANGES_COUNT = changes(THREE_AT_ONCE);
 /** The server changes where the factory is read from: a branch from then on. */
 export const CHANGES_SOURCE = changes(FROM_BRANCH);
+
+/** The server changes the slots of the first factory: three from then on, and one more in all. */
+export const CHANGES_SLOTS: MadeUpAct = {
+  status: 200,
+  says: { version: 5, change: 5, summary: "done", moved: [], notes: [] },
+  after: {
+    task: "",
+    answers: new Map([
+      [
+        SLOTS_PATH,
+        {
+          ...OWN_SLOTS,
+          factories: OWN_SLOTS.factories.map((one) =>
+            one.id === SHOP.id ? { ...one, slots: 3, version: 5 } : one,
+          ),
+          total: 7,
+        },
+      ],
+    ]),
+  },
+};
 
 export const REFUSES: MadeUpAct = {
   status: 422,

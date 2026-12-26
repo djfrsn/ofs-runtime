@@ -34,10 +34,12 @@ import type { Place } from "./places.ts";
 import type { QueueActs } from "./queue-acts.ts";
 import { type QueueData, useAlong } from "./queue-reads.ts";
 import type { TaskData } from "./reads.ts";
+import { SlotsRow } from "./slots-row.tsx";
 import { rowsOnBoard, useMenu, useRowMenus } from "./use-board-rows.tsx";
 import { useConnections } from "./use-connections.ts";
 import { type LiftPlace, useLift } from "./use-lift.ts";
 import { Ghost, type OpenMenu, useMoves } from "./use-moves.tsx";
+import { type Slots, useSlots } from "./use-slots.ts";
 import "./drafts.css";
 import "./board-queue.css";
 
@@ -183,10 +185,11 @@ function InBand(
 function Bands(
   props: InBands & {
     readonly columns: readonly Column[];
+    readonly slots: Slots | undefined;
     readonly onMenu: (menu: OpenMenu) => void;
   },
 ) {
-  const { columns, onMenu, ...inBands } = props;
+  const { columns, slots, onMenu, ...inBands } = props;
   const { lanes, draft } = inBands;
   const names = columns.flatMap(({ lane }) => lane ?? []);
   // Without lanes the one that gets a name is the queue itself.
@@ -198,6 +201,7 @@ function Bands(
         <LaneHeads
           columns={columns}
           lanes={lanes}
+          slots={slots}
           may={draft.may}
           onMenu={(at, { lane = "", paused: held }) =>
             onMenu({
@@ -307,6 +311,7 @@ export function Board(props: InBoard) {
     reveal: (key) => folds.open(foldsOverTask(board, key)),
   });
   const lanes = useLanes({ acts, go: moves.go, columns });
+  const slots = useSlots(factory, queue, acts);
   const { lit, pinned, pin, follows } = useConnections(board);
   const menu = useMenu();
   const menus = useRowMenus({
@@ -365,10 +370,12 @@ export function Board(props: InBoard) {
         onPointerDown={onPointerDown}
         {...follows}
       >
+        <SlotsRow slots={slots} />
         <Bands
           factory={factory}
           paused={paused}
           columns={columns}
+          slots={slots}
           lanes={lanes}
           folds={folds}
           draft={draft}

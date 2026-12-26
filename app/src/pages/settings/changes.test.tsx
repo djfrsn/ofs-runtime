@@ -60,6 +60,51 @@ test("a step of the stepper sends the number it shall be, and the page shows the
   expect(count.textContent).toBe("3");
 });
 
+test("AC5: every factory is listed with what runs, its slots and a total, and a step changes the slots of one", async () => {
+  const server = await open("machine-slots");
+  const slots = within(region("Slots"));
+  const rows = () =>
+    slots
+      .getAllByRole("row")
+      .map((one) => [...one.children].map(({ textContent }) => textContent));
+  expect(rows()).toEqual([
+    ["Factory", "Running", "Slots"],
+    ["storefront", "1", "2"],
+    ["docs-site", "0", "1"],
+    ["release-train", "1", "3"],
+    ["Total", "2", "6"],
+  ]);
+  // What they would share holds for none of them.
+  expect(region("Local machine").textContent).not.toContain("Parallel tasks");
+  const step = (name: string) => press(slots.getByRole("button", { name }));
+  // Tasks keep one beside what is reserved, and one is the least there is.
+  await step("Fewer slots for docs-site");
+  await step("More slots for storefront");
+  expect(server.sent).toEqual([
+    [
+      "/api/act/queue/slots",
+      { factory: SHOP.id, from: 4, what: "total", slots: 3 },
+    ],
+  ]);
+  expect(rows().at(-1)).toEqual(["Total", "2", "7"]);
+  expect(slots.getByRole("status").textContent).toBe("storefront 3 slots");
+});
+
+test("AC5: factories without a number of their own say that they share Parallel tasks, which is there for them", async () => {
+  await open("machine");
+  expect(
+    within(region("Slots"))
+      .getAllByRole("rowheader")
+      .map(({ textContent }) => textContent),
+  ).toEqual([
+    "storefrontShares Parallel tasks",
+    "docs-siteShares Parallel tasks",
+    "release-train",
+    "Total",
+  ]);
+  expect(region("Local machine").textContent).toContain("Parallel tasks");
+});
+
 test("a change the server refuses is said with its reason and what to do, and nothing is drawn as changed", async () => {
   await open("machine-refused");
   const local = region("Local machine");

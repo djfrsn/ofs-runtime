@@ -171,6 +171,20 @@ async function pathsOfMeasureForms(): Promise<string[]> {
   return [...estimates, ...walks];
 }
 
+/** The reads that are of no one factory. */
+const OF_MACHINE = [
+  "/api/frame",
+  "/api/frame/factories",
+  "/api/doctor",
+  "/api/runner",
+  "/api/slots",
+  "/api/overview",
+  "/api/inbox",
+  "/api/numbers",
+  "/api/headlines",
+  "/api/measure",
+];
+
 describe("no answer names a folder of this machine", () => {
   it("the improve report and every proposal of every factory: where it is kept, its diff and its benchmark", async () => {
     const kinds = new Set<string>();
@@ -201,17 +215,7 @@ describe("no answer names a folder of this machine", () => {
   });
 
   it("the frame, the overview, the numbers and the measurements", async () => {
-    const found = await pathsIn(
-      "/api/frame",
-      "/api/frame/factories",
-      "/api/doctor",
-      "/api/runner",
-      "/api/overview",
-      "/api/inbox",
-      "/api/numbers",
-      "/api/headlines",
-      "/api/measure",
-    );
+    const found = await pathsIn(...OF_MACHINE);
     const ofFactories = await inEach(factories(), ({ id }) => {
       // What plugins add: the list, the bodies of each kind, the lines of the tasks, one task.
       const added = `/api/contributions?factory=${id}`;

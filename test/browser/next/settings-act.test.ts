@@ -95,6 +95,18 @@ it("a person changes the number of tasks and the source, and the rest of the fil
       .poll(() => readConfig(h.env).limits.parallelRuns)
       .toBe(parallelRuns + 1);
 
+    // A number of its own, which leaves nobody to share the one of the config.
+    const slots = page.getByRole("region", { name: "Slots" });
+    await slots
+      .getByRole("button", { name: "More slots for shop-factory" })
+      .click();
+    const total = slots.getByRole("row", { name: /^Total/ });
+    await expect
+      .poll(() => total.innerText())
+      .toMatch(new RegExp(`0\\s+${parallelRuns + 2}$`));
+    await page.getByText("Parallel tasks").waitFor({ state: "detached" });
+    await looked(page, "slots");
+
     await page.getByRole("radio", { name: /^Branch/ }).click();
     const form = page.getByRole("form", { name: "Read from a branch" });
     await form.getByLabel("Branch").fill("main");

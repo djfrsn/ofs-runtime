@@ -6,6 +6,7 @@ import { LANDING_STATES } from "./bench-landing.ts";
 import { DOCTOR_PATH, improvePath, sourcePath, tasksPath } from "./reads.ts";
 import {
   CHANGES_COUNT,
+  CHANGES_SLOTS,
   CHANGES_SOURCE,
   CHECKOUT,
   DELEGATE,
@@ -19,13 +20,17 @@ import {
   CONFIG_INVALID,
   FROM_BRANCH,
   IMPROVE,
+  LONG_SLOTS,
   LONG_TEXT,
   NOTHING_SET_UP,
+  OWN_SLOTS,
   RUNNER_OFF,
   SET_UP,
   SHOP,
+  SLOTS,
   WITH_CUSTOM,
 } from "./seed.ts";
+import { SLOTS_PATH } from "./slots-read.ts";
 
 const state = (
   name: string,
@@ -38,6 +43,10 @@ const state = (
     [DOCTOR_PATH, doctor],
     [improvePath(SHOP.id), IMPROVE],
     ["/api/session", PERSON],
+    [
+      SLOTS_PATH,
+      doctor.config === "ok" ? SLOTS : { now: doctor.now, factories: [] },
+    ],
     [sourcePath(SHOP.id), CHECKOUT],
     [tasksPath(SHOP.id), { now: doctor.now, tasks: [] }],
     ...more,
@@ -71,6 +80,15 @@ export const BENCH: PageBench = new Map([
   [
     "machine-delegate",
     state("Machine, for a delegate", SET_UP, "", [["/api/session", DELEGATE]]),
+  ],
+  [
+    "machine-slots",
+    {
+      ...state("Machine, each factory has its own slots", SET_UP, "", [
+        [SLOTS_PATH, OWN_SLOTS],
+      ]),
+      act: CHANGES_SLOTS,
+    },
   ],
   ["machine-runner-off", state("Machine, the runner not running", RUNNER_OFF)],
   [
@@ -174,7 +192,7 @@ export const BENCH: PageBench = new Map([
       "agents",
     ),
   ],
-  ["long-text", state("Long text", LONG_TEXT)],
+  ["long-text", state("Long text", LONG_TEXT, "", [[SLOTS_PATH, LONG_SLOTS]])],
   ["long-text-agents", state("Agents, long text", LONG_TEXT, "agents")],
   [
     "long-text-gates",

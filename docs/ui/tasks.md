@@ -313,6 +313,7 @@ column has three bands, and the **Backlog** stands under all of them:
 - **Now** is what has begun, what needs the person first. Of more than five the first four are shown, and the rest
   behind "2 more running". The name leads to the task's page. Nothing here can be moved.
 - **Next** is the task whose turn is next in the lane. The one that gets the next free slot of the factory has a blue edge.
+  When a task that has begun waits for a slot and gets that one, the edge is on it, under Now.
 - **Later** is the rest, under its features, as in [a draft](#the-drafts). The first two features are open.
 
 At a task the pointer or the keyboard is at, what it needs and what waits for it is lit, in every lane. The name of
@@ -331,9 +332,23 @@ that can still be ordered, and a new lane takes it over. Five lanes stand beside
 **Pauses** are of the queue, a lane or a task, each with its own way to resume. The mark is two grey bars, never the yellow of what
 needs a person. With the queue or the lane paused, what comes next has a dashed edge. What runs goes on.
 
+**Slots** stand over the lanes ([what they mean](../queue.md#pauses-and-slots)):
+
+- **The factory's number**, with a step down and up, is a person's to set. It is at least one more than what is reserved.
+- **The bar** has a part for each lane, as wide as its share, with the percent where it fits and a cell for each slot: in use,
+  free, or dashed when it is lent, which names to whom ("Lent to Main"). A line between two lanes moves slots from one to
+  the other, dragged or with the arrow keys. Without lanes the bar is of all tasks.
+- **Other work** says "Spare only" until slots are reserved. It opens **Reserve slots**: how many are kept for benchmarks,
+  for automations and loops, and for repairs of main, and what that leaves for tasks. They stand at the end of the bar behind a thin
+  line, grey when in use.
+- **The head of a lane** has its slots, with steps; the other lanes give or take. A lane with none has "Spare only". The only lane has all of
+  them and no steps.
+
+The number that was pressed changes at once, the bar once the server has it, and then every number is said to a screen reader.
+
 On a phone the bands stand under each other, each with every lane under its name, and a lane moves up and
 down. Whoever may start a task may change the queue ([Acting from the page](../ui.md#acting-from-the-page)). For
-anybody else the page only reads. The slots of the factory are not on the page yet.
+anybody else the page only reads.
 
 ## The drafts
 
@@ -387,3 +402,6 @@ read stays where it is on the screen. Closed, the window gives the focus back to
 | `ActionMenu` | What can be done with one thing, at the control that was pressed. Each row does something and closes it. One that does another kind of thing stands under a line (`apart`) | A choice that lasts (`Menu`) |
 | `useCopied`, `Copied` | A text to paste elsewhere: says at the button that it is copied and what to do next, and goes by itself. Refused by the browser, it holds the text | A value in a row that is copied as it is (`CopyButton`) |
 | `Toast` with `act` | News that can be taken back: one press in the toast | A way to a page |
+| `SlotsBar` | Slots split between lanes, with a cell for each and lines that move them | A share of something that is not counted in whole pieces |
+| `SlotStepper` | A number of slots with a step down and up | A setting in a row of the settings (`SettingStepper`) |
+| `SlotsTable` | Factories with what runs, their slots and a total | Rows to sort or to open (`Table`) |

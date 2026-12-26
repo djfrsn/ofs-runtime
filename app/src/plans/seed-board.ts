@@ -114,20 +114,36 @@ const MAIN = {
     "return",
   ),
   next: next("again"),
+  // What waits for the person holds no slot; one of the others is in a slot of Small fixes.
+  slots: 4,
+  running: ["t-tax", "t-ship", "t-gift", "t-zip", "t-slip"],
 };
 const FIXES = {
   name: "Small fixes",
   paused: false,
   tasks: keys("typo", "empty", "undo", "count", "icons"),
   next: next("empty"),
+  slots: 2,
+  running: ["t-typo"],
 };
 const DOCS = {
   name: "Help",
   paused: false,
   tasks: keys("help", "faq", "film"),
   next: next("faq"),
+  slots: 2,
+  running: ["t-help"],
 };
 const LANES = [MAIN, FIXES, DOCS];
+
+const NONE_KEPT = { benchmarks: 0, automations: 0, repairs: 0 };
+const slotsOf = (total: number, more: Partial<QueueData["slots"]> = {}) => ({
+  total,
+  own: true,
+  ...NONE_KEPT,
+  running: NONE_KEPT,
+  ...more,
+});
 
 const queueOf = (more: Partial<QueueData> = {}): QueueData => ({
   now: minutesAgo(0),
@@ -138,6 +154,7 @@ const queueOf = (more: Partial<QueueData> = {}): QueueData => ({
   lanes: LANES,
   backlog: keys("store", "hours", "stars"),
   drafts: [],
+  slots: slotsOf(8),
   tasks: joined(TASKS).map((task) => ({
     ...task,
     canStart:
@@ -190,7 +207,34 @@ const answers = (
   new Map([...plans, [queuePath(FACTORY), queue], ...ASKED, ...may]);
 
 const at = "tasks?tab=plans";
-const NOTHING = { lanes: [], backlog: [], tasks: [], nextFree: null };
+const NOTHING = {
+  lanes: [],
+  backlog: [],
+  tasks: [],
+  nextFree: null,
+  slots: slotsOf(2, { own: false }),
+};
+
+/** Four slots are kept for other work; a lane has none, and one's task has begun and waits for a slot. */
+const KEPT: Partial<QueueData> = {
+  slots: slotsOf(8, {
+    benchmarks: 1,
+    automations: 2,
+    repairs: 1,
+    running: { benchmarks: 0, automations: 1, repairs: 0 },
+  }),
+  lanes: [
+    { ...MAIN, slots: 3, running: ["t-tax", "t-ship", "t-gift", "t-zip"] },
+    { ...FIXES, slots: 0 },
+    {
+      ...DOCS,
+      slots: 1,
+      running: [],
+      next: { key: "Q-help", task: "t-help" },
+    },
+  ],
+  nextFree: { lane: "Help" },
+};
 
 const LONG_TASKS = joined([
   one("long", LONG_WORDS, LONG_WORDS, {
@@ -225,6 +269,15 @@ export const BOARD_STATES: readonly [string, PageState][] = [
     },
   ],
   [
+    "queue-reserved",
+    {
+      name: "The queue, slots reserved for other work",
+      at,
+      answers: answers(queueOf(KEPT)),
+      act: TAKES,
+    },
+  ],
+  [
     "queue-pool",
     {
       name: "The queue without lanes",
@@ -235,7 +288,10 @@ export const BOARD_STATES: readonly [string, PageState][] = [
           pool: {
             tasks: LANES.flatMap(({ tasks }) => tasks),
             next: next("again"),
+            slots: 6,
+            running: LANES.flatMap(({ running }) => running),
           },
+          slots: slotsOf(8, { benchmarks: 2 }),
           nextFree: { lane: null },
         }),
       ),
@@ -259,14 +315,17 @@ export const BOARD_STATES: readonly [string, PageState][] = [
       answers: answers(
         queueOf({
           lanes: [
-            ...LANES,
+            ...LANES.map((lane) => ({ ...lane, slots: 2 })),
             ...["Shops", "Payments", "Mail", "Speed"].map((name) => ({
               name,
               paused: false,
               tasks: [],
               next: null,
+              slots: 1,
+              running: [],
             })),
           ],
+          slots: slotsOf(12, { repairs: 2 }),
         }),
       ),
       act: TAKES,
@@ -293,9 +352,19 @@ export const BOARD_STATES: readonly [string, PageState][] = [
               paused: true,
               tasks: keys("long", "long-next", LONG, "long-paused"),
               next: next("long-next"),
+              slots: 1,
+              running: ["t-long", "t-more"],
             },
-            { name: LONG, paused: false, tasks: [], next: null },
+            {
+              name: LONG,
+              paused: false,
+              tasks: [],
+              next: null,
+              slots: 2,
+              running: [],
+            },
           ],
+          slots: slotsOf(4, { automations: 1 }),
           backlog: keys("long-aside"),
           tasks: LONG_TASKS,
         }),

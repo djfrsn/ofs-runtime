@@ -60,6 +60,7 @@ const STATES = [
   "tasks/plans-queue-unread",
   "tasks/queue-board",
   "tasks/queue-paused",
+  "tasks/queue-reserved",
   "tasks/queue-pool",
   "tasks/queue-empty",
   "tasks/queue-many-lanes",
@@ -75,9 +76,11 @@ const STATES = [
   "dashboard/plan-loading",
 ];
 
-/** Opens every row that opens. */
+/** Opens every row that opens; what opens a dialog is none. */
 async function openAll(page: Page, state: string): Promise<void> {
-  const closed = page.locator("main .ofs-plans button[aria-expanded=false]");
+  const closed = page.locator(
+    "main .ofs-plans button[aria-expanded=false]:not([aria-haspopup])",
+  );
   while ((await closed.count()) > 0) await closed.first().click();
   await page.mouse.move(0, 0);
   await rest(page, state);

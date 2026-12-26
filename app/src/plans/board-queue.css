@@ -93,7 +93,11 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--ofs-pad-queue-lane-head);
-  gap: var(--ofs-space-2);
+  gap: var(--ofs-space-1);
+}
+
+.ofs-queue-lane > h3 {
+  flex: 1;
 }
 
 .ofs-queue-lane > h3 {
@@ -103,6 +107,22 @@
   font: var(--ofs-text-lead);
   font-weight: var(--ofs-text-card-title-weight);
   overflow-wrap: anywhere;
+}
+
+.ofs-queue-lane-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ofs-space-1);
+  margin-inline-start: auto;
+}
+
+.ofs-queue-lane-slots {
+  flex: none;
+  padding-inline-end: var(--ofs-space-2);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
 }
 
 .ofs-queue-lane > .ofs-queue-name {
@@ -246,6 +266,10 @@
 .ofs-queue-next[data-free] {
   border-color: var(--ofs-accent);
   box-shadow: var(--ofs-shadow-queue-free);
+}
+
+.ofs-queue-now[data-free] {
+  box-shadow: var(--ofs-shadow-queue-lit);
 }
 
 .ofs-queue-next[data-held] {
@@ -417,6 +441,25 @@
     margin-inline-end: var(--ofs-border-tab);
   }
 
+  /* The slots of the lane under its name, which has the room of the column. */
+  .ofs-queue-grid[data-tight] .ofs-queue-lane {
+    flex-wrap: wrap;
+    align-content: center;
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-queue-lane > h3 {
+    flex-basis: calc(100% - var(--ofs-space-8) - var(--ofs-space-1));
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-queue-lane-end {
+    display: contents;
+  }
+
+  .ofs-queue-grid[data-tight] .ofs-queue-lane .ofs-slots-stepper {
+    order: 1;
+    margin-inline-start: calc(-1 * var(--ofs-space-2));
+  }
+
   .ofs-queue-grid[data-tight] .ofs-draft-fold {
     gap: var(--ofs-space-1);
   }
@@ -484,7 +527,16 @@
     min-height: var(--ofs-size-queue-hit);
   }
 
-  .ofs-queue-lane > .kit-button[data-look="icon"],
+  /* A name that has no room beside the slots stands over them. */
+  .ofs-queue-lane {
+    flex-wrap: wrap;
+  }
+
+  .ofs-queue-lane > h3 {
+    flex: 1 1 auto;
+  }
+
+  .ofs-queue-lane .kit-button[data-look="icon"],
   .ofs-queue-act {
     width: var(--ofs-size-queue-hit);
     height: var(--ofs-size-queue-hit);

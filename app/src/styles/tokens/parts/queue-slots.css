@@ -1,0 +1,19 @@
+/* Layer 3, for one part: what `plans/queue-slots.css` alone uses. */
+:root {
+  --ofs-size-queue-slots: 72px 104px minmax(0, 1fr) 118px; /* the first is that of the bands */
+  --ofs-size-queue-slots-phone: minmax(0, 1fr) auto;
+  --ofs-pad-queue-slots-name: 16px 0 0 16px;
+  --ofs-pad-queue-slots-name-phone: 12px 16px 2px;
+  --ofs-pad-queue-slots-total-phone: 4px 10px 0 0;
+  --ofs-pad-queue-slots-bar: 12px 18px 14px;
+  --ofs-pad-queue-slots-bar-phone: 6px 16px 14px;
+  --ofs-pad-queue-slots-other: 0 14px;
+  --ofs-pad-queue-slots-other-phone: 0 18px;
+  --ofs-size-queue-slots-other-gap: 3px;
+  --ofs-size-queue-slots-other-phone: 44px; /* what a finger must hit */
+  --ofs-pad-queue-kept: 6px 8px 6px 14px;
+  --ofs-size-queue-kept: 48px;
+  --ofs-size-queue-kept-words: 74px;
+  --ofs-size-queue-kept-step: 28px;
+  --ofs-size-queue-kept-step-phone: 44px;
+}

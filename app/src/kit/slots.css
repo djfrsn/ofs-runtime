@@ -1,0 +1,295 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/slots.css";
+
+/* A number of slots with a step down and a step up. */
+.ofs-slots-stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+}
+
+.ofs-slots-number {
+  min-width: var(--ofs-size-slots-number);
+  color: var(--ofs-ink-900);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-card-title-weight);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ofs-slots-stepper[data-look="words"] > .ofs-slots-number {
+  min-width: var(--ofs-size-slots-words);
+  color: inherit;
+  font-weight: inherit;
+}
+
+.ofs-slots-step {
+  display: inline-flex;
+  width: var(--ofs-size-slots-step);
+  height: var(--ofs-size-slots-step);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: none;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+}
+
+.ofs-slots-step:not([aria-disabled="true"]):is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-slots-step[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+/* The bar: a part for each lane, as wide as its share. */
+.ofs-slots-bar {
+  display: flex;
+  min-width: 0;
+}
+
+.ofs-slots-part {
+  display: grid;
+  min-width: 0;
+  flex-basis: 0;
+  align-content: start;
+  padding: var(--ofs-pad-slots-part);
+  gap: var(--ofs-size-slots-part-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-slots-part[hidden] {
+  display: none;
+}
+
+.ofs-slots-part[data-kept] {
+  margin-inline-start: var(--ofs-size-slots-kept-gap);
+}
+
+.ofs-slots-part:not([data-kept]) + .ofs-slots-part[data-kept] {
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-group);
+  margin-inline-start: var(--ofs-size-slots-kept-first);
+  padding-inline-start: var(--ofs-size-slots-kept-first);
+}
+
+/*
+ * One line, and what does not fit in it is on the line above, which is not seen: first the name goes,
+ * then the share. Nothing in it is ever cut in the middle but a name.
+ */
+.ofs-slots-name {
+  display: flex;
+  overflow: hidden;
+  height: var(--ofs-size-slots-name);
+  flex-flow: row-reverse wrap-reverse;
+  align-content: flex-start;
+  justify-content: flex-end;
+  color: var(--ofs-ink-700);
+  column-gap: var(--ofs-space-1);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-slots-name::before {
+  width: 0;
+  height: var(--ofs-size-slots-name);
+  margin-inline-start: calc(-1 * var(--ofs-space-1));
+  content: "";
+  order: -2;
+}
+
+.ofs-slots-name > * {
+  height: var(--ofs-size-slots-name);
+  white-space: nowrap;
+}
+
+.ofs-slots-name > span {
+  overflow: hidden;
+  max-width: fit-content;
+  flex: 1 1 var(--ofs-size-slots-name-least);
+  text-overflow: ellipsis;
+}
+
+.ofs-slots-name > b {
+  color: var(--ofs-ink-900);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-card-title-weight);
+  order: -1;
+}
+
+.ofs-slots-cells {
+  display: flex;
+  min-width: 0;
+  gap: var(--ofs-size-slots-cell-gap);
+}
+
+.ofs-slots-cell {
+  position: relative;
+  height: var(--ofs-size-slots-cell);
+  box-sizing: border-box;
+  flex: 1;
+  padding: 0;
+  border: var(--ofs-size-slots-cell-line) solid var(--ofs-line-group);
+  border-radius: var(--ofs-radius-xs);
+  background: none;
+}
+
+.ofs-slots-cell[data-is="used"] {
+  border-color: var(--ofs-accent);
+  background: var(--ofs-accent);
+}
+
+.ofs-slots-part[data-kept] .ofs-slots-cell[data-is="used"] {
+  border-color: var(--ofs-ink-500);
+  background: var(--ofs-ink-500);
+}
+
+.ofs-slots-cell[data-is="lent"] {
+  border-style: dashed;
+  border-color: var(--ofs-accent);
+  background: var(--ofs-accent-wash);
+}
+
+.ofs-slots-cell[data-is="lent"]::after {
+  position: absolute;
+  content: "";
+  inset: var(--ofs-size-slots-hit) 0;
+}
+
+/* The line between two lanes; what a hand hits is wider than what is drawn. */
+.ofs-slots-line {
+  position: relative;
+  z-index: 1;
+  width: var(--ofs-size-slots-line);
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.ofs-slots-line[data-off] {
+  cursor: default;
+}
+
+.ofs-slots-line::before {
+  display: block;
+  width: var(--ofs-size-slots-line-drawn);
+  height: 100%;
+  border-radius: var(--ofs-radius-pill);
+  margin-inline: auto;
+  background: var(--ofs-ink-400);
+  content: "";
+}
+
+.ofs-slots-line[data-off]::before {
+  width: var(--ofs-border-width);
+  background: var(--ofs-line-group);
+}
+
+.ofs-slots-line:not([data-off]):is(
+  :hover,
+  :focus-visible,
+  :active,
+  [data-force] *
+)::before {
+  background: var(--ofs-accent);
+}
+
+/* Factories with their numbers. */
+.ofs-slots-frame {
+  max-width: var(--ofs-size-slots-table);
+  box-sizing: border-box;
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xl);
+}
+
+.ofs-slots-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-lead);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-slots-table :is(th, td) {
+  height: var(--ofs-size-slots-row);
+  box-sizing: border-box;
+  padding: var(--ofs-pad-slots-cell);
+  font-weight: inherit;
+  text-align: end;
+}
+
+.ofs-slots-table th:first-child {
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.ofs-slots-table thead {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-slots-table tbody th {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-slots-table :is(tbody, tfoot) tr {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.ofs-slots-table tfoot {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-slots-note {
+  display: block;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+}
+
+/* Over and under the numbers, and not over the steps beside them. */
+.ofs-slots-sum {
+  display: inline-block;
+  min-width: var(--ofs-size-slots-number);
+  margin-inline-end: var(--ofs-size-slots-step);
+  text-align: center;
+}
+
+@container style(--ofs-phone: 1) {
+  .ofs-slots-step {
+    width: var(--ofs-size-slots-step-phone);
+    height: var(--ofs-size-slots-step-phone-height);
+  }
+
+  .ofs-slots-cell {
+    height: var(--ofs-size-slots-cell-phone);
+  }
+
+  .ofs-slots-sum {
+    margin-inline-end: var(--ofs-size-slots-step-phone);
+  }
+
+  .ofs-slots-table :is(th, td) {
+    padding: var(--ofs-pad-slots-cell-phone);
+  }
+
+  .ofs-slots-table th:first-child {
+    padding-inline-start: var(--ofs-space-3);
+  }
+
+  .ofs-slots-table :is(th, td):last-child {
+    padding-inline-end: 0;
+  }
+}

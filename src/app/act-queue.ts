@@ -10,7 +10,7 @@ import { z } from "zod";
 export const QUEUE_ACT_PATH = "/api/act/queue";
 /**
  * What `ofs queue move`, `drop`, `restore`, `undo`, `pause` and `resume`, `ofs queue lane add`,
- * `rename`, `order` and `delete`, and `ofs queue draft rename`, `discard`, `commit` and `seen` do.
+ * `rename`, `order`, `delete` and `slots`, `ofs queue slots`, and `ofs queue draft rename`, `discard`, `commit` and `seen` do.
  */
 export const QUEUE_ACTS = [
   "move",
@@ -23,6 +23,8 @@ export const QUEUE_ACTS = [
   "rename-lane",
   "order-lanes",
   "delete-lane",
+  "slots",
+  "lane-slots",
   "rename-draft",
   "discard-draft",
   "commit",
@@ -49,6 +51,8 @@ export const isStep = (to: QueueTarget): to is z.infer<typeof Step> =>
 const paused = z
   .union([z.strictObject({ lane: line }), z.strictObject({ task: line })])
   .optional();
+/** How many there shall be, never "one more": sent twice, it is as after the first. */
+const slots = z.number().int().min(0).max(1000);
 /** Of every act: the factory by its id, and the version of the queue the page read. */
 const every = {
   factory: line,
@@ -88,6 +92,21 @@ export const QueueAct = z.discriminatedUnion("act", [
     lanes: z.array(line).min(1).max(1000),
   }),
   z.strictObject({ ...every, act: z.literal("delete-lane"), lane: line }),
+  /** The factory's number, or how many of it are kept for other work. */
+  z.strictObject({
+    ...every,
+    act: z.literal("slots"),
+    what: z.enum(["total", "benchmarks", "automations", "repairs"]),
+    slots,
+  }),
+  /** Every other lane gives or takes the difference, or the lane `with` alone. */
+  z.strictObject({
+    ...every,
+    act: z.literal("lane-slots"),
+    lane: line,
+    slots,
+    with: line.optional(),
+  }),
   /** A draft is named by its id. */
   z.strictObject({
     ...every,

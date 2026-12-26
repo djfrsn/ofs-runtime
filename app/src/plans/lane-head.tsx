@@ -2,7 +2,9 @@
 import type { MenuAction } from "../kit/action-menu.tsx";
 import { IconButton } from "../kit/button.tsx";
 import { Icon } from "../kit/icon.tsx";
+import { SlotStepper, slotWords } from "../kit/slot-stepper.tsx";
 import { NameField } from "./name-field.tsx";
+import type { Slots } from "./use-slots.ts";
 
 /** What the button of a lane's menu is found by. */
 export const laneGrip = (lane: string) => `lane ${lane}`;
@@ -61,24 +63,52 @@ export function laneActions(
   ];
 }
 
+/** How many slots a lane has, with the steps for who may change that. */
+function LaneSlots(props: {
+  readonly lane: string;
+  readonly has: ReturnType<Slots["laneOf"]>;
+}) {
+  const { lane, has } = props;
+  const { slots, most, set } = has;
+  if (set === undefined)
+    return <span className="ofs-queue-lane-slots">{slotWords(slots)}</span>;
+  return (
+    <SlotStepper
+      look="words"
+      of={`for ${lane}`}
+      value={slots}
+      least={0}
+      most={most}
+      onChange={set}
+    />
+  );
+}
+
 export function LaneHead(props: {
   readonly lane: string;
+  /** None where the server does not say. */
+  readonly slots: Slots | undefined;
   readonly may: boolean;
   readonly onMenu: (at: HTMLElement) => void;
 }) {
-  const { lane, may, onMenu } = props;
+  const { lane, slots, may, onMenu } = props;
   return (
     <div className="ofs-queue-lane">
       <h3>{lane}</h3>
-      {may && (
-        <IconButton
-          label={`${lane} menu`}
-          icon={<Icon name="dots" />}
-          aria-haspopup="menu"
-          data-grip={laneGrip(lane)}
-          onClick={({ currentTarget }) => onMenu(currentTarget)}
-        />
-      )}
+      <span className="ofs-queue-lane-end">
+        {slots !== undefined && (
+          <LaneSlots lane={lane} has={slots.laneOf(lane)} />
+        )}
+        {may && (
+          <IconButton
+            label={`${lane} menu`}
+            icon={<Icon name="dots" />}
+            aria-haspopup="menu"
+            data-grip={laneGrip(lane)}
+            onClick={({ currentTarget }) => onMenu(currentTarget)}
+          />
+        )}
+      </span>
     </div>
   );
 }

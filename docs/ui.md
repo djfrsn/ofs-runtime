@@ -888,8 +888,8 @@ and a worker get 403 with the command, which is stricter than the command line
 **Changing a setting of the machine is a person's alone too**: how many tasks run at once, where a
 factory is read from, and enabling or disabling a plugin for it
 ([Factory settings](ui/settings.md#what-is-changed-here)). Each change from the page is recorded in
-`$OFS_HOME/setting-changes.jsonl`, and the rest of `config.yaml` stays as it is written. The
-Dashboard's **Change** beside Parallel tasks still shows how to open the file.
+`$OFS_HOME/setting-changes.jsonl`, and the rest of `config.yaml` stays as it is written. The slots of
+a factory are a person's to set too, but they are in its queue, with their history. The Dashboard's **Change** beside Parallel tasks still shows how to open the file.
 
 **The session.** `GET /api/session` says which of these the page is (`acts`: `person` or
 `delegate` with the name, or `none` with the reason), whether it may start a task (`start`: `may`,
@@ -965,12 +965,13 @@ unknown factory 404, each with the command.
 
 **Changing the queue** is `POST /api/act/queue/<act>`, behind the same checks, for whoever may start a
 task. The acts are `move`, `drop`, `restore`, `undo`, `pause`, `resume`, `add-lane`, `rename-lane`,
-`order-lanes`, `delete-lane`, `rename-draft`, `discard-draft`, `commit` and `seen`, each through the function its [`ofs queue`](cli.md#the-queue) command calls. Every body has `factory`
+`order-lanes`, `delete-lane`, `slots`, `lane-slots`, `rename-draft`, `discard-draft`, `commit` and `seen`, each through the function its [`ofs queue`](cli.md#the-queue) command calls. Every body has `factory`
 (the id) and `from`, the [version](queue.md#changes) the page read, with the keys, the draft, the lane, the place or
 the number of the change it is about (`QueueAct`, `src/app/act-queue.ts`). **No act takes the text of a
 task**: a body with a field more is answered 400, an act of another name 404. What was changed since the
 page read it is not written over, but answered 409; what the queue refuses 422, an unknown factory 404, each
-with the command. What an agent's session does here is news in a draft, as from a terminal.
+with the command. What an agent's session does here is news in a draft, and it cannot set the
+factory's number of slots, both as from a terminal.
 
 **Writing an automation's file is a person's alone**, behind the same checks; a delegate, an agent's session
 and a worker get 403. The three acts go through `src/runtime/automation-file.ts`, write in the factory's folder and commit

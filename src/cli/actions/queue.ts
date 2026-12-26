@@ -19,7 +19,6 @@ import {
   addTask,
   type Done,
   dropTask,
-  laneNamed,
   moveTasks,
   openDraft,
   restoreTask,
@@ -42,7 +41,7 @@ import { type Queue, QueueError, RESERVED } from "../../queue/model.js";
 import { forPerson, pause, putBack } from "../../queue/pause.js";
 import { previewOf } from "../../queue/preview.js";
 import { readFacts } from "../../queue/read-facts.js";
-import { setLaneSlots, setSlots } from "../../queue/slots.js";
+import { giveLaneSlots, giveSlots } from "../../queue/slot-acts.js";
 import { queueView } from "../../queue/view.js";
 import {
   type ChangeKind,
@@ -211,25 +210,14 @@ const WRITES = {
   }),
   pause: paused(true),
   resume: paused(false),
-  slots: change("slots", ({ args: [what, text], writing: { session } }) => {
+  slots: change("slots", ({ args: [what, text] }) => {
     const named = (["total", ...RESERVED] as const).find((one) => one === what);
     if (named === undefined)
       throw new QueueError(
         `slots are of total, ${RESERVED.join(", ")}; a lane's are set with ofs queue lane slots`,
       );
-    if (named === "total" && session !== undefined)
-      throw new QueueError(
-        "how many tasks run at once is for a person to set, because it decides what the machine and the agents' plans are used for at one time; the slots kept for other work and those of the lanes are open to an agent",
-      );
     const slots = count(text, "the number of slots");
-    return (queue) => {
-      const { own, total } = queue;
-      setSlots(queue, named, slots);
-      const summary = `set the slots of ${named} to ${slots}`;
-      if (own || named === "total") return { summary };
-      const note = `the factory has a number of slots of its own from now on, ${total}, and no longer shares limits.parallelRuns with other factories`;
-      return { summary, notes: [note] };
-    };
+    return (queue, writer) => giveSlots(queue, writer, named, slots);
   }),
   laneAdd: change(
     "add-lane",
@@ -255,12 +243,9 @@ const WRITES = {
       (queue) =>
         orderLanes(queue, args),
   ),
-  laneSlots: change("slots", ({ args: [name = "", text] }) => {
+  laneSlots: change("slots", ({ args: [name = "", text], flags }) => {
     const slots = count(text, "the number of slots");
-    return (queue) => {
-      setLaneSlots(queue, laneNamed(queue, name), slots);
-      return { summary: `set the slots of the lane ${name} to ${slots}` };
-    };
+    return (queue) => giveLaneSlots(queue, name, slots, flags.with);
   }),
   draftNew: change(
     "new-draft",

@@ -3674,7 +3674,7 @@ Backlog
 | `put-back <key>` | Lets a task that failed or was cancelled start again, as a new task. For a person |
 | `pause [<key>]`, `resume [<key>]` | The whole queue, a lane (`--lane <lane>`) or a task. A task that failed or was cancelled can be paused, [changed and resumed](queue.md#changing-a-task-that-failed), which puts it back: that resume is for a person. `resume` also starts a queue that [stopped by itself](queue.md#when-starting-does-not-help) |
 | `lane add <name>`, `rename <lane> <name>`, `delete <lane>`, `order <lane...>` | The lanes. `order` names each once |
-| `lane slots <lane> <number>` | Gives a lane so many slots; the others share the rest |
+| `lane slots <lane> <number> [--with <lane>]` | Gives a lane so many slots; the others share the rest. With `--with` that one lane gives or takes the difference; it is refused when the two do not have so many together |
 | `slots <what> <number>` | `total`, the most of the factory's work that runs at once, for a person to set, or how many of those are kept for `benchmarks`, `automations` or `repairs`. Either gives the factory [a number of its own](queue.md#pauses-and-slots) |
 | `draft new <name> [--about <text>]`, `rename <draft> <name>`, `show <draft>` | Makes a draft, names it anew, shows it with what is new, changed and removed |
 | `draft add <draft> <key> --title <text>` | Adds a task to a draft. `set`, `attach`, `move` and `drop` work on it as on any other |

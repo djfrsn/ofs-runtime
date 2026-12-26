@@ -61,6 +61,7 @@ test("the page has the boards' six groups, each with its sections in the board's
       "Machine",
       [
         "Local machine",
+        "Slots",
         "Factory source",
         "Turn limits",
         "Schedules",
@@ -105,6 +106,7 @@ test("Machine says what the server knows of this machine, and names no folder of
   );
   expect(headings()).toEqual([
     "Local machine",
+    "Slots",
     "Read this factory from",
     "Turn limits",
     "Schedules",

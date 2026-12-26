@@ -95,6 +95,26 @@ const Next = z
   .nullable()
   .optional();
 
+/** What of the slots a lane has: how many, and the tasks that are in some. An older server does not say. */
+const InSlots = {
+  slots: z.number().optional(),
+  running: z.array(z.string()).optional(),
+};
+
+const OtherWork = z.object({
+  benchmarks: z.number(),
+  automations: z.number(),
+  repairs: z.number(),
+});
+
+/** How many tasks and other work run at once, and what is kept for other work. */
+const Slots = OtherWork.extend({
+  total: z.number(),
+  /** The factory's number is its own: else others share it. */
+  own: z.boolean(),
+  running: OtherWork,
+});
+
 export const Queue = z.object({
   now: z.string(),
   factory: z.object({ id: z.string(), name: z.string() }),
@@ -115,9 +135,15 @@ export const Queue = z.object({
       paused: z.boolean(),
       tasks: z.array(z.string()),
       next: Next,
+      ...InSlots,
     }),
   ),
-  pool: z.object({ tasks: z.array(z.string()), next: Next }).optional(),
+  pool: z
+    .object({ tasks: z.array(z.string()), next: Next, ...InSlots })
+    .optional(),
+  /** What was started outside the queue, while no lane has that name. */
+  unplanned: z.object({ name: z.string(), ...InSlots }).optional(),
+  slots: Slots.optional(),
   backlog: z.array(z.string()),
   drafts: z.array(Draft),
   tasks: z.array(Task),

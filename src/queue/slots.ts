@@ -96,6 +96,26 @@ export function setLaneSlots(queue: Queue, lane: Lane, count: number): void {
   settleSlots(queue);
 }
 
+/** Gives `lane` so many of the slots it has together with `other`, which keeps the rest. */
+export function tradeSlots(
+  queue: Queue,
+  lane: Lane,
+  other: Lane,
+  count: number,
+): void {
+  whole(count, 0);
+  if (lane === other)
+    throw new QueueError("a lane gives slots to another lane, not to itself");
+  const both = lane.slots + other.slots;
+  if (count > both)
+    throw new QueueError(
+      `${lane.name} and ${other.name} have ${both} slots together`,
+    );
+  lane.slots = count;
+  other.slots = both - count;
+  settleSlots(queue);
+}
+
 /** What a new lane takes from the lane with the most: one slot, unless that has only one. */
 export function slotForNewLane(queue: Queue): number {
   const most = queue.lanes.reduce((a, b) => (b.slots > a.slots ? b : a));

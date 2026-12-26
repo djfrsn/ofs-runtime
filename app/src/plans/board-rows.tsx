@@ -15,6 +15,8 @@ import type { MarkId } from "./model.ts";
 import { Mark } from "./plan-parts.tsx";
 import type { QueuedTask } from "./queue-reads.ts";
 
+const FREE = "Next free slot";
+
 /** What stands at the end of a row that has begun; nothing for one that runs. */
 function endOf({ state }: QueuedTask, mark: MarkId): string | undefined {
   if (state === "failed") return "Failed";
@@ -26,9 +28,11 @@ function endOf({ state }: QueuedTask, mark: MarkId): string | undefined {
 function NowRow(props: {
   readonly factory: string;
   readonly task: QueuedTask;
+  /** It has begun, waits for a slot, and gets the next one that frees. */
+  readonly free: boolean;
   readonly board: OnBoard;
 }) {
-  const { factory, task, board } = props;
+  const { factory, task, free, board } = props;
   const { key, title, taskId } = task;
   const { mark, says } = board.standing(task);
   const end = endOf(task, mark);
@@ -38,6 +42,8 @@ function NowRow(props: {
       className="ofs-queue-now"
       data-mark={mark}
       data-lit={lit}
+      data-free={free || undefined}
+      title={free ? FREE : undefined}
       {...board.row(key)}
     >
       <Mark of={mark} says={says} />
@@ -46,6 +52,7 @@ function NowRow(props: {
       ) : (
         <a href={taskAddress(factory, taskId)}>{title}</a>
       )}
+      {free && <span className="kit-spoken">{FREE}</span>}
       <LitWords of={lit} />
       {end !== undefined && (
         // Its mark has said that it needs the person.
@@ -73,7 +80,13 @@ export function Now(props: {
     <>
       <ol aria-label={`${title}, now`}>
         {shown.map((task) => (
-          <NowRow key={task.key} factory={factory} task={task} board={board} />
+          <NowRow
+            key={task.key}
+            factory={factory}
+            task={task}
+            free={task.key === column.free}
+            board={board}
+          />
         ))}
       </ol>
       {more > 0 && (
@@ -100,7 +113,7 @@ export function Next(props: {
   readonly onResume: (lane: string) => void;
 }) {
   const { column, held, draft, board, onResume } = props;
-  const { next, lane, paused, isFree } = column;
+  const { next, lane, paused, free } = column;
   return (
     <>
       {paused && lane !== undefined && (
@@ -124,7 +137,7 @@ export function Next(props: {
         <NextCard
           task={next}
           held={held}
-          free={isFree && !held}
+          free={next.key === free && !held}
           draft={draft}
           board={board}
         />
@@ -158,7 +171,7 @@ function NextCard(props: {
       data-free={free || undefined}
       data-lit={lit}
       data-lifted={draft.lifted.has(key) || undefined}
-      title={free ? "Next free slot" : undefined}
+      title={free ? FREE : undefined}
     >
       <Grip of={of} draft={draft} />
       <span className="ofs-draft-mark" title={says}>
@@ -173,7 +186,7 @@ function NextCard(props: {
         >
           {title}
         </button>
-        {free && <span className="kit-spoken">Next free slot</span>}
+        {free && <span className="kit-spoken">{FREE}</span>}
         <LitWords of={lit} />
         {feature !== null && (
           <span className="ofs-queue-feature">{feature}</span>

@@ -47,6 +47,7 @@ import { routes as factoryChangeRoutes } from "./api/factory-change.js";
 import { routes as landingRoutes } from "./api/landing.js";
 import { routes as poolRoutes } from "./api/pool.js";
 import { routes as runnerRoutes } from "./api/runner.js";
+import { routes as slotsRoutes } from "./api/slots.js";
 import { routes as reviewPageRoutes } from "./api/review-page.js";
 import { routes as editorRoutes } from "./api/editor.js";
 import { routes as taskCheckpointRoutes } from "./api/task-checkpoints.js";
@@ -124,6 +125,7 @@ const ROUTES: readonly Route[] = [
   ...factoryChangeRoutes,
   ...poolRoutes,
   ...runnerRoutes,
+  ...slotsRoutes,
   ...runUntilRoutes,
   ...commitRoutes,
   ...reviewPageRoutes,

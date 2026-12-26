@@ -70,6 +70,7 @@ const MEASURED = new Set([
   "result-card.tsx",
   "rows.tsx",
   "scatter.tsx",
+  "slots-bar.tsx",
   "table.tsx",
   "timeline.tsx",
   "trend.tsx",

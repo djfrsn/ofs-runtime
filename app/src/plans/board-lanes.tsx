@@ -10,6 +10,7 @@ import {
 } from "./lane-head.tsx";
 import { countText, type QueueActs } from "./queue-acts.ts";
 import type { useMoves } from "./use-moves.tsx";
+import type { Slots } from "./use-slots.ts";
 
 /** What of the lanes a reader does at this moment: names a new one, renames one, asks to delete one. */
 interface LaneWork {
@@ -117,10 +118,11 @@ const NewName = ({ lanes }: { readonly lanes: Lanes }) => (
 export function LaneHeads(props: {
   readonly columns: readonly Column[];
   readonly lanes: Lanes;
+  readonly slots: Slots | undefined;
   readonly may: boolean;
   readonly onMenu: (at: HTMLElement, column: Column) => void;
 }) {
-  const { columns, lanes, may, onMenu } = props;
+  const { columns, lanes, slots, may, onMenu } = props;
   const named = columns.filter(({ lane }) => lane !== undefined);
   if (named.length === 0 && !lanes.adding) return null;
   return (
@@ -142,6 +144,7 @@ export function LaneHeads(props: {
           <LaneHead
             key={id}
             lane={lane}
+            slots={slots}
             may={may}
             onMenu={(at) => onMenu(at, column)}
           />

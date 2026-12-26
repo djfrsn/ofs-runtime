@@ -294,10 +294,15 @@ it("AC8: a person sets how many tasks run at once, an agent only how they are di
   for (const args of [
     ["slots", "repairs", "1"],
     ["lane", "slots", "Main", "8"],
+    ["lane", "add", "Side"],
+    ["lane", "add", "Third"],
+    ["lane", "slots", "Side", "3", "--with", "Main"],
   ]) {
     const { code, err } = await agent(...args);
     expect(code, err).toBe(0);
   }
+  const { lanes } = await q.list();
+  expect(lanes.map(({ slots }: { slots: number }) => slots)).toEqual([4, 3, 1]);
 });
 
 describe("ofs queue, asked wrongly", () => {

@@ -31,6 +31,7 @@ import {
 } from "../../../queue/lanes.js";
 import { readFacts } from "../../../queue/read-facts.js";
 import { pause } from "../../../queue/pause.js";
+import { giveLaneSlots, giveSlots } from "../../../queue/slot-acts.js";
 import {
   changeQueue,
   markSeen,
@@ -69,14 +70,29 @@ function pausedWords(
   return "lane" in what ? ["--lane", what.lane] : [what.task];
 }
 
-/** The words that commit a draft where `body` says. */
-const commitWords = (body: Extract<QueueAct, { act: "commit" }>): string[] => [
-  "draft",
-  "commit",
-  body.draft,
-  ...(body.lane === undefined ? [] : ["--lane", body.lane]),
-  ...(body.front === true ? ["--front"] : []),
-];
+type DraftAct = Extract<
+  QueueAct,
+  { act: "rename-draft" | "discard-draft" | "commit" | "seen" }
+>;
+
+/** The words after `ofs queue draft`. */
+function draftWords(body: DraftAct): string[] {
+  switch (body.act) {
+    case "rename-draft":
+      return ["rename", body.draft, body.name];
+    case "discard-draft":
+      return ["discard", body.draft];
+    case "commit":
+      return [
+        "commit",
+        body.draft,
+        ...(body.lane === undefined ? [] : ["--lane", body.lane]),
+        ...(body.front === true ? ["--front"] : []),
+      ];
+    case "seen":
+      return ["seen", body.draft];
+  }
+}
 
 /** The words of `ofs queue` that do it, and those that say to what. */
 function wordsOf(body: QueueAct): string[] {
@@ -99,14 +115,36 @@ function wordsOf(body: QueueAct): string[] {
       return ["lane", "order", ...body.lanes];
     case "delete-lane":
       return ["lane", "delete", body.lane];
+    case "slots":
+      return ["slots", body.what, String(body.slots)];
+    case "lane-slots": {
+      const given = ["lane", "slots", body.lane, String(body.slots)];
+      return body.with === undefined ? given : [...given, "--with", body.with];
+    }
+    default:
+      return ["draft", ...draftWords(body)];
+  }
+}
+
+function draftDone(writing: Writing, body: DraftAct): QueueActed {
+  switch (body.act) {
     case "rename-draft":
-      return ["draft", "rename", body.draft, body.name];
+      return changeQueue(writing, "rename-draft", (queue) =>
+        renameDraft(queue, body.draft, body.name),
+      );
     case "discard-draft":
-      return ["draft", "discard", body.draft];
+      return changeQueue(writing, "discard-draft", (queue, writer) =>
+        discardDraft(queue, writer, body.draft),
+      );
     case "commit":
-      return commitWords(body);
+      return changeQueue(writing, "commit", (queue, writer) =>
+        commitDraft(queue, writer, body.draft, {
+          ...(body.lane !== undefined && { lane: body.lane }),
+          front: body.front === true,
+        }),
+      );
     case "seen":
-      return ["draft", "seen", body.draft];
+      return markSeen(writing, (queue) => seeDraft(queue, body.draft));
   }
 }
 
@@ -147,23 +185,16 @@ function done(writing: Writing, body: QueueAct): QueueActed {
       return changeQueue(writing, "delete-lane", (queue) =>
         deleteLane(queue, body.lane),
       );
-    case "rename-draft":
-      return changeQueue(writing, "rename-draft", (queue) =>
-        renameDraft(queue, body.draft, body.name),
+    case "slots":
+      return changeQueue(writing, "slots", (queue, writer) =>
+        giveSlots(queue, writer, body.what, body.slots),
       );
-    case "discard-draft":
-      return changeQueue(writing, "discard-draft", (queue, writer) =>
-        discardDraft(queue, writer, body.draft),
+    case "lane-slots":
+      return changeQueue(writing, "slots", (queue) =>
+        giveLaneSlots(queue, body.lane, body.slots, body.with),
       );
-    case "commit":
-      return changeQueue(writing, "commit", (queue, writer) =>
-        commitDraft(queue, writer, body.draft, {
-          ...(body.lane !== undefined && { lane: body.lane }),
-          front: body.front === true,
-        }),
-      );
-    case "seen":
-      return markSeen(writing, (queue) => seeDraft(queue, body.draft));
+    default:
+      return draftDone(writing, body);
   }
 }
 

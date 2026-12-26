@@ -7,7 +7,7 @@ order and paused](ui/tasks.md#the-queue), and a draft tidied and committed [ther
 
 **The runner starts what is in it.** While `ofs start` runs, each slot that frees goes to
 [the next ready task](#which-task-starts) of the lane whose turn it is. `ofs run` starts a task by hand as
-before. The control room has no page yet that shows the slots or changes them.
+before. The control room [shows the slots and changes them](ui/tasks.md#the-queue).
 
 | File | What it does |
 | --- | --- |
@@ -105,7 +105,8 @@ repairs, none until they are set. Keeping one makes the factory's number its own
 of it: setting one lane's number, or the factory's, divides what is left among the others in the ratio
 they have. When the factory's number is lowered, by a person or in the config, and raised back, each lane has the slots
 it had: the ratio is of the slots the lanes had when a lane was last given a number, added or deleted. A new lane takes one slot from the lane with the most, or has none when that lane has only one. A
-lane with no slots runs only in slots that are lent to it.
+lane with no slots runs only in slots that are lent to it. With `ofs queue lane slots <lane> <number> --with <lane>`
+the difference comes from or goes to that one lane, and the others keep what they have.
 
 **Who sets it.** Only a person sets the factory's number: `ofs queue slots total` by an agent is refused. The slots kept
 for other work and those of the lanes are open to agents.
@@ -260,6 +261,10 @@ change something, each other lane, and the Backlog, or out of it the lanes, each
 `GET …/queue/move?key=<key>` says it of one place: `before=<key>`, `lane=<name>` with `front=1` for its front, or
 `backlog=1`; `same` is true when nothing would change. `GET …/queue/delete-lane?lane=<name>` says which tasks
 would go to the Backlog, and in `beside` which lane would show what has begun, `null` for the last one. The live stream announces a change as `plans`.
+
+`GET /api/slots` lists the factories of the machine: for each its slots, whether that number is its own, how many
+of them are kept for other work, how many are in use, and the version of its queue. `total` is how many may be in use
+at once; the number that factories share counts once in it.
 
 **The tab Plans** reads the queue once a task is queued or a lane has a name, and [the branch
 `plans`](ui.md#the-plan-kept-as-files) until then. A queue that has only drafts does not count: drafts have

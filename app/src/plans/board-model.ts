@@ -29,8 +29,8 @@ export interface Column {
   /** What has begun: what waits for the person first. */
   readonly now: readonly QueuedTask[];
   readonly next: QueuedTask | undefined;
-  /** It gets the next slot that frees. */
-  readonly isFree: boolean;
+  /** The key of its task that gets the next slot that frees, when it is this lane's turn. */
+  readonly free: string | undefined;
   readonly later: readonly Block[];
   /** The keys that have not begun, in their order. */
   readonly order: readonly string[];
@@ -108,6 +108,15 @@ function laterOf(
   });
 }
 
+/** Which of a lane's tasks starts in its turn: one that has begun and waits for a slot goes first. */
+function starterOf(
+  next: { readonly key: string | null; readonly task: string | null } | null,
+  queued: QueuedTask | undefined,
+): string | undefined {
+  if (next !== null && next.task !== null) return next.key ?? undefined;
+  return queued?.canStart === true ? queued.key : undefined;
+}
+
 /** The lanes in their order, or the one pool of a queue without them. */
 export function columnsOf(
   queue: QueueData,
@@ -124,7 +133,10 @@ export function columnsOf(
     const all = tasksIn(byKey, tasks);
     const queued = all.filter(waits);
     const isNext = nextIn(next, queued);
-    const rank = (task: QueuedTask) => FIRST.indexOf(standOf(task, told));
+    const gets = free?.lane === name ? starterOf(next, isNext) : undefined;
+    // Among many that have begun the one that starts next is not under the rest.
+    const rank = (task: QueuedTask) =>
+      task.key === gets ? 0 : FIRST.indexOf(standOf(task, told));
     return {
       id: laneId(name ?? undefined),
       lane: name ?? undefined,
@@ -132,7 +144,7 @@ export function columnsOf(
       paused,
       now: all.filter(hasBegun).toSorted((a, b) => rank(a) - rank(b)),
       next: isNext,
-      isFree: free?.lane === name && isNext?.canStart === true,
+      free: gets,
       later: laterOf(queued, isNext),
       order: queued.map(({ key }) => key),
     };

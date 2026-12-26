@@ -14,7 +14,10 @@ export type RunLimits = MachineConfig["limits"] & {
   apart?: ReadonlySet<string>;
 };
 
-type Numbers = Pick<Queue, "total" | "own" | "benchmarks" | "repairs">;
+type Numbers = Pick<
+  Queue,
+  "total" | "own" | "benchmarks" | "automations" | "repairs"
+>;
 
 /** The factory's number and what of it is kept for other work. */
 export const numbersOf = (
