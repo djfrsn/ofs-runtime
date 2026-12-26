@@ -141,6 +141,7 @@ groups:
     - X-conversation-thinking
     - X-opened-stages
     - X-stage-page
+    done: true
   - key: X-codex-results
     title: Codex commands recorded with output and exit code
     after:
