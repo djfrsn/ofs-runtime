@@ -121,6 +121,7 @@ groups:
     after:
     - X-conversation-results
     - X-stage-page
+    done: true
   - key: X-results-gaps
     title: 'Conversation results: thinking with Claude Code, three secret-file gaps'
     after:
