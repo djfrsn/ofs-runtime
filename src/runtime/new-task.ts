@@ -55,6 +55,11 @@ export interface NewTask {
    * of that factory carries (docs/delivery.md, decision 403).
    */
   onto?: string | undefined;
+  /**
+   * The branch of the repository the task starts from and lands on (`ofs run --branch`), in place
+   * of the one its factory declares or the default branch (`task-target.ts`).
+   */
+  targetBranch?: string | undefined;
   /** The landed task that caused what this one is to mend (`cause.ts`). */
   causedBy?: CausedBy | undefined;
   /** The automation that starts this task (docs/execution.md). Never given by a person or an agent. */
@@ -134,6 +139,11 @@ export function checkedNewTask(task: NewTask): TaskDescription {
     );
   const noName = name === undefined ? undefined : taskNameProblem(name);
   if (noName !== undefined) throw new NewTaskError("name", noName);
+  if (task.targetBranch !== undefined && task.onto !== undefined)
+    throw new NewTaskError(
+      "targetBranch",
+      "a branch and onto cannot be given together: a task on top of another starts from that task's branch and lands where that one does",
+    );
   const effort = checkedEffort(task.effort ?? []);
   const criteria = checkedCriteria(task);
   const noDocuments = documentsProblem(task.documents ?? []);

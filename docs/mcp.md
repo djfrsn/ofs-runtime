@@ -69,7 +69,7 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
-| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `effort?`, `criteria?`, `name`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
+| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `effort?`, `criteria?`, `name`, `ticket?`, `onto?`, `branch?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
 | `rename_task` | `task`, `name` | Changes the task's friendly name, in any state of the task; an empty `name` takes it away. Returns the task, and `renamed`: `false` when it already had that name, and nothing was recorded. |
 | `get_task` | `task` | The task's `name` and `ticket` when it has them, status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human`, `delegate`, or `approval` for a gate an approval at an earlier gate answered, which `approval` then names; `delegate` names the delegate and `answerer` is who answered in words), `runTo` (how far the task runs, when an answer said so: `to`, the `approval` that said it, `by`, `at`, the gates it `answered` on the way, and `stopped` while the task waits there; [`execution.md`](execution.md#running-to-a-checkpoint)), accepted outputs per stage (long texts cut), visits, result, what the task's agent turns cost — `costUsd` (what the adapters reported), `estimatedCostUsd` (what the runtime estimated for turns that reported none, never part of `costUsd`) and `cost` (the same in words, with the turns that reported neither; [`events.md`](events.md#what-a-turn-cost)) — `reportedEffort` (the reasoning levels the agents reported for its turns, counted in words: `medium (default) on 3 turns, not reported on 1 turn`; not the level the task asked for, which is `effort`) and `turnEffort` (one line per completed turn, numbered by its event in the log: `#42 stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)`; decision 407), workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, `nothingDelivered` (`base`, `commit`, `at`) when there was [nothing to deliver](delivery.md#nothing-to-deliver) and no pull request, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)), and `resolved` (`commit?`, `repo?`, `note`, `by`, `at`, and `delegate` and `for` when a delegate recorded it) when a person finished a failed or cancelled task by hand ([`cli.md`](cli.md), decision 335). `createdBy`, and `actor` on an answered gate, on a gate's note and in `resolved`, say who it was (`{ kind, name, via }`; [`events.md`](events.md#who-caused-an-event)); a task started with `start_task` has `{ kind: agent, name: agent, via: mcp }`. |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, `name` and `ticket` when it has them, factory, status, request. |
@@ -90,7 +90,7 @@ review to a pull request.
 
 **The reasoning effort** (`start_task`): `effort` is a list of levels this task runs at, in place
 of the levels the machine config gives the roles — the same forms as `ofs run --effort`
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json)):
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json)):
 `["high"]` is the level of the role `implementer` (the one that does the work) and `["reviewer=high"]`
 names another role. One entry per role; the same role twice, an empty level, a level that is not
 a plain word (a letter or digit first, then letters, digits, `-` and `_`, at most 32 characters in
@@ -112,7 +112,7 @@ guarantees as the last run found them, and `runs`, how many runs there were.
 
 **Acceptance criteria** (`start_task`): `criteria` is a list of statements, one per entry, of what
 must be true when the work is done — the same thing `ofs run --criteria` reads from a file
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json)).
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json)).
 Best written as outcomes someone can observe, not as instructions
 ([`review.md`](review.md#how-a-criterion-is-written)); any wording is taken. An entry that is itself
 a list of two or more, with marks or numbered, becomes one criterion for each item
@@ -166,6 +166,11 @@ is opened against it and stacked on it
 ([`delivery.md`](delivery.md#a-task-on-top-of-another-task)). A parent that does not exist, one of
 another factory, one with no single git worktree, one that failed or was cancelled, and `onto`
 together with `stage` are tool errors before the task is created, each with its own message.
+
+**The branch** (`start_task`): `branch` names the branch of the repository the task starts from and
+lands on, as [`ofs run --branch`](delivery.md#the-branch-of-a-task) does. One the repository does not
+have is a tool error that names the ones that come close, and so is `branch` together with `onto`; no
+task is created then. The task's record has it as `targetBranch`.
 
 **Documents** (`start_task`): `documents: [{ name, content }]` attaches a spec, a design or a
 mock-up to the task, the same way `ofs run --attach <file>` does

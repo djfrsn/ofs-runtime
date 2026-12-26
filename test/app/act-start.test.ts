@@ -3,6 +3,7 @@
  * queues what `ofs run --detach` would, as whoever started the server, and runs nothing of it.
  */
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ACT_BODY_LIMIT,
@@ -13,9 +14,10 @@ import {
   Started,
 } from "../../src/app/act.js";
 import { registerFactory } from "../../src/registry/registry.js";
+import { copyRepo } from "../helpers/repo-template.js";
 import { logOf, registered } from "../review/helpers.js";
 import { ANTHROPIC_ONLY } from "../review/machines.js";
-import { personEnv, useTemp, writeFactory } from "../runtime/helpers.js";
+import { gitIn, personEnv, useTemp, writeFactory } from "../runtime/helpers.js";
 import { PERSON, room, send } from "./act-helpers.js";
 
 const temp = useTemp();
@@ -91,6 +93,40 @@ describe("starting a task from the page", () => {
         "utf8",
       ),
     ).toMatch(/detach: true,/);
+  });
+});
+
+describe("starting a task for a branch", () => {
+  it("records the branch, and answers one that does not exist with the close names and the command", async () => {
+    const dir = temp("start-branch-home");
+    const checkout = join(temp("start-branch-repo"), "app");
+    copyRepo(checkout, { "README.md": "# demo\n" });
+    gitIn(checkout, "branch", "epic");
+    const { factory } = await registerFactory(
+      writeFactory(temp("start-branch"), {
+        name: "start-branch-factory",
+        repositories: [{ owner: "acme-test", name: "app" }],
+      }),
+      {
+        env: personEnv({ OFS_HOME: dir }),
+        checkouts: { "acme-test/app": checkout },
+      },
+    );
+    const r = await room(dir);
+    const body = { factory: factory.id, request: "greet" };
+    const typo = await r.act(START_PATH, { ...body, branch: "epik" });
+    expect(typo.status, typo.body).toBe(422);
+    const refused = Refused.parse(JSON.parse(typo.body));
+    expect(refused.error).toContain("close to it: epic");
+    expect(refused.command).toContain("--branch epik");
+    const sent = await r.act(START_PATH, { ...body, branch: "epic" });
+    expect(sent.status, sent.body).toBe(200);
+    const { task } = Started.parse(JSON.parse(sent.body));
+    // The branch it starts from, and not the name of its own.
+    expect((await created(dir, task.id))?.payload).toMatchObject({
+      targetBranch: "epic",
+      branch: `ofs/${task.id}`,
+    });
   });
 });
 

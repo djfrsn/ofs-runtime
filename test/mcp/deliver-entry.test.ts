@@ -7,7 +7,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { registerFactory } from "../../src/registry/registry.js";
-import { writeDeliverFactory } from "../helpers/delivery.js";
+import { git, writeDeliverFactory } from "../helpers/delivery.js";
 import { makeRepo, useTemp } from "../runtime/helpers.js";
 import {
   connect,
@@ -24,6 +24,8 @@ async function registered() {
   const home = temp("home");
   const dir = writeDeliverFactory(join(temp("factory"), "deliver-factory"), {
     name: "deliver-factory",
+    // The remote is on a forge, which no test asks for a branch.
+    noBase: true,
   });
   const repo = makeRepo(
     join(temp("repo"), "demo-app"),
@@ -96,6 +98,35 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
       });
       expect(taken.isError).toBeFalsy();
       expect(StartResult.parse(taken.json).task.status).toBe("queued");
+    } finally {
+      await mcp.close();
+    }
+  });
+
+  it("takes a branch as `ofs run --branch` does, and refuses it beside onto", async () => {
+    const { home, repo } = await registered();
+    // A checkout without a remote answers with its own branches.
+    git(repo, "remote", "remove", "origin");
+    git(repo, "branch", "epic");
+    const mcp = await connect({ home, spawnPid: process.pid });
+    const ask = { name: "Fix the bug", request: "Add a greeting", cwd: repo };
+    try {
+      const typo = await mcp.call("start_task", { ...ask, branch: "epik" });
+      expect(typo.isError).toBe(true);
+      expect(typo.text).toContain("close to it: epic");
+      const both = await mcp.call("start_task", {
+        ...ask,
+        branch: "epic",
+        onto: "t-none00",
+      });
+      expect(both.isError).toBe(true);
+      expect(both.text).toContain("cannot be given together");
+      const taken = await mcp.call("start_task", { ...ask, branch: "epic" });
+      expect(taken.isError).toBeFalsy();
+      const { taskId } = StartResult.parse(taken.json).task;
+      expect((await mcp.call("get_task", { task: taskId })).json).toMatchObject(
+        { targetBranch: "epic" },
+      );
     } finally {
       await mcp.close();
     }

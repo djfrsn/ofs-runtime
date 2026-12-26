@@ -109,7 +109,7 @@ import { postStageReview } from "../review/post-step.js";
 import type { Identities } from "../identity/tokens.js";
 import { deliveredOutputs } from "../deliver/outputs.js";
 import { deliverPrompt } from "../deliver/prompt.js";
-import { syncedTarget, taskOnto } from "../deliver/state.js";
+import { syncedTarget, taskOnto, taskTarget } from "../deliver/state.js";
 import { syncTarget } from "../deliver/sync.js";
 import { advanceToMerge } from "../deliver/sync-advance.js";
 import { attemptSyncs, newestMerge } from "../deliver/sync-log.js";
@@ -981,14 +981,17 @@ export class Executor {
       taskId,
       request: this.taskRecord(taskId).request,
     };
-    // One read of `task.created` answers both: the task this one is started on top of, whose
-    // branch its workspace is prepared from (docs/delivery.md), and the name of its own branch,
+    // One read of `task.created` answers all: the task this one is started on top of, whose
+    // branch its workspace is prepared from (docs/delivery.md), else the branch it starts from,
+    // and the name of its own branch,
     // decided when it was created. A task created before this was recorded has no name there and is prepared
     // on `ofs/<task id>` (decision 404).
     const created = this.store.eventsOf(taskId, ["task.created"]);
     const startAt = created[0]?.payload.startAt;
     const branch = taskCreatedBranch(created);
-    Object.assign(ask, defined({ onto: taskOnto(created), branch, startAt }));
+    const targetBranch = taskTarget(created);
+    const onto = taskOnto(created);
+    Object.assign(ask, defined({ onto, branch, startAt, targetBranch }));
     const run = { taskId, owner: runner.owner, signal };
     // Loaded here: `ofs doctor` loads the executor and runs no task.
     const { lockAsk } = await import("./workspace-locks.js");
@@ -2847,6 +2850,7 @@ export class Executor {
       taskId: rs.task.id,
       stage: stage.name,
       branch: rs.workspace.branch ?? "",
+      target: taskTarget(log) ?? "",
       outputsFile: file.path,
       visitStartedAt: visitStartedAt(log, stage.name, phase.visit),
       outputs: this.store.outputs(rs.task.id),

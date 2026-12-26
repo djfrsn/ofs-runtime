@@ -3,13 +3,12 @@
  * at failed tasks (`found-work.ts`) and for `ofs meets` (`meets.ts`).
  */
 import { existsSync } from "node:fs";
-import { deliverSettings, rawDeliver } from "../deliver/settings.js";
-import { taskOnto } from "../deliver/state.js";
+import { declaredBase } from "../deliver/declared-base.js";
+import { taskOnto, taskTarget } from "../deliver/state.js";
 import type { OfsEvent } from "../exec/events.js";
 import { factoryCopy } from "../exec/factory-copy.js";
 import { type DigestedFactory, factoryState } from "../exec/factory-digest.js";
 import type { Store } from "../exec/store.js";
-import type { Scope } from "../model/types.js";
 import { readRef, type RefAnswer } from "../registry/git-files.js";
 import type { Place } from "./landed-work.js";
 import { REMOTE } from "./target-fetch.js";
@@ -25,15 +24,6 @@ const TRACKING = `refs/remotes/${REMOTE}/`;
 /** The branches tried, in order, in a repository that records no default branch of its remote. */
 const USUAL_BRANCHES = ["main", "master"];
 
-/** The target branches the stages of a scope declare (`x-ofs.deliver.base`). */
-function declaredBases(scope: Scope): string[] {
-  return Object.values(scope.stages).flatMap((stage) => {
-    const base = deliverSettings(rawDeliver(stage.ext), stage.name)?.base;
-    const inside = stage.kind === "scope" ? declaredBases(stage.scope) : [];
-    return base === undefined ? inside : [base, ...inside];
-  });
-}
-
 /** The runtime's copy of the factory's files the task ran under, when there is one. */
 export function filesOf(
   store: Store,
@@ -44,14 +34,16 @@ export function filesOf(
 }
 
 /**
- * The branch the task's work goes to, when something names it: the one its last delivery or
- * target sync recorded, else the one its factory's files declare. Not the branch of the task it
+ * The branch the task's work goes to, when something names it: its own (`targetBranch` of
+ * `task.created`), else the one its last delivery or target sync recorded, else the one its factory's files declare. Not the branch of the task it
  * was started on top of: that one is itself on its way to the default branch.
  */
 export function namedBase(
   files: DigestedFactory | undefined,
   events: readonly OfsEvent[],
 ): string | undefined {
+  const own = taskTarget(events);
+  if (own !== undefined) return own;
   let recorded: string | undefined;
   for (const event of events)
     if (
@@ -61,10 +53,7 @@ export function namedBase(
       recorded = event.payload.base ?? recorded;
   if (recorded !== undefined && recorded !== taskOnto(events)?.branch)
     return recorded;
-  const root = files?.blueprint?.root;
-  const declared = new Set(root === undefined ? [] : declaredBases(root));
-  // Stages that name different branches do not say which one this task was for.
-  return declared.size === 1 ? [...declared][0] : undefined;
+  return declaredBase(files?.blueprint?.root);
 }
 
 /**

@@ -36,6 +36,11 @@ export interface WorkspaceRequest {
    * branch's tip is this task's base (docs/delivery.md).
    */
   onto?: TaskOnto;
+  /**
+   * The branch the task starts from and lands on (from its own `task.created`): its newest commit
+   * is where the task's branch starts, unless `onto` or `startAt` says otherwise.
+   */
+  targetBranch?: string;
   /** The commit the task's branch starts at in that repository (from its own `task.created`). */
   startAt?: StartAt;
   /**

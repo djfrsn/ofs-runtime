@@ -263,6 +263,7 @@ describe("a command stage (AC4)", () => {
         taskId: "t-1",
         stage: "measure",
         branch: "",
+        target: "",
         outputsFile: "out.json",
         visitStartedAt: undefined,
         outputs: {},

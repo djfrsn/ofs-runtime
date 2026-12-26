@@ -37,6 +37,8 @@ export interface CommandContext {
   stage: string;
   /** The task's branch, or the empty string when the task has no git worktree. */
   branch: string;
+  /** The branch the task's log says it lands on, or the empty string when it names none. */
+  target: string;
   /** Absolute path of the outputs file. */
   outputsFile: string;
   /** When this visit of the stage started (`visitStartedAt`); undefined: the log does not say. */
@@ -79,6 +81,7 @@ export type EnvValue =
   | { kind: "literal"; value: string }
   | { kind: "task.id" }
   | { kind: "task.branch" }
+  | { kind: "task.target" }
   | { kind: "outputs"; stage: string; key: string }
   | { kind: "invalid" };
 
@@ -87,7 +90,7 @@ const REFERENCE = /^\{\{([^{}]+)\}\}$/;
 /**
  * Reads one `x-ofs.run.env` value: a literal string, exactly one reference, or invalid. A value
  * that holds `{{` anywhere else is invalid — nothing of a task is spliced into text. A reference
- * is written exactly as the three forms are, with no spaces inside the braces, so there is one
+ * is written exactly as the four forms are, with no spaces inside the braces, so there is one
  * spelling of each and no guessing at what a near miss meant.
  * `{{outputs.<stage>.<key>}}` splits at the last dot, so a stage name may hold a dot and a
  * key may not.
@@ -101,6 +104,7 @@ export function envValue(value: string): EnvValue {
   const reference = match[1] ?? "";
   if (reference === "task.id") return { kind: "task.id" };
   if (reference === "task.branch") return { kind: "task.branch" };
+  if (reference === "task.target") return { kind: "task.target" };
   if (!reference.startsWith("outputs.")) return { kind: "invalid" };
   const rest = reference.slice("outputs.".length);
   const dot = rest.lastIndexOf(".");
@@ -130,9 +134,10 @@ function resolveValue(
   if (value.kind === "literal") return { text: value.value };
   if (value.kind === "task.id") return { text: context.taskId };
   if (value.kind === "task.branch") return { text: context.branch };
+  if (value.kind === "task.target") return { text: context.target };
   if (value.kind === "invalid") {
     return {
-      failed: `x-ofs.run.env.${name} is neither a literal string nor one of {{task.id}}, {{task.branch}} and {{outputs.<stage>.<key>}}`,
+      failed: `x-ofs.run.env.${name} is neither a literal string nor one of {{task.id}}, {{task.branch}}, {{task.target}} and {{outputs.<stage>.<key>}}`,
     };
   }
   const outputs = JsonObjectSchema.safeParse(

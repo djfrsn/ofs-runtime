@@ -836,7 +836,9 @@ says that the name was derived from the request and no title has taken its place
 
 **Starting a task** is `POST /api/act/start`, behind the same checks. Its body is `factory` (the
 id), `request`, and any of `ticket`, `name`, `criteria`, `documents` and `causedBy` (the landed task
-that caused the problem, as `ofs run --caused-by` takes it; one that cannot be a cause is answered 422). The criteria are text, in the format of
+that caused the problem, as `ofs run --caused-by` takes it; one that cannot be a cause is answered 422). `branch` is optional too: the branch the task starts from and lands on, as
+`ofs run --branch` takes it; one that does not exist is answered 422 with the names that come close,
+and the page has no field for it. The criteria are text, in the format of
 a criteria file ([`cli.md`](cli.md)), and never the path of one: the server opens no file a page
 names. `documents` is a list of `name` and `content`, the whole text of each file a person chose,
 under the rules of `--attach` ([`execution.md`](execution.md)); for them the body of this act alone

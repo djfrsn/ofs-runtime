@@ -3,7 +3,8 @@
  * mapped checkout under the task's workspace folder, on a new branch — the one the task's
  * `task.created` names (`src/exec/task-branch.ts`: `ofs/<key>-<task>` for a task with a ticket
  * key, else `ofs/<task>`) — cut from the checkout's default branch tip (`origin/HEAD`, else
- * `HEAD`), or from the branch of the task this one is started on top of (`request.onto`,
+ * `HEAD`), from the newest commit of the branch its log names (`request.targetBranch`), or from the
+ * branch of the task this one is started on top of (`request.onto`,
  * docs/delivery.md). The user's checkout keeps its working tree and current branch: only a
  * worktree and a branch are added to it.
  *
@@ -188,6 +189,8 @@ interface NewWorktree {
   recorded?: ManifestEntry;
   /** The task this one is on top of: its branch is where this branch starts. */
   onto?: TaskOnto;
+  /** The branch the task starts from, when its log names one. */
+  targetBranch: string | undefined;
   /** The commit a task's branch starts at, in the repository it names (`request.startAt`). */
   startAt: StartAt | undefined;
   locks: LockAsk | undefined;
@@ -195,11 +198,11 @@ interface NewWorktree {
 
 /** Where a branch nothing is recorded of starts: the commit its task names, or `start-point.ts`. */
 async function firstBase(made: NewWorktree): Promise<string> {
-  const { checkout, branch, onto, label, startAt } = made;
+  const { checkout, branch, label, startAt } = made;
   if (startAt?.repository === label) return startAt.commit;
   return (await hasBranch(checkout, branch))
-    ? branchBase(checkout, branch, onto)
-    : startPoint(checkout, onto);
+    ? branchBase(checkout, branch, made)
+    : startPoint(checkout, made);
 }
 
 const hasBranch = async (checkout: string, branch: string): Promise<boolean> =>
@@ -306,6 +309,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         label,
         dir,
         manifest,
+        targetBranch: request.targetBranch,
         startAt: request.startAt,
         locks: request.locks,
       };

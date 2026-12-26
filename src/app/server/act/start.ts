@@ -26,6 +26,7 @@ const runCommand = (body: StartBody) =>
     body.factory,
     ...(body.ticket === undefined ? [] : ["--ticket", body.ticket]),
     ...(body.name === undefined ? [] : ["--name", body.name]),
+    ...(body.branch === undefined ? [] : ["--branch", body.branch]),
     ...(body.causedBy === undefined ? [] : ["--caused-by", body.causedBy]),
     "--",
     body.request,
@@ -35,12 +36,13 @@ const firstLine = (text: string) => text.split("\n", 1)[0] ?? "";
 
 /** What the runtime is asked to start. */
 const startOf = (
-  { criteria, ...body }: StartBody,
+  { criteria, branch, ...body }: StartBody,
   starter: Starter,
 ): StartOptions => ({
   ...body,
   // Never run here, whatever was sent.
   detach: true,
+  targetBranch: branch,
   actor: { ...starter, via: "control-room" },
   causedBy: body.causedBy === undefined ? undefined : { task: body.causedBy },
   // The field of the form, left empty.

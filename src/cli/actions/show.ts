@@ -103,6 +103,12 @@ function artifactLines(artifacts: TaskDetail["artifacts"]): string {
   return `  artifacts:\n${lines.join("")}`;
 }
 
+/** The branch the task's log names, and what it is to the task; nothing on the default branch. */
+const targetLine = ({ targetBranch }: TaskDetail, what: string): string =>
+  targetBranch === undefined
+    ? ""
+    : `  target branch: ${targetBranch} (${what})\n`;
+
 /**
  * The pull request the runtime delivered and the stack it is in, or nothing when it delivered
  * none. The task a task is on top of is its own line, whether it has delivered yet or not
@@ -111,8 +117,8 @@ function artifactLines(artifacts: TaskDetail["artifacts"]): string {
 function deliveryLine(t: TaskDetail): string {
   const onto =
     t.onto === undefined
-      ? ""
-      : `  on top of: task ${t.onto.task} (branch ${t.onto.branch})\n`;
+      ? targetLine(t, "starts from it and lands on it")
+      : `  on top of: task ${t.onto.task} (branch ${t.onto.branch})\n${targetLine(t, "lands on it after that task")}`;
   const d = t.delivery;
   if (d === undefined) return onto;
   const draft = d.draft ? "draft" : "ready";

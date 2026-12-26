@@ -173,7 +173,8 @@ things of them, in this order:
 
 What a look reads, and what it leaves:
 
-- **The target** is the branch the task's last delivery or target sync recorded, else the
+- **The target** is the branch the task's log names
+  ([`--branch`](delivery.md#the-branch-of-a-task)), else the one its last delivery or target sync recorded, else the
   `x-ofs.deliver.base` its factory declares, else the default branch. For a task on top of another
   one it is never that task's branch.
 - **The ref it reads** is `refs/remotes/origin/<branch>` in the checkout this machine maps for the
@@ -621,7 +622,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--name N] [--ticket K] [--onto T] [--caused-by T] [--attach <file>] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--name N] [--ticket K] [--onto T] [--branch B] [--caused-by T] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -817,6 +818,17 @@ with its own message.
 
 ```console
 $ ofs run "Add the gift message to the order form" --onto t-k3m9qa
+```
+
+**`--branch <name>`** names the branch of the repository the task **starts from and lands on**
+([`delivery.md`](delivery.md#the-branch-of-a-task)): its work begins from that branch's newest commit
+on the remote, and its pull request is opened against it. Without it the task takes the branch its
+factory declares (`x-ofs.deliver.base`), else the default branch. A branch the repository does not
+have is a usage error (exit 2) that names the ones that come close, and so is `--branch` together with
+`--onto`: the parent says where its child starts and lands. No task is created then.
+
+```console
+$ ofs run "Add the gift message to the order form" --branch epic/gifts
 ```
 
 **`--attach <file>`** attaches a document to the task — a spec, a design or a mock-up — and may be
@@ -1581,7 +1593,8 @@ field `delivery` with `--json`, and the same record in `ofs tasks --json`, the M
 the control room's API — see [`delivery.md`](delivery.md)), or, of a completed task whose work was on
 the target already, `status: completed: nothing to change; the work is on <base> as <commit>` (field
 `nothingDelivered`, [`delivery.md`](delivery.md#nothing-to-deliver)); the task this one is **on top of**
-(`on top of: task <id> (branch <branch>)`, field `onto`) and the **stack** its pull request is in,
+(`on top of: task <id> (branch <branch>)`, field `onto`); the **branch it starts from and lands on**
+(`target branch: <name>`, field `targetBranch`) when its log names one; the **stack** its pull request is in,
 the URLs bottom to top or `stack: none` (field `stack`); the **artifacts** the last delivery
 published on that pull request, one per line with the name, the kind, the type, the bytes and
 whether GitHub created or replaced it, and every document it did not publish with its cause and
@@ -3273,7 +3286,7 @@ place of, readers show it instead, and the log keeps both. Nothing is edited or 
 
 **`--fix` starts one new task**; the checked one is never opened again. The new task's request is the
 findings, it says what caused it, and the check names it: the same link as
-[`ofs run --caused-by`](#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json) leaves.
+[`ofs run --caused-by`](#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json) leaves.
 The task and the check are written together or not at all. It is queued, not run here, and the log
 must record that the checked task landed. `ofs qa <task> --replaces <cycle> --fix`, with nothing
 else, starts it for a check that was recorded before; a check that has a task already gets no

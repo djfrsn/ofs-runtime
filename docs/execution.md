@@ -860,7 +860,9 @@ the agent-session marker (decision 222); a `PATH` it sets still gets that folder
 values after the stage's, so a graph that reaches the executor without that check
 still cannot move `OFS_OUTPUTS_FILE`, invent a base or clear the marker. Each value is a literal
 string or **exactly one** reference, written with no spaces inside the braces:
-`{{task.id}}`, `{{task.branch}}` or `{{outputs.<stage>.<key>}}`, where `<key>` is
+`{{task.id}}`, `{{task.branch}}`, `{{task.target}}` (the branch the task's log says it lands on,
+[`delivery.md`](delivery.md#the-branch-of-a-task); empty when it names none) or
+`{{outputs.<stage>.<key>}}`, where `<key>` is
 a top-level key of that stage's latest outputs in this task (a value that is not
 a string is given as its JSON text; the reference splits at the last dot, so a
 stage name may hold one and a key may not). A reference to a stage the blueprint
@@ -1907,7 +1909,7 @@ only the fields below are read from it. It prints one JSON object per line on st
 | --- | --- |
 | `key` | Required, a non-empty string of at most 256 characters: what the item is (an issue number, a pull request's URL). A key starts a task **once ever** for that automation of that factory. |
 | `request` | Required, a non-empty string. The task's request is the automation's own text (its body), a blank line, then this. |
-| `title` | Optional, a string: the item's title in its source. It is the task's name, unchanged, when it is one line of at most 256 characters and not blank. Otherwise the name is derived from `request` above, without the automation's text, as [`ofs run`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json) does. |
+| `title` | Optional, a string: the item's title in its source. It is the task's name, unchanged, when it is one line of at most 256 characters and not blank. Otherwise the name is derived from `request` above, without the automation's text, as [`ofs run`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json) does. |
 | `ticket` | Optional: the task's ticket key, as with `ofs run --ticket`. |
 | `criteria` | Optional, a list of strings: the task's acceptance criteria, as with `start_task`'s `criteria`; an entry that is itself a list becomes its items ([review.md](review.md#a-list-in-one-entry)). |
 

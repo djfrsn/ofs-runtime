@@ -9,6 +9,7 @@ import {
   taskArtifacts,
   taskDelivery,
   taskOnto,
+  taskTarget,
   taskStack,
   type TaskLabels,
 } from "../deliver/state.js";
@@ -139,6 +140,11 @@ export interface TaskSummary {
    */
   onto?: TaskOnto;
   /**
+   * The branch the task starts from and lands on, when one was named for it or its factory
+   * declared one (`ofs run --branch`). Absent for a task on the default branch.
+   */
+  targetBranch?: string;
+  /**
    * The reasoning level the task asked for, per role (`ofs run --effort`, `start_task`'s
    * `effort`), read from its log. Absent for a task that asked for none (docs/cli.md).
    */
@@ -247,6 +253,8 @@ export function taskSummary(
   if (delivery !== undefined) out.delivery = delivery;
   const onto = taskOnto(events);
   if (onto !== undefined) out.onto = onto;
+  const targetBranch = taskTarget(events);
+  if (targetBranch !== undefined) out.targetBranch = targetBranch;
   const effort = taskEffort(events);
   if (Object.keys(effort).length > 0) out.effort = effort;
   const stack = taskStack(events);

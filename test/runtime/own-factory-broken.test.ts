@@ -8,6 +8,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { stringify } from "yaml";
+import { reply } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import {
@@ -39,6 +40,11 @@ import {
 const temp = useTemp();
 const PR_URL = "https://github.com/gigabrain-os/ofs-runtime/pull/42";
 const REASON = "the greeting of main is not polite";
+
+/** The scripted change: the greeting in this word. */
+const greeting = (word: string) => ({
+  "src/exec/greet.ts": `export const greet = "${word}";\n`,
+});
 
 /**
  * The copy whose landing check, and the run after it, fail while the change is not polite and main
@@ -107,11 +113,27 @@ it("starts an implement visit with the reason when a landing is broken, and land
     },
     { match: ["pr", "close"] },
   ]);
-  const drivers = fakeDrivers(
-    ownFactoryRules(PR_URL, (visit) => ({
-      "src/exec/greet.ts": `export const greet = "${visit === 1 ? "rude" : "kind"}";\n`,
-    })),
-  );
+  const drivers = fakeDrivers([
+    // The repair first does what the landing tells it to, as its prompt has it.
+    {
+      kind: "stage",
+      stage: "implement",
+      visit: 2,
+      reply: (turn) => {
+        const merge = /git merge --no-ff --no-commit ([0-9a-f]{40})/;
+        const tip = present(
+          merge.exec(turn.prompt)?.[1],
+          "the merge in the implementer's prompt",
+        );
+        git(turn.cwd, "merge", "--no-ff", "--no-commit", tip);
+        return reply.done(
+          { summary: "made it polite" },
+          { files: greeting("kind") },
+        );
+      },
+    },
+    ...ownFactoryRules(PR_URL, () => greeting("rude")),
+  ]);
   const opts = {
     home,
     cwd: checkout,
@@ -167,6 +189,15 @@ it("starts an implement visit with the reason when a landing is broken, and land
   expect(prompt).toContain("main has moved since this branch");
   expect(prompt).toContain(`git merge --no-ff --no-commit ${moved}`);
   expect(prompt).toContain("this is a failed landing and not a review");
+
+  // One commit concludes the merge the implementer left uncommitted, with the repair in it.
+  const merged = git(checkout, "log", "--all", "--merges", "--format=%H %P")
+    .split("\n")
+    .find((line) => line.endsWith(` ${moved}`));
+  const [commit, before] = present(merged, "the merge of main").split(" ");
+  const file = "src/exec/greet.ts";
+  expect(git(checkout, "show", `${before}:${file}`)).toContain("rude");
+  expect(git(checkout, "show", `${commit}:${file}`)).toContain("kind");
 
   // Only the repair reached main, on top of the other change.
   expect(git(remote, "rev-parse", "main^")).toBe(moved);

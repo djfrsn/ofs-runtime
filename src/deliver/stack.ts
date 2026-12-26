@@ -65,8 +65,8 @@ export interface StackPlan {
 
 /**
  * The branch the pull request is opened against: the parent's branch while the parent's own pull
- * request is open, else the stage's `x-ofs.deliver.base` or the remote's default branch, which
- * `deliveryTarget` already chose. A declared base wins, and `planStack` has then left the chain
+ * request is open, else the task's own, the stage's `x-ofs.deliver.base` or the remote's default, which
+ * `deliveryTarget` already chose. With a declared base `planStack` has left the chain
  * empty (decision 309).
  */
 export function stackBase(
@@ -145,9 +145,9 @@ async function pullRequestState(input: {
  * that names one anyway (a task on top of itself) ends the walk at the task it has already seen
  * rather than looping (decision 317).
  *
- * A stage that declares `x-ofs.deliver.base` stops the walk before it starts: that base wins
- * (decision 309), so the pull request does not go on the parent's branch and is not in a
- * stack with it. Nothing is asked of `gh` in that case.
+ * A stage that declares `x-ofs.deliver.base` stops the walk before it starts (decision 309): the
+ * pull request goes against the task's own target branch, else that base, and is not in a stack
+ * with the parent's. Nothing is asked of `gh` in that case.
  */
 export async function planStack(input: {
   /** The task's own log (its `task.created` names the parent). */
@@ -167,7 +167,7 @@ export async function planStack(input: {
       plan: {
         onto,
         open: [],
-        reason: `stage x-ofs.deliver.base names ${input.declaredBase}, which wins over the branch of task ${onto.task}`,
+        reason: `the stage declares x-ofs.deliver.base, which keeps a pull request off the branch of task ${onto.task}`,
       },
     };
   }

@@ -43,6 +43,7 @@ import { causeOf } from "./cause.js";
 import { entryStageOf, refuseEntry, stagesOf } from "./entry-stage.js";
 import { earlierWith, type EarlierTask } from "./earlier.js";
 import { checkedNewTask, type NewTask } from "./new-task.js";
+import { targetFor, targetOfParent } from "./task-target.js";
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 
@@ -276,14 +277,17 @@ async function startOn(
   const { entryStage, purpose, onto, documents } = options;
   refuseStart(prepared, options, criteria);
   refuseWithoutTools(runtime, prepared);
+  const parent =
+    onto === undefined ? undefined : ontoFor(runtime, prepared, options, onto);
   const resolved = {
     ...described,
     harness: chosenHarness(runtime),
     entryStage: entryStageOf(prepared, { entryStage, purpose, criteria }),
-    onto:
-      onto === undefined
-        ? undefined
-        : ontoFor(runtime, prepared, options, onto),
+    onto: parent,
+    targetBranch:
+      parent === undefined
+        ? await targetFor(runtime, prepared, options)
+        : targetOfParent(prepared, parent.task),
   };
   const cause = causeOf(runtime, entry, options);
   const task = prepared.store.transaction(() => {

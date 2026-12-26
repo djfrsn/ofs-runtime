@@ -91,7 +91,7 @@ function envValues(run: JsonObject, file: string, at: string): Diagnostic[] {
     out.push(
       diag(
         "x-ofs/run-invalid-env-reference",
-        `x-ofs.run.env.${name} is neither a literal string nor exactly one reference ({{task.id}}, {{task.branch}} or {{outputs.<stage>.<key>}}), written with no spaces inside the braces`,
+        `x-ofs.run.env.${name} is neither a literal string nor exactly one reference ({{task.id}}, {{task.branch}}, {{task.target}} or {{outputs.<stage>.<key>}}), written with no spaces inside the braces`,
         where,
       ),
     );

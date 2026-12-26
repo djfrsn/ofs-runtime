@@ -142,6 +142,13 @@ export const schemas = {
       .describe(
         "A task of the same factory to start this one on top of, when the user asks for work that builds on a task that is not merged yet: its task id, or a ticket key only one task of that factory carries. Its workspace is prepared from that task's branch and its pull request is opened against it.",
       ),
+    branch: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "The branch of the repository the task starts from and lands on, when the user names one: its work begins from that branch's newest commit on the remote, and its pull request goes against it. Omit for the branch the factory declares, else the default branch. One that does not exist is refused with the names that come close. Not together with onto.",
+      ),
     documents: z
       .array(
         z.object({
@@ -328,6 +335,7 @@ const newTaskOf = (args: Args<"start_task">): NewTask => ({
   name: givenTitle(args.name),
   ticket: args.ticket,
   onto: args.onto,
+  targetBranch: args.branch,
   effort: args.effort,
   criteria: args.criteria,
   documents: args.documents?.map((d) => ({ ...d, source: d.name })),

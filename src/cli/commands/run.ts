@@ -1,7 +1,7 @@
 import type { RunOptions } from "../actions/run.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--effort L] [--criteria F] [--name N] [--ticket K] [--onto T] [--caused-by T] [--attach F] [--detach] [--json]` */
+/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--effort L] [--criteria F] [--name N] [--ticket K] [--onto T] [--branch B] [--caused-by T] [--attach F] [--detach] [--json]` */
 export const runCommand: CliCommand = {
   register(program, context) {
     program
@@ -42,6 +42,10 @@ export const runCommand: CliCommand = {
       .option(
         "--onto <task>",
         "start this task on top of another task of the same factory (its task id, or a ticket key only one task of that factory carries): its workspace is prepared from that task's branch and its pull request is opened against it (docs/delivery.md)",
+      )
+      .option(
+        "--branch <name>",
+        "the branch of the repository this task starts from and lands on: its work begins from that branch's newest commit on the remote and its pull request is opened against it (default: the branch the factory declares, else the default branch; docs/delivery.md)",
       )
       .option(
         "--caused-by <task>",

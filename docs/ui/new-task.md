@@ -41,7 +41,7 @@ A start the server refuses leaves it. Attached files are not kept: a file is not
 reload they are chosen again. The three fields come with the first word of a request, as always, so
 where the request was emptied and they were not, they are seen again when one is begun.
 
-`--stage`, `--risk`, `--effort` and `--onto` are not on the page: a task that needs one starts from a
+`--stage`, `--risk`, `--effort`, `--onto` and `--branch` are not on the page: a task that needs one starts from a
 terminal.
 
 While nothing is written the page is the design's alone: the title, the box, the suggestions and

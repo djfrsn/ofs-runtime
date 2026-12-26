@@ -113,6 +113,7 @@ export async function runTrialSetup(
     const own = finallyEnv(step, {
       taskId,
       branch: "",
+      target: "",
       end: "running",
       reason: "",
       outputs: {},

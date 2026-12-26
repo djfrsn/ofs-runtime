@@ -1,12 +1,24 @@
 /**
- * Where a task's branch starts: the tip of the default branch of the checkout, or, for a task
- * started on top of another task (`ofs run --onto`), the tip of that task's branch
- * (docs/delivery.md). Kept out of `worktrees.ts` so both files stay small.
+ * Where a task's branch starts: the tip of the default branch of the checkout, or of the branch
+ * the task's log names (`remote-branch.ts`), or, for a task started on top of another task
+ * (`ofs run --onto`), the tip of that task's branch (docs/delivery.md). Kept out of
+ * `worktrees.ts` so both files stay small.
  */
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { hasLooseCommit, readRef } from "./git-files.js";
+import type { LockAsk } from "./git-lock-types.js";
 import { git, gitOk } from "./git.js";
 import { WorkspaceError } from "./manifest.js";
+
+/** What a task's log says of where its branch starts; nothing for the default branch. */
+export interface StartFrom {
+  /** The task this one is on top of. */
+  onto?: TaskOnto | undefined;
+  /** The branch the task starts from and lands on. */
+  targetBranch?: string | undefined;
+  /** For the fetch of that branch. */
+  locks?: LockAsk | undefined;
+}
 
 /** The commit a ref points at, or undefined when the checkout does not have it. */
 async function commitOf(
@@ -31,13 +43,14 @@ function tipInFiles(checkout: string): string | undefined {
 
 /**
  * The commit a new task branch starts from: the tip of the branch of the task it is started on
- * top of, else the tip of `origin/HEAD` and, without one, of `HEAD`. The parent's branch is the
- * one its own log records, so a parent whose branch the checkout no longer has is an error that
- * names it rather than a task silently cut from the default branch.
+ * top of, else the newest commit of the branch its log names, else the tip of `origin/HEAD` and,
+ * without one, of `HEAD`. The parent's branch is the one its own log records, so a parent whose
+ * branch the checkout no longer has is an error that names it rather than a task silently cut from
+ * the default branch.
  */
 export async function startPoint(
   checkout: string,
-  onto?: TaskOnto,
+  { onto, targetBranch, locks }: StartFrom = {},
 ): Promise<string> {
   if (onto !== undefined) {
     const tip = await commitOf(checkout, `refs/heads/${onto.branch}^{commit}`);
@@ -45,6 +58,11 @@ export async function startPoint(
     throw new WorkspaceError(
       `the checkout at ${checkout} has no branch ${onto.branch} of task ${onto.task}, so this task cannot start on top of it`,
     );
+  }
+  if (targetBranch !== undefined) {
+    // Loaded here: a task on the default branch fetches nothing.
+    const { branchTip } = await import("./remote-branch.js");
+    return branchTip(checkout, targetBranch, locks);
   }
   const read = tipInFiles(checkout);
   if (read !== undefined) return read;
@@ -67,14 +85,14 @@ export async function startPoint(
 
 /**
  * The base of a task branch whose record is lost: where it left the branch it was cut from (the
- * parent's branch for a task on top of another, else the default branch tip).
+ * parent's branch for a task on top of another, else the branch its log names or the default one).
  */
 export async function branchBase(
   checkout: string,
   branch: string,
-  onto?: TaskOnto,
+  from: StartFrom,
 ): Promise<string> {
-  const tip = await startPoint(checkout, onto);
+  const tip = await startPoint(checkout, from);
   const base = await git(checkout, ["merge-base", tip, `refs/heads/${branch}`]);
   if (base.code === 0 && base.stdout.trim() !== "") return base.stdout.trim();
   return (await gitOk(checkout, ["rev-parse", `refs/heads/${branch}`])).trim();

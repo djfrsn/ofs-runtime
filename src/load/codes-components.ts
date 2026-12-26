@@ -75,7 +75,7 @@ export const COMPONENT_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "An `x-ofs.run.env` or `x-ofs.finally[].env` value holds `{{` but is not exactly one of `{{task.id}}`, `{{task.branch}}` and `{{outputs.<stage>.<key>}}`.",
+      "An `x-ofs.run.env` or `x-ofs.finally[].env` value holds `{{` but is not exactly one of `{{task.id}}`, `{{task.branch}}`, `{{task.target}}` and `{{outputs.<stage>.<key>}}`.",
   },
   "x-ofs/run-reserved-env-name": {
     section: "x-ofs",

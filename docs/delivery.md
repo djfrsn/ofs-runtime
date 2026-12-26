@@ -36,7 +36,7 @@ blueprint:
       outputs: The title, the summary, the approach and the key functions.
       x-ofs:
         deliver:
-          base: main      # optional; default: the default branch the remote reports
+          base: main      # optional; for a task that names no branch; default: the remote's default
           draft: false    # optional; default false
           ready: false    # optional; default false: take an approved draft out of draft
           review: false   # optional; default false: close with the factory's own review
@@ -723,6 +723,49 @@ says the runtime died mid-delivery. **The next process does the delivery again**
 create or edit" finds the pull request the dead process opened and updates it. The log shows
 both deliveries.
 
+## The branch of a task
+
+A task starts from one branch of its repository and lands on the same one:
+
+```sh
+ofs run "Add the gift message to the order form" --branch epic/gifts
+```
+
+The field `branch` of the MCP tool `start_task`, and of the control room's start act
+([`ui.md`](ui.md)), does the same. It is decided once, when the task is created, and recorded with
+it (`targetBranch` of `task.created`, decision D-start-branch-1):
+
+1. the branch named for the task;
+2. else the one the factory's stages declare (`x-ofs.deliver.base`), when they agree on one;
+3. else none is recorded, and the task is on the default branch, as the checkout has it.
+
+A task that was created before the branch was recorded goes on as it was.
+
+What reads it:
+
+- **The workspace** starts from the branch's newest commit on the remote, fetched when the workspace
+  is first prepared; the fetch moves the remote-tracking branch and no other ref. When it fails, the
+  run stops with the reason and no older commit is taken (decision D-start-branch-3). In a checkout
+  without a remote the local branch is taken.
+- **The delivery** opens the pull request against it, and `x-ofs.deliver.sync` takes in that branch.
+- **A landing stage** lands on the pull request's own base, or reads the branch as `{{task.target}}`
+  in its `env` ([`execution.md`](execution.md), decision D-start-branch-5). That is empty for a task
+  that has none recorded. A landing command whose `env` names one fixed branch lands there, whatever
+  the task says.
+- **Whether the work reached its target** ([`cli.md`](cli.md)) and `ofs meets` look at that branch.
+
+`ofs show` prints it: `target branch: epic/gifts (starts from it and lands on it)`.
+
+A branch that does not exist is refused before a task is created, whether a person, an agent or the
+factory named it, with up to five names that come close. The remote is asked (`git ls-remote`); when
+it does not answer, what the checkout last fetched decides for a branch named for the task, and the
+one a factory declares is taken as it is: the fetch at the start of the work then says what is wrong
+(decision D-start-branch-2). In a factory with several repositories each of them must have it.
+
+A task on top of another one names no branch (`--branch` with `--onto` is refused): it starts from its
+parent's branch, and has the branch its parent lands on for when the parent's pull request is not
+open (decision D-start-branch-4).
+
 ## A task on top of another task
 
 Work that builds on a task whose pull request is not merged yet starts **on top of** it:
@@ -764,12 +807,13 @@ each with its own message:
 ### The pull request of a child
 
 - **Its base is the parent's branch** (`--base <the parent's branch>`), not the default branch,
-  while the parent's own pull request is open. `x-ofs.deliver.base` on the stage still wins when
-  it is set, and then the pull request is not stacked at all — it does not sit on the parent's
-  branch, so nothing is linked and `deliver.stack_skipped` says the base was declared
-  (decision 309).
+  while the parent's own pull request is open. When the stage sets
+  `x-ofs.deliver.base`, the pull request is not stacked at all: it goes against the branch the
+  parent lands on ([above](#the-branch-of-a-task)), else the stage's base, nothing is linked, and
+  `deliver.stack_skipped` says so (decision 309).
 - **When the parent has no open pull request** at that moment — never delivered, or merged or
-  closed since — the child is delivered against the stage's or the remote's default base as an
+  closed since — the child is delivered against the branch its parent lands on
+  ([above](#the-branch-of-a-task)), else the stage's or the remote's default base, as an
   **ordinary** pull request, `deliver.stack_skipped` says why, and nothing is linked. A pull
   request that is already open and was on the parent's branch is **retargeted** to that base by
   the same update that writes the description (`gh pr edit --base`, decision 316), so the
@@ -947,8 +991,8 @@ Off unless a factory asks for it, and only beside `rework` (`x-ofs/deliver-sync`
    sent through `rework` as before; the sync never runs on it and never touches it.
 2. The runtime fetches the target branch from the delivery's remote with the delivery's `git`
    environment, hooks off. The target is the branch the pull request will go against, by the
-   delivery's own rule ([The push](#the-push)): the stage's `base` or the remote's default
-   branch, and for a task on top of another task ([below](#a-task-on-top-of-another-task)) the
+   delivery's own rule: [the task's own branch](#the-branch-of-a-task), else the stage's `base` or
+   the remote's default branch, and for a task on top of another task ([below](#a-task-on-top-of-another-task)) the
    parent's branch while the parent's pull request is open (read with `gh`, as the delivery reads
    it). The base an open pull request has now is not read: the update after the push gives it the
    delivery's base ([The pull request](#the-pull-request)), and that is the one synced with. A

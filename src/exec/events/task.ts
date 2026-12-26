@@ -37,6 +37,12 @@ export interface TaskPayloadMap {
      */
     branch?: string;
     /**
+     * The branch the task starts from and lands on (`ofs run --branch`, `start_task`'s `branch`),
+     * else the one its factory declared when it was created; for a task on top of another, the
+     * parent's. Absent: the default branch, or a log from before it was recorded.
+     */
+    targetBranch?: string;
+    /**
      * The reasoning level this task asked for, per role (`ofs run --effort`, `start_task`'s
      * `effort`): it replaces the role's configured `reasoningLevel` for this task only
      * (docs/cli.md, `src/exec/effort.ts`).

@@ -209,17 +209,12 @@ function breakMain(remote: string, buried: boolean, file: string) {
 
 /** The turns of the scripted agent: a mend that an implementer writes, and its review. */
 const mendingRules = (): FakeRule[] => [
-  // The implementer first does what the stage `mend` tells it to, as its prompt has it.
+  // The task starts from main's newest commit, so nothing has to be merged before the fix.
   {
     kind: "stage",
     stage: "implement",
     reply: (turn) => {
-      const [, onto] = present(
-        /git merge --no-ff --no-commit ([0-9a-f]{40})/.exec(turn.prompt) ??
-          undefined,
-        "the merge in the implementer's prompt",
-      );
-      git(turn.cwd, "merge", "--no-ff", "--no-commit", present(onto, "a tip"));
+      expect(turn.prompt).not.toContain("cut before the breakage");
       return reply.done(
         { summary: "mended it" },
         { files: { "broken.txt": "mended\n" } },

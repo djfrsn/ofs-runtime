@@ -118,7 +118,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Variables for the command on top of the cleaned environment. Each value is a literal string or exactly one reference: {{task.id}}, {{task.branch}} or {{outputs.<stage>.<key>}}."
+          "description": "Variables for the command on top of the cleaned environment. Each value is a literal string or exactly one reference: {{task.id}}, {{task.branch}}, {{task.target}} or {{outputs.<stage>.<key>}}."
         },
         "retry": {
           "$ref": "#/$defs/runRetry",

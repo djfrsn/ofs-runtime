@@ -74,7 +74,7 @@ exactly as before. The mapping is read again for each turn and each reviewer tha
 
 A role is also how one task asks for another reasoning level: `ofs run --effort high` is the
 level of the role `implementer` for that task only, and `--effort reviewer=high` the reviewer's
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---caused-by-t---attach-file---detach---json)).
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---caused-by-t---attach-file---detach---json)).
 A worker without a role is reached by no `--effort`: the level is asked for by role.
 
 The level a **review** runs at is resolved when the visit starts and recorded in its

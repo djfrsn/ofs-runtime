@@ -55,8 +55,8 @@ describe("factory/ when main is red", BESIDE, () => {
       "ship_note",
       "ship",
     ]);
-    // One commit concludes the merge the implementer was told to make, with the fix in it.
-    expect(task.pushed()("%P")).toContain(task.red);
+    // The checkout had not fetched the red commit; the task starts from it, as `base: main` says.
+    expect(task.pushed()("%P")).toBe(task.red);
   });
 
   it("is not called landed when it is cancelled while main is still red", async () => {

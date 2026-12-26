@@ -90,6 +90,16 @@ export function taskOnto(events: readonly OfsEvent[]): TaskOnto | undefined {
 }
 
 /**
+ * The branch the task starts from and lands on, from its `task.created`. Undefined for a task on
+ * the default branch, and for one from before it was recorded: its delivery then finds the base.
+ */
+export function taskTarget(events: readonly OfsEvent[]): string | undefined {
+  for (const event of events)
+    if (event.type === "task.created") return event.payload.targetBranch;
+  return undefined;
+}
+
+/**
  * The stack this task's pull request is in, from the last stack event of its log: a
  * `deliver.stack_linked` says it is in one, and a later `deliver.stack_skipped` or
  * `deliver.stack_failed` says the newest delivery made none.

@@ -151,6 +151,7 @@ describe("ofs MCP server: tool list", () => {
         startTool.inputSchema.properties ?? {},
       ).toSorted();
       expect(startProps).toEqual([
+        "branch",
         "criteria",
         "cwd",
         "documents",

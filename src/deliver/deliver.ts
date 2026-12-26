@@ -49,7 +49,7 @@ import {
 import { PROGRAM_TIMEOUT_MS, TOOL_ENV } from "./programs.js";
 import { branchCommit } from "./push.js";
 import { pushLooked } from "./pushed.js";
-import { deliveryStartedWithoutEnd, taskOnto } from "./state.js";
+import { deliveryStartedWithoutEnd, taskOnto, taskTarget } from "./state.js";
 import type { Tracker } from "./tracker.js";
 import { DELIVER_TITLE_MAX, type DeliverSpec } from "./settings.js";
 import {
@@ -233,6 +233,7 @@ async function aimOf(
     record: workspaceRecord(ask.events),
     taskDir: taskWorkspacePath(ask.paths, ask.taskId),
     spec: ask.spec,
+    own: taskTarget(ask.events),
     git: tools.git,
     run: tools.run,
   });

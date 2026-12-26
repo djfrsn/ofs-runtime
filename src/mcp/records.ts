@@ -171,6 +171,8 @@ export interface AgentTask {
   };
   /** The task this one was started on top of (`ofs run --onto`), when it is on top of one. */
   onto?: string;
+  /** The branch it starts from and lands on; absent for a task on the default branch. */
+  targetBranch?: string;
   /**
    * The reasoning level the task asked for, per role (`ofs run --effort`, `start_task`'s
    * `effort`), when it asked for one.
@@ -185,6 +187,15 @@ export interface AgentTask {
   /** Who created the task (docs/events.md); absent for one from before that was recorded. */
   createdBy?: Actor;
 }
+
+/** Where the task's work started, and what it lands on, as far as its log says. */
+const startOf = ({
+  onto,
+  targetBranch,
+}: TaskSummary): Pick<AgentTask, "onto" | "targetBranch"> => ({
+  ...(onto !== undefined && { onto: onto.task }),
+  ...(targetBranch !== undefined && { targetBranch }),
+});
 
 export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
   const out: AgentTask = {
@@ -204,7 +215,7 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
     out.resolved = { ...task.resolved, note: cut(task.resolved.note, 2000) };
   }
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
-  if (task.onto !== undefined) out.onto = task.onto.task;
+  Object.assign(out, startOf(task));
   if (task.effort !== undefined) out.effort = task.effort;
   if (task.factorySource !== undefined)
     out.factorySource = { ...task.factorySource };

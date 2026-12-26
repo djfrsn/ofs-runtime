@@ -155,6 +155,8 @@ export interface FinallyContext {
   taskId: string;
   /** The task's branch, or the empty string when the task has no git worktree. */
   branch: string;
+  /** The branch the task's log says it lands on, or the empty string when it names none. */
+  target: string;
   /** The end the task reached; `running` for a step of `x-ofs.setup`. */
   end: TaskEnd | "running";
   /** The failure or cancel reason; empty for a completed task and for a setup step. */
@@ -179,6 +181,7 @@ function resolved(given: string, context: FinallyContext): string {
   if (parsed.kind === "literal") return parsed.value;
   if (parsed.kind === "task.id") return context.taskId;
   if (parsed.kind === "task.branch") return context.branch;
+  if (parsed.kind === "task.target") return context.target;
   if (parsed.kind === "invalid") return "";
   const outputs = mapping(context.outputs[parsed.stage]?.outputs);
   const held = outputs?.[parsed.key];

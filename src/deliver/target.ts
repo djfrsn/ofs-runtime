@@ -327,17 +327,17 @@ async function remoteHost(
 }
 
 /**
- * The target branch: the stage's `x-ofs.deliver.base`, else the default branch the remote
+ * The target branch: the task's own (`taskTarget`), else the stage's `x-ofs.deliver.base`, else the default branch the remote
  * reported when the checkout was cloned (`refs/remotes/<remote>/HEAD`). Nothing is fetched.
  */
 async function targetBranch(
   git: string,
   dir: string,
   remote: string,
-  spec: DeliverSpec,
+  named: string | undefined,
   run: RunTool,
 ): Promise<Step<{ base: string }>> {
-  if (spec.base !== undefined) return { base: spec.base };
+  if (named !== undefined) return { base: named };
   const name = `refs/remotes/${remote}/HEAD`;
   const known = readRef(dir, name);
   const ref =
@@ -358,6 +358,8 @@ export async function deliveryTarget(input: {
   record: WorkspacePreparedPayload | undefined;
   taskDir: string;
   spec: DeliverSpec;
+  /** The branch the task's log names (`taskTarget`): it wins over the stage's. */
+  own?: string | undefined;
   git: string;
   run: RunTool;
 }): Promise<Step<DeliveryTarget>> {
@@ -372,7 +374,8 @@ export async function deliveryTarget(input: {
   const { remote } = chosen;
   const host = await remoteHost(remote, known, tree.repository);
   if (stopped(host)) return host;
-  const branch = await targetBranch(git, tree.dir, remote, spec, run);
+  const named = input.own ?? spec.base;
+  const branch = await targetBranch(git, tree.dir, remote, named, run);
   if (stopped(branch)) return branch;
   const target: DeliveryTarget = { ...tree, remote, base: branch.base };
   if (host.host !== undefined) target.host = host.host;

@@ -107,6 +107,8 @@ async function setup(options: SetupOptions) {
   if (options.draft === true) spec.draft = true;
   if (options.forge !== undefined) spec.forge = options.forge;
   if (options.maxAttempts !== undefined) spec.maxAttempts = options.maxAttempts;
+  // Such a remote is not asked for the branch a factory declares either.
+  if (options.origin !== undefined) spec.noBase = true;
   const factory = writeDeliverFactory(join(temp("factory"), FACTORY), spec);
   const remoteDir = temp("remote");
   const checkoutDir = temp("checkout");

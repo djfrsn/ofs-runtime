@@ -22,6 +22,7 @@
  */
 import type { NewEvent, OfsEvent } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
+import { taskTarget } from "./state.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import { hasIdentity } from "../registry/git.js";
 import { FALLBACK_IDENTITY } from "../registry/worktrees.js";
@@ -260,6 +261,7 @@ async function sync(ask: SyncAsk, tool: SyncTools): Promise<Found> {
     record: workspaceRecord(ask.events),
     taskDir: taskWorkspacePath(ask.paths, ask.taskId),
     spec: ask.spec,
+    own: taskTarget(ask.events),
     git: tool.gitPath,
     run: tool.run,
   });

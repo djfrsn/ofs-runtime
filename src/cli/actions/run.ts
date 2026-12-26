@@ -28,6 +28,8 @@ export interface RunOptions {
   name?: string;
   ticket?: string;
   onto?: string;
+  /** The branch the task starts from and lands on. */
+  branch?: string;
   causedBy?: string;
   attach?: string[];
   detach?: boolean;
@@ -48,6 +50,7 @@ function newTaskOf(
     name: opts.name,
     ticket: opts.ticket,
     onto: opts.onto,
+    targetBranch: opts.branch,
     causedBy: opts.causedBy === undefined ? undefined : { task: opts.causedBy },
     effort: opts.effort,
     documents: readAttachments(cwd, opts.attach ?? []),
@@ -69,6 +72,7 @@ function namedByOption(
     ["risk", "--risk"],
     ["effort", "--effort"],
     ["documents", "--attach"],
+    ["targetBranch", "--branch:"],
     ["criteria", `--criteria ${criteria ?? ""}`],
   ]).get(field);
   return option === undefined ? error : new LookupError(`${option} ${problem}`);

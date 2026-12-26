@@ -327,6 +327,11 @@ describe("the target branch", () => {
 
   it("is the one the factory delivers to, when it names one", async () => {
     const s = await failedTask({
+      // The task starts from the branch the factory names, which no remote is asked for here.
+      checkout: (dir) => {
+        gitIn(dir, "remote", "remove", "origin");
+        gitIn(dir, "branch", "release");
+      },
       factory: (dir) => {
         const file = join(dir, "factory.yaml");
         const text = readFileSync(file, "utf8");
@@ -342,7 +347,6 @@ describe("the target branch", () => {
       },
     });
     work(s);
-    gitIn(s.checkout, "branch", "release");
     const tip = squash(s);
     await s.start();
     await expectUnresolved(s);
