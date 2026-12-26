@@ -3,7 +3,7 @@
  * reviewer found, which says on one line how it ended, how risky the change is and who reviewed it,
  * and opens to a line for each finding, and the place of what the reviewer was shown.
  */
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { RanOn } from "./agent-mark.tsx";
 import { AgentText } from "./agent-text.tsx";
 import { FoldEnd, FoldFail, LineFold } from "./line-fold.tsx";
@@ -98,48 +98,59 @@ export const ReviewLine = (props: { readonly children: ReactNode }) => (
   <p className="ofs-round-text">{props.children}</p>
 );
 
+/** Whether findings that stand in the way are closed at first too. */
+const Closed = createContext(false);
+
+/** Findings on a page where every line is closed until it is opened. */
+export const FindingsClosed = (props: { readonly children: ReactNode }) => (
+  <Closed value>{props.children}</Closed>
+);
+
 /** One finding: a line with what it is and where, which opens to all of its words. */
-export const ReviewFinding = (props: {
+export function ReviewFinding(props: {
   readonly title: string;
   /** The file's own name and the line: `index.ts:42`. */
   readonly place: string;
   /** The file and the line, as text or as the way to them (`file-name.tsx`). */
   readonly at: ReactNode;
   readonly severity: string;
-  /** It stands in the way of the change, so it is open from the start. */
+  /** It stands in the way of the change, so it is open from the start (but see `FindingsClosed`). */
   readonly blocks: boolean;
   /** What it stands in the way as, and how grave it is. */
   readonly about?: string | undefined;
   /** What the reviewer wrote beyond the title, as Markdown. */
   readonly text?: ReactNode;
-}) => (
-  <div className="ofs-round-finding">
-    <LineFold
-      cut
-      open={props.blocks}
-      title={props.title}
-      lead={
-        <span
-          className="ofs-round-severity"
-          data-blocks={props.blocks || undefined}
-        >
-          {props.blocks ? "Blocks" : sentence(props.severity)}
-        </span>
-      }
-      says={<code>{props.place}</code>}
-    >
-      {props.text !== undefined && (
-        <div className="ofs-round-words">
-          <AgentText>{props.text}</AgentText>
-        </div>
-      )}
-      <p className="ofs-round-at">
-        <code>{props.at}</code>
-        {props.about !== undefined && <span>{props.about}</span>}
-      </p>
-    </LineFold>
-  </div>
-);
+}) {
+  const closed = useContext(Closed);
+  return (
+    <div className="ofs-round-finding">
+      <LineFold
+        cut
+        open={props.blocks && !closed}
+        title={props.title}
+        lead={
+          <span
+            className="ofs-round-severity"
+            data-blocks={props.blocks || undefined}
+          >
+            {props.blocks ? "Blocks" : sentence(props.severity)}
+          </span>
+        }
+        says={<code>{props.place}</code>}
+      >
+        {props.text !== undefined && (
+          <div className="ofs-round-words">
+            <AgentText>{props.text}</AgentText>
+          </div>
+        )}
+        <p className="ofs-round-at">
+          <code>{props.at}</code>
+          {props.about !== undefined && <span>{props.about}</span>}
+        </p>
+      </LineFold>
+    </div>
+  );
+}
 
 /** The criteria the review was held against: each met or not, with the evidence it gave. */
 export const ReviewCriteria = (props: {

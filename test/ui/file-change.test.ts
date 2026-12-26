@@ -10,25 +10,26 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { NewEvent } from "../../src/exec/events.js";
 import { updateConfig } from "../../src/registry/config.js";
 import { MOST_LINES, MOST_TEXT } from "../../src/ui/server/api/file-change.js";
 import type { TaskFileChangeResponse } from "../../src/ui/server/api/file-change-types.js";
 import { copyRepo } from "../helpers/repo-template.js";
 import { gitIn, personEnv, present } from "../runtime/helpers.js";
 import { http } from "./helpers.js";
+import { forge, pulled, pushed, type PullHome } from "./pull-home.js";
 import {
-  forge,
-  pulled,
-  pushed,
-  usePullHome,
-  type PullHome,
-} from "./pull-home.js";
+  bytes,
+  commit,
+  committed,
+  pathOf,
+  prepared,
+  REPOSITORY,
+  useChangedRepo,
+} from "./changed-repo.js";
 
-const pullHome = usePullHome();
-const REPOSITORY = "example-org/storefront";
+const { pullHome, changed } = useChangedRepo();
 
 /** `count` lines, each with its number: `line 1`, `line 2`, … */
 const numbered = (count: number, word = "line") =>
@@ -37,86 +38,6 @@ const numbered = (count: number, word = "line") =>
 /** `count` numbers from `first` on. */
 const run = (first: number, count: number) =>
   Array.from({ length: count }, (_, i) => first + i);
-
-/** A binary file of a size. */
-const bytes = (size: number) => Buffer.alloc(size, "\0SECRET");
-
-/** Files by their paths; null takes one away. */
-type Files = Record<string, string | Buffer | null>;
-
-/** Puts the files in place and commits them. */
-function commit(repo: string, files: Files): string {
-  for (const [path, content] of Object.entries(files)) {
-    const file = join(repo, path);
-    if (content === null) rmSync(file);
-    else {
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, content);
-    }
-  }
-  gitIn(repo, "add", "-A");
-  gitIn(repo, "commit", "-q", "-m", "a change");
-  return gitIn(repo, "rev-parse", "HEAD");
-}
-
-const prepared = (baseCommit: string): NewEvent => ({
-  type: "workspace.prepared",
-  payload: {
-    baseCommit,
-    repos: [
-      {
-        repository: REPOSITORY,
-        dir: "storefront",
-        branch: "ofs/x",
-        baseCommit,
-      },
-    ],
-    from: "prepare",
-  },
-});
-
-const committed = (sha: string): NewEvent => ({
-  type: "workspace.committed",
-  payload: {
-    visit: 1,
-    repository: REPOSITORY,
-    dir: "storefront",
-    commit: sha,
-    paths: [],
-    pathCount: 1,
-  },
-});
-
-interface Changed {
-  home: PullHome;
-  repo: string;
-  base: string;
-  head: string;
-}
-
-/** A task whose worktree held `before` and holds `after`, committed as the runtime commits it. */
-async function changed(before: Files, after: Files): Promise<Changed> {
-  const home = await pullHome([], []);
-  const repo = join(home.workspace, "storefront");
-  mkdirSync(home.workspace, { recursive: true });
-  copyRepo(repo, { "README.md": "# storefront\n" });
-  const base = commit(repo, { "first.txt": "first\n", ...before });
-  const head = commit(repo, after);
-  await home.write([prepared(base), committed(head)]);
-  return { home, repo, base, head };
-}
-
-const pathOf = (
-  home: PullHome,
-  path: string,
-  from = 0,
-  repository = REPOSITORY,
-) =>
-  `/api/task/${home.task}/file-change?${new URLSearchParams({
-    repository,
-    path,
-    from: String(from),
-  })}`;
 
 async function changeOf(
   home: PullHome,

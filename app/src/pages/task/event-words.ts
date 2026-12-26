@@ -12,11 +12,7 @@ import { SAYS_SCORE } from "./event-words-score.ts";
 import { SAYS_WORK } from "./event-words-work.ts";
 
 export type { EventRow, EventText } from "./event-parts.ts";
-export {
-  shortCommit,
-  sizeText,
-  usageText,
-} from "./event-parts.ts";
+export { sizeText, usageText } from "./event-parts.ts";
 
 const SAYS: ReadonlyMap<string, Say> = new Map(
   Object.entries({

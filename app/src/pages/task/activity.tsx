@@ -57,7 +57,7 @@ export function kindsAsked(
 type Counts = ActivityData["counts"];
 
 /** How many rows there are with every kind listed. */
-const countAll = (counts: Counts, runtime: boolean): number =>
+export const countAll = (counts: Counts, runtime: boolean): number =>
   CHIPS.reduce((sum, [kind]) => sum + counts[kind], 0) +
   (runtime ? counts.runtime : 0);
 
@@ -86,6 +86,8 @@ interface ActivityProps {
   readonly named?: Named | undefined;
   /** The server's time when the task was last read. */
   readonly now: string;
+  /** It stands in a row of the page that has its title. */
+  readonly inRow?: boolean;
 }
 
 /** What is said in the place of the rows where there are none. */
@@ -100,6 +102,13 @@ function noRows(
     return "Not available: this server does not list the events of a visit.";
   if (answer.total > 0) return undefined;
   return chip === "all" ? "No event yet." : "No event of this kind.";
+}
+
+/** The address names a row of the activity, or what it lists: it is open from the start then. */
+export function useActivityNamed(named: Named | undefined): boolean {
+  const all = useSaid("events");
+  const kind = useSaid("kind");
+  return named !== undefined || all !== null || kind !== null;
 }
 
 /** What the list is narrowed to, as the address said it at first and a person changes it. */
@@ -161,7 +170,8 @@ export function VisitActivity(props: ActivityProps) {
   const none = noRows(read, answer, chip);
   return (
     <Activity
-      title="Activity"
+      title={props.inRow === true ? undefined : "Activity"}
+      label="Activity"
       live={counted?.live === true && !isPaused(task)}
       control={
         <Switch

@@ -238,7 +238,8 @@ test.each([
   expect(addresses.current()).toMatch(
     new RegExp(`/tasks/t-odd1\\?stage=${n}$`),
   );
-  expect(document.querySelector(".ofs-visit-card")).not.toBeNull();
+  // The page of a stage, of whatever kind: that of one that waits has no card.
+  expect(document.querySelector(".ofs-visit-main")).not.toBeNull();
 });
 
 test("the conversation icon of a stage leads to its page with the conversation open", async () => {

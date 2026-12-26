@@ -15,7 +15,7 @@ import type { ToolCallRecord } from "../../../src/model/types.js";
 import { FIXTURE_NOW } from "../../../src/ui/fixture/make-fixture-home.js";
 import { taskId } from "./fixture.js";
 import { SHOTS, type Setup } from "../helpers.js";
-import { servedShell } from "./shell-support.js";
+import { openActivity, servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 
 const { on, served, factory } = servedShell();
@@ -40,11 +40,14 @@ const toMiddle = (page: Page, selector: string) =>
 
 const LAST_ROW = ".ofs-activity-rows > li:last-child";
 const STRIP = "button.ofs-middle-strip";
+/** Those of the middle: the row of the activity itself closes from its end by one like them. */
+const STRIPS = `.ofs-activity-rows ${STRIP}`;
 
 describe("the middle of a long activity", () => {
   it("opens with its top strip where the block was, and closed from its bottom leaves the rows under it where they are", async () => {
     await on("/workbench/shell?state=task/visit-long", async (page) => {
       await page.setViewportSize({ width: 1332, height: 600 });
+      await openActivity(page);
       const block = page.locator(".ofs-middle-hidden");
       await block.waitFor();
       await toMiddle(page, ".ofs-middle-hidden");
@@ -53,7 +56,7 @@ describe("the middle of a long activity", () => {
       await block.click();
       await page.locator(STRIP).first().waitFor();
       await settled(page);
-      expect(await page.locator(STRIP).count()).toBe(2);
+      expect(await page.locator(STRIPS).count()).toBe(2);
       expect(
         Math.abs((await topOf(page, STRIP)) - blockAt),
       ).toBeLessThanOrEqual(1);
@@ -84,7 +87,7 @@ describe("the middle of a long activity", () => {
       await bottom.click();
       await block.waitFor();
       await settled(page);
-      expect(await page.locator(STRIP).count()).toBe(0);
+      expect(await page.locator(STRIPS).count()).toBe(0);
       expect(
         Math.abs((await topOf(page, LAST_ROW)) - rowAt),
       ).toBeLessThanOrEqual(1);
@@ -204,6 +207,7 @@ describe("a turn that is under way, over the fixture home", () => {
         new URL(`?stage=${course.visits.length}`, page.url()).href,
       );
       await stream;
+      await openActivity(page);
       const now = page.locator(NOW_ROW);
       await now.waitFor();
       expect(await now.innerText()).toMatch(/Running now\s+step 30/);
@@ -298,6 +302,7 @@ describe("at the width of a phone", () => {
     await on(
       "/workbench/shell?state=task/visit-running",
       async (page) => {
+        await openActivity(page);
         await page.locator(NOW_ROW).waitFor();
         await settled(page);
         expect(await cutOff(page)).toEqual([]);

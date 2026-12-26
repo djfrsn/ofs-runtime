@@ -59,6 +59,7 @@ async function open(state: string, first: readonly [string, object][] = []) {
   await act(() => import("./visit.tsx"));
   await pass();
   await pass();
+  await openActivity();
   const tell = async (answers: readonly [string, object][]) => {
     for (const [path, answer] of answers) newer.set(path, answer);
     const data = JSON.stringify({ factoryId, taskId });
@@ -68,6 +69,15 @@ async function open(state: string, first: readonly [string, object][] = []) {
     await pass();
   };
   return { tell };
+}
+
+/** Every row of the page is closed at first; the activity opens by its own, unless the address did. */
+async function openActivity() {
+  const row = screen.queryByRole("button", { name: "Activity" });
+  if (row?.getAttribute("aria-expanded") !== "false") return;
+  fireEvent.click(row);
+  await pass();
+  await pass();
 }
 
 const list = () =>

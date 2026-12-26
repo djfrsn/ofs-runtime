@@ -101,11 +101,13 @@ test("a task that waits for a person keeps its state without a runner, and has n
 
 test("a turn of a stage whose runner is stopped does not go on either", async () => {
   const since = await open("visit-running");
-  expect(main().textContent).toContain("1 still going");
+  expect(main().textContent).toContain("3 turns so far");
   since.set("/api/task/t-depth2/now", saysNow({ kind: "offline" }));
   await pass(12_000);
-  expect(main().textContent).not.toContain("still going");
-  expect(main().textContent).toContain("1 paused");
+  expect(main().textContent).not.toContain("so far");
+  expect(main().querySelector(".ofs-visit-head")?.textContent).toContain(
+    "Paused",
+  );
 });
 
 test("its worker is not said to work in the box of a message, also where that was read before", async () => {

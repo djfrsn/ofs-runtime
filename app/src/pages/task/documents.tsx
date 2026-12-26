@@ -6,7 +6,6 @@
  * tablet or of its place, as it is drawn or as it is written; every document has its versions, a
  * tab of its own and a file to save.
  */
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "../../kit/button.tsx";
 import {
@@ -24,8 +23,7 @@ import { Icon } from "../../kit/icon.tsx";
 import { Segments } from "../../kit/list-bar.tsx";
 import { Menu } from "../../kit/menu.tsx";
 import { Off } from "../../kit/off.tsx";
-import { useServices } from "../../shell/services.ts";
-import { documentPath } from "./depth-reads.ts";
+import { useDocumentText, versionPath } from "./document-text.ts";
 import { useTaskPlace } from "./place.ts";
 import type { DocumentData, TaskData } from "./reads.ts";
 import { ago } from "./words.ts";
@@ -57,10 +55,6 @@ function sizeText(bytes: number): string {
   return `${(kb / 1024).toFixed(1)} MB`;
 }
 
-/** The address of one version of a document, as its own page. */
-const versionPath = (task: string, name: string, version: number) =>
-  `${documentPath(task, name)}?version=${version}`;
-
 /** The text of a document, asked for once: as text, or as what is said in its place. */
 function Text(props: {
   readonly path: string;
@@ -68,18 +62,8 @@ function Text(props: {
   /** An HTML document as it is written, in the colours of its language. */
   readonly source?: boolean;
 }) {
-  const { ask } = useServices();
   const { path } = props;
-  const read = useQuery({
-    queryKey: ["task-document", path],
-    queryFn: async () => {
-      const reply = await ask(path);
-      if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
-      return reply.text();
-    },
-    retry: false,
-    staleTime: Number.POSITIVE_INFINITY,
-  });
+  const read = useDocumentText(path);
   if (read.isError)
     return <DocumentSaid text="This document cannot be read." />;
   if (read.data === undefined) return <DocumentSaid text="Loading…" />;

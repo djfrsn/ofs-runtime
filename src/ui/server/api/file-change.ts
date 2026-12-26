@@ -6,50 +6,45 @@
  * that file are of: the task's base, as a review and the forge take it (`ownChangeBase`), and the
  * commit the forge was read for; or, where no pull request was read, the task's newest commit.
  *
+ * With `&visit=<n>` it is what that visit of a stage changed in the file, and
+ * `GET /api/task/<id>/visit/<n>/files` lists the files the visit changed, with the lines of each:
+ * between the commit the work was at when the visit began and the last one made in it.
+ *
  * A read must not run what a repository brings. git is asked with no external diff program and no
  * text conversion, may fetch nothing, and gets nothing of the request: the repository and the path
  * are only compared, with the ones the log and git's own list of changed files name, and `from` only
  * counts lines of what git answered. Each command has a limit in time and in size.
  */
 import { join } from "node:path";
-import { syncedTarget } from "../../../deliver/state.js";
-import type { EventOf, PreparedRepo } from "../../../exec/events.js";
-import { factoryPaths, taskWorkspacePath } from "../../../exec/home.js";
+import type { PreparedRepo } from "../../../exec/events.js";
 import { ownChangeBase } from "../../../exec/task-base.js";
-import { workEvents } from "../../../exec/rounds.js";
-import { workspaceRecord } from "../../../exec/workspace-record.js";
 import { type DiffHunk, parseDiff } from "../../../improve/diff.js";
 import { git } from "../../../registry/git.js";
 import { mappedCheckout } from "../../../registry/remote.js";
 import type { UiContext } from "../context.js";
 import { HttpError, intParam, refuseOtherSites } from "../http.js";
-import { lastReading } from "../pull-reads.js";
 import type { Route } from "../routes.js";
+import { type Changes, changesOf, type Ends, endsOf } from "./change-ends.js";
 import type {
+  FileGoneView,
   FileLineView,
   FilePlaceView,
   TaskFileChangeResponse,
+  VisitFilesResponse,
+  VisitFileView,
 } from "./file-change-types.js";
 import { setIf } from "./lenient-fields.js";
-import { findTask } from "./task.js";
 
 /** The most lines of one answer; the rest is asked for. */
 export const MOST_LINES = 400;
 /** The most characters of one line that are sent. */
 export const MOST_TEXT = 2000;
+/** The most files of a visit that are listed; all are counted. */
+const MOST_FILES = 200;
 /** How long one git command may take. What it may write is the limit of `git` (16 MB). */
 const TIMEOUT_MS = 15_000;
 
 const SHA = /^[0-9a-f]{40,64}$/;
-
-const EVENT_TYPES = [
-  "workspace.prepared",
-  "workspace.committed",
-  "deliver.synced",
-  "deliver.pushed",
-  "deliver.pull_request",
-] as const;
-type Logged = EventOf<(typeof EVENT_TYPES)[number]>;
 
 const GONE =
   "The commits of this change are not on this machine any more, so its lines cannot be shown.";
@@ -197,31 +192,6 @@ function listedIn(text: string): Map<string, Listed> {
   return files;
 }
 
-/** The newest commit of the repository the page's counts are of; none when the task made none. */
-function headOf(
-  ctx: UiContext,
-  events: readonly Logged[],
-  repository: string,
-): string | undefined {
-  let newest: string | undefined;
-  let pull: string | undefined;
-  const pushed: string[] = [];
-  for (const event of events) {
-    if (event.type === "deliver.pull_request") pull = event.payload.url;
-    if (event.type !== "deliver.pushed" && event.type !== "workspace.committed")
-      continue;
-    if (event.payload.repository !== repository) continue;
-    newest = event.payload.commit;
-    if (event.type === "deliver.pushed") pushed.push(newest);
-  }
-  // Once the forge was read the page shows its counts: they are of what was pushed.
-  const reading = pull === undefined ? undefined : lastReading(ctx, pull);
-  if (reading?.changes === undefined) return newest;
-  return pushed.includes(reading.head)
-    ? reading.head
-    : (pushed.at(-1) ?? newest);
-}
-
 /** The first of the folders whose repository holds every one of the commits. */
 async function holding(
   folders: readonly string[],
@@ -345,50 +315,94 @@ async function changeOf(
   return lines;
 }
 
+/** The folder that holds the commits of a change, and the two it is between. */
+async function comparedIn(
+  ctx: UiContext,
+  { workspace, synced }: Changes,
+  repo: PreparedRepo,
+  { from, first, head }: Ends,
+): Promise<{ dir: string; pair: Pair }> {
+  const begin = from ?? first;
+  if (begin === undefined) throw new Unread(GONE);
+  const commits = [begin, head];
+  if (synced !== undefined) commits.push(synced);
+  const dir = await holding(foldersOf(ctx, workspace, repo), commits);
+  if (dir === undefined) throw new Unread(GONE);
+  const parent =
+    from ?? (await read(dir, ["rev-parse", "--verify", `${begin}^1`]))?.trim();
+  if (parent === undefined) throw new Unread(GONE);
+  const base = await ownChangeBase(dir, parent, synced, head, READ_ENV);
+  return { dir, pair: { base, head } };
+}
+
+const LISTED = ["--raw", "--numstat", "-z", "--no-abbrev"];
+
+/** The answer for a change that could not be read; any other error is one. */
+function unread(error: unknown): FileGoneView {
+  if (error instanceof Unread) return { state: "gone", why: error.message };
+  if (error instanceof TooLarge) return { state: "gone", why: TOO_LARGE };
+  throw error;
+}
+
 async function fileChange(
   ctx: UiContext,
   taskId: string,
-  asked: { repository: string | null; path: string | null; from: number },
+  asked: {
+    repository: string | null;
+    path: string | null;
+    from: number;
+    visit: string | null;
+  },
 ): Promise<TaskFileChangeResponse> {
-  const { entry, store, task } = findTask(ctx, taskId);
+  const changes = changesOf(ctx, taskId, asked.visit);
   const missing = new HttpError(404, "the task changed no such file");
-  const events = workEvents(store, task.id, EVENT_TYPES);
   // The names are only compared: what reaches git is the log's own and git's own.
-  const repo = workspaceRecord(events)?.repos.find(
+  const repo = changes.repos.find(
     ({ repository }) => repository === asked.repository,
   );
   if (repo === undefined) throw missing;
-  const head = headOf(ctx, events, repo.repository);
-  if (head === undefined) throw missing;
-  const paths = factoryPaths(
-    { name: entry.name, root: entry.path },
-    ctx.home.env,
-  );
-  const folders = foldersOf(ctx, taskWorkspacePath(paths, task.id), repo);
-  const synced = syncedTarget(events);
+  const ends = endsOf(ctx, changes)(repo);
+  if (ends === undefined) throw missing;
   try {
-    const commits = [repo.baseCommit, head];
-    if (synced !== undefined) commits.push(synced);
-    const dir = await holding(folders, commits);
-    if (dir === undefined) return { state: "gone", why: GONE };
-    const base = await ownChangeBase(
-      dir,
-      repo.baseCommit,
-      synced,
-      head,
-      READ_ENV,
-    );
-    const pair = { base, head };
-    const format = ["--raw", "--numstat", "-z", "--no-abbrev"];
-    const listed = listedIn(await diffTree(dir, pair, format));
+    const { dir, pair } = await comparedIn(ctx, changes, repo, ends);
+    const listed = listedIn(await diffTree(dir, pair, LISTED));
     const file = listed.get(asked.path ?? "");
     if (file === undefined) throw missing;
     return await changeOf(dir, pair, repo.repository, file, asked.from);
   } catch (error) {
-    if (error instanceof Unread) return { state: "gone", why: error.message };
-    if (error instanceof TooLarge) return { state: "gone", why: TOO_LARGE };
-    throw error;
+    return unread(error);
   }
+}
+
+/** The files a visit changed, in the order of its repositories and of their names. */
+async function visitFiles(
+  ctx: UiContext,
+  taskId: string,
+  n: string,
+): Promise<VisitFilesResponse> {
+  const changes = changesOf(ctx, taskId, n);
+  const visitEnds = endsOf(ctx, changes);
+  const files: VisitFileView[] = [];
+  const all = { count: 0, added: 0, removed: 0 };
+  try {
+    for (const repo of changes.repos) {
+      const ends = visitEnds(repo);
+      if (ends === undefined) continue;
+      const { dir, pair } = await comparedIn(ctx, changes, repo, ends);
+      const listed = listedIn(await diffTree(dir, pair, LISTED));
+      for (const { path, change, added, removed, binary } of listed.values()) {
+        all.count += 1;
+        all.added += added;
+        all.removed += removed;
+        if (files.length === MOST_FILES) continue;
+        const file = { repository: repo.repository, path, change };
+        files.push({ ...file, added, removed, ...(binary && { binary }) });
+      }
+    }
+  } catch (error) {
+    return unread(error);
+  }
+  return { state: "files", ...all, files };
 }
 
 export const routes: Route[] = [
@@ -401,7 +415,15 @@ export const routes: Route[] = [
         repository: url.searchParams.get("repository"),
         path: url.searchParams.get("path"),
         from: intParam(url, "from", 0),
+        visit: url.searchParams.get("visit"),
       });
+    },
+  },
+  {
+    pattern: /^\/api\/task\/(?<task>[^/]+)\/visit\/(?<n>[^/]+)\/files$/,
+    handle: ({ ctx, params, res }) => {
+      refuseOtherSites(res.req);
+      return visitFiles(ctx, params["task"] ?? "", params["n"] ?? "");
     },
   },
 ];

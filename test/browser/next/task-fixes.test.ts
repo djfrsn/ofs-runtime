@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Locator, Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
-import { boxOf, servedShell } from "./shell-support.js";
+import { boxOf, servedShell, openActivity } from "./shell-support.js";
 import { expectRing, inEachScheme, settled, style } from "./support.js";
 
 const { on } = servedShell();
@@ -275,6 +275,7 @@ describe("Metadata", () => {
 describe("the actions of a row", () => {
   it("are icons that say their names on hover and focus, and leave the words of the row readable", async () => {
     await at("visit", WIDE, async (page) => {
+      await openActivity(page);
       const row = page
         .locator(".ofs-activity-row", {
           has: page.getByRole("button", { name: /^Prompt of/ }),
@@ -310,6 +311,7 @@ describe("the actions of a row", () => {
 
   it("on a phone each is as large as a finger needs", async () => {
     await at("visit", PHONE, async (page) => {
+      await openActivity(page);
       const button = page.getByRole("button", { name: /^Prompt of/ }).first();
       await button.scrollIntoViewIfNeeded();
       await settled(page);

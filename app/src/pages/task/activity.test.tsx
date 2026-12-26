@@ -45,6 +45,16 @@ async function open(state: string, first: readonly [string, object][] = []) {
   await act(() => import("./visit.tsx"));
   await pass();
   await pass();
+  await openActivity();
+}
+
+/** Every row of the page is closed at first; the activity opens by its own, unless the address did. */
+async function openActivity() {
+  const row = screen.queryByRole("button", { name: "Activity" });
+  if (row?.getAttribute("aria-expanded") !== "false") return;
+  fireEvent.click(row);
+  await pass();
+  await pass();
 }
 
 const list = () =>
@@ -75,22 +85,6 @@ const strips = () =>
   [...list().querySelectorAll("button.ofs-middle-strip")].map((strip) =>
     strip.getAttribute("aria-label"),
   );
-
-/** The activity and the card of what the visit did, in the order they stand on the page. */
-const order = () =>
-  [
-    ...screen
-      .getByRole("main")
-      .querySelectorAll(".ofs-visit-card, .ofs-activity"),
-  ].map((part) => part.classList[0]);
-
-test("the activity stands first while the visit is under way, and under what the visit did once it has ended", async () => {
-  await open("visit-running");
-  expect(order()).toEqual(["ofs-activity", "ofs-visit-card"]);
-  cleanup();
-  await open("visit-long");
-  expect(order()).toEqual(["ofs-visit-card", "ofs-activity"]);
-});
 
 test("the head says that the list is live, and gives no count of the events", async () => {
   await open("visit-running");

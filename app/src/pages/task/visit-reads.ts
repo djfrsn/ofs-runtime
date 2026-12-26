@@ -27,18 +27,21 @@ export interface Shown {
   readonly note: string | undefined;
 }
 
+const NOT_KEPT = "is not kept by this server";
+
 const shown = (
   read: {
     readonly data: Text | null | undefined;
     readonly isError: boolean;
   },
   what: string,
+  missing = NOT_KEPT,
 ): Shown => {
   if (read.isError)
     return { text: undefined, note: `${what} could not be read.` };
   if (read.data === undefined) return { text: undefined, note: "Loading…" };
   if (read.data === null)
-    return { text: undefined, note: `${what} is not kept by this server.` };
+    return { text: undefined, note: `${what} ${missing}.` };
   return {
     text: read.data.text,
     note: read.data.whole
@@ -53,6 +56,10 @@ export function useEventText(
   event: string,
   path: string,
   on: boolean,
+  /** What the text is called, and what is said of one that is not there. */
+  words: { readonly what: string; readonly missing?: string } = {
+    what: "The text",
+  },
 ): Shown {
   const { ask } = useServices();
   const read = useQuery({
@@ -61,7 +68,7 @@ export function useEventText(
     enabled: on,
     retry: false,
   });
-  return shown(read, "The text");
+  return shown(read, words.what, words.missing);
 }
 
 /** The event as it is stored, as text set out for reading, asked for when `on`. */

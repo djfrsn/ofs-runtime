@@ -1,0 +1,10 @@
+/* Layer 3, for one part: what `kit/stage-summary.css` alone uses. */
+:root {
+  /* What a stage came to: the outcome, the facts with their labels in a column, and who did it. */
+  --ofs-pad-summary: 14px 16px;
+  --ofs-size-summary-gap: 6px;
+  --ofs-size-summary-label: 56px;
+  --ofs-size-summary-icon: 15px;
+  /* The mark stands in the middle of the first line of the outcome. */
+  --ofs-size-summary-mark-line: 1lh;
+}

@@ -20,7 +20,8 @@ import { stageName } from "./stage-words.ts";
 import { Tooltip } from "./tooltip.tsx";
 
 export function Activity(props: {
-  readonly title: string;
+  /** None where it stands in a row that has the title: it is then no card of its own. */
+  readonly title?: string | undefined;
   /** Its name where the title alone does not tell it from another on the page. */
   readonly label?: string | undefined;
   /** An agent is at work: more is coming. */
@@ -33,9 +34,13 @@ export function Activity(props: {
   readonly children: ReactNode;
 }) {
   return (
-    <section className="ofs-activity" aria-label={props.label ?? props.title}>
+    <section
+      className="ofs-activity"
+      data-in-row={props.title === undefined || undefined}
+      aria-label={props.label ?? props.title}
+    >
       <div className="ofs-activity-head">
-        <h2>{props.title}</h2>
+        {props.title !== undefined && <h2>{props.title}</h2>}
         {props.live && (
           <span className="ofs-activity-live">
             <span className="kit-live" data-state="run" aria-hidden="true" />

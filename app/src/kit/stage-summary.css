@@ -1,0 +1,118 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/stage-summary.css";
+
+.ofs-summary {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: var(--ofs-pad-summary);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-summary-gap);
+  overflow-wrap: anywhere;
+}
+
+.ofs-summary-lead {
+  display: flex;
+  min-width: 0;
+  font: var(--ofs-text-body);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-summary-lead > div {
+  min-width: 0;
+}
+
+.ofs-summary-mark {
+  display: inline-flex;
+  height: var(--ofs-size-summary-mark-line);
+  flex: none;
+  align-items: center;
+  color: var(--ofs-status-ok);
+}
+
+.ofs-summary-mark[data-mark="bad"] {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-summary :is(.ofs-summary-mark, .ofs-summary-by) > .kit-icon {
+  width: var(--ofs-size-summary-icon);
+  height: var(--ofs-size-summary-icon);
+  flex: none;
+}
+
+.ofs-summary-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  gap: var(--ofs-space-1);
+}
+
+.ofs-summary-facts > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-summary-facts dt {
+  min-width: var(--ofs-size-summary-label);
+  flex: none;
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-summary-facts dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.ofs-summary-lead code {
+  font: var(--ofs-text-mono-note);
+}
+
+/* What happens now is said whole, on a second line where the first has no room. */
+.ofs-summary-lead .ofs-now-line {
+  flex-wrap: wrap;
+}
+
+.ofs-summary-list {
+  min-width: 0;
+}
+
+.ofs-summary-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  color: var(--ofs-ink-500);
+  gap: var(--ofs-space-1) var(--ofs-space-2);
+}
+
+.ofs-summary-by > span {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-summary-by > span + span::before {
+  content: "·";
+}
+
+/* On a phone a gap alone parts them: a dot would begin a line. */
+@container style(--ofs-phone: 1) {
+  .ofs-summary-by > span + span::before {
+    content: none;
+  }
+
+  .ofs-summary
+    > .ofs-summary-list
+    .ofs-line-fold[data-cut][data-open]
+    .ofs-line-fold-title {
+    white-space: normal;
+  }
+}

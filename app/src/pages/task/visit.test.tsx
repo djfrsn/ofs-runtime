@@ -65,23 +65,16 @@ const rows = () =>
 const head = () =>
   document.querySelector(".ofs-activity-head")?.textContent ?? "";
 
-/** The card of what the visit did. */
-function card(): HTMLElement {
-  const found = document.querySelector<HTMLElement>(".ofs-visit-card");
-  if (found === null) throw new Error("no card of what the visit did");
-  return found;
-}
+/** What the visit came to, as the card under its name says it. */
+const summary = () =>
+  screen.getByRole("region", { name: "Summary" }).textContent;
 
-/** The sections of the card: what each says while it is shut, and whether it is open. */
-const sections = () =>
-  [
-    ...card().querySelectorAll(
-      ".ofs-visit-fold > .ofs-line-fold > .ofs-line-fold-line",
-    ),
-  ].map((row) => [
-    row.textContent,
-    row.querySelector("button")?.getAttribute("aria-expanded"),
-  ]);
+/** Opens the runtime's log of the visit: its row is closed at first, as every row is. */
+async function openActivity() {
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+  await pass();
+  await pass();
+}
 
 test("every kind of event the page knows has words, whatever it carries", () => {
   expect(KNOWN_TYPES.length).toBeGreaterThan(40);
@@ -145,9 +138,16 @@ test("the place of a visit is read from the address and written to it", () => {
   expect(readTaskPlace("/shop/tasks/t-1?stage=4x").stage).toBeUndefined();
   expect(readTaskPlace("/shop/tasks/t-1?stage=-1").stage).toBeUndefined();
   expect(readTaskPlace("/shop/tasks/t-1").stage).toBeUndefined();
+  expect(readTaskPlace("/shop/tasks/t-1?stage=4").conversation).toBe(false);
+  expect(
+    readTaskPlace("/shop/tasks/t-1?stage=4&conversation=open").conversation,
+  ).toBe(true);
   expect(taskPlaceAddress("shop", "t-1", { stage: 4 })).toMatch(
     /\/tasks\/t-1\?stage=4$/,
   );
+  expect(
+    taskPlaceAddress("shop", "t-1", { stage: 4, conversation: true }),
+  ).toMatch(/\/tasks\/t-1\?stage=4&conversation=open$/);
 });
 
 test("a time that is none stays as it was written", () => {
@@ -185,13 +185,14 @@ test("a stage is named as a person reads it, with its identifier behind the name
 /** What the facts beside a visit are of. */
 const labels = () => screen.getAllByRole("term").map((one) => one.textContent);
 
-test("a step that no agent worked in has no cost, and one whose cost is not known says so", async () => {
+test("a step that no agent worked in names no model and no cost, and one that an agent worked in does", async () => {
   await open("command-ran", 2);
   expect(labels()).toContain("Started");
-  expect(labels()).not.toContain("Cost");
+  expect(labels()).not.toContain("Attempt");
+  expect(summary()).toBe("npm test succeeded · exit 0 · 38s");
   cleanup();
   await open("command-ran", 1);
-  expect(labels()).toContain("Cost");
+  expect(summary()).toContain("$0.96");
 });
 
 test.each([
@@ -199,28 +200,20 @@ test.each([
   ["gate", false],
   ["stage", true],
 ])(
-  "a turn of the kind %s in a command's visit gives it a cost: %s",
+  "a turn of the kind %s in a command's visit says what it cost: %s",
   async (kind, costs) => {
     const depth = { ...DEPTH, n: 2, stage: "unit-tests" };
     await open("command-ran", 2, { ...depth, turns: [{ kind, attempt: 1 }] });
     // The turn is there: what is read is the answer given here.
     expect(screen.getByRole("main").textContent).toContain("Turns1");
-    expect(labels().includes("Cost")).toBe(costs);
+    expect(/cost/i.test(summary())).toBe(costs);
   },
 );
 
-test("a visit in depth: its head, what it did, and how its activity began and ended", async () => {
+test("the activity of a visit: how it began and ended, and an event nobody knows", async () => {
   await open("visit");
-  const main = screen.getByRole("main");
-  expect(main.textContent).toContain(
-    "Implement: toggle, flag and settings copy",
-  );
-  // Its first visit of four has no number, and the list of its events no count.
-  expect(document.querySelector(".ofs-visit-head")?.textContent).not.toMatch(
-    /visit \d/i,
-  );
-  expect(labels()).not.toContain("Visit");
-  expect(head()).toBe("ActivityRuntime steps");
+  await openActivity();
+  expect(head()).toBe("Runtime steps");
   // How it began, what lies between as one button, and what is newest.
   expect(rows()).toEqual([
     "event-e-implement-2",
@@ -246,51 +239,6 @@ test("a visit in depth: its head, what it did, and how its activity began and en
   expect(unknown?.querySelector("pre")?.textContent).toContain(
     '"picked": true',
   );
-});
-
-test("what a visit did is shut at first, each part with what matters of it beside its name", async () => {
-  await open("visit");
-  expect(sections()).toEqual([
-    ["Checks3passed · 1 failed before", "false"],
-    ["Permissions131 denied", "false"],
-    ["Commits2", "false"],
-    ["Turns3414k in / 38k out · $0.62", "false"],
-  ]);
-  // Opened, a part says the rest: the requests that were allowed are in the activity.
-  fireEvent.click(within(card()).getByRole("button", { name: /^Permissions/ }));
-  await pass();
-  expect(card().textContent).toContain(
-    "bash: npm install @example/push-notifications",
-  );
-  // A refused request says why.
-  expect(card().textContent).toContain("no new packages without a person");
-  fireEvent.click(
-    within(card()).getByRole("button", { name: "12 allowed requests" }),
-  );
-  await pass();
-  expect(card().textContent).toContain(
-    "11 more are listed in the activity, under Tool calls.",
-  );
-  fireEvent.click(within(card()).getByRole("button", { name: /^Checks/ }));
-  await pass();
-  expect(card().textContent).toContain("Passed after failing once");
-  cleanup();
-  await open("visit-long");
-  expect(sections().map(([words]) => words)).toEqual([
-    "Checks5passed · 2 failed before",
-    "Permissions1173 denied",
-    "Commits3",
-    "Turns3423k in / 36k out · $0.60",
-  ]);
-  cleanup();
-  // While it is under way: the checks that failed, and the turn that has not ended.
-  await open("visit-running");
-  expect(sections()).toEqual([
-    ["Checks3npx eslint . failed", "false"],
-    ["Permissions106all allowed", "false"],
-    ["Commits2", "false"],
-    ["Turns3282k in / 24k out · $0.40 · 1 still going", "false"],
-  ]);
 });
 
 test("the address of a refused request opens its visit and the calls it is among, with its row marked", async () => {
@@ -321,6 +269,7 @@ test("a server without the visit's own read still draws the visit, and says what
 
 test("the events stay when the list is switched to all of the task's and back", async () => {
   await open("visit");
+  await openActivity();
   const inVisit = rows();
   fireEvent.click(
     screen.getByRole("button", { name: "All events of this task" }),
@@ -356,13 +305,6 @@ test("the address of an event of no visit lists all the task's events, with its 
     document.getElementById("call-5-7")?.getAttribute("aria-current"),
   ).toBe("true");
   expect(screen.queryByRole("button", { name: /This visit of/ })).toBeNull();
-});
-
-test("a server that does not list the events of a visit says so in their place", async () => {
-  await open("visit-old-server");
-  expect(
-    document.querySelector(".ofs-activity .ofs-activity-note")?.textContent,
-  ).toBe("Not available: this server does not list the events of a visit.");
 });
 
 test("the link of an event is an address that names the same event", () => {

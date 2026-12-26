@@ -1,5 +1,4 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
-import { StatusPill } from "./pill.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { VisitHead, VisitStages, type VisitStep } from "./visit-head.tsx";
 
@@ -24,28 +23,19 @@ const STATES: readonly BenchState[] = [
         back={{ text: "push-opt-in", to: "#task" }}
         name="implement"
         look={{ icon: "implement", hue: "implement" }}
-        state={<StatusPill state="ok" word="Completed" mark="dot" />}
-        of="visit 1 of 4"
-        summary="Implement: toggle, flag and settings copy"
-        worker="lifecycle-worker"
-        facts={[
-          "on claude-code · opus",
-          "21m 5s",
-          "$0.61",
-          "412k in / 38k out tokens",
-        ]}
+        state="Completed in 21m 5s"
+        end="done"
       />
     ),
   },
   {
-    name: "head, running, little known",
+    name: "head, running",
     draw: () => (
       <VisitHead
         back={{ text: "push-opt-in", to: "#task" }}
         name="implement"
-        state={<StatusPill state="run" word="Running" mark="dot" />}
-        of="visit 2"
-        facts={["for 3m"]}
+        state="Running for 3m"
+        end="run"
       />
     ),
   },
@@ -55,11 +45,8 @@ const STATES: readonly BenchState[] = [
       <VisitHead
         back={{ text: UNBROKEN, to: "#task" }}
         name={UNBROKEN}
-        state={<StatusPill state="fail" word="Failed" mark="dot" />}
-        of="visit 4 of 4"
-        summary={LONG}
-        worker={UNBROKEN}
-        facts={[LONG, UNBROKEN]}
+        state={LONG}
+        end="fail"
       />
     ),
   },
@@ -67,7 +54,7 @@ const STATES: readonly BenchState[] = [
     name: "stages",
     draw: (surface) => (
       <VisitStages
-        title={`Stages in this task, on ${surface}`}
+        title={`Stages, on ${surface}`}
         steps={[
           step("research", "done"),
           step("implement", "fail", { again: "visit 1" }),

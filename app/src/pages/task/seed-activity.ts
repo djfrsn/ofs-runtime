@@ -389,5 +389,14 @@ export function activityAnswers(
       ))
         answers.set(path, calls);
     }
+  // The conversation asks for all the calls of each turn.
+  for (const piece of pieces)
+    if ("callsOf" in piece && piece.callsOf.calls.length > 0) {
+      const { view, calls } = piece.callsOf;
+      answers.set(`${base}/calls/${view.seq}?from=0&to=${calls.length}`, {
+        calls,
+        of: calls.length,
+      });
+    }
   return [...answers];
 }

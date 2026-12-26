@@ -36,6 +36,19 @@ export const LineCounts = (props: {
   </span>
 );
 
+/** The rows of files, from edge to edge of the card they stand in, and what is said under them. */
+export const ChangeRows = (props: {
+  readonly said?: readonly string[] | undefined;
+  readonly children?: ReactNode;
+}) => (
+  <div className="ofs-commits-body">
+    <ul>{props.children}</ul>
+    {props.said?.map((text) => (
+      <p key={text}>{text}</p>
+    ))}
+  </div>
+);
+
 /** A card of rows under a head, with what is to be said of all of them at the head's end. */
 export function ChangeCard(props: {
   readonly title: string;
@@ -49,14 +62,7 @@ export function ChangeCard(props: {
   readonly open?: boolean;
 }) {
   const { title, note, children } = props;
-  const body = (
-    <div className="ofs-commits-body">
-      <ul>{children}</ul>
-      {props.said?.map((text) => (
-        <p key={text}>{text}</p>
-      ))}
-    </div>
-  );
+  const body = <ChangeRows said={props.said}>{children}</ChangeRows>;
   return (
     <div className="ofs-commits">
       {Children.count(children) === 0 ? (

@@ -1,0 +1,92 @@
+/**
+ * What kind of stage a visit is of, by what the task recorded in it and never by the stage's name:
+ * each kind has data of its own on the page of the visit (`visit.tsx`).
+ */
+import { stageName } from "../../kit/stage-words.ts";
+import type { CourseVisitData, VisitDepthData } from "./depth-reads.ts";
+import type { AnsweredGateData, TaskData, VisitData } from "./reads.ts";
+import { between, durationText } from "./words.ts";
+
+export type StageKind =
+  | "agent"
+  | "review"
+  | "delivery"
+  | "command"
+  /** A command that is started again until it says it is done, as one that waits for a check. */
+  | "wait"
+  /** A person's answer was what the stage was for: no agent worked in it, and it changed nothing. */
+  | "answer";
+
+type Command = NonNullable<CourseVisitData["command"]>;
+
+const waits = ({ wait, runs }: Command) =>
+  wait !== undefined || runs.some(({ result }) => result === "retry");
+
+/** The visit made a commit, or its work stood at another commit when it ended. */
+export const madeChange = (depth: VisitDepthData | null | undefined) =>
+  depth != null &&
+  (depth.commits.length > 0 ||
+    (depth.baseCommit !== undefined &&
+      depth.headCommit !== undefined &&
+      depth.baseCommit !== depth.headCommit));
+
+export function kindOf(
+  visit: VisitData,
+  course: CourseVisitData | undefined,
+  depth: VisitDepthData | null | undefined,
+  answered: readonly AnsweredGateData[],
+): StageKind {
+  if (course?.delivery !== undefined) return "delivery";
+  if (course?.review !== undefined) return "review";
+  if (course?.command !== undefined)
+    return waits(course.command) ? "wait" : "command";
+  // A gate that was answered while an agent worked is a part of that work.
+  return answered.length > 0 && !workedIn(visit, depth) && !madeChange(depth)
+    ? "answer"
+    : "agent";
+}
+
+/** The gates that were opened in visit `n` and answered, oldest first. */
+export function answersIn(
+  task: TaskData,
+  n: number,
+): readonly AnsweredGateData[] {
+  const visit = task.stageVisits[n - 1];
+  if (visit === undefined) return [];
+  const from = Date.parse(visit.startedAt);
+  // A gate may be answered after its visit ended, and is opened before the stage is entered again.
+  const next = task.stageVisits
+    .slice(n)
+    .find(({ stage }) => stage === visit.stage);
+  const to = next === undefined ? Infinity : Date.parse(next.startedAt);
+  return (task.answeredGates ?? []).filter(({ stage, openedAt }) => {
+    const at = Date.parse(openedAt);
+    return stage === visit.stage && at >= from && at < to;
+  });
+}
+
+/** Who answered, in the words of the record. */
+export const answererOf = ({ actor, answerer }: AnsweredGateData) =>
+  actor?.name ?? answerer;
+
+/** An answer in a line: "Ship by sam · waited 4m". */
+export function answerWords(gate: AnsweredGateData): string {
+  const { choice, openedAt, answeredAt } = gate;
+  const who = answererOf(gate);
+  const by = who === undefined ? "" : ` by ${who}`;
+  const waited =
+    answeredAt === undefined
+      ? ""
+      : ` · waited ${durationText(between(openedAt, answeredAt))}`;
+  return `${stageName(choice ?? "answered")}${by}${waited}`;
+}
+
+/** Whether an agent did the stage's own work: a turn that only picks the way on after it is none. */
+export const ranAgent = (depth: VisitDepthData | null | undefined) =>
+  (depth?.turns ?? []).some(({ kind }) => kind === "stage");
+
+/** The same, by what the task's own answer says for as long as the visit in depth is not there. */
+export const workedIn = (
+  { turns, model }: VisitData,
+  depth: VisitDepthData | null | undefined,
+) => (depth == null ? turns > 0 || model !== undefined : ranAgent(depth));

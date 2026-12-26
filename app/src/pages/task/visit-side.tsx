@@ -1,12 +1,5 @@
 /** Beside a visit in depth: the visits of the task in their order, and the facts about this one. */
-import { modelName } from "../../kit/model-name.ts";
-import {
-  FactCode,
-  FactNote,
-  type FactRow,
-  FactRows,
-  SideCard,
-} from "../../kit/record.tsx";
+import { type FactRow, FactRows, SideCard } from "../../kit/record.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import {
   type VisitEnd,
@@ -17,6 +10,7 @@ import type { VisitDepthData } from "./depth-reads.ts";
 import { clockText, usageText } from "./event-words.ts";
 import { taskPlaceAddress } from "./place.ts";
 import {
+  type AnsweredGateData,
   attemptsAllowed,
   type BlueprintData,
   type TaskData,
@@ -24,9 +18,13 @@ import {
 } from "./reads.ts";
 import { visitRows } from "./rows.ts";
 import { stageLook } from "./stage-look.ts";
-import { between, costText, durationText } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
+import { workedIn } from "./visit-kind.ts";
+import type { Asked } from "./visit-left.tsx";
+import { between, durationText } from "./words.ts";
 
-const END = {
+/** The mark of how a visit ended. */
+export const END = {
   done: "done",
   fail: "fail",
   run: "run",
@@ -76,121 +74,94 @@ function stepsOf(
 export const nearLimit = (visit: number, most: number | undefined) =>
   most !== undefined && visit > most - 2;
 
-/**
- * Whether an agent did the work of the visit: a step without one has no cost, not an unknown one.
- * The turn that picks the way on after a command is not the step's own, as its cost is not.
- */
-const ranAgent = (visit: VisitData, depth: VisitDepthData | null | undefined) =>
-  visit.turns > 0 || (depth?.turns ?? []).some(({ kind }) => kind === "stage");
+/** `412k in, 38k out`; nothing where no turn reported its tokens. */
+function tokensOf({ cost }: VisitData): string | undefined {
+  return usageText(cost.inputTokens, cost.outputTokens)?.replace(" / ", ", ");
+}
 
-/** What the visit cost, where an agent worked in it or a cost was told. */
-function costFacts(
-  visit: VisitData,
-  depth: VisitDepthData | null | undefined,
+/** How long a person was waited for, and what they could choose. */
+function answerFacts(
+  gate: AnsweredGateData | undefined,
+  asked: Asked | undefined,
 ): FactRow[] {
-  const cost = costText(visit.cost);
-  const tokens = usageText(visit.cost.inputTokens, visit.cost.outputTokens);
+  if (gate?.answeredAt === undefined) return [];
   return [
-    ...(cost === undefined && !ranAgent(visit, depth)
+    {
+      label: "Waited",
+      value: durationText(between(gate.openedAt, gate.answeredAt)),
+    },
+    ...(asked === undefined || asked.choices.length === 0
       ? []
-      : [{ label: "Cost", value: cost ?? <FactNote text="not reported" /> }]),
-    ...(tokens === undefined ? [] : [{ label: "Tokens", value: tokens }]),
+      : [{ label: "Choices", value: asked.choices.map(stageName).join(", ") }]),
   ];
 }
 
-function factsOf(
-  task: TaskData,
+/** Which attempt it was, of how many: a command and a person's answer have none. */
+function attemptFact(
   visit: VisitData,
-  blueprint: BlueprintData | null,
-  depth: VisitDepthData | null | undefined,
+  depth: SideProps["depth"],
+  most: number | undefined,
 ): FactRow[] {
+  const tried = visit.attempts?.length ?? 0;
+  if (tried === 0 || !workedIn(visit, depth)) return [];
+  const value = most === undefined ? `${tried}` : `${tried} of ${most}`;
+  return [{ label: "Attempt", value }];
+}
+
+function factsOf(props: SideProps, visit: VisitData): FactRow[] {
+  const { task, blueprint, depth } = props;
   const stage = blueprint?.stages.find(({ name }) => name === visit.stage);
-  const on = [visit.adapter, visit.model && modelName(visit.model)]
-    .filter(Boolean)
-    .join(" · ");
   const ended = visit.endedAt ?? task.finishedAt;
-  const tried = visit.attempts?.length;
   const most = depth?.maxVisits ?? stage?.maxVisits;
+  const turns = depth?.turns.length ?? visit.turns;
+  const tokens = tokensOf(visit);
   return [
-    ...(visit.worker === undefined
+    ...(turns === 0
       ? []
-      : [{ label: "Worker", value: <FactCode text={visit.worker} /> }]),
-    ...(on === "" ? [] : [{ label: "Runs on", value: on }]),
-    // Whether the visit shared a conversation with the ones before it is not served.
-    { label: "Session", value: <FactNote text="Not built yet" /> },
-    ...(nearLimit(visit.visit, most)
-      ? [{ label: "Visit", value: `${visit.visit} of ${most}` }]
-      : []),
-    ...(tried === undefined
-      ? []
-      : [
-          {
-            label: "Attempt",
-            value:
-              stage === undefined
-                ? `${tried}`
-                : `${tried} of ${attemptsAllowed(stage.maxAttempts)}`,
-          },
-        ]),
+      : [{ label: "Turns", value: turns.toLocaleString("en-US") }]),
+    ...(tokens === undefined ? [] : [{ label: "Tokens", value: tokens }]),
+    ...answerFacts(props.gate, props.asked),
+    {
+      label: "Visit",
+      value:
+        most === undefined ? `${visit.visit}` : `${visit.visit} of ${most}`,
+    },
+    ...attemptFact(visit, depth, stage && attemptsAllowed(stage.maxAttempts)),
     { label: "Started", value: clockText(visit.startedAt) },
     ...(ended === undefined
       ? []
-      : [
-          {
-            label: "Ended",
-            value: `${clockText(ended)} · ${durationText(between(visit.startedAt, ended))}`,
-          },
-        ]),
-    ...costFacts(visit, depth),
+      : [{ label: "Ended", value: clockText(ended) }]),
   ];
 }
 
-export function VisitSide(props: {
+interface SideProps {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
   readonly now: string;
   /** The visit that is open: its place among the task's visits. */
   readonly n: number | undefined;
   readonly depth: VisitDepthData | null | undefined;
-}) {
+  /** The person's answer the visit was for. */
+  readonly gate: AnsweredGateData | undefined;
+  readonly asked: Asked | undefined;
+}
+
+export function VisitSide(props: SideProps) {
   const { task, n } = props;
   const visit = n === undefined ? undefined : task.stageVisits[n - 1];
   return (
     <>
       {task.stageVisits.length > 0 && (
         <VisitStages
-          title="Stages in this task"
+          title="Stages"
           steps={stepsOf(task, props.now, n, props.blueprint)}
         />
       )}
       {visit !== undefined && (
         <SideCard>
-          <FactRows rows={factsOf(task, visit, props.blueprint, props.depth)} />
+          <FactRows rows={factsOf(props, visit)} />
         </SideCard>
       )}
     </>
   );
-}
-
-/** What the visit took, for the line under its name. */
-export function tookFacts(
-  task: TaskData,
-  visit: VisitData,
-  now: string,
-  running: boolean,
-): string[] {
-  const on = [visit.adapter, visit.model && modelName(visit.model)]
-    .filter(Boolean)
-    .join(" · ");
-  const ended = visit.endedAt ?? task.finishedAt ?? (running ? now : undefined);
-  return [
-    on === "" ? undefined : `on ${on}`,
-    ended === undefined
-      ? undefined
-      : durationText(between(visit.startedAt, ended)),
-    costText(visit.cost),
-    usageText(visit.cost.inputTokens, visit.cost.outputTokens)?.concat(
-      " tokens",
-    ),
-  ].filter((fact) => fact !== undefined);
 }

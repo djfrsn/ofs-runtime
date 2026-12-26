@@ -1,0 +1,16 @@
+/* Layer 3, for one part: what `kit/talk.css` alone uses. */
+:root {
+  /* The conversation with an agent: its row, and the area that opens under it. */
+  --ofs-size-talk-row: 44px;
+  --ofs-pad-talk-row: 10px 16px;
+  --ofs-size-talk-icon: 15px;
+  /* The area is no higher than this, so that the page stays short however long the text is. */
+  --ofs-size-talk-most: min(68vh, 640px);
+  --ofs-size-talk-most-phone: 70vh;
+  --ofs-pad-talk-area: 14px 18px 10px;
+  --ofs-pad-talk-area-phone: 10px 12px;
+  /* A line for each thing the agent did, with its tile. */
+  --ofs-size-talk-did: 36px;
+  --ofs-pad-talk-did: 6px;
+  --ofs-size-talk-tile: 24px;
+}

@@ -701,6 +701,11 @@ commits it is between, `base` and `head`. They are the ones the page's counts ar
 - `base` is the commit the task began from, or, once the runtime synced the branch with its
   target (`deliver.synced`), the newest commit of that target the branch holds. That is how the forge and a review measure the change.
 
+With `&visit=<n>` it is the change of one visit alone, between the commit the visit began from and
+the one it ended at. `GET /api/task/<id>/visit/<n>/files` lists the files of that change: `state` is
+`files`, with how many there are (`count`), the lines `added` and `removed` in all of them, and for
+each of the first 200 its `repository`, `path`, `change` and lines; or `gone`, with `why`.
+
 The commits are looked for in the task's worktree, and then in the checkout this machine has for
 the repository.
 
@@ -929,17 +934,58 @@ stays as it is.
   and closes the stage. A stage that no worker was at has no such link.
 - **Opened in place** the stage shows [what happened in it](#what-a-stage-did-delivery-review-waiting-conflict),
   as one link to the visit's own page. "Worked for …" leads there too.
-- **The visit's page** (the boards `StageLive`, `StageLive_Open` and `StageLive_Done`) is at
-  `?stage=<n>`, `n` being the visit's place among the task's visits. It has a card of what the visit
-  came to (the checks run by run with their output, the requests that were denied, a shell command in the colours of its words, the commits, the
-  turns with their prompt and reply, who reviewed it and why), every section shut with its count and
-  a word beside it ("npm test failed", "passed · 2 failed before", "all allowed", "3 denied"), and the
-  activity. The number of the visit stands in its head, among its facts and in **Stages in this task**
-  only close to the most the stage may have: in the last visit it allows and the one before it. A
-  step that no agent worked in has no cost. The activity comes first while the visit runs and under
-  the card once it has ended; the order is the one the page was opened with, so nothing changes places under a person who watches a
-  visit end.
-- **The activity** lists what happened in the visit, or in the whole task, by kind, with "Runtime
+- **The visit's page** (the boards `RunStageDetail`, `StageLive` and `StageLive_Done`) is at
+  `?stage=<n>`, `n` being the visit's place among the task's visits. It is one page for every stage,
+  in this order, without the parts that have nothing to say:
+  1. The stage's name and how the visit stands: "Completed in 21m 5s".
+  2. The **summary**: what the visit came to, the facts of it, and who did it (the model, the worker,
+     the cost; or the person). While the stage is at work it says what is running now.
+  3. The **conversation**, where an agent worked, with its number of turns.
+  4. What only its kind of stage has (the table below).
+  5. **Checks**, a row for each command with how it went and how long it took, which opens to the
+     output of each attempt.
+  6. **Reviewed at** the stage that reviewed it, by which model and with which verdict: the way to
+     that review's page.
+  7. **Permissions**, **Commits** and **Activity**. The closed row of the permissions says how many
+     requests were denied.
+
+  Every row is closed at first, unless the address names something in it. Beside the page stand the
+  **Stages** of the task, and then the turns, the tokens, which visit and which attempt it is, and
+  when it started and ended. The list of the stages says the number of a visit only close to the
+  most the stage may have: in the last visit it allows and the one before it. A step that no agent
+  worked in names no model and no cost.
+- **The kind of a stage** is told by what the task recorded in the visit, never by the stage's name:
+
+  | Stage | Its own rows |
+  | --- | --- |
+  | An agent's work with a change | **Files**: one row each with its lines added and taken away, which opens its change |
+  | An agent's work without a change | The **documents** it wrote; without one, its **results**: the values it was accepted with |
+  | A review | The **criteria**, met or not, and the **reviewer**: why it was chosen, and the other candidates |
+  | A delivery | The **branch**, the files of a **conflict** with the target, the **CI checks** and the **description**, the last two as the forge has them |
+  | A command | The command with its exit code, and its **output** |
+  | A person's answer, where no agent worked | What was **shown with the question**; beside the page, how long it waited and the choices |
+
+  A command that is started again until it says it is done waits: such a stage has its name and
+  state, and its activity, open. A gate that was answered in any other stage, as the question of
+  an agent in the middle of its work, leaves the page as it is and adds a card **Question** after the
+  rows of that stage, one for each gate: what was asked, the answer, whose it was and how long it
+  waited, and what was shown with it. The head of a person's answer says the answer once the stage has
+  ended well; until then, or if it failed, it says how the stage stands. A delivery before the last one
+  of its pull request leads to the last for the CI checks and the description. A delivery that met a
+  conflict has a row that says with what and in how many files, and opens to their names: the first 50,
+  and how many more there are.
+- **The conversation** opens under its row, in the page, and the same row closes it; the focus stays
+  on the row. It is as high as it needs to be up to 640 pixels or 68% of the window, whichever is less, and
+  70% of the window on a phone; what is longer scrolls inside it. That of a stage that has ended
+  begins at its start. That of a stage at work begins at the newest entry and follows it until the
+  reader scrolls up. `conversation=open` in the address, beside `stage` or on the address of an
+  event, says that it is open: a link can open it, and opening or closing it changes the address
+  without an entry of the history. Its entries are what the log has: the prompt and the reply of
+  each turn that has ended, and between them each call of a tool, with those that were not allowed.
+  A prompt or a reply that the log does not have is said to be missing.
+  It lists the last 1,000 calls of a turn. What came back from a
+  call and what the agent thought are recorded with the turn ([`events.md`](../events.md#what-came-back-in-a-turn)), and not shown here.
+- **The activity** is the runtime's log and not the conversation. It lists what happened in the visit, or in the whole task, by kind, with "Runtime
   steps" off at first: `GET /api/task/<id>/visit/<n>/activity?kind=&middle=`, with `all` for `<n>`.
   A row is an event, an agent turn (its two events as one row, with what the agent said it did, its
   calls and its time) or a tool call. At the end of a row, while the pointer or the focus is on it, icons give its address ("Copy link"), the event as stored
@@ -972,9 +1018,8 @@ stays as it is.
   is of with its row marked and in view; an event of no visit opens all events of the task, and an
   event that is not there says so.
 
-Without a number or switched off, because the server does not give it: the lines a commit added and
-took away, a commit's subject, the session of a visit, what a failed check said in a
-sentence.
+Left out, because the server does not give it: the session of a visit, and what a failed check said
+in a sentence.
 
 Three places take what a plugin gives (`docs/design/contributions.md`, "What is built"),
 and are absent for a factory without a plugin: one line under the task's state for each view's

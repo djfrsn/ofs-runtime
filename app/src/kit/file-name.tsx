@@ -29,6 +29,8 @@ function Parted({ text }: { readonly text: string }) {
   return (
     <>
       <span className="ofs-file-folders">{text.slice(0, at)}</span>
+      {/* Where the line is too short for both, the file itself is not cut in two. */}
+      <wbr />
       {text.slice(at)}
     </>
   );

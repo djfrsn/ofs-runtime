@@ -61,7 +61,7 @@ interface FileTooLargeView extends FileCompared {
 }
 
 /** The change cannot be read on this machine; `why` is a sentence for a person. */
-interface FileGoneView {
+export interface FileGoneView {
   state: "gone";
   why: string;
 }
@@ -70,6 +70,29 @@ export type TaskFileChangeResponse =
   | FileLinesView
   | FileBinaryView
   | FileTooLargeView
+  | FileGoneView;
+
+/** A file a visit of a stage changed. */
+export interface VisitFileView {
+  repository: string;
+  path: string;
+  change: FileCompared["change"];
+  /** Lines; none for a binary file. */
+  added: number;
+  removed: number;
+  binary?: true;
+}
+
+/** The answer of `GET /api/task/<id>/visit/<n>/files`: what the visit changed, file by file. */
+export type VisitFilesResponse =
+  | {
+      state: "files";
+      /** All of them, and their lines; `files` holds the first 200. */
+      count: number;
+      added: number;
+      removed: number;
+      files: VisitFileView[];
+    }
   | FileGoneView;
 
 /** Without the two commits: a trial's change is a patch, whose end is no commit. */

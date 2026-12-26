@@ -96,7 +96,7 @@ export function LineFold(props: {
       {props.lead}
       <span
         className="ofs-line-fold-title"
-        data-mono={props.mono}
+        data-mono={props.mono === true || undefined}
         title={props.cut === true ? title : undefined}
       >
         {title}

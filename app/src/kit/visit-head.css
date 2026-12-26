@@ -116,51 +116,16 @@
   color: var(--ofs-stage-security);
 }
 
-.ofs-visit-of {
-  padding: var(--ofs-pad-visit-of);
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  border-radius: var(--ofs-radius-pill);
-  color: var(--ofs-ink-500);
-  font: var(--ofs-text-note);
-  font-variant-numeric: var(--ofs-numeric-in-place);
-  line-height: var(--ofs-line-single);
-  white-space: nowrap;
-}
-
-.ofs-visit-summary {
-  margin: var(--ofs-space-2) 0 0;
-  color: var(--ofs-ink-800);
-  font: var(--ofs-text-body);
-  line-height: var(--ofs-line-single);
-  overflow-wrap: anywhere;
-}
-
-.ofs-visit-facts {
-  display: flex;
-  flex-wrap: wrap;
-  margin: var(--ofs-size-visit-facts-rise) 0 0;
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-  font-variant-numeric: var(--ofs-numeric-in-place);
-  gap: var(--ofs-space-1) var(--ofs-space-2);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-visit-facts > span {
+.ofs-visit-state {
+  display: inline-flex;
   min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* Between two facts, a dot with the room of the gap at each side of it. */
-.ofs-visit-facts > span + span::before {
-  margin-inline-end: var(--ofs-space-2);
-  content: "·";
-}
-
-.ofs-visit-facts code {
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-mono-note);
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-disclosure-gap);
   line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
 }
 
 .ofs-visit-stages {
@@ -232,8 +197,11 @@
   display: flex;
   flex: none;
   align-items: center;
-  margin-inline-start: auto;
   color: var(--ofs-status-ok);
+}
+
+.ofs-visit-stages .ofs-visit-end {
+  margin-inline-start: auto;
 }
 
 .ofs-visit-end[data-end="fail"] {
@@ -253,7 +221,7 @@
   background: var(--ofs-status-run);
 }
 
-/* On a phone the names are whole, and a gap alone parts the facts: a dot would begin a line. */
+/* On a phone the names are whole. */
 @container style(--ofs-phone: 1) {
   :is(
     .ofs-visit-back > span,
@@ -262,9 +230,5 @@
   ) {
     overflow-wrap: anywhere;
     white-space: normal;
-  }
-
-  .ofs-visit-facts > span + span::before {
-    content: none;
   }
 }

@@ -1,0 +1,178 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/talk.css";
+
+.ofs-talk {
+  overflow: hidden;
+  min-width: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-talk-row {
+  display: flex;
+  width: 100%;
+  min-height: var(--ofs-size-talk-row);
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-talk-row);
+  border: 0;
+  border-radius: var(--ofs-radius-xl);
+  background: none;
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-disclosure-gap);
+  text-align: start;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-talk-row:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-row);
+}
+
+.ofs-talk-row:focus-visible,
+[data-force="focus"] .ofs-talk-row {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-talk-row > .kit-icon {
+  width: var(--ofs-size-talk-icon);
+  height: var(--ofs-size-talk-icon);
+  flex: none;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-talk-title {
+  min-width: 0;
+  flex: 1;
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-talk-says {
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.ofs-talk-area {
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+/* As high as what is in it, up to a part of the window: what is more scrolls inside. */
+.ofs-talk-area .ofs-window {
+  display: block;
+  min-height: 0;
+  max-height: var(--ofs-size-talk-most);
+  padding: var(--ofs-pad-talk-area);
+  border-radius: 0 0 var(--ofs-radius-xl) var(--ofs-radius-xl);
+  margin-inline: 0;
+  scrollbar-gutter: stable;
+}
+
+.ofs-talk-area > .ofs-window-frame {
+  display: block;
+  min-height: 0;
+}
+
+.ofs-talk-entries {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-talk-said {
+  display: flex;
+  justify-content: flex-end;
+  padding-block: var(--ofs-space-2);
+}
+
+.ofs-talk-answer {
+  padding-block: var(--ofs-space-2);
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-talk-did {
+  display: flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-talk-did);
+  align-items: center;
+  padding: var(--ofs-pad-talk-did);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-talk-did[data-tone="now"] {
+  background: var(--ofs-status-run-bg);
+}
+
+.ofs-talk-did[data-tone="denied"] {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-talk-tile {
+  display: inline-flex;
+  width: var(--ofs-size-talk-tile);
+  height: var(--ofs-size-talk-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-talk-did[data-tone="now"] > .ofs-talk-tile {
+  color: var(--ofs-status-run-ink);
+}
+
+.ofs-talk-did[data-tone="denied"] > .ofs-talk-tile {
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-talk-tile > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+}
+
+/* Two lines of a long command: the activity has the whole of it. */
+.ofs-talk-words {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.ofs-talk-words code {
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-talk-end {
+  flex: none;
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-talk-note {
+  padding-block: var(--ofs-space-2);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+@container style(--ofs-phone: 1) {
+  .ofs-talk-area .ofs-window {
+    max-height: var(--ofs-size-talk-most-phone);
+    padding: var(--ofs-pad-talk-area-phone);
+  }
+}

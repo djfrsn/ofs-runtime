@@ -1,54 +1,61 @@
-/** The card of what one visit did: its checks, the requests it made, its commits, its turns, its review. */
+/**
+ * The rows that any stage may have on the page of its visit, each closed until it is opened: the
+ * files it changed, its checks, who reviewed it, the requests it made, its commits and its activity.
+ * A part that has nothing to say is not there.
+ */
+import { useQuery } from "@tanstack/react-query";
 import { RanOn } from "../../kit/agent-mark.tsx";
-import { useState } from "react";
-import { moneyText, tokensText } from "../../kit/format.ts";
+import { ChangeRows, LineCounts, RestRow } from "../../kit/commits.tsx";
 import {
   AllowedLine,
   CardLink,
-  CheckLine,
   CheckRun,
   CommitLine,
   DeniedCard,
   LoadedText,
   MiniFold,
-  ReviewedLine,
-  ShowText,
-  TurnLine,
   VisitCard,
   VisitFold,
-  VisitNote,
+  VisitMark,
+  VisitWay,
 } from "../../kit/visit-card.tsx";
+import { StageName } from "../../kit/stage-name.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { pageAddress } from "../../shell/address.ts";
-import type { VisitDepthData } from "./depth-reads.ts";
-import { PAUSED } from "../../data/doing.ts";
-import { clockText, shortCommit, usageText } from "./event-words.ts";
+import { useServices } from "../../shell/services.ts";
+import {
+  countAll,
+  type Named,
+  useActivityNamed,
+  VisitActivity,
+} from "./activity.tsx";
+import { activityQuery } from "./activity-reads.ts";
+import { type CommitData, filesOf } from "./changes-reads.ts";
+import { useCommits } from "./changes.tsx";
+import type { CourseVisitData, VisitDepthData } from "./depth-reads.ts";
+import { TaskFile } from "./editor.tsx";
+import { plural, shortCommit } from "./event-parts.ts";
+import { clockText } from "./event-words.ts";
+import { ChangedFile } from "./file-change.tsx";
+import { fileChangeOf } from "./file-change-reads.ts";
 import { taskPlaceAddress } from "./place.ts";
+import type { TaskData } from "./reads.ts";
+import type { VisitFilesData } from "./visit-data.ts";
 import { useEventText } from "./visit-reads.ts";
 import { durationText } from "./words.ts";
-import { StageName } from "../../kit/stage-name.tsx";
-import { stageName } from "../../kit/stage-words.ts";
 
 type Check = VisitDepthData["checks"][number];
-type Turn = VisitDepthData["turns"][number];
+type Reviewer = NonNullable<VisitDepthData["reviewedBy"]>;
 
 const sum = (values: readonly (number | undefined)[]) =>
   values.reduce<number>((all, one) => all + (one ?? 0), 0);
 
-const times = (count: number) =>
-  count === 1 ? "once" : count === 2 ? "twice" : `${count} times`;
-
-const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
-
-/** A text of an event under its line, once it was asked for. */
-function Text(props: {
+/** A text of an event, asked for when it is drawn: that is when its row is opened. */
+export function StoredText(props: {
   readonly task: string;
   readonly event: string;
   readonly path: string;
   readonly label: string;
-  /** An agent wrote it or was sent it: it is Markdown. */
-  readonly written?: boolean;
 }) {
   const { text, note } = useEventText(
     props.task,
@@ -56,115 +63,178 @@ function Text(props: {
     props.path,
     true,
   );
-  return (
-    <LoadedText
-      label={props.label}
-      text={text}
-      written={
-        props.written && text !== undefined ? (
-          <Markdown text={text} inCard />
-        ) : undefined
-      }
-      note={note}
-    />
+  return text?.trim() === "" ? (
+    <LoadedText label={props.label} text={undefined} note="It wrote nothing." />
+  ) : (
+    <LoadedText label={props.label} text={text} note={note} />
   );
 }
 
-/** In words, how a check went over all the times it was tried. */
-function checkWords(check: Check): string {
-  const failed = check.runs.filter(({ passed }) => !passed).length;
-  if (!check.passed) return "Failed";
-  return failed === 0 ? "Passed" : `Passed after failing ${times(failed)}`;
+/** A file of the visit; without its lines where only the names are known. */
+interface Row {
+  readonly repository: string;
+  readonly path: string;
+  readonly added?: number;
+  readonly removed?: number;
 }
 
-function Run(props: {
-  readonly task: string;
-  readonly check: Check;
-  readonly run: Check["runs"][number];
+/** The files the visit changed; `files` is null where the server cannot say their lines. */
+export function VisitFiles(props: {
+  readonly task: TaskData;
+  readonly n: number;
+  readonly files: VisitFilesData | null | undefined;
+  readonly commits: VisitDepthData["commits"];
 }) {
-  const { run, check } = props;
-  const [shown, setShown] = useState(false);
-  const label = `attempt ${run.attempt}`;
+  const { task, n, files, commits } = props;
+  if (files === undefined) return null;
+  const asked = {
+    read: `${fileChangeOf(task.id)}?visit=${n}`,
+    at: commits.at(-1)?.commit ?? "",
+  };
+  // Without their lines, they are the files the commits name.
+  const named = filesOf(commits);
+  const rows: readonly Row[] = files?.files ?? named.files;
+  if (rows.length === 0) return null;
+  const count = files?.count ?? rows.length;
+  const more = count - rows.length;
   return (
-    <CheckRun
-      label={label}
-      passed={run.passed}
-      words={
-        run.passed
-          ? "passed"
-          : run.timedOut
-            ? "timed out"
-            : run.exitCode === null
-              ? "failed"
-              : `failed · exit ${run.exitCode}`
-      }
-      detail={
-        run.durationMs === undefined ? undefined : durationText(run.durationMs)
-      }
-      action={
-        <ShowText
-          text={shown ? "Hide output" : "Show output"}
-          of={`${check.name}, ${label}`}
-          shown={shown}
-          onClick={() => setShown(!shown)}
-        />
-      }
+    <VisitCard
+      title="Files"
+      says={`${count.toLocaleString("en-US")}${files === null && named.more ? "+" : ""}`}
     >
-      {shown && (
-        <Text
-          task={props.task}
-          event={run.event}
-          path="payload.output"
-          label={`Output of ${check.name}, ${label}`}
-        />
-      )}
-    </CheckRun>
+      <ChangeRows>
+        {rows.map((file) => (
+          <ChangedFile
+            key={`${file.repository} ${file.path}`}
+            asked={{ ...asked, repository: file.repository, path: file.path }}
+            name={<TaskFile task={task} file={file.path} parted />}
+            lines={
+              file.added === undefined || file.removed === undefined
+                ? undefined
+                : { added: file.added, removed: file.removed }
+            }
+            none="The stage's change as a whole has nothing in this file."
+          />
+        ))}
+        {more > 0 && (
+          <RestRow text={`and ${more.toLocaleString("en-US")} more`} />
+        )}
+        {files === null && named.more && (
+          <RestRow text="and more that the commits do not list" />
+        )}
+      </ChangeRows>
+    </VisitCard>
   );
 }
 
-function Checks({ task, depth }: Props) {
-  const { checks } = depth;
-  const runs = sum(checks.map((check) => check.runs.length));
-  const failed = sum(
-    checks.map((check) => check.runs.filter((run) => !run.passed).length),
-  );
-  const failing = checks
-    .filter(({ passed }) => !passed)
-    .map(({ name }) => name);
+/** How a check went over all its attempts, and how long they took together. */
+function checkWords({ passed, runs }: Check): string {
+  const took = durationText(sum(runs.map((run) => run.durationMs)));
+  const failedBefore = runs.some((run) => !run.passed);
+  if (!passed) return `Failed · ${took}`;
+  return failedBefore
+    ? `Passed on attempt ${runs.at(-1)?.attempt ?? runs.length} · ${took}`
+    : took;
+}
+
+function runWords(run: Check["runs"][number]): string {
+  if (run.passed) return "passed";
+  if (run.timedOut) return "timed out";
+  return run.exitCode === null ? "failed" : `failed · exit ${run.exitCode}`;
+}
+
+export function VisitChecks(props: {
+  readonly task: TaskData;
+  readonly checks: VisitDepthData["checks"];
+}) {
+  const { task, checks } = props;
+  if (checks.length === 0) return null;
+  const failed = checks.filter(({ passed }) => !passed).length;
   return (
-    <VisitFold
+    <VisitCard
       title="Checks"
-      count={runs}
-      beside={
-        runs === 0
-          ? undefined
-          : failing.length > 0
-            ? `${failing.join(", ")} failed`
-            : failed === 0
-              ? "passed"
-              : `passed · ${failed.toLocaleString("en-US")} failed before`
+      says={
+        failed === 0
+          ? `${checks.length} passed`
+          : `${failed} of ${checks.length} failed`
       }
     >
-      {checks.length === 0 && <VisitNote text="This visit had no checks." />}
       {checks.map((check) => (
-        <CheckLine
+        <VisitFold
           key={check.name}
-          passed={check.passed}
-          command={check.command === "" ? check.name : check.command}
-          words={checkWords(check)}
-          beside={[
-            `tried ${times(check.runs.length)}`,
-            durationText(sum(check.runs.map((run) => run.durationMs))),
-          ].join(" · ")}
+          title={check.command === "" ? check.name : check.command}
+          mono
+          lead={
+            <VisitMark
+              good={check.passed}
+              says={check.passed ? "Passed" : "Failed"}
+            />
+          }
+          beside={checkWords(check)}
+          fail={!check.passed}
         >
-          {/* One try that passed says nothing more than its check does. */}
-          {(check.runs.length > 1 || !check.passed) &&
-            check.runs.map((run) => (
-              <Run key={run.event} task={task} check={check} run={run} />
-            ))}
-        </CheckLine>
+          {check.runs.map((run) => (
+            <CheckRun
+              key={run.event}
+              label={`attempt ${run.attempt}`}
+              passed={run.passed}
+              words={runWords(run)}
+              detail={
+                run.durationMs === undefined
+                  ? undefined
+                  : durationText(run.durationMs)
+              }
+            >
+              <StoredText
+                task={task.id}
+                event={run.event}
+                path="payload.output"
+                label={`Output of ${check.name}, attempt ${run.attempt}`}
+              />
+            </CheckRun>
+          ))}
+        </VisitFold>
       ))}
-    </VisitFold>
+    </VisitCard>
+  );
+}
+
+const VERDICT = {
+  approved: "Approved",
+  changes_requested: "Changes requested",
+} as const;
+
+/** Who reviewed the work of the visit: the way to that review. */
+export function ReviewedAt(props: {
+  readonly task: TaskData;
+  readonly by: Reviewer | undefined;
+  readonly course: readonly CourseVisitData[];
+}) {
+  const { task, by, course } = props;
+  if (by === undefined) return null;
+  const verdict = course.find(({ n }) => n === by.n)?.review?.verdict;
+  const skipped = by.skipped !== undefined;
+  return (
+    <VisitCard label="Reviewed at">
+      <VisitWay
+        icon="eye"
+        to={taskPlaceAddress(task.factory.id, task.id, { stage: by.n })}
+        end={verdict && VERDICT[verdict]}
+      >
+        {skipped ? "Review skipped at " : "Reviewed at "}
+        <StageName id={by.stage} />
+        {!skipped && by.adapter !== undefined && (
+          <>
+            {" by "}
+            {by.model === undefined ? (
+              <code>{by.adapter}</code>
+            ) : (
+              <RanOn adapter={by.adapter} model={by.model} />
+            )}
+          </>
+        )}
+      </VisitWay>
+    </VisitCard>
   );
 }
 
@@ -173,8 +243,12 @@ const whatOf = (one: VisitDepthData["permissions"][number]) =>
     .filter((part) => part !== undefined && part !== "")
     .join(": ");
 
-function Permissions({ factory, depth }: Props) {
-  const { allowed, denied, permissions } = depth;
+function Permissions(props: {
+  readonly factory: string;
+  readonly depth: VisitDepthData;
+}) {
+  const { allowed, denied, permissions } = props.depth;
+  if (allowed + denied === 0) return null;
   const shownAllowed = permissions.filter(
     ({ decision }) => decision === "allowed",
   );
@@ -183,11 +257,7 @@ function Permissions({ factory, depth }: Props) {
       title="Permissions"
       count={allowed + denied}
       beside={
-        denied > 0
-          ? `${denied.toLocaleString("en-US")} denied`
-          : allowed > 0
-            ? "all allowed"
-            : undefined
+        denied > 0 ? `${denied.toLocaleString("en-US")} denied` : "All allowed"
       }
     >
       {permissions
@@ -201,9 +271,6 @@ function Permissions({ factory, depth }: Props) {
             note={one.reason}
           />
         ))}
-      {allowed + denied === 0 && (
-        <VisitNote text="No request for a permission was decided in this visit." />
-      )}
       {allowed > 0 && (
         <MiniFold title={plural(allowed, "allowed request")}>
           {shownAllowed.map((one) => (
@@ -225,216 +292,127 @@ function Permissions({ factory, depth }: Props) {
       )}
       <CardLink
         text="Permission rules for this factory"
-        to={pageAddress(factory, "blueprint")}
+        to={pageAddress(props.factory, "blueprint")}
       />
     </VisitFold>
   );
 }
 
-function Commits({ depth }: Props) {
-  const { commits } = depth;
-  return (
-    <VisitFold title="Commits" count={commits.length} close>
-      {commits.length === 0 && (
-        <VisitNote text="This visit committed nothing." />
-      )}
-      {commits.map((one) => (
-        <CommitLine
-          key={one.event}
-          commit={shortCommit(one.commit)}
-          text={`${one.repository} · ${one.paths.join(", ")}`}
-          beside={plural(one.pathCount, "file")}
-        />
-      ))}
-      {commits.length > 0 && (
-        <VisitNote text="Not built yet: how many lines each commit added and took away." />
-      )}
-    </VisitFold>
-  );
+type Size = NonNullable<CommitData["size"]>;
+
+/** The lines of all of them; none where one of them has no size in the log. */
+function linesOf(sizes: readonly (Size | null | undefined)[]) {
+  const known = sizes.filter((size) => size != null);
+  return known.length < sizes.length
+    ? undefined
+    : {
+        added: sum(known.map(({ added }) => added)),
+        removed: sum(known.map(({ removed }) => removed)),
+      };
 }
 
-const TURN_KIND = new Map([
-  ["stage", "The stage's work"],
-  ["edge", "Picks an edge"],
-  ["gate", "Decides a gate"],
-  ["judge", "Judges the work"],
-]);
-
-/** What a turn took: its tool calls, its tokens in and out, its cost and its time. */
-const turnTook = (turn: Turn) =>
-  [
-    turn.toolCalls === undefined
-      ? undefined
-      : plural(turn.toolCalls, "tool call"),
-    turn.inputTokens === undefined && turn.outputTokens === undefined
-      ? undefined
-      : `${tokensText(turn.inputTokens ?? 0)} / ${tokensText(turn.outputTokens ?? 0)}`,
-    turn.usd === undefined ? undefined : moneyText(turn.usd),
-    turn.durationMs === undefined ? undefined : durationText(turn.durationMs),
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
-
-function OneTurn(props: {
-  readonly task: string;
-  readonly turn: Turn;
-  readonly at: number;
-  /** Its reply is shown from the start. */
-  readonly open: boolean;
-  /** What is said of it while it has no end. */
-  readonly going: string;
+function Commits(props: {
+  readonly task: TaskData;
+  readonly commits: VisitDepthData["commits"];
 }) {
-  const { turn, at } = props;
-  const [shown, setShown] = useState<"prompt" | "reply" | undefined>(
-    props.open ? "reply" : undefined,
-  );
-  const label = `turn ${at}`;
-  const show = (what: "prompt" | "reply") => (
-    <ShowText
-      text={`${shown === what ? "Hide" : "Show"} ${what}`}
-      of={label}
-      shown={shown === what}
-      onClick={() => setShown(shown === what ? undefined : what)}
-    />
-  );
-  return (
-    <TurnLine
-      label={label}
-      text={[
-        TURN_KIND.get(turn.kind) ?? turn.kind,
-        `attempt ${turn.attempt}`,
-        turn.endedAt === undefined ? props.going : undefined,
-      ]
-        .filter((part) => part !== undefined)
-        .join(" · ")}
-      beside={turnTook(turn)}
-      actions={
-        turn.event === undefined ? undefined : (
-          <>
-            {show("prompt")}
-            {show("reply")}
-          </>
-        )
-      }
-    >
-      {shown !== undefined && turn.event !== undefined && (
-        <Text
-          key={shown}
-          task={props.task}
-          event={turn.event}
-          path={`payload.${shown}`}
-          label={`The ${shown} of ${label}`}
-          written
-        />
-      )}
-    </TurnLine>
-  );
-}
-
-function Turns({ task, depth, paused }: Props) {
-  const { turns } = depth;
-  const going = paused ? PAUSED.word.toLowerCase() : "still going";
-  // What the visit came to is in the last reply; one still being written has no text yet.
-  const last = turns.findLast((turn) => turn.event !== undefined);
-  const running = turns.some((turn) => turn.endedAt === undefined);
-  const cost = turns.some((turn) => turn.usd !== undefined)
-    ? moneyText(sum(turns.map((turn) => turn.usd)))
-    : undefined;
-  const usage = turns.some((turn) => turn.inputTokens !== undefined)
-    ? usageText(
-        sum(turns.map((turn) => turn.inputTokens)),
-        sum(turns.map((turn) => turn.outputTokens)),
-      )
-    : undefined;
+  const { task, commits } = props;
+  // The visit has its commits by their ids; their titles and sizes are with those of the task.
+  const all = useCommits(task);
+  if (commits.length === 0) return null;
+  const known = new Map(all?.map((one) => [one.commit, one]));
+  const lines = linesOf(commits.map(({ commit }) => known.get(commit)?.size));
   return (
     <VisitFold
-      title="Turns"
-      count={turns.length}
-      beside={
-        [usage, cost, running ? `1 ${going}` : undefined]
-          .filter(Boolean)
-          .join(" · ") || undefined
-      }
+      title="Commits"
+      count={commits.length}
+      beside={lines && <LineCounts {...lines} />}
       close
     >
-      {turns.length === 0 && <VisitNote text="No agent turn was asked for." />}
-      {turns.map((turn, at) => (
-        <OneTurn
-          key={turn.event ?? `${turn.kind}/${turn.attempt}/${at}`}
-          task={task}
-          turn={turn}
-          at={at + 1}
-          open={turn === last}
-          going={going}
-        />
-      ))}
+      {commits.map(({ commit, repository, paths, pathCount, event }) => {
+        const { title, size } = known.get(commit) ?? {};
+        return (
+          <CommitLine
+            key={event}
+            commit={shortCommit(commit)}
+            text={title ?? `${repository} · ${paths.join(", ")}`}
+            beside={
+              size == null ? (
+                plural(pathCount, "file")
+              ) : (
+                <LineCounts {...size} />
+              )
+            }
+          />
+        );
+      })}
     </VisitFold>
   );
 }
 
-function Reviewed({ factory, task, depth }: Props) {
-  const by = depth.reviewedBy;
-  if (by === undefined) return null;
-  const why = [
-    by.tier === undefined ? undefined : `Risk tier: ${by.tier}.`,
-    ...by.tierReasons,
-    by.role === undefined ? undefined : `Reviewer's role: ${by.role}.`,
-    by.independence === undefined
-      ? undefined
-      : `Independence from the author: ${by.independence}.`,
-  ].filter((line) => line !== undefined);
+/** The runtime's log of the visit, with its filters. It is open where the address names a row of it. */
+function ActivityFold(props: {
+  readonly task: TaskData;
+  readonly n: number;
+  readonly stage: string;
+  readonly named: Named | undefined;
+  readonly live: boolean;
+  readonly now: string;
+}) {
+  const { task, n, stage, named, live, now } = props;
+  const { ask } = useServices();
+  const factory = task.factory.id;
+  const read = useQuery(
+    activityQuery(ask, { factory, task: task.id }, { of: n, kinds: [] }, false),
+  );
+  const counts = read.data?.activity?.counts;
   return (
-    <ReviewedLine
-      why={
-        why.length === 0 ? undefined : (
-          <MiniFold title="Why this reviewer">
-            {why.map((line) => (
-              <span key={line}>{line}</span>
-            ))}
-          </MiniFold>
-        )
-      }
-      link={
-        <CardLink
-          end
-          text="Open review"
-          to={taskPlaceAddress(factory, task, { stage: by.n })}
-        />
+    <VisitFold
+      title="Activity"
+      open={useActivityNamed(named)}
+      beside={
+        counts &&
+        plural(countAll(counts, false), "event") + (live ? " so far" : "")
       }
     >
-      {by.skipped === undefined ? "Reviewed at " : "Review skipped at "}
-      <StageName id={by.stage} />
-      {by.skipped !== undefined && `: ${by.skipped}`}
-      {by.skipped === undefined && by.adapter !== undefined && (
-        <>
-          {" by "}
-          {by.model === undefined ? (
-            <code>{by.adapter}</code>
-          ) : (
-            <RanOn adapter={by.adapter} model={by.model} />
-          )}
-        </>
-      )}
-    </ReviewedLine>
+      <VisitActivity
+        factory={factory}
+        task={task}
+        n={n}
+        stage={stage}
+        named={named}
+        now={now}
+        inRow
+      />
+    </VisitFold>
   );
 }
 
-interface Props {
-  readonly factory: string;
-  readonly task: string;
-  readonly depth: VisitDepthData;
-  /** Its runner is stopped: a turn without an end does not go on. */
-  readonly paused: boolean;
-}
-
-export const VisitDid = (props: Props) => (
-  <VisitCard
-    label={`What visit ${props.depth.visit} of ${stageName(props.depth.stage)} did`}
-  >
-    <Checks {...props} />
-    <Permissions {...props} />
-    <Commits {...props} />
-    <Turns {...props} />
-    <Reviewed {...props} />
+/** What is there to look at behind the rest: the requests, the commits, the log. */
+export const VisitMore = (
+  props: Parameters<typeof ActivityFold>[0] & {
+    /** Null where the server does not give it: the log is there then too. */
+    readonly depth: VisitDepthData | null;
+  },
+) => (
+  <VisitCard label="More of this visit">
+    {props.depth !== null && (
+      <>
+        <Permissions factory={props.task.factory.id} depth={props.depth} />
+        <Commits task={props.task} commits={props.depth.commits} />
+      </>
+    )}
+    <ActivityFold {...props} />
   </VisitCard>
+);
+
+/** A text an agent wrote, in an opened row. */
+export const Written = (props: {
+  readonly label: string;
+  readonly text: string;
+}) => (
+  <LoadedText
+    label={props.label}
+    text={props.text}
+    written={<Markdown text={props.text} inCard />}
+  />
 );

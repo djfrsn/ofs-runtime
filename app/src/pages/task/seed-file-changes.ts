@@ -77,16 +77,16 @@ const END = place([0, 51], ["+];", "+", "+export default PARTS;"], {
 
 const OLD = ["export const days = 7;", "", "export const old = () => days;"];
 
+/** One changed place, for a page that shows the change of a single visit. */
+export const INDEX_CHANGE: TaskFileChangeResponse = {
+  state: "lines",
+  ...compared("src/search/index.ts", "changed", [2, 1]),
+  places: [INDEX],
+};
+
 const answers: readonly (readonly [string, TaskFileChangeResponse, number?])[] =
   [
-    [
-      "src/search/index.ts",
-      {
-        state: "lines",
-        ...compared("src/search/index.ts", "changed", [2, 1]),
-        places: [INDEX],
-      },
-    ],
+    ["src/search/index.ts", INDEX_CHANGE],
     // Three parts: the second one is asked for from the eighth line on, the third from the fiftieth.
     [
       "src/search/swap.ts",

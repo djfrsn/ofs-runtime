@@ -3,7 +3,6 @@ import type { StageVisitView } from "../../../../src/ui/server/api-types.ts";
 import type { TaskVisitResponse } from "../../../../src/ui/server/api/visit-types.ts";
 import { madeUpCost } from "../../data/made-up.ts";
 import type { PageState } from "../bench.ts";
-import type { MapData } from "./reads.ts";
 import { made, task } from "./seed.ts";
 import { activityAnswers, type Made, piecesOf } from "./seed-activity.ts";
 import {
@@ -18,48 +17,12 @@ import {
   callsWhileRunning,
   LONG_CALL,
 } from "./seed-visit-board.ts";
+import { REVIEWED } from "./seed-course-parts.ts";
+import { changeAnswers, textAnswers } from "./seed-visit-beside.ts";
 import { DEPTH, REVIEW_DEPTH, REVIEW_EVENTS } from "./seed-visit-depth.ts";
+import { MAP } from "./seed-visit-map.ts";
 import { EVENTS, type Listed } from "./seed-visit-events.ts";
 import { at, MINUTE } from "./seed-visit-time.ts";
-
-const stage = (name: string, description: string) => ({
-  name,
-  description,
-  worker: name === "research" ? "researcher" : "lifecycle-worker",
-  model: "opus",
-  kind: "leaf" as const,
-  maxVisits: 4,
-  maxAttempts: 2,
-  gates: [],
-});
-
-/** The blueprint of the made-up factory these tasks are of. */
-const MAP = {
-  blueprint: {
-    scopes: [
-      {
-        name: "root",
-        stages: [
-          "research",
-          "triage",
-          "spec",
-          "implement",
-          "security-check",
-          "review",
-        ],
-        start: [{ to: "research" }],
-      },
-    ],
-    stages: [
-      stage("research", "Reads the code the request is about"),
-      stage("triage", "Says how large the work is"),
-      stage("spec", "Writes what will be built"),
-      stage("implement", "Changes the code as the spec says"),
-      stage("security-check", "Looks for what must not ship"),
-      stage("review", "Reads the change against the spec"),
-    ],
-  },
-} satisfies MapData;
 
 const seen = (
   name: string,
@@ -178,12 +141,26 @@ const activityOf = (
   ),
 ];
 
+/** What the course has of these visits: the sixth is a review. */
+const COURSE = {
+  visits: VISITS.map(({ stage, startedAt }, place) => ({
+    n: place + 1,
+    seq: place * 100 + 1,
+    stage,
+    visit: 1,
+    startedAt,
+    review: place === 5 ? REVIEWED.review : undefined,
+  })),
+};
+
 /** The turn of the implement visit whose calls the made-up requests are of. */
 const TURN = EVENTS.find(({ type }) => type === "turn.started")?.seq ?? 0;
 
 const answersOf = (id: string): [string, object][] => [
   [visitPath(id, 4), DEPTH],
   ...activityOf(id, 4, EVENTS, {}, REVIEW_EVENTS),
+  ...changeAnswers(id, DEPTH),
+  ...textAnswers(id, [...EVENTS, ...REVIEW_EVENTS]),
   [visitPath(id, 6), REVIEW_DEPTH],
   ...activityAnswers(visitPath(id, 6), piecesOf(REVIEW_EVENTS)),
   // Each event as it is stored. The output of the check that failed would be markup, were it drawn as that.
@@ -246,6 +223,14 @@ const RUNNING = task("t-depth2", {
       attempts: boardAttempts(true),
     }),
   ],
+  doing: {
+    kind: "agent",
+    since: BOARD_THIRD_TURN,
+    worker: "lifecycle-worker",
+    adapter: "claude-code",
+    model: "opus",
+    call: { kind: "execute", what: "npm test", at: at(21 * MINUTE + 28) },
+  },
   turnInProgress: {
     kind: "stage",
     sessionKey: "t-depth2:lifecycle-worker",
@@ -326,6 +311,8 @@ const longEvents = EVENTS.map((event) => ({
 
 const running = (id: string): [string, object][] => [
   [visitPath(id, 4), BOARD_RUNNING_DEPTH],
+  ...changeAnswers(id, BOARD_RUNNING_DEPTH),
+  ...textAnswers(id, BOARD_RUNNING),
   ...activityOf(id, 4, BOARD_RUNNING, {
     calls: callsWhileRunning,
     running: true,
@@ -338,6 +325,8 @@ const NAMED_CALL = 20;
 
 const many = (id: string): [string, object][] => [
   [visitPath(id, 4), BOARD_DONE_DEPTH],
+  ...changeAnswers(id, BOARD_DONE_DEPTH),
+  ...textAnswers(id, BOARD_DONE),
   ...activityOf(id, 4, BOARD_DONE, { calls: callsWhenDone }),
   // A commit that lies in the middle of the list, and a request that lies under its turn's line.
   [
@@ -364,7 +353,10 @@ export const VISIT_STATES: readonly (readonly [string, PageState])[] = [
   ["visit", state("A visit in depth", DONE, "?stage=4", answersOf("t-depth1"))],
   [
     "visit-review",
-    state("A review visit in depth", DONE, "?stage=6", answersOf("t-depth1")),
+    state("A review visit in depth", DONE, "?stage=6", [
+      ...answersOf("t-depth1"),
+      ["/api/task/t-depth1/course", COURSE],
+    ]),
   ],
   [
     "visit-running",
@@ -476,5 +468,23 @@ export const VISIT_STATES: readonly (readonly [string, PageState])[] = [
       [visitPath("t-depth5", 4), LONG_DEPTH],
       ...activityOf("t-depth5", 4, longEvents),
     ]),
+  ],
+  [
+    "visit-talk",
+    state(
+      "A visit with its conversation open",
+      MANY,
+      "?stage=4&conversation=open",
+      many("t-depth3"),
+    ),
+  ],
+  [
+    "visit-talk-running",
+    state(
+      "A running visit with its conversation open",
+      RUNNING,
+      "?stage=4&conversation=open",
+      running("t-depth2"),
+    ),
   ],
 ];

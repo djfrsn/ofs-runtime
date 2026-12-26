@@ -80,6 +80,15 @@ function Words({ text, children }: Pick<MessageProps, "text" | "children">) {
   );
 }
 
+/** What was said to a worker, by itself: the bubble, without where it stands. */
+export const MessageBubble = (
+  props: Pick<MessageProps, "text" | "children">,
+) => (
+  <div className="ofs-message-box">
+    <Words text={props.text}>{props.children}</Words>
+  </div>
+);
+
 const Who = ({ from, to }: Pick<MessageProps, "from" | "to">) => (
   <span className="ofs-message-who">
     {from} <span aria-hidden="true">→</span>

@@ -6,6 +6,11 @@
   margin: var(--ofs-space-1) calc(-1 * var(--ofs-size-middle-out));
 }
 
+/* In a row of another card there is no edge of its own to reach. */
+.ofs-activity[data-in-row] .ofs-middle {
+  margin-inline: 0;
+}
+
 /*
  * What is pressed is as high as a hand must hit, and the strips are drawn lower than that. The
  * room over and under them is the button's own and see-through, and the button is drawn back by

@@ -1,29 +1,54 @@
 /**
- * The card of what one visit of a stage did: its checks run by run, the requests it was allowed
- * and denied, its commits, its turns, and who reviewed the work. Each is a section that opens in
- * place. A text that is asked for (the output of a check, a prompt, a reply) is shown as text.
+ * The cards of the page of a visit: rows that open in place to what the visit did (a check, the
+ * requests it made, its commits), rows that say all they have, and rows that lead to another page.
+ * A text that is asked for (the output of a check, a document) is shown as text.
  */
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { AgentText } from "./agent-text.tsx";
-import { FoldEnd, LineFold } from "./line-fold.tsx";
-import { RecordIcon } from "./record-icon.tsx";
+import { FoldEnd, FoldFail, LineFold } from "./line-fold.tsx";
+import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import { ShellText } from "./syntax-text.tsx";
 import "./visit-card.css";
 
-export const VisitCard = (props: {
-  readonly label: string;
+/** A card: of rows by themselves, or under a heading that says what the rows are and come to. */
+export function VisitCard(props: {
+  /** Its name where it has no heading. */
+  readonly label?: string | undefined;
+  readonly title?: string | undefined;
+  /** After the heading: how many there are, or how they went. */
+  readonly says?: ReactNode;
   readonly children: ReactNode;
-}) => (
-  <section className="ofs-visit-card" aria-label={props.label}>
-    {props.children}
-  </section>
-);
+}) {
+  const id = useId();
+  const { title, label } = props;
+  return (
+    <section
+      className="ofs-visit-card"
+      aria-label={title === undefined ? label : undefined}
+      aria-labelledby={title === undefined ? undefined : id}
+    >
+      {title !== undefined && (
+        <div className="ofs-visit-title">
+          <h2 id={id}>{title}</h2>
+          {props.says !== undefined && <span>{props.says}</span>}
+        </div>
+      )}
+      {props.children}
+    </section>
+  );
+}
 
-/** One section of the card: its name, how many are in it, and what is said of them at its end. */
+/** One row of a card that opens in place: its name, how many are in it, and what is said at its end. */
 export const VisitFold = (props: {
   readonly title: string;
+  /** The title is a command, or another identifier. */
+  readonly mono?: boolean;
+  /** Before the title: whether it went well, or what it is. */
+  readonly lead?: ReactNode;
   readonly count?: number | undefined;
   readonly beside?: ReactNode;
+  /** What is at its end is wrong. */
+  readonly fail?: boolean;
   /** Open from the start. */
   readonly open?: boolean;
   /** The lines in it stand closer: for lines of one row each. */
@@ -33,6 +58,8 @@ export const VisitFold = (props: {
   <div className="ofs-visit-fold">
     <LineFold
       title={props.title}
+      mono={props.mono === true}
+      lead={props.lead}
       open={props.open === true}
       says={
         <>
@@ -41,7 +68,15 @@ export const VisitFold = (props: {
               {props.count.toLocaleString("en-US")}
             </span>
           )}
-          {props.beside !== undefined && <FoldEnd>{props.beside}</FoldEnd>}
+          {props.beside !== undefined && (
+            <FoldEnd>
+              {props.fail === true ? (
+                <FoldFail>{props.beside}</FoldFail>
+              ) : (
+                props.beside
+              )}
+            </FoldEnd>
+          )}
         </>
       }
     >
@@ -52,47 +87,67 @@ export const VisitFold = (props: {
   </div>
 );
 
+/** Whether something went well: a check, a criterion, a command. */
+export const VisitMark = (props: {
+  readonly good: boolean;
+  /** For who does not see it, where no words beside it say it. */
+  readonly says?: string;
+}) => (
+  <span className="ofs-visit-mark" data-good={props.good}>
+    <RecordIcon name={props.good ? "done" : "wrong"} />
+    {props.says !== undefined && (
+      <span className="kit-spoken">{props.says}: </span>
+    )}
+  </span>
+);
+
+/** A row that says all it has: a name, and what is so of it. */
+export const VisitFact = (props: {
+  readonly label: ReactNode;
+  readonly mark?: ReactNode;
+  readonly children: ReactNode;
+}) => (
+  <div className="ofs-visit-fact">
+    {props.mark}
+    <span className="ofs-visit-fact-name">{props.label}</span>
+    <span className="ofs-visit-fact-says">{props.children}</span>
+  </div>
+);
+
+/** A row that is the way to another page: its words, and what is so of it at its end. */
+export const VisitWay = (props: {
+  readonly icon: RecordIconName;
+  readonly to: string;
+  readonly end?: string | undefined;
+  readonly children: ReactNode;
+}) => (
+  <a className="ofs-visit-way" href={props.to}>
+    <RecordIcon name={props.icon} />
+    <span className="ofs-visit-way-words">{props.children}</span>
+    {props.end !== undefined && (
+      <span className="ofs-visit-way-end">{props.end}</span>
+    )}
+    <RecordIcon name="more" />
+  </a>
+);
+
 /** A line of a section that says there is nothing in it, or that something is not served. */
 export const VisitNote = (props: { readonly text: string }) => (
   <p className="ofs-visit-note">{props.text}</p>
 );
 
-/** One check: whether its last run passed, its command, in words how it went, and its runs. */
-export const CheckLine = (props: {
-  readonly passed: boolean;
-  readonly command: string;
-  readonly words: string;
-  readonly beside: string;
-  readonly children?: ReactNode;
-}) => (
-  <div className="ofs-visit-check" data-passed={props.passed}>
-    <div className="ofs-visit-check-head">
-      <RecordIcon name={props.passed ? "check" : "cross"} />
-      <code>{props.command}</code>
-      <span>{props.words}</span>
-      <span className="ofs-visit-beside">{props.beside}</span>
-    </div>
-    {props.children ? (
-      <div className="ofs-visit-runs">{props.children}</div>
-    ) : null}
-  </div>
-);
-
-/** One run of a check: which, how it ended, what else is known, and the way to its output. */
+/** One attempt at a check: which, how it ended, what else is known, and under the line its output. */
 export const CheckRun = (props: {
   readonly label: string;
   readonly passed: boolean;
   readonly words: string;
   readonly detail?: string | undefined;
-  /** The button that shows the output, and the output under the line once it is shown. */
-  readonly action?: ReactNode;
   readonly children?: ReactNode;
 }) => (
   <div className="ofs-visit-run" data-passed={props.passed}>
     <code>{props.label}</code>
     <b>{props.words}</b>
     {props.detail !== undefined && <span>{props.detail}</span>}
-    {props.action}
     {props.children}
   </div>
 );
@@ -162,10 +217,8 @@ export const AllowedLine = (
 export const CardLink = (props: {
   readonly text: string;
   readonly to: string;
-  /** At the end of its line. */
-  readonly end?: boolean;
 }) => (
-  <a className="ofs-visit-link" href={props.to} data-end={props.end}>
+  <a className="ofs-visit-link" href={props.to}>
     {props.text}
     <RecordIcon name="more" />
   </a>
@@ -175,51 +228,13 @@ export const CardLink = (props: {
 export const CommitLine = (props: {
   readonly commit: string;
   readonly text: string;
-  readonly beside: string;
+  readonly beside: ReactNode;
 }) => (
   <div className="ofs-visit-commit">
     <code>{props.commit}</code>
     <span title={props.text}>{props.text}</span>
     <span className="ofs-visit-commit-beside">{props.beside}</span>
   </div>
-);
-
-/** One turn: which, of what kind, what it took, and the ways to its texts. */
-export const TurnLine = (props: {
-  readonly label: string;
-  readonly text: string;
-  readonly beside: string;
-  readonly actions?: ReactNode;
-  readonly children?: ReactNode;
-}) => (
-  <div className="ofs-visit-turn">
-    <code>{props.label}</code>
-    <span>{props.text}</span>
-    <span className="ofs-visit-beside">{props.beside}</span>
-    {props.actions !== undefined && (
-      <span className="ofs-visit-turn-actions">{props.actions}</span>
-    )}
-    {props.children}
-  </div>
-);
-
-/** A button in a line that shows a text under the line. */
-export const ShowText = (props: {
-  readonly text: string;
-  readonly shown: boolean;
-  readonly onClick: () => void;
-  /** Of what, for who does not see the line it stands in. */
-  readonly of: string;
-}) => (
-  <button
-    type="button"
-    className="ofs-visit-show"
-    aria-expanded={props.shown}
-    onClick={props.onClick}
-  >
-    {props.text}
-    <span className="kit-spoken"> of {props.of}</span>
-  </button>
 );
 
 /**
@@ -252,22 +267,5 @@ export const LoadedText = (props: {
         </div>
       ))}
     {props.note !== undefined && <p role="status">{props.note}</p>}
-  </div>
-);
-
-/** Who reviewed the work of the visit, and the way to that review. */
-export const ReviewedLine = (props: {
-  readonly children: ReactNode;
-  /** What opens under the line. */
-  readonly why?: ReactNode;
-  readonly link?: ReactNode;
-}) => (
-  <div className="ofs-visit-reviewed">
-    <div className="ofs-visit-reviewed-line">
-      <RecordIcon name="eye" />
-      <span>{props.children}</span>
-      {props.link}
-    </div>
-    {props.why}
   </div>
 );

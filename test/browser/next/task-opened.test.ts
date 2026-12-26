@@ -128,7 +128,7 @@ describe("the block of an opened stage", () => {
         expect(await style(one, "background-color")).not.toBe(rest);
         await page.mouse.down();
         await page.mouse.up();
-        await page.locator(".ofs-visit-card").waitFor();
+        await page.locator(".ofs-visit-main").waitFor();
       }
     });
   });
@@ -155,7 +155,7 @@ describe("the block of an opened stage", () => {
       expect(await axeFinds(page)).toEqual([]);
       await link.focus();
       await page.keyboard.press("Enter");
-      await page.locator(".ofs-visit-card").waitFor();
+      await page.locator(".ofs-visit-main").waitFor();
     });
   });
 
@@ -172,7 +172,7 @@ describe("the block of an opened stage", () => {
         /\?stage=1&conversation=open$/,
       );
       await talk.press("Enter");
-      await page.locator(".ofs-visit-card").waitFor();
+      await page.locator(".ofs-visit-main").waitFor();
     });
   });
 });

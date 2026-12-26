@@ -119,3 +119,11 @@ export async function openEarlier(page: Page): Promise<void> {
   }
   await settled(page);
 }
+
+/** Opens the runtime's log on the page of a stage, whose row is closed until a person opens it. */
+export async function openActivity(page: Page): Promise<void> {
+  const row = page.getByRole("button", { name: "Activity", exact: true });
+  await row.waitFor();
+  if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
+  await page.locator(".ofs-activity").waitFor();
+}

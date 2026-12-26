@@ -16,7 +16,7 @@ import { Store } from "../../../src/exec/store.js";
 import { taskId } from "./fixture.js";
 import { SHOTS, type Setup } from "../helpers.js";
 import { inEachScheme, servedSections, settled } from "./support.js";
-import { servedShell } from "./shell-support.js";
+import { openActivity, servedShell } from "./shell-support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -30,18 +30,29 @@ const STATES: [state: string, words: RegExp][] = [
   ["stage-open", /Lifecycle worker\s+·/],
   [
     "visit",
-    /passed · 1 failed before[\s\S]*Load 19 more[\s\S]*unknown event kind, shown as sent/,
+    /Completed in 21m 5s[\s\S]*Conversation[\s\S]*2 passed[\s\S]*1 denied/,
   ],
-  ["visit-review", /Review[\s\S]*Activity/],
+  ["visit-review", /Approved[\s\S]*Criteria[\s\S]*Reviewer/],
   [
     "visit-running",
-    /Running[\s\S]*Load 106 more[\s\S]*47 tool calls so far[\s\S]*Running now[\s\S]*npx eslint \. failed[\s\S]*all allowed[\s\S]*1 still going/,
+    /Running[\s\S]*Agent working[\s\S]*3 turns so far[\s\S]*1 of 2 failed[\s\S]*All allowed[\s\S]*115 events so far/,
   ],
-  [
-    "visit-long",
-    /passed · 2 failed before[\s\S]*3 denied[\s\S]*Load 123 more[\s\S]*117 tool calls[\s\S]*2 failed checks[\s\S]*3 denied/,
-  ],
+  ["visit-long", /Completed in 27m 29s[\s\S]*2 passed[\s\S]*3 denied/],
   ["visit-filtered", /No event of this kind\./],
+  ["visit-talk", /Implement the spec in docs\/specs\/push-opt-in\.md\./],
+  ["visit-talk-running", /Running\s+npm test/],
+  ["kind-results", /Results[\s\S]*Settings, Notifications/],
+  ["kind-documents", /Documents[\s\S]*nightly-plan\.md/],
+  ["kind-change", /Files[\s\S]*flags\.ts/],
+  ["kind-review", /Changes requested[\s\S]*2 of 2 met[\s\S]*Other candidates/],
+  ["kind-delivery", /Opened PR #132[\s\S]*CI checks[\s\S]*Description/],
+  ["kind-command", /failed · exit 1 · 38s[\s\S]*Output/],
+  ["kind-answer", /Ship by sam · waited 4m[\s\S]*Shown with the question/],
+  [
+    "kind-asked",
+    /Completed in 6m[\s\S]*Documents[\s\S]*findings\.md[\s\S]*Go on by sam · waited 2m/,
+  ],
+  ["kind-conflict", /Conflict with main[\s\S]*3 files/],
   ["event", /7 tool calls[\s\S]*Denied/],
   ["event-middle", /Committed 3 files[\s\S]*21 tool calls/],
   ["event-call", /38 tool calls[\s\S]*git diff --stat/],
@@ -80,7 +91,7 @@ describe("every state of a visit of a task", () => {
           expect(await axeFinds(page)).toEqual([]);
           // The window and the page area are no wider than they are seen.
           const wider = await page.evaluate<number[]>(
-            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-visit-card, .ofs-activity')].map((e) => e.scrollWidth - e.clientWidth)",
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-visit-card, .ofs-talk, .ofs-summary, .ofs-activity')].map((e) => e.scrollWidth - e.clientWidth)",
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
           // Nothing says "run" for a task; a stage runs.
@@ -154,7 +165,7 @@ describe("a stage opened in place", () => {
           .getAttribute("href"),
       ).toMatch(/\?stage=4$/);
       await page.getByRole("link", { name: "Open Implement" }).first().click();
-      await page.locator(".ofs-visit-card").waitFor();
+      await page.locator(".ofs-visit-main").waitFor();
       expect(await page.locator(".ofs-visit-head").innerText()).not.toMatch(
         /visit \d/,
       );
@@ -194,7 +205,8 @@ describe("the address of one event", () => {
 
 describe("a text loaded on demand", () => {
   it("the stored event of the made-up check is text: what would be markup is read, and does nothing", async () => {
-    await at1332("visit", ".ofs-middle-hidden", async (page) => {
+    await at1332("visit", ".ofs-visit-card", async (page) => {
+      await openActivity(page);
       // The check lies in the middle of the visit, which a person opens.
       await page.getByRole("button", { name: /^Load 19 more/ }).click();
       const row = page.locator("#event-e-check1");
@@ -269,6 +281,7 @@ describe("over the fixture home", () => {
         );
         await page.reload();
         await stream;
+        await openActivity(page);
         await page.locator(".ofs-activity-row").first().waitFor();
         await settled(page);
         // What is over the newest rows: the page's parts, how the list began, and its middle.
@@ -322,28 +335,32 @@ describe("over the fixture home", () => {
 const section = servedSections();
 
 describe("the kit parts of a visit, on the workbench", () => {
-  it.each(["stage-open", "visit-head", "visit-card", "activity"])(
-    "%s: every state is drawn, and axe finds nothing",
-    async (id) => {
-      await section(id, async (page) => {
-        await settled(page);
-        expect(await axeFinds(page)).toEqual([]);
-        // No part is wider than the page, however long its text.
-        expect(
-          await page.evaluate<number>(
-            "document.documentElement.scrollWidth - document.documentElement.clientWidth",
-          ),
-        ).toBe(0);
-        // Nothing moves by itself but the mark of what is live.
-        expect(
-          await page.evaluate<number>(
-            "document.getAnimations().filter((a) => !a.effect?.target?.matches('.kit-live')).length",
-          ),
-        ).toBe(0);
-        // A text that would be markup is text here too.
-        expect(await page.locator("pre script").count()).toBe(0);
-        expect(await page.evaluate("window.reached")).toBeUndefined();
-      });
-    },
-  );
+  it.each([
+    "stage-open",
+    "visit-head",
+    "visit-card",
+    "talk",
+    "stage-summary",
+    "activity",
+  ])("%s: every state is drawn, and axe finds nothing", async (id) => {
+    await section(id, async (page) => {
+      await settled(page);
+      expect(await axeFinds(page)).toEqual([]);
+      // No part is wider than the page, however long its text.
+      expect(
+        await page.evaluate<number>(
+          "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+        ),
+      ).toBe(0);
+      // Nothing moves by itself but the mark of what is live.
+      expect(
+        await page.evaluate<number>(
+          "document.getAnimations().filter((a) => !a.effect?.target?.matches('.kit-live')).length",
+        ),
+      ).toBe(0);
+      // A text that would be markup is text here too.
+      expect(await page.locator("pre script").count()).toBe(0);
+      expect(await page.evaluate("window.reached")).toBeUndefined();
+    });
+  });
 });

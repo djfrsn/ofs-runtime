@@ -7,7 +7,8 @@
  * of such a visit, which are opened there. An event has an address of its own
  * (`/<factory>/tasks/<task>/events/<event>`), which opens the visit the event is of. Beside a view
  * stands the tab of the card about the task, `?side=artifacts` or `?side=metadata`, said only where
- * it is not the one the view opens with.
+ * it is not the one the view opens with. `conversation=open`, beside a visit or an event, is the
+ * conversation of that visit, opened in its page.
  */
 import { useCallback, useSyncExternalStore } from "react";
 import { taskAddress } from "../../shell/address.ts";
@@ -46,6 +47,8 @@ export interface TaskPlace {
   readonly open: number | undefined;
   /** The tab beside it that the address names; `sideOf` says which is shown. */
   readonly side: TaskSide | undefined;
+  /** The conversation of the visit is open. */
+  readonly conversation: boolean;
 }
 
 const sideWith = (view: TaskView): TaskSide =>
@@ -55,6 +58,7 @@ const sideWith = (view: TaskView): TaskSide =>
 export const sideOf = ({ view, side }: TaskPlace): TaskSide =>
   side ?? sideWith(view);
 
+const CONVERSATION = "conversation";
 const HERE = "http://control-room.invalid";
 
 const visitIn = (said: string | null) =>
@@ -70,6 +74,7 @@ export function readTaskPlace(address: string): TaskPlace {
     side: SIDES.find((one) => one === searchParams.get("side")),
     stage: visitIn(searchParams.get("stage")),
     open: visitIn(searchParams.get("open")),
+    conversation: searchParams.get(CONVERSATION) === "open",
   };
 }
 
@@ -80,8 +85,10 @@ export function taskPlaceAddress(
   place: Partial<TaskPlace> = {},
 ): string {
   const search = new URLSearchParams();
-  if (place.stage !== undefined) search.set("stage", String(place.stage));
-  else {
+  if (place.stage !== undefined) {
+    search.set("stage", String(place.stage));
+    if (place.conversation === true) search.set(CONVERSATION, "open");
+  } else {
     const { view = "timeline", doc, side } = place;
     if (view !== "timeline") {
       search.set("view", view);
@@ -111,4 +118,24 @@ export function useTaskPlace(factory: string, task: string) {
     [addresses, factory, task],
   );
   return [readTaskPlace(address), go] as const;
+}
+
+/**
+ * Whether the conversation of the visit is open, as the address says it, and the way to open and
+ * close it, which changes that word of the address and nothing else of it. It is the same page
+ * before and after, so it makes no entry of the history.
+ */
+export function useConversation(): readonly [boolean, (open: boolean) => void] {
+  const { addresses } = useServices();
+  const address = useSyncExternalStore(addresses.follow, addresses.current);
+  const turn = useCallback(
+    (open: boolean) => {
+      const here = new URL(addresses.current(), HERE);
+      if (open) here.searchParams.set(CONVERSATION, "open");
+      else here.searchParams.delete(CONVERSATION);
+      addresses.replace(here.pathname + here.search + here.hash);
+    },
+    [addresses],
+  );
+  return [readTaskPlace(address).conversation, turn];
 }

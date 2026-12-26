@@ -1,7 +1,7 @@
 /**
  * The page of one visit of a stage, in place of the page of its record: the way back to the record,
- * the stage's tile and name with its state, one line of what it did and one of what it took; and
- * beside the page, the visits of the record in their order, each a link to its own page.
+ * and the stage's tile and name with its state in words; and beside the page, the visits of the
+ * record in their order, each a link to its own page.
  */
 import type { ReactNode } from "react";
 import { RecordIcon } from "./record-icon.tsx";
@@ -28,50 +28,6 @@ export const VisitMain = (props: { readonly children: ReactNode }) => (
   <div className="ofs-visit-main">{props.children}</div>
 );
 
-export function VisitHead(props: {
-  readonly back: { readonly text: string; readonly to: string };
-  readonly name: string;
-  readonly look?: StageLook | undefined;
-  /** The state of the visit, as a pill. */
-  readonly state: ReactNode;
-  /** Which visit of the stage it is, where that is worth saying: `visit 3 of 4`. */
-  readonly of?: string | undefined;
-  /** What the visit did, in a line; none where its log does not say. */
-  readonly summary?: string | undefined;
-  /** The worker's name, before what it ran on and what it took. */
-  readonly worker?: string | undefined;
-  readonly facts: readonly string[];
-}) {
-  const { back, name, worker, facts } = props;
-  return (
-    <header className="ofs-visit-head">
-      <a className="ofs-visit-back" href={back.to} title={back.text}>
-        <RecordIcon name="back" />
-        <span>{back.text}</span>
-      </a>
-      <div className="ofs-visit-name">
-        <VisitTile look={props.look} size="name" />
-        <h1 title={name}>{stageName(name)}</h1>
-        {props.state}
-        {props.of !== undefined && (
-          <span className="ofs-visit-of">{props.of}</span>
-        )}
-      </div>
-      {props.summary !== undefined && (
-        <p className="ofs-visit-summary">{props.summary}</p>
-      )}
-      <p className="ofs-visit-facts">
-        {facts.map((fact, at) => (
-          <span key={fact}>
-            {at === 0 && worker !== undefined && <code>{worker}</code>}
-            {at === 0 && worker !== undefined ? ` ${fact}` : fact}
-          </span>
-        ))}
-      </p>
-    </header>
-  );
-}
-
 /** How a visit ended, for the mark at the end of its row. */
 export type VisitEnd = "done" | "fail" | "run" | "none";
 
@@ -94,6 +50,54 @@ const END_WORD = {
   none: "",
 } satisfies Record<VisitEnd, string>;
 
+/** How a visit ended or that it runs, as a mark; in a list, where no word stands beside it, it `says` it. */
+const EndMark = (props: {
+  readonly end: VisitEnd;
+  readonly says?: boolean;
+}) => (
+  <span className="ofs-visit-end" data-end={props.end}>
+    {props.end === "done" && (
+      <RecordIcon name={props.says === true ? "check" : "done"} />
+    )}
+    {props.end === "fail" && (
+      <RecordIcon name={props.says === true ? "cross" : "wrong"} />
+    )}
+    {props.end === "run" && <span className="ofs-visit-live" />}
+    {props.says === true && props.end !== "none" && (
+      <span className="kit-spoken">: {END_WORD[props.end]}</span>
+    )}
+  </span>
+);
+
+export function VisitHead(props: {
+  readonly back: { readonly text: string; readonly to: string };
+  readonly name: string;
+  readonly look?: StageLook | undefined;
+  /** How the visit stands, in words that say it by themselves: `Completed in 21m 5s`. */
+  readonly state: string;
+  /** What that state means, as its title, where its word does not say it. */
+  readonly detail?: string | undefined;
+  readonly end: VisitEnd;
+}) {
+  const { back, name } = props;
+  return (
+    <header className="ofs-visit-head">
+      <a className="ofs-visit-back" href={back.to} title={back.text}>
+        <RecordIcon name="back" />
+        <span>{back.text}</span>
+      </a>
+      <div className="ofs-visit-name">
+        <VisitTile look={props.look} size="name" />
+        <h1 title={name}>{stageName(name)}</h1>
+        <span className="ofs-visit-state" title={props.detail}>
+          {props.state}
+          <EndMark end={props.end} />
+        </span>
+      </div>
+    </header>
+  );
+}
+
 /** The visits of the record in their order, the open one marked. */
 export const VisitStages = (props: {
   readonly title: string;
@@ -114,14 +118,7 @@ export const VisitStages = (props: {
             {step.again !== undefined && (
               <span className="ofs-visit-again">{step.again}</span>
             )}
-            <span className="ofs-visit-end" data-end={step.end}>
-              {step.end === "done" && <RecordIcon name="check" />}
-              {step.end === "fail" && <RecordIcon name="cross" />}
-              {step.end === "run" && <span className="ofs-visit-live" />}
-              {step.end !== "none" && (
-                <span className="kit-spoken">: {END_WORD[step.end]}</span>
-              )}
-            </span>
+            <EndMark end={step.end} says />
           </a>
         </li>
       ))}
