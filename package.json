@@ -12,6 +12,7 @@
   },
   "files": [
     "dist",
+    "defaults",
     "schemas",
     "examples",
     "plugin",
@@ -37,6 +38,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:floor": "node quality/verify-floor.ts",
+    "test:group": "node quality/test-group.ts",
     "test:real": "vitest run --config vitest.real.config.ts",
     "test:browser": "npm run build && vitest run --config vitest.browser.config.ts",
     "ui:fixture": "node dist/ui/fixture/make-fixture-home.js",

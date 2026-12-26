@@ -8,8 +8,13 @@ import { stringify } from "yaml";
 import { expect } from "vitest";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { Json, JsonObject } from "../../src/model/types.js";
+import { reviewBrief } from "../../src/review/judge.js";
+import { defaultReviewRules } from "../../src/review/rules.js";
 import { cli, makeRepo } from "../runtime/helpers.js";
 import type { Roles } from "./machines.js";
+
+/** The brief of a review by the default rules. */
+export const REVIEW_BRIEF = reviewBrief(defaultReviewRules());
 
 /** Text only the implementer's conversation and outputs hold: a reviewer must never see it. */
 export const IMPLEMENTER_SUMMARY = "IMPLEMENTER-SUMMARY-7f3a";
@@ -51,6 +56,8 @@ export interface ReviewFactorySpec {
   risk?: JsonObject;
   /** `x-ofs` of the review stage. Default `{ review: true }`. */
   reviewXofs?: JsonObject;
+  /** The text of `review-rules.md`, which the review stage then names as its rules. */
+  rules?: string;
   /** Role of the implementer and the reviewer; null for none. */
   implementerRole?: string | null;
   reviewerRole?: string | null;
@@ -104,7 +111,9 @@ export function writeReviewFactory(
         review: {
           worker: "reviewer",
           prompt: REVIEW_INSTRUCTIONS,
-          "x-ofs": spec.reviewXofs ?? { review: true },
+          "x-ofs": spec.reviewXofs ?? {
+            review: spec.rules === undefined || { rules: "review-rules.md" },
+          },
           to: [
             { stage: "implement", when: "The review requested changes." },
             { stage: "end", when: "The review approved the change." },
@@ -114,6 +123,7 @@ export function writeReviewFactory(
     },
   };
   write("factory.yaml", stringify(factory));
+  if (spec.rules !== undefined) write("review-rules.md", spec.rules);
   write(
     "workers/foreman/worker.md",
     `---\nworkerRole: foreman\n${roleLine(spec.foremanRole, null)}---\nYou run the factory.\n`,
@@ -178,6 +188,7 @@ export function reviewRules(
 
 export interface LogEvent {
   type: string;
+  time: string;
   stage?: string;
   worker?: string;
   adapter?: string;

@@ -389,7 +389,7 @@ describe("a failed task, and a server that only reads", () => {
 
     const again = await scratchTask("click-retry", "failed");
     await onTask(again, async ({ page, changing }) => {
-      const retry = page.getByRole("button", { name: /^Retry from/ });
+      const retry = page.getByRole("button", { name: /^Retry/ });
       await retry.click();
       await retry.waitFor({ state: "detached" });
       // The button goes with the click; the request goes once the session's token is there.

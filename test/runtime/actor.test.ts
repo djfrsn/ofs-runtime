@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Who caused an event (docs/events.md, "Who caused an event"): the `actor` each way in records,
  * the name a person has, that it stands beside the older `by` without changing it, and the readers

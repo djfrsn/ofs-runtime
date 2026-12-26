@@ -25,6 +25,7 @@ import {
   type GateAnswerInput,
 } from "../exec/gates.js";
 import type { Who } from "../exec/interventions.js";
+import type { Message } from "../exec/message-send.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -69,7 +70,6 @@ import {
   retryLocated,
   sendLocated,
   type CancelOptions,
-  type Message,
   type SentMessage,
 } from "./task-commands.js";
 

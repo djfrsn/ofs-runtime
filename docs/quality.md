@@ -177,6 +177,36 @@ The stricter compiler flags are in `tsconfig.strict.json`: `exactOptionalPropert
 `noUnusedParameters`, `noUncheckedSideEffectImports`, `erasableSyntaxOnly` and
 `isolatedModules`. The unused-code check is Knip (`knip.json`).
 
+## A test file names its group
+
+The group says what a failure of the test means. It is one line at the top of the file, Vitest's tag
+for a whole file:
+
+```ts
+// @module-tag data
+```
+
+| Group | What the test guards |
+| --- | --- |
+| `data` | A store, a log or a saved file of a user could be lost or misread |
+| `protection` | What an agent may do, who decides, what may land, secrets |
+| `ordinary` | Everything else |
+
+- **A new test file without a group is refused** by `npm run checkpoint`. It looks at the test files
+  the branch adds, since `OFS_TASK_BASE` or, when that is not set, since the branch left
+  `origin/main`. A file that was moved with `git mv` is not a new one, unless most of
+  it was rewritten too.
+- **An older file without the line is ordinary.** Give it the line when it turns out to be one of the
+  other two.
+- **`npm run test:group data`** runs the tests of a group, in both packages, without those of the
+  browser suite and of `npm run test:real`.
+- **`groupOf`** in `factory/land/groups.mjs` gives a script the group of a test file by its path.
+
+**The store of an earlier release** (`test/exec/older-store.test.ts`) is opened with today's code, and
+every task, event and text in it must still be there. `test/fixtures/older-stores/make.mjs` wrote it with
+the code of the release it is named after. Add the next one in the change that raises
+`SCHEMA_VERSION`, when the newest release has a schema that no file there has.
+
 ## A generated test
 
 Most tests are plain examples: one case, written out, with what must come of it. **A plain example is

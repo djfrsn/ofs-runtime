@@ -207,14 +207,14 @@ worker must have a role. The runtime then:
                                 { "file": "src/a.js", "line": 12 } ] } ],
     "findings": [ { "file": "src/a.js", "line": 12, "severity": "high" | "medium" | "low",
                     "description": "...",
-                    "blocks": "criterion" | "security" | "data-loss" | "regression" | "harm"
-                              | "false-statement" | "none",
+                    "blocks": "criterion",
                     "category": "tests" } ] }
   ```
 
   `places`, and `shown` on a criterion that is not met, may be left out
   ([The proof of each criterion](#the-proof-of-each-criterion)).
-  `line` is a line of the new version of the file. `category` says what kind of problem a finding
+  `line` is a line of the new version of the file. `blocks` is a name of the
+  [rules](#what-the-rules-decide), or `none`. `category` says what kind of problem a finding
   is and may be left out ([The kind of each finding](#the-kind-of-each-finding)). The runtime then checks that the answers are
   consistent and **derives the verdict** from them
   ([What a review decides](#what-a-review-decides)). The stage's edges decide what happens next,
@@ -231,9 +231,10 @@ worker must have a role. The runtime then:
   and is never the author of the next review. A test run that leaves files the repository does
   not ignore counts as a change too (288).
 
-Object form: `review: { author: <worker>, maxDiffBytes: <n> }`. A review stage cannot set
-`outputSchema` (the result shape is fixed) and cannot be a scope. There is one review behaviour:
-no setting selects another.
+Object form: `review: { author: <worker>, maxDiffBytes: <n>, rules: <file> }`
+([Your own rules](#your-own-rules)). A review stage cannot set
+`outputSchema` (the result shape is fixed) and cannot be a scope. Beside the rules
+there is one review behaviour: no setting selects another.
 
 ## How a criterion is written
 
@@ -376,50 +377,87 @@ can check; measure it with a benchmark suite whose target is the proposing stage
 
 ## What a review decides
 
-A review validates the acceptance criteria. It is not a search for everything that could be
-wrong with a change. The brief says, and the runtime holds every review to it:
+A review validates the acceptance criteria. It is not a search for everything that could be wrong
+with a change. How it is made is the runtime's; what sends the task back is a file of rules, which
+a factory may replace.
 
-- **Each criterion is met or not met**, with the evidence: one sentence that says what was found,
-  with the file and line that make it true, or the check that shows it. A criterion not met is a blocking finding (`blocks: "criterion"`).
-- **Beyond the criteria, a finding blocks only when it is one of five kinds**: a security hole
-  (`security`: a control weakened, a credential exposed), lost or corrupted data (`data-loss`),
-  or a regression (`regression`: behaviour that worked before the change and no longer does, where someone who
-  relied on it is worse off in a way they would report: a wrong result, a failure, lost work, a
-  command or a record they can no longer use). A difference they would not notice or mind, and a
-  change to behaviour the same change adds, is a note (decision 437). Two kinds are about what the
-  change itself adds. `harm`: a sequence reached in ordinary use after which work is lost, two
-  things run together that must not, a step is skipped and nothing says so, or success is reported
-  for something that did not happen; the finding names the sequence step by step, and without it
-  is a note. `false-statement`: a sentence the change wrote in a document or a printed message, or
-  an event, a count or a result it produces, says something the code does not do; text the change
-  did not write is a note. New behaviour that is only slower or awkward is a note.
-  Measured before it went in, on nine harder cases with the reviewer then in use (one run each):
-  the planted blocking defects caught stayed the same but for one reported at another line, five
-  more findings blocked as false statements, each read and found true, one of them a real defect
-  in a change the cases counted as clean; a review took about a quarter longer and cost about a
-  sixth more.
-- **Everything else is a note** (`blocks: "none"`): listed, never blocking. The reviewer does not
-  hunt for rare inputs, timing windows or hypothetical misuse outside the criteria; a rare case
-  is a note unless it is one of the five kinds in ordinary use.
-- **When the request itself is the criterion** (`request`), the reviewer does not split it into
-  criteria of its own. It is not met when the change plainly does not do, in ordinary use,
-  something the request says.
-- **The request's wording wins** over the reviewer's preference.
+### What the runtime always does
 
-**The verdict is derived in code**, from the answers and nothing else: `changes_requested`
-exactly when a criterion is not met or a finding has `blocks` other than `none`; `approved`
-otherwise. When the reviewer's own `verdict` disagrees, the derived one is used: the accepted
-outputs then also carry `verdictCorrected: true` and `reviewerVerdict` (what the reviewer wrote),
-so the log says that it was corrected (decision 421). A factory's stage prompt can
-still add instructions, but no prompt rules the verdict: a rule such as "from the third review
-on, approve" has nothing to act on, and is not needed, since only the four blocking kinds send a
-change back.
+Whatever the rules say:
+
+- the reviewer did not write the change: it has a [session of its own](#the-review-stage) and is the
+  [most independent](#the-most-independent-reviewer) one there is, and it changes no file;
+- it answers each criterion, met or not met, with one sentence of evidence and the place or the
+  check that shows it. A criterion it can give no evidence for is not met;
+- the first review looks at the whole change, [a later one at the repair](#later-reviews-see-the-repair);
+- a finding names its file and line, a severity, what is wrong and what it `blocks` as: a name of the
+  rules, or `none`. A finding with `none` is a **note**: listed, never blocking;
+- **the verdict is derived in code**: `changes_requested` exactly when a finding has `blocks` other
+  than `none`. When the reviewer's own `verdict` disagrees, the derived one is used, and the accepted
+  outputs also carry `verdictCorrected: true` and `reviewerVerdict` (what the reviewer wrote,
+  decision 421). A stage's prompt can add instructions, but no prompt rules the verdict;
+- the log keeps the answers, the findings and which rules they were judged by (`rules` of
+  `review.assigned`, the SHA-256 of their text).
 
 A result whose answers do not fit together is rejected and asked again, like one that breaks the
-schema, with the reason: a criterion of the task left out, named twice, or not one of the task's;
-a criterion not met without a finding that blocks as `criterion` (the finding says what is
-missing, and is what the implementer and the pull request are shown); a finding that blocks as
-`criterion` while every criterion is answered as met.
+schema, with the reason: a criterion of the task left out, named twice, or not one of the task's; a
+finding that blocks as something the rules do not list. Where the rules list `criterion`, also a
+criterion not met without a finding that blocks as `criterion` (it says what is missing, and is what
+the implementer and the pull request are shown), and such a finding while every criterion is met.
+
+### What the rules decide
+
+A rules file is Markdown. Its front matter has one key, `sendsBack`: the list of what sends a task
+back, each a `name` and what it `means`. Its body is what the reviewer is told about judging.
+
+- **A finding of a listed kind sends the task back.** The reviewer is given each name with its
+  meaning, and the finding is recorded and shown under that name.
+- **What is not listed is a note**, and the task goes on.
+- **`criterion` is an acceptance criterion that is not met.** Without it in the list, an unmet
+  criterion is recorded as not met and does not send the task back.
+- **An empty list** (`sendsBack: []`) is a review that only takes notes.
+
+A stage that names no file is judged by the default,
+[`defaults/review-rules.md`](../defaults/review-rules.md): it lists `criterion`, `security`,
+`data-loss`, `regression`, `harm` and `false-statement`, says what each means, and tells the reviewer
+to judge a criterion by the case it describes and not to hunt for rare inputs.
+
+### Your own rules
+
+Start from the default. This writes it to a new file of the factory, and never over one that is there:
+
+```console
+$ ofs resolve factory --review-rules review-rules.md
+```
+
+Change the file, and name it on the review stage by its path in the factory's folder:
+
+```yaml
+x-ofs:
+  review: { rules: review-rules.md }
+```
+
+A team that wants a missing test and a slow query to send work back, and beyond the criteria nothing
+else:
+
+```markdown
+---
+sendsBack:
+  - name: criterion
+    means: say what is missing.
+  - name: missing-test
+    means: behaviour this change adds or alters, and no test fails without it. Name the behaviour.
+  - name: slow-query
+    means: a query on a table that grows with use, without an index that serves it.
+---
+Judge a criterion by the case it describes. Ask for one test per behaviour, not for one per line.
+```
+
+`ofs validate` names the file and says what to correct. A task keeps the rules it started with, as it
+keeps [the rest of the factory](execution.md#the-factory-a-task-runs-under). In a stage of a
+[shared blueprint](components.md) the path is one in the folder of the factory that uses it. To measure
+reviewers by your rules, give the file to
+[`ofs bench reviewers --rules`](#measuring-reviewers-ofs-bench-reviewers).
 
 ### The proof of each criterion
 
@@ -460,9 +498,10 @@ reader of the log can say what a reviewer saw and let through.
 | `speed` | It is slower than it need be |
 | `upkeep` | The code is harder to read or change than it need be |
 
-**It decides nothing.** Only the answers per criterion and `blocks` make the verdict, and a review
+**It decides nothing.** Only `blocks` makes the verdict, and a review
 is never asked again for a category (D-category-1). A finding that blocks is recorded with the
-kind it blocks as, also when the reviewer named another category or none. A note without a
+kind it blocks as, a name of the factory's own rules too, also when the reviewer named another category
+or none. A note without a
 category, or with one that is not on the list, is kept without one. Reviews made before this field
 existed have none, and are read as they are.
 
@@ -471,7 +510,7 @@ existed have none, and are read as they are.
 When earlier reviews of the change exist, the thing under review is the **repair**. The brief
 tells the reviewer to check that each earlier blocking finding is fixed and that the repair broke
 nothing, not to review again code an earlier review passed — a new finding there counts only
-when it is one of the five blocking kinds — and to answer every criterion again.
+when it is one of the blocking kinds — and to answer every criterion again.
 
 The prompt's change section then shows "Changed since review N" first: the diff from the commit
 the previous review of this stage saw (the `headCommit` of that review's `stage.started`; an
@@ -684,7 +723,7 @@ then gpt-6.1-sol reviews, `different-family`.
 Logged in the review stage's run (see [`events.md`](events.md)):
 
 - `risk.computed {visit, tier, mechanicalTier, declaredTier, modelTier, reasons}`
-- `review.assigned {visit, role, adapter, model, reasoningLevel?, author, authorAdapter, authorModel, independence, escalated, escalationMissing, why?, candidates?}`
+- `review.assigned {visit, role, adapter, model, reasoningLevel?, author, authorAdapter, authorModel, independence, escalated, escalationMissing, rules?, why?, candidates?}`
   — `reasoningLevel` is the level the turns of that visit run at, resolved as above (absent when
   nothing names one and the agent's own default stands); `why` and `candidates` are there when there
   was more than one to choose from. A second one for the same visit is a reviewer that
@@ -962,7 +1001,8 @@ $ ofs bench reviewers --config haiku --config sonnet --out reviewers.md
 It reports catches / planted, false alarms / clean, time, tokens and cost per configuration, and
 one line per review: the derived verdict (marked `(corrected)` when the reviewer's own was
 another), the number of blocking findings, the number of notes, and each criterion as met or not
-met. `--repeat N` reviews each case N times.
+met. `--repeat N` reviews each case N times. `--rules <file>` judges by a file of
+[your own rules](#your-own-rules) in place of the default.
 The shipped suite is [`examples/bench/reviewers`](../examples/bench/reviewers): `cases.yaml`
 (pinned SHAs, request, planted file and lines) and `configs.yaml` (adapter and model per
 configuration). The fixture repository is built by

@@ -87,7 +87,6 @@
   "app/src/pages/scorers/label.test.tsx": 2,
   "app/src/pages/scorers/new.test.tsx": 3,
   "app/src/pages/scorers/scorers.test.tsx": 3,
-  "app/src/pages/settings/autonomy-read.test.ts": 1,
   "app/src/pages/settings/changes.test.tsx": 4,
   "app/src/pages/settings/landing.test.tsx": 2,
   "app/src/pages/settings/plugins.test.tsx": 2,

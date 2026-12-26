@@ -166,7 +166,8 @@ function Frame(props: {
         keysFor={keysFor}
       />
       <TopBar
-        factory={viewed?.name}
+        factory={viewed}
+        ofTask={shown.kind === "page" && shown.task !== undefined}
         page={title}
         crumbs={crumbs}
         data={data}

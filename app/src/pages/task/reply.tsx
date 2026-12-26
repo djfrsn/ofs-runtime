@@ -4,7 +4,7 @@
  * it goes to is the server's answer, by the rule of that command; whether this session may send
  * one is asked as for every command of a person.
  */
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ActRefused } from "../../kit/gate-card.tsx";
 import { ScrollWindow } from "../../kit/follow-window.tsx";
 import { QuietLine } from "../../kit/record.tsx";
@@ -17,7 +17,6 @@ import { taskDraft } from "./drafts.ts";
 import type { Entry } from "./entry.ts";
 import { deliveryWords, isOnItsWay, type MessagesData } from "./messages.ts";
 import { isStarting } from "./path.ts";
-import { useQuestion } from "./question.ts";
 import type { TaskData } from "./reads.ts";
 import { Row } from "./row.tsx";
 import { CommandButton, IN_TERMINAL, pillOf } from "./state.tsx";
@@ -41,14 +40,13 @@ interface ReplyProps {
   /** What happened to the task: the messages on their way are among it. */
   readonly entries: readonly Entry[];
   readonly now: string;
-  /** Opens the view of the task its questions are in. */
-  readonly toTimeline: () => void;
+  /** What the task waits for a person to say: it stands in the place of the box. */
+  readonly question: ReactNode;
 }
 
-function Box({ task, messages, toTimeline }: ReplyProps) {
+function Box({ task, messages }: Pick<ReplyProps, "task" | "messages">) {
   const [text, setText] = useState("");
   const acting = useTaskAct(task, "here");
-  const cover = useQuestion(task, toTimeline);
   const { reply } = messages;
   const last = task.stageVisits.findLast((visit) => visit.worker)?.worker;
   const to = "to" in reply ? reply.to : (last ?? "the worker");
@@ -71,7 +69,6 @@ function Box({ task, messages, toTimeline }: ReplyProps) {
       onSend={() => acting.give({ act: "say", to, text }, () => setText(""))}
       sending={acting.sending === "say"}
       off={closed !== undefined || may !== true}
-      cover={cover}
       hint={closed === undefined ? hint : undefined}
     >
       {refused !== undefined && (
@@ -123,7 +120,9 @@ export function Reply(props: ReplyProps) {
         </ScrollWindow>
       )}
       {/* What is written is for this task: the page of another one has a box of its own. */}
-      <Box key={task.id} {...props} />
+      {props.question ?? (
+        <Box key={task.id} task={task} messages={props.messages} />
+      )}
     </>
   );
 }

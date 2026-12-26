@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { TAGS } from "./quality/test-groups.ts";
 import { ShardsByTime } from "./test/browser/shards.ts";
 
 // The tests run in UTC on every machine. Set here, in the process that starts the workers, which
@@ -11,6 +12,7 @@ process.env["TZ"] = "UTC";
 export default defineConfig({
   test: {
     include: ["test/browser/**/*.test.ts"],
+    tags: TAGS,
     exclude: ["node_modules/**", "dist/**", ".claude/**"],
     // As in `npm test`: no test may touch the machine's default $OFS_HOME, and none may see the
     // agent markers of the shell that runs the suite.

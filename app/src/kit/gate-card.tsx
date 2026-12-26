@@ -1,8 +1,8 @@
 /**
- * The cards that stand among what happened to a record: a gate that waits for a person, with what
- * it asks and what the stage before it gave; and what holds the record. And the parts of the form
- * that answers a gate: the choices, what the server said of an answer it did not take, and for a
- * form the control room cannot send itself the command that does the same from a terminal.
+ * The parts of a form that answers a gate, as a row of the Inbox has it (the page of a task has
+ * `question.tsx`): the choices, what the server said of an answer it did not take, and for a form
+ * the control room cannot send itself the command that does the same from a terminal. And the card
+ * of what holds a record.
  */
 import { type ReactNode, useId } from "react";
 import "./gate-card.css";
@@ -10,86 +10,11 @@ import { Button } from "./button.tsx";
 import { Command } from "./command.tsx";
 import { Notice } from "./record.tsx";
 import { RecordIcon } from "./record-icon.tsx";
-import { StageName } from "./stage-name.tsx";
-import { stageName } from "./stage-words.ts";
 import { Tooltip } from "./tooltip.tsx";
 
-/** A gate that waits: its name, the stage it follows and how long it has waited, over its body. */
-export function GateCard(props: {
-  /** The id of the card in the page, for a way to it. */
-  readonly id?: string;
-  readonly name: string;
-  /** The stage whose work it stands after. */
-  readonly after: string;
-  /** How long it has waited (`12m`), with the time it opened as its title. */
-  readonly waiting: string;
-  readonly since: string;
-  readonly children: ReactNode;
-}) {
-  const { name, after, waiting, since, children } = props;
-  return (
-    <section
-      id={props.id}
-      className="ofs-gate"
-      aria-label={`Human gate: ${name}, after ${stageName(after)}`}
-    >
-      <div className="ofs-gate-head">
-        <span className="ofs-gate-tile">
-          <RecordIcon name="hand" />
-        </span>
-        <h2 className="ofs-gate-title">
-          <span className="ofs-gate-kind">Human gate</span>
-          <code className="ofs-gate-name">{name}</code>
-        </h2>
-        <span className="ofs-gate-after">
-          after <StageName id={after} />
-        </span>
-        <span className="ofs-gate-waiting" title={since}>
-          <RecordIcon name="clock" />
-          Waiting {waiting}
-        </span>
-      </div>
-      <div className="ofs-gate-body">{children}</div>
-    </section>
-  );
-}
-
-/** The form of a gate where its card is not: the same parts, at the same distances. */
+/** The form of a gate: its parts, one under the other. */
 export const GateForm = (props: { readonly children: ReactNode }) => (
   <div className="ofs-gate-body">{props.children}</div>
-);
-
-/** What the gate asks, or another short text of it under a small label. */
-export const GateText = (props: {
-  readonly label: string;
-  readonly text: string;
-}) => (
-  <div>
-    <div className="ofs-gate-label">{props.label}</div>
-    <p className="ofs-gate-text">{props.text}</p>
-  </div>
-);
-
-/** What a stage gave the gate, as it wrote it. The way to all of it is not built yet. */
-export const GateOutput = (props: {
-  readonly from: string;
-  /** The words of the way to the whole output. */
-  readonly more: string;
-  readonly children: ReactNode;
-}) => (
-  <div className="ofs-gate-output">
-    <div className="ofs-gate-output-head">
-      <span className="ofs-gate-label">Output from</span>
-      <StageName id={props.from} />
-      <Tooltip text="Not built yet">
-        <button type="button" className="ofs-gate-more" aria-disabled="true">
-          {props.more}
-          <RecordIcon name="outside" />
-        </button>
-      </Tooltip>
-    </div>
-    <div className="ofs-gate-written">{props.children}</div>
-  </div>
 );
 
 /** Under a command to copy: why the page shows it, and does not do it itself. */

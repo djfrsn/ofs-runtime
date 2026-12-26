@@ -147,7 +147,6 @@ async function setup(
       modelSelection: true,
       reasoningLevel: true,
       permissionRequests: true,
-      hooks: [],
     },
     modelVia: { configOptions: ["model"], category: "model" },
     reasoningVia: { configOptions: ["effort"], category: "thought_level" },

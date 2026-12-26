@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `ofs start --serve`: a gate answered through the control room's acting route, while the runner
  * runs beside the server. The answer is the person's, the runner takes the task on at once, and

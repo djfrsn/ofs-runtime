@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { delimiter, isAbsolute, join } from "node:path";
 import { z } from "zod";
 import type { Diagnostic, JsonObject } from "../model/types.js";
+import { removedKey } from "../registry/removed-keys.js";
 import { CLAUDE_SIGN_IN, type AgentWays } from "./agent-ways.js";
 import { antigravityAdapter } from "./antigravity.js";
 import type { AdapterLaunch } from "./launch.js";
@@ -40,8 +41,6 @@ export interface AdapterCapabilities {
    * version of one is asked nothing it does not know. Not a setting of the machine config.
    */
   steering: boolean;
-  /** Hook file formats the runtime can enforce for this adapter. None in this version. */
-  hooks: string[];
 }
 
 /** How a session setting (model, reasoning level) reaches the agent. */
@@ -140,7 +139,6 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         reasoningLevel: true,
         permissionRequests: true,
         steering: true,
-        hooks: [],
       },
       modelVia: {
         configOptions: ["model"],
@@ -189,7 +187,6 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         // in the machine config (docs/harness.md, "Agents that do not ask").
         permissionRequests: false,
         steering: true,
-        hooks: [],
       },
       modelVia: { configOptions: ["model"], category: "model" },
       reasoningVia: {
@@ -212,7 +209,6 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         reasoningLevel: true,
         permissionRequests: true,
         steering: true,
-        hooks: [],
       },
       modelVia: { configOptions: ["model"], category: "model" },
       reasoningVia: { configOptions: ["effort"], category: "thought_level" },
@@ -341,7 +337,7 @@ const capabilitiesSchema = z
     modelSelection: z.boolean().optional(),
     reasoningLevel: z.boolean().optional(),
     permissionRequests: z.boolean().optional(),
-    hooks: z.array(z.string()).optional(),
+    hooks: removedKey("adapters.*.capabilities.hooks", "hooks are not run"),
   })
   .strict();
 
@@ -368,7 +364,6 @@ const NO_CAPABILITIES: AdapterCapabilities = {
   reasoningLevel: false,
   permissionRequests: false,
   steering: false,
-  hooks: [],
 };
 
 function mergeRoute(
@@ -415,7 +410,6 @@ function mergeAdapter(
       permissionRequests:
         caps?.permissionRequests ?? base.capabilities.permissionRequests,
       steering: base.capabilities.steering,
-      hooks: caps?.hooks ?? base.capabilities.hooks,
     },
     modelVia: mergeRoute(base.modelVia, over.modelVia),
     reasoningVia: mergeRoute(base.reasoningVia, over.reasoningVia),

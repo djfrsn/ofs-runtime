@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
+import { TAGS } from "../quality/test-groups.ts";
 import { readWeights, shareOf } from "../test/helpers/shards-by-time.ts";
 
 // The tests run in UTC on every machine. Set here, in the process that starts the workers: a worker
@@ -42,6 +43,7 @@ export default defineConfig({
     isolate: true,
     environment: "happy-dom",
     include: ["src/**/*.test.{ts,tsx}"],
+    tags: TAGS,
     setupFiles: ["src/test-setup.ts"],
     testTimeout: 15_000,
     sequence: { sequencer: ShardsByTime },

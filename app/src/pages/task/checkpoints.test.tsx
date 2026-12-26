@@ -64,9 +64,9 @@ test("a task that stopped at a checkpoint shows what ran and what is ahead, in p
   await open("at-checkpoint");
   expect(card().textContent).toContain("Stopped 12m ago");
   expect(card().textContent).toContain("Implement, Unit tests and Review ran.");
-  expect(card().textContent).toContain(
-    "Still aheadDelivercan run after you continue",
-  );
+  expect(card().textContent).toContain("Still aheadDeliver");
+  await press(/^Still ahead$/);
+  expect(card().textContent).toContain("Delivercan run after you continue");
   expect(screen.queryByRole("region", { name: /^Human gate/ })).toBeNull();
   expect(fact("Run to")).toBe("reviewed · said at approve-plan · reached");
   expect(fact("Checkpoints")).toBe("built passed, reviewed stopped here");
@@ -123,27 +123,22 @@ test("iterate asks for a note, sends it once it is written, and sends nothing be
 test("who is looking at the gate, and what they say, stands on the card before anybody continues", async () => {
   await open("at-checkpoint-looked-at");
   expect(card().textContent).toContain(
-    "foreman-bot is looking at it · 2m agoReading the review before anybody continues.",
+    "Lookingforeman-bot · Reading the review before anybody continues.2m ago",
   );
-});
-
-test("the way to the question puts the focus on no button that gives an answer", async () => {
-  const server = await open("at-checkpoint");
-  fireEvent.click(screen.getByRole("button", { name: "Go to the question" }));
-  expect(document.activeElement).toBe(
-    within(card()).getByRole("button", { name: "Every answer and target" }),
-  );
-  expect(server.sent).toEqual([]);
 });
 
 test("every answer and target opens the gate's own form in the same place", async () => {
   await open("at-checkpoint");
   await press(/^Every answer and target$/);
   const form = screen.getByRole("region", { name: /^Human gate: run-to/ });
+  // The button that was pressed is gone.
+  expect(document.activeElement).toBe(form);
+  // Each of its answers sends the task its own ways.
+  const rows = within(form).getAllByRole("button", { name: "Run until" });
+  for (const row of rows) fireEvent.click(row);
   expect(
-    within(form).getByRole("group", { name: "Then run until" }),
-  ).toBeDefined();
-  expect(form.contains(document.activeElement)).toBe(true);
+    within(form).getAllByRole("group", { name: "Then run until" }),
+  ).toHaveLength(rows.length);
 });
 
 test("a session that may not answer has the buttons off and the commands; a delegate names no target and gives only its answers; a refusal says why", async () => {
@@ -153,6 +148,7 @@ test("a session that may not answer has the buttons off and the commands; a dele
       .map((one) => [one.textContent, one.getAttribute("aria-disabled")]);
   await open("at-checkpoint-read-only");
   expect(names().map(([, off]) => off)).toEqual(["true", "true", "true"]);
+  await press(/^Terminal$/);
   expect(card().textContent).toContain(
     "ofs answer g-stop1 continue --to pull-request",
   );

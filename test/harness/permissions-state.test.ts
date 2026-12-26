@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The default policy's rules about the runtime's own state (decisions 240 to 242):
  * the human-only commands, the state folder `$OFS_HOME`, and the variables that decide who asks.

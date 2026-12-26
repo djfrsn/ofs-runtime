@@ -18,6 +18,8 @@ import {
   type ReviewerBenchInput,
   type ReviewRecord,
 } from "../../review/bench/run.js";
+import type { ReviewRules } from "../../review/judge.js";
+import { rulesOfFile } from "../../review/rules.js";
 import { DEFAULT_MAX_DIFF_BYTES } from "../../review/settings.js";
 import {
   buildSuiteRepo,
@@ -47,6 +49,8 @@ export interface ReviewerBenchFlags {
   keys?: string;
   /** How many times each case is reviewed per configuration. */
   repeat?: string;
+  /** A file of review rules to judge by, in place of the default ones. */
+  rules?: string;
   suite?: string;
   repo?: string;
   json?: boolean;
@@ -128,6 +132,7 @@ async function fixtureRepo(
 function fileCasesOf(
   dirs: string[],
   keys: string | undefined,
+  rules: ReviewRules | undefined,
   say: (text: string) => void,
 ): PreparedCase[] {
   if (keys !== undefined && dirs.length === 0)
@@ -135,7 +140,7 @@ function fileCasesOf(
   if (keys !== undefined && !existsSync(keys))
     throw new Error(`--keys ${keys} does not exist`);
   return dirs.map((dir) => {
-    const item = loadFileCase(dir, DEFAULT_MAX_DIFF_BYTES, keys);
+    const item = loadFileCase(dir, DEFAULT_MAX_DIFF_BYTES, keys, rules);
     if (keys !== undefined && item.key === undefined)
       say(
         `case ${item.id} has no ${join(keys, item.id, "key.json")}: it is replayed and not scored\n`,
@@ -163,7 +168,10 @@ export async function benchReviewersAction(
       dirs.length > 0 && own.case.length === 0
         ? []
         : pick(suite.cases, own.case, (c) => c.id, "case");
-    const fileCases = fileCasesOf(dirs, own.keys, (text) => io.stderr(text));
+    const rules = rulesOfFile(own.rules);
+    const fileCases = fileCasesOf(dirs, own.keys, rules, (text) =>
+      io.stderr(text),
+    );
     const machine =
       deps ?? machineReviewerBenchDeps(options.env ?? process.env);
     const adapters = machine.adapters();
@@ -179,6 +187,7 @@ export async function benchReviewersAction(
       cases,
       fileCases,
       repeat,
+      rules,
       driverFor: (c) => machine.driverFor(c),
       onReview: (r) => io.stderr(line(r)),
     };

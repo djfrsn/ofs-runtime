@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `ofs verify` against a tampered state store. Each test changes a scratch home the way anything
  * with write access to the store can — the runtime's own triggers keep the log append-only, so

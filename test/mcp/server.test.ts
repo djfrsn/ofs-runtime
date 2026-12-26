@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The MCP server over a real MCP client connection (in memory): every tool, factory selection by
  * `cwd`, errors, the exact tool list, and auto-start on and off. A task started through MCP that

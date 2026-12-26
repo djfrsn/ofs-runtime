@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The reason a refused proposal gives for each place of the control view it changes: the rule
  * names the control, so a person reading the refusal knows what the proposal tried to loosen.

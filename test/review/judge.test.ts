@@ -14,10 +14,12 @@ import {
   readReviewContext,
   type LooseEvent,
 } from "../../src/review/evidence.js";
-import { REVIEW_BRIEF, reviewPrompt } from "../../src/review/prompt.js";
+import { reviewPrompt } from "../../src/review/prompt.js";
+import { defaultReviewRules } from "../../src/review/rules.js";
 import { previousReviewHead, repairDiff } from "../../src/review/repair.js";
 import { earlierReviews, standingSection } from "../../src/review/rounds.js";
 import { gitIn, makeRepo, useTemp } from "../runtime/helpers.js";
+import { REVIEW_BRIEF } from "./helpers.js";
 
 const temp = useTemp();
 
@@ -180,8 +182,11 @@ describe("the prompt", () => {
 
 describe("the derived verdict", () => {
   const ids = ["AC1", "AC2"];
+  const rules = defaultReviewRules();
+  const judge = (outputs: unknown) =>
+    judgeReview(JSON.parse(JSON.stringify(outputs)), ids, rules);
   const judged = (outputs: unknown) => {
-    const result = judgeReview(JSON.parse(JSON.stringify(outputs)), ids);
+    const result = judge(outputs);
     if (!result.ok) throw new Error(result.error);
     return result.value;
   };
@@ -262,7 +267,7 @@ describe("the derived verdict", () => {
 
   it("asks again for answers that are not consistent", () => {
     const error = (outputs: unknown) => {
-      const result = judgeReview(JSON.parse(JSON.stringify(outputs)), ids);
+      const result = judge(outputs);
       return result.ok ? "accepted" : result.error;
     };
     const met = [answer("AC1", true), answer("AC2", true)];

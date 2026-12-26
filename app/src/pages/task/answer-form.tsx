@@ -1,86 +1,51 @@
 /**
- * The form that answers a gate. A session that may answer sends it from here; one that may not has
- * the same form switched off, with the server's reason and the command that does the same from a
- * terminal.
+ * The answers of a gate: a button for each, the note that goes with it, and the rows of what else
+ * it carries, which are how far it sends the task and the changes of the criteria. A session that
+ * may not answer has the buttons off, the server's reason, and the commands that do the same from
+ * a terminal.
  */
 import { useState } from "react";
 import { Button } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
-import { TextArea } from "../../kit/field.tsx";
-import {
-  AnswerCards,
-  AnswerRefused,
-  GateActions,
-  LockedNote,
-  NotBuiltButton,
-  OffButton,
-} from "../../kit/gate-card.tsx";
+import { AnswerRefused, OffButton } from "../../kit/gate-card.tsx";
 import {
   type CriteriaDraft,
   CriteriaEdit,
   changesIn,
   NO_CHANGES,
 } from "../../kit/gate-criteria.tsx";
+import { QuestionNote, QuestionRow } from "../../kit/question.tsx";
 import { QuietMark } from "../../kit/record.tsx";
-import { RecordIcon } from "../../kit/record-icon.tsx";
+import { stageName } from "../../kit/stage-words.ts";
 import { type GateAnswer, useGateAnswer } from "./answer.ts";
 import { answerCommand } from "./commands.ts";
 import { gateDraft } from "./drafts.ts";
+import { plural } from "./event-parts.ts";
+import type { EvidenceData } from "./evidence-reads.ts";
+import { judgedOf } from "./gate-facts.tsx";
 import type { OpenGateData, TaskData } from "./reads.ts";
-import { GateRunUntil, toOf, useTarget, withTarget } from "./run-until.tsx";
+import { RunUntilRows, toOf, useTargets, withTarget } from "./run-until.tsx";
 
-/** Over the button of a form this session may not send; the reason itself stands under the form. */
+/** Over a button this session may not press; the reason itself stands over the buttons. */
 const CANNOT_ANSWER = "This control room cannot answer this gate";
 
-/** At the end of the line of "Your answer": that the form only reads, or whom it answers as. */
-function Beside({ rights, delegate }: GateAnswer) {
-  if (rights?.may === false) return <QuietMark icon="eye" text="Read only" />;
-  if (delegate === undefined) return undefined;
-  return <QuietMark icon="worker" text={`As ${delegate}, a delegate`} />;
-}
+/** At a gate that takes any words: there is one button, and it names no answer. */
+const ANY = "";
 
-/** The button that sends the answer; off, with why, for a session that may not. */
-function AnswerButton(props: {
-  readonly acting: GateAnswer;
-  readonly onSend: () => void;
-}) {
-  const { rights, sending } = props.acting;
-  if (rights?.may === true)
-    return (
-      // While it is sent the button shows the mark alone, so it is as wide as its word: the design's.
-      <Button
-        look="primary"
-        loading={sending}
-        loadingLabel=""
-        aria-label={sending ? "Answering" : undefined}
-        onClick={props.onSend}
-      >
-        Answer
-      </Button>
-    );
-  // Until the server has said what the session may do, it is off and says nothing.
-  return (
-    <OffButton
-      look="primary"
-      text="Answer"
-      why={rights === undefined ? "" : CANNOT_ANSWER}
-    />
-  );
-}
-
-/** The answers this session may give; all of them where it may give none, for the command. */
+/** The answers this session may give; all of them where it may give none, for the commands. */
 function openOf({ rights }: GateAnswer, answers: readonly string[]) {
   return rights?.may === true ? (rights.choices ?? answers) : answers;
 }
 
 /**
- * The criteria the chosen answer may change, as the server says (`GateRights.criteria`); undefined
- * for an answer that may change none, and at a gate where no answer may.
+ * The criteria an answer may change, as the server says (`GateRights.criteria`), and the answers
+ * that may; undefined at a gate where none may.
  */
-function criteriaWith({ rights }: GateAnswer, chosen: string) {
+function editableOf({ rights }: GateAnswer, open: readonly string[]) {
   if (rights?.may !== true || rights.criteria === undefined) return undefined;
   const { list, with: carrying } = rights.criteria;
-  return carrying === null || carrying.includes(chosen) ? list : undefined;
+  const by = open.filter((one) => carrying === null || carrying.includes(one));
+  return by.length === 0 ? undefined : { list, by };
 }
 
 /** The single changes of a draft, as an answer carries them. */
@@ -95,110 +60,201 @@ function editsOf(draft: CriteriaDraft) {
   };
 }
 
-export function AnswerForm(props: {
-  readonly gate: OpenGateData;
-  readonly task: TaskData;
-  /** The worker of the gate's stage, whom a note is for. */
-  readonly worker: string | undefined;
-}) {
-  const { gate, task, worker = "the worker" } = props;
-  const { answers = [], answerCommands } = gate;
+/** What a person has put into the answer of a gate, and the giving of it. */
+export function useAnswerForm(gate: OpenGateData, task: TaskData) {
+  const answers = gate.answers?.length ? gate.answers : [ANY];
   const acting = useGateAnswer(gate, task);
-  const { rights, refused } = acting;
-  const open = openOf(acting, answers);
-  const [picked, setPicked] = useState("");
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState(NO_CHANGES);
-  const chosen = open.includes(picked)
-    ? picked
-    : (answers.find((answer) => open.includes(answer)) ?? "");
-  // One command for each answer, in their order; one alone for a gate that takes any words.
-  const command =
-    answerCommands[Math.max(0, answers.indexOf(chosen))] ??
-    `ofs answer ${gate.id}`;
-  const cannot = rights?.may === false;
-  const criteria = criteriaWith(acting, chosen);
+  /** What was pressed last: that button alone shows that its answer is being sent. */
+  const [pressed, setPressed] = useState<string>();
+  const open = openOf(acting, answers);
   const delegate = acting.delegate !== undefined;
-  const until = useTarget(gate, task, chosen, delegate);
-  const send = () =>
-    acting.send({
-      ...(answers.length > 0 && { choice: chosen }),
-      ...(note.trim() !== "" && { text: note }),
-      ...toOf(until.target),
-      // Changes made under one answer do not go with another that may carry none.
-      ...(criteria !== undefined && editsOf(draft)),
-    });
+  const until = useTargets(gate, task, open, delegate);
+  const editable = editableOf(acting, open);
+  return {
+    gate,
+    task,
+    acting,
+    answers,
+    open,
+    note,
+    setNote,
+    draft,
+    setDraft,
+    until,
+    editable,
+    pressed: acting.sending ? pressed : undefined,
+    /** One command for each answer, in their order; one alone for a gate that takes any words. */
+    commandOf: (answer: string) =>
+      gate.answerCommands[answers.indexOf(answer)] ?? `ofs answer ${gate.id}`,
+    give: (answer: string) => {
+      if (acting.sending) return;
+      setPressed(answer);
+      acting.send({
+        ...(answer !== ANY && { choice: answer }),
+        ...(note.trim() !== "" && { text: note }),
+        ...toOf(until.targetOf(answer)),
+        // Changes of the criteria do not go with an answer that may carry none.
+        ...(editable?.by.includes(answer) && editsOf(draft)),
+      });
+    },
+  };
+}
+
+type AnswerFormData = ReturnType<typeof useAnswerForm>;
+
+/** The rows of what an answer carries, and for a session that may not give one, its commands. */
+export function AnswerRows(props: {
+  readonly form: AnswerFormData;
+  readonly evidence: EvidenceData | null;
+}) {
+  const { form } = props;
+  const judged = judgedOf(props.evidence);
+  const { acting, editable, draft, until, commandOf } = form;
+  const changes = changesIn(draft);
   return (
     <>
-      <AnswerCards
-        label="Your answer"
-        beside={<Beside {...acting} />}
-        choices={answers.map((value) => ({
-          value,
-          label: value,
-          off: !open.includes(value),
-          hint: open.includes(value)
-            ? undefined
-            : `${acting.delegate ?? "This session"} may not give this answer.`,
-        }))}
-        value={chosen}
-        onChange={setPicked}
-      />
-      <GateRunUntil
-        data={until.ways}
-        choice={chosen}
-        chosen={until.picked}
-        command={command}
-        delegate={delegate}
-        onChoose={until.pick}
-      />
-      <TextArea
-        label={`Note to ${worker}`}
-        rows={2}
-        keep={gateDraft(task.factory.id, gate.id)}
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-        placeholder="For example: ship it behind a flag."
-        hint={cannot ? "It goes with the answer, as its text." : undefined}
-      />
-      {criteria !== undefined && (
-        <CriteriaEdit
-          label="Acceptance criteria"
-          note={
-            changesIn(draft) === 0
-              ? `They stay as they are. A change goes with the answer ${chosen === "" ? "" : `${chosen} `}and is in force once it is taken.`
-              : `${changesIn(draft)} ${changesIn(draft) === 1 ? "change goes" : "changes go"} with the answer.`
+      {editable !== undefined && (
+        <QuestionRow
+          label="Criteria"
+          text={
+            changes === 0
+              ? (judged?.text ?? String(editable.list.length))
+              : plural(changes, "change")
           }
-          list={criteria}
-          draft={draft}
-          onChange={setDraft}
-        />
-      )}
-      <GateActions>
-        <NotBuiltButton
-          icon={<RecordIcon name="back" />}
-          text="Send back to…"
-          about="send the task back to an earlier stage"
-        />
-        <AnswerButton acting={acting} onSend={send} />
-      </GateActions>
-      {refused !== undefined && (
-        <AnswerRefused
-          gate={gate.gate}
-          reason={refused.message}
-          // A form that is off has the command of the chosen answer under it already.
-          command={cannot ? undefined : refused.command}
-        />
-      )}
-      {cannot && (
-        <>
-          <Command
-            look="quiet"
-            command={answerCommand(withTarget(command, until.target), note)}
+          end={
+            editable.by.includes(ANY)
+              ? undefined
+              : `with ${editable.by.map(stageName).join(", ")}`
+          }
+        >
+          <CriteriaEdit
+            label="Acceptance criteria"
+            note={changes === 0 ? "" : `${plural(changes, "change")} so far.`}
+            list={editable.list}
+            unmet={judged?.unmet}
+            draft={draft}
+            onChange={form.setDraft}
           />
-          <LockedNote text={rights.reason} />
-        </>
+        </QuestionRow>
+      )}
+      <RunUntilRows
+        until={until}
+        commandOf={commandOf}
+        delegate={acting.delegate !== undefined}
+      />
+      {acting.rights?.may === false && (
+        <QuestionRow label="Terminal" text={<code>ofs answer</code>}>
+          {form.answers.map((answer) => (
+            <Command
+              key={answer}
+              look="quiet"
+              command={answerCommand(
+                withTarget(commandOf(answer), until.targetOf(answer)),
+                form.note,
+              )}
+            />
+          ))}
+        </QuestionRow>
       )}
     </>
+  );
+}
+
+/** Why the session may not answer, or whom it answers as. */
+export function answererSaid({ rights, delegate }: GateAnswer) {
+  if (rights?.may === false)
+    return (
+      <>
+        <QuietMark icon="eye" text="Read only" /> {rights.reason}
+      </>
+    );
+  if (delegate === undefined) return undefined;
+  return <QuietMark icon="worker" text={`As ${delegate}, a delegate`} />;
+}
+
+export function AnswerNote(props: {
+  readonly form: AnswerFormData;
+  /** The worker of the gate's stage, whom a note is for. */
+  readonly worker: string;
+}) {
+  const { form, worker } = props;
+  return (
+    <QuestionNote
+      label={`Note to ${worker}`}
+      placeholder={form.answers.includes(ANY) ? "Your decision" : "Note"}
+      keep={gateDraft(form.task.factory.id, form.gate.id)}
+      value={form.note}
+      onText={form.setNote}
+    />
+  );
+}
+
+/** Why this session may not give an answer: "" until the server has said, undefined when it may. */
+function offFor({ acting, open }: AnswerFormData, answer: string) {
+  const { rights, delegate } = acting;
+  if (rights === undefined) return "";
+  if (!rights.may) return CANNOT_ANSWER;
+  return open.includes(answer)
+    ? undefined
+    : `${delegate ?? "This session"} may not give this answer`;
+}
+
+function AnswerButton(props: {
+  readonly form: AnswerFormData;
+  readonly answer: string;
+  readonly look: "primary" | "secondary";
+}) {
+  const { form, answer, look } = props;
+  const text = answer === ANY ? "Answer" : stageName(answer);
+  const off = offFor(form, answer);
+  if (off !== undefined) return <OffButton look={look} text={text} why={off} />;
+  const { sending } = form.acting;
+  return (
+    <Button
+      look={look}
+      title={answer === ANY ? undefined : answer}
+      loading={form.pressed === answer}
+      loadingLabel="Sending"
+      aria-disabled={sending || undefined}
+      // The second click of a double click is no second answer: the next gate may stand here then.
+      onClick={({ detail }) => {
+        if (detail < 2) form.give(answer);
+      }}
+    >
+      {text}
+    </Button>
+  );
+}
+
+/** A button for each answer. The first is the one a gate is there for: it is the main one, and last. */
+export function AnswerButtons({ form }: { readonly form: AnswerFormData }) {
+  const [first = ANY, ...others] = form.answers;
+  return (
+    <>
+      {others.map((answer) => (
+        <AnswerButton
+          key={answer}
+          form={form}
+          answer={answer}
+          look="secondary"
+        />
+      ))}
+      <AnswerButton form={form} answer={first} look="primary" />
+    </>
+  );
+}
+
+/** What the server said of an answer it did not take. */
+export function refusedOf({ acting, gate }: AnswerFormData) {
+  const { refused, rights } = acting;
+  return refused === undefined ? undefined : (
+    <AnswerRefused
+      gate={gate.gate}
+      reason={refused.message}
+      // A form that is off has the commands in a row already.
+      command={rights?.may === false ? undefined : refused.command}
+    />
   );
 }

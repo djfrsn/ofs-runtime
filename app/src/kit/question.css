@@ -1,0 +1,336 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/question.css";
+
+/*
+ * At the end of its column. Where the page is lower than what is on it, it stays at the bottom of
+ * what is seen: the answers are never scrolled to.
+ */
+.ofs-question {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  max-height: var(--ofs-size-question-most);
+  box-sizing: border-box;
+  flex: none;
+  flex-direction: column;
+  border: var(--ofs-border-width) solid var(--ofs-line-group);
+  border-radius: var(--ofs-radius-xl);
+  margin: var(--ofs-space-3) 0 0;
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-composer);
+}
+
+.ofs-question[hidden] {
+  display: none;
+}
+
+.ofs-question-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  padding: var(--ofs-pad-question-head);
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-question[data-tone="fail"] > .ofs-question-head {
+  background: var(--ofs-status-fail-bg);
+  color: var(--ofs-status-fail-ink);
+}
+
+.ofs-question[data-tone="stop"] > .ofs-question-head {
+  background: var(--ofs-status-checkpoint-bg);
+  color: var(--ofs-status-checkpoint);
+}
+
+.ofs-question-head > .kit-icon {
+  width: var(--ofs-size-question-icon);
+  height: var(--ofs-size-question-icon);
+  flex: none;
+  margin-block-start: calc(
+    (
+      var(--ofs-text-question-size) *
+      var(--ofs-line-question) -
+      var(--ofs-size-question-icon)
+    ) /
+    2
+  );
+}
+
+/* The icon and the time stand on the first line of the question, however many it has. */
+.ofs-question-head,
+.ofs-question-head > h2 {
+  font-size: var(--ofs-text-question-size);
+  line-height: var(--ofs-line-question);
+}
+
+.ofs-question-head > h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  flex: 1 1 0;
+  margin: 0;
+  -webkit-box-orient: vertical;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-section-title-weight);
+  -webkit-line-clamp: var(--ofs-lines-question);
+  overflow-wrap: anywhere;
+}
+
+.ofs-question-head code {
+  font-family: var(--ofs-font-mono);
+  font-size: inherit;
+}
+
+/* As high as the line it stands on: its buttons are higher than that. */
+.ofs-question-head > .ofs-match-steps {
+  height: calc(var(--ofs-text-question-size) * var(--ofs-line-question));
+  flex: none;
+  font: var(--ofs-text-label);
+  line-height: calc(var(--ofs-text-question-size) * var(--ofs-line-question));
+}
+
+.ofs-question[data-tone="ask"] .ofs-question-when {
+  color: var(--ofs-gate-after);
+}
+
+.ofs-question-when {
+  flex: none;
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: calc(var(--ofs-text-question-size) * var(--ofs-line-question));
+  white-space: nowrap;
+}
+
+.ofs-question-rows {
+  overflow: hidden auto;
+  min-height: 0;
+  flex: 0 1 auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.ofs-question-rows > * + * {
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+/* A form among the rows: the box is its card already. */
+.ofs-question-rows .ofs-over-card {
+  border: 0;
+  border-radius: 0;
+}
+
+/* A row that says all there is stands where the ones that open do: after the room of their arrow. */
+.ofs-question-row {
+  display: flex;
+  min-height: var(--ofs-size-question-row);
+  box-sizing: border-box;
+  align-items: center;
+  padding: var(--ofs-pad-question-row);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-3);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-question-row > :first-child {
+  width: var(--ofs-size-question-label);
+  box-sizing: border-box;
+  flex: none;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+  padding-inline-start: calc(
+    var(--ofs-size-question-arrow) +
+    var(--ofs-space-2)
+  );
+}
+
+/*
+ * A fact with its name in a column of its own, on one line: what does not fit is cut, and is whole
+ * once the row is open, where it stands under its first words.
+ */
+.ofs-line-fold[data-look="fact"] > .ofs-line-fold-line {
+  min-height: var(--ofs-size-question-row);
+  flex-wrap: nowrap;
+  padding: var(--ofs-pad-question-row);
+  border-radius: 0;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-line-fold[data-look="fact"] > .ofs-line-fold-line > button {
+  width: var(--ofs-size-question-label);
+  flex: none;
+}
+
+.ofs-line-fold[data-look="fact"] > .ofs-line-fold-line > .ofs-line-fold-says {
+  overflow: hidden;
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-line-fold[data-look="fact"] > .ofs-line-fold-body {
+  padding: var(--ofs-pad-question-body);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  padding-inline-start: calc(
+    var(--ofs-space-4) +
+    var(--ofs-size-question-label) +
+    var(--ofs-space-3)
+  );
+}
+
+.ofs-line-fold[data-look="fact"] .ofs-line-fold-end {
+  white-space: nowrap;
+}
+
+.ofs-question-text {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1 1 0;
+  line-height: var(--ofs-text-secondary-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-question-text code {
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-question-words {
+  padding: var(--ofs-pad-question-words);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-body);
+}
+
+.ofs-question-plain {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-question-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  gap: var(--ofs-size-count-gap);
+  overflow-wrap: anywhere;
+  padding-inline-start: var(--ofs-size-mark-place);
+}
+
+.ofs-question-list code {
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-question-refused {
+  overflow: hidden auto;
+  max-height: var(--ofs-size-question-refused);
+  flex: none;
+  padding: var(--ofs-space-2) var(--ofs-space-3);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+.ofs-question-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: var(--ofs-pad-question-foot);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-question-said {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: flex-start;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-question-said > .ofs-quiet-mark {
+  line-height: inherit;
+}
+
+.kit-input.ofs-question-note {
+  width: auto;
+  min-width: 0;
+  min-height: var(--ofs-size-question-note);
+  max-height: var(--ofs-size-question-note-most);
+  box-sizing: border-box;
+  flex: 1 1 var(--ofs-size-question-note-least);
+  padding: var(--ofs-pad-question-note);
+  field-sizing: content;
+  resize: none;
+}
+
+.ofs-question-answers {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ofs-space-2);
+}
+
+/*
+ * The note on a line of its own, and the answers side by side, as high as a thumb needs. A question
+ * that leaves no room beside it has the line to itself, and the time stands under it.
+ */
+@container style(--ofs-phone: 1) {
+  .ofs-question-head {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0;
+  }
+
+  .ofs-question-head > h2 {
+    max-width: calc(
+      100% -
+      var(--ofs-size-question-icon) -
+      var(--ofs-size-disclosure-gap)
+    );
+    flex-basis: auto;
+    -webkit-line-clamp: var(--ofs-lines-question-narrow);
+  }
+
+  .ofs-line-fold[data-look="fact"] > .ofs-line-fold-line > .ofs-line-fold-says {
+    flex-wrap: wrap;
+    padding-block: var(--ofs-space-1);
+  }
+
+  .ofs-question-row {
+    min-height: var(--ofs-size-question-row-thumb);
+  }
+
+  .kit-input.ofs-question-note,
+  .ofs-question-answers {
+    flex: 1 1 100%;
+  }
+
+  .ofs-question-answers > .kit-button:not([data-look="link"]) {
+    height: auto;
+    min-height: var(--ofs-size-question-answer-thumb);
+    flex: 1 1 var(--ofs-size-question-answer-least);
+  }
+
+  .ofs-line-fold[data-look="fact"] > .ofs-line-fold-line {
+    min-height: var(--ofs-size-question-row-thumb);
+  }
+
+  .ofs-line-fold[data-look="fact"] > .ofs-line-fold-body {
+    padding-inline-start: calc(
+      var(--ofs-space-4) +
+      var(--ofs-size-question-arrow) +
+      var(--ofs-space-2)
+    );
+  }
+}

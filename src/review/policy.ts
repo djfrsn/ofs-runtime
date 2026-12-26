@@ -47,7 +47,7 @@ import {
   withDecisions,
   type LooseEvent,
 } from "./evidence.js";
-import { criterionIds, judgeReview } from "./judge.js";
+import { criterionIds, judgeReview, type ReviewRules } from "./judge.js";
 import { repositoryFiles } from "./place-files.js";
 import { reviewPrompt, type ReviewPromptInput } from "./prompt.js";
 import { previousReviewHead, repairDiff } from "./repair.js";
@@ -55,7 +55,8 @@ import { earlierReviews } from "./rounds.js";
 import { computeRisk, riskConfig, type ModelTier } from "./risk.js";
 import { deriveFamily, workerRole, type RoleMapping } from "./roles.js";
 import type { AuthorModel } from "./select.js";
-import { rawReview, type ReviewSettings } from "./settings.js";
+import type { RuledReviewSettings } from "./rules.js";
+import { rawReview } from "./settings.js";
 
 export interface ReviewPolicyOptions {
   /** The machine config's `roles`. Without them a review stage reviews with its worker's own harness. */
@@ -96,7 +97,7 @@ interface AssignInput {
   store: Store;
   taskId: string;
   stage: LeafStage;
-  settings: ReviewSettings;
+  settings: RuledReviewSettings;
   visit: number;
   /** Event context of the stage. */
   context: EventContext;
@@ -104,7 +105,8 @@ interface AssignInput {
   limitInTheWay?: LimitInTheWay | undefined;
 }
 
-type AuthorSetting = Pick<ReviewSettings, "author">;
+type AuthorSetting = Pick<RuledReviewSettings, "author"> &
+  Partial<Pick<RuledReviewSettings, "rules">>;
 
 export interface ReviewPlanInput extends AssignInput {
   request: string;
@@ -240,20 +242,22 @@ function modelTiers(events: readonly OfsEvent[]): ModelTier[] {
  * in `judge.ts`, which commands that review nothing load for the result shape: this reads the log.
  */
 export async function acceptReviewOutputs(input: {
-  review: boolean;
+  /** What a review stage's reviews are judged by; undefined for any other stage. */
+  rules: ReviewRules | undefined;
   outputs: JsonObject;
   events: () => readonly LooseEvent[];
   request: string;
   /** Where the task's repositories are: a review names files of them. */
   workspace: PreparedWorkspace;
 }): Promise<{ outputs: JsonObject; reject?: undefined } | { reject: string }> {
-  if (!input.review) return { outputs: input.outputs };
+  if (!input.rules) return { outputs: input.outputs };
   const expected = criterionIds(
     readReviewContext(input.events(), input.request),
   );
   const judged = judgeReview(
     input.outputs,
     expected,
+    input.rules,
     await repositoryFiles(input.workspace),
   );
   return judged.ok
@@ -346,6 +350,7 @@ export class ReviewPolicy {
         askedAnswers(events),
       ),
       diff: renderDiff(diff, settings.maxDiffBytes),
+      rules: settings.rules,
       instructions: stage.prompt,
       standing: { ...input.entry, visit, maxVisits: input.maxVisits, earlier },
       protocol: input.protocol,
@@ -388,6 +393,7 @@ export class ReviewPolicy {
       rule: this.attended,
       author,
       authorModel: this.authorModel(asItRan(events, author, factory)),
+      rules: settings.rules?.digest,
       declared: this.declaredLevel,
       limitInTheWay: input.limitInTheWay,
     };

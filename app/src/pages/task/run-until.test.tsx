@@ -35,7 +35,14 @@ async function open(state: string) {
 }
 
 const gate = () => screen.getByRole("region", { name: /^Human gate: ship/ });
-const button = () => within(gate()).getByRole("button", { name: /^Answer/ });
+const give = (name: RegExp) =>
+  fireEvent.click(within(gate()).getByRole("button", { name }));
+/** The question, with the row of how far its answers send the task open. */
+async function opened(state: string) {
+  const server = await open(state);
+  give(/^Run until$/);
+  return server;
+}
 const choice = () =>
   within(gate()).queryByRole("group", { name: "Then run until" });
 const targets = () =>
@@ -52,7 +59,7 @@ const target = (name: RegExp) =>
   ).getByRole("radio", { name });
 
 test("a person is shown the targets the server names, with none chosen, and an answer without one sends none", async () => {
-  const server = await open("answer-taken");
+  const server = await opened("answer-taken");
   expect(targets()).toEqual([
     ["Next gate", "true", null],
     ["Next stage", "false", null],
@@ -61,7 +68,7 @@ test("a person is shown the targets the server names, with none chosen, and an a
   expect(choice()?.textContent).toContain(
     "1 stage runs. The task runs to its end.",
   );
-  fireEvent.click(button());
+  give(/^Approve/);
   await pass();
   expect(server.sent).toEqual([
     ["/api/act/answer", { gate: "g-ship1", choice: "approve" }],
@@ -69,7 +76,7 @@ test("a person is shown the targets the server names, with none chosen, and an a
 });
 
 test("a chosen target is drawn with its way and goes with the answer as `to`", async () => {
-  const server = await open("answer-taken");
+  const server = await opened("answer-taken");
   fireEvent.click(target(/^The pull request/));
   expect(targets().map(([, checked]) => checked)).toEqual([
     "false",
@@ -80,7 +87,7 @@ test("a chosen target is drawn with its way and goes with the answer as `to`", a
     "1 stage runs. The task stops at the checkpoint pull-request.",
   );
   expect(choice()?.textContent).toContain("Stops here");
-  fireEvent.click(button());
+  give(/^Approve/);
   await pass();
   expect(server.sent).toEqual([
     [
@@ -90,12 +97,10 @@ test("a chosen target is drawn with its way and goes with the answer as `to`", a
   ]);
 });
 
-test("under an answer that ends the task there is no choice, and a target chosen before does not go with it", async () => {
-  const server = await open("answer-taken");
+test("a target that was chosen does not go with an answer that ends the task", async () => {
+  const server = await opened("answer-taken");
   fireEvent.click(target(/^Next stage/));
-  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
-  expect(choice()).toBeNull();
-  fireEvent.click(button());
+  give(/^Reject/);
   await pass();
   expect(server.sent).toEqual([
     ["/api/act/answer", { gate: "g-ship1", choice: "reject" }],
@@ -103,7 +108,7 @@ test("under an answer that ends the task there is no choice, and a target chosen
 });
 
 test("a delegate sees what its answer does with the choice off, why, and a person's command; its answer carries no target", async () => {
-  const server = await open("waiting-delegate");
+  const server = await opened("waiting-delegate");
   expect(targets()).toEqual([
     ["Next gate", "true", null],
     ["Next stage", "false", "true"],
@@ -117,7 +122,7 @@ test("a delegate sees what its answer does with the choice off, why, and a perso
   expect(choice()?.textContent).toContain(
     "ofs answer g-ship1 approve --to next",
   );
-  fireEvent.click(button());
+  give(/^Approve/);
   await pass();
   expect(server.sent.map(([, body]) => body)).toEqual([
     { gate: "g-ship1", choice: "approve" },
@@ -125,8 +130,9 @@ test("a delegate sees what its answer does with the choice off, why, and a perso
 });
 
 test("a session that may not answer chooses for the command it copies, which names the target", async () => {
-  const server = await open("waiting-read-only");
+  const server = await opened("waiting-read-only");
   fireEvent.click(target(/^Next stage/));
+  give(/^Terminal$/);
   fireEvent.change(within(gate()).getByRole("textbox"), {
     target: { value: "not yet" },
   });
@@ -142,8 +148,8 @@ test("a gate whose ways the server does not give has no choice, and its answer i
   await open("long-names");
   expect(
     within(screen.getByRole("region", { name: /^Human gate/ })).queryByRole(
-      "group",
-      { name: "Then run until" },
+      "button",
+      { name: "Run until" },
     ),
   ).toBeNull();
 });

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * This repository's own factory (`factory/`) end to end with the scripted agent, a fake `gh` and
  * a local bare repository as the remote: implement, review, deliver, the `ship` gate, end. No

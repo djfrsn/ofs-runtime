@@ -147,20 +147,6 @@ describe("the window of a task's timeline", () => {
     });
   });
 
-  it("a gate higher than the window is shown from its start, and is no place somebody scrolled to", async () => {
-    await on("/workbench/shell?state=task/waiting", async (page) => {
-      await page.setViewportSize({ width: 1440, height: 700 });
-      await page.locator(".ofs-gate").waitFor();
-      await settled(page);
-      expect(await left(page)).toBeGreaterThan(50);
-      expect(await newest(page).count()).toBe(0);
-      const box = await area(page).boundingBox();
-      const gate = await page.locator(".ofs-gate").boundingBox();
-      expect(gate?.y).toBeGreaterThanOrEqual(box?.y ?? 0);
-      expect(gate?.y).toBeLessThan((box?.y ?? 0) + 50);
-    });
-  });
-
   it("leaves who scrolled up where they are when three rows come, says so, and leads to the newest", async () => {
     await at(WIDE, async (page) => {
       await wheel(page, -250);

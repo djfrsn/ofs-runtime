@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The file route over the fixture home: the files a factory is defined by, the text of one, and
  * every refusal. A request names a file of the listing and nothing else: no path it composes
@@ -100,6 +101,18 @@ describe("GET /api/factory/<id>/files", () => {
     }
     for (const file of workers)
       expect(file.name).toMatch(/^workers\/[^/]+\/worker\.md$/);
+  });
+
+  it("lists the rules file a review stage names", async () => {
+    const named =
+      "blueprint:\n  worker: foreman\n  stages:\n    check: { x-ofs: { review: { rules: rules.md } } }\n";
+    await withFile("rules.md", "---\nsendsBack: []\n---\n", () =>
+      withFile("factory.yaml", named, async () => {
+        expect((await files()).files).toContainEqual(
+          expect.objectContaining({ name: "rules.md", kind: "stage" }),
+        );
+      }),
+    );
   });
 
   it("lists a prompt file the blueprint names, and no other file of the folder", async () => {

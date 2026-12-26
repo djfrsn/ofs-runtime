@@ -16,6 +16,7 @@ import {
   HOST,
   passed,
   REPOSITORY,
+  showsGone,
   tested,
 } from "../factory/land/runs.mjs";
 
@@ -131,18 +132,17 @@ function foundIn(runs) {
   const found = [];
   for (const run of runs) {
     const failures = passed(run) ? [] : failuresOf(run);
-    const names = new Map(failures.map(({ key, name }) => [key, name]));
     const at = time(run.updated_at);
     const gone = new Map();
     for (const [key, one] of open)
-      if (!names.has(key)) {
+      if (showsGone(failures, one)) {
         gone.set(one.run, [...(gone.get(one.run) ?? []), one.name]);
         open.delete(key);
       }
     for (const [first, all] of gone)
       found.push({ run: first, names: all, mended: at });
-    for (const [key, name] of names)
-      if (!open.has(key)) open.set(key, { run, name });
+    for (const { key, system, name } of failures)
+      if (!open.has(key)) open.set(key, { run, key, system, name });
   }
   const left = new Map();
   for (const { run, name } of open.values())

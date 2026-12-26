@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A control room started read-only does not load its acting folder at all. The built command runs
  * in a process of its own that writes down every module it loads: with `--read-only` none of them

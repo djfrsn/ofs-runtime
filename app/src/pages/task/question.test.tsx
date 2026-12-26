@@ -1,6 +1,8 @@
 /**
- * The box of a reply while a question of the task is open: what lies over it and what it says to
- * whom, the way to the question, and that the box and its words are as they were afterwards.
+ * What a task waits for a person to say, in the place of the message box: that the box is not
+ * beside it and is back with its words afterwards, what a plan and an agent's question are drawn
+ * as, and two gates that wait. What an answer sends, and who may give one: `answer.test.tsx`;
+ * where it stands and how high it gets: `test/browser/next/task-question.test.ts`.
  */
 import {
   act,
@@ -13,6 +15,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { askedWords } from "./asked-words.ts";
 import { ACTING_STATES } from "./seed-acting.ts";
 import { made, RUNNING, WAITING } from "./seed.ts";
 
@@ -24,16 +27,12 @@ afterEach(() => {
 
 const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-/**
- * Opens a state, with `search` in its address; `then` is what the server answers from now on, told
- * by its stream.
- */
-async function open(state: string, search = "") {
+/** Opens a state; `say` is what the server answers from then on, told by its stream. */
+async function open(state: string) {
   const server = seededServer(`task/${state}`);
   if (server === undefined) throw new Error(`no state ${state}`);
   let since: ReadonlyMap<string, object> = new Map();
-  const { ask, addresses } = server.services;
-  addresses.go(addresses.current() + search);
+  const { ask } = server.services;
   const services = {
     ...server.services,
     ask: async (path: string) => {
@@ -45,136 +44,256 @@ async function open(state: string, search = "") {
   // The page's own code is loaded in real time, which no fake timer passes.
   await act(() => import("./task.tsx"));
   await pass();
-  return async (answers: ReadonlyMap<string, object>) => {
+  const say = async (answers: ReadonlyMap<string, object>) => {
     since = answers;
     server.breakStream();
     server.returnStream();
     await pass();
   };
+  return { say, sent: server.sent };
 }
 
-const YOURS = "This task is waiting for your answer";
-const ANY = "This task is waiting for an answer";
+const box = () =>
+  screen.queryByRole<HTMLTextAreaElement>("textbox", { name: /^Message to/ });
+const question = (name: RegExp = /^Human gate/) =>
+  screen.getByRole("region", { name });
+const press = (name: string | RegExp) =>
+  fireEvent.click(within(question()).getByRole("button", { name }));
+const asks = () =>
+  within(question()).getByRole("heading", { level: 2 }).textContent;
+/** The names of the rows, in their order. */
+const rows = () =>
+  [
+    ...question().querySelectorAll(
+      ".ofs-question-row > :first-child, .ofs-line-fold-title",
+    ),
+  ].map((name) => name.textContent);
 
-const box = () => screen.getByRole("region", { name: /^Reply to/ });
-const words = () =>
-  within(box()).getByLabelText<HTMLTextAreaElement>(/^Message to/);
-const covered = () => words().closest("[inert]") !== null;
-const way = () => screen.queryByRole("button", { name: "Go to the question" });
-const go = () => fireEvent.click(way() ?? box());
-/** The gate whose card holds the focus. */
-const focusedGate = () =>
-  document.activeElement?.closest("section")?.getAttribute("aria-label");
-
-test("an open gate covers the box, takes no focus by itself, and the button leads to the chosen answer", async () => {
+test("a question stands in the place of the message box, and takes no focus by itself", async () => {
   await open("waiting");
-  expect(within(box()).getByText(YOURS)).toBeDefined();
-  expect(covered()).toBe(true);
-  expect(box().contains(document.activeElement)).toBe(false);
-  fireEvent.click(screen.getByRole("radio", { name: "reject" }));
-  go();
-  expect(document.activeElement).toBe(
-    screen.getByRole("radio", { name: "reject" }),
-  );
-  expect(focusedGate()).toBe("Human gate: ship, after Review");
-});
-
-test("with two gates open the button leads to the first on the page, whatever order the server has", async () => {
-  await open("waiting-two");
-  const gates = screen
-    .getAllByRole("region", { name: /^Human gate/ })
-    .map((gate) => gate.getAttribute("aria-label"));
-  expect(gates).toEqual([
-    "Human gate: ship, after Review",
-    "Human gate: docs, after Review",
-  ]);
-  go();
-  expect(focusedGate()).toBe(gates[0]);
-});
-
-test("where the answer is not this person's to give, or a delegate is at it, it says only that one is waited for", async () => {
-  for (const state of [
-    "waiting-read-only",
-    "waiting-delegate",
-    "waiting-looked-at",
-    "fields-absent",
-  ]) {
-    await open(state);
-    expect(within(box()).queryByText(YOURS), state).toBeNull();
-    expect(within(box()).getByText(ANY), state).toBeDefined();
-    expect(covered(), state).toBe(true);
-    go();
-    expect(focusedGate(), state).toMatch(/^Human gate: ship/);
-    cleanup();
-  }
-});
-
-test("a gate that takes any words has no answers to choose: the button leads to its note", async () => {
-  await open("fields-absent");
-  go();
-  expect(document.activeElement?.tagName).toBe("TEXTAREA");
-});
-
-test("a worker that asked for a decision: the card says so and what it asks, once, and nothing of attempts, visits or checks", async () => {
-  await open("waiting-decision");
-  const card = screen.getByRole("group", {
-    name: "implement-worker needs a decision",
+  expect(asks()).toBe("Ship this change?");
+  expect(box()).toBeNull();
+  expect(question().contains(document.activeElement)).toBe(false);
+  // It is not among what happened as well.
+  const happened = screen.getByRole("list", {
+    name: "What happened, stage by stage",
   });
-  expect(
-    within(card).getByRole("heading", {
-      name: "implement-worker needs a decision",
-    }),
-  ).toBeDefined();
-  expect(card.textContent).toContain("Which index should the nightly job");
-  expect(card.textContent).not.toMatch(/attempt|visit|checks|can't go on/i);
+  expect(happened.contains(question())).toBe(false);
+});
+
+test("a plan has a row for each field, in words, and its JSON one press away", async () => {
+  await open("question-plan");
+  expect(rows().slice(0, 6)).toEqual([
+    "Goal",
+    "Steps",
+    "Left out",
+    "Risk",
+    "Open questions",
+    "JSON",
+  ]);
+  expect(question().textContent).not.toMatch(/[{}]|leftOut/);
+  press("Steps");
+  expect(within(question()).getAllByRole("listitem")[0]?.textContent).toContain(
+    "Move the build to a nightly job.",
+  );
+  press("JSON");
+  expect(question().querySelector("pre")?.textContent).toMatch(
+    /^\{\s*"goal": /,
+  );
+});
+
+test("a gate's text is shown as it was written, with its lines and the marks in its commands", async () => {
+  const { say } = await open("waiting");
+  const plan = [
+    "Proof plan (sha256 4f1c09ab):",
+    "- AC1: Given the night, when the job runs, then the index is built.",
+    "    proof: test/nightly.test.ts",
+    "",
+    "The runtime will run these commands itself, in clean checkouts:",
+    "  npx vitest run test/*.test.ts src/*.test.ts",
+    "  npm run __checks__",
+  ];
+  const openGates = WAITING.openGates.map((one) => ({
+    ...one,
+    question: plan.join("\n"),
+  }));
+  await say(made({ ...WAITING, openGates }).answers);
+  expect(asks()).toBe("Proof plan (sha256 4f1c09ab):");
+  press("Context");
+  expect(question().querySelector(".ofs-question-plain")?.textContent).toBe(
+    plan.slice(1).join("\n"),
+  );
+});
+
+const judged = (id: string, met: boolean) => ({
+  id,
+  text: id,
+  review: { met, evidence: "read" },
+});
+
+test("criteria an answer may change still say which of them the review found not met", async () => {
+  const { say } = await open("waiting-criteria");
+  await say(
+    new Map([
+      ...ACTING_STATES.criteria.answers,
+      [
+        `/api/task/${WAITING.id}/evidence`,
+        {
+          criteria: [judged("AC1", true), judged("AC2", false)],
+          criteriaFrom: "plan",
+          plan: null,
+          notProven: [],
+          sheet: false,
+          decisions: [],
+          history: [],
+        },
+      ],
+    ]),
+  );
+  expect(rows().filter((name) => name === "Criteria")).toHaveLength(1);
+  expect(question().textContent).toContain("Criteria1/2 metwith Reject");
+  press("Criteria");
+  const list = within(question()).getAllByRole("listitem");
+  expect(list.map((one) => one.textContent.includes("Not met: "))).toEqual([
+    false,
+    true,
+  ]);
+  // Words nobody has judged yet are not called unmet.
+  press("Change AC2");
+  fireEvent.change(
+    within(question()).getByRole("textbox", { name: "The words of AC2" }),
+    { target: { value: "Given a failed swap, nothing changes." } },
+  );
+  press("Done");
+  expect(question().textContent).not.toContain("Not met: ");
+});
+
+test("an agent's question has its recommendation and its reasons in rows of their own", async () => {
+  await open("question-parts");
+  expect(asks()).toMatch(/^Should the nightly job build from orders/);
+  expect(rows().slice(0, 2)).toEqual(["Recommended", "Why it stopped"]);
+});
+
+test("an agent's question that is one text is shown as that, once, and is answered in words", async () => {
+  const { sent } = await open("waiting-decision");
+  expect(asks()).toMatch(/^Which index should the nightly job build from/);
+  expect(question().textContent).toContain("I recommend orders");
+  expect(rows()).toEqual([]);
   const said = screen.getByRole("main").textContent;
   expect(said.split("Which index should the nightly job")).toHaveLength(2);
-  // The form that answers it is under the card, and the message box leads to it.
-  expect(within(box()).getByText(YOURS)).toBeDefined();
-  go();
-  expect(document.activeElement?.tagName).toBe("TEXTAREA");
-  expect(focusedGate()).toBe("Human gate: blocked, after Implement");
+  fireEvent.change(within(question()).getByRole("textbox"), {
+    target: { value: "orders" },
+  });
+  press("Answer");
+  await pass();
+  expect(sent.map(([, body]) => body)).toEqual([
+    expect.objectContaining({ text: "orders" }),
+  ]);
 });
 
-test("a gate of the blueprint has no such card, and its question stands on the gate's own", async () => {
-  await open("waiting");
-  expect(screen.queryByRole("group", { name: /needs a decision$/ })).toBeNull();
-  expect(screen.getByRole("main").textContent).toContain("The gate asks");
+test("of two gates one is shown and the other is one press away, with what was written in each kept", async () => {
+  const { sent } = await open("waiting-two");
+  const gate = () => question().getAttribute("aria-label");
+  const note = () =>
+    within(question()).getByRole<HTMLTextAreaElement>("textbox");
+  expect(gate()).toBe("Human gate: ship, after Review");
+  expect(question().textContent).toContain("1 of 2");
+  fireEvent.change(note(), { target: { value: "of the first" } });
+  press("The next one");
+  expect(gate()).toBe("Human gate: docs, after Review");
+  // The button that was pressed is gone with its box: the focus is on the one that came.
+  expect(document.activeElement).toBe(question());
+  expect(question().textContent).toContain("2 of 2");
+  expect(note().value).toBe("");
+  press("The next one");
+  expect(note().value).toBe("of the first");
+  expect(document.activeElement).toBe(question());
+  press("The one before");
+  press("Approve");
+  await pass();
+  expect(sent.map(([, body]) => body)).toEqual([
+    { gate: "g-docs1", choice: "approve" },
+  ]);
 });
 
-test("from an open document the button leads back to the timeline, where the question is", async () => {
-  await open("waiting", "?view=documents&doc=spec.html");
-  expect(screen.queryByRole("region", { name: /^Human gate/ })).toBeNull();
-  go();
-  expect(focusedGate()).toBe("Human gate: ship, after Review");
+test("a failed task asks for its two answers in the same place, with what was tried", async () => {
+  const { sent } = await open("failed-person");
+  const failed = question(/^Task failed$/);
+  expect(box()).toBeNull();
+  expect(failed.textContent).toContain("unit-tests failed in Unit tests");
+  expect(failed.textContent).toContain("3 of 3 attempts");
+  within(failed).getByRole("button", { name: "Mark resolved" });
+  fireEvent.click(within(failed).getByRole("button", { name: /^Retry/ }));
+  await pass();
+  expect(sent.map(([path]) => path)).toEqual(["/api/act/task/retry"]);
 });
 
-test("words typed before a gate opened stay under the layer, and are the person's again once it is answered", async () => {
-  const say = await open("running-person");
+test("a gate opens over a message half written: the box is back with its words after the answer", async () => {
+  const { say } = await open("running-person");
   const TYPED = "Log how long the build took.";
-  expect([covered(), way()]).toEqual([false, null]);
-  const typedIn = words();
-  fireEvent.change(typedIn, { target: { value: TYPED } });
+  fireEvent.change(screen.getByRole("textbox", { name: /^Message to/ }), {
+    target: { value: TYPED },
+  });
 
   const at = { ...WAITING, id: RUNNING.id };
   const rights = [...ACTING_STATES.waiting.answers].filter(([path]) =>
     path.includes("gate"),
   );
   await say(new Map([...made(at).answers, ...rights]));
-  expect(within(box()).getByText(YOURS)).toBeDefined();
-  expect([covered(), typedIn.value]).toEqual([true, TYPED]);
+  expect(asks()).toBe("Ship this change?");
+  expect(box()).toBeNull();
 
   await say(made(RUNNING).answers);
-  expect([covered(), way()]).toEqual([false, null]);
-  // The same box, not another with the same words.
-  expect(words()).toBe(typedIn);
-  expect([typedIn.value, typedIn.readOnly]).toEqual([TYPED, false]);
+  expect(screen.queryByRole("region", { name: /^Human gate/ })).toBeNull();
+  expect([box()?.value, box()?.readOnly]).toEqual([TYPED, false]);
 });
 
-test("a task without a question, held or failed or at work, has the box as it is", async () => {
-  for (const state of ["running-person", "held-person", "failed-person"]) {
+test("a task that asks nothing has the message box", async () => {
+  for (const state of ["running-person", "held-person"]) {
     await open(state);
-    expect([state, covered(), way()]).toEqual([state, false, null]);
+    expect(box(), state).not.toBeNull();
     cleanup();
   }
+});
+
+test("what is asked is told from what leads to it, and a long text is never cut without the whole of it", () => {
+  expect(askedWords("Nothing blocks. Ship this change?", false)).toEqual({
+    title: "Ship this change?",
+    rest: "Nothing blocks.",
+    parts: [],
+  });
+  expect(askedWords("Approve the plan. It has three steps.", false)).toEqual({
+    title: "Approve the plan.",
+    rest: "It has three steps.",
+    parts: [],
+  });
+  // A point inside of a word ends no sentence.
+  for (const last of [
+    "Should the job build from `orders.v2`?",
+    "Should it build from a table, e.g. orders?",
+  ])
+    expect(askedWords(`I read both tables. ${last}`, true)).toEqual({
+      title: last,
+      rest: "I read both tables.",
+      parts: [],
+    });
+  // The lines under the first keep how far they are set in.
+  expect(askedWords("Run these:\n\n  a *.ts\n    b\n", false).rest).toBe(
+    "  a *.ts\n    b",
+  );
+  const long = `Which of them ${"and which ".repeat(20)}is it?`;
+  expect(askedWords(long, false).rest).toBe(long);
+  const written = "Which?\n\nRecommended: a.\n\n**Why it stopped**\nBoth fit.";
+  expect(askedWords(written, true).parts).toEqual([
+    { label: "Recommended", text: "a." },
+    { label: "Why it stopped", text: "Both fit." },
+  ]);
+  // A gate of the blueprint is not read for parts.
+  expect(askedWords(written, false).parts).toEqual([]);
+  // A text that begins with a part is the text it is.
+  expect(askedWords("Reason: it is late.", true)).toEqual({
+    title: "Reason: it is late.",
+    rest: "",
+    parts: [],
+  });
 });

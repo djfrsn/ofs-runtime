@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The rules about commands look at commands (decisions 1013 and -3): what is text in
  * a command line is not read as a redirect, a path or a subcommand, and nothing that is refused

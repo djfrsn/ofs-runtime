@@ -12,6 +12,7 @@ import {
   type Package,
   testsReaching,
 } from "./moved-tests.ts";
+import { branchedFrom, refusal, withoutGroup } from "./test-groups.ts";
 
 /** How many test files run at once: with it the check fits the weight factory.yaml gives it. */
 const WORKERS = "--maxWorkers=4";
@@ -33,11 +34,40 @@ function git(...args: string[]): string {
   });
 }
 
+/** What git says to a question whose answer may be no. */
+const asked = (...args: string[]) =>
+  spawnSync("git", args, { encoding: "utf8" });
+
+/**
+ * The commit a merge that is not committed yet takes in, when it is ahead of `base`. The runtime
+ * commits after this check, so its base is still the one from before the merge, and what main
+ * brought would count as the change's own.
+ */
+function mergedOver(base: string): string | undefined {
+  const merged = asked("rev-parse", "--quiet", "--verify", "MERGE_HEAD");
+  if (merged.status !== 0) return undefined;
+  const commit = merged.stdout.trim();
+  const ahead = asked("merge-base", "--is-ancestor", base, commit);
+  return ahead.status === 0 ? commit : undefined;
+}
+
 // The base the runtime's log holds; for a run by hand, where the branch left main.
-const base =
-  process.env["OFS_TASK_BASE"] ||
-  git("merge-base", "HEAD", "origin/main").trim();
+const parted = process.env["OFS_TASK_BASE"] || branchedFrom(process.cwd());
+if (parted === undefined) {
+  console.error(
+    "No base to compare with: set OFS_TASK_BASE, or fetch origin/main.",
+  );
+  process.exit(1);
+}
+const base = mergedOver(parted) ?? parted;
 const changed = changedFiles(process.cwd(), base);
+
+// First, because it takes no time (docs/quality.md, "A test file names its group").
+const ungrouped = withoutGroup(process.cwd(), base) ?? [];
+if (ungrouped.length > 0) {
+  console.error(refusal(ungrouped));
+  process.exit(1);
+}
 
 npm("run", "check:delivery");
 

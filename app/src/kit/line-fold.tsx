@@ -56,8 +56,8 @@ export function LineFold(props: {
   readonly open?: boolean;
   /** What it holds is not known yet: the line has its place and does not open. */
   readonly waits?: boolean;
-  /** A card by itself, a row of one, or a quiet line in a text. */
-  readonly look?: "card" | "row" | "line";
+  /** A card by itself, a row of one, a quiet line in a text, or a fact of a question (`question.tsx`). */
+  readonly look?: "card" | "row" | "line" | "fact";
   /** The title is on one line while it is closed. */
   readonly cut?: boolean;
   /** Its place in the outline, where it is a heading. */

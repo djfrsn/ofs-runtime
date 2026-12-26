@@ -373,85 +373,7 @@
   font-weight: var(--ofs-text-card-title-weight);
 }
 
-/* A task stopped at a checkpoint: a card in the checkpoint's colour, among the stages. */
-.ofs-checkpoint {
-  overflow: hidden;
-  margin: var(--ofs-space-checkpoint-card) 0;
-  border: var(--ofs-border-width) solid var(--ofs-status-checkpoint-line);
-  border-radius: var(--ofs-radius-xl);
-  background: var(--ofs-surface-card);
-  box-shadow: var(--ofs-shadow-checkpoint);
-}
-
-.ofs-checkpoint-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  padding: var(--ofs-pad-checkpoint-head);
-  background: var(--ofs-status-checkpoint-bg);
-  gap: var(--ofs-size-disclosure-gap);
-}
-
-.ofs-checkpoint-tile {
-  display: flex;
-  width: var(--ofs-size-checkpoint-tile);
-  height: var(--ofs-size-checkpoint-tile);
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--ofs-radius-checkpoint-tile);
-  background: var(--ofs-surface-card);
-  color: var(--ofs-status-checkpoint);
-}
-
-.ofs-checkpoint-tile > .kit-icon {
-  width: var(--ofs-size-checkpoint-icon);
-  height: var(--ofs-size-checkpoint-icon);
-  stroke-width: var(--ofs-size-icon-line-fine);
-}
-
-.ofs-checkpoint-word {
-  color: var(--ofs-status-checkpoint);
-  font: var(--ofs-text-label);
-  font-weight: var(--ofs-text-card-title-weight);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-checkpoint-name {
-  overflow: hidden;
-  min-width: 0;
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-mono-id);
-  font-size: var(--ofs-text-lead-size);
-  font-weight: var(--ofs-text-card-title-weight);
-  line-height: var(--ofs-line-single);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ofs-checkpoint-when {
-  display: flex;
-  align-items: center;
-  margin-inline-start: auto;
-  color: var(--ofs-status-checkpoint);
-  font: var(--ofs-text-note);
-  gap: var(--ofs-size-count-gap);
-  line-height: var(--ofs-line-single);
-  white-space: nowrap;
-}
-
-.ofs-checkpoint-when > .kit-icon {
-  width: var(--ofs-size-run-when-icon);
-  height: var(--ofs-size-run-when-icon);
-}
-
-.ofs-checkpoint-body {
-  display: flex;
-  flex-direction: column;
-  padding: var(--ofs-pad-run-until);
-  gap: var(--ofs-space-4);
-}
-
+/* What a task did on its way to a checkpoint. */
 .ofs-checkpoint-text {
   margin: 0;
   color: var(--ofs-ink-800);
@@ -467,7 +389,7 @@
 .ofs-checkpoint-stats {
   display: flex;
   flex-wrap: wrap;
-  margin: 0;
+  margin: var(--ofs-space-3) 0 0;
   gap: var(--ofs-space-2);
 }
 
@@ -493,21 +415,6 @@
   font-weight: var(--ofs-text-card-title-weight);
   line-height: var(--ofs-line-single);
   overflow-wrap: anywhere;
-}
-
-.ofs-checkpoint-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  padding-block-start: var(--ofs-space-3);
-  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
-  gap: var(--ofs-space-2);
-}
-
-/* On a line of its own: beside three buttons it would push the main one under the others. */
-.ofs-checkpoint-beside {
-  flex: 1 0 100%;
 }
 
 /* A blueprint's checkpoints, in the panel beside its drawing. */

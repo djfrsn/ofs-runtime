@@ -49,6 +49,7 @@ import { routes as fileChangeRoutes } from "./api/file-change.js";
 import { routes as stepsAheadRoutes } from "./api/steps-ahead.js";
 import { routes as headlineRoutes } from "./api/headlines.js";
 import { routes as loopFormRoutes } from "./api/loop-form.js";
+import { routes as planRoutes } from "./plans/route.js";
 
 interface RouteRequest {
   ctx: UiContext;
@@ -119,6 +120,7 @@ const ROUTES: readonly Route[] = [
   ...stepsAheadRoutes,
   ...headlineRoutes,
   ...loopFormRoutes,
+  ...planRoutes,
 ];
 
 export function matchRoute(

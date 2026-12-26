@@ -11,6 +11,8 @@ const COMMAND = { name: "say", action: "write to a task" } as const;
 
 export interface SayFlags {
   to?: string;
+  /** `--after-turn`: hold the message until the worker's turn has ended. */
+  afterTurn?: boolean;
   json?: boolean;
   /** `--as <delegate>`: write as a delegate this machine declares, not as a person. */
   as?: string;
@@ -29,6 +31,7 @@ export function sayAction(
     const named = await taskIdOf(runtime, taskId, runtime);
     const message: Parameters<typeof sendMessage>[2] = { text: words };
     if (opts.to !== undefined) message.to = opts.to;
+    if (opts.afterTurn === true) message.way = "after-turn";
     const sent = await (giver.delegate === undefined
       ? sendMessage(runtime, named, message, giver)
       : sendMessageAsDelegate(runtime, named, message, giver));
@@ -43,8 +46,12 @@ export function sayAction(
       });
       return EXIT.ok;
     }
+    const goes =
+      opts.afterTurn === true
+        ? "it is held while a turn of that worker runs, and goes with its next prompt"
+        : "it goes into a turn that runs now where the agent can take it, else with that worker's next prompt";
     io.stdout(
-      `message logged for ${sent.worker} of ${taskName(task.id, task.ticket, task.name)} in ${task.factory.name}${asDelegateText(opts.as)}\n  it goes into a turn that runs now where the agent can take it, else with that worker's next prompt\n  see whether it was delivered: ofs show ${task.id}\n`,
+      `message logged for ${sent.worker} of ${taskName(task.id, task.ticket, task.name)} in ${task.factory.name}${asDelegateText(opts.as)}\n  ${goes}\n  see whether it was delivered: ofs show ${task.id}\n`,
     );
     return EXIT.ok;
   });

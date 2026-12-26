@@ -29,11 +29,12 @@ export function newCliBuildRoot(): string {
 
 function packageFiles(dir: string): void {
   copyFileSync(join(REPO, "package.json"), join(dir, "package.json"));
-  symlinkSync(
-    join(REPO, "schemas"),
-    join(dir, "schemas"),
-    process.platform === "win32" ? "junction" : "dir",
-  );
+  for (const shipped of ["schemas", "defaults"])
+    symlinkSync(
+      join(REPO, shipped),
+      join(dir, shipped),
+      process.platform === "win32" ? "junction" : "dir",
+    );
 }
 
 function mainOf(root: string, variant: Variant): string {

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `factory/land/queue.mjs`, run as the program a command stage runs, with a fake `gh` on the PATH:
  * one step a run, decided from the pull request as the forge describes it and from the time the

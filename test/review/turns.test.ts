@@ -340,6 +340,7 @@ it("one reviewer is chosen, recorded and waited for as before (AC6)", async () =
     "independence",
     "model",
     "role",
+    "rules",
     "visit",
   ]);
   const [limited] = await f.payloads(id, "turn.limited");

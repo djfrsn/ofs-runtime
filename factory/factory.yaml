@@ -130,7 +130,9 @@ blueprint:
         shell: sh
         command: >-
           npm ci --no-audit --no-fund --prefix app &&
-          { npm ci --no-audit --no-fund || npm ci --no-audit --no-fund --ignore-scripts; }
+          { npm ci --no-audit --no-fund ||
+          { echo 'The install with the build failed: installing without the build.' &&
+          npm ci --no-audit --no-fund --ignore-scripts; }; }
         timeoutSeconds: 900
   start:
     to: implement

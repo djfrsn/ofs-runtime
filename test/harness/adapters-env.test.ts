@@ -1,3 +1,4 @@
+// @module-tag protection
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -100,7 +101,6 @@ describe("resolveAdapters", () => {
         loadSession: true,
         permissionRequests: true,
         mcp: { stdio: true, http: false, sse: false },
-        hooks: [],
       },
       systemPrompt: "prompt",
     });

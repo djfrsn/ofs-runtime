@@ -1,7 +1,8 @@
 /**
  * A person's messages into a turn that is running (docs/execution.md, "A person's message to a
  * running task"). `ofs say` only writes to the log, usually from another process, so while a turn
- * runs its runner looks there, and hands what waits for the worker to the agent.
+ * runs its runner looks there, and hands what waits for the worker to the agent. A message sent to
+ * be held until the turn ends (`after-turn`) is left there for the worker's next prompt.
  *
  * Nothing is written here: the turn's step commits `message.delivered` for what the agent took. A
  * message it did not take waits on in the log, and a runner that dies before the commit leaves it
@@ -72,7 +73,7 @@ export class TurnMessages {
     const { store, taskId, worker } = this.ask;
     try {
       return pendingMessages(store, taskId, worker).filter(
-        ({ id }) => !this.has.has(id),
+        ({ id, payload }) => payload.way !== "after-turn" && !this.has.has(id),
       );
     } catch {
       // The store may be busy: the next look reads it again.

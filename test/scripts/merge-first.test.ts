@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /**
  * The programs that read what the forge and the runtime recorded: the newest tested commit, the
  * trial's numbers, and the batch of small findings (docs/delivery.md, "After the merge", "The trial"
@@ -155,9 +156,16 @@ it("AC11: scripts/merge-first-trial.mjs prints the tasks after the change beside
   const runs: MadeRun[] = [
     { id: 1, sha: sha("a"), at: at(-100) },
     { id: 2, sha: sha("b"), at: at(-90), red },
-    { id: 3, sha: sha("c"), at: at(-50) },
-    { id: 4, sha: sha("d"), at: at(20), red },
-    { id: 5, sha: sha("e"), at: at(30) },
+    // It built nothing, so it does not show that the test passes.
+    {
+      id: 3,
+      sha: sha("f"),
+      at: at(-70),
+      red: [{ job: "windows-tests (3)", step: "Run ./.github/actions/setup" }],
+    },
+    { id: 4, sha: sha("c"), at: at(-50) },
+    { id: 5, sha: sha("d"), at: at(20), red },
+    { id: 6, sha: sha("e"), at: at(30) },
   ];
   const list = (workflow: string, from: number, to: number, of: MadeRun[]) => ({
     match: [
@@ -170,9 +178,9 @@ it("AC11: scripts/merge-first-trial.mjs prints the tasks after the change beside
     "scripts/merge-first-trial.mjs",
     ["--since", at(0)],
     [
-      list("ci.yml", -120, -20, runs.slice(0, 3)),
+      list("ci.yml", -120, -20, runs.slice(0, 4)),
       list("browser.yml", -120, -20, []),
-      list("ci.yml", 5, 65, runs.slice(3)),
+      list("ci.yml", 5, 65, runs.slice(4)),
       list("browser.yml", 5, 65, []),
       ...forge({ main: runs }),
     ],
@@ -197,12 +205,13 @@ it("AC11: scripts/merge-first-trial.mjs prints the tasks after the change beside
 | Minutes a task (median) | 60 | 30 |
 | Rounds a task (mean) | 2.5 | 1.5 |
 | Minutes main was red | 40 of 100 (40%) | 10 of 60 (17%) |
-| Failures found after a merge | 1 | 1 |
-| Minutes to mend one (median) | 40 | 10 |
+| Failures found after a merge | 2 | 1 |
+| Minutes to mend one (median) | 30 | 10 |
 
 Failures on main before:
 
 - ${sha("b").slice(0, 12)}: test/cli/greet.test.ts > it works: 40 minutes
+- ${sha("f").slice(0, 12)}: windows-tests: Run ./.github/actions/setup: 20 minutes
 
 Failures on main after:
 

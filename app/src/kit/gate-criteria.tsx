@@ -36,6 +36,7 @@ export const changesIn = (draft: CriteriaDraft) =>
 /** One criterion of the list: its words, or the field that changes them. */
 function Row(props: {
   readonly criterion: Criterion;
+  readonly unmet: boolean;
   readonly draft: CriteriaDraft;
   readonly onChange: (draft: CriteriaDraft) => void;
 }) {
@@ -79,6 +80,8 @@ function Row(props: {
       ) : (
         <>
           <span className="ofs-criterion-text">
+            {/* New words were judged by nobody. */}
+            {props.unmet && words === undefined && <b>Not met: </b>}
             {words ?? criterion.text}
             {state !== "kept" && (
               <span className="ofs-criterion-mark">· {state}</span>
@@ -148,6 +151,8 @@ export function CriteriaEdit(props: {
   /** Under the label: what an answer does with the changes. */
   readonly note: string;
   readonly list: readonly Criterion[];
+  /** The ids of those the last review found not met. */
+  readonly unmet?: readonly string[] | undefined;
   readonly draft: CriteriaDraft;
   readonly onChange: (draft: CriteriaDraft) => void;
 }) {
@@ -164,6 +169,7 @@ export function CriteriaEdit(props: {
           <Row
             key={criterion.id}
             criterion={criterion}
+            unmet={props.unmet?.includes(criterion.id) ?? false}
             draft={draft}
             onChange={onChange}
           />

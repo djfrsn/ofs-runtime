@@ -398,7 +398,7 @@ A change is **refused** when it:
 | `scorer` | changes a scorer (any field, the rubric, the threshold `passingScore`, `x-ofs.validation`, `x-improve`), adds or removes one, or changes `scorerDefaults` |
 | `benchmark` | changes a benchmark suite or task |
 | `improve` | changes `x-ofs.improve` (the thresholds) |
-| `review` | removes or changes a stage's `x-ofs.review`, or changes a worker's role (`x-role`, `x-ofs.role`) |
+| `review` | removes or changes a stage's `x-ofs.review` or the text of the rules file it names, or changes a worker's role (`x-role`, `x-ofs.role`) |
 | `risk` | changes `x-ofs.risk` in any way (a raise is a person's change too) |
 | `proof` | removes or changes `proofPlan` or `evidence`; turns `allowUnproven` on or `mutation` off; changes `proof.setup` |
 | `structure` | changes the blueprint's graph (stages, kinds, staffing, edges, `start`, nesting), an existing `outputSchema`, `x-ofs.sources`, `x-ofs.defaults.commit`, the repositories, code forges, foreman or resolved components; removes a staffed worker |

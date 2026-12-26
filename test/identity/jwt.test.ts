@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The JSON Web Token of an App identity (docs/delivery.md): its header, its claims and its
  * signature, checked against a key pair this test generates at run time. No key is committed.

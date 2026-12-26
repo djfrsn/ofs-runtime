@@ -48,6 +48,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DRIVERS, fetchTip, git, gitSaid, main as landDirect, plain, within } from "./direct.mjs";
+import { groupOf } from "./groups.mjs";
 import { answer, gh, isFailed } from "./queue.mjs";
 import {
   failuresOf,
@@ -204,19 +205,8 @@ function onceMore(run) {
 /** The groups whose failure takes a change back out (docs/quality.md). */
 const TAKES_BACK = new Set(["data", "protection"]);
 
-/** The question `which group is this test file in`; before its answer was on main: none is special. */
-async function groupQuestion() {
-  try {
-    return (await import(new URL("groups.mjs", import.meta.url).href)).groupOf;
-  } catch (error) {
-    if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
-    return () => "ordinary";
-  }
-}
-
 /** The group of each test file as the red commit has it: the task's worktree can be older. */
-async function groupsAt(commit, files) {
-  const groupOf = await groupQuestion();
+function groupsAt(commit, files) {
   const root = mkdtempSync(join(tmpdir(), "ofs-groups-"));
   try {
     return new Map(
@@ -234,9 +224,9 @@ async function groupsAt(commit, files) {
 }
 
 /** The failures that take a change back out, each with the `why` of it. */
-async function weighty(commit, failures) {
+function weighty(commit, failures) {
   const files = [...new Set(failures.flatMap(({ file }) => file ?? []))];
-  const groups = await groupsAt(commit, files);
+  const groups = groupsAt(commit, files);
   return failures.flatMap((failure) => {
     if (failure.build) return [{ ...failure, why: "main does not build or start" }];
     const group = groups.get(failure.file);
@@ -476,7 +466,7 @@ async function mend(env, at) {
   if (tip === undefined) return wait(`${at.base} could not be fetched from ${at.remote}, asking again`);
   if (!within(about.red, tip))
     throw new Error(`${at.base} does not hold ${about.red} any more; cancel this task`);
-  const heavy = twice ? await weighty(about.red, failures) : [];
+  const heavy = twice ? weighty(about.red, failures) : [];
   const found = landingOf(env, about, heavy.length > 0 ? heavy : failures, heavy.length > 0);
   if (found.waiting !== undefined) return found;
 

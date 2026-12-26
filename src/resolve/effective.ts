@@ -18,6 +18,7 @@ import {
   stringList,
 } from "../load/json.js";
 import { repoIndex } from "../load/rules/repos.js";
+import { loadReviewRules } from "../review/rules.js";
 import { normaliseScope } from "./blueprint.js";
 import {
   buildExtendingWorker,
@@ -82,6 +83,8 @@ export function buildEffective(
       const root = normaliseScope("root", expanded.root, "/blueprint", {
         readPromptFile: (path, pointer) =>
           loadPromptFile(loaded.root, path, file, pointer, diagnostics),
+        readReviewRules: (path, pointer) =>
+          loadReviewRules(loaded.root, path, { file, pointer }, diagnostics),
       });
       markImported(root, expanded.origin);
       staffSharedWorkers(root, expanded, workers, ctx);

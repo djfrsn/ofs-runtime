@@ -2124,8 +2124,8 @@ not answer fails the poll, which is tried again at its next due time (870).
 | Main does not build or start, a test of the group `data`, or one of the group `protection`; twice on main, and not on the commit before the landing | `revert`: the landing's revert goes to `deliver` and lands. Nobody is asked, and no review reads it |
 | Anything else, and those above when one of the conditions does not hold or the revert conflicts | `fix`: the change stays. An implementer gets the landing and the errors, and the repair is reviewed and lands like any change |
 
-The group of a test file is the answer of `groupOf` in `factory/land/groups.mjs`. While that file is not
-there, no test is of a special group, and only a main that does not build or start takes a change out.
+The group of a test file is the one it [names](quality.md#a-test-file-names-its-group), as the red commit
+has it. One that names none is ordinary.
 
 **Fixing forward has no time limit.** Other changes go on landing. Where the test is wrong and not the
 change, the repair corrects the test, or deletes it when it only pins down an old detail.

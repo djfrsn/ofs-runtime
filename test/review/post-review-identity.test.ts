@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The identity a posted review acts as (docs/review.md): one identity makes a comment review,
  * two identities make the verdict's own event, the token reaches the one `gh` process and nothing

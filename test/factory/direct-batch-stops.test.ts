@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What stops a batch of `factory/land/direct.mjs` halfway (`LAND_BATCH`): a change that goes away
  * while it is checked, a landing that is killed, and a task that mends the base and goes first.

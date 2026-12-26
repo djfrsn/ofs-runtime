@@ -71,7 +71,7 @@ describe("addresses", () => {
       expect(left).toBe(60);
       await link.click();
       // A link forward: another page, at its top.
-      await page.locator(".ofs-gate").first().waitFor();
+      await page.locator(".ofs-question").first().waitFor();
       expect(pathOf(page)).toMatch(new RegExp(`/tasks/${task}$`));
       expect(await top()).toBe(0);
       await page.goBack();

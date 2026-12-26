@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The credential scrub of a delivery (docs/delivery.md): the user information of a URL, and the
  * exact token and JSON Web Token of a `gh` run made as a named identity. The runner of `gh`

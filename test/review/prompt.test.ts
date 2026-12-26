@@ -9,7 +9,9 @@ import {
   readReviewContext,
   type LooseEvent,
 } from "../../src/review/evidence.js";
-import { REVIEW_BRIEF, reviewPrompt } from "../../src/review/prompt.js";
+import { reviewBrief } from "../../src/review/judge.js";
+import { reviewPrompt } from "../../src/review/prompt.js";
+import { defaultReviewRules } from "../../src/review/rules.js";
 
 const BASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
@@ -210,7 +212,7 @@ describe("the review prompt", () => {
       protocol: "PROTOCOL",
     });
     const at = (s: string) => prompt.indexOf(s);
-    expect(at(REVIEW_BRIEF)).toBeGreaterThan(0);
+    expect(at(reviewBrief(defaultReviewRules()))).toBeGreaterThan(0);
     expect(at("Assume the change is wrong")).toBe(-1);
     expect(at("For each acceptance criterion decide")).toBeGreaterThan(0);
     const order = [

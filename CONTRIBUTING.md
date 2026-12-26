@@ -63,6 +63,7 @@ By name; the row of a new folder goes in its place, not at the end.
 | Folder | What |
 | --- | --- |
 | `bombadil/` | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |
+| `defaults/` | Files the runtime ships as defaults, which a factory may replace: the rules of a review ([`docs/review.md`](docs/review.md#what-the-rules-decide)) |
 | `guarantees/`, `guarantees.yaml`, `stress/` | The checker of an application's guarantees, this repository's own, and the scenarios that test them under load, run once a day ([`docs/stress.md`](docs/stress.md)) |
 | `plugin/` | The Claude Code integration and its eval suite |
 | `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |

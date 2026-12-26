@@ -6,8 +6,8 @@
  *
  * A request never composes a path. The listing is what the loader itself reads to build the
  * factory (`readFactoryTree`: the factory file, every worker, scorer, automation, runner, webhook,
- * benchmark suite and task, and the skill files) plus the prompt files its blueprint names, each
- * under the relative name the runtime knows it by. `?name=` is looked up in that listing by exact
+ * benchmark suite and task, and the skill files) plus the prompt files and the review rules its
+ * blueprint names, each under the relative name the runtime knows it by. `?name=` is looked up in that listing by exact
  * match, and only a name found there reaches the disk, as the listing wrote it. So `..`, an
  * absolute path, a file of the folder that defines nothing, and any other name are the same 404.
  *
@@ -24,6 +24,7 @@ import { isObject, isString } from "../../../load/json.js";
 import { type FactoryTree, readFactoryTree } from "../../../load/loader.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { insideRoot } from "../../../resolve/prompt-file.js";
+import { reviewRulesPath } from "../../../review/rules.js";
 import type { UiContext } from "../context.js";
 import { mapRoot } from "../factory-map.js";
 import { HttpError } from "../http.js";
@@ -56,14 +57,16 @@ function entry(ctx: UiContext, id: string): RegisteredFactory {
   return found;
 }
 
-/** The prompt files the factory's own blueprint names, as the resolver would read them. */
-function promptFiles(tree: FactoryTree): string[] {
+/** The prompt and rules files the factory's own blueprint names, as the resolver would read them. */
+function stageFiles(tree: FactoryTree): string[] {
   const names: string[] = [];
   walkRawStages(tree.factory?.data["blueprint"], "/blueprint", ({ stage }) => {
     const prompt = stage["prompt"];
     const file = isObject(prompt) ? prompt["file"] : undefined;
-    const name = isString(file) ? insideRoot(file) : undefined;
-    if (name !== undefined) names.push(name);
+    for (const path of [file, reviewRulesPath(stage)]) {
+      const name = isString(path) ? insideRoot(path) : undefined;
+      if (name !== undefined) names.push(name);
+    }
   });
   return names;
 }
@@ -87,7 +90,7 @@ function namesOf(tree: FactoryTree): Map<string, FactoryFileKind> {
     for (const task of tasks)
       add(`benchmarks/${suite}/tasks/${task}.yaml`, "benchmark");
   }
-  for (const name of promptFiles(tree)) add(name, "stage");
+  for (const name of stageFiles(tree)) add(name, "stage");
   for (const name of tree.present.runners)
     add(`runners/${name}.yaml`, "runner");
   for (const name of tree.present.webhooks)

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The copy of a commit is verified against the commit before it is reused (427): an
  * edit that keeps a file's size, or a file added to the copy, makes the copy be rebuilt from git

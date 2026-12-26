@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * A runner that returns after another took its task over, or after a person cancelled it: the
  * reference schedule of section 1 of docs/design/runtime-verification.md and its variants. The

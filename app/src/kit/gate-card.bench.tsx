@@ -9,9 +9,7 @@ import {
   AnswerCards,
   AnswerRefused,
   GateActions,
-  GateCard,
-  GateOutput,
-  GateText,
+  GateForm,
   HoldCard,
   HoldText,
   LockedNote,
@@ -59,15 +57,10 @@ function Criteria(props: { readonly draft: CriteriaDraft }) {
 
 const criteria = (name: string, draft: CriteriaDraft): BenchState => ({
   name: `criteria in the form: ${name}`,
-  draw: (surface) => (
-    <GateCard
-      name={`criteria-${name}-${surface}`}
-      after="review"
-      waiting="12m"
-      since="10:30"
-    >
+  draw: () => (
+    <GateForm>
       <Criteria draft={draft} />
-    </GateCard>
+    </GateForm>
   ),
 });
 
@@ -148,51 +141,19 @@ function Sent(props: {
 const sent = (state: "rest" | "sending" | "refused" | "off"): BenchState => ({
   name: `gate the page answers: ${state}`,
   draw: (surface) => (
-    <GateCard
-      name={`ship-${state}-${surface}`}
-      after="review"
-      waiting="12m"
-      since="10:30"
-    >
-      <GateText label="The gate asks" text="Ship this change?" />
+    <GateForm>
       <Sent state={state} gate={`ship-${state}-${surface}`} />
-    </GateCard>
+    </GateForm>
   ),
 });
 
 const GATE_CARD_STATES: readonly BenchState[] = [
   {
-    name: "gate",
-    draw: (surface) => (
-      <GateCard
-        name={`ship-${surface}`}
-        after="review"
-        waiting="12m"
-        since="10:30"
-      >
-        <GateText label="The gate asks" text="Ship this change?" />
-        <GateOutput from="review" more="Open full output">
-          <p>Nothing blocks.</p>
-        </GateOutput>
-        <Choice options={["approve", "reject"]} />
-      </GateCard>
-    ),
-  },
-  {
-    name: "gate, long text",
-    draw: (surface) => (
-      <GateCard
-        name={`${UNBROKEN}-${surface}`}
-        after={UNBROKEN}
-        waiting="12m"
-        since="10:30"
-      >
-        <GateText label="The gate asks" text={LONG} />
-        <GateOutput from={UNBROKEN} more="Open full output">
-          <p>{LONG}</p>
-        </GateOutput>
+    name: "long text",
+    draw: () => (
+      <GateForm>
         <Choice options={[UNBROKEN, LONG, "no"]} />
-      </GateCard>
+      </GateForm>
     ),
   },
   sent("rest"),
@@ -215,5 +176,5 @@ const GATE_CARD_STATES: readonly BenchState[] = [
 
 export const SECTIONS: readonly BenchSection[] = [
   // After the parts of Metrics, where it stood in the list.
-  { id: "gate-card", title: "GateCard", order: 398, states: GATE_CARD_STATES },
+  { id: "gate-card", title: "GateForm", order: 398, states: GATE_CARD_STATES },
 ];

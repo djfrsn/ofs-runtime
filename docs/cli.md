@@ -84,6 +84,10 @@ means here: it marks a task a person finished by hand (next section, decision 33
 argument shaped like a task id (`t-k3m9qa`) is a task; anything else is a factory folder, and a
 folder whose own name looks like a task id is named as a path (`./t-k3m9qa`).
 
+`ofs resolve <dir> --review-rules <file>` prints no factory: it writes the default rules of a review
+to that new file of the folder, to be edited ([`review.md`](review.md#your-own-rules)). A file that is
+there is left as it is, with exit 2.
+
 ### `ofs resolve <task> --note "<text>" [--commit <sha>] [--as <delegate>] [--json]`
 
 Records that **a person finished this task's work themselves**: the factory stopped — at the
@@ -354,7 +358,8 @@ variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it check
 version, that `git` runs, which agent the runtime chose and why (on the `config` line:
 `harness: codex (detected: CODEX_API_KEY is set)`, the name of the variable and never its value;
 a further agent whose variable is set and that cannot be used is named as not used; a chosen name
-that is no adapter of this machine, and OpenCode chosen without `OFS_OPENCODE_MODEL`, are failures), that each adapter's command is installed (a missing
+that is no adapter of this machine is a failure), whether an old variable that chose the agent is still set, a
+warning with what to write in its place ([`removed.md`](removed.md)), that each adapter's command is installed (a missing
 adapter that no factory uses is a warning: one signed-in agent is enough), that each registered factory is still valid and
 runnable here, and that each of its repositories has a checkout that is a git work tree.
 A factory that declares a delivery (`x-ofs.deliver`) gets one line more, `<factory> delivery`:
@@ -440,7 +445,7 @@ does not stop the others; an adapter whose program was not found is left out, be
 above it already says so. When the adapter that fails is the harness the runtime chose with no
 variable of yours naming it (the default, or a `defaultHarness` line in the config) and another
 agent's program is installed here, the line adds that one signed-in agent is enough and the line
-that makes that agent the one used: `OFS_DEFAULT_HARNESS=<agent>` in `$OFS_HOME/.env`. `--offline`, for a machine with no network,
+that makes that agent the one used: `OFS_HARNESSES=<agent>` in `$OFS_HOME/.env`. `--offline`, for a machine with no network,
 skips the whole check, and with it every other check that leaves this machine (the table
 above).
 
@@ -2283,6 +2288,9 @@ or not met ([`review.md`](review.md#measuring-reviewers-ofs-bench-reviewers)).
 $ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --config sonnet --repeat 3
 ```
 
+`--rules <file>` judges by a file of review rules, as a stage with `x-ofs.review.rules` does
+([`review.md`](review.md#your-own-rules)); without it, by the default ones.
+
 `--keys <dir>` scores the `--case-dir` cases that have an answer key, `<dir>/<case>/key.json`: which
 planted defects were caught and blocked on, minor ones that were blocked on, false alarms on a clean
 change, and findings that match no defect. A `key.json` in a case directory, or in the repository
@@ -2955,7 +2963,7 @@ are void because the policy was edited since.
 
 ## Writing to a running task
 
-### `ofs say <task> [--to <worker>] <words> [--as <delegate>] [--json]`
+### `ofs say <task> [--to <worker>] [--after-turn] <words> [--as <delegate>] [--json]`
 
 Sends your words to an agent of a task that has not ended. Quote them as one argument; they reach
 the agent exactly as you typed them. A delegate's words reach it with each line quoted by `>`.
@@ -2963,6 +2971,7 @@ the agent exactly as you typed them. A delegate's words reach it with each line 
 ```sh
 ofs say t-x7cw2p "Keep the old flag as well."
 ofs say X-search --to reviewer "The slow query is known; look at the rest."
+ofs say t-x7cw2p --after-turn "When this is done, add a line to the changelog."
 ```
 
 - `<task>` is a task id, or a ticket key of the factory the current directory chooses.
@@ -2973,6 +2982,9 @@ ofs say X-search --to reviewer "The slow query is known; look at the rest."
   and OpenCode can), the words reach it during that turn, after the step it is at. Otherwise they go
   out with that worker's next prompt: a turn of its stage that runs ends first, and the runtime then
   asks one more turn in the same visit before it accepts the stage's result ([`execution.md`](execution.md#a-persons-message-to-a-running-task)).
+- `--after-turn` holds the message until the worker's turn has ended: a turn that runs does not get
+  it, whatever the agent can take. It then goes out as to an agent that takes none during a turn: with
+  that worker's next prompt, which is one more turn in the same visit when a turn of its stage ran.
 - A message to a worker that gets no further turn before the task ends is never delivered.
   `ofs show` says so.
 - `--json` prints `id` (of the `message.sent` event), `at`, `task`, `to` and `sessionKey`.
@@ -2986,7 +2998,7 @@ It is also refused for a task that has ended, for blank words and for a worker t
 have. Every refusal exits with 2 and logs nothing.
 
 `ofs show <task>` prints the thread of each conversation a person or a delegate wrote into: the
-messages word for word, each with whether it was delivered, when, and whether that was during a turn, and one line per turn with the start of the agent's
+messages word for word, each with whether it was delivered (and of one that waits, whether it is held until the turn ends), when, and whether that was during a turn, and one line per turn with the start of the agent's
 reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.
 
 ## How far a task runs: `ofs answer --to`
@@ -3019,7 +3031,7 @@ longer ahead: no way leads from here to it (or, for a checkpoint the task has no
 listed after it), or the task has been there and the factory does not say that this answer leads
 back. The message says which, the gate stays open and nothing is recorded. `--to` does not go with
 `--as`: only a person says how far a task runs. All of the rules: [`execution.md`](execution.md#running-to-a-checkpoint).
-The control room's form of a gate takes the same target, under **Then run until** ([`ui/task.md`](ui/task.md)).
+The control room's form of a gate takes the same target, in the row **Run until** ([`ui/task.md`](ui/task.md)).
 
 ## The work pool
 
@@ -3139,7 +3151,7 @@ What was found in its change after the merge is recorded with another command, `
 
 Records what was done, in words, for a task in any status, one that runs included.
 The words are required, except for a [take](#a-take). No agent is sent them: to write to an agent, use
-[`ofs say`](#ofs-say-task---to-worker-words---as-delegate---json).
+[`ofs say`](#ofs-say-task---to-worker---after-turn-words---as-delegate---json).
 
 ```sh
 ofs note X-search "reran the Windows check by hand" --kind rerun

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `factory/land/queue.mjs` when the checks of the pull request's newest commit failed: the forge
  * runs the failed jobs again once for a commit, and whether it did is read from the forge (a run

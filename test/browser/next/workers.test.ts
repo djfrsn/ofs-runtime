@@ -192,7 +192,9 @@ describe("a long worker name in the top bar", () => {
       await page.setViewportSize({ width: 700, height: 900 });
       await page.locator(".kit-worker-head-name").waitFor();
       await settled(page);
-      const name = page.locator('.shell-crumb[aria-current="page"]');
+      const name = page.locator(
+        '.shell-crumb[aria-current="page"] > span:first-child',
+      );
       const cut = await name.evaluate((crumb) => {
         const style = crumb.ownerDocument.defaultView?.getComputedStyle(crumb);
         return {
@@ -206,8 +208,11 @@ describe("a long worker name in the top bar", () => {
       expect(cut.more).toBeGreaterThan(0);
       const [runner] = await boxesOf(page, ".shell-runner");
       expect(cut.end).toBeLessThanOrEqual(runner?.x ?? 0);
-      // The whole name is in its title, for who points at it.
-      expect(await name.getAttribute("title")).toContain("does-not-fit");
+      // The whole name is there for who points at it.
+      await name.hover();
+      const tip = page.getByRole("tooltip");
+      await tip.waitFor();
+      expect(await tip.innerText()).toContain("does-not-fit");
     });
   });
 });

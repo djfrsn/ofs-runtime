@@ -30,24 +30,22 @@
 
 /* A long name is cut; the name of the page gives way last. */
 .shell-crumb {
-  overflow: hidden;
+  display: flex;
   min-width: 0;
   color: var(--ofs-ink-400);
   font: var(--ofs-text-card-title);
   font-weight: var(--ofs-text-body-weight);
-  text-overflow: ellipsis;
   white-space: nowrap;
   /* The ones before the last give way long before it does. */
   flex-shrink: 99;
 }
 
-.shell-crumb a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.shell-crumb a:hover {
-  color: var(--ofs-ink-900);
+/* The name itself is what is cut, so the ring of the keyboard around it is whole. */
+.shell-crumb > :is(a, span:first-child) {
+  overflow: hidden;
+  min-width: 0;
+  border-radius: var(--ofs-radius-xs);
+  text-overflow: ellipsis;
 }
 
 .shell-crumb[aria-current="page"] {
@@ -55,6 +53,17 @@
   flex: 0 1 auto;
   color: var(--ofs-ink-900);
   font-weight: var(--ofs-text-card-title-weight);
+}
+
+/* The way to a task begins with the word for its list, which stays: its title is what is cut. */
+.shell-crumb:first-child:has(> a) {
+  flex: none;
+}
+
+@container style(--ofs-bar-narrow: 1) {
+  .shell-crumb:first-child:has(> a) {
+    flex: 0 99 auto;
+  }
 }
 
 /* Where a page gives steps of its own, each is cut as it must be: its own name too. */
@@ -142,6 +151,47 @@
 /* What the page has in the bar. It keeps its place when the word that the page is paused comes. */
 .shell-top-own {
   flex: none;
+}
+
+/* The numbers of a factory stand in the line, and the way to the page gives way to them. */
+.shell-top-numbers {
+  flex: none;
+}
+
+/* They are short in a narrower window, and in a wider one while it says that the page is not live. */
+@container style(--ofs-bar-two: 1) {
+  .shell-top-numbers {
+    --ofs-trend-short: 1;
+  }
+}
+
+@container style(--ofs-bar-full: 1) {
+  .shell-live:not(:empty) ~ .shell-top-numbers {
+    --ofs-trend-short: 1;
+  }
+}
+
+/* Then a small window has no room for them: they may be old, and the state of the runner stays. */
+@container style(--ofs-bar-narrow: 1) {
+  .shell-live:not(:empty) ~ .shell-top-numbers {
+    display: none;
+  }
+}
+
+/* A sidebar opened by hand takes the room of a small window, and more is missing while it is paused. */
+@container style(--ofs-bar-least: 1) {
+  .shell-sidebar[data-rail="false"] ~ .shell-top > .shell-top-numbers {
+    display: none;
+  }
+}
+
+@container style(--ofs-bar-rail: 1) {
+  .shell-sidebar[data-rail="false"]
+    ~ .shell-top
+    > .shell-live:not(:empty)
+    ~ .shell-top-numbers {
+    display: none;
+  }
 }
 
 /* Where there is no room for all of it, the word that the page is not live is the one that stays. */
@@ -251,9 +301,11 @@
  * On a phone the bar is where the reader is and the runner: the factory over the name of the page,
  * with the steps between them left to the page's own way back. The version is in the settings, and
  * while the page does not follow the server the runner is its mark: what the bar says then has room.
+ * The numbers of a factory are on its Metrics page.
  */
 @container style(--ofs-phone: 1) {
-  .shell-version {
+  .shell-version,
+  .shell-top-numbers {
     display: none;
   }
 

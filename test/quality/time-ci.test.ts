@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The ceilings and the time steps of .github/workflows/ci.yml, and the ceiling of suspects.yml, are
  * what quality/pins/time.json says. The workflows cannot be read by the script

@@ -18,7 +18,7 @@ export interface Placed {
   readonly visit: number;
 }
 
-/** What has no visit of its own, as a gate or a message, came while the one before it was the last. */
+/** What has no visit of its own, as an answered gate or a message, came while the one before it was the last. */
 export function placedOf(entries: readonly Entry[]): readonly Placed[] {
   let visit =
     entries.map(visitOf).find((n): n is number => n !== undefined) ?? 1;
@@ -28,8 +28,8 @@ export function placedOf(entries: readonly Entry[]): readonly Placed[] {
   });
 }
 
-/** What waits for a person is on the timeline whatever came after it. */
-const waits = ({ kind }: Entry) => kind === "gate" || kind === "hold";
+/** What holds the task is on the timeline whatever came after it. */
+const holds = ({ kind }: Entry) => kind === "hold";
 
 /** The rows that are on the timeline, and those of earlier stages that are not. */
 export function splitAt(
@@ -39,7 +39,7 @@ export function splitAt(
   stages: Pick<ShownStages, "isOpen">,
 ) {
   const isShown = ({ entry, visit }: Placed) =>
-    visit >= from || stages.isOpen(visit) || waits(entry);
+    visit >= from || stages.isOpen(visit) || holds(entry);
   return {
     shown: placed.filter(isShown),
     earlier: placed.filter((one) => !isShown(one)),

@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * A task's stored state always matches its log, whatever happens to the task: histories are made
  * up by fast-check, played against the runtime (`task-history.ts`) and, when one breaks a rule, cut

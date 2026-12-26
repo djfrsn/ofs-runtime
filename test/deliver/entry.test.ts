@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Where a task may be started when the factory delivers (decision 296, docs/delivery.md): not at a
  * delivering stage, and not at a stage from which a delivering stage is reached without passing

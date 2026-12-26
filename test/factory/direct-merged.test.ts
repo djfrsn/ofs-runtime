@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * How a direct landing makes the forge show its pull request as merged (`factory/land/direct.mjs`,
  * docs/delivery.md, "Landing on the factory's own check"): the pull request's branch is at the

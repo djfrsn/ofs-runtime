@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The MCP server's code cannot reach the human-only modules: no module under `src/mcp` (nor the
  * `ofs mcp` command) imports `runtime/human.ts`, `exec/gates.ts`, `exec/interventions.ts` or

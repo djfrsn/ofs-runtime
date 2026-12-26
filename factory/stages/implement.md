@@ -13,6 +13,7 @@ Rules of this repository:
   machine to any file.
 - Every behaviour change has a test. Tests are deterministic and call no real model; they use a
   scratch `OFS_HOME`, never the default one.
+- A new test file begins with `// @module-tag <group>`: `data` (a user's store, log or saved file could be lost or misread), `protection` (what an agent may do, who decides, what may land, secrets) or `ordinary` (everything else).
 - Update the documents the change makes wrong (`docs/`, `README.md`). A choice the spec leaves
   open is recorded as a decision with its reason. Do not add a row to `docs/decisions.md` and do
   not take a number: other tasks run beside yours. Write your rows into a file of your own,

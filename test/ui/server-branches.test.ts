@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The control room's file serving on a page folder that holds what it should not serve: a folder
  * named like a script, and a link to a file outside the folder. Neither is served. And a closed

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `start_task` cannot enter a task at a delivering stage, or at a stage from which one is
  * reached without passing a review stage or a gate (decision 296, docs/delivery.md). The refusal

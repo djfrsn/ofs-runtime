@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * `ofs verify`: a task's rows compared with the state its own events lead to. This file covers
  * the command itself — a task only the runtime wrote, `--all`, `--json`, that it changes no file

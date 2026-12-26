@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * The control room is read-only by structure: it opens each state store and runtime.db with
  * SQLite's read-only flag, runs no migration, writes no file, reports a store it cannot read, and

@@ -1,6 +1,5 @@
 import type { Command } from "commander";
-import type { SourceFlags } from "../actions/resolve.js";
-import type { ResolveTaskFlags } from "../actions/resolve-task.js";
+import type { ResolveFlags } from "../actions/resolve.js";
 import type { CliCommand } from "../context.js";
 
 /** Adds `--source`, `--refresh` and `--offline` to a command. */
@@ -40,6 +39,10 @@ export const resolveCommand: CliCommand = {
         )
         .option("--json", "print the expanded factory, or the task, as JSON")
         .option(
+          "--review-rules <file>",
+          "a factory: write the default rules of a review to this new file of the factory, to edit",
+        )
+        .option(
           "--note <text>",
           "a task: why it counts as done (required, kept in the log)",
         )
@@ -59,14 +62,9 @@ export const resolveCommand: CliCommand = {
           "--as <delegate>",
           "a task: resolve as a delegate the machine config gives this command for the task's factory (`delegates.<name>.commands`)",
         ),
-    ).action(
-      async (
-        target: string,
-        opts: SourceFlags & ResolveTaskFlags & { json?: boolean },
-      ) => {
-        const { resolveAction } = await import("../actions/resolve.js");
-        await resolveAction(context, target, opts);
-      },
-    );
+    ).action(async (target: string, opts: ResolveFlags) => {
+      const { resolveAction } = await import("../actions/resolve.js");
+      await resolveAction(context, target, opts);
+    });
   },
 };

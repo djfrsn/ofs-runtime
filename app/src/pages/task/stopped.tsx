@@ -1,21 +1,22 @@
 /**
- * The card of a task that stopped at a checkpoint, in place of the plain card of the runtime's gate
- * there: what ran, what is ahead, and its two answers. `continue` goes on, with the target its
+ * A task that stopped at a checkpoint, in place of the plain question of the runtime's gate there:
+ * what ran, what is ahead, and its two answers. `continue` goes on, with the target its
  * button names; `iterate` runs the stage once more with a note. The form with every answer and
  * every target is one press away. Whether the session may answer is asked of the server, as at any
  * gate.
  */
 import { type ReactNode, useState } from "react";
-import { flushSync } from "react-dom";
 import { Button } from "../../kit/button.tsx";
-import { CheckpointCard } from "../../kit/checkpoint.tsx";
+import { StepsAhead, StopStats } from "../../kit/checkpoint.tsx";
 import { Command } from "../../kit/command.tsx";
 import { TextArea } from "../../kit/field.tsx";
 import { timeText } from "../../kit/format.ts";
-import { AnswerRefused, LockedNote, OffButton } from "../../kit/gate-card.tsx";
+import { AnswerRefused, OffButton } from "../../kit/gate-card.tsx";
 import { Dialog, DialogClose } from "../../kit/overlay.tsx";
+import { Question, QuestionRow } from "../../kit/question.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
 import { stageName } from "../../kit/stage-words.ts";
+import { answererSaid } from "./answer-form.tsx";
 import { type GateAnswer, useGateAnswer } from "./answer.ts";
 import {
   isLastStop,
@@ -27,9 +28,8 @@ import {
 import { useCheckpoints } from "./checkpoints.tsx";
 import { answerCommand } from "./commands.ts";
 import { gateDraft } from "./drafts.ts";
-import { GateNote, OpenGate } from "./gate.tsx";
-import { goTo, questionId } from "./question.ts";
-import type { OpenGateData, TaskData } from "./reads.ts";
+import { plural } from "./event-parts.ts";
+import { type GateProps, GateQuestion, LookingRow } from "./gate.tsx";
 import { toOf, withTarget } from "./run-until.tsx";
 
 interface Way {
@@ -119,13 +119,12 @@ function Iterate(props: {
   );
 }
 
-/** Under the buttons of a session that may not answer: the command of each, and the reason. */
+/** For a session that may not answer: the command of each answer. */
 const Commands = (props: {
   readonly gate: string;
   readonly ways: readonly Way[];
-  readonly reason: string;
 }) => (
-  <>
+  <QuestionRow label="Terminal" text={<code>ofs answer</code>}>
     {props.ways.map(({ to }) => (
       <Command
         key={to}
@@ -137,8 +136,7 @@ const Commands = (props: {
       look="quiet"
       command={answerCommand(`ofs answer ${props.gate} iterate`, "…")}
     />
-    <LockedNote text={props.reason} />
-  </>
+  </QuestionRow>
 );
 
 /** What the task did, in a sentence or two. */
@@ -171,21 +169,20 @@ const Did = (props: {
   );
 };
 
-function Stopped(props: {
-  readonly stop: StopData;
-  /** Where the answer sent it, which its way may not have passed. */
-  readonly target: string | undefined;
-  readonly gate: OpenGateData;
-  readonly task: TaskData;
-  readonly now: string;
-  readonly beside: ReactNode;
-}) {
-  const { stop, gate, task } = props;
+function Stopped(
+  props: GateProps & {
+    readonly stop: StopData;
+    /** Where the answer sent it, which its way may not have passed. */
+    readonly target: string | undefined;
+    readonly beside: ReactNode;
+  },
+) {
+  const { stop, gate, task, now } = props;
   const acting = useGateAnswer(gate, task);
   const { rights, refused, sending } = acting;
   /** What was pressed last: that button alone shows that its answer is being sent. */
   const [pressed, setPressed] = useState<string>();
-  const view = stopOf(stop, props.now);
+  const view = stopOf(stop, now);
   const ways = waysOf(stop, acting.delegate !== undefined);
   const noContinue = offFor(acting, "continue");
   const noIterate = offFor(acting, "iterate");
@@ -195,17 +192,33 @@ function Stopped(props: {
     acting.send(answer);
   };
   return (
-    <CheckpointCard
-      id={questionId(gate)}
-      name={view.name}
-      stopped={view.stopped}
+    <Question
+      label={`Reached checkpoint: ${view.name}`}
+      tone="stop"
+      title={
+        <>
+          Reached checkpoint <code>{view.name}</code>
+        </>
+      }
+      when={view.stopped}
       since={timeText(stop.stoppedAt)}
-      note={<GateNote gate={gate} now={props.now} />}
-      stats={view.stats}
-      ahead={view.ahead}
-      beside={props.beside}
+      steps={props.steps}
+      hidden={props.hidden}
+      focused={props.focused}
+      refused={
+        refused && (
+          <AnswerRefused
+            gate={view.name}
+            reason={refused.message}
+            // A box that is off has the commands in a row already.
+            command={rights?.may === false ? undefined : refused.command}
+          />
+        )
+      }
+      said={answererSaid(acting)}
       actions={
         <>
+          {props.beside}
           {noIterate === undefined ? (
             <Iterate
               stage={stop.stage}
@@ -233,7 +246,9 @@ function Stopped(props: {
                 loading={sending && pressed === to}
                 loadingLabel="Sending"
                 aria-disabled={sending || undefined}
-                onClick={() => give(to, { choice: "continue", ...toOf(to) })}
+                onClick={({ detail }) => {
+                  if (detail < 2) give(to, { choice: "continue", ...toOf(to) });
+                }}
               >
                 {text}
               </Button>
@@ -241,59 +256,55 @@ function Stopped(props: {
           })}
         </>
       }
-      under={
-        <>
-          {refused !== undefined && (
-            <AnswerRefused
-              gate={view.name}
-              reason={refused.message}
-              // A card that is off has the commands under it already.
-              command={rights?.may === false ? undefined : refused.command}
-            />
-          )}
-          {rights?.may === false && (
-            <Commands gate={gate.id} ways={ways} reason={rights.reason} />
-          )}
-        </>
-      }
     >
-      <Did
-        stop={stop}
-        target={props.target}
-        ran={view.ran}
-        known={view.ranKnown}
-      />
-    </CheckpointCard>
+      <LookingRow gate={gate} now={now} />
+      <QuestionRow
+        label="Ran"
+        text={view.ran}
+        end={plural(stop.filesChanged, "file")}
+      >
+        <StopStats stats={view.stats}>
+          <Did
+            stop={stop}
+            target={props.target}
+            ran={view.ran}
+            known={view.ranKnown}
+          />
+        </StopStats>
+      </QuestionRow>
+      {view.ahead.length === 0 ? (
+        <QuestionRow label="Still ahead" text="No further stage is known" />
+      ) : (
+        <QuestionRow
+          label="Still ahead"
+          text={view.ahead
+            .map(({ kind, name }) =>
+              kind === "stage" ? stageName(name) : name,
+            )
+            .join(", ")}
+        >
+          <StepsAhead ahead={view.ahead} />
+        </QuestionRow>
+      )}
+      {rights?.may === false && <Commands gate={gate.id} ways={ways} />}
+    </Question>
   );
 }
 
-/** A gate that waits: the card of the checkpoint the task stopped at, or else the gate's own. */
-export function WaitingGate(props: {
-  readonly gate: OpenGateData;
-  readonly task: TaskData;
-  readonly now: string;
-}) {
-  const { gate, task, now } = props;
+/** A gate that waits: the checkpoint the task stopped at, or else the gate as it asks. */
+export function WaitingGate(props: GateProps) {
+  const { gate, task } = props;
   const { stop, runTo } = useCheckpoints(task);
   const [whole, setWhole] = useState(false);
   if (whole || stop?.gateId !== gate.id)
-    return <OpenGate gate={gate} task={task} now={now} />;
+    return <GateQuestion {...props} focused={props.focused || whole} />;
   return (
     <Stopped
+      {...props}
       stop={stop}
       target={runTo?.to}
-      gate={gate}
-      task={task}
-      now={now}
       beside={
-        <Button
-          look="link"
-          onClick={() => {
-            // Drawn at once, so that the focus has the form to go to.
-            flushSync(() => setWhole(true));
-            goTo(gate);
-          }}
-        >
+        <Button look="link" onClick={() => setWhole(true)}>
           Every answer and target
         </Button>
       }

@@ -8,6 +8,8 @@ import type { Query, QueryClient } from "@tanstack/react-query";
 /** What a change is of. */
 type LiveKind =
   | "tasks"
+  /** That a task ended, for what counts only those that did. */
+  | "ends"
   | "gates"
   | "proposals"
   | "polls"
@@ -15,6 +17,8 @@ type LiveKind =
   | "plugins"
   /** Its benchmark runs and the checks of its benchmark tasks, which have a store of their own. */
   | "bench"
+  /** The branches its plan, and what landed of it, are read from. */
+  | "plans"
   /** Which factories there are and what their files say: marked only with everything. */
   | "factories"
   | `task:${string}`

@@ -43,6 +43,10 @@ export function createBenchReviewersCommand(
           "review each case this many times per configuration (default 1)",
         )
         .option(
+          "--rules <file>",
+          "judge by this file of review rules, as a stage with x-ofs.review.rules does (default: the rules ofs ships)",
+        )
+        .option(
           "--suite <dir>",
           "directory with cases.yaml and configs.yaml (default: the suite shipped with ofs)",
         )

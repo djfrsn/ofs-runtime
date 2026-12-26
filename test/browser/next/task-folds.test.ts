@@ -65,10 +65,10 @@ describe("the lists of a task's page", () => {
           `/workbench/shell?state=task/${state}`,
           async (page) => {
             await opened(page, width);
-            // The newest row alone is open: of this state it is one that folds.
+            // The newest row alone is open: of these states it is one that folds.
             expect(
               await page.locator('.ofs-line-fold[data-open="true"]').count(),
-            ).toBe(state === "step-in-note" ? 1 : 0);
+            ).toBe(["step-in-note", "review-loop"].includes(state) ? 1 : 0);
             await shot(page, `${state}-closed-${look}`);
             expect(await axeFinds(page)).toEqual([]);
             expect(await wider(page)).toEqual([]);
@@ -201,9 +201,12 @@ describe("a review at a glance", () => {
             ["Medium", "One reviewer, on its usual model."],
             ["High", "It changes package.json, which this factory lists"],
           ] as const) {
-            const bars = page.getByRole("img", {
-              name: new RegExp(`^${level} risk\\. `),
-            });
+            // A review is named in what the task asks too.
+            const bars = page
+              .getByRole("region", { name: "Timeline" })
+              .getByRole("img", {
+                name: new RegExp(`^${level} risk\\. `),
+              });
             if (level === "Low") await bars.focus();
             else await bars.hover();
             const words = page.getByRole("tooltip");

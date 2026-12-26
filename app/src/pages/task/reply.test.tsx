@@ -106,7 +106,6 @@ test("a refusal leaves the words and says the server's own, once, with the comma
 test("where nothing can be sent the box is off and says why, from the server", async () => {
   for (const [state, why] of [
     ["complete", "task t-done1 is already completed"],
-    ["fields-absent", "does not say whether this task takes a message"],
   ] as const) {
     await open(state);
     expect([state, words().readOnly]).toEqual([state, true]);
@@ -156,7 +155,6 @@ test("the box says when a message reaches the worker, by where the task stands",
       "message-sent",
       "Goes into the turn under way where the agent can take it",
     ],
-    ["waiting", "if the task gives it one."],
     ["message-no-runner", "No runner is alive"],
   ] as const) {
     await open(state);

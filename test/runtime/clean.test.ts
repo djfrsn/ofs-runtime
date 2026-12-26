@@ -1,3 +1,4 @@
+// @module-tag data
 /** `ofs clean`: removes the worktrees of finished tasks only; branches, state and log stay. */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

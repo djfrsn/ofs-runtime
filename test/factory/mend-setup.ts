@@ -73,12 +73,9 @@ export interface Mending {
   asked: () => string[];
 }
 
-/** A test names its group in its first line here; the real answer is `groups.mjs`'s own. */
-const GROUPS = `import { readFileSync } from "node:fs";
-import { join } from "node:path";
-export const groupOf = (file, root) =>
-  /^\\/\\/ (data|protection)$/m.exec(readFileSync(join(root, file), "utf8"))?.[1] ?? "ordinary";
-`;
+/** The text of a test file of this group. In two parts: Vitest reads the tag anywhere in a file. */
+export const tagged = (group: string): string =>
+  `// @module${"-tag"} ${group}\n`;
 
 function makeMending(): Mending & { cleanUp: () => void } {
   const dir = mkdtempSync(join(tmpdir(), "ofs-test-mending-"));
@@ -88,7 +85,6 @@ function makeMending(): Mending & { cleanUp: () => void } {
   worktreeAgain(at.work, tree, "task");
   const land = join(dir, "scripts", "land");
   cpSync(LAND, land, { recursive: true });
-  writeFileSync(join(land, "groups.mjs"), GROUPS);
 
   const bin = join(dir, "ofs-bin");
   mkdirSync(bin);

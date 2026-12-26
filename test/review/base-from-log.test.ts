@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The review diff and the risk tier take the task's base from its log (decision 235): an
  * implementer that points the workspace manifest at a base that already holds its change cannot

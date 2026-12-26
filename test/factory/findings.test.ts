@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /**
  * How the smaller findings are handed on (`factory/poll/findings.mjs`; docs/delivery.md, "The smaller
  * findings"): what of a task's log counts, when a batch starts, and that nothing is in two of them.

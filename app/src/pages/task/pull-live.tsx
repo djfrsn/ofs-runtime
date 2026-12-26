@@ -88,7 +88,7 @@ function Rows(props: {
 }
 
 /** The rows a person looks at, and under them what is folded into a count. */
-function Listed(props: {
+export function Listed(props: {
   readonly reading: ReadingData;
   readonly at: number;
   readonly stale: boolean;
@@ -181,7 +181,7 @@ function OldNote({ live }: { readonly live: LivePull }) {
 }
 
 /** How the checks stand on their line: the ring with its count, or why there is none. */
-const tallyOf = (reading: ReadingData, pull: ShownPull) =>
+export const tallyOf = (reading: ReadingData, pull: ShownPull) =>
   noCount(reading) ??
   (pull.checks === undefined ? null : <ChecksCount checks={pull.checks} />);
 

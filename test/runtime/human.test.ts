@@ -1,13 +1,15 @@
+// @module-tag protection
 /**
  * Eval (d): the human-only functions refuse to run inside an agent session.
  * Eval (f): the capability check refuses a factory with hooks before any turn runs.
  * Also: the API module cannot reach the human-only functions; cancel and retry.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { configPath } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { listOpenGates, startTask } from "../../src/runtime/api.js";
 import {
@@ -326,10 +328,33 @@ describe("eval (d): human-only functions", () => {
   });
 });
 
+/** The removed key by which a machine config silenced the refusal of hooks (docs/removed.md). */
+const CLAIMS_HOOKS =
+  "adapters: { claude-code: { capabilities: { hooks: [claude-code] } } }\n";
+
 describe("eval (f): capability check", () => {
-  it("refuses a factory with hooks before any turn runs", async () => {
+  it("says that hooks are not run where the machine config claims them, and runs work without hooks", async () => {
+    const { home, env } = await factoryWithGate("claims");
+    const file = configPath(env);
+    writeFileSync(file, `${readFileSync(file, "utf8")}${CLAIMS_HOOKS}`);
+    const said = `warning: ${file}: adapters.claude-code.capabilities.hooks does nothing now: hooks are not run; remove it\n`;
+    const drivers = fakeDrivers();
+    const doctor = await cli(["doctor", "--offline"], { home });
+    expect(doctor.err).toContain(said);
+    const run = await cli(["run", "anything", "--factory", "claims-factory"], {
+      home,
+      driverFactory: drivers.factory,
+    });
+    expect(run.err).toContain(said);
+    expect(run.err).not.toContain("cannot run on this machine");
+    taskIdFrom(run.out);
+    expect(drivers.calls().length).toBeGreaterThan(0);
+  });
+
+  it("refuses a factory with hooks before any turn runs, whatever the machine config claims", async () => {
     const home = temp("home");
     const env = { ...process.env, OFS_HOME: home };
+    writeFileSync(configPath(env), CLAIMS_HOOKS);
     const dir = writeFactory(temp("hooked"), {
       name: "hooked-factory",
       repositories: [],

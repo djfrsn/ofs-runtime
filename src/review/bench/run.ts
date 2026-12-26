@@ -9,7 +9,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Ajv } from "ajv";
+import { Ajv, type ValidateFunction } from "ajv";
 import { parseStageReply } from "../../exec/protocol.js";
 import type {
   AgentDriver,
@@ -19,16 +19,14 @@ import type {
 import { git } from "../../registry/git.js";
 import {
   judgeReview,
-  REVIEW_RESULT_SCHEMA,
+  reviewResultSchema,
   type JudgedReview,
+  type ReviewRules,
 } from "../judge.js";
 import { REVIEWER_SYSTEM_PROMPT, type ReviewResult } from "../prompt.js";
+import { defaultReviewRules } from "../rules.js";
 import { DEFAULT_MAX_DIFF_BYTES } from "../settings.js";
-import {
-  BENCH_PROTOCOL as PROTOCOL,
-  prepareSuiteCase,
-  type PreparedCase,
-} from "./case.js";
+import { benchProtocol, prepareSuiteCase, type PreparedCase } from "./case.js";
 import {
   scoreAgainstKey,
   summarizeKeys,
@@ -111,12 +109,23 @@ export interface ReviewerBenchInput {
   /** One driver per configuration; closed by the benchmark. */
   driverFor: (config: ReviewerConfig) => AgentDriver;
   maxDiffBytes?: number;
+  /** What the suite's cases are judged by. Default: the rules the runtime ships. */
+  rules?: ReviewRules | undefined;
   onReview?: (record: ReviewRecord) => void;
   now?: () => Date;
 }
 
 const ajv = new Ajv({ allErrors: true, strict: false });
-const validateResult = ajv.compile<ReviewResult>(REVIEW_RESULT_SCHEMA);
+const validators = new WeakMap<ReviewRules, ValidateFunction<ReviewResult>>();
+
+/** The check of a review's shape under these rules, compiled once. */
+function validatorOf(rules: ReviewRules): ValidateFunction<ReviewResult> {
+  const known = validators.get(rules);
+  if (known !== undefined) return known;
+  const made = ajv.compile<ReviewResult>(reviewResultSchema(rules));
+  validators.set(rules, made);
+  return made;
+}
 
 /** The prompt a review stage would build for this case: no proof plan, no evidence. */
 export async function casePrompt(
@@ -156,6 +165,7 @@ function reviewerWorker(config: ReviewerConfig): EffectiveWorker {
 export function readReviewReply(
   text: string,
   criteria: readonly string[],
+  rules = defaultReviewRules(),
 ): { ok: true; value: JudgedReview } | { ok: false; error: string } {
   const reply = parseStageReply(text);
   if (!reply.ok) return reply;
@@ -164,12 +174,13 @@ export function readReviewReply(
       ok: false,
       error: 'a review cannot ask for a gate; reply with status "done"',
     };
+  const validateResult = validatorOf(rules);
   if (!validateResult(reply.value.outputs))
     return {
       ok: false,
       error: `outputs do not match the output schema: ${ajv.errorsText(validateResult.errors, { dataVar: "outputs" })}`,
     };
-  return judgeReview(reply.value.outputs, criteria);
+  return judgeReview(reply.value.outputs, criteria, rules);
 }
 
 /** One review to make: the case, which run of it this is, and the benchmark run's id. */
@@ -273,11 +284,15 @@ async function askReviewer(
     });
     asked.turns += 1;
     asked.usage = addUsage(asked.usage, turn.usage, ask.config);
-    const parsed = readReviewReply(turn.text, ask.item.criteria);
+    const parsed = readReviewReply(
+      turn.text,
+      ask.item.criteria,
+      ask.item.rules,
+    );
     if (parsed.ok) asked.judged = parsed.value;
     else {
       asked.error = parsed.error;
-      next = `Your result was not accepted: ${parsed.error}\nReply again, ending with the ofs-result block.\n\n${PROTOCOL}`;
+      next = `Your result was not accepted: ${parsed.error}\nReply again, ending with the ofs-result block.\n\n${benchProtocol(ask.item.rules)}`;
     }
   }
 }
@@ -289,7 +304,7 @@ function recordOf(
   { judged, error, turns, usage }: Asked,
   durationMs: number,
 ): ReviewRecord {
-  const result = judged && validResult(judged.outputs);
+  const result = judged && validResult(judged.outputs, item.rules);
   const answers = judged ?? NOT_JUDGED;
   const scored = {
     config: config.name,
@@ -323,8 +338,11 @@ function recordOf(
 }
 
 /** The outputs the runtime accepted, as a review result; they passed the schema before. */
-function validResult(outputs: unknown): ReviewResult | undefined {
-  return validateResult(outputs) ? outputs : undefined;
+function validResult(
+  outputs: unknown,
+  rules: ReviewRules,
+): ReviewResult | undefined {
+  return validatorOf(rules)(outputs) ? outputs : undefined;
 }
 
 /** Without a key a replayed round has no expected outcome: it was reviewed, or gave no valid result. */
@@ -385,6 +403,7 @@ export async function runReviewerBench(
         input.repoDir,
         c,
         input.maxDiffBytes ?? DEFAULT_MAX_DIFF_BYTES,
+        input.rules,
       ),
     );
   }

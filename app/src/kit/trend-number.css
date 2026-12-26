@@ -62,13 +62,85 @@
 }
 
 /* A hairline parts two numbers of a bar. */
-.ofs-trend-numbers[data-look="bar"] .ofs-trend-number {
+.ofs-trend-numbers:is([data-look="bar"], [data-look="slim"]) .ofs-trend-number {
   padding: var(--ofs-pad-trend-number-bar);
 }
 
-.ofs-trend-numbers[data-look="bar"] .ofs-trend-number ~ .ofs-trend-number {
+.ofs-trend-numbers:is([data-look="bar"], [data-look="slim"])
+  .ofs-trend-number
+  ~ .ofs-trend-number {
   border-radius: 0;
   box-shadow: calc(-1 * var(--ofs-border-width)) 0 0 var(--ofs-line-quiet);
+}
+
+/* In a slim bar a number has the same room whatever it says: a long one takes it from its line. */
+.ofs-trend-numbers[data-look="slim"] .ofs-trend-number-body {
+  width: var(--ofs-size-trend-number-body);
+}
+
+.ofs-trend-numbers[data-look="slim"]
+  .ofs-trend-number[data-count]
+  .ofs-trend-number-body {
+  width: var(--ofs-size-trend-number-body-count);
+}
+
+.ofs-trend-numbers[data-look="slim"] .ofs-sparkline {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.ofs-trend-numbers[data-look="slim"]
+  .ofs-trend-number[data-none]
+  .ofs-trend-number-value {
+  font-size: var(--ofs-text-label-size);
+}
+
+/*
+ * A slim bar stays one line: where its place asks for it, its labels are the short ones, and the
+ * line and the range are left out. Each number has room for the longest word there can be for it.
+ */
+@container style(--ofs-trend-short: 1) {
+  .ofs-trend-numbers[data-look="slim"] .ofs-trend-number {
+    padding: var(--ofs-pad-trend-number-short);
+  }
+
+  .ofs-trend-numbers[data-look="slim"]
+    .ofs-trend-number-label:not([data-short]) {
+    display: none;
+  }
+
+  .ofs-trend-numbers[data-look="slim"] .ofs-trend-number-label[data-short] {
+    display: inline;
+  }
+
+  .ofs-trend-numbers[data-look="slim"] .ofs-trend-number-body {
+    width: var(--ofs-size-trend-number-body-short);
+    min-width: 0;
+  }
+
+  .ofs-trend-numbers[data-look="slim"]
+    .ofs-trend-number[data-count]
+    .ofs-trend-number-body {
+    width: var(--ofs-size-trend-number-body-short-count);
+    min-width: 0;
+  }
+
+  /* The first is an amount, whose words are shorter than those of a time. */
+  .ofs-trend-numbers[data-look="slim"] .ofs-trend-number:first-child
+    .ofs-trend-number-body {
+    width: var(--ofs-size-trend-number-body-short-first);
+  }
+
+  .ofs-trend-numbers[data-look="slim"]
+    .ofs-trend-number[data-none]
+    .ofs-trend-number-value {
+    font-size: inherit;
+  }
+
+  .ofs-trend-numbers[data-look="slim"] .ofs-sparkline,
+  .ofs-trend-numbers[data-look="slim"] .ofs-trend-number-range {
+    display: none;
+  }
 }
 
 /* A line of a card: the label stands before its number, and the range at the end of them all. */
@@ -156,6 +228,20 @@
 }
 
 @container style(--ofs-bar-narrow: 1) {
+  .ofs-trend-numbers[data-look="slim"] .ofs-trend-number {
+    padding-inline: var(--ofs-space-2);
+  }
+
+  /* At the two ends the gap of the place they stand in is enough. */
+  .ofs-trend-numbers[data-look="slim"] .ofs-trend-number:first-child {
+    padding-inline-start: 0;
+  }
+
+  .ofs-trend-numbers[data-look="slim"]
+    .ofs-trend-number:nth-last-child(1 of .ofs-trend-number) {
+    padding-inline-end: 0;
+  }
+
   .ofs-trend-numbers[data-look="bar"] .ofs-trend-number {
     align-content: start;
     padding-inline: var(--ofs-space-2);

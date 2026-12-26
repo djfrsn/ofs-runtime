@@ -518,6 +518,10 @@
                 "maxDiffBytes": {
                   "$ref": "#/$defs/positiveInteger",
                   "description": "Most bytes of diff in the review prompt (default 60000); a longer diff is cut with a note."
+                },
+                "rules": {
+                  "$ref": "#/$defs/nonEmptyString",
+                  "description": "The Markdown file of the factory, by its path in the factory's folder, that says what sends a task back and how to judge (default: the rules the runtime ships)."
                 }
               }
             }

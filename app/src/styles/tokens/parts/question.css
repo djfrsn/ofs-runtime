@@ -1,0 +1,31 @@
+/* Layer 3, for one part: what `kit/question.css` alone uses. */
+:root {
+  /* No higher than half of the window: what is over it stays readable. */
+  --ofs-size-question-most: 50dvh;
+  /* What the server said of an answer, over the foot: more of it scrolls. */
+  --ofs-size-question-refused: 30%;
+  --ofs-pad-question-head: 13px 16px;
+  --ofs-pad-question-row: 0 16px;
+  --ofs-pad-question-body: 2px 16px 14px;
+  --ofs-pad-question-words: 12px 16px;
+  --ofs-pad-question-foot: 10px 12px;
+  --ofs-pad-question-note: 8px 11px;
+  --ofs-size-question-icon: 18px;
+  /* The arrow of a row that opens (`line-fold.css`). */
+  --ofs-size-question-arrow: 14px;
+  --ofs-size-question-row: 38px;
+  /* The name of a row, with the room of its arrow: `Recommended` fits on one line. */
+  --ofs-size-question-label: 124px;
+  --ofs-size-question-note: 38px;
+  /* Five lines of a note, then it scrolls. */
+  --ofs-size-question-note-most: 122px;
+  --ofs-size-question-note-least: 220px;
+  /* As high as a thumb needs. */
+  --ofs-size-question-row-thumb: 44px;
+  --ofs-size-question-answer-thumb: 46px;
+  --ofs-size-question-answer-least: 120px;
+  --ofs-text-question-size: 1.125rem; /* 18px */
+  --ofs-line-question: 1.35;
+  --ofs-lines-question: 3;
+  --ofs-lines-question-narrow: 6;
+}

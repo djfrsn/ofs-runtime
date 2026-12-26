@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * One setting of `config.yaml` is changed in place (`src/registry/config-edit.ts`): the rest of
  * the file stays as the person wrote it, character by character.

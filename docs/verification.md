@@ -61,7 +61,7 @@ ignored build outputs. Rebuild what the checks consume or use a throwaway checko
 | Owner | Decision in this repository |
 | --- | --- |
 | Worker | On a new workspace install `app`, then root. Keep dependencies for development. Reinstall the affected package after input or toolchain changes or missing, stale or damaged modules. Exercise affected paths and callers. Report focused commands. |
-| Application | `npm run checkpoint` compares the worktree to the runtime's logged `OFS_TASK_BASE`, including earlier commits, staged and unstaged files, deleted names and untracked nonignored files. The script owns the rule which tests run. |
+| Application | `npm run checkpoint` compares the worktree to the runtime's logged `OFS_TASK_BASE`, including earlier commits, staged and unstaged files, deleted names and untracked nonignored files. The script owns the rule which tests run. It first refuses a new test file that names no group ([quality.md](quality.md#a-test-file-names-its-group)). |
 | Factory | The implementer gets checkpoint failures in the same conversation. The reviewer reads machine evidence and the diff. The reporter cannot edit. A failed final check goes to a new implementation visit and another review. |
 | Runtime | Run commands with the existing cleaned environment, timeout and cancellation rules. Persist results, rejections, repair context and visit counts. Keep project path rules out of execution code. |
 | CI | Independently check every person's PR and every merge group, in parts that run side by side ([quality.md](quality.md#what-ci-runs)); a push to main runs the same parts again, and the browser suite. Linux runs coverage, floor tests and the page's check. Windows runs its existing platform steps. npm download caches use both lockfiles. |
@@ -76,7 +76,8 @@ No real-model test runs in CI.
 ### Choosing feedback
 
 `npm run checkpoint` runs the types, the format and the pins of both packages, the tests of
-`quality/repository-rules.ts`, then the tests near a file changed since the task base, and the browser tests of a changed page. Without a base it fails: what changed is not known then.
+`quality/repository-rules.ts`, then the tests near a file changed since the task base, and the browser tests of a changed page. While a merge is not committed yet it compares with the commit that is merged in,
+so that what main brought is not taken for the change. Without a base it fails: what changed is not known then.
 It cannot reduce final testing. Use `npm test -- test/exec/times.test.ts`
 or `npm --prefix app test -- src/shell/address.test.ts` for focused behavioural feedback.
 Persistence, permissions, execution and cross-cutting changes need callers and integration

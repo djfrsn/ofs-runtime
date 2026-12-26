@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The permission rules of a turn's kind (283, 284): an edge, gate or judge turn
  * reads and searches inside the workspace and nothing else; a review stage's turn does not edit,

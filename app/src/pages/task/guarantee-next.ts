@@ -72,7 +72,7 @@ export function nextOf(
 ): NextWords | undefined {
   const moved = sentBack(task, run, blueprint) ?? wentOn(task, run, blueprint);
   if (moved !== undefined) return moved;
-  // The answers of a gate stand on its own card, right under this one.
+  // The gate is asked under the timeline.
   const gate = task.openGates.find(({ openedAt }) => openedAt >= run.at);
   if (gate !== undefined)
     return {

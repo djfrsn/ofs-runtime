@@ -35,33 +35,25 @@ async function open(state: string) {
 }
 
 const gate = () => screen.getByRole("region", { name: /^Human gate: ship/ });
-const button = () => within(gate()).getByRole("button", { name: /^Answer/ });
-/** The gate's own answers; how far one sends the task is chosen under them (`run-until.test.tsx`). */
-const answers = () =>
-  within(within(gate()).getByRole("group", { name: /^Your answer/ }));
+/** The button of an answer; how far one sends the task is a row (`run-until.test.tsx`). */
+const answer = (name: RegExp) => within(gate()).getByRole("button", { name });
+const approve = () => answer(/^(Approve|Sending)/);
+const reject = () => answer(/^Reject/);
 
 test("a person's form has every answer, no command and no mark that it only reads", async () => {
   await open("waiting");
-  expect(
-    answers()
-      .getAllByRole("radio")
-      .map((one) => one.hasAttribute("disabled")),
-  ).toEqual([false, false]);
-  expect(button().getAttribute("aria-disabled")).toBeNull();
+  for (const one of [approve(), reject()])
+    expect(one.getAttribute("aria-disabled")).toBeNull();
   expect(gate().textContent).not.toContain("ofs answer");
   expect(gate().textContent).not.toContain("Read only");
-  // What the runtime cannot do is drawn, off.
-  const back = within(gate()).getByRole("button", { name: /^Send back to/ });
-  expect(back.getAttribute("aria-disabled")).toBe("true");
 });
 
-test("an answer is sent with the chosen answer and the note, and the gate is answered by what the server says next", async () => {
+test("an answer is sent with its note, and the gate is answered by what the server says next", async () => {
   const server = await open("answer-taken");
-  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
   fireEvent.change(within(gate()).getByRole("textbox"), {
     target: { value: "not yet: the swap has no test" },
   });
-  fireEvent.click(button());
+  fireEvent.click(reject());
   await pass();
   expect(server.sent).toEqual([
     [
@@ -76,6 +68,8 @@ test("an answer is sent with the chosen answer and the note, and the gate is ans
   // The made-up server answers for the task as it is after the answer: no open gate.
   expect(screen.queryByRole("region", { name: /^Human gate/ })).toBeNull();
   expect(screen.getByRole("main").textContent).toContain("deliver");
+  // The message box is back in its place.
+  expect(screen.getByRole("textbox", { name: /^Message to/ })).toBeDefined();
 });
 
 const row = () => screen.getByRole("button", { name: /^ship approve by sam/ });
@@ -102,34 +96,34 @@ test("a note of blanks is not sent, and a second click while the server has not 
   fireEvent.change(within(gate()).getByRole("textbox"), {
     target: { value: "   " },
   });
-  fireEvent.click(button());
+  fireEvent.click(approve());
   await pass();
-  expect(button().getAttribute("aria-busy")).toBe("true");
-  fireEvent.click(button());
+  expect(approve().getAttribute("aria-busy")).toBe("true");
+  fireEvent.click(approve());
   await pass();
   expect(server.sent).toEqual([
     ["/api/act/answer", { gate: "g-ship1", choice: "approve" }],
   ]);
   // Nothing is shown as answered on a guess.
-  expect(gate().textContent).toContain("Your answer");
+  expect(reject().getAttribute("aria-disabled")).toBe("true");
 });
 
 test("an answer the server refuses shows its reason and its command, and the form stays as it was", async () => {
   const server = await open("answer-refused");
-  fireEvent.click(button());
+  fireEvent.click(approve());
   await pass();
   const said = within(gate()).getByRole("alert");
   expect(said.textContent).toContain("The answer was not recorded");
   expect(said.textContent).toContain("the answer could not be recorded");
   expect(said.textContent).toContain("ofs answer g-ship1 approve");
-  expect(button().getAttribute("aria-busy")).toBeNull();
-  expect(answers().getAllByRole("radio")).toHaveLength(2);
+  expect(approve().getAttribute("aria-busy")).toBeNull();
+  expect(reject().getAttribute("aria-disabled")).toBeNull();
   expect(server.sent).toHaveLength(1);
 });
 
 test("an answer that comes too late says why in a toast, and the gate is shown as it was answered", async () => {
   const server = await open("answer-too-late");
-  fireEvent.click(button());
+  fireEvent.click(approve());
   await pass();
   expect(server.sent).toHaveLength(1);
   // The server's reason stays after the form has gone.
@@ -142,39 +136,47 @@ test("an answer that comes too late says why in a toast, and the gate is shown a
 
 test("with no runner alive, an answer that was taken says when the task goes on", async () => {
   await open("answer-no-runner");
-  fireEvent.click(button());
+  fireEvent.click(approve());
   await pass();
   expect(document.body.textContent).toContain("No runner is alive");
   expect(document.body.textContent).toContain("ofs start");
 });
 
-test("a delegate is named, and an answer it may not give cannot be chosen", async () => {
+test("a delegate is named, and an answer it may not give is off, with why", async () => {
   const server = await open("waiting-delegate");
   expect(gate().textContent).toContain("As foreman-bot, a delegate");
-  const reject = within(gate()).getByRole("radio", { name: /^reject/ });
-  expect(reject.hasAttribute("disabled")).toBe(true);
-  expect(gate().textContent).toContain("foreman-bot may not give this answer.");
-  fireEvent.click(button());
+  expect(reject().getAttribute("aria-disabled")).toBe("true");
+  expect(reject().textContent).toContain(
+    "foreman-bot may not give this answer",
+  );
+  fireEvent.click(reject());
+  fireEvent.click(approve());
   await pass();
   expect(server.sent.map(([, body]) => body)).toEqual([
     { gate: "g-ship1", choice: "approve" },
   ]);
 });
 
-test("a session that may not answer has the form, switched off, the server's reason and the command", async () => {
+test("a session that may not answer has the question, its answers off, the server's reason and the commands", async () => {
   const server = await open("waiting-read-only");
+  expect(
+    within(gate()).getByRole("heading", { name: "Ship this change?" }),
+  ).toBeDefined();
   expect(gate().textContent).toContain("Read only");
-  expect(button().getAttribute("aria-disabled")).toBe("true");
-  fireEvent.click(button());
-  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
+  for (const one of [approve(), reject()]) {
+    expect(one.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(one);
+  }
+  press("Terminal");
   fireEvent.change(within(gate()).getByRole("textbox"), {
     target: { value: "not yet" },
   });
   await pass();
   expect(server.sent).toEqual([]);
-  expect(gate().textContent).toContain(
-    "ofs answer g-ship1 reject --text 'not yet'",
-  );
+  for (const choice of ["approve", "reject"])
+    expect(gate().textContent).toContain(
+      `ofs answer g-ship1 ${choice} --text 'not yet'`,
+    );
   expect(gate().textContent).toContain("was started with --read-only");
 });
 
@@ -191,27 +193,24 @@ const criteria = () =>
 const press = (name: string) =>
   fireEvent.click(within(gate()).getByRole("button", { name }));
 
-test("the criteria stand in the form only under an answer that may change them, as the server says", async () => {
+test("the criteria an answer may change are a row that names the answer, as the server says", async () => {
   await open("waiting-criteria");
-  // `approve` is chosen first, and may change none.
   expect(criteria()).toBeNull();
-  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
+  // Closed, it says how many there are and which answer takes the changes.
+  expect(gate().textContent).toContain("Criteria2with Reject");
+  press("Criteria");
   expect(criteria()?.textContent).toContain(
     "AC1Given two indexes, the swap is atomic.",
   );
-  expect(criteria()?.textContent).toContain("They stay as they are.");
-  fireEvent.click(within(gate()).getByRole("radio", { name: "approve" }));
-  expect(criteria()).toBeNull();
-  // A gate whose rights name no criteria has none in its form, whatever is chosen.
+  // A gate whose rights name no criteria has none to change.
   cleanup();
   await open("waiting");
-  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
-  expect(criteria()).toBeNull();
+  expect(gate().textContent).not.toContain("with Reject");
 });
 
 test("one criterion removed, one changed and one added go with the answer as single changes", async () => {
   const server = await open("waiting-criteria");
-  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
+  press("Criteria");
   press("Remove AC1");
   press("Change AC2");
   fireEvent.change(within(gate()).getByLabelText("The words of AC2"), {
@@ -224,10 +223,10 @@ test("one criterion removed, one changed and one added go with the answer as sin
     target: { value: "Given a swap, the log names both indexes." },
   });
   press("Add");
-  expect(criteria()?.textContent).toContain("3 changes go with the answer.");
+  expect(criteria()?.textContent).toContain("3 changes so far.");
   expect(criteria()?.textContent).toContain("· removed");
   expect(criteria()?.textContent).toContain("says so.· changed");
-  fireEvent.click(button());
+  fireEvent.click(reject());
   await pass();
   expect(server.sent).toEqual([
     [
@@ -250,7 +249,7 @@ test("one criterion removed, one changed and one added go with the answer as sin
 
 test("a change that is taken back is not sent, nor one made under an answer that may carry none", async () => {
   const server = await open("waiting-criteria");
-  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
+  press("Criteria");
   press("Remove AC1");
   press("Keep AC1");
   press("Change AC2");
@@ -266,11 +265,10 @@ test("a change that is taken back is not sent, nor one made under an answer that
   });
   press("Add");
   press("Remove the new criterion 1");
-  expect(criteria()?.textContent).toContain("They stay as they are.");
+  expect(criteria()?.textContent).not.toContain("so far");
   press("Remove AC2");
-  // The answer is changed to one that may carry no criteria: the change stays here.
-  fireEvent.click(within(gate()).getByRole("radio", { name: "approve" }));
-  fireEvent.click(button());
+  // This answer may carry no criteria: the change stays here.
+  fireEvent.click(approve());
   await pass();
   expect(server.sent).toEqual([
     ["/api/act/answer", { gate: "g-ship1", choice: "approve" }],
@@ -290,7 +288,7 @@ test("a note half written is there after a reload, for its gate alone, and gone 
   expect(Object.keys(localStorage)).toEqual([
     "ofs-app-draft:gate:storefront-00000001:g-ship1:note",
   ]);
-  fireEvent.click(button());
+  fireEvent.click(approve());
   await pass();
   cleanup();
   expect(localStorage).toHaveLength(0);

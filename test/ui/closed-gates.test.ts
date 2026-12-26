@@ -144,14 +144,11 @@ describe("GET /api/task/<id>/closed-gates", () => {
       expect(
         (await http(server.port, "/api/task/..%2Fx/closed-gates")).status,
       ).toBe(400);
-      // The reads that are typed and marked as not served (`thread-types.ts`,
-      // `autonomy-types.ts`) are not served: the day one is, its mark goes.
-      for (const path of [
-        `/api/task/${id}/thread`,
-        `/api/task/${id}/assessments`,
-        "/api/factory/closed-gate-factory/autonomy",
-      ])
-        expect((await http(server.port, path)).status, path).toBe(404);
+      // The read that is typed and marked as not served (`thread-types.ts`) is not served: the
+      // day it is, its mark goes.
+      expect((await http(server.port, `/api/task/${id}/thread`)).status).toBe(
+        404,
+      );
     } finally {
       await server.close();
       reader.close();

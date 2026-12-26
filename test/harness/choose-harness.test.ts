@@ -43,7 +43,7 @@ const CODEX = {
 };
 const LOCAL = "local/made-up-model";
 const SERVED = { implementer: LOCAL, reviewer: LOCAL, other: LOCAL };
-const OPENCODE = { OFS_USE_OPENCODE: "1", OFS_OPENCODE_MODEL: LOCAL };
+const OPENCODE = { OFS_OPENCODE_MODEL: LOCAL };
 
 /** A machine with every program but Codex's. */
 const withoutCodex = (type: string) => ({
@@ -84,7 +84,7 @@ describe("chooseHarness", () => {
     expect(choose(OPENCODE)).toMatchObject({
       type: "opencode",
       source: "detected",
-      by: "OFS_USE_OPENCODE",
+      by: "OFS_OPENCODE_MODEL",
       models: { opencode: SERVED },
     });
   });

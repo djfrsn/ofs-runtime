@@ -10,6 +10,12 @@
  * or logs values.
  */
 import { ENV_FILE_NAMES } from "../exec/home.js";
+import {
+  DEFAULT_HARNESS_VARIABLE,
+  listedNames,
+  switchedOff,
+  USE_OPENCODE_VARIABLE,
+} from "./old-variables.js";
 
 /** API keys that bill API credit. The default strip list when an adapter does not name its own. */
 export const DEFAULT_BILLING_KEYS: readonly string[] = [
@@ -116,13 +122,10 @@ const HARNESS_ORDER: readonly string[] = [
   "antigravity",
 ];
 
-/** Names the harness in the environment (or the home's env file); `defaultHarness` in the machine config wins over it. */
-const DEFAULT_HARNESS_VARIABLE = "OFS_DEFAULT_HARNESS";
-
 /**
  * The variables that say an agent is set up, per built-in harness: the ones its program reads a
- * credential or a provider from, and for OpenCode, which needs none with a local model, a
- * variable of the runtime's own. Only whether one is set is ever looked at, never its value.
+ * credential or a provider from, and for OpenCode, which needs none with a local model, the
+ * variable that names its model. Only whether one is set is ever looked at, never its value.
  * Antigravity has no row: it uses its own sign-in, and a Gemini key alone does not set it up
  * (docs/harness.md, "Antigravity"), so a person names it (`OFS_HARNESSES`).
  */
@@ -138,7 +141,7 @@ const SET_UP_BY = new Map<string, readonly string[]>([
     ],
   ],
   ["codex", ["CODEX_API_KEY", "OPENAI_API_KEY"]],
-  ["opencode", ["OFS_USE_OPENCODE"]],
+  ["opencode", [USE_OPENCODE_VARIABLE, "OFS_OPENCODE_MODEL"]],
 ]);
 
 /** The model of each kind of role on one harness; empty is the agent's own default. */
@@ -208,7 +211,7 @@ function isSet(env: NodeJS.ProcessEnv, name: string): boolean {
 export interface HarnessChoice {
   type: string;
   /**
-   * `configured`: `defaultHarness` of the machine config. `env`: `OFS_DEFAULT_HARNESS`.
+   * `configured`: `defaultHarness` of the machine config. `env`: `OFS_DEFAULT_HARNESS` (old).
    * `detected`: the first harness in `HARNESS_ORDER` that a variable says is set up.
    * `default`: nothing says anything, so the first of the order, as before there was a choice.
    */
@@ -351,10 +354,7 @@ function listedHarnesses(
   programOf: (type: string) => HarnessProgram,
 ) {
   const by = HARNESS_LIST_VARIABLE;
-  const names = (env[by] ?? "")
-    .split(",")
-    .map((name) => name.trim())
-    .filter((name, at, all) => name !== "" && all.indexOf(name) === at);
+  const names = listedNames(env[by]);
   const usable: Array<{ type: string; by: string }> = [];
   const passedOver: string[] = [];
   const unknown = names.filter((type) => !programOf(type).known);
@@ -383,6 +383,7 @@ export function chooseHarness(
 ): HarnessChoice {
   const list = listedHarnesses(env, programOf);
   const byVariable = HARNESS_ORDER.flatMap((type) => {
+    if (type === "opencode" && switchedOff(env)) return [];
     const { strip } = programOf(type);
     const by = (SET_UP_BY.get(type) ?? []).find(
       (name) => !strip.includes(name) && isSet(env, name),

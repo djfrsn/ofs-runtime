@@ -24,6 +24,7 @@ import {
 } from "../harness/adapters.js";
 import { credentialText, harnessProblem, harnessText } from "../harness/env.js";
 import { describeError } from "../harness/errors.js";
+import { oldVariables } from "../harness/old-variables.js";
 import { DEFAULT_IDENTITY } from "../identity/config.js";
 import { machineIdentities } from "../identity/machine.js";
 import type { IdentityScope } from "../identity/tokens.js";
@@ -446,6 +447,8 @@ export async function checkConfigured(
     "config",
     `factories: ${config.factories.length}, checkouts: ${Object.keys(config.checkouts).length}, parallel runs: ${config.limits.parallelRuns}, harness: ${harnessText(config.harness, known)}`,
   );
+  for (const { name, instead } of oldVariables(host.env, config.harness, known))
+    add("warn", `variable ${name}`, `works for one version; ${instead}`);
   if (existsSync(`${host.home}/control-room.json`))
     (await import("../cli/actions/doctor-control-room.js")).addTo(
       checks,

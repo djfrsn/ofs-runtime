@@ -29,19 +29,21 @@ import type { TaskCriterion } from "../../exec/events.js";
 import { stageProtocol } from "../../exec/prompts.js";
 import { gitDiff, renderDiff, type RenderedDiff } from "../diff.js";
 import type { LooseEvent, ReviewContext } from "../evidence.js";
-import { criterionIds, REVIEW_RESULT_SCHEMA } from "../judge.js";
+import {
+  criterionIds,
+  reviewResultSchema,
+  type ReviewRules,
+} from "../judge.js";
 import { reviewPrompt, type ReviewPromptInput } from "../prompt.js";
 import type { ChangedFile } from "../risk.js";
 import { earlierReviews, type ReviewStanding } from "../rounds.js";
+import { defaultReviewRules } from "../rules.js";
 import { loadCaseKey, refuseKeyInCase, type CaseKey } from "./key.js";
 import type { BenchCase } from "./suite.js";
 
 /** The result protocol of a benchmark review: the one a review stage's turn is given. */
-export const BENCH_PROTOCOL = stageProtocol(
-  { name: "review" },
-  REVIEW_RESULT_SCHEMA,
-  [],
-);
+export const benchProtocol = (rules: ReviewRules): string =>
+  stageProtocol({ name: "review" }, reviewResultSchema(rules), []);
 
 export interface PreparedCase {
   id: string;
@@ -51,6 +53,8 @@ export interface PreparedCase {
   replay: boolean;
   /** What a review of a plain-files case should find; only the scoring reads it. */
   key?: CaseKey;
+  /** What its reviews are judged by. */
+  rules: ReviewRules;
   prompt: string;
   /** The ids of the criteria the review must answer. */
   criteria: string[];
@@ -118,6 +122,7 @@ function contextOf(
 /** What a case's prompt is built from, whichever way the case was given. */
 interface CaseParts {
   id: string;
+  rules: ReviewRules;
   request: string;
   criteria: readonly TaskCriterion[];
   diff: RenderedDiff;
@@ -131,7 +136,8 @@ function promptOf(parts: CaseParts) {
     title: `case \`${parts.id}\``,
     context,
     diff: parts.diff,
-    protocol: BENCH_PROTOCOL,
+    rules: parts.rules,
+    protocol: benchProtocol(parts.rules),
   };
   if (parts.earlier !== undefined)
     ask.standing = standingOf(parts.earlier, `case ${parts.id}`);
@@ -140,7 +146,11 @@ function promptOf(parts: CaseParts) {
       review: Math.max(1, ask.standing?.earlier.length ?? 1),
       diff: parts.repair,
     };
-  return { prompt: reviewPrompt(ask), criteria: criterionIds(context) };
+  return {
+    rules: parts.rules,
+    prompt: reviewPrompt(ask),
+    criteria: criterionIds(context),
+  };
 }
 
 /** A patch between two commits of the fixture repository, cut like a review stage's. */
@@ -161,10 +171,12 @@ export async function prepareSuiteCase(
   repoDir: string,
   benchCase: BenchCase,
   maxDiffBytes: number,
+  rules = defaultReviewRules(),
 ): Promise<PreparedCase> {
   const given = criteriaOf(benchCase.criteria ?? []);
   const parts: CaseParts = {
     id: benchCase.id,
+    rules,
     request: benchCase.request,
     criteria: given.criteria ?? [],
     diff: await repoDiff(
@@ -236,6 +248,7 @@ export function loadFileCase(
   dir: string,
   maxDiffBytes: number,
   keysDir?: string,
+  rules = defaultReviewRules(),
 ): PreparedCase {
   const root = resolve(dir);
   const read = (name: string, required: boolean): string | undefined => {
@@ -250,6 +263,7 @@ export function loadFileCase(
   if (request === "") throw new Error(`${join(root, "request.txt")} is empty`);
   const parts: CaseParts = {
     id,
+    rules,
     request,
     criteria: [],
     diff: textDiff(read("change.diff", true) ?? "", "change", maxDiffBytes),

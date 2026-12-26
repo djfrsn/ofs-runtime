@@ -203,7 +203,7 @@ async function openTwo(state: string, id: string, other: string) {
 test.each([
   ["running-delegate-given", "t-run1", /^Cancel task/, /^Reason/],
   ["held-person", "t-held1", /^Cancel task/, /^Reason/],
-  ["failed-delegate-given", "t-fail1", /^Retry from/, /^Note/],
+  ["failed-delegate-given", "t-fail1", /^Retry/, /^Note/],
 ])(
   "in %s, words put aside on one task are not there on another",
   async (state, id, button, field) => {
@@ -273,12 +273,12 @@ test("a person may give a reason for a cancel, and it is sent", async () => {
 test("a delegate the config gives retry and resolve gives both from the page, a retry with a note or without", async () => {
   for (const note of ["", "the network was down"]) {
     const server = await open("failed-delegate-given");
-    fireEvent.click(named(/^Retry from/));
+    fireEvent.click(named(/^Retry/));
     await pass();
     expect(server.sent).toEqual([]);
     writeIn(/^Note \(optional\)/, note);
     await pass();
-    fireEvent.click(inDialog(/^Retry from/));
+    fireEvent.click(inDialog(/^Retry/));
     await pass();
     const body = { task: "t-fail1", ...(note !== "" && { note }) };
     expect(server.sent).toEqual([["/api/act/task/retry", body]]);
@@ -329,10 +329,10 @@ test("a command the server refuses is said, and can be given again", async () =>
 
 test("a person retries a failed task from its notice, and the notice is gone once the task runs", async () => {
   const server = await open("failed-person");
-  fireEvent.click(named(/^Retry from/));
+  fireEvent.click(named(/^Retry/));
   await pass();
   expect(server.sent).toEqual([["/api/act/task/retry", { task: "t-fail1" }]]);
-  expect(screen.queryByRole("button", { name: /^Retry from/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Retry/ })).toBeNull();
 });
 
 test("a cancelled task is retried from its notice: a person's at once, a delegate's after the question", async () => {
@@ -341,7 +341,7 @@ test("a cancelled task is retried from its notice: a person's at once, a delegat
   fireEvent.click(named("Retry from Implement"));
   await pass();
   expect(person.sent).toEqual([retried]);
-  expect(screen.queryByRole("button", { name: /^Retry from/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Retry/ })).toBeNull();
   expect(main().textContent).not.toContain("Cancelled during");
   cleanup();
   const delegate = await open("cancelled-delegate-given");
@@ -351,7 +351,7 @@ test("a cancelled task is retried from its notice: a person's at once, a delegat
   expect(screen.getByRole("dialog").textContent).toContain(
     "It goes on from the step it was cancelled in.",
   );
-  fireEvent.click(inDialog(/^Retry from/));
+  fireEvent.click(inDialog(/^Retry/));
   await pass();
   expect(delegate.sent).toEqual([retried]);
 });
@@ -368,13 +368,13 @@ test("a session that may not retry a cancelled task has the command to copy, wit
 
 test("a retry that comes too late is said in a toast, and the page shows the task as it is", async () => {
   await open("failed-too-late");
-  fireEvent.click(named(/^Retry from/));
+  fireEvent.click(named(/^Retry/));
   await pass();
   expect(document.body.textContent).toContain("The task was not retried");
   expect(document.body.textContent).toContain(
     "only a failed or cancelled task can be retried",
   );
-  expect(screen.queryByRole("button", { name: /^Retry from/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Retry/ })).toBeNull();
 });
 
 test("marking resolved needs a note and a commit that is one, asks once, and sends both", async () => {
@@ -419,7 +419,7 @@ test("marking resolved needs a note and a commit that is one, asks once, and sen
 test("a session that may not give a person's commands has each command to copy, with the reason", async () => {
   for (const state of ["failed-delegate", "failed"]) {
     const server = await open(state);
-    fireEvent.click(named(/^Retry from/));
+    fireEvent.click(named(/^Retry/));
     await pass();
     expect(document.body.textContent).toContain("ofs retry t-fail1");
     fireEvent.click(named("Mark resolved"));
@@ -483,13 +483,13 @@ test("a held task has one cancel, and an ended one has none", async () => {
 
 test("a retry the server takes after which the task has failed again leaves the page as it is, and the button can be used again", async () => {
   const server = await open("failed-again");
-  fireEvent.click(named(/^Retry from/));
+  fireEvent.click(named(/^Retry/));
   await pass();
   expect(server.sent).toHaveLength(1);
   // The page read the task again: it is failed, and says so, with nothing left turning.
-  expect(main().textContent).toContain("Failed at");
+  expect(main().textContent).toContain("failed in Unit tests");
   expect(screen.queryByRole("button", { name: /Sending/ })).toBeNull();
-  const again = named(/^Retry from/);
+  const again = named(/^Retry/);
   expect(again.getAttribute("aria-disabled")).toBeNull();
   fireEvent.click(again);
   await pass();

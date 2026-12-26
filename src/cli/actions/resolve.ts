@@ -88,6 +88,9 @@ export function sourceOptions(
   return options;
 }
 
+export type ResolveFlags = SourceFlags &
+  ResolveTaskFlags & { json?: boolean; reviewRules?: string };
+
 /** What `ofs resolve --json` prints; `factory` only when the factory resolved. */
 interface ResolveJson {
   valid: boolean;
@@ -142,8 +145,12 @@ async function resolveFactory(
 export async function resolveAction(
   context: CliContext,
   target: string,
-  opts: SourceFlags & ResolveTaskFlags & { json?: boolean },
+  opts: ResolveFlags,
 ): Promise<void> {
+  if (opts.reviewRules !== undefined) {
+    const { writeReviewRules } = await import("./review-rules.js");
+    return writeReviewRules(context, target, opts.reviewRules);
+  }
   const ofTask = [opts.note, opts.as, opts.confirm, opts.refuse].some(
     (flag) => flag !== undefined,
   );

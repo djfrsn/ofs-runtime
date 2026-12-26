@@ -1,3 +1,4 @@
+// @module-tag data
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FakeAgent } from "../../src/exec/fake-agent.js";

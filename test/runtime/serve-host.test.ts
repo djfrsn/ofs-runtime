@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `ofs start --serve --host`: a server that other machines could reach is refused before anything
  * is opened unless access control is configured, and with it answers only to the access token,

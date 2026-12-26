@@ -42,8 +42,8 @@ export const comparePath = (from, to) => `repos/${REPOSITORY}/compare/${from}...
 
 /**
  * What is broken on main and since when, from its runs, newest first: `{ run, failures, before }`,
- * where `run` is the one in which these failures were seen first and `before` the tested one before
- * it. `failures` reads what failed in a run.
+ * where `run` is the one in which these failures were seen first and `before` the newest
+ * one before it that shows them not there. `failures` reads what failed in a run.
  */
 export function brokenOf(runs, failures) {
   // One that runs again can take a failure away, or keep it: its mend task looks at it now.
@@ -59,13 +59,15 @@ export function brokenOf(runs, failures) {
   for (const failure of failedIn[0]) {
     let first = 0;
     // Past a run that could not say whether it is there: it had no build, or was cut off.
-    for (let at = 1; at < reds.length && !showsGone(failedIn[at], failure); at += 1)
+    let at = 1;
+    for (; at < reds.length && !showsGone(failedIn[at], failure); at += 1)
       if (failedIn[at].some(({ key }) => key === failure.key)) first = at;
-    const known = found.get(first) ?? { run: reds[first], failures: [], before: line[first + 1] };
+    const known = found.get(first) ?? { run: reds[first], failures: [], ends: 0 };
     known.failures.push(failure);
+    known.ends = Math.max(known.ends, at);
     found.set(first, known);
   }
-  return [...found.values()];
+  return [...found.values()].map(({ ends, ...one }) => ({ ...one, before: line[ends] }));
 }
 
 /** The commits that landed after `before`, up to the one of `run`, oldest first; none when not known. */

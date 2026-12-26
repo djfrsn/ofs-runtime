@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * A log written before `actor` existed (docs/events.md, "Who caused an event"): `ofs show`,
  * `ofs log` and `ofs verify` read it, and the two that print it print what they printed then.

@@ -63,6 +63,7 @@ function keysOfEvent(event: z.infer<typeof Append>): LiveKey[] {
   // A task that is cancelled or that ends takes its open gates with it.
   if (type.startsWith("gate.") || type.startsWith("task."))
     keys.push({ factory, kind: "gates" });
+  if (ENDED.has(type)) keys.push({ factory, kind: "ends" });
   if (ofProposals(type)) keys.push({ factory, kind: "proposals" });
   return keys;
 }
@@ -154,6 +155,11 @@ export function followLive(options: {
       const changed = dataOf(event, Polls);
       if (changed !== undefined)
         onStale([{ factory: changed.factoryId, kind: "bench" }]);
+    });
+    stream.addEventListener("plans", (event) => {
+      const changed = dataOf(event, Polls);
+      if (changed !== undefined)
+        onStale([{ factory: changed.factoryId, kind: "plans" }]);
     });
     // A factory became readable: which one, the message does not say.
     stream.addEventListener("factories", () => onStale([EVERYTHING]));

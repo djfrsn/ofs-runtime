@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `AcpAgentDriver` on the scripted agent, a real process. The tests that need nothing but an agent
  * share one driver, and so its one process, as the sessions of a workspace do in a run: each has a

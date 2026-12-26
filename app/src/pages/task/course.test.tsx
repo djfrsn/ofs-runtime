@@ -101,7 +101,6 @@ test.each([
 test("a state of before has no course: its rows are as they were", async () => {
   await open("waiting");
   expect(main()).not.toContain("runtime");
-  expect(main()).toContain("Human gateshipafter Review");
 });
 
 test("a delivery and a command take the place of their stage's row and its workers", () => {

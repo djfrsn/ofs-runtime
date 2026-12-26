@@ -110,7 +110,7 @@ An adapter is data, keyed by `harness.type`:
 | `command`, `args` | How to start the agent. `command` is looked up on `PATH` unless absolute. |
 | `env` | Extra variables for the agent process. |
 | `stripEnv` | Variable names removed from the agent's environment. In the machine config also `true` (the default billing keys and the preset's own) or `false` (strip nothing). |
-| `capabilities` | `loadSession`, `mcp: { stdio, http, sse }`, `modelSelection`, `reasoningLevel`, `permissionRequests`, `hooks` (formats; none in this version). A preset also declares `steering` ([below](#a-message-during-a-turn)), which is no setting. |
+| `capabilities` | `loadSession`, `mcp: { stdio, http, sse }`, `modelSelection`, `reasoningLevel`, `permissionRequests`. A preset also declares `steering` ([below](#a-message-during-a-turn)), which is no setting. |
 | `modelVia`, `reasoningVia` | `{ configOptions: [ids], category?, env? }`: the ACP config option ids (then category) to set, or an environment variable for the process. |
 | `systemPrompt` | `meta`: the worker prompt goes in `_meta.systemPrompt.append` on `session/new` and `session/load` (`antigravity`: in `_meta.antigravity.systemPrompt.append`). `prompt`: it is prepended to the first prompt of a new session. |
 | `sessionMeta` | Merged into `_meta` of `session/new` and `session/load`. |

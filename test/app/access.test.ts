@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Who a request comes from (`src/app/server/access.ts`) and the server that other machines reach
  * (`network.ts`): it does not start open, every request passes the one check before any route,

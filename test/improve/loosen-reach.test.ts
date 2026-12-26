@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The loosening check on what the control view keeps beyond gates, checks and permissions: what
  * a worker can reach, the factory's proof and default settings, component sources, and the

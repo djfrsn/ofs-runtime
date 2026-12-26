@@ -8,7 +8,6 @@ import type { CoursePart } from "./course-fold.ts";
 import type { FindingsData } from "./guarantee-reads.ts";
 import type {
   HoldData,
-  OpenGateData,
   ResolvedData,
   NearMatchStepData,
   StepInData,
@@ -104,7 +103,6 @@ export type Entry =
       readonly id: string;
       readonly run: FindingsData;
     }
-  | { readonly kind: "gate"; readonly id: string; readonly gate: OpenGateData }
   | { readonly kind: "hold"; readonly id: string; readonly hold: HoldData }
   | {
       readonly kind: "closed";

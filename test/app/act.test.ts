@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The acting routes of the control room's server (docs/ui.md, "The acting routes"): who a server
  * acts as, by the environment it was started in; what it says a session may do at one gate; and

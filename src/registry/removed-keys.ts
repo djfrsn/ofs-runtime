@@ -4,7 +4,10 @@
  */
 import { z } from "zod";
 
-/** What holds in the place of each removed key, by its path in the file: `limits.parallelRuns`. */
+/**
+ * What holds in the place of each removed key, by its path in the file: `limits.parallelRuns`. A `*`
+ * in it is any key, for a mapping whose keys a person names: `adapters.*.capabilities.hooks`.
+ */
 const REMOVED = new Map<string, string>();
 
 const Mapping = z.record(z.string(), z.unknown());
@@ -15,16 +18,22 @@ export function removedKey(path: string, now: string) {
   return z.unknown().optional();
 }
 
-/** Whether a config has a key at `path`, whatever its value. */
-function has(config: unknown, path: readonly string[]): boolean {
+/** Each place of a config that `path` names and that holds a value, whatever it is. */
+function placesOf(config: unknown, path: readonly string[]): string[][] {
   const [key, ...rest] = path;
-  if (key === undefined) return true;
-  const held = Mapping.safeParse(config).data?.[key];
-  return held !== undefined && has(held, rest);
+  if (key === undefined) return [[]];
+  const held = Mapping.safeParse(config).data ?? {};
+  return (key === "*" ? Object.keys(held) : [key])
+    .filter((name) => held[name] !== undefined)
+    .flatMap((name) =>
+      placesOf(held[name], rest).map((place) => [name, ...place]),
+    );
 }
 
 /** One sentence for each removed key the config still has. */
 export const removedKeys = (config: unknown): string[] =>
-  [...REMOVED]
-    .filter(([path]) => has(config, path.split(".")))
-    .map(([path, now]) => `${path} does nothing now: ${now}; remove it`);
+  [...REMOVED].flatMap(([path, now]) =>
+    placesOf(config, path.split(".")).map(
+      (place) => `${place.join(".")} does nothing now: ${now}; remove it`,
+    ),
+  );

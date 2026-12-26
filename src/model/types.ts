@@ -5,9 +5,8 @@
  *   resolve -> EffectiveFactory   (extends expanded, inheritance applied)
  *   exec  ->  runs an EffectiveFactory's blueprint through an AgentDriver
  *
- * Layers import these types and nothing else from each other where possible. Nothing here
- * imports anything (`test/improve/imports.test.ts`), so the few values this file holds — the
- * turn limits below — are pure.
+ * Layers import these types and nothing else from each other where possible. This file imports
+ * nothing (`test/improve/imports.test.ts`), so its few values, the turn limits below, are pure.
  */
 
 // ---------------------------------------------------------------------------
@@ -161,6 +160,8 @@ export interface LeafStage extends StageBase {
   kind: "leaf";
   /** Resolved prompt text: file contents loaded, shared-component parameters applied. */
   prompt: string;
+  /** The text of the rules file `x-ofs.review.rules` names (`src/review/rules.ts`); absent without one. */
+  reviewRules?: string;
 }
 
 export interface ScopeStage extends StageBase {
@@ -239,10 +240,9 @@ export interface ResolvedComponent {
 // ---------------------------------------------------------------------------
 
 /**
- * The runtime does not limit how long an agent may work. What it limits is how long an agent
- * may send **nothing**: the stall limit. A hard limit on the wall time of a turn exists as well
- * but is off unless a factory or a stage sets it. Factory files speak in whole seconds; the
- * code speaks in milliseconds. See docs/harness.md.
+ * The runtime does not limit how long an agent may work, only how long it may send **nothing**:
+ * the stall limit. A hard limit on the wall time of a turn is off unless a factory or a stage
+ * sets it. Factory files speak in whole seconds, the code in milliseconds. See docs/harness.md.
  */
 
 /** How long an agent may send nothing before its turn is cut, when nothing says otherwise. */

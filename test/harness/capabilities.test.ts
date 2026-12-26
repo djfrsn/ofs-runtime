@@ -1,3 +1,4 @@
+// @module-tag protection
 import { describe, expect, it } from "vitest";
 import {
   builtinAdapters,

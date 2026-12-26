@@ -26,12 +26,15 @@ const { on, served, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["waiting", /Human gate\s+ship\s+after\s+Review/],
+  ["waiting", /Ship this change\?\s+Waiting 12m/],
   ["waiting-read-only", /was started with --read-only/],
   ["waiting-delegate", /As foreman-bot, a delegate/],
-  ["waiting-two", /Human gate\s+docs\s+after\s+Review/],
-  ["waiting-looked-at", /foreman-bot is looking at it/],
-  ["waiting-decision", /implement-worker needs a decision/],
+  ["waiting-two", /1 of 2/],
+  ["waiting-looked-at", /Looking\s+foreman-bot · /],
+  ["waiting-decision", /Which index should the nightly job build from/],
+  ["question-ship", /Ship the nightly search index\?/],
+  ["question-plan", /Left out\s+2 · The search page/],
+  ["question-parts", /Why it stopped\s+Both tables/],
   [
     "message-taken",
     /The nightly job starts at 02:00: no second one may start beside it\.\s+received/,
@@ -40,22 +43,22 @@ const STATES: [state: string, words: RegExp][] = [
   ["message-older", /waiting for the turn to take it/],
   ["message-ended", /beside it\.\s+not delivered/],
   ["answer-noted", /Two things I care about/],
-  ["waiting-criteria", /Your answer/],
-  ["answering", /Your answer/],
-  ["answer-refused", /Your answer/],
-  ["answer-too-late", /Your answer/],
-  ["answer-taken", /Your answer/],
-  ["answer-no-runner", /Your answer/],
+  ["waiting-criteria", /with Reject/],
+  ["answering", /Ship this change\?/],
+  ["answer-refused", /Ship this change\?/],
+  ["answer-too-late", /Ship this change\?/],
+  ["answer-taken", /Ship this change\?/],
+  ["answer-no-runner", /Ship this change\?/],
   ["at-checkpoint", /Reached checkpoint\s+reviewed/],
-  ["at-checkpoint-read-only", /ofs answer g-stop1 continue --to pull-request/],
+  ["at-checkpoint-read-only", /Terminal\s+ofs answer/],
   ["at-checkpoint-delegate", /Reached checkpoint\s+reviewed/],
-  ["at-checkpoint-looked-at", /foreman-bot is looking at it/],
+  ["at-checkpoint-looked-at", /Looking\s+foreman-bot · /],
   ["at-checkpoint-refused", /Reached checkpoint\s+reviewed/],
   ["running-to-checkpoint", /Run to\s+reviewed/],
   ["running", /Visit 2 · Running for 8m/],
   ["queued", /Queued/],
   ["held", /The task is held/],
-  ["failed", /Failed at\s+Unit tests/],
+  ["failed", /unit-tests failed in Unit tests/],
   ["cancelled", /Cancelled during\s+Implement/],
   ["resolved", /Finished by hand · 2m ago/],
   ["step-in-one", /Reran its checks/],
@@ -227,61 +230,45 @@ describe("the design's sizes, in a window 1332 wide", () => {
     });
   });
 
-  it("waiting, read only: the gate's card, its head 50 high, the answers as cards and the command under the form's end", async () => {
+  it("waiting, read only: the question as wide as the column, its head 50 high, its rows 38, and a command for each answer", async () => {
     await at1332("waiting-read-only", async (page) => {
-      // The form is drawn once the page has asked who may answer; the name comes before it.
-      await page.locator(".ofs-gate .kit-command button").waitFor();
       const find = (selector: string) => boxesOf(page, selector);
-      const [gate, head, actions, command, copy] = await Promise.all([
-        firstOf(find(".ofs-gate")),
-        firstOf(find(".ofs-gate-head")),
-        firstOf(find(".ofs-gate-actions")),
-        firstOf(find(".ofs-gate .kit-command")),
-        firstOf(find(".ofs-gate .kit-command button")),
+      const [box, head] = await Promise.all([
+        firstOf(find(".ofs-question")),
+        firstOf(find(".ofs-question-head")),
       ]);
-      expect(Math.round(gate.width)).toBe(667);
-      expect(head.height).toBe(50);
-      const cards = await find(".ofs-answer");
-      // One card for each answer, as high as the design's, the chosen one or not.
-      expect(cards.map(({ height }) => Math.round(height))).toEqual([45, 45]);
-      const buttons = await find(".ofs-gate-actions .kit-button");
+      expect(Math.round(box.width)).toBe(667);
+      expect(Math.round(head.height)).toBe(50);
+      const rows = await find(".ofs-question .ofs-line-fold-line");
+      expect(new Set(rows.map(({ height }) => Math.round(height)))).toEqual(
+        new Set([38]),
+      );
+      const buttons = await find(".ofs-question-answers .kit-button");
       expect(buttons.map(({ height }) => height)).toEqual([36, 36]);
-      expect(command.y).toBeGreaterThan(endOf(actions));
-      expect([command.height, copy.height]).toEqual([38, 28]);
-      // The answer that is chosen and the note make the command.
-      await page.getByRole("radio", { name: "reject" }).check({ force: true });
+      await page.getByRole("button", { name: "Terminal" }).click();
       await page.getByRole("textbox", { name: /Note to/ }).fill("not yet");
       expect(
-        await page.locator(".ofs-gate .kit-command-text").innerText(),
-      ).toBe("ofs answer g-ship1 reject --text 'not yet'");
+        await page.locator(".ofs-question .kit-command-text").allInnerTexts(),
+      ).toEqual([
+        "ofs answer g-ship1 approve --text 'not yet'",
+        "ofs answer g-ship1 reject --text 'not yet'",
+      ]);
     });
   });
 
-  it("failed: the notice is over both columns, 32 over the way back", async () => {
+  it("failed: what is asked is under the timeline, with its two answers, the main one last", async () => {
     await at1332("failed", async (page) => {
       const find = (selector: string) => boxesOf(page, selector);
-      const [notice, main, side, back] = await Promise.all([
-        firstOf(find(".ofs-notice")),
+      const [box, main, area] = await Promise.all([
+        firstOf(find(".ofs-question")),
         firstOf(find(".ofs-record-page-main")),
-        firstOf(find(".ofs-record-page-side .ofs-side-card")),
-        firstOf(find(".ofs-record-page-back")),
+        firstOf(find(".ofs-window")),
       ]);
-      expect(notice.x).toBe(main.x);
-      expect(Math.round(notice.x + notice.width)).toBe(
-        Math.round(side.x + side.width),
-      );
-      expect(Math.round(back.y - endOf(notice))).toBe(32);
-      const buttons = await find(".ofs-notice-actions .kit-button");
-      expect(buttons.map(({ height }) => height)).toEqual([36, 36, 36, 36]);
-      // The design's order: what ends it, what sends it back, what settles it, what tries again.
+      expect([box.x, box.width]).toEqual([main.x, main.width]);
+      expect(box.y).toBeGreaterThanOrEqual(endOf(area));
       expect(
-        await page.locator(".ofs-notice-actions .kit-button").allInnerTexts(),
-      ).toEqual([
-        expect.stringContaining("Cancel task"),
-        expect.stringContaining("Send back to Implement"),
-        "Mark resolved",
-        "Retry from Unit tests",
-      ]);
+        await page.locator(".ofs-question-answers .kit-button").allInnerTexts(),
+      ).toEqual(["Mark resolved", "Retry"]);
       // One line for each attempt of the stage that failed.
       expect(await page.locator(".ofs-stage-attempt").count()).toBe(3);
     });
@@ -293,7 +280,7 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
     await on(
       "/workbench/shell?state=task/failed",
       async (page) => {
-        await page.getByRole("button", { name: /Retry from/ }).click();
+        await page.getByRole("button", { name: /^Retry/ }).click();
         const dialog = page.getByRole("dialog", { name: "Retry the task" });
         await dialog.waitFor();
         expect(await dialog.innerText()).toMatch(/ofs retry t-fail1/);
@@ -313,7 +300,7 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
     );
   });
 
-  it("Mark resolved opens its form under the notice, which writes the command as it is typed", async () => {
+  it("Mark resolved opens its form over the rows, which writes the command as it is typed", async () => {
     await on(
       "/workbench/shell?state=task/failed",
       async (page) => {
@@ -340,15 +327,13 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
     );
   });
 
-  it("an answer that is chosen changes the command, and what is not built says so", async () => {
+  it("a control room that only reads has its answers off, and each control that is off says so", async () => {
     await on(
       "/workbench/shell?state=task/waiting-read-only",
       async (page) => {
-        const command = page.locator(".ofs-gate .kit-command-text");
-        await command.waitFor();
-        expect(await command.innerText()).toBe("ofs answer g-ship1 approve");
-        await page.getByRole("radio", { name: "reject" }).check();
-        expect(await command.innerText()).toBe("ofs answer g-ship1 reject");
+        const answers = page.locator(".ofs-question-answers .kit-button");
+        for (const one of await answers.all())
+          expect(await one.getAttribute("aria-disabled")).toBe("true");
         // By keyboard: from the way back, the next stop is the pencil, which has the command here.
         await page.locator(".ofs-record-page-back").focus();
         await page.keyboard.press("Tab");
@@ -362,7 +347,7 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
           "document.querySelectorAll('main button[aria-disabled=\"true\"]').length",
         );
         // The pencil is no longer one of them.
-        expect(off).toBeGreaterThan(6);
+        expect(off).toBeGreaterThan(1);
       },
       { colorScheme: scheme },
     );
@@ -424,7 +409,7 @@ describe("over the fixture home", () => {
       );
       await page.reload();
       await stream;
-      await page.locator(".ofs-gate").first().waitFor();
+      await page.locator(".ofs-question").first().waitFor();
       await settled(page);
       const boxes = () =>
         boxesOf(
@@ -455,12 +440,12 @@ describe("over the fixture home", () => {
       steps: await steps(page),
       window: await page.title(),
       heading: await nameInHeading(page),
-      gate: await page.locator(".ofs-gate").count(),
+      gate: await page.locator(".ofs-question").count(),
     });
     let clicked: Awaited<ReturnType<typeof where>> | undefined;
     await on(`/${shop}/tasks`, async (page) => {
       await page.locator(`.ofs-long-link[href$="/tasks/${id}"]`).click();
-      await page.locator(".ofs-gate").first().waitFor();
+      await page.locator(".ofs-question").first().waitFor();
       clicked = await where(page);
       // The step before the last leads back to the list.
       await page.locator(".shell-crumb a").click();
@@ -474,7 +459,7 @@ describe("over the fixture home", () => {
     const name = clicked?.heading ?? "";
     expect(clicked).toEqual({
       path: `/${shop}/tasks/${id}`,
-      steps: ["storefront", "Tasks", name],
+      steps: ["Tasks", name],
       window: `(3) ${name} · storefront · ofs control room`,
       heading: name,
       gate: 1,
@@ -482,7 +467,7 @@ describe("over the fixture home", () => {
     expect(name).not.toBe("");
     // The task's own address, before any code of a page is in the browser.
     await on(`/${shop}/tasks/${id}`, async (page) => {
-      await page.locator(".ofs-gate").first().waitFor();
+      await page.locator(".ofs-question").first().waitFor();
       expect(await where(page)).toEqual(clicked);
     });
   });

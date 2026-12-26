@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What the stage `mend` decides about a failure on main (`factory/land/mend.mjs`; docs/delivery.md,
  * "When the target branch is red"): which landing broke it, when a change is taken back out, and when
@@ -16,7 +17,7 @@ import {
   onWindows,
   type Red,
 } from "./main-forge.js";
-import { headOf, it, type Mending, RUN, TASK } from "./mend-setup.js";
+import { headOf, it, type Mending, RUN, TASK, tagged } from "./mend-setup.js";
 
 const PLAIN = "test/cli/greet.test.ts";
 const SAVED = "test/exec/saved.test.ts";
@@ -136,7 +137,7 @@ describe("mend.mjs", BESIDE, () => {
     m,
   }) => {
     const before = m.land("Add a file", { "other.txt": "o\n" });
-    const breaks = m.land("Keep less", { [SAVED]: "// data\n" });
+    const breaks = m.land("Keep less", { [SAVED]: tagged("data") });
     const after = m.land("Add another", { "more.txt": "m\n" });
     const main = twiceRed(m, after, [onWindows(SAVED)]);
     m.gh.script(forge({ main }));
@@ -212,8 +213,8 @@ describe("mend.mjs", BESIDE, () => {
 
 describe("mend.mjs when main or the repair moved on", BESIDE, () => {
   it("mends forward when the revert does not apply any more", async ({ m }) => {
-    const sha = m.land("Keep less", { [SAVED]: "// data\n" });
-    m.land("Build on it", { [SAVED]: "// data\n// and more\n" });
+    const sha = m.land("Keep less", { [SAVED]: tagged("data") });
+    m.land("Build on it", { [SAVED]: `${tagged("data")}// and more\n` });
     m.gh.script(
       forge({
         main: twiceRed(m, sha, [onWindows(SAVED)]),

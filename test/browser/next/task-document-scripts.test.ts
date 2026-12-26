@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What a script of an HTML document can and cannot do in the control room
  * (docs/decisions/document-scripts.md), tried in a real browser by a document that tries each

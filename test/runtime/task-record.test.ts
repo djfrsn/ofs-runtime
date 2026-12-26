@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * What a task's row holds (docs/execution.md, "The store"): its ticket, name, trigger and source,
  * filled from the log of an older store, checked by `ofs verify`, and what the runner and a lookup

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The landing slot of `factory/land/direct.mjs`, a base that moves while a change is checked,
  * and what a killed landing leaves behind: one landing at a time in a repository, never a

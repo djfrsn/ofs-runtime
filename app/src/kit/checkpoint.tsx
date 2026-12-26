@@ -1,7 +1,7 @@
 /**
- * Checkpoints on the page of a task: the choice, under a gate's answers, of how far the answer
- * sends the task (`RunUntil`, which is `ofs answer --to`), and the card of a task that stopped
- * where it was sent (`CheckpointCard`), whose ways on the page gives it.
+ * Checkpoints on the page of a task: the choice of how far the answer of a gate sends the task
+ * (`RunUntil`, which is `ofs answer --to`), and of a task that stopped where it was sent, what it
+ * did and what is ahead of it.
  */
 import type { ReactNode } from "react";
 import "./checkpoint.css";
@@ -260,16 +260,6 @@ export function RunUntil(props: {
   );
 }
 
-/** The same box at a gate whose answers take no target: its title at its place, and why. */
-export const RunUntilNone = (props: { readonly why: string }) => (
-  <div className="ofs-run-until" role="group" aria-label="Then run until">
-    <div className="ofs-run-until-head">
-      <span className="ofs-run-until-title">Then run until</span>
-      <span className="ofs-run-until-note">{props.why}</span>
-    </div>
-  </div>
-);
-
 export interface AheadStep {
   readonly name: string;
   readonly kind: "stage" | "gate" | "checkpoint";
@@ -278,85 +268,40 @@ export interface AheadStep {
   readonly words: string;
 }
 
-/** A task that stopped at the checkpoint its answer sent it to: what it did, and the ways on. */
-export const CheckpointCard = (props: {
-  /** The id of the card in the page, for a way to it. */
-  readonly id?: string | undefined;
-  readonly name: string;
-  /** When it stopped: "Stopped 4m ago". */
-  readonly stopped: string;
-  /** The time it stopped, as the title of that. */
-  readonly since?: string | undefined;
-  /** What the task did on the way, in a sentence or two. */
+/** What a task did on its way to where it stopped: in words, and in numbers. */
+export const StopStats = (props: {
   readonly children: ReactNode;
-  /** Who is looking at it, and what they say. */
-  readonly note?: ReactNode;
   readonly stats: readonly {
     readonly label: string;
     readonly value: string;
   }[];
-  readonly ahead: readonly AheadStep[];
-  /** At the foot: the buttons, the main one last. */
-  readonly actions: ReactNode;
-  /** Before them, at the start of the foot: another way to answer. */
-  readonly beside?: ReactNode;
-  /** Under them: what the server said of an answer, or the commands for who may not answer. */
-  readonly under?: ReactNode;
 }) => (
-  <section
-    id={props.id}
-    className="ofs-checkpoint"
-    aria-label={`Reached checkpoint: ${props.name}`}
-  >
-    <div className="ofs-checkpoint-head">
-      <span className="ofs-checkpoint-tile">
-        <RecordIcon name="flag" />
-      </span>
-      <span className="ofs-checkpoint-word">Reached checkpoint</span>
-      <code className="ofs-checkpoint-name" title={props.name}>
-        {props.name}
-      </code>
-      <span className="ofs-checkpoint-when" title={props.since}>
-        <RecordIcon name="clock" />
-        {props.stopped}
-      </span>
-    </div>
-    <div className="ofs-checkpoint-body">
-      <p className="ofs-checkpoint-text">{props.children}</p>
-      {props.note}
-      <dl className="ofs-checkpoint-stats">
-        {props.stats.map(({ label, value }) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <div>
-        <div className="ofs-run-plan-title">Still ahead</div>
-        {props.ahead.length === 0 ? (
-          <p className="ofs-run-plan-summary">No further stage is known.</p>
-        ) : (
-          <ol className="ofs-run-steps">
-            {keyed(props.ahead).map(({ key, step }) => (
-              <li key={key}>
-                <div className="ofs-run-step">
-                  <StepMark kind={step.kind} hue={step.hue} />
-                  <StepName step={step} />
-                  <span className="ofs-run-step-words" data-long>
-                    {step.words}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
-      <div className="ofs-checkpoint-foot">
-        <span className="ofs-checkpoint-beside">{props.beside}</span>
-        {props.actions}
-      </div>
-      {props.under}
-    </div>
-  </section>
+  <>
+    <p className="ofs-checkpoint-text">{props.children}</p>
+    <dl className="ofs-checkpoint-stats">
+      {props.stats.map(({ label, value }) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  </>
+);
+
+/** The steps that are still ahead of a task that stopped, each with what becomes of it. */
+export const StepsAhead = (props: { readonly ahead: readonly AheadStep[] }) => (
+  <ol className="ofs-run-steps">
+    {keyed(props.ahead).map(({ key, step }) => (
+      <li key={key}>
+        <div className="ofs-run-step">
+          <StepMark kind={step.kind} hue={step.hue} />
+          <StepName step={step} />
+          <span className="ofs-run-step-words" data-long>
+            {step.words}
+          </span>
+        </div>
+      </li>
+    ))}
+  </ol>
 );

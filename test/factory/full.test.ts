@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Which changes wait for the forge's Linux and Windows before they land, and for how long
  * (`factory/land/full.mjs`; docs/delivery.md, "Full checks before the landing"). The list is the

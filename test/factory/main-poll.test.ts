@@ -96,7 +96,7 @@ describe("which failures start a repair", () => {
       { run: 98, failures: ["a"], before: 97 },
     ]);
     expect(brokenIn({ fails: ["a"] }, hidden, {})).toEqual([
-      { run: 100, failures: ["a"], before: 99 },
+      { run: 100, failures: ["a"], before: 98 },
     ]);
   });
 

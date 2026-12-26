@@ -87,6 +87,24 @@ describe("the implementation checkpoint", () => {
     ]);
   });
 
+  it("AC1: leaves out what main brought while the merge of it is not committed", () => {
+    const { repo, base, run } = workspace();
+    git(repo, "checkout", "-q", "-b", "newer");
+    writeFileSync(join(repo, "src/a.ts"), "export const a = 2;\n");
+    // It names no group, which is not this change's to mend.
+    writeFileSync(join(repo, "test/new.test.ts"), 'import "../src/a.js";\n');
+    git(repo, "add", ".");
+    git(repo, "commit", "-q", "-m", "main goes on");
+    git(repo, "checkout", "-q", "-b", "task", base);
+    writeFileSync(join(repo, "src/b.ts"), "export const b = 1;\n");
+    git(repo, "commit", "-q", "-a", "-m", "the change");
+    git(repo, "merge", "-q", "--no-commit", "--no-ff", "newer");
+    expect(run()).toEqual([
+      "ran quick",
+      "ran root --maxWorkers=4 test/b.test.ts",
+    ]);
+  });
+
   it("sees earlier commits, untracked files, unstaged edits and both sides of a staged rename", () => {
     const { repo, base } = workspace();
     git(repo, "mv", "src/b.ts", "src/moved.ts");
@@ -128,7 +146,7 @@ describe("the tests that reach a change", () => {
 
 /** Browser tests of what every page has, or of the parts on the workbench: they run after the merge. */
 const OF_NO_PAGE =
-  /^(?:arrows|change|checkpoints-pane|controls|data-parts|first-load|first-run|load|new-build|no-ring|phone-width|sections|shell|shortcuts|walkthrough|workbench)(?:-(?:closing|dark|dark-second|keyboard|motion|moves|second|states))?$/;
+  /^(?:arrows|change|checkpoints-pane|controls|data-parts|factory-numbers|first-load|first-run|load|new-build|no-ring|phone-width|sections|shell|shortcuts|walkthrough|workbench)(?:-(?:closing|dark|dark-second|keyboard|motion|moves|second|states))?$/;
 
 describe("the browser tests of a page", () => {
   const files = readdirSync(join(ROOT, NEXT)).map((name) => `${NEXT}/${name}`);

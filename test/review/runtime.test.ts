@@ -5,6 +5,7 @@
  * prompt that holds only criteria, diff and evidence. The author, the role mapping of this
  * machine and crash safety are in runtime-roles.test.ts.
  */
+import { defaultReviewRules } from "../../src/review/rules.js";
 import { describe, expect, it } from "vitest";
 import type { TurnRequest } from "../../src/model/types.js";
 import { reply } from "../../src/exec/fake-agent.js";
@@ -139,6 +140,7 @@ describe("review stages on three machine configurations", BESIDE, () => {
         independence: m.independence,
         escalated: false,
         escalationMissing: false,
+        rules: defaultReviewRules().digest,
         // Only where there was another one to choose.
         ...(m.name === "mixed" && {
           why: "most-independent",

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The proof plan: approval before implementation, agent-supplied evidence, tamper flags and the
  * mutation check (its validation and the deny list are in plan-validation.test.ts).

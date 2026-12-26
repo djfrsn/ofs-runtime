@@ -3,6 +3,8 @@
  * `POST /api/act/task/say` logs what `ofs say` logs, and `GET /api/task/<id>/messages` says where
  * each message stands and whether the task takes one, by the rule the command is held to.
  */
+import { readdirSync, rmSync } from "node:fs";
+import { basename, join } from "node:path";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { TASK_ACT_PATH } from "../../src/app/act.js";
@@ -27,6 +29,7 @@ const sentIn = async (g: { home: string; taskId: string }) =>
 const Messages = z.object({
   messages: z.array(z.looseObject({ deliveredAt: z.string().optional() })),
   reply: z.record(z.string(), z.string()),
+  workers: z.array(z.looseObject({ name: z.string() })).optional(),
 });
 
 const messagesOf = async (r: Room, taskId: string) => {
@@ -39,7 +42,7 @@ it("logs what ofs say logs: the exact words, the conversation, and the person, b
   const g = await atShipGate("say-page");
   const r = await room(g.home);
   // A task at its gate takes a message: it goes with the worker's next prompt.
-  expect(await messagesOf(r, g.taskId)).toEqual({
+  expect(await messagesOf(r, g.taskId)).toMatchObject({
     messages: [],
     reply: { to: "implementer" },
   });
@@ -73,6 +76,7 @@ it("logs what ofs say logs: the exact words, the conversation, and the person, b
       text: WORDS,
       sentAt: expect.any(String),
       from: "sam",
+      state: "waiting",
     },
     expect.objectContaining({ text: WORDS, from: "sam" }),
   ]);
@@ -115,6 +119,7 @@ it("refuses a task that ended with the sentence of ofs say, which the read gives
   expect(messages).toEqual([
     expect.not.objectContaining({ deliveredAt: expect.anything() }),
   ]);
+  expect(messages[0]?.["state"]).toBe("never-delivered");
 });
 
 it("says when the turn that carried a message ended", async () => {
@@ -130,6 +135,7 @@ it("says when the turn that carried a message ended", async () => {
   expect(on.code, on.err).toBe(0);
   const [message] = (await messagesOf(r, g.taskId)).messages;
   expect(message?.deliveredAt).toBeDefined();
+  expect(message?.["state"]).toBe("delivered");
   // The time is the one `ofs show` prints for it.
   const shown = await cli(["show", g.taskId, "--json"], { home: g.home });
   expect(shown.out).toContain(`"deliveredAt": "${message?.deliveredAt}"`);
@@ -179,6 +185,7 @@ it("says of a message that arrived during a turn that it did, and when, once", a
       sentAt: expect.any(String),
       from: "sam",
       inTurn: true,
+      state: "waiting",
     },
   ]);
   const { messages } = await messagesOf(r, g.taskId);
@@ -238,4 +245,118 @@ it("is refused for a delegate no rule gives say, and on a server that only reads
     to: "implementer",
   });
   expect(await sentIn(g)).toEqual([]);
+});
+
+it("holds a message until the turn ends where the page says so, and says it was never delivered when the task ends first", async () => {
+  const g = await atShipGate("say-held");
+  const r = await room(g.home);
+  const held = { task: g.taskId, text: WORDS, way: "after-turn" };
+  expect((await r.act(SAY, held)).status).toBe(200);
+  expect((await r.act(SAY, { ...held, way: "later" })).status).toBe(400);
+  const said = await cli(["say", g.taskId, WORDS, "--after-turn"], {
+    home: g.home,
+    env: PERSON,
+  });
+  expect(said.code, said.err).toBe(0);
+  expect(said.out).toContain("it is held while a turn of that worker runs");
+  expect((await sentIn(g)).map((e) => e.payload["way"])).toEqual([
+    "after-turn",
+    "after-turn",
+  ]);
+  const shown = async () =>
+    (await cli(["show", g.taskId], { home: g.home })).out;
+  expect(await shown()).toContain(
+    "(not delivered yet: it is held until this worker's turn has ended",
+  );
+  const waits = { way: "after-turn", state: "waiting" };
+  expect((await messagesOf(r, g.taskId)).messages).toMatchObject([
+    waits,
+    waits,
+  ]);
+
+  const cancelled = await cli(["cancel", g.taskId], {
+    home: g.home,
+    env: PERSON,
+  });
+  expect(cancelled.code, cancelled.err).toBe(0);
+  const never = { way: "after-turn", state: "never-delivered" };
+  expect((await messagesOf(r, g.taskId)).messages).toMatchObject([
+    never,
+    never,
+  ]);
+  expect(await shown()).toContain("(not delivered: the task is cancelled)");
+  // The command of a refusal does the same from a terminal.
+  expect(refusal(await r.act(SAY, { ...held, text: "x" })).command).toBe(
+    `ofs say ${g.taskId} --after-turn x`,
+  );
+});
+
+it("names each worker of the blueprint with its model, what it does, and whether it takes a message in a turn", async () => {
+  const g = await atShipGate("say-workers", {
+    implementerExtra: "x-role: builder\n",
+    roles: { builder: { adapter: "antigravity", model: "claude-opus-5-5" } },
+  });
+  const r = await room(g.home);
+  const [turn] = (await logOf(g.home, g.taskId)).filter(
+    (e) => e.type === "turn.completed",
+  );
+  const implementer = {
+    name: "implementer",
+    model: "Opus 5.5",
+    state: "idle",
+    lastWorkedAt: turn?.time,
+    takesMessageInTurn: false,
+  };
+  const foreman = {
+    name: "foreman",
+    model: "test-model",
+    takesMessageInTurn: true,
+  };
+  expect((await messagesOf(r, g.taskId)).workers).toEqual([
+    { ...foreman, state: "not-started" },
+    implementer,
+  ]);
+
+  let during: unknown;
+  const inner = fakeDrivers();
+  const on = await cli(["answer", g.gateId, "approve"], {
+    home: g.home,
+    env: PERSON,
+    driverFactory: (ctx) => {
+      const agent = inner.factory(ctx);
+      return {
+        // The stage after the gate is the foreman's.
+        runTurn: async (request) => {
+          during = (await messagesOf(r, g.taskId)).workers;
+          return agent.runTurn(request);
+        },
+        close: () => agent.close(),
+      };
+    },
+  });
+  expect(on.code, on.err).toBe(0);
+  expect(during).toEqual([{ ...foreman, state: "working" }, implementer]);
+  expect((await messagesOf(r, g.taskId)).workers).toEqual([
+    { ...foreman, state: "idle", lastWorkedAt: expect.any(String) },
+    implementer,
+  ]);
+});
+
+it("reads the messages of a task whose blueprint was not kept, without its workers", async () => {
+  const g = await atShipGate("say-old");
+  const r = await room(g.home);
+  await r.act(SAY, { task: g.taskId, text: WORDS });
+  const before = await messagesOf(r, g.taskId);
+  expect(before.workers).toHaveLength(2);
+  const [created] = (await logOf(g.home, g.taskId)).filter(
+    (e) => e.type === "task.created",
+  );
+  const digest = z.string().parse(created?.payload["factoryDigest"]);
+  const copy = readdirSync(g.home, { recursive: true, encoding: "utf8" }).find(
+    (file) => basename(file) === digest,
+  );
+  rmSync(join(g.home, copy ?? "no copy"));
+  const { workers, ...after } = await messagesOf(r, g.taskId);
+  expect(workers).toBeUndefined();
+  expect(after).toEqual({ messages: before.messages, reply: before.reply });
 });

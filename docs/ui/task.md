@@ -50,8 +50,7 @@ On the left, from top to bottom:
   note written with the answer is a part of that row, drawn as Markdown: open while the row is the
   newest entry, and closed to its first words after that; a press on the row opens and closes it. An
   answer in free words, to a gate without choices, is such a note, and the row says "Answered". A
-  gate that waits is a card in its place: what it asks, what the stage gave it (as Markdown), a note of
-  whoever is looking at it, and **Your answer**. What holds the task is a card too. Then come how the
+  gate that waits is no row here: it is asked [under the timeline](#what-a-task-asks-a-person). What holds the task is a card too. Then come how the
   task ended (the reason of a failure, "Cancelled"), and how it was settled (below). A stage the task has not started is no row here: the path beside it
   has it when it is ahead. A small step has no row either ([below](#small-steps)). A queued task has a card "Nothing has run yet" instead, and one that is starting a card with
   the stage it starts at. A completed task has one line over the list: how long it took,
@@ -85,11 +84,9 @@ included: `38m`, and from an hour on `1.4h`. How long a task that ended took
 from its start to its end is in the row "Ended". Where a turn recorded no time it says so (`≥ 34m · one turn recorded no time`), and a task
 without a turn has "None recorded".
 
-A task that failed or was cancelled has a notice over both columns: where it stopped ("Failed at
-Unit tests after 3 of 3 attempts"), why, and on which branch its commits stay. Its actions stand in
-the design's order, under the words where they do not fit beside them: **Cancel task** and **Send
-back to** the stage before (both switched off), **Mark resolved**, and **Retry from** the stage. A
-cancelled task has **Retry from** alone, as its board has. The pill of a failed task has a round
+A task that failed asks what becomes of it [under the timeline](#what-a-task-asks-a-person). One that
+was cancelled has a notice over both columns: where it stopped, why, on which branch its commits
+stay, and **Retry from** the stage, as its board has. The pill of a failed task has a round
 dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A task whose work is
 done has one notice instead. **Finished by hand**: who landed it and when, the repository, the commit
 and the pull request, each a link where its address is known, that it counts as finished with help,
@@ -106,9 +103,9 @@ that stays on the task (to a visit of a stage, a view or a tab) does not scroll 
 ## The window of the timeline
 
 The timeline (`timeline.tsx`) shows the visit of the stage the task is in, with what came after that visit began; of a
-task that ended, its last. A gate that waits and what holds the task are on it whatever came after
-them. The page opens at the end of it, which is the newest row, and follows it. A newest row higher than the
-window, as the form of a gate may be, is shown from its start and followed from there: the next row
+task that ended, its last. What holds the task is on it whatever came after
+it. The page opens at the end of it, which is the newest row, and follows it. A newest row higher than the
+window is shown from its start and followed from there: the next row
 comes into sight by itself. Who reads on in such a row stays where they are, as who scrolled up does.
 
 - **Every row is closed but the newest**, and the rows of a stage that was opened. The newest is the
@@ -126,8 +123,8 @@ comes into sight by itself. Who reads on in such a row stays where they are, as 
 - **By the keyboard** the timeline is one stop, where the arrows, Page Up, Page Down, Home and End
   scroll it. The button comes after what is in it, and the path after the box of a reply.
 
-In the top bar the page says where the reader is: the factory, **Tasks** (the way back), and the
-task's name. The window's title begins with the task's name too. A row of the Tasks list opens this
+In the top bar the page says where the reader is: **Tasks** (the way back) and the task's name, whole
+at the pointer and the focus where it is cut. The factory is not named there. The window's title begins with the task's name too. A row of the Tasks list opens this
 page. It is a page of its own, with an entry of its own (`page.ts` of its folder: the list's id, and
 `of: "task"`), and gives
 the steps through `crumbs`, as the page of a proposal does; the frame asks for them at every
@@ -136,26 +133,57 @@ drawing of the page, so they may read the task's name.
 The page reads neither the task's `workspace` nor a repository's folder, so it is the same over
 the answer that names them by whole paths and the one that names them from the runtime's home.
 
+### What a task asks a person
+
+While a task waits for a person, what it asks stands under the timeline **in the place of the message
+box** (`question.tsx`), and the box is back, with the words that were in it, once it is answered. The
+question is the largest text of its box. Under it is a row for each thing that is known, closed to
+one line; at its foot are the note and a button for each answer, which are always in sight, on a low
+window too. A row that opens makes the box higher, up to half of the window; then the rows scroll
+between the question and the answers.
+
+| What is asked | The question | The rows |
+| --- | --- | --- |
+| A gate of the blueprint | Its last sentence where that ends with a question mark, else its first. The rest is the row **Context**, in the lines and with the marks it was written in: a gate's text is no Markdown | **Built** (what the last stage with a commit says it did), **Review** (verdict, risk, reviewer, findings), what the stage gave the gate, **Criteria** and **Checks** (those of the pull request, or the ones the runtime ran) |
+| What a worker asked in the middle of its work (`/api/task/<id>/blocked` names its gates) | The same | The parts its text names, such as "Recommended:" or "Why it stopped:" at the start of a line, and **Commits**. A text that names none is shown as it is, open |
+| A task that failed, until it is retried or settled | The check that failed and its stage | **Reason**, **Last attempt** with how many of how many, **Before that**, and **Kept**: the commits, or the branch |
+| A task that stopped at a checkpoint | **Reached checkpoint** and its name | **Ran** and **Still ahead** ([below](#at-a-checkpoint)) |
+
+A question of more than 120 characters is cut in the head and is whole under it. What the stage gave
+is, where it is a JSON object, a row for each of its fields in words (`leftOut` is **Left out**; a
+list says how many it has and what they are called), and the row **JSON** with the text as it was
+given. Any other text is the row **Output**, as Markdown. Where the gate's stage is the one that
+reviewed, the fields the row **Review** and the row **Criteria** say already have no row of their own.
+Where an answer may change the criteria, the row **Criteria** says how many were met too, and is where
+they are changed.
+A thing the task's record does not have has no row. Who is looking at the gate, and what they say, is
+the row **Looking**.
+
+Of **several gates** that wait one is shown, the oldest first, with "1 of 2" and the ways to the
+others; what was written in one is still there on the way back, and the one that is shown takes the
+focus. A task that failed and looks finished
+asks that [over the page](#a-task-that-looks-finished) instead, and has the message box.
+
 **The page answers a gate.** It answers as whoever started the control
 room, with the rights the command line would give them
 ([`ui.md`](../ui.md#acting-from-the-page)); the design's PIN and
-its unlock step are not built and not drawn (the owner dropped the PIN). The form of a gate that
-waits is the design's: **Your answer** with one card for each of the gate's answers (none for a
-gate that takes any words), **Then run until**, **Note to** the stage's worker, and the row
-**Send back to…** (switched off) and **Answer**. It asks the server what this session may do at this gate
+its unlock step are not built and not drawn (the owner dropped the PIN). Each answer of the gate is a
+button that gives it, the first of them the main one, which stands last; a gate that takes any words
+has the one button **Answer**. The box asks the server what this session may do at this gate
 (`GET /api/session/gate/<gate>`) and is drawn by the answer:
 
-| The session | The form |
+| The session | The answers |
 | --- | --- |
-| may answer (a person) | As the design has it. **Answer** sends the chosen answer, and the note as its text when it is not blank (`POST /api/act/answer`) |
-| may answer as a delegate | The same, with "As *name*, a delegate" at the end of the line of **Your answer**. An answer the delegate's rule does not allow is a card that cannot be chosen, and says so |
-| may not answer (a control room an agent started without a delegate, one started with `--read-only`, a delegate with no rule for this gate, a hosted one) | Marked **Read only**, with **Answer** switched off. Directly under the row is the command for the answer that is chosen, with the note as its text (`ofs answer <gate> <answer> --text '<note>'`, quoted for a shell), and the server's reason |
+| may answer (a person) | A press sends that answer, and the note as its text when it is not blank (`POST /api/act/answer`) |
+| may answer as a delegate | The same, with "As *name*, a delegate" over the note. An answer the delegate's rule does not allow is off, and says so |
+| may not answer (a control room an agent started without a delegate, one started with `--read-only`, a delegate with no rule for this gate, a hosted one) | Off, under **Read only** and the server's reason. The row **Terminal** has the command of each answer, with the note as its text (`ofs answer <gate> <answer> --text '<note>'`, quoted for a shell) |
 
-**Then run until** is `ofs answer --to` ([`cli.md`](../cli.md#how-far-a-task-runs-ofs-answer---to)):
-how far the task runs from this answer on. The form asks the server what each answer of the gate can
-do (`GET /api/gate/<gate>/run-until`) and draws it for the answer that is chosen: a card for each
+The row **Run until** is `ofs answer --to` ([`cli.md`](../cli.md#how-far-a-task-runs-ofs-answer---to)):
+how far the task runs from an answer on. The page asks the server what each answer of the gate can
+do (`GET /api/gate/<gate>/run-until`). Closed, the row says the target; open, it has a card for each
 place the answer can send the task to, and under them **What happens next**, the way to the chosen
-one with what becomes of each stage, gate and checkpoint on it.
+one with what becomes of each stage, gate and checkpoint on it. Answers that send the task the same
+ways share a row; where they do not, each row says which answers it goes with.
 
 | The card | What the answer does |
 | --- | --- |
@@ -166,7 +194,7 @@ one with what becomes of each stage, gate and checkpoint on it.
 
 A target the chosen answer cannot name (the task has been there, or no way leads there any more)
 is a card that cannot be chosen, marked "Not with this answer"; a press on it shows the sentence the
-command would refuse it with. Under an answer that ends the task there is no choice. The way is read
+command would refuse it with. An answer that ends the task has no such row, and goes without a target. The way is read
 from the factory's file, not from what the task will choose: where a stage has more than one way on,
 every one is followed, and the summary says that the task decides its way. A gate with a condition
 is drawn as one that stops the task, though it may stay closed. The design's "Recommended" mark and
@@ -176,21 +204,23 @@ Who may choose is the command's rule. A person chooses, and the target goes with
 of `POST /api/act/answer`); the server refuses what the command refuses, in the same words. A
 delegate is shown what its answer does with every other card off, the reason ("Only a person says
 how far a task runs") and an example of the command for a person's terminal; its answer carries no
-target. A session that may not answer chooses for the command under the form, which then names the
+target. A session that may not answer chooses for the command in the row **Terminal**, which then names the
 target (`ofs answer <gate> <answer> --to <target>`). A gate whose ways the server cannot give (one
-opened by an older version, or a task whose copy of the factory is gone) has the title with the
-reason and no cards.
+opened by an older version, or a task whose copy of the factory is gone) has the reason in the row
+and no cards.
 
 Where the task stops, the runtime opens its gate `run-to`. Where no checkpoint of the factory
 stood when the task stopped (after the next stage, at the pull request; one that a person accepted
 into the factory later does not count), it is an ordinary gate on the page: its question says how far the task ran and because of
-which answer, and its form has the same choice. The page does not say on the row of an answered gate
+which answer, and it has the same rows. The page does not say on the row of an answered gate
 which target went with it.
 
-**At a checkpoint** of the factory the page has a card of its own in place of that gate's
-(`GET /api/task/<id>/checkpoints`): **Reached checkpoint** and its name, since when, which stages
-ended since the answer that sent the task there, the files changed, the checks and the cost since
-then, who is looking at the gate and what they say, and **Still ahead**: the stages, gates and
+#### At a checkpoint
+
+At a checkpoint of the factory the box says more than that gate does
+(`GET /api/task/<id>/checkpoints`): **Reached checkpoint** and its name, and since when. The row
+**Ran** has the stages that ended since the answer that sent the task there, and once open the files
+changed, the checks and the cost since then; **Still ahead** has the stages, gates and
 checkpoints the task can come to. Its buttons are the gate's
 two answers:
 
@@ -199,11 +229,11 @@ two answers:
 | **Iterate at** the stage | Asks for a note, which is required, then `ofs answer <gate> iterate --text '<note>'`: the stage runs again and the task stops here again |
 | **Continue to next stage** | `ofs answer <gate> continue --to next`, while a stage is ahead |
 | **Continue to the pull request** | `--to pull-request`. In a factory that delivers nothing the button is **Continue**, without a target: the task goes on to the next gate that opens |
-| **Every answer and target** | Opens the gate's own form in place of the card, for any other target |
+| **Every answer and target** | Shows the gate as any other in the same place, for any other target |
 
 A delegate names no target, so it has **Continue** alone, and an answer its rule does not allow is
-off. A session that may not answer has the buttons off, with the commands and the server's reason
-under them.
+off. A session that may not answer has the buttons off, with the server's reason, and the commands
+in the row **Terminal**.
 
 **On the way there** the timeline has a line for a gate the answer approved ahead, marked
 **Pre-approved**, with the gate whose answer it was and **Show the answer**, which opens that answer
@@ -214,11 +244,11 @@ path has the checkpoints of the stages on it ([below](#the-path-through-the-blue
 only there for a factory that declares checkpoints, except the mark and the line of a gate approved
 ahead, which `--to next` and `--to pull-request` can cause in any factory.
 
-From the click until the page has read the task again, **Answer** shows the mark of something
-under way and takes no second click. The page never shows the gate as answered on a guess: it reads
+From the click until the page has read the task again, the button that was pressed shows the mark of
+something under way and no other answer is taken; the second click of a double click is none. The page never shows the gate as answered on a guess: it reads
 the task again when the server has taken the answer, and the gate becomes a row of what happened
 by that read. When no runner is alive a toast says that the task goes on when one starts. An
-answer the server refuses changes nothing: its reason stands under the form, said at once to a
+answer the server refuses changes nothing: its reason stands over the note, said at once to a
 screen reader, with the command that gives the same answer from a terminal, and what was chosen
 and typed stays. The page then asks again what the session may do and what the task is. When the
 gate is no longer open (somebody else answered it, or the task ended), the reason is a toast, and
@@ -231,8 +261,8 @@ function its command calls:
 
 | Button | Where | What it does |
 | --- | --- | --- |
-| **Retry from** a stage | The notice of a failed or cancelled task | `ofs retry <task>`, at once for a person. A delegate is asked once, with words that say which step it goes on from, and may write a note (`--note`) |
-| **Mark resolved** | The notice of a failed task | Opens a form under the notice: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
+| **Retry**, or **Retry from** a stage | What a failed task asks, and the notice of a cancelled one | `ofs retry <task>`, at once for a person. A delegate is asked once, with words that say which step it goes on from, and may write a note (`--note`) |
+| **Mark resolved** | What a failed task asks | Opens a form over the rows: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
 | **Yes, it's finished** | The question of a task that looks finished | `ofs resolve <task> --confirm <sha>`, at once, with the whole id of the commit on the page |
 | **No, it isn't** | The same question | `ofs resolve <task> --refuse <sha>`, at once, with the same id |
 | **Move to the present files** | The row **Definition**, for a task that runs on older files than the factory has now | `ofs accept <task>`, at once. A refusal is a toast |
@@ -252,9 +282,9 @@ of these buttons is off and says nothing; where it does not answer, each opens i
 a session that may not. While a command is sent its button turns and no other
 is taken. After it, the page reads the task again and shows what that read
 says; where the task goes on and no runner is alive, a toast says so with `ofs start`. A refusal
-stands under the buttons with the command (a message is refused [in its box](#a-message-to-a-worker)), except one that says the task is not as the page showed
+stands beside the buttons with the command (a message is refused [in its box](#a-message-to-a-worker)), except one that says the task is not as the page showed
 it (404 or 409), which is a toast over the task as it now is. What was written in the question of
-**Cancel task** or **Retry from** is still there when it is opened again after **Not now**, or after
+**Cancel task** or **Retry** is still there when it is opened again after **Not now**, or after
 a command that was refused or could not be sent. The page of another task starts without it.
 
 **The title of the task** is changed where it stands. The pencil after it opens the field **Title**,
@@ -275,9 +305,6 @@ the tooltip "Not built yet":
 | --- | --- | --- |
 | A screenshot of a task that has no evidence sheet | The group **Screenshots** of the tab **Artifacts**, the first tab of the card of facts | Open the picture. Where the task has an evidence sheet, the picture leads to [the sheet that holds it](#the-review-the-evidence-sheet-and-the-screenshots) |
 | The mark before a changed file | The view of the [files a task changed](#the-commits-and-the-changed-files) | Open the lines of that file |
-| **Open full output** | A gate that waits | All of what the stage gave the gate |
-| **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
-| **Cancel task** | The notice of a failed task | The design has it; `ofs cancel` takes only a task that has not ended |
 | **Show output** | Under an attempt that did not end well | The output of the check or the turn. The task's answer does not carry it |
 | **Open on GitHub** | The notice of a task that was finished by hand or found, and the commit of one that looks finished | Open the commit. It is a link where the task has a pull request |
 | **Compare on GitHub** | The notice of a task found by what its branch changes | Compare its branch with the branch that has the work |
@@ -287,13 +314,12 @@ the tooltip "Not built yet":
 
 **Criteria at a gate.** Where the server says an answer may change the task's criteria
 (`criteria` in `GET /api/session/gate/<gate id>`: an answer that sends the task back to work, or
-one that approves criteria the factory proposed), the form shows them under that answer, and only
-under it: each criterion a row with its id, **Change** (a field for its words, kept with **Done**)
+one that approves criteria the factory proposed), they are the row **Criteria**, which names that answer: each criterion a row with its id, **Change** (a field for its words, kept with **Done**)
 and **Remove** (struck through, **Keep** takes it back), and under the rows a field that adds one.
-A line says how many changes go with the answer. Nothing is sent until **Answer**: the answer then
+The row says how many changes there are. Nothing is sent until the answer is given: it then
 carries the single changes (`removeCriteria`, `changeCriteria`, `addCriteria`), as
 `ofs answer --remove-criterion`, `--change-criterion` and `--add-criterion` do, and the list is in
-force when the server has taken it. Changes made under one answer do not go with another that may
+force when the server has taken it. Changes do not go with an answer that may
 carry none. The same words are added once. No board draws this form: its rows are the kit's
 (`kit/gate-criteria.tsx`), with the kit's field and buttons.
 
@@ -330,7 +356,7 @@ Owed to the design, and not built yet:
 
 A task that failed or was cancelled may have its work in the target branch all the same, with small
 differences. Where the runner recorded such a commit ([`cli.md`](../cli.md#a-near-match)) and nobody
-has answered for it, a card stands over both columns, in place of the notice of the failure:
+has answered for it, a card stands over both columns, in place of what the failure asks or its notice:
 
 - **What is asked**: "This failed task looks finished" (or "cancelled"), and the two answers,
   **No, it isn't** and **Yes, it's finished**.
@@ -345,7 +371,7 @@ has answered for it, a card stands over both columns, in place of the notice of 
 - **What each answer does.** The task keeps its status and stays in every count of failures either way.
 
 After a yes the page has the notice **Resolved by** with who confirmed it, and its timeline has "Looked
-finished" and "Marked resolved". After a no the notice of the failure is back with its commands, and the
+finished" and "Marked resolved". After a no the failure has its commands again, and the
 timeline says who said no. An answer that comes too late changes nothing: the page says that it was not
 recorded, why, and shows the task as it now is. Any other refusal leaves the question, with the reason
 and the command. A session that may not answer has the command behind each button.
@@ -397,8 +423,8 @@ Every text of a finding is the application's and is drawn as plain text. On a na
 pixels) the rows are stacked, each with its kind, limit and numbers in one line.
 
 A guarantee that broke at a stage's last visit opens the gate `visit-limit`
-([`execution.md`](../execution.md)). It is an ordinary gate: its card stands right under the
-guarantees, and its answers are the ones the runtime takes.
+([`execution.md`](../execution.md)). It is an ordinary gate: it is asked [under the
+timeline](#what-a-task-asks-a-person), and its answers are the ones the runtime takes.
 
 At 1440 pixels wide the card is 775 wide with a tile of 24, and its columns begin 26, 241, 323, 445, 526
 and 607 inside it.
@@ -986,6 +1012,17 @@ sent it, to which worker, when, and when it was delivered; and `reply`, whom a m
 would go to or why the task takes none, by the rule the command is held to (`recipientOf`,
 `src/exec/message-rule.ts`).
 
+The same answer holds what the page does not show yet:
+
+- `way` of a message whose sender chose one, and `state` of each: `waiting`, `delivered`, or
+  `never-delivered` because the task ended first.
+- `workers`, each worker of the blueprint the task runs under: `name`; `model`, by its everyday name;
+  `state`, which is `working` while a turn of it runs, `idle` with `lastWorkedAt`, or `not-started`;
+  and `takesMessageInTurn`. Model and agent are those of its last turn, and before its first turn
+  those this machine's roles give it. `takesMessageInTurn` is what the runtime knows of that kind of agent
+  ([`harness.md`](../harness.md#a-message-during-a-turn)): an older version of it may still take none.
+  There is no `workers` for a task whose blueprint the runtime has no copy of.
+
 A message is drawn as Markdown, as [text an agent wrote](../ui.md#text-an-agent-wrote) is, with the
 line breaks that were typed kept. One of more than about six lines is folded, and **Show all** opens
 the rest; so does the keyboard when it comes to a link past the fold. Under it stand who sent it to
@@ -1004,19 +1041,12 @@ opens. All of this changes as the task's events come, without a reload.
 
 The part it brought to the kit is `Message` (`kit/message.tsx`), a row of a `StageList`.
 
-A worker that stopped in the middle of its work to ask for a decision has a card over the gate it
-asked for: "implement-worker needs a decision", and what it asks. The gate's own card, with the form
-that answers it, then does not say the question again. Which open gates are such is
-`/api/task/<id>/blocked` (`gates`, their ids); a server without the read has the gate's card alone.
-What the worker assumed and changed so far, and answers it suggests, are in no record, so those parts
-of the card are on the workbench only.
-
-While a gate of the task is open a layer in the colour of a gate that waits lies over the whole box:
-"This task is waiting for your answer", or "for an answer" where it is not this person's to give
-here or a delegate is at it, and **Go to the question**, which opens the timeline, brings the oldest
-open gate into view and puts the focus in its form. The box keeps its size, its place and the words
-typed in it, and cannot be reached until the gate is answered. A task that is held has no such layer. `ofs say`
+While the task [asks a person something](#what-a-task-asks-a-person) the box is not there, and the words
+typed in it are back with it after the answer. A task that is held has the box. `ofs say`
 takes a message at a gate as before; on the page, the note of the question is the place for words.
+
+What a worker that asks for a decision assumed and changed so far, and answers it suggests, are in no
+record: a card with them is on the workbench only.
 
 Words that were not sent are kept in the browser, for this task and this worker, and are there after a
 reload ([a field that keeps its draft](new-task.md#a-field-that-keeps-its-draft)). When the task goes on
@@ -1025,8 +1055,8 @@ for its task or its gate, for the note of a gate's answer, the reason of a cance
 and of **Mark resolved**; each goes when the server has taken what it was for.
 
 No message cuts a turn, and the line at the foot of the box says when one reaches the worker: in the
-turn under way where the agent can take it, else with its next prompt; if the task gives it one, where the task waits at a
-gate or is held; or when a runner is back. The box is off, with the reason, for a task that has
+turn under way where the agent can take it, else with its next prompt; if the task gives it one, where the task is
+held; or when a runner is back. The box is off, with the reason, for a task that has
 ended and one whose stages have had no agent, in the sentence of `ofs say`. On a server that only
 reads, and for a delegate no rule gives `say`, it is off and **Send from a terminal** opens the command with the
 server's reason. A server without the read is one that takes no message.
@@ -1034,10 +1064,9 @@ server's reason. A server without the read is one that takes no message.
 ## Parts the runtime cannot fill yet
 
 The rest of a thread with a worker (taking a message back, an interrupt, a blocked worker, reopening)
-and a policy's assessment of a gate are drawn in the workbench only, from made-up answers of the
-reads they will have. Each read's shape stands beside where its handler will be, marked as not
-served (`src/ui/server/api/thread-types.ts`, `autonomy-types.ts`); the page's
-reading of it (`thread-read.ts`, and `autonomy-read.ts` under Factory settings)
+is drawn in the workbench only, from made-up answers of the read it will have. The read's shape
+stands beside where its handler will be, marked as not
+served (`src/ui/server/api/thread-types.ts`); the page's reading of it (`thread-read.ts`)
 is tested over those answers, and the workbench draws each part through that reading. Every control
 of these parts is off and says "Not built yet" unless the workbench sets `live` to show the designed
 look. What the runtime must record for each is in

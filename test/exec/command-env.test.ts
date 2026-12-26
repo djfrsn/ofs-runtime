@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The environment of a command the runtime runs for a factory: a stage's `x-ofs.checks`, a
  * gate's `x-ofs.openIf` and a command stage's `x-ofs.run`. Their output is logged and put into

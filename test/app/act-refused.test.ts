@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * Every refusal of an act of the control room's server (docs/ui.md, "The acting routes"): each rule
  * a request breaks has its own answer, and nothing is answered at the gate.

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The files of other tasks in the paths of Windows, on every system: Node's own functions for
  * Windows' paths stand in for this system's while a request is decided. A command's `C:\…` is no

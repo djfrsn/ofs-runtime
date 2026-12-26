@@ -9,8 +9,13 @@
   /* In a card the range is said once, at the end. */
   --ofs-size-trend-number-body-card: 7.25rem;
   --ofs-size-trend-number-body-card-count: 6rem;
+  /* The number alone, or the word in its place. */
+  --ofs-size-trend-number-body-short: 5.875rem;
+  --ofs-size-trend-number-body-short-first: 4.75rem;
+  --ofs-size-trend-number-body-short-count: 4.625rem;
   --ofs-size-trend-number-row: 18px;
   --ofs-pad-trend-number-bar: 0 16px;
+  --ofs-pad-trend-number-short: 0 11px;
   /* What a hand presses is higher than the line it stands in, and reaches over and under it. */
   --ofs-size-trend-number-lift: calc(
     (var(--ofs-size-trend-number-row) - var(--ofs-size-hit)) /

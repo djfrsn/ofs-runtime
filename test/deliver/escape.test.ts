@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * What text an agent wrote may be in the description of a pull request (docs/delivery.md): it
  * cannot open or close a section, write a heading, forge a checkbox, make a link, carry an HTML

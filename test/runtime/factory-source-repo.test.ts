@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A factory read from a branch and the rest of its repository (docs/config.md, 414, 417):
  * the component folders it names beside it, a checkout that does not hold its folder, a partial

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * The two answers to a near match from the control room (docs/cli.md, "A near match";
  * docs/decisions/looks-finished.md): `POST /api/act/task/<confirm | refuse>` writes what

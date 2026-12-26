@@ -1,3 +1,4 @@
+// @module-tag data
 /**
  * What `scripts/correct-models.mjs` does, here by its old spelling `ofs correct-models` (the script
  * itself: `test/scripts/claude-code-models.test.ts`). A file says which model version agent sessions
