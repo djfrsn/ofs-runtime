@@ -110,6 +110,7 @@ groups:
   - key: X-conversation-results
     title: The runtime keeps what came back from each call, thinking and the to-do list
     note: Owner agreed 14 days, size limits and secrets, 12-26
+    done: true
   - key: X-conversation-entries
     title: The conversation shows everything, chosen by what came back
     after:
