@@ -105,7 +105,7 @@ export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
   return [
     {
       state: "warn",
-      label: "Waiting on you",
+      label: "Needs you",
       count: of.waiting.count,
       to: shared("waiting_gate", of.waiting, of.answered),
     },

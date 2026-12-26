@@ -3,14 +3,16 @@
  * tasks, and stored nowhere.
  */
 import type { TaskStatus } from "../../../exec/store.js";
-import { isTerminalStatus } from "../../../numbers/index.js";
 import { setIf } from "../api/lenient-fields.js";
 import { type Landed, pullAt } from "./landed.js";
+import type { OrderLane } from "./order.js";
 import type { Plan, PlannedTask } from "./read.js";
 import type {
+  OpenState,
   PlanCount,
   PlanGroupView,
   PlanPull,
+  PlanQueue,
   PlanTaskView,
   PlanView,
 } from "./types.js";
@@ -19,6 +21,8 @@ import type {
 export interface TaskHere {
   id: string;
   status: TaskStatus;
+  /** How it stands; absent once it has ended. */
+  open?: OpenState;
   /** The pull requests its log says it delivered. */
   pulls: PlanPull[];
 }
@@ -27,7 +31,13 @@ interface Known {
   landed: Landed;
   /** The factory's tasks by their ticket, oldest first. */
   here: ReadonlyMap<string, readonly TaskHere[]>;
+  /** The machine that does a task, where the order names one. */
+  on: ReadonlyMap<string, string>;
 }
+
+/** The task of this factory that does it now. */
+const openOf = ({ key }: PlannedTask, { here }: Known) =>
+  here.get(key)?.findLast(({ open }) => open !== undefined);
 
 function isDone(task: PlannedTask, { tickets, pulls }: Landed): boolean {
   return (
@@ -39,7 +49,7 @@ function isDone(task: PlannedTask, { tickets, pulls }: Landed): boolean {
 
 type Work = Pick<PlanTaskView, "task" | "pulls">;
 
-/** What a task that is done or running says of who does it. */
+/** What a task that is done or has not ended says of who does it. */
 function workOf(task: TaskHere | undefined, pulls: PlanPull[]): Work {
   const work: Work = {};
   if (task !== undefined) work.task = { id: task.id, status: task.status };
@@ -62,18 +72,22 @@ function doneBy(
   return workOf(by, pulls.length > 0 ? pulls : (by?.pulls ?? []));
 }
 
+type Progress = Work & Pick<PlanTaskView, "state" | "waitsFor" | "on">;
+
 function progressOf(
   task: PlannedTask,
-  { landed, here }: Known,
+  known: Known,
   isSettled: (key: string) => boolean,
-): Work & Pick<PlanTaskView, "state" | "waitsFor"> {
-  const tasks = here.get(task.key) ?? [];
+): Progress {
+  const { landed, here } = known;
   if (isDone(task, landed))
-    return { state: "done", ...doneBy(task, landed, tasks) };
+    return { state: "done", ...doneBy(task, landed, here.get(task.key) ?? []) };
   if (task.dropped) return { state: "dropped" };
-  const open = tasks.findLast(({ status }) => !isTerminalStatus(status));
-  if (open !== undefined)
-    return { state: "running", ...workOf(open, open.pulls) };
+  const open = openOf(task, known);
+  if (open?.open !== undefined)
+    return { state: open.open, ...workOf(open, open.pulls) };
+  const on = known.on.get(task.key);
+  if (on !== undefined) return { state: "away", on };
   const waitsFor = task.after.filter((key) => !isSettled(key));
   if (waitsFor.length > 0) return { state: "waiting", waitsFor };
   return { state: task.by === "person" ? "person" : "not-started" };
@@ -103,6 +117,13 @@ export function planViews(plans: readonly Plan[], known: Known): PlanView[] {
     for (const task of groups.flatMap(({ tasks }) => tasks))
       if (task.dropped || isDone(task, known.landed)) settled.add(task.key);
   const isSettled = (key: string) => settled.has(key);
+  /** Each key that tasks wait for, with how many do. One that is worked on here waits no more. */
+  const waiting = new Map<string, number>();
+  for (const { groups } of plans)
+    for (const task of groups.flatMap(({ tasks }) => tasks))
+      if (!isSettled(task.key) && openOf(task, known) === undefined)
+        for (const key of new Set(task.after))
+          waiting.set(key, (waiting.get(key) ?? 0) + 1);
 
   const taskView = (task: PlannedTask): PlanTaskView => {
     const view: PlanTaskView = {
@@ -112,6 +133,7 @@ export function planViews(plans: readonly Plan[], known: Known): PlanView[] {
     };
     setIf(view, "note", task.note ?? undefined);
     if (task.by === "person") view.byPerson = true;
+    if (view.state === "person") setIf(view, "holdsUp", waiting.get(task.key));
     return view;
   };
   const groupView = ({ group, title, tasks }: Plan["groups"][number]) => {
@@ -152,4 +174,31 @@ export function planViews(plans: readonly Plan[], known: Known): PlanView[] {
     if (plan.paused) view.paused = plan.paused;
     return view;
   });
+}
+
+export const machinesOf = (
+  lanes: readonly OrderLane[],
+): ReadonlyMap<string, string> =>
+  new Map(
+    lanes
+      .flatMap(({ tasks }) => tasks)
+      .flatMap(({ key, on }) => (on ? [[key, on] as const] : [])),
+  );
+
+/** The lanes without what is done or was dropped. */
+export function queueOf(
+  lanes: readonly OrderLane[],
+  plans: readonly PlanView[],
+): PlanQueue["lanes"] {
+  const left = new Set(
+    plans
+      .flatMap(({ groups }) => groups)
+      .flatMap(({ tasks }) => tasks)
+      .filter(({ state }) => state !== "done" && state !== "dropped")
+      .map(({ key }) => key),
+  );
+  return lanes.map(({ lane, tasks }) => ({
+    lane,
+    tasks: tasks.map(({ key }) => key).filter((key) => left.has(key)),
+  }));
 }

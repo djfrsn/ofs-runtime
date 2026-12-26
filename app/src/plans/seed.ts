@@ -3,7 +3,9 @@
  * Tasks page's tab and of the Dashboard's row, which the pages' own benches take in.
  */
 import type {
+  OrderProblem,
   PlanGroupView,
+  PlanQueue,
   PlansResponse,
   PlanTaskView,
   PlanView,
@@ -99,8 +101,9 @@ const PALETTE = groupOf("palette", "Palette", [
   landed("X-shortcut", "Open with a shortcut", 431, "t-shortcut"),
   landed("X-recent", "List recent notes", 432),
   named("X-voice", "Voice search", "dropped"),
-  named("X-tags", "Match note tags", "running", {
+  named("X-tags", "Match note tags", "person", {
     task: { id: "t-gate", status: "waiting_gate" },
+    holdsUp: 2,
   }),
   named("X-letters", "Highlight the matching letters", "running", {
     task: { id: "t-letters", status: "running" },
@@ -169,7 +172,16 @@ const PLANS: PlanView[] = [
   planOf(
     7,
     "Catch typos, skip code",
-    [groupOf("typos", "Spellcheck", many("typos", 3, "not-started"))],
+    [
+      groupOf("typos", "Spellcheck", [
+        named("X-underline", "Underline typos", "not-started"),
+        ...["Skip code", "Add to the dictionary"].map((title, at) =>
+          named(`X-typo-${at + 1}`, title, "waiting", {
+            waitsFor: ["X-underline"],
+          }),
+        ),
+      ]),
+    ],
     leadsTo("last", ["typos"]),
   ),
 ];
@@ -201,8 +213,9 @@ const LONG_NAMES: PlanView[] = [
     LONG_WORDS,
     [
       groupOf("next", LONG_WORDS, [
-        named("X-next", LONG_WORDS, "running", {
+        named("X-next", LONG_WORDS, "person", {
           task: { id: "t-next", status: "waiting_gate" },
+          holdsUp: 1_234,
         }),
         named("X-after", LONG_WORDS, "waiting", {
           waitsFor: [`X-${LONG}`, LONG],
@@ -217,12 +230,14 @@ const LONG_NAMES: PlanView[] = [
 export const plansAnswer = (
   plans: PlansResponse["plans"],
   unread: PlansResponse["unread"] = [],
+  order: Pick<PlansResponse, "queue" | "queueUnread"> = {},
 ): ReadonlyMap<string, object> => {
   const answer: PlansResponse = {
     now: minutesAgo(0),
     factory: { id: FACTORY, name: NAME },
     plans,
     unread,
+    ...order,
   };
   return new Map([[plansPath(FACTORY), answer]]);
 };
@@ -237,11 +252,120 @@ const SEEN = new Map([[`ofs-app-plans/${FACTORY}`, "true"]]);
 export const PLANNED = plansAnswer(PLANS);
 const AWAITED = { awaited: [plansPath(FACTORY)], kept: SEEN };
 
+/** The plans with another view of some tasks; their counts are of the new ones. */
+const changed = (plans: PlanView[], to: (task: PlanTaskView) => PlanTaskView) =>
+  plans.map((plan, place) => {
+    const groups = plan.groups.map(({ group, title = group, tasks }) =>
+      groupOf(group, title, tasks.map(to)),
+    );
+    const { count } = planOf(place + 1, plan.goal, groups);
+    return { ...plan, groups, count };
+  });
+
+/** As the order says it: one is worked on by another machine. */
+const ORDERED = changed(PLANS, (task) =>
+  task.key === "X-underline"
+    ? { ...task, state: "away", on: "Windows PC" }
+    : task,
+);
+
+/** What had begun, once the runner is stopped. */
+const PAUSED = changed(ORDERED, ({ holdsUp, ...task }) =>
+  task.task !== undefined && task.state !== "done"
+    ? { ...task, state: "paused" }
+    : { ...task, ...(holdsUp !== undefined && { holdsUp }) },
+);
+
+const TAGS = [
+  "X-letters",
+  "X-folder",
+  "X-tags",
+  "X-list",
+  "X-rename",
+  "X-inside",
+  "X-colour",
+  "words",
+];
+const LANES: PlanQueue["lanes"] = [
+  { lane: "Palette", tasks: ["X-letters", "X-keep"] },
+  { lane: "Outline panel", tasks: ["X-headings"] },
+  {
+    lane: "Tags first, then outline and small fixes",
+    tasks: [
+      ...TAGS.slice(1),
+      "outline-1",
+      "outline-2",
+      "X-underline",
+      "X-typo-1",
+      "X-typo-2",
+    ],
+  },
+];
+const ONE = [{ lane: "Tags", tasks: TAGS }];
+const FOUR = [
+  ...LANES.slice(0, 2),
+  { lane: "Tags", tasks: TAGS.slice(1) },
+  { lane: "Spellcheck", tasks: ["X-underline", "X-typo-1", "X-typo-2"] },
+];
+
+const queued = (
+  lanes: PlanQueue["lanes"],
+  plans = ORDERED,
+): ReadonlyMap<string, object> => plansAnswer(plans, [], { queue: { lanes } });
+
+const ORDER_UNREAD: OrderProblem = {
+  file: "next.yaml",
+  line: 12,
+  key: "X-gone",
+  reason: "isn’t in the plan",
+};
+
+export const QUEUED = queued(LANES);
+
 const at = "tasks?tab=plans";
 
 /** States of the Tasks page. */
 export const PLAN_STATES: readonly [string, PageState][] = [
   ["plans", { name: "The plans", at, answers: PLANNED }],
+  ["plans-queue", { name: "The queue, three lanes", at, answers: QUEUED }],
+  [
+    "plans-queue-one",
+    { name: "The queue, one lane", at, answers: queued(ONE) },
+  ],
+  [
+    "plans-queue-four",
+    { name: "The queue, four lanes", at, answers: queued(FOUR) },
+  ],
+  [
+    "plans-queue-empty",
+    {
+      name: "The queue, an empty lane",
+      at,
+      answers: queued([
+        ...LANES.slice(0, 1),
+        { lane: "Outline panel", tasks: [] },
+        ...ONE,
+      ]),
+    },
+  ],
+  [
+    "plans-queue-stopped",
+    {
+      name: "The queue, runner stopped",
+      at,
+      answers: plansAnswer(PAUSED, [], {
+        queue: { lanes: LANES, runnerStopped: true },
+      }),
+    },
+  ],
+  [
+    "plans-queue-unread",
+    {
+      name: "The order cannot be read",
+      at,
+      answers: plansAnswer(PLANS, [], { queueUnread: ORDER_UNREAD }),
+    },
+  ],
   ["plans-none", { name: "No plan yet", at, answers: plansAnswer([]) }],
   [
     "plans-unread",
@@ -253,7 +377,20 @@ export const PLAN_STATES: readonly [string, PageState][] = [
   ],
   [
     "plans-long-names",
-    { name: "The plans, long names", at, answers: plansAnswer(LONG_NAMES) },
+    {
+      name: "The plans, long names",
+      at,
+      answers: queued(
+        [
+          {
+            lane: LONG_WORDS,
+            tasks: ["X-next", `X-${LONG}`, "X-waits", "X-after"],
+          },
+          { lane: LONG, tasks: [] },
+        ],
+        LONG_NAMES,
+      ),
+    },
   ],
   ["plans-loading", { name: "The plans are not here yet", at, ...AWAITED }],
 ];

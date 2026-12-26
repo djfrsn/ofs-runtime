@@ -55,9 +55,9 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   icon; the hue is one of six, chosen by the factory's id as its icon in the sidebar chooses it, so a
   factory has one hue in both places. No picture can be given to a factory. Then come its repositories, links to its Blueprint, its
   tasks and its metrics, and how many of its tasks are in each state, zeros too, each after a small
-  square in the state's colour: **Waiting on you**, **Running**, **Queued** (a hollow square),
+  square in the state's colour: **Needs you**, **Running**, **Queued** (a hollow square),
   **Blocked**, **Held**, **Failed** and **Completed · 7 days**. **Blocked** are the tasks whose
-  worker asked for a decision before it goes on; they are not in **Waiting on you** as well. A server
+  worker asked for a decision before it goes on; they are not in **Needs you** as well. A server
   that does not count them apart has "not available" there.
   **Retrying** (tasks between two tries) and **At an answered gate** (tasks whose gate is answered and
   that no runner has taken yet) are not in the design: each is left out while its count is zero and
@@ -65,7 +65,7 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   longer ago, are not counted there. Every other count leads to the factory's [Tasks page](tasks.md) with that state
   chosen, and is counted by that page's rule (`listed` of the card in `/api/overview`): a held task is
   under **Held** alone, and a failed task that a person landed is no longer **Failed** but complete.
-  **Retrying** shares a tab with **Running**, and **At an answered gate** with **Waiting on you**: while
+  **Retrying** shares a tab with **Running**, and **At an answered gate** with **Needs you**: while
   both of a pair have tasks each link also names the tasks it counts (`ids`), and a zero beside the
   other is text, since no address lists none of them. **Completed · 7 days** leads to every complete
   task, the last that ended first, so those it counts are the first rows: the page has no list of 7 days. The tile is a picture;

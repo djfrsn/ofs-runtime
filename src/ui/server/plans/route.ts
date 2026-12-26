@@ -1,19 +1,28 @@
 /**
  *   GET /api/factory/<id>/plans   the plans kept as files on the branch `plans` of the factory's
- *                                 repository, with how far each task is
+ *                                 repository, with how far each task is, and the order of work
  *
  * It stands in until the runtime plans by itself, and is kept easy to remove: docs/ui.md, "The plan
  * kept as files", says what is outside this folder.
  */
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { unlinkedFolder } from "../../../registry/git.js";
+import { isTerminalStatus } from "../../../numbers/index.js";
+import { taskHolds } from "../../../runtime/records.js";
+import {
+  type Asked,
+  doingOf,
+  type Moment,
+  momentOf,
+  withoutRunner,
+} from "../api/doing.js";
 import type { UiContext } from "../context.js";
 import { HttpError, refuseOtherSites } from "../http.js";
 import type { Route } from "../routes.js";
 import { type Landed, NOTHING_LANDED, readLanded } from "./landed.js";
 import { type PlanFiles, readPlans, readTips } from "./read.js";
-import type { PlansResponse } from "./types.js";
-import { planViews, type TaskHere } from "./view.js";
+import type { OpenState, PlansResponse } from "./types.js";
+import { machinesOf, planViews, queueOf, type TaskHere } from "./view.js";
 
 /** What was read at a commit, kept until another commit is asked for. */
 class AtCommit<T> {
@@ -50,25 +59,42 @@ function keptOf(ctx: UiContext, factoryId: string): Kept {
   return found;
 }
 
+/** How a task that has not ended stands, as its row and its card on the Tasks page say it. */
+function standingOf(asked: Asked): OpenState {
+  const { store, task } = asked;
+  if (withoutRunner(asked)) return "paused";
+  const waits =
+    task.status === "waiting_gate" ||
+    taskHolds(store, task).length > 0 ||
+    (task.status === "waiting_retry" && doingOf(asked)?.kind === "merge");
+  return waits ? "person" : "running";
+}
+
 /** The factory's tasks by their ticket, oldest first. */
 function tasksHere(
   ctx: UiContext,
   entry: RegisteredFactory,
+  moment: Moment,
 ): Map<string, TaskHere[]> {
   const here = new Map<string, TaskHere[]>();
   // A factory that never ran has a plan all the same.
   const store = ctx.home.storeOrNone(entry);
   if (store === undefined) return here;
-  const { pulls } = ctx.index(entry);
-  for (const { id, status, ticket } of store.listTasks()) {
+  const index = ctx.index(entry);
+  const now = ctx.now();
+  for (const task of store.listTasks()) {
+    const { id, status, ticket } = task;
     if (ticket === undefined) continue;
     const tasks = here.get(ticket) ?? [];
-    const delivered = [...(pulls.get(id)?.pulls ?? [])];
-    tasks.push({
+    const delivered = [...(index.pulls.get(id)?.pulls ?? [])];
+    const one: TaskHere = {
       id,
       status,
       pulls: delivered.map(([url, number]) => ({ number, url })),
-    });
+    };
+    if (!isTerminalStatus(status))
+      one.open = standingOf({ store, task, index, moment, now });
+    tasks.push(one);
     here.set(ticket, tasks);
   }
   return here;
@@ -94,14 +120,26 @@ async function plans(ctx: UiContext, id: string): Promise<PlansResponse> {
       ? NOTHING_LANDED
       : landed.get(tip, () => readLanded(folder, tip)),
   ]);
-  return {
+  const { order } = found;
+  const lanes = order !== undefined && "lanes" in order ? order.lanes : [];
+  const moment = momentOf(ctx);
+  const here = tasksHere(ctx, entry, moment);
+  const response: PlansResponse = {
     ...answer,
     plans: planViews(found.plans, {
       landed: done,
-      here: tasksHere(ctx, entry),
+      here,
+      on: machinesOf(lanes),
     }),
     unread: found.unread,
   };
+  if (order !== undefined && "problem" in order)
+    response.queueUnread = order.problem;
+  if (lanes.length > 0) {
+    response.queue = { lanes: queueOf(lanes, response.plans ?? []) };
+    if (!moment.runner()) response.queue.runnerStopped = true;
+  }
+  return response;
 }
 
 export const routes: Route[] = [

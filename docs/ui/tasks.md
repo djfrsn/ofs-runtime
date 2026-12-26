@@ -264,14 +264,24 @@ tabs, and that address shows the list of tasks. This browser remembers that a fa
 The page asks `GET /api/factory/<id>/plans` and takes the order, the state of each task and the counts from it.
 The parts are in [`app/src/plans/`](../../app/src/plans).
 
+- **The queue** stands over all of it where [an order of work](../ui.md#the-plan-kept-as-files) is written: a
+  lane beside the other for each of the file. A lane has first the tasks that need the person, then those
+  that run, then what comes next in the written order: three tasks, and one more for each of another
+  machine, with the rest behind "5 more". A line under each name says how it stands: **Needs you**, with how many tasks it
+  holds up, **Local machine**, **Paused**, **On** another machine, what it waits for, or **Ready**. With the
+  runner stopped, **Runner stopped** stands beside the title. An order that cannot be used is named with
+  its line and the task, in place of the lanes. The name of a task that is here opens its page.
+  **Show in plan** and **Show in Queue** lead from one row of a task to the other: what is folded over it
+  opens, and it is marked and has the focus.
 - **The line over the list** says how many tasks of all plans are done, has a piece for each plan, as
-  long as the plan has tasks, and says how many tasks run and how many wait on a person.
+  long as the plan has tasks, and says how many tasks run and how many need a person.
 - **A plan** is a row that opens: its mark, its place, its goal, what runs and waits in it, its version and
   its progress. The first that is neither finished nor paused is open. A paused one says why when it is open.
-- **A group** in it opens too, and is open where a task runs or waits on a person. In a group that is not
+- **A group** in it opens too, and is open where a task has begun or needs a person. In a group that is not
   finished the tasks that ended are one line, "2 done · 1 dropped", which opens.
-- **A task** has a mark with a shape and a name for each state: done, running, waiting on you, waiting for
-  another task, not started and dropped. One whose task here stands at a gate is waiting on you. What it
+- **A task** has a mark with a shape and a name for each state: done, running (**Local machine**), **Needs
+  you**, **Paused** (it had begun, and the runner is stopped), waiting for another task, not started, on
+  another machine and dropped. [Which is which](../ui.md#the-plan-kept-as-files) is the server's to say. What it
   waits for stands at the end of its row, the first by name and the others behind "+2". A task that exists in this
   factory opens from its row, and a pull request of one that is done opens on the forge.
 - **The version** a plan leads to is a tag: full for a major one, half for a minor one, an outline for a
@@ -281,5 +291,5 @@ The parts are in [`app/src/plans/`](../../app/src/plans).
 - **A file that cannot be read** stands over the list with its name and the reason; the other plans are shown.
 
 The list follows the plan while it is open. What a person opened or closed stays so until the page is
-left or loaded again. On a phone the place, the bar and the keys are left out, and what stands at the end of a row goes under a long name.
+left or loaded again. On a phone the lanes stand under each other, the place, the bar and the keys are left out, and what stands at the end of a row goes under a long name.
 Nothing here changes a plan or starts a task.

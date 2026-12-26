@@ -1,14 +1,14 @@
 /**
  * The plans a person keeps as files: `plans/*.yaml` on the branch `plans` of the factory's
- * repository, read from the checkout's copy of the remote's branch. Nothing is fetched and nothing is
- * checked out.
+ * repository, and beside that folder the order of work (`order.ts`), read from the checkout's copy of
+ * the remote's branch. Nothing is fetched and nothing is checked out.
  */
 import { z } from "zod";
-import { parseYamlMapping } from "../../../load/yaml.js";
-import type { Diagnostic } from "../../../model/types.js";
 import { git } from "../../../registry/git.js";
 import { readRef } from "../../../registry/git-files.js";
 import { setIf } from "../api/lenient-fields.js";
+import { list, mappingIn, text } from "./mapping.js";
+import { type Order, ORDER_FILE, orderIn } from "./order.js";
 
 const PLANS_REF = "refs/remotes/origin/plans";
 /** The remote's default branch: what the checkout says it is, else the two usual names. */
@@ -24,8 +24,6 @@ export const OFFLINE = {
   GIT_OPTIONAL_LOCKS: "0",
 };
 const TIMEOUT_MS = 15_000;
-/** The most characters of one file. */
-const MOST = 256 * 1024;
 
 /** The commits a plan and the state of its tasks are read at. */
 interface Tips {
@@ -79,13 +77,6 @@ export async function readTips(
   return { tips, asked };
 }
 
-/** A list that a person may have left empty, or out. */
-const list = <T extends z.ZodType>(item: T) =>
-  z
-    .array(item)
-    .nullish()
-    .transform((found) => found ?? []);
-const text = z.string().nullish();
 const mark = z
   .boolean()
   .nullish()
@@ -129,38 +120,31 @@ export type PlannedTask = Plan["groups"][number]["tasks"][number];
 export interface PlanFiles {
   plans: Plan[];
   unread: { file: string; reason: string }[];
+  /** Absent where no order is written. */
+  order?: Order;
 }
 
 type Found = { plan: Plan } | { reason: string };
 
 function planIn(file: string, content: string): Found {
-  if (content.length > MOST) return { reason: "it is too large" };
-  const problems: Diagnostic[] = [];
-  const options = { file, emptyIsObject: false };
-  const data = parseYamlMapping(content, options, problems);
-  if (data === undefined)
-    return {
-      reason:
-        problems.find(({ severity }) => severity === "error")?.message ??
-        "it is not a YAML mapping",
-    };
-  const found = PlanFile.safeParse(data);
+  const read = mappingIn(file, content);
+  if ("reason" in read) return read;
+  const found = PlanFile.safeParse(read.data);
   if (found.success) return { plan: { file, ...found.data } };
   const [issue] = found.error.issues;
   return { reason: `${issue?.path.join(".")}: ${issue?.message}` };
 }
 
 /** One entry of `git ls-tree`: a file, or anything else that has such a name. */
-const ENTRY = /^(?<mode>\d+) \w+ (?<id>[0-9a-f]+)\tplans\/(?<file>.+\.yaml)$/s;
+const ENTRY =
+  /^(?<mode>\d+) \w+ (?<id>[0-9a-f]+)\t(?:plans\/(?<plan>.+\.yaml)|next\.yaml)$/s;
 
-async function readFile(
+async function contentOf(
   folder: string,
-  entry: string,
-): Promise<Found & { file: string }> {
-  const { mode, id = "", file = "" } = ENTRY.exec(entry)?.groups ?? {};
+  { mode, id = "" }: Record<string, string | undefined>,
+): Promise<{ content: string } | { reason: string }> {
   // A link or a folder has another mode.
-  if (mode?.startsWith("100") !== true)
-    return { file, reason: "it is not a file" };
+  if (mode?.startsWith("100") !== true) return { reason: "it is not a file" };
   // A file over what `git` holds at most ends the read with an error.
   const blob = await git(
     folder,
@@ -168,30 +152,45 @@ async function readFile(
     TIMEOUT_MS,
     OFFLINE,
   ).catch(() => undefined);
-  return {
-    file,
-    ...(blob?.code === 0
-      ? planIn(file, blob.stdout)
-      : { reason: "git could not read it" }),
-  };
+  return blob?.code === 0
+    ? { content: blob.stdout }
+    : { reason: "git could not read it" };
 }
 
-/** Every plan at a commit, in the order of the files' names. */
+/** Every plan at a commit, in the order of the files' names, and the order of work. */
 export async function readPlans(
   folder: string,
   commit: string,
 ): Promise<PlanFiles> {
   // The factory's folder may be below the top, and git lists from the folder it is run in.
-  const args = ["ls-tree", "-z", "--full-tree", commit, "plans/"];
+  const args = ["ls-tree", "-z", "--full-tree", commit, "plans/", ORDER_FILE];
   const tree = await git(folder, args, TIMEOUT_MS, OFFLINE);
   if (tree.code !== 0) throw new Error("git could not list the plans");
-  const entries = tree.stdout.split("\0").filter((entry) => ENTRY.test(entry));
+  const entries = tree.stdout.split("\0").flatMap((entry) => {
+    const found = ENTRY.exec(entry)?.groups;
+    return found === undefined ? [] : [found];
+  });
   const files = await Promise.all(
-    entries.map((entry) => readFile(folder, entry)),
+    entries.map(async (entry) => ({
+      file: entry["plan"],
+      read: await contentOf(folder, entry),
+    })),
   );
   const out: PlanFiles = { plans: [], unread: [] };
-  for (const found of files)
+  for (const { file, read } of files) {
+    if (file === undefined) continue;
+    const found = "content" in read ? planIn(file, read.content) : read;
     if ("plan" in found) out.plans.push(found.plan);
-    else out.unread.push({ file: found.file, reason: found.reason });
+    else out.unread.push({ file, reason: found.reason });
+  }
+  const order = files.find(({ file }) => file === undefined)?.read;
+  if (order === undefined) return out;
+  const keys = out.plans.flatMap(({ groups }) =>
+    groups.flatMap(({ tasks }) => tasks.map(({ key }) => key)),
+  );
+  out.order =
+    "content" in order
+      ? orderIn(order.content, new Set(keys), out.unread.length === 0)
+      : { problem: { file: ORDER_FILE, ...order } };
   return out;
 }

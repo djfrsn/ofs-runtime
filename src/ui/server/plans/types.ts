@@ -1,14 +1,22 @@
 /** The answer of `GET /api/factory/<id>/plans` (`route.ts`). */
 import type { TaskStatus } from "../api-types.js";
 
+/** Of a task of this factory with that ticket that has not ended. */
+export type OpenState =
+  | "running"
+  /** It waits for a person. */
+  | "person"
+  /** No runner is there to go on with it, whatever it waits for. */
+  | "paused";
+
 type PlanTaskState =
   | "done"
-  /** A task of this factory with that ticket has not ended. */
-  | "running"
+  /** `person` is also one that a person does and that waits for nothing. */
+  | OpenState
+  /** The order says it is worked on `on`, a machine this one knows nothing of. */
+  | "away"
   /** For the tasks in `waitsFor`. */
   | "waiting"
-  /** For a person, who does it. */
-  | "person"
   | "not-started"
   /** Decided against: nothing waits for it, and it is in no count. */
   | "dropped";
@@ -28,9 +36,13 @@ export interface PlanTaskView {
   state: PlanTaskState;
   /** The keys of `after` that are not done; only of a task that waits for them. */
   waitsFor?: string[];
-  /** The task of this factory that does it or did it; only of one that is done or running. */
+  /** How many unfinished tasks wait directly for it; only of one that needs a person, and never 0. */
+  holdsUp?: number;
+  /** The machine of one that is `away`. */
+  on?: string;
+  /** The task of this factory that does it or did it; only of one that is done or has not ended. */
   task?: { id: string; status: TaskStatus };
-  /** Its pull requests; only of one that is done or running, where any is known. */
+  /** Its pull requests; only of one that has a `task` or landed, where any is known. */
   pulls?: PlanPull[];
 }
 
@@ -71,6 +83,25 @@ export interface PlanView {
   releases: PlanReleaseView[];
 }
 
+/** The order of work: what is written in `next.yaml`, without what is done or dropped. */
+export interface PlanQueue {
+  lanes: {
+    lane: string;
+    /** Keys of tasks of the plans, in the written order. */
+    tasks: string[];
+  }[];
+  runnerStopped?: true;
+}
+
+/** Why the order cannot be used. */
+export interface OrderProblem {
+  file: string;
+  line?: number;
+  /** The task it is about. */
+  key?: string;
+  reason: string;
+}
+
 export interface PlansResponse {
   now: string;
   factory: { id: string; name: string };
@@ -78,4 +109,7 @@ export interface PlansResponse {
   plans: PlanView[] | null;
   /** The files that cannot be read as a plan, each with the reason. */
   unread: { file: string; reason: string }[];
+  /** At most one of the two; neither where no order is written. */
+  queue?: PlanQueue;
+  queueUnread?: OrderProblem;
 }

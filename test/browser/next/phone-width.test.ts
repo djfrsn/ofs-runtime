@@ -27,6 +27,7 @@ const STATES = [
   "tasks/one-of-each",
   "tasks/long-names",
   "tasks/plans",
+  "tasks/plans-queue",
   "tasks/plans-unread",
   "tasks/plans-long-names",
   "tasks/board",

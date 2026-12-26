@@ -3,7 +3,7 @@ import { LONG, TASKS } from "./samples.ts";
 import { type StateCount, StateCounts } from "./state-counts.tsx";
 
 const EVERY: readonly StateCount[] = [
-  { state: "warn", label: "Waiting on you", count: 2 },
+  { state: "warn", label: "Needs you", count: 2 },
   { state: "run", label: "Running", count: 3 },
   { state: "none", label: "Queued", count: 4 },
   { state: "blocked", label: "Blocked", count: undefined, notBuilt: true },

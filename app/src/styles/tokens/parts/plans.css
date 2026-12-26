@@ -42,8 +42,38 @@
   --ofs-pad-plans-tip: 4px 8px;
   --ofs-pad-plans-card: 18px;
   --ofs-size-plans-bone: 12px;
+  /* The queue. How many lanes stand beside each other, by how many there are. */
+  --ofs-size-plans-lanes-2: 2;
+  --ofs-size-plans-lanes-3: 3;
+  --ofs-size-plans-lanes-4: 4;
+  --ofs-pad-plans-lane: 14px 10px 8px;
+  --ofs-pad-plans-lane-more: 7px 8px;
+  --ofs-pad-plans-lane-empty: 4px 8px 10px;
+  --ofs-size-plans-next-corner: 9px;
+  --ofs-pad-plans-next-mark: 2px 0 0;
+  --ofs-pad-plans-next-mark-person: 3.5px 1.5px 0;
+  --ofs-shadow-plans-next: inset 0 0 0 1px var(--ofs-status-warn);
+  --ofs-size-plans-jump: 28px;
+  --ofs-pad-plans-jump-out: -3px -3px -3px 0;
+  --ofs-size-plans-jump-phone: 44px;
+  --ofs-pad-plans-jump-out-phone: -6px -6px -6px 0;
+  --ofs-pad-plans-jump-out-task: -4px -6px -4px 0;
   /* The foot of a factory's card: over the room the card keeps at its sides and its end. */
   --ofs-pad-plans-way: 11px 18px;
   --ofs-pad-plans-way-out: 16px -18px -16px;
   --ofs-radius-plans-way: 0 0 11px 11px;
+}
+
+@media (width < 1332px) {
+  :root {
+    --ofs-size-plans-lanes-4: 2;
+  }
+}
+
+@media (width < 860px) {
+  :root {
+    --ofs-size-plans-lanes-2: 1;
+    --ofs-size-plans-lanes-3: 1;
+    --ofs-size-plans-lanes-4: 1;
+  }
 }

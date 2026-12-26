@@ -1,4 +1,5 @@
 /** The small parts the list of plans and the Dashboard's row share: marks, bars, counts, tags. */
+import type { ReactNode } from "react";
 import { numberText } from "../kit/format.ts";
 import {
   isDone,
@@ -17,11 +18,16 @@ const Drawn = ({ d }: { readonly d: string }) => (
   </svg>
 );
 
+const PAUSE = "M8.5 6v12M15.5 6v12";
+
 const LINES: ReadonlyMap<MarkId, string> = new Map([
   ["done", "m5 12.5 4.5 4.5L19 7.5"],
   ["dropped", "M5 12h14"],
-  ["paused", "M8.5 6v12M15.5 6v12"],
+  ["paused", PAUSE],
 ]);
+
+/** Before the words that the runner is stopped. */
+export const PauseLine = () => <Drawn d={PAUSE} />;
 
 export function Mark({ of }: { readonly of: MarkId }) {
   const line = LINES.get(of);
@@ -42,6 +48,52 @@ export const FailMark = () => (
   <span className="ofs-plans-mark" data-mark="failed" aria-hidden="true">
     <Drawn d="m7 7 10 10M17 7 7 17" />
   </span>
+);
+
+/** A file that cannot be read, and why. */
+export const Unread = (props: {
+  readonly file: string;
+  readonly children: ReactNode;
+}) => (
+  <div className="ofs-plans-card">
+    <FailMark />
+    <div>
+      <b>
+        <code>{props.file}</code> can’t be read
+      </b>
+      <p>{props.children}</p>
+    </div>
+  </div>
+);
+
+const JUMPS = {
+  plan: {
+    tip: "Show in plan",
+    line: "M4 6h11M4 12h7M4 18h7M17.5 11v8M14 15.5l3.5 3.5 3.5-3.5",
+  },
+  queue: {
+    tip: "Show in Queue",
+    line: "M4 18h11M4 12h7M4 6h7M17.5 13V5M14 8.5 17.5 5 21 8.5",
+  },
+};
+
+/** The way from a task to its other row on the page. */
+export const Jump = (props: {
+  readonly to: keyof typeof JUMPS;
+  readonly label: string;
+  readonly onPress: () => void;
+}) => (
+  <button
+    type="button"
+    className="ofs-plans-jump"
+    aria-label={props.label}
+    onClick={props.onPress}
+  >
+    <Drawn d={JUMPS[props.to].line} />
+    <span className="ofs-plans-tip" aria-hidden="true">
+      {JUMPS[props.to].tip}
+    </span>
+  </button>
 );
 
 export const Chevron = () => (
@@ -82,7 +134,7 @@ export const Of = ({ tally }: { readonly tally: Tally }) => (
   </span>
 );
 
-/** How many run and how many wait on a person; nothing where none does. */
+/** How many run and how many need a person; nothing where none does. */
 export function Dots({ tally }: { readonly tally: Tally }) {
   const { running, person } = tally;
   if (running + person === 0) return null;
@@ -97,7 +149,9 @@ export function Dots({ tally }: { readonly tally: Tally }) {
       {person > 0 && (
         <span data-of="person">
           {numberText(person)}
-          <span className="kit-spoken"> waiting on you</span>
+          <span className="kit-spoken">
+            {person === 1 ? " needs you" : " need you"}
+          </span>
         </span>
       )}
     </span>

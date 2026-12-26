@@ -88,7 +88,11 @@
   background: var(--ofs-status-warn);
 }
 
-.ofs-plans-mark:is([data-mark="not-started"], [data-mark="waiting"]) {
+.ofs-plans-mark:is(
+  [data-mark="not-started"],
+  [data-mark="waiting"],
+  [data-mark="away"]
+) {
   border: var(--ofs-border-selected) solid var(--ofs-ink-400);
 }
 
@@ -515,7 +519,15 @@
   > .ofs-plans-end {
   color: var(--ofs-status-run-ink);
   font-weight: var(--ofs-text-label-weight);
-  /* Its words are the row's: a press on them opens the task. */
+}
+
+/* Its words are the row's: a press on them opens the task. */
+.ofs-plans-task:is(
+  [data-mark="running"],
+  [data-mark="person"],
+  [data-mark="paused"]
+)
+> .ofs-plans-end {
   pointer-events: none;
 }
 
@@ -597,6 +609,314 @@
   color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
   font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+/* The way between a task's two rows, on both of them. */
+.ofs-plans .ofs-plans-jump {
+  position: relative;
+  padding: 0;
+  z-index: 2;
+  display: inline-flex;
+  width: var(--ofs-size-plans-jump);
+  height: var(--ofs-size-plans-jump);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-500);
+  opacity: 0;
+}
+
+.ofs-plans-jump > .ofs-plans-line {
+  width: var(--ofs-size-icon);
+  height: var(--ofs-size-icon);
+}
+
+.ofs-plans-jump > .ofs-plans-tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.ofs-plans .ofs-plans-jump:hover {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-plans
+  [data-at]:is(:hover, :focus-within, [data-marked])
+  > .ofs-plans-jump {
+  opacity: 1;
+}
+
+.ofs-plans-jump:is(:hover, :focus-visible) > .ofs-plans-tip {
+  display: block;
+}
+
+/* Where the reader was brought. It has the focus, and the fill says so, over any other of the row. */
+.ofs-plans [data-at][data-key][data-marked] {
+  background: var(--ofs-accent-wash);
+}
+
+.ofs-plans [data-at]:focus {
+  outline: none;
+}
+
+.ofs-plans-task[data-marked] > .ofs-plans-end,
+.ofs-plans-next[data-marked] > .ofs-plans-next-body > .ofs-plans-standing {
+  color: var(--ofs-ink-700);
+}
+
+/* The queue. */
+.ofs-plans :is(h2, h3) {
+  margin: 0;
+}
+
+.ofs-plans-queue {
+  min-width: 0;
+  margin-bottom: var(--ofs-size-plans-gap-small);
+}
+
+.ofs-plans-queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: var(--ofs-size-plans-gap-small);
+  gap: var(--ofs-size-pip-gap) var(--ofs-size-icon-small);
+}
+
+.ofs-plans-queue-head > h2 {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+}
+
+.ofs-plans-stopped {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+  gap: var(--ofs-size-plans-waits-gap);
+}
+
+.ofs-plans-lanes {
+  overflow: hidden;
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+/* Each lane has a line over it and before it; those at the edge are cut off with the edge. */
+.ofs-plans-lanes > ul {
+  display: grid;
+  margin: calc(-1 * var(--ofs-border-width)) 0 0
+    calc(-1 * var(--ofs-border-width));
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-plans-lanes > [data-lanes="2"] {
+  grid-template-columns: repeat(var(--ofs-size-plans-lanes-2), minmax(0, 1fr));
+}
+
+.ofs-plans-lanes > [data-lanes="3"] {
+  grid-template-columns: repeat(var(--ofs-size-plans-lanes-3), minmax(0, 1fr));
+}
+
+.ofs-plans-lanes > [data-lanes="4"] {
+  grid-template-columns: repeat(var(--ofs-size-plans-lanes-4), minmax(0, 1fr));
+}
+
+.ofs-plans-lane {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: var(--ofs-pad-plans-lane);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.ofs-plans-lane > h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 var(--ofs-space-2);
+  margin-bottom: var(--ofs-space-2);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-plans-lane > h3 > [title] {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-plans .ofs-plans-acts {
+  display: grid;
+  margin-bottom: var(--ofs-space-1);
+  gap: var(--ofs-space-1);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-plans-next {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  padding: var(--ofs-space-2);
+  border-radius: var(--ofs-size-plans-next-corner);
+  gap: var(--ofs-size-plans-gap-small);
+}
+
+.ofs-plans-next > .ofs-plans-mark {
+  margin: var(--ofs-pad-plans-next-mark);
+}
+
+.ofs-plans-next > .ofs-plans-mark[data-mark="person"] {
+  margin: var(--ofs-pad-plans-next-mark-person);
+}
+
+.ofs-plans-acts > .ofs-plans-next {
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-plans-acts > .ofs-plans-next[data-mark="person"] {
+  background: var(--ofs-status-warn-bg);
+}
+
+.ofs-plans-next:not([data-mark="person"], [data-marked]):hover {
+  background: var(--ofs-surface-row);
+}
+
+.ofs-plans-next[data-mark="person"]:hover {
+  box-shadow: var(--ofs-shadow-plans-next);
+}
+
+.ofs-plans-next-body {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: var(--ofs-border-tab);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+
+.ofs-plans .ofs-plans-next-to {
+  padding: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-plans-tab);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.ofs-plans-acts .ofs-plans-next-to {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+/* The whole row is the name's; what can be pressed besides stands over that. */
+.ofs-plans-next-to::after {
+  position: absolute;
+  border-radius: var(--ofs-size-plans-next-corner);
+  content: "";
+  inset: 0;
+}
+
+.ofs-plans-next-to:focus-visible {
+  outline: none;
+}
+
+.ofs-plans-next-to:focus-visible::after {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-plans-standing {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-plans-standing > b {
+  color: var(--ofs-status-run-ink);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-plans-next[data-mark="person"] .ofs-plans-standing {
+  color: var(--ofs-ink-700);
+}
+
+.ofs-plans-next[data-mark="person"] .ofs-plans-standing > b {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-plans-next[data-marked] .ofs-plans-standing > b {
+  color: inherit;
+}
+
+.ofs-plans-standing > .ofs-plans-more {
+  position: relative;
+  z-index: 1;
+}
+
+.ofs-plans-next .ofs-plans-waits {
+  padding: var(--ofs-space-1) 0 0;
+}
+
+.ofs-plans-next > .ofs-plans-jump {
+  margin: var(--ofs-pad-plans-jump-out);
+}
+
+.ofs-plans .ofs-plans-lane-more {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: var(--ofs-pad-plans-lane-more);
+  border-radius: var(--ofs-size-plans-next-corner);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-plans-gap-small);
+}
+
+.ofs-plans .ofs-plans-lane-more:hover {
+  background: var(--ofs-surface-hover);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-plans-lane-more > .ofs-plans-chevron {
+  width: var(--ofs-size-plans-mark);
+  justify-content: center;
+}
+
+.ofs-plans .ofs-plans-lane-empty {
+  padding: var(--ofs-pad-plans-lane-empty);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+/* A lane alone has the room to say how a task stands beside its name. */
+@container style(not (--ofs-phone: 1)) {
+  [data-lanes="1"] .ofs-plans-next-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    column-gap: var(--ofs-space-4);
+  }
+
+  [data-lanes="1"] .ofs-plans-waits {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A finger points at nothing before it presses. */
+@media (hover: none) {
+  .ofs-plans .ofs-plans-jump {
+    opacity: 1;
+  }
 }
 
 /* No plan yet, and a file that cannot be read. */
@@ -755,5 +1075,36 @@
 
   .ofs-plans .ofs-plans-release {
     flex-wrap: wrap;
+  }
+
+  .ofs-plans .ofs-plans-jump {
+    width: var(--ofs-size-plans-jump-phone);
+    height: var(--ofs-size-plans-jump-phone);
+    opacity: 1;
+  }
+
+  .ofs-plans-next > .ofs-plans-jump {
+    margin: var(--ofs-pad-plans-jump-out-phone);
+  }
+
+  .ofs-plans-task > .ofs-plans-jump {
+    margin: var(--ofs-pad-plans-jump-out-task);
+  }
+
+  .ofs-plans-task:has(> .ofs-plans-jump) > .ofs-plans-task-name {
+    flex-basis: 60%;
+  }
+
+  .ofs-plans-task > .ofs-plans-jump + .ofs-plans-end {
+    flex: 1 0 calc(100% - var(--ofs-size-plans-indent));
+  }
+
+  .ofs-plans-lane > h3 > [title] {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-plans .ofs-plans-lane-more {
+    min-height: var(--ofs-size-plans-jump-phone);
   }
 }

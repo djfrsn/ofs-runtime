@@ -1,4 +1,4 @@
-/** Every plan of a factory in order, the current one open. It reads and changes nothing. */
+/** The queue, and every plan of a factory in order, the current one open. It reads and changes nothing. */
 import type { ReactNode } from "react";
 import { Command } from "../kit/command.tsx";
 import { Content, Unavailable } from "../kit/data-state.tsx";
@@ -6,10 +6,10 @@ import { numberText } from "../kit/format.ts";
 import { addressOf } from "../kit/place.ts";
 import { taskAddress } from "../shell/address.ts";
 import { type Folds, groupKey, planKey, useFolds } from "./folds.ts";
+import { foldsOver, lanesOf } from "./lanes.ts";
 import {
   isDone,
   type MarkId,
-  markOf,
   markOfAll,
   planTally,
   type Tally,
@@ -23,13 +23,16 @@ import {
   Bar,
   Chevron,
   Dots,
-  FailMark,
+  Jump,
   Mark,
   Of,
   Progress,
+  Unread,
   VersionIcon,
   VersionTag,
 } from "./plan-parts.tsx";
+import { rowOf, usePlaces } from "./places.ts";
+import { Queue } from "./queue.tsx";
 import {
   type GroupData,
   type PlanData,
@@ -37,14 +40,13 @@ import {
   type TaskData,
   usePlans,
 } from "./reads.ts";
+import { type Around, WaitList, Waits } from "./waits.tsx";
 import "./plans.css";
 
 /** What every row of the list needs beside its own data. */
-interface Around {
-  readonly factory: string;
-  readonly folds: Folds;
-  /** The tasks of every plan by their key: one may wait for a task of another plan. */
-  readonly byKey: ReadonlyMap<string, TaskData>;
+interface InList extends Around {
+  /** The keys in the queue. */
+  readonly queued: ReadonlySet<string>;
 }
 
 const Pull = ({
@@ -64,55 +66,29 @@ const Pull = ({
   );
 };
 
-/** What a task waits for: the first by its name, and how many more, which open under the row. */
-function Waits(props: {
-  readonly around: Around;
-  readonly keys: readonly string[];
-  readonly fold: string;
-}) {
-  const { around, keys, fold } = props;
-  const [first = "", ...more] = keys;
-  const name = around.byKey.get(first)?.title ?? first;
-  return (
-    <>
-      <span className="ofs-plans-after" title={name}>
-        After {name}
-      </span>
-      {more.length > 0 && (
-        <button
-          type="button"
-          className="ofs-plans-more"
-          aria-expanded={around.folds.isOpen(fold)}
-          aria-label={`${more.length} more`}
-          onClick={() => around.folds.turn(fold)}
-        >
-          +{more.length}
-        </button>
-      )}
-    </>
-  );
-}
-
 /** The words at the end of a row; those that only repeat its mark are not read twice. */
 const ENDS: ReadonlyMap<MarkId, string> = new Map([
-  ["running", "Running"],
-  ["person", "Waiting on you"],
+  ["person", "Needs you"],
+  ["paused", "Paused"],
   ["dropped", "Dropped"],
 ]);
 
 function Task(props: {
-  readonly around: Around;
+  readonly around: InList;
   readonly plan: PlanData;
   readonly task: TaskData;
 }) {
   const { around, plan, task } = props;
-  const { key, title, waitsFor = [], pulls = [] } = task;
-  const mark = markOf(task);
-  const words = ENDS.get(mark);
+  const { key, title, state, on, waitsFor = [], pulls = [] } = task;
+  const words = ENDS.get(state);
   const fold = `waits ${plan.file} ${key}`;
   const end: ReactNode =
     words !== undefined ? (
       <span aria-hidden="true">{words}</span>
+    ) : state === "running" ? (
+      <span>Local machine</span>
+    ) : state === "away" ? (
+      <span>On {on}</span>
     ) : waitsFor.length > 0 ? (
       <Waits around={around} keys={waitsFor} fold={fold} />
     ) : pulls.length > 0 ? (
@@ -120,8 +96,12 @@ function Task(props: {
     ) : undefined;
   return (
     <li>
-      <div className="ofs-plans-task" data-mark={mark}>
-        <Mark of={mark} />
+      <div
+        className="ofs-plans-task"
+        data-mark={state}
+        {...rowOf({ at: "plan", key }, around.marked)}
+      >
+        <Mark of={state} />
         <span className="ofs-plans-task-name">
           {task.task === undefined ? (
             <span>{title}</span>
@@ -135,21 +115,16 @@ function Task(props: {
           )}{" "}
           <code>{key}</code>
         </span>
+        {around.queued.has(key) && (
+          <Jump
+            to="queue"
+            label={`Show ${title} in Queue`}
+            onPress={() => around.show({ at: "queue", key })}
+          />
+        )}
         {end !== undefined && <span className="ofs-plans-end">{end}</span>}
       </div>
-      {waitsFor.length > 1 && around.folds.isOpen(fold) && (
-        <ul className="ofs-plans-waits">
-          {waitsFor.map((one) => {
-            const other = around.byKey.get(one);
-            return (
-              <li key={one}>
-                {other !== undefined && <Mark of={markOf(other)} />}
-                <span>{other?.title ?? one}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <WaitList around={around} keys={waitsFor} fold={fold} />
     </li>
   );
 }
@@ -185,7 +160,7 @@ function Ended(props: {
 }
 
 function Group(props: {
-  readonly around: Around;
+  readonly around: InList;
   readonly plan: PlanData;
   readonly group: GroupData;
 }) {
@@ -196,11 +171,11 @@ function Group(props: {
   const open = folds.isOpen(key);
   const tally = tallyOf(count, tasks);
   const having = (...marks: readonly MarkId[]) =>
-    tasks.filter((task) => marks.includes(markOf(task)));
+    tasks.filter((task) => marks.includes(task.state));
   const row = (task: TaskData) => (
     <Task key={task.key} around={around} plan={plan} task={task} />
   );
-  const ended = tasks.filter((task) => ENDED.has(markOf(task))).map(row);
+  const ended = tasks.filter((task) => ENDED.has(task.state)).map(row);
   return (
     <li className="ofs-plans-group">
       <button
@@ -228,7 +203,8 @@ function Group(props: {
               )}
               {having("person").map(row)}
               {having("running").map(row)}
-              {having("waiting", "not-started").map(row)}
+              {having("paused").map(row)}
+              {having("away", "waiting", "not-started").map(row)}
             </>
           )}
         </ul>
@@ -246,7 +222,7 @@ const Release = ({ version }: { readonly version: Version }) => (
 );
 
 function Plan(props: {
-  readonly around: Around;
+  readonly around: InList;
   readonly plan: PlanData;
   readonly place: number;
 }) {
@@ -335,6 +311,16 @@ function Summary({ plans }: { readonly plans: readonly PlanData[] }) {
   );
 }
 
+/** What must be open for the row of a task to be there: its plan and its group. */
+function foldsIn(plans: readonly PlanData[], key: string): string[] {
+  const has = ({ tasks }: GroupData) => tasks.some((task) => task.key === key);
+  const plan = plans.find(({ groups }) => groups.some(has));
+  const group = plan?.groups.find(has);
+  return plan === undefined || group === undefined
+    ? []
+    : [planKey(plan), groupKey(plan, group.group)];
+}
+
 function Listing(props: {
   readonly factory: string;
   readonly data: PlansData;
@@ -344,19 +330,28 @@ function Listing(props: {
   const plans = data.plans ?? [];
   const folds = useFolds(plans);
   const byKey = new Map(plans.flatMap(tasksOf).map((task) => [task.key, task]));
+  const { root, marked, go } = usePlaces();
+  const lanes = lanesOf(data.queue, byKey);
+  const around: InList = {
+    factory,
+    folds,
+    byKey,
+    marked,
+    show: (place) => {
+      const { at, key } = place;
+      folds.open(at === "plan" ? foldsIn(plans, key) : foldsOver(lanes, key));
+      go(place);
+    },
+    queued: new Set(lanes.flatMap(({ tasks }) => tasks.map(({ key }) => key))),
+  };
   return (
-    <div className="ofs-plans">
+    <div className="ofs-plans" ref={root}>
+      <Queue around={around} data={data} lanes={lanes} />
       {plans.length > 0 && <Summary plans={plans} />}
       {unread.map(({ file, reason }) => (
-        <div key={file} className="ofs-plans-card">
-          <FailMark />
-          <div>
-            <b>
-              <code>{file}</code> can’t be read
-            </b>
-            <p>{reason}</p>
-          </div>
-        </div>
+        <Unread key={file} file={file}>
+          {reason}
+        </Unread>
       ))}
       {plans.length + unread.length === 0 && (
         <div className="ofs-plans-card">
@@ -366,12 +361,7 @@ function Listing(props: {
       {plans.length > 0 && (
         <ol className="ofs-plans-list" aria-label="Plans">
           {plans.map((plan, at) => (
-            <Plan
-              key={plan.file}
-              around={{ factory, folds, byKey }}
-              plan={plan}
-              place={at + 1}
-            />
+            <Plan key={plan.file} around={around} plan={plan} place={at + 1} />
           ))}
         </ol>
       )}

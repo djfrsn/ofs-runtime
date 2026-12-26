@@ -466,18 +466,40 @@ is unread with that reason. `dropped: true` marks a task that was decided agains
 order of their files' names. A file that is no such plan, or is over 256 KiB, is in `unread` with the
 reason, and the others are given. All text of a file is data, to be drawn as text.
 
+**The order of work** is a file of its own, `next.yaml`, beside the folder `plans/`. It is optional:
+
+```yaml
+lanes:
+- lane: Search
+  tasks:
+  - X-index
+  - key: X-swap
+    on: Windows PC                # a machine whose tasks this control room cannot see
+```
+
+`queue` of the answer has the lanes in that order, without the tasks that are done or dropped, and
+`runnerStopped` while no `ofs start` is there. A file that is no such order, or that names a key no
+plan has or one key twice, gives `queueUnread` instead, with the reason and, where they are known, the
+line and the key. Without the file, or without a lane in it, the answer has neither.
+
 The state of a task is worked out for each answer and stored nowhere. The first of these that holds:
 
 | State | When |
 | --- | --- |
 | `done` | A commit of the default branch has the line `Ticket: <key>`, or every pull request in `landed` is on it (a commit's subject ends with `(#12)` or begins with `Merge pull request #12`), or the file says `done` |
 | `dropped` | The file says so. It is in no count, and nothing waits for it |
-| `running` | A task of this factory with that ticket has not ended |
+| `paused` | A task of this factory with that ticket has not ended, and no runner is there to go on with it, also when it waits for a person. It is the rule of [the card of a row](ui/tasks.md#the-card-of-a-row) that says "Runner offline" |
+| `person` | Such a task is at a gate, is held, or waits for a person to merge its pull request |
+| `running` | Any other such task |
+| `away` | The order names a machine for it (`on`) |
 | `waiting` | A task in `after` is not done; `waitsFor` names those that are not |
-| `person` | The file says `by: person` |
+| `person` | The plan says `by: person` |
 | `not-started` | Otherwise |
 
-The line is `Ticket:` whatever tracker the factory names. A task that is done or running names the
+A task that needs a person has in `holdsUp` how many tasks of all plans wait directly for it: those that
+name it in `after` and have neither ended nor begun here.
+
+The line is `Ticket:` whatever tracker the factory names. A task that is done or has not ended names the
 task of this factory (`task`) and its pull requests (`pulls`), where there are any. The default branch
 is what `origin/HEAD` names in the checkout, else `origin/main` or `origin/master`. A release is `met`
 when every group and task it needs is done.
@@ -487,9 +509,10 @@ memory. With 300 tasks and 3,000 commits the first answer took 456 ms and the ne
 run on 2026-12-25, on a busy Mac). While a page is connected the server looks at each check of the
 logs whether a branch moved, or every two seconds where only git can read the checkout's branches, and
 announces it on the event stream as `plans`, with the factory's id. A change of a task is announced by its events.
+A runner that stops is announced by nothing, so the page asks again every 30 seconds.
 
-**To remove it:** delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-home.ts`,
-`app/src/plans/`, `app/src/styles/tokens/parts/plans.css`, `test/browser/next/plans.test.ts` and this
+**To remove it:** delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-queue.test.ts`,
+`test/ui/plans-home.ts`, `app/src/plans/`, `app/src/styles/tokens/parts/plans.css`, `test/browser/next/plans.test.ts` and this
 section, and take out what names them: the route in `routes.ts`, the watch in `live.ts`, the kind
 `plans` in `app/src/data/live.ts`, its test and `stale.ts`, `PlanTabs` in the Tasks page, `PlanWay` in
 the Dashboard, the states of both in their `.bench.ts` files, tests and `test/browser/next/`, the folder in

@@ -117,7 +117,7 @@ const callView = (call: ToolCallRecord): CallNowView => ({
 const callNow = (calls: readonly ToolCallRecord[]) =>
   calls.find((one) => one.startedAt !== undefined && !one.endedAt) ?? calls[0];
 
-interface Asked {
+export interface Asked {
   readonly store: Store;
   readonly task: TaskRecord;
   readonly index: FactoryIndex;
@@ -283,12 +283,18 @@ function stepAt(asked: Asked): TaskDoingView | undefined {
     : { kind: "landed", since };
 }
 
-function runningAt(asked: Asked): TaskDoingView | undefined {
-  const { store, task, index, moment } = asked;
-  const lease = store.leaseOwner(task.id);
+/** Whether no runner is there to go on with a task that has not ended, whatever it waits for. */
+export function withoutRunner({ store, task, moment }: Asked): boolean {
+  if (moment.runner()) return false;
+  if (task.status !== "running") return true;
   // `ofs run` runs a task without an `ofs start`: whoever holds the task is its runner.
-  const held = lease !== undefined && lease.expiresAt > store.now();
-  if (!held && !moment.runner()) return { kind: "offline" };
+  const lease = store.leaseOwner(task.id);
+  return lease === undefined || lease.expiresAt <= store.now();
+}
+
+function runningAt(asked: Asked): TaskDoingView | undefined {
+  const { task, index } = asked;
+  if (withoutRunner(asked)) return { kind: "offline" };
   const { openTurn } = index.task(task.id);
   const waits = machineAt(asked, openTurn !== undefined);
   if (waits !== undefined) return waits;
@@ -296,8 +302,8 @@ function runningAt(asked: Asked): TaskDoingView | undefined {
 }
 
 function waitingAt(asked: Asked): TaskDoingView | undefined {
-  const { store, task, index, moment } = asked;
-  if (!moment.runner()) return { kind: "offline" };
+  const { store, task, index } = asked;
+  if (withoutRunner(asked)) return { kind: "offline" };
   const limited = limitWaitOf(store, task);
   const since = index.task(task.id).statusSince;
   if (limited !== undefined && since !== undefined) {
@@ -342,10 +348,10 @@ function failedAt({ task, index }: Asked): TaskDoingView | undefined {
 
 /** What happens in the task now; undefined where the runtime records nothing of it. */
 export function doingOf(asked: Asked): TaskDoingView | undefined {
-  const { task, index, moment } = asked;
+  const { task, index } = asked;
   switch (task.status) {
     case "queued":
-      return moment.runner() ? undefined : { kind: "offline" };
+      return withoutRunner(asked) ? { kind: "offline" } : undefined;
     case "running":
       return runningAt(asked);
     case "waiting_retry":

@@ -8,6 +8,7 @@ import { expect } from "vitest";
 import type { NewEvent } from "../../src/exec/events.js";
 import { rootRunId } from "../../src/exec/ids.js";
 import { registerFactory } from "../../src/registry/registry.js";
+import { MachineState } from "../../src/runtime/machine.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import type { PlansResponse } from "../../src/ui/server/plans/types.js";
 import { PERSON, room, type Room } from "../app/act-helpers.js";
@@ -80,12 +81,16 @@ groups:
 
 type Files = Record<string, string>;
 
-/** Sets a branch of `remote` to one more commit, with these files in `plans/` when there are any. */
+/**
+ * Sets a branch of `remote` to one more commit, with these files in `plans/` when there are any, and
+ * beside that folder the order of work, or none.
+ */
 export function commit(
   remote: string,
   branch: string,
   message: string,
   plans?: Files,
+  order?: string,
 ): void {
   gitIn(remote, "checkout", "-q", "-B", branch, branch);
   if (plans !== undefined) {
@@ -94,18 +99,21 @@ export function commit(
     mkdirSync(folder);
     for (const [name, text] of Object.entries(plans))
       writeFileSync(join(folder, name), text);
+    const next = join(remote, "next.yaml");
+    if (order === undefined) rmSync(next, { force: true });
+    else writeFileSync(next, order);
     gitIn(remote, "add", "-A");
   }
   gitIn(remote, "commit", "-q", "--allow-empty", "-m", message);
 }
 
 /** A factory in a folder of a checkout of `remote`, and the control room over it. */
-export async function planned(dir: string, plans?: Files) {
+export async function planned(dir: string, plans?: Files, order?: string) {
   const remote = copyRepo(join(dir, "remote"), { "README.md": "# shop\n" });
   gitIn(remote, "branch", "-q", "-m", "main", "trunk");
   if (plans !== undefined) {
     gitIn(remote, "branch", "-q", "plans");
-    commit(remote, "plans", "The plan", plans);
+    commit(remote, "plans", "The plan", plans, order);
   }
   const checkout = copyRepo(join(dir, "shop"), { "README.md": "# shop\n" });
   addOrigin(checkout, "git@github.com:example-org/storefront.git");
@@ -143,6 +151,15 @@ export async function planned(dir: string, plans?: Files) {
       await runtime.close();
     }
   };
+  /** An `ofs start` is there until what this returns is called. */
+  const startRunner = () => {
+    const machine = MachineState.open(env);
+    const { held } = machine.acquireRuntimeLock();
+    return () => {
+      held?.release();
+      machine.close();
+    };
+  };
   const path = `/api/factory/${factory.id}/plans`;
   const read = async (r: Room): Promise<PlansResponse> => {
     const sent = await r.get(path);
@@ -156,6 +173,7 @@ export async function planned(dir: string, plans?: Files) {
     path,
     fetch,
     task,
+    startRunner,
     read,
     /** With what landed on the default branch since, as last fetched. */
     lands: (...messages: string[]) => {

@@ -7,7 +7,8 @@ import type { CountData, PlanData, TaskData } from "./reads.ts";
 export const MARK_NAMES = {
   done: "Done",
   running: "Running",
-  person: "Waiting on you",
+  person: "Needs you",
+  away: "On another machine",
   waiting: "Waiting for a task",
   "not-started": "Not started",
   partly: "Partly done",
@@ -17,10 +18,6 @@ export const MARK_NAMES = {
 
 export type MarkId = keyof typeof MARK_NAMES;
 
-/** A task that runs and stands at a gate waits on a person. */
-export const markOf = ({ state, task }: TaskData): MarkId =>
-  state === "running" && task?.status === "waiting_gate" ? "person" : state;
-
 export interface Tally {
   readonly done: number;
   readonly total: number;
@@ -29,18 +26,17 @@ export interface Tally {
   readonly person: number;
 }
 
-/** The server's count, with those that wait on a person apart from those that run. */
-export function tallyOf(count: CountData, tasks: readonly TaskData[]): Tally {
-  const waiting = tasks.filter((task) => markOf(task) === "person");
-  const atGate = waiting.filter(({ state }) => state === "running").length;
-  return {
-    done: count.done,
-    total: count.total,
-    dropped: tasks.length - count.total,
-    running: count.running - atGate,
-    person: waiting.length,
-  };
-}
+/** The server's count, and what it leaves out: those that need a person, and those that were dropped. */
+export const tallyOf = (
+  { done, running, total }: CountData,
+  tasks: readonly TaskData[],
+): Tally => ({
+  done,
+  total,
+  running,
+  dropped: tasks.length - total,
+  person: tasks.filter(({ state }) => state === "person").length,
+});
 
 export const tasksOf = ({ groups }: PlanData): TaskData[] =>
   groups.flatMap(({ tasks }) => tasks);

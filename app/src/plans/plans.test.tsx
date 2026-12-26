@@ -1,23 +1,21 @@
 // @module-tag ordinary
 /** The plans of a factory on the Tasks page and the Dashboard, over the frame's made-up server. */
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { madeUpId } from "../data/made-up.ts";
-import type { OpenStream } from "../data/live.ts";
-import type { PageState } from "../pages/bench.ts";
-import { seededServer } from "../shell/seed.ts";
-import { Shell } from "../shell/shell.tsx";
-import { PLAN_STATES, PLAN_WAY_STATES, PLANNED, plansAnswer } from "./seed.ts";
+import {
+  button,
+  FACTORY,
+  heads,
+  isOpen,
+  main,
+  open,
+  pass,
+  plans,
+  row,
+  stateOf,
+} from "./plans.testing.tsx";
 import { plansPath } from "./reads.ts";
-
-const FACTORY = madeUpId("storefront", 0);
+import { PLANNED, plansAnswer } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -25,71 +23,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
-
-const STATES = new Map([...PLAN_STATES, ...PLAN_WAY_STATES]);
-
-const stateOf = (id: string): PageState => {
-  const state = STATES.get(id);
-  if (state === undefined) throw new Error(`no state ${id}`);
-  return state;
-};
-
-/** Opens a page in a state; `tell` says a message of the live stream. */
-async function open(page: "tasks" | "dashboard", given: PageState) {
-  const server = seededServer(`${page}/it`, {
-    [page]: new Map([["it", given]]),
-  });
-  if (server === undefined) throw new Error("no server");
-  const streams: ReturnType<OpenStream>[] = [];
-  const services = {
-    ...server.services,
-    openStream: () => {
-      const stream = server.services.openStream();
-      streams.push(stream);
-      return stream;
-    },
-  };
-  render(<Shell services={services} />);
-  await act(() =>
-    Promise.all([
-      import("../pages/tasks/tasks.tsx"),
-      import("../pages/dashboard/dashboard.tsx"),
-    ]),
-  );
-  await pass();
-  return {
-    services,
-    tell: async (type: string, data: Readonly<Record<string, string>>) => {
-      for (const stream of streams)
-        act(
-          () =>
-            void stream.dispatchEvent(
-              new MessageEvent(type, { data: JSON.stringify(data) }),
-            ),
-        );
-      await pass();
-    },
-  };
-}
-
-const main = () => screen.getByRole("main");
 const tabs = () =>
   screen.queryByRole("navigation", { name: "Tasks and plans" });
-const plans = () => within(screen.getByRole("list", { name: "Plans" }));
-const heads = () => [
-  ...main().querySelectorAll<HTMLElement>("button.ofs-plans-head"),
-];
 const card = (name: string) => screen.getByRole("region", { name });
-const button = (name: RegExp) => screen.getByRole("button", { name });
-const isOpen = (name: RegExp) =>
-  button(name).getAttribute("aria-expanded") === "true";
-/** The row of the task with that key. */
-const row = (key: string) => {
-  const found = within(main()).getByText(key).closest("li");
-  if (found === null) throw new Error(`no row ${key}`);
-  return within(found);
-};
+const mark = (key: string) =>
+  row(key).getAllByRole("img")[0]?.getAttribute("aria-label");
+const to = (key: string) =>
+  row(key)
+    .queryAllByRole("link")
+    .map((link) => link.getAttribute("href"));
+const tag = (name: string) => plans().getByRole("img", { name });
 
 test("AC1: Plans is a tab with an address of its own, and lists every plan in order, the first unfinished one open", async () => {
   const { services } = await open("tasks", { name: "x", answers: PLANNED });
@@ -140,8 +83,6 @@ test("AC2: each state of a task has a mark of its own with its name, and a task 
   // Those that ended are one line until it is opened.
   expect(screen.queryByText("X-voice")).toBeNull();
   fireEvent.click(button(/^2 done · 1 dropped$/));
-  const mark = (key: string) =>
-    row(key).getAllByRole("img")[0]?.getAttribute("aria-label");
   expect({
     done: mark("X-shortcut"),
     running: mark("X-letters"),
@@ -153,19 +94,15 @@ test("AC2: each state of a task has a mark of its own with its name, and a task 
   }).toEqual({
     done: "Done",
     running: "Running",
-    atItsGate: "Waiting on you",
-    byAPerson: "Waiting on you",
+    atItsGate: "Needs you",
+    byAPerson: "Needs you",
     waiting: "Waiting for a task",
     notStarted: "Not started",
     dropped: "Dropped",
   });
   expect(button(/^Partly done Palette|^Running Palette/).textContent).toContain(
-    "2 running2 waiting on you",
+    "2 running2 need you",
   );
-  const to = (key: string) =>
-    row(key)
-      .queryAllByRole("link")
-      .map((link) => link.getAttribute("href"));
   expect(to("X-letters")).toEqual([`/${FACTORY}/tasks/t-letters`]);
   expect(to("X-tags")).toEqual([`/${FACTORY}/tasks/t-gate`]);
   expect(to("X-shortcut")).toEqual([
@@ -194,7 +131,7 @@ test("AC2: a task names the first it waits for, and the rest open under it", asy
         one.textContent,
       ]),
   ).toEqual([
-    ["Waiting on you", "Match note tags"],
+    ["Needs you", "Match note tags"],
     ["Running", "Highlight the matching letters"],
     // In no plan: by its key, and nothing is known of it.
     [undefined, "X-elsewhere"],
@@ -203,7 +140,6 @@ test("AC2: a task names the first it waits for, and the rest open under it", asy
 
 test("AC3: a tag says the version by its fill, has its name, and the number once it is released", async () => {
   await open("tasks", stateOf("plans"));
-  const tag = (name: string) => plans().getByRole("img", { name });
   const drawn = (name: string) =>
     tag(name).querySelector("svg")?.dataset["version"];
   expect(drawn("Major version")).toBe("major");
@@ -308,8 +244,8 @@ test("AC6: a task that comes to its gate is shown without a reload", async () =>
     plansPath(FACTORY),
     JSON.parse(
       text.replace(
-        '"t-letters","status":"running"',
-        '"t-letters","status":"waiting_gate"',
+        '"title":"Highlight the matching letters","state":"running"',
+        '"title":"Highlight the matching letters","state":"person"',
       ),
     ),
   );
@@ -319,7 +255,7 @@ test("AC6: a task that comes to its gate is shown without a reload", async () =>
     type: "gate.opened",
   });
   expect(row("X-letters").getByRole("img").getAttribute("aria-label")).toBe(
-    "Waiting on you",
+    "Needs you",
   );
 });
 

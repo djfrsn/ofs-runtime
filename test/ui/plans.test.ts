@@ -165,7 +165,9 @@ describe("the answer about the plans kept as files", () => {
       "Build the index (#7)\n\nTicket: X-index\r\n\nAnd more.",
       "Names one in a sentence (#9)\n\nSee Ticket: X-swap",
     );
+    const stop = shop.startRunner();
     const answer = await shop.read(await shop.open());
+    stop();
     const tasks = byKey(answer);
     expect(tasks["X-index"]).toMatchObject({
       state: "done",
@@ -326,7 +328,7 @@ describe("reading the plans", () => {
     await shop.read(r);
     expect(reads()).toHaveLength(4);
     await shop.task("X-page");
-    expect(byKey(await shop.read(r))["X-page"]?.state).toBe("running");
+    expect(byKey(await shop.read(r))["X-page"]?.state).toBe("paused");
     expect(reads()).toHaveLength(4);
   });
 

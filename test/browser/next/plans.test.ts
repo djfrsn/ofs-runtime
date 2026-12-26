@@ -54,6 +54,12 @@ const CUT = `[document.documentElement, ...document.querySelectorAll("main, .ofs
 
 const STATES = [
   "tasks/plans",
+  "tasks/plans-queue",
+  "tasks/plans-queue-one",
+  "tasks/plans-queue-four",
+  "tasks/plans-queue-empty",
+  "tasks/plans-queue-stopped",
+  "tasks/plans-queue-unread",
   "tasks/plans-none",
   "tasks/plans-unread",
   "tasks/plans-long-names",
@@ -109,6 +115,96 @@ it("AC3: a tag says its name under the pointer, and while its row has the keyboa
       .focus();
     await page.keyboard.press("Tab");
     await expect.poll(() => tip.isVisible()).toBe(true);
+  });
+});
+
+/** The row that has the focus, once it stands in the window, and that it is marked. */
+const broughtTo = (page: Page) =>
+  page.evaluate<string>(`(() => {
+    const row = document.activeElement;
+    const { top, bottom } = row.getBoundingClientRect();
+    const seen = top >= 0 && bottom <= innerHeight;
+    return [row.dataset.at, row.dataset.key, row.dataset.marked, seen].join(" ");
+  })()`);
+
+const opacityOf = (page: Page, selector: string) =>
+  page.evaluate<string>(
+    `getComputedStyle(document.querySelector("${selector}")).opacity`,
+  );
+
+for (const colorScheme of ["light", "dark"] as const)
+  it(`the queue leads to the plan and back, by the keyboard and by touch (${colorScheme})`, async () => {
+    mkdirSync(SHOTS, { recursive: true });
+    const reads = async (page: Page) => {
+      await page.mouse.move(0, 0);
+      const { width } = page.viewportSize() ?? WIDE;
+      const [place] = (await broughtTo(page)).split(" ");
+      const name = `next-tasks-plans-to-${place}-${width}-${colorScheme}.png`;
+      await page.screenshot({ path: join(SHOTS, name) });
+      await page.evaluate(AXE);
+      expect(await page.evaluate<string[]>(FINDS)).toEqual([]);
+    };
+    for (const size of [WIDE, PHONE])
+      await at(
+        "tasks/plans-queue",
+        size,
+        async (page) => {
+          await page.getByRole("button", { name: "5 more" }).click();
+          const toPlan = page.getByRole("button", {
+            name: "Show Add to the dictionary in the plan",
+          });
+          await toPlan.focus();
+          await expect.poll(() => opacityOf(page, ":focus")).toBe("1");
+          await page.keyboard.press("Enter");
+          await expect
+            .poll(() => broughtTo(page))
+            .toBe("plan X-typo-2 true true");
+          await reads(page);
+          await page.getByRole("button", { name: "Show fewer" }).click();
+          await page
+            .getByRole("button", {
+              name: "Show Add to the dictionary in Queue",
+            })
+            .click();
+          await expect
+            .poll(() => broughtTo(page))
+            .toBe("queue X-typo-2 true true");
+          // The yellow of a row that needs the person gives way to the mark.
+          await page
+            .getByRole("button", { name: "Show Match note tags in Queue" })
+            .click();
+          await expect
+            .poll(() => broughtTo(page))
+            .toBe("queue X-tags true true");
+          const fills = await page.evaluate<string[]>(
+            `["X-tags", "words"].map((key) => getComputedStyle(document.querySelector('[data-at="queue"][data-key="' + key + '"]')).backgroundColor)`,
+          );
+          expect(new Set(fills).size).toBe(2);
+          await reads(page);
+        },
+        colorScheme,
+      );
+  });
+
+it("on a phone the lanes stand under each other, and each way is as large as a finger", async () => {
+  await at("tasks/plans-queue-four", PHONE, async (page) => {
+    const boxes = (selector: string) =>
+      page.locator(selector).evaluateAll((all) =>
+        all.map((one) => {
+          const { left, top, width, height } = one.getBoundingClientRect();
+          return { left, top, width, height };
+        }),
+      );
+    const lanes = await boxes(".ofs-plans-lane");
+    expect(new Set(lanes.map(({ left }) => left)).size).toBe(1);
+    expect(lanes.map(({ top }) => top)).toEqual(
+      lanes.map(({ top }) => top).toSorted((a, b) => a - b),
+    );
+    const ways = await boxes(".ofs-plans-jump");
+    expect(ways.length).toBeGreaterThan(12);
+    for (const { width, height } of ways)
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+    expect(await opacityOf(page, ".ofs-plans-jump")).toBe("1");
   });
 });
 

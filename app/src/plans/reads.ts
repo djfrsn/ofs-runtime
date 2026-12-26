@@ -23,12 +23,17 @@ const Task = z.object({
   state: z.enum([
     "done",
     "running",
-    "waiting",
     "person",
+    "paused",
+    "away",
+    "waiting",
     "not-started",
     "dropped",
   ]),
   waitsFor: z.array(z.string()).optional(),
+  holdsUp: z.number().optional(),
+  /** The machine of one that is away. */
+  on: z.string().optional(),
   task: z.object({ id: z.string(), status: z.string() }).optional(),
   pulls: z
     .array(z.object({ number: z.number(), url: z.string().optional() }))
@@ -68,6 +73,23 @@ const Plans = z.object({
   /** Null where the repository has no branch of plans. */
   plans: z.array(Plan).nullable(),
   unread: z.array(z.object({ file: z.string(), reason: z.string() })),
+  /** Neither of the two where no order of work is written. */
+  queue: z
+    .object({
+      lanes: z.array(
+        z.object({ lane: z.string(), tasks: z.array(z.string()) }),
+      ),
+      runnerStopped: z.boolean().optional(),
+    })
+    .optional(),
+  queueUnread: z
+    .object({
+      file: z.string(),
+      line: z.number().optional(),
+      key: z.string().optional(),
+      reason: z.string(),
+    })
+    .optional(),
 });
 
 export type PlansData = z.infer<typeof Plans>;
@@ -78,6 +100,9 @@ export type CountData = z.infer<typeof Count>;
 
 export const plansPath = (factory: string) =>
   `/api/factory/${encodeURIComponent(factory)}/plans`;
+
+/** A runner that stops writes no event: asked again by time. */
+const RUNNER_MS = 30_000;
 
 const plansQuery = (ask: Ask, factory: string) =>
   queryOptions({
@@ -95,6 +120,7 @@ const plansQuery = (ask: Ask, factory: string) =>
         { factory, kind: "gates" },
       ],
     },
+    refetchInterval: ({ state }) => (state.data?.plans ? RUNNER_MS : false),
     retry: false,
   });
 

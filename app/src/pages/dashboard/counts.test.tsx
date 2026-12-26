@@ -63,7 +63,7 @@ test("a count of a card leads to the factory's tasks in that state", async () =>
   await open("nothing-waiting");
   const tasks = "/storefront-00000001/tasks?status=";
   expect(leads("storefront")).toEqual([
-    ["Waiting on you 0", `${tasks}waiting_gate`],
+    ["Needs you 0", `${tasks}waiting_gate`],
     ["Running 2", `${tasks}running`],
     ["Queued 1", `${tasks}queued`],
     // The answer of this state is one of a server that does not say how many are blocked.
@@ -79,7 +79,7 @@ test("a card counts what the Tasks page lists, and names the tasks of a state th
   const tasks = "/storefront-00000001/tasks?status=";
   // Fifteen tasks have the status failed, and a person landed each.
   expect(leads("storefront")).toEqual([
-    ["Waiting on you 1", `${tasks}waiting_gate&ids=t-wait1`],
+    ["Needs you 1", `${tasks}waiting_gate&ids=t-wait1`],
     ["Running 1", `${tasks}running&ids=t-run1`],
     ["Queued 1", `${tasks}queued`],
     ["Blocked 1", `${tasks}blocked`],
@@ -144,7 +144,7 @@ test("a zero beside others of its tab leads nowhere: no address lists none of th
   const counts = stateCounts(shop, { held: 0, atOpenGate: 0 });
   const to = (label: string) => counts.find((one) => one.label === label)?.to;
   const tasks = "/storefront-00000001/tasks?status=";
-  expect(to("Waiting on you")).toBeUndefined();
+  expect(to("Needs you")).toBeUndefined();
   expect(to("Running")).toMatchObject({ path: `${tasks}running` });
   expect(to("At an answered gate")).toMatchObject({
     path: `${tasks}waiting_gate`,
