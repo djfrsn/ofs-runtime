@@ -73,6 +73,10 @@ groups:
     title: ofs doctor says what browser checks need
     note: Failed PC task t-9z4xsp, 12-26
     done: true
+  - key: X-doctor-worktree
+    title: Doctor's browser line compares installed packages with the lock file
+    after:
+    - X-doctor-browser
 releases:
 - needs:
   - choices
