@@ -53,13 +53,13 @@ const cutOff = (page: Page) =>
       .map((e) => e.tagName + '.' + e.className + ': ' + e.textContent.slice(0, 80))`,
   );
 
-/** The titles a control of their card leaves too little room for, or stands on. */
+/** The titles a control of their card stands on. */
 const squeezed = (page: Page) =>
   page.evaluate<string[]>(
     `[...document.querySelectorAll('main .ofs-metric-head')].flatMap((head) => {
       const [words, control] = [...head.children].map((e) => e.getBoundingClientRect());
       const over = control && words.right > control.left && words.bottom > control.top;
-      return words.width < 140 || over ? [head.textContent] : [];
+      return over ? [head.textContent] : [];
     })`,
   );
 

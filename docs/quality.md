@@ -173,12 +173,12 @@ them. Such a test says what it walks in a line at its top, and that line is the 
 // @walks sections states
 ```
 
-| Kind       | The tests                                                                                                                              | The checkpoint runs them when, under `app/src`,                                                                                                                                                                                            |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sections` | `sections.test.ts` and its three parts, `sections-moves.test.ts` and its second half, `tab-stops.test.ts`, `now-card.test.ts`            | a `*.bench.tsx`, a file of samples of the kit or a file of `workbench/` changed; a `.tsx` of the kit came or went, or exports another set of components; a page's `*.bench.ts` came or went |
-| `states`   | `sections.test.ts` and its three parts, `phone-width.test.ts`, `shell-states.test.ts`                                                  | a file changed that holds the states of a page or of the frame, or the made-up answers they are drawn from (`*.bench.ts`, and `seed` or `made-up` in the name)                                                                                          |
-| `pages`    | `no-ring.test.ts`                                                                                                                      | `shell/address.ts` or `shell/navigation.ts` changed, or a page's `*.bench.ts` came or went                                                                                                                                                |
-| `words`    | `risk-words.test.ts`, `task-head.test.ts`, `titles.test.ts`, `shell-states.test.ts`                                                    | the change edits a sentence the test holds                                                                                                                                                                                                 |
+| Kind       | The tests                                                                                                                     | The checkpoint runs them when, under `app/src`,                                                                                                                                             |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sections` | `sections.test.ts` and its three parts, `sections-moves.test.ts` and its second half, `tab-stops.test.ts`, `now-card.test.ts` | a `*.bench.tsx`, a file of samples of the kit or a file of `workbench/` changed; a `.tsx` of the kit came or went, or exports another set of components; a page's `*.bench.ts` came or went |
+| `states`   | `sections.test.ts` and its three parts, `phone-width.test.ts`, `shell-states.test.ts`                                         | a file changed that holds the states of a page or of the frame, or the made-up answers they are drawn from (`*.bench.ts`, and `seed` or `made-up` in the name)                              |
+| `pages`    | `no-ring.test.ts`                                                                                                             | `shell/address.ts` or `shell/navigation.ts` changed, or a page's `*.bench.ts` came or went                                                                                                  |
+| `words`    | `risk-words.test.ts`, `task-head.test.ts`, `titles.test.ts`, `shell-states.test.ts`                                           | the change edits a sentence the test holds                                                                                                                                                  |
 
 - **In doubt they run.** The first three rules look at which files changed, not at whether a state in one
   really came or went.
@@ -449,6 +449,15 @@ suites were spread over runners, and `linux-app-tests`, `linux-app`, `windows-ap
   not in a browser test: see the
   [performance study](history/verification-2026-12-20.md#performance-study). The browser keeps focus, layout, the
   clipboard, streaming and accessibility.
+- A browser test holds what a person would notice (it fits, nothing overlaps, the keyboard reaches
+  it, the page says what the record holds) and no copy of the design: no size in pixels, colour,
+  count of samples, duration or sentence that a person may change on purpose. Where it needs such a
+  value, it reads it from the source (a token, a constant, the made-up data).
+- That a component does not move under reduced motion needs no test of its own where a stylesheet
+  moves it: `app/src/styles/motion-rules.test.ts` holds that every transition and animation is timed
+  by a duration token, which reduced motion makes 0, and the browser reads that once
+  (`workbench.test.ts`) and on every section of the workbench (`sections-moves*.test.ts`). Motion
+  that a script drives has its own test, as has what waits for a move to end.
 - A test that only needs what a command prints calls the CLI in process, and one that needs a
   repository copies the template: see [When a test starts a process](#when-a-test-starts-a-process).
 - A browser file that loads the page for each case can load it once for several, and a file that

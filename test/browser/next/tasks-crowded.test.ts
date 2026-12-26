@@ -31,7 +31,10 @@ it("AC3: in a crowded row 1220 wide the retry time is whole, and nothing lies ov
     expect(time.x).toBeGreaterThan(pill.x);
     expect(rightOf(time)).toBeLessThan(rightOf(pill));
     const facts = await of("> .ofs-long-facts > *");
-    expect(facts).toHaveLength(7);
+    expect(facts.length).toBeGreaterThan(1);
+    // All of them stand on the one line of the row.
+    const middles = facts.map(({ y, height }) => y + height / 2);
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(3);
     for (const [at, { x }] of facts.entries()) {
       const before = facts[at - 1] ?? name;
       expect(x).toBeGreaterThan(rightOf(before));

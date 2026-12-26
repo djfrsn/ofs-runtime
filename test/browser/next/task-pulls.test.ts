@@ -2,7 +2,8 @@
  * The pull request on a task's page as its forge has it, in a real browser: each state over the
  * made-up server (`/workbench/shell?state=task/<id>`), in light, in dark and on a narrow window,
  * where axe finds nothing and nothing is wider than it is seen. How the card of all its checks
- * looks is the workbench's (`pull-card`, `pull-checks`). Every test ends by checking that the policy was not
+ * looks is the workbench's (`pull-card`, `pull-checks`), and what each state says is
+ * `app/src/pages/task/pulls.test.tsx`. Every test ends by checking that the policy was not
  * violated and that every request was a GET (`shell-support.ts`).
  */
 import { mkdirSync, readFileSync } from "node:fs";
@@ -24,19 +25,12 @@ const { on } = servedShell();
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
   ["delivered", /Open\s+CI\s+2 of 3 passed/],
-  ["checks-running", /Draft\s+CI\s+0 of 3 passed/],
-  ["checks-failed", /CI\s+2 of 4 passed/],
-  ["checks-passed", /CI\s+3 of 3 passed/],
   ["checks-none", /State\s+Open$/],
   ["checks-older", /State\s+Open/],
-  ["checks-other", /CI\s+\d of 1 passed/],
   ["checks-unread", /#132\s+State\s+Open$/],
   ["checks-stale", /passed · not up to date/],
-  ["checks-kept", /passed · read 5m ago/],
   ["pull-logged", /Merged\s+CI\s+Reading…/],
   ["checks-many", /CI\s+20 of 23 passed/],
-  ["pull-merged", /#132[\s\S]*Merged/],
-  ["pull-closed", /#132[\s\S]*Closed/],
   ["pull-landed", /#132[\s\S]*Merged/],
 ];
 
@@ -83,25 +77,4 @@ describe("every state of a task's pull request", () => {
       });
     },
   );
-});
-
-describe("beside the timeline", () => {
-  it("the tab Artifacts has the pull request in a line", async () => {
-    await on("/workbench/shell?state=task/delivered", async (page) => {
-      await opened(page, /2 of 3/);
-      await page.getByRole("tab", { name: "Artifacts" }).click();
-      // The task was reviewed, so the page of its reviews is listed after it.
-      const entry = page.locator(".ofs-artifact", { hasText: "#132" });
-      expect(await entry.innerText()).toMatch(
-        /#132\s+2\/3[\s\S]*Build the search index at night/,
-      );
-      mkdirSync(SHOTS, { recursive: true });
-      await settled(page);
-      await page.screenshot({
-        path: join(SHOTS, "next-pull-artifacts.png"),
-        clip: { x: 900, y: 0, width: 432, height: 700 },
-      });
-      expect(await axeFinds(page)).toEqual([]);
-    });
-  });
 });

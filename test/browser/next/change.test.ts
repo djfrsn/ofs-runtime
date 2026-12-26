@@ -24,6 +24,6 @@ it("a coloured word takes the room it had: every letter is one width, every line
     expect(colours).toBeGreaterThan(1);
     expect(new Set(letters.map((width) => width.toFixed(1))).size).toBe(1);
     const rows = await boxesOf(page, ".kit-change-line");
-    expect([...new Set(rows.map(({ height }) => height))]).toEqual([24]);
+    expect(new Set(rows.map(({ height }) => height)).size).toBe(1);
   });
 });

@@ -10,7 +10,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { inEachLook, settled } from "./support.js";
+import { inEachLook, settled, style } from "./support.js";
 
 const { on } = servedShell();
 
@@ -59,7 +59,8 @@ describe("the last thought of a running stage", () => {
         await inEachLook(page, async (look) => {
           await settled(page);
           const words = page.locator(WORDS);
-          expect(await highOf(page, WORDS)).toBe(42);
+          const line = Number.parseFloat(await style(words, "line-height"));
+          expect(await highOf(page, WORDS)).toBeCloseTo(2 * line, 0);
           expect(
             await page.evaluate<number>(
               "document.documentElement.scrollWidth - document.documentElement.clientWidth",

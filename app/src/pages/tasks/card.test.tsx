@@ -167,3 +167,11 @@ test("an open card is kept current from the server, in its place", async () => {
   await pass(15_000);
   expect(asked.filter((path) => path.includes("t-done"))).toEqual([]);
 });
+
+test("a card of the board says more of its task, as its row does", async () => {
+  const server = seededServer("tasks/board");
+  if (server === undefined) throw new Error("no such state");
+  await open(server.services);
+  const card = await cardOf("run");
+  expect(card.textContent).toMatch(/^Running 9m Implement/);
+});

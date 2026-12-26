@@ -1,6 +1,6 @@
 /**
  * "Stages" on the page of a task, over the made-up server: what it lists, and
- * what a press on a step does to the timeline. With a real page: `test/browser/next/path.test.ts`.
+ * what a press on a step does to the timeline. With a real page: `test/browser/next/task-path.test.ts`.
  */
 import {
   act,

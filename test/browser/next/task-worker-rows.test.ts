@@ -11,16 +11,9 @@ import type { Locator, Page } from "playwright";
 import { expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import {
-  expectRing,
-  inEachScheme,
-  servedSections,
-  settled,
-  state,
-} from "./support.js";
+import { expectRing, inEachScheme, settled } from "./support.js";
 
 const { on } = servedShell();
-const onSection = servedSections();
 
 const WIDE = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -112,21 +105,5 @@ it("a command that waits shows its interval and its next run under the pointer a
     await line.focus();
     await card.waitFor();
     expect(await card.textContent()).toContain("Interval2m");
-  });
-});
-
-it("several workers are one line that opens to a row for each", async () => {
-  await onSection("stage-list", async (page) => {
-    const list = state(page, "one worker, and three").first();
-    const fold = list.getByRole("button", { name: "3 workers" }).first();
-    await fold.scrollIntoViewIfNeeded();
-    await shoot(page, "three", list);
-    await fold.click();
-    await settled(page);
-    await list
-      .getByRole("link", { name: "Open stage, Security reviewer" })
-      .first()
-      .waitFor();
-    await shoot(page, "three-open", list);
   });
 });

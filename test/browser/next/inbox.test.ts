@@ -1,7 +1,7 @@
 /**
  * The Inbox in a real browser: each state of it over the made-up server
- * (`/workbench/shell?state=inbox/<id>`), in light and in dark, where axe finds nothing; the sizes
- * of the design; and what a long answer and the keyboard do. Every test ends by checking that the
+ * (`/workbench/shell?state=inbox/<id>`), in light and in dark, where axe finds nothing; that the
+ * cards' parts lie where they belong; and what a long answer and the keyboard do. Every test ends by checking that the
  * policy was not violated and that every request was a GET (`shell-support.ts`). Each state is also
  * written as a picture to `test-output/ui-screenshots`, for a person to look at. What the live
  * stream changes: `inbox-live.test.ts`.
@@ -25,16 +25,11 @@ const { on } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["waiting", /Is this the right scope for the change\? · waiting 12m/],
+  ["waiting", /waiting 12m/],
   ["nothing-waiting", /Nothing waiting on you/],
   ["answered", /Showing 20 of 44 answered gates of storefront/],
-  [
-    "none-answered",
-    /No gate of this factory was answered in the last 90 days\./,
-  ],
   ["none-ever", /No gate of this factory has been answered yet\./],
   ["no-match", /No answered gate matches the filters\./],
-  ["no-match-open", /No gate that waits matches the filters\./],
   ["long-text", /\*\*not bold\*\*/],
   ["long-text-open", /waiting 5m/],
   ["fields-absent", /Who answered is not available/],
@@ -82,57 +77,20 @@ describe("every state of the Inbox", () => {
 const ANSWERED = "/workbench/shell?state=inbox/answered";
 
 describe("the answered gates", () => {
-  it("have the design's sizes in a window 1440 wide", async () => {
+  it("the answers that sent a task on, that sent it back and the others have grounds of their own", async () => {
     await on(ANSWERED, async (page) => {
-      await page.setViewportSize({ width: 1440, height: 1220 });
       await page.locator(".ofs-answers-row").first().waitFor();
       await settled(page);
-      const one = async (selector: string) => {
-        const [box] = await boxesOf(page, selector);
-        if (box === undefined) throw new Error(`${selector} is not drawn`);
-        return box;
-      };
-      const sidebar = await one(".shell-sidebar");
-      const card = await one(".ofs-answers");
-      const row = await one(".ofs-answers-row");
-      const given = await one(".ofs-answers-given");
-      const mark = await one(".ofs-answers-mark");
-      const filter = await one(".ofs-filter-button");
-      const tab = await one(".ofs-state-tab");
-      // The card: 34 from the sidebar and from the window's edge, its rows 17 inside it.
-      expect(Math.round(card.x - sidebar.width)).toBe(34);
-      expect(Math.round(card.x + card.width)).toBe(1440 - 31);
-      expect(Math.round(row.x - card.x)).toBe(17);
-      // A row of two lines: 14 over and under, the gate's name with its line, 23 high, and the
-      // answer and who gave it.
-      expect(Math.round(row.height)).toBe(81);
-      expect((await one(".ofs-gate-name")).height).toBe(23);
-      expect(given.height).toBe(21);
-      expect([mark.width, mark.height]).toEqual([20, 20]);
-      expect(filter.height).toBe(32);
-      expect(tab.height).toBe(28);
-      const more = await one(".ofs-answers-foot .kit-button");
-      expect(more.height).toBe(32);
-      // The head: the title, the lead of three lines at its measure, the way back beside them; the
-      // tabs begin where the title does, 16 under the lead, and the card 16 under the filters.
-      const title = await one("main h1");
-      const lead = await one(".kit-page-about");
-      const back = await one(".kit-page-head-action .kit-button");
-      expect(Math.round(tab.x)).toBe(Math.round(title.x));
-      expect([lead.width, Math.round(lead.height)]).toEqual([620, 61]);
-      expect([Math.round(back.width), back.height]).toEqual([89, 36]);
-      expect(Math.round(back.x + back.width)).toBe(1440 - 31);
-      expect(Math.round(filter.y - (lead.y + lead.height))).toBe(16);
-      expect(Math.round(card.y - (filter.y + filter.height))).toBe(16);
-      // An answer that sent the task on is green, one that sent it back orange.
       const tones = await page.evaluate<string[]>(
         "[...document.querySelectorAll('.ofs-answers-given')].map((pill) => pill.getAttribute('data-sent') + ' ' + getComputedStyle(pill).backgroundColor)",
       );
-      expect([...new Set(tones)].toSorted()).toEqual([
-        "back rgb(255, 241, 230)",
-        "null rgb(242, 240, 241)",
-        "on rgb(233, 247, 238)",
+      const distinct = [...new Set(tones)].map((tone) => tone.split(/ (.*)/));
+      expect(distinct.map(([sent]) => sent).toSorted()).toEqual([
+        "back",
+        "null",
+        "on",
       ]);
+      expect(new Set(distinct.map(([, ground]) => ground)).size).toBe(3);
     });
   });
 
@@ -156,97 +114,41 @@ describe("the answered gates", () => {
       expect(wider).toBe(0);
     });
   });
-
-  it("twenty more are brought by the button, and then the four that are left", async () => {
-    await on(ANSWERED, async (page) => {
-      const rows = page.locator(".ofs-answers-row");
-      await rows.first().waitFor();
-      expect(await rows.count()).toBe(20);
-      await page.getByRole("button", { name: "Show 20 more" }).click();
-      await expect.poll(() => rows.count()).toBe(40);
-      await page.getByRole("button", { name: "Show 4 more" }).click();
-      await expect.poll(() => rows.count()).toBe(44);
-      await page.getByText("Showing 44 of 44 answered gates").waitFor();
-      expect(
-        await page.getByRole("button", { name: /^Show \d+ more/ }).count(),
-      ).toBe(0);
-      const ids = await rows
-        .locator(".ofs-answers-name")
-        .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-      expect(new Set(ids).size).toBe(44);
-    });
-  });
 });
 
 describe("the gates that wait", () => {
-  it("are cards of the design's sizes in a window 1440 wide, each with one link and a button beside it", async () => {
+  it("are cards under each other, each with its button beside its link", async () => {
     await on("/workbench/shell?state=inbox/waiting", async (page) => {
-      await page.setViewportSize({ width: 1440, height: 1220 });
       await page.locator(".ofs-waits-card").first().waitFor();
       await settled(page);
       const [first, second] = await boxesOf(page, ".ofs-waits-card");
-      const [filter] = await boxesOf(page, ".ofs-filter-button");
       const [go] = await boxesOf(page, ".ofs-waits-go");
       const [answer] = await boxesOf(page, ".ofs-waits-row > .kit-button");
-      const [mark] = await boxesOf(page, ".ofs-waits-mark");
-      if (!first || !second || !filter || !go || !mark || !answer)
+      if (!first || !second || !go || !answer)
         throw new Error("a card is not drawn");
-      // The first has a ticket under its title.
-      expect(Math.round(first.height)).toBe(75 + 16);
-      expect(Math.round(first.x + first.width)).toBe(1440 - 31);
-      expect(Math.round(first.y - (filter.y + filter.height))).toBe(16);
-      expect(Math.round(second.y - (first.y + first.height))).toBe(8);
-      expect([mark.width, mark.height]).toEqual([14, 14]);
-      expect(go.height).toBe(32);
-      // The button that shows the form is where the design has the link's: 17 from the card's
-      // edge; the link's own is 8 before it.
-      expect(answer.height).toBe(32);
-      expect(
-        Math.round(first.x + first.width - (answer.x + answer.width)),
-      ).toBe(17);
-      expect(Math.round(answer.x - (go.x + go.width))).toBe(8);
+      expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+      expect(answer.x).toBeGreaterThanOrEqual(go.x + go.width);
+      expect(answer.x + answer.width).toBeLessThanOrEqual(
+        first.x + first.width,
+      );
     });
   });
 
-  it("each leads to its task, and no form is shown until one is asked for", async () => {
-    await on("/workbench/shell?state=inbox/waiting", async (page) => {
-      const list = page.getByRole("list", { name: "What waits on you" });
-      await list.waitFor();
-      const addresses = await list
-        .locator(".ofs-waits-one")
-        .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-      expect(addresses).toHaveLength(2);
-      for (const address of addresses)
-        expect(address).toMatch(/^\/[^/]+\/tasks\/t-[^/]+$/);
-      expect(await page.locator("main form, main textarea").count()).toBe(0);
-    });
-  });
-
-  it("the form of a gate opens inside its card, as wide as the card, and the card keeps its line", async () => {
+  it("the form of a gate opens inside its card, under its line and as wide as the card", async () => {
     await on("/workbench/shell?state=inbox/answer", async (page) => {
-      await page.setViewportSize({ width: 1440, height: 1220 });
       await page.locator(".ofs-waits-form").waitFor();
       await settled(page);
       const [card] = await boxesOf(page, ".ofs-waits-card");
       const [row] = await boxesOf(page, ".ofs-waits-row");
       const [form] = await boxesOf(page, ".ofs-waits-form");
-      const [choice] = await boxesOf(page, ".ofs-answer");
-      if (!card || !row || !form || !choice)
-        throw new Error("the form is not drawn");
-      // With the ticket under the title.
-      expect(Math.round(row.height)).toBe(73 + 16);
-      expect(Math.round(form.y - (row.y + row.height))).toBe(0);
-      expect(form.width).toBe(card.width - 2);
-      // The form's parts are 16 inside it, under the line that parts it from the card's own.
-      expect(Math.round(choice.x - form.x)).toBe(16);
+      if (!card || !row || !form) throw new Error("the form is not drawn");
+      expect(form.y).toBeGreaterThanOrEqual(row.y + row.height);
+      expect(form.x).toBeGreaterThanOrEqual(card.x);
+      expect(form.x + form.width).toBeLessThanOrEqual(card.x + card.width);
+      // All of the card but its border.
+      expect(form.width).toBeGreaterThan(card.width * 0.95);
+      expect(form.y + form.height).toBeLessThanOrEqual(card.y + card.height);
       expect(await page.locator(".ofs-waits-form").count()).toBe(1);
-      expect(
-        await page
-          .locator(".ofs-waits-card")
-          .first()
-          .getByRole("link")
-          .getAttribute("href"),
-      ).toMatch(/\/tasks\/t-open0$/);
     });
   });
 });

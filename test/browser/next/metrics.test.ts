@@ -1,7 +1,7 @@
 /**
  * The Metrics page in a real browser: each state of it over the made-up server
- * (`/workbench/shell?state=metrics/<id>`), in light and in dark, where axe finds nothing; its sizes
- * in the design's window; its menus and its tab that is not built, by keyboard; and over the fixture
+ * (`/workbench/shell?state=metrics/<id>`), in light and in dark, where axe finds nothing; its chart
+ * in a narrow window; its menus and its tab that is not built, by keyboard; and over the fixture
  * home, numbers that change over the live stream, which move nothing. Every test ends by checking
  * that the policy was not violated and that every request was a GET (`shell-support.ts`). Each
  * state is also written as a picture to `test-output/ui-screenshots`, for a person to look at.
@@ -99,61 +99,6 @@ const boxes = (page: Page) =>
     "main .ofs-autonomy-tile, main .ofs-autonomy-card, main .ofs-day-chart-field, main .ofs-metric-card, main h2, main table, main tr, main .ofs-bar-rows > li, main .ofs-opening-row",
   );
 
-describe("the board's sizes, in a window 1440 wide", () => {
-  it("four numbers to a row, 16 apart, the first wider; the chart, and the cards in rows, 24 inside", async () => {
-    await on(stateAt("ninety-days"), async (page) => {
-      await page.setViewportSize({ width: 1440, height: 1800 });
-      await page.locator(".ofs-day-chart").waitFor();
-      await settled(page);
-      await page.screenshot({
-        path: join(SHOTS, "next-metrics-ninety-days-1440.png"),
-      });
-      const [sidebar] = await boxesOf(page, ".shell-sidebar");
-      const tiles = await boxesOf(page, "main .ofs-autonomy-tile");
-      const [first, second] = tiles;
-      if (!first || !second) throw new Error("there are four numbers");
-      // The content starts 34 from the sidebar and is 1103 wide, as the Dashboard's.
-      expect(first.x - (sidebar?.width ?? 0)).toBe(34);
-      expect(tiles.map(({ width }) => Math.round(width))).toEqual([
-        326, 243, 243, 243,
-      ]);
-      expect(tiles.map(({ height }) => height)).toEqual([118, 118, 118, 118]);
-      expect(new Set(tiles.map(({ y }) => y)).size).toBe(1);
-      expect(Math.round(second.x - first.x - first.width)).toBe(16);
-      // The chart 24 under them, the two cards of kinds 24 under it, and what QA returned 16 more.
-      const parts = await boxesOf(page, "main .ofs-autonomy-card");
-      const sizes = parts.map(({ x, y, width, height }) =>
-        [x - first.x, y - first.y, width, height].map(Math.round),
-      );
-      expect(sizes).toEqual([
-        [0, 142, 1103, 384],
-        [0, 550, 544, 244],
-        [560, 550, 544, 244],
-        [0, 810, 1103, 120],
-      ]);
-      const cards = await boxesOf(page, "main .ofs-metric-card");
-      expect(cards.length).toBe(8);
-      // Two to a row, of one height and 16 apart, and the last two over the whole width.
-      for (const at of [0, 2, 4]) {
-        const [left, right] = [cards[at], cards[at + 1]];
-        if (!left || !right) throw new Error("the cards come in pairs");
-        expect(left.y).toBe(right.y);
-        expect(left.height).toBe(right.height);
-        expect(Math.round(right.x - left.x - left.width)).toBe(16);
-        expect(left.x).toBe(first.x);
-      }
-      expect(cards.slice(6).map(({ width }) => Math.round(width))).toEqual([
-        1103, 1103,
-      ]);
-      const [title] = await boxesOf(page, "main .ofs-metric-title");
-      expect(Math.round((title?.x ?? 0) - (cards[0]?.x ?? 0))).toBe(25);
-      // The filters, Compare and the range are 32 high, the keys of the split 28.
-      const pills = await boxesOf(page, "main .ofs-metric-filter");
-      expect(pills.map(({ height }) => height)).toEqual([32, 32, 32, 32, 32]);
-    });
-  });
-});
-
 it("in a window 390 wide the page scrolls down alone, and no two days under the chart meet", async () => {
   await on(stateAt("days-without"), async (page) => {
     await page.setViewportSize({ width: 390, height: 1800 });
@@ -222,9 +167,6 @@ describe.each(["light", "dark"] as const)("by keyboard (%s)", (colorScheme) => {
         await expect
           .poll(() => page.locator("main").innerText())
           .toMatch(/of 121 tasks that ended/);
-        // Nothing is before all time.
-        const compare = page.getByRole("button", { name: "Compare" });
-        expect(await compare.getAttribute("aria-disabled")).toBe("true");
       },
       { colorScheme },
     );

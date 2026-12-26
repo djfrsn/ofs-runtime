@@ -2,7 +2,8 @@
 /**
  * The opened stages of a task in a real browser, over the made-up server: a stage of each kind,
  * with names that say nothing (`/workbench/shell?state=task/opened-kinds`), in light, in dark and
- * on a phone, where axe finds nothing and nothing is wider than it is seen; what the pointer and
+ * on a phone, where axe finds nothing and nothing is wider than it is seen (what each block says:
+ * `app/src/pages/task/opened.test.tsx`); what the pointer and
  * the keyboard reach in a block; and the way to a stage's page and to its conversation. Every test
  * ends by checking that the policy was not violated and that every request was a GET
  * (`shell-support.ts`).
@@ -67,28 +68,13 @@ describe("a stage of each kind, opened", () => {
     ["light", "light", 1332],
     ["dark", "dark", 1332],
     ["phone", "light", 390],
-    ["phone-dark", "dark", 390],
   ] as const)(
-    "%s: each says what is recorded of it, axe finds nothing, and nothing is wider than it is seen",
+    "%s: each stage is opened, axe finds nothing, and nothing is wider than it is seen",
     async (look, colorScheme, width) => {
       await on(
         PAGE,
         async (page) => {
           await opened(page, width);
-          const said = await Promise.all(
-            [1, 2, 5, 6, 7].map((n) => block(page, n).innerText()),
-          );
-          expect(said).toEqual([
-            expect.stringMatching(/^Built the index[\s\S]*Files[\s\S]*Opus/),
-            expect.stringMatching(
-              /^Changes requested[\s\S]*Criteria[\s\S]*Findings[\s\S]*3 more[\s\S]*gpt-terra/,
-            ),
-            expect.stringMatching(/newest main[\s\S]*Passed[\s\S]*Runs/),
-            expect.stringMatching(
-              /^Does this[\s\S]*Answer[\s\S]*Note[\s\S]*sam/,
-            ),
-            expect.stringMatching(/^#132[\s\S]*State[\s\S]*CI/),
-          ]);
           await shot(page, look);
           expect(await axeFinds(page)).toEqual([]);
           expect(await wider(page)).toEqual([]);

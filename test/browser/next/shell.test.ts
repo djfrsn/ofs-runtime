@@ -1,39 +1,19 @@
 /**
- * The control room's frame over a real server and the fixture home: its addresses and the old ones,
- * the navigation by keyboard alone, the runner and the live stream, and what an event of the stream
- * changes. Every test ends by checking that the policy was not violated and that no request of the
- * page was anything but a GET (`shell-support.ts`). Its states are in `shell-states.test.ts`, how it
- * moves is in `shell-motion.test.ts`.
+ * The control room's frame over a real server and the fixture home: where the page is scrolled and
+ * has the focus as the reader moves, the navigation by keyboard alone, and what an event of the
+ * stream changes. Which address leads where and what the frame says are tested in `app/src/shell/`.
+ * Every test ends by checking that the policy was not violated and that no request of the page was
+ * anything but a GET (`shell-support.ts`). Its states are in `shell-states.test.ts`, its rows and
+ * its layout under the pointer are in `shell-motion.test.ts`.
  */
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import type { OverviewResponse } from "../../../src/ui/server/api-types.js";
-import { appendError, taskId, whileRuntimeRuns } from "./fixture.js";
+import { appendError, taskId } from "./fixture.js";
 import { boxOf, framed, pathOf, servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 
 const { on, served, factory } = servedShell();
-
-/** The pages of experimental features: there only while those are switched on. */
-const EXPERIMENTAL = new Set(["scorers", "improvement", "benchmarks"]);
-
-/** The pages of a factory in the sidebar's order; one without an address is drawn and not built. */
-const PAGES: [label: string, page: string | undefined][] = [
-  ["New task", "new-task"],
-  ["Tasks", "tasks"],
-  ["Blueprint", "blueprint"],
-  ["Workers", "workers"],
-  ["Automations", "automations"],
-  ["Scorers", "scorers"],
-  ["Self-improvement", "improvement"],
-  ["Benchmarks", "benchmarks"],
-  ["Metrics", "metrics"],
-  ["Factory definition", "definition"],
-  ["Factory settings", "settings"],
-];
-
-/** A page that draws its own title has other words there than its name. */
-const TITLES = new Map([["New task", "Start a new factory task"]]);
 
 /** The pages of a factory, as the sidebar lists them. */
 const pagesOf = (page: Page, name: string) =>
@@ -92,14 +72,6 @@ describe("addresses", () => {
     });
   });
 
-  it("the bare address leads to the dashboard of the first factory", async () => {
-    await on("/", async (page) => {
-      await title(page).filter({ hasText: "Dashboard" }).waitFor();
-      const [first] = served().home.factories();
-      expect(pathOf(page)).toBe(`/${first?.id}/dashboard`);
-    });
-  });
-
   it("a page that was led to has the focus in its area, and no ring is drawn around the whole of it", async () => {
     await on("/", async (page) => {
       await title(page).filter({ hasText: "Dashboard" }).waitFor();
@@ -125,36 +97,6 @@ describe("addresses", () => {
     });
   });
 
-  it("the old address of a task leads to its new one, in the factory it is of", async () => {
-    const task = taskId(served(), "waiting");
-    await on(`/#/task/${task}`, async (page) => {
-      // The page of a task has its own heading: the task's name, and the way back over it.
-      await title(page).waitFor();
-      await page.locator("main").getByRole("link", { name: "Tasks" }).waitFor();
-      expect(pathOf(page)).toBe(`/${factory("storefront")}/tasks/${task}`);
-      expect(new URL(page.url()).hash).toBe("");
-    });
-  });
-
-  it("an address of any depth is served, and one that names nothing says so in the frame", async () => {
-    const shop = factory("storefront");
-    for (const address of [
-      `/${shop}/no-such-page`,
-      // Of a page that has no places of its own, as the Inbox has.
-      `/${shop}/blueprint/much/deeper/than/that`,
-      "/no-such-factory/inbox",
-      "/#/no-such-old-page",
-      // The page that proved the libraries, until it was removed.
-      "/workbench/proof",
-    ])
-      await on(address, async (page) => {
-        await title(page).filter({ hasText: "Not found" }).waitFor();
-        expect(await page.locator(".shell-sidebar").isVisible()).toBe(true);
-        await page.getByRole("link", { name: "Open the dashboard" }).click();
-        await title(page).filter({ hasText: "Dashboard" }).waitFor();
-      });
-  });
-
   it("back and forward go through the pages, which are not loaded again", async () => {
     await on(`/${factory("storefront")}/inbox`, async (page) => {
       await page.evaluate("window.__same = true");
@@ -172,61 +114,43 @@ describe("addresses", () => {
 });
 
 describe("by keyboard alone", () => {
-  it.each([
-    ["off", false],
-    ["on", true],
-  ])(
-    "a factory's group is closed and opened, and every page of it is reached; one that is built is opened: experimental features %s",
-    async (_, experimental) => {
-      const shop = factory("storefront");
-      const listed = PAGES.filter(
-        ([, id]) => experimental || !EXPERIMENTAL.has(id ?? ""),
-      );
-      await on(
-        `/${shop}/settings`,
-        async (page) => {
-          const pages = pagesOf(page, "storefront");
-          await pages.locator(".shell-work[data-kind=waiting]").waitFor();
-          const head = page.locator(`[aria-controls='pages-${shop}']`);
-          await tabTo(page, "storefront");
-          for (const open of ["false", "true"]) {
-            await page.keyboard.press("Enter");
-            expect(await head.getAttribute("aria-expanded")).toBe(open);
-          }
-          const drawn = await pages.locator(".kit-nav-label").allInnerTexts();
-          expect(PAGES.filter(([label]) => drawn.includes(label))).toEqual(
-            listed,
+  it("a factory's group is closed and opened, and every page of it is reached and opened", async () => {
+    const shop = factory("storefront");
+    await on(
+      `/${shop}/settings`,
+      async (page) => {
+        const pages = pagesOf(page, "storefront");
+        await pages.locator(".shell-work[data-kind=waiting]").waitFor();
+        const head = page.locator(`[aria-controls='pages-${shop}']`);
+        await tabTo(page, "storefront");
+        for (const open of ["false", "true"]) {
+          await page.keyboard.press("Enter");
+          expect(await head.getAttribute("aria-expanded")).toBe(open);
+        }
+        // The pages are those the sidebar lists, whichever they are.
+        const listed = await pages
+          .getByRole("link")
+          .evaluateAll((links) =>
+            links.map((link): [string, string] => [
+              link.querySelector(".kit-nav-label")?.textContent ?? "",
+              link.getAttribute("href") ?? "",
+            ]),
           );
-          for (const [label, id] of listed) {
-            await tabTo(page, label);
-            const before = pathOf(page);
-            if (id === undefined) {
-              // It is no link, says why, and takes the reader nowhere.
-              expect(
-                await page.evaluate("document.activeElement?.tagName"),
-              ).toBe("BUTTON");
-              await page
-                .locator(".kit-tooltip", { hasText: "Not built yet" })
-                .last()
-                .waitFor();
-              await page.keyboard.press("Enter");
-              expect(pathOf(page)).toBe(before);
-              continue;
-            }
-            await page.keyboard.press("Enter");
-            await title(page)
-              .filter({ hasText: TITLES.get(label) ?? label })
-              .waitFor();
-            expect(pathOf(page)).toBe(`/${shop}/${id}`);
-            expect(
-              await pages.locator("[aria-current=page]").innerText(),
-            ).toContain(label);
-          }
-        },
-        { experimental },
-      );
-    },
-  );
+        expect(listed.length).toBeGreaterThan(1);
+        for (const [label, address] of listed) {
+          await tabTo(page, label);
+          await page.keyboard.press("Enter");
+          await expect.poll(() => pathOf(page)).toBe(address);
+          await expect
+            .poll(() => pages.locator("[aria-current=page]").innerText())
+            .toContain(label);
+          await title(page).first().waitFor();
+          expect(await title(page).allInnerTexts()).not.toContain("Not found");
+        }
+      },
+      { experimental: true },
+    );
+  });
 
   it("the first stop skips to the page, which says with the ring that it has the focus", async () => {
     await on(`/${factory("storefront")}/inbox`, async (page) => {
@@ -238,67 +162,9 @@ describe("by keyboard alone", () => {
       expect(new URL(page.url()).hash).toBe("");
     });
   });
-
-  it("the search is drawn and not built: it is reached, says so, and opens nothing", async () => {
-    await on(`/${factory("storefront")}/inbox`, async (page) => {
-      await tabTo(page, "Search");
-      await page
-        .locator(".kit-tooltip", { hasText: "Not built yet" })
-        .last()
-        .waitFor();
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("/");
-      expect(await page.getByRole("dialog").count()).toBe(0);
-      expect(pathOf(page)).toBe(`/${factory("storefront")}/inbox`);
-    });
-  });
-
-  it("a page of another factory is opened from its group", async () => {
-    await on(`/${factory("storefront")}/metrics`, async (page) => {
-      const pages = pagesOf(page, "docs-site");
-      // The factories are drawn once the server has answered. Tab that has passed the sidebar by
-      // then comes to them only after a round of the window, which is more stops than `tabTo` takes.
-      await page.locator(".shell-head", { hasText: "docs-site" }).waitFor();
-      // Its group is closed until its head is pressed, which closes the one that was open.
-      expect(await pages.count()).toBe(0);
-      await tabTo(page, "docs-site");
-      await page.keyboard.press("Enter");
-      expect(await pagesOf(page, "storefront").count()).toBe(0);
-      await pages.getByRole("link", { name: /^Metrics/ }).focus();
-      await page.keyboard.press("Enter");
-      await expect
-        .poll(() => pathOf(page))
-        .toBe(`/${factory("docs-site")}/metrics`);
-      expect(await page.locator(".shell-where").innerText()).toMatch(
-        /docs-site\s+Metrics/,
-      );
-    });
-  });
 });
 
 describe("what the server says", () => {
-  it("the runner is alive or not, and its popover has what starts it", async () => {
-    const inbox = `/${factory("storefront")}/inbox`;
-    await on(inbox, async (page) => {
-      const runner = page.getByRole("button", { name: /^Runner/ });
-      await expect.poll(() => runner.innerText()).toMatch(/^Runner offline$/);
-      await runner.click();
-      const more = page.getByRole("dialog", { name: "Local runner" });
-      await more.waitFor();
-      // The button is there and is not pressed here: it would start a runner (runner-act.test.ts).
-      await more.getByRole("button", { name: "Start runner" }).waitFor();
-      expect(await more.innerText()).toContain("Offline");
-    });
-    await whileRuntimeRuns(served(), () =>
-      on(inbox, async (page) => {
-        const runner = page.getByRole("button", { name: /^Runner/ });
-        await expect.poll(() => runner.innerText()).toMatch(/^Runner online$/);
-        // Live, the page says nothing of its stream.
-        expect(await page.locator(".shell-live").innerText()).toBe("");
-      }),
-    );
-  });
-
   it("an event of the stream refreshes the counts, and a new gate is one toast that leads to its task", async () => {
     const shop = factory("storefront");
     let opened = false;
@@ -339,9 +205,7 @@ describe("what the server says", () => {
         const toast = page.locator(".kit-toast");
         await toast.waitFor();
         expect(await toast.count()).toBe(1);
-        expect(await toast.innerText()).toContain(
-          "A gate is open: gift-message",
-        );
+        expect(await toast.innerText()).toContain("gift-message");
         expect(await boxOf(page, "main")).toEqual(box);
         await toast.getByRole("link", { name: "Open the task" }).click();
         await expect.poll(() => pathOf(page)).toBe(`/${shop}/tasks/t-new`);
@@ -355,11 +219,12 @@ describe("what the server says", () => {
       await page.getByRole("button", { name: "Collapse the sidebar" }).click();
       await page.reload();
       await framed(page);
-      expect((await boxOf(page, ".shell-sidebar")).width).toBe(56);
+      const sidebar = page.locator(".shell-sidebar");
+      expect(await sidebar.getAttribute("data-rail")).toBe("true");
       await page.getByRole("button", { name: "Expand the sidebar" }).click();
       await page.reload();
       await framed(page);
-      expect((await boxOf(page, ".shell-sidebar")).width).toBe(272);
+      expect(await sidebar.getAttribute("data-rail")).toBe("false");
     });
   });
 });

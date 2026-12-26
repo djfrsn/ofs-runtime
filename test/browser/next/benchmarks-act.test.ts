@@ -2,7 +2,7 @@
  * A benchmark run from its page, in a real browser on the real server over a scratch home: a person
  * queues it from the form, follows it while a runner with a scripted agent (no model) runs trials,
  * opens one that ended, and cancels the run. What was written is read from the run's log. With
- * `act.test.ts` and `act-improve.test.ts`, one of the few browser tests whose page sends anything but
+ * `act.test.ts` and `improvement-act.test.ts`, one of the few browser tests whose page sends anything but
  * a GET.
  */
 import { join } from "node:path";

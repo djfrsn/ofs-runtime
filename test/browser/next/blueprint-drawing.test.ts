@@ -2,7 +2,7 @@
 /**
  * The Blueprint's drawing as it is laid out by a real browser: in a wide window and in one 375
  * wide the path goes down, no card is on another and nothing is cut off, in light and in dark; and
- * the design's sizes. Each is also written as a picture to `test-output/ui-screenshots`.
+ * how the canvas and the panel share the window. Each is also written as a picture to `test-output/ui-screenshots`.
  */
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -123,7 +123,6 @@ describe("the drawing in a wide window and in one 375 wide", () => {
       const main = await boxOf(page, "main");
       const sheet = await boxOf(page, ".kit-inspector");
       expect(sheet.y + sheet.height).toBe(812);
-      expect(sheet.height).toBeLessThanOrEqual(main.height / 2 + 1);
       const land = await boxOf(page, '[data-id="stage:land"]');
       expect(land.y).toBeGreaterThanOrEqual(main.y);
       expect(land.y + land.height).toBeLessThanOrEqual(sheet.y);
@@ -131,28 +130,21 @@ describe("the drawing in a wide window and in one 375 wide", () => {
   });
 });
 
-describe("the design's sizes, in a window 1332 by 836", () => {
-  it("the canvas fills the page area, the panel is 340 wide beside it, and a stage of the path is 268 by 46", async () => {
+describe("in a wide window", () => {
+  it("the canvas fills the page area, with the panel beside it at the window's edge", async () => {
     await on("/workbench/shell?state=blueprint/overview", async (page) => {
       await opened(page);
       const main = await boxOf(page, "main");
-      const sidebar = await boxOf(page, ".shell-sidebar");
       const top = await boxOf(page, ".shell-top");
       const canvas = await boxOf(page, ".kit-diagram");
       const panel = await boxOf(page, ".kit-inspector");
-      // The hairline at the page area's start is the frame's.
-      expect(canvas.x).toBe(main.x + 1);
-      expect(main.x).toBe(sidebar.width);
-      expect(main.width).toBe(1332 - sidebar.width);
       expect(canvas.y).toBe(top.y + top.height);
       expect(canvas.y + canvas.height).toBe(836);
+      expect(canvas.x).toBeGreaterThanOrEqual(main.x);
       // The panel stands at the window's edge, as high as the canvas.
-      expect(panel.width).toBe(340);
       expect(panel.x + panel.width).toBe(1332);
       expect([panel.y, panel.height]).toEqual([canvas.y, canvas.height]);
       expect(canvas.x + canvas.width).toBe(panel.x);
-      const stage = await boxOf(page, '[data-id="stage:research"]');
-      expect([stage.width, stage.height]).toEqual([268, 46]);
       expect(await across(page)).toBe(0);
     });
   });

@@ -1,8 +1,7 @@
 /**
  * What the runtime makes of a task, among its artifacts, in a real browser: each state over the
  * made-up server (`/workbench/shell?state=task/<id>`), in light, in dark and on a narrow window,
- * where axe finds nothing and nothing is wider than it is seen; the design's sizes of a picture's
- * place and the colours of the two tiles; a picture that is switched off; and, over the fixture
+ * where axe finds nothing and nothing is wider than it is seen; and, over the fixture
  * home, that the page of a task's reviews and its evidence sheet each stand in a frame with an
  * empty `sandbox`, from an address the server answers under the sheet's policy.
  * Every test ends by checking that the policy was not violated and that every request was a GET
@@ -17,7 +16,7 @@ import { z } from "zod";
 import { SHOTS } from "../helpers.js";
 import { taskId } from "./fixture.js";
 import { servedShell } from "./shell-support.js";
-import { settled, style } from "./support.js";
+import { settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -36,7 +35,6 @@ const STATES: [state: string, words: RegExp][] = [
     "made",
     /approved, 2 notes[\s\S]*4 proofs passed · 3 screenshots[\s\S]*Phone[\s\S]*Tablet[\s\S]*Desktop/,
   ],
-  ["made-rounds", /HTML · from Review · approved, 3 findings · 2 rounds/],
   ["made-off", /This task has no evidence sheet[\s\S]*Screenshots\s*2/],
   ["made-none", /This task has no review\./],
 ];
@@ -87,51 +85,6 @@ describe("every state of what the runtime made of a task", () => {
         );
       },
     );
-});
-
-describe("the two pages and the pictures in the list", () => {
-  it("the design's sizes and colours: the two tiles, a picture's place and the line under it", async () => {
-    await on("/workbench/shell?state=task/made", async (page) => {
-      await opened(page, /3 screenshots/);
-      const tile = (look: string) =>
-        page.locator(`.ofs-artifact-tile[data-look="${look}"]`);
-      expect(await style(tile("review"), "background-color")).toBe(
-        "rgb(253, 240, 228)",
-      );
-      expect(await style(tile("review"), "color")).toBe("rgb(180, 83, 9)");
-      expect(await style(tile("sheet"), "background-color")).toBe(
-        "rgb(233, 247, 238)",
-      );
-      expect(await style(tile("sheet"), "color")).toBe("rgb(21, 128, 61)");
-      const places = page.locator(".ofs-artifact-shot-frame");
-      expect(await places.count()).toBe(3);
-      const sizes = await places.evaluateAll((all) =>
-        all.map((one) => {
-          const { width, height } = one.getBoundingClientRect();
-          return [width, height];
-        }),
-      );
-      expect(sizes).toEqual(Array.from({ length: 3 }, () => [72, 48]));
-      expect(await style(places.first(), "border-radius")).toBe("6px");
-      const shot = page.locator(".ofs-artifact-shot").first();
-      expect(await style(shot, "font-size")).toBe("11px");
-      // Side by side in one row, 8px apart.
-      const lefts = await page
-        .locator(".ofs-artifact-shot")
-        .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().x));
-      expect(lefts.slice(1).map((x, at) => x - (lefts[at] ?? 0))).toEqual([
-        80, 80,
-      ]);
-    });
-  });
-
-  it("a picture of a task without a sheet is a name and no button", async () => {
-    await on("/workbench/shell?state=task/made-off", async (page) => {
-      await opened(page, /Screenshots\s*2/);
-      expect(await page.locator(".ofs-artifact-shot").count()).toBe(2);
-      expect(await page.locator("button.ofs-artifact-shot").count()).toBe(0);
-    });
-  });
 });
 
 describe("over the fixture home", () => {

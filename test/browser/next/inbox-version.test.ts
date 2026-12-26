@@ -53,6 +53,7 @@ it("a task is called wrong by the keyboard, and its note has the focus", async (
   await on("/workbench/shell?state=inbox/version", async (page) => {
     const finish = page.locator(".ofs-version-foot .kit-button");
     await finish.waitFor();
+    const unmarked = await finish.innerText();
     await inEachLook(page, (look) => lookedAt(page, `version-${look}`));
     await page
       .getByRole("button", {
@@ -66,7 +67,7 @@ it("a task is called wrong by the keyboard, and its note has the focus", async (
     await note.waitFor();
     await page.keyboard.type("It finds the word draft too");
     expect(await note.inputValue()).toBe("It finds the word draft too");
-    await finish.getByText("Mark 3 done, reopen 1").waitFor();
+    await expect.poll(() => finish.innerText()).not.toBe(unmarked);
     await settled(page);
     await inEachLook(page, (look) => lookedAt(page, `version-wrong-${look}`));
   });

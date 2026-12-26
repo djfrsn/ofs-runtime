@@ -95,6 +95,8 @@ test.each([
   ["landing", "Times outin 1h 3"],
   ["limited", "Waiting forclaude-code has reached its weekly limit until Thu"],
   ["landing-failed", "The landing failed: the merge queue dropped"],
+  ["criteria-met", "Started with 3 acceptance criteria"],
+  ["criteria-in-force", "Approved 3 acceptance criteria at gate criteria"],
 ])("%s: the page says “%s”", async (state, words) => {
   await open(state);
   openEarlier();

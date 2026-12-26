@@ -128,6 +128,17 @@ test.each([
   ["evidence-differs", "Last check: 2 differences"],
   ["evidence-differs", "statusthe log says completed, the table says running"],
   ["evidence-old-server", "This server does not compare"],
+  ["evidence-differs", "visitsreview: the log has 2 visits, the table 1"],
+  ["evidence", "Acceptance criteria2 of 3 met"],
+  [
+    "evidence-proposed",
+    "3 proposed, not in force until gate criteria is answered",
+  ],
+  [
+    "evidence-no-proposal",
+    "No criteria could be proposed: the worker returned no list",
+  ],
+  ["evidence-long", "Acceptance criteria1 of 2 met"],
 ])("%s: the page says “%s”", async (state, words) => {
   await open(state);
   expect(main()).toContain(words);

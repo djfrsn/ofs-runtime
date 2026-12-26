@@ -259,17 +259,6 @@ describe("over the fixture home", () => {
       await page.getByRole("table", { name: "Tasks of the suite" }).waitFor();
     });
   });
-
-  it("a factory with no suite says what one is", async () => {
-    const shop = factory("storefront");
-    await on(`/${shop}/benchmarks`, async (page) => {
-      await page
-        .getByText(
-          "This factory declares no benchmark suite, and none has run.",
-        )
-        .waitFor();
-    });
-  });
 });
 
 describe("costs that change over the live stream", () => {

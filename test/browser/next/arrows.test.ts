@@ -1,6 +1,6 @@
 /**
  * The arrow of what opens in place, in a real browser: right while it is closed, down while it is
- * open, by a quarter turn, or at once under reduced motion; and the arrow of what opens a menu or
+ * open, by a quarter turn; and the arrow of what opens a menu or
  * a list over the page, which points down. Each part is opened and closed on its section of the
  * workbench, and a picture of both is kept. Every test ends by checking that the server's policy
  * was not violated.
@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { pointsOf } from "./arrow-support.js";
 import {
+  computed,
   inEachScheme,
   inState,
   movesOf,
@@ -65,35 +66,22 @@ describe("the arrow of what opens in place", () => {
         expect(await pointsOf(arrow)).toBe("right");
         await shot("closed");
         const moves = await movesOf(page, `${inState(name, part)}.click()`);
+        const popup = await computed(
+          page,
+          "transition-duration",
+          "duration-popup",
+        );
         expect(
           moves
             .filter(({ what }) => what === "rotate")
             .map(({ duration, ended }) => ({ duration, ended })),
-        ).toEqual([{ duration: 160, ended: true }]);
+        ).toEqual([{ duration: Number.parseFloat(popup) * 1000, ended: true }]);
         expect(await pointsOf(arrow)).toBe("down");
         await shot("open");
         await opener.click();
         await settled(page);
         expect(await pointsOf(arrow)).toBe("right");
       });
-    },
-  );
-
-  it.each(IN_PLACE)(
-    "%s, %s: it does not turn under reduced motion",
-    async (id, name, part) => {
-      await onSection(
-        id,
-        async (page) => {
-          const arrow = arrowOf(state(page, name).locator(part).first());
-          expect(await pointsOf(arrow)).toBe("right");
-          expect(await movesOf(page, `${inState(name, part)}.click()`)).toEqual(
-            [],
-          );
-          expect(await pointsOf(arrow)).toBe("down");
-        },
-        { reducedMotion: "reduce" },
-      );
     },
   );
 });

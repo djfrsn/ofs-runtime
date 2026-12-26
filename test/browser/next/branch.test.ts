@@ -3,7 +3,9 @@
  * The branch of a task in a real browser, over the made-up server: the button of New task and its
  * menu (`/workbench/shell?state=new-task/<id>`), and the Metadata of a task that took one. Each
  * state in light and in dark, in a wide window and as wide as a phone, where axe finds nothing and
- * nothing is wider than the window; and the menu by the keyboard alone. Every test ends by checking
+ * nothing is wider than the window; and the menu by the keyboard alone. Its other states are drawn
+ * on the workbench (`branch-pick`), and what each does and says is `app/src/pages/new-task/branch.test.tsx`
+ * and `app/src/pages/task/metadata.test.tsx`. Every test ends by checking
  * that the policy was not violated and that every request was a GET (`shell-support.ts`). Each
  * state is also a picture in `test-output/ui-screenshots`, for a person to look at.
  */
@@ -83,27 +85,6 @@ describe("the button of New task and its menu", () => {
     ["default", "starts", async () => {}, "main"],
     ["menu", "starts", open, "main"],
     [
-      "search",
-      "starts",
-      async (page) => {
-        await open(page);
-        await page.keyboard.type("release");
-        await row(page, "release/2.1").waitFor();
-      },
-      "main",
-    ],
-    [
-      "nothing-found",
-      "starts",
-      async (page) => {
-        await open(page);
-        await page.keyboard.type("relaese");
-        await menu(page).getByText("No branch “relaese”").waitFor();
-      },
-      "main",
-    ],
-    ["loading", "branches-loading", open, "main"],
-    [
       "landing",
       "starts",
       async (page) => {
@@ -112,44 +93,13 @@ describe("the button of New task and its menu", () => {
       },
       "release/2.1",
     ],
-    [
-      "lands-in-main",
-      "starts",
-      async (page) => {
-        await choose(page, "release/2.1");
-        await lands(page);
-        await row(page, /^main/).click();
-        await menu(page).waitFor({ state: "detached" });
-      },
-      "release/2.1 → main",
-    ],
-    [
-      "agent",
-      "starts",
-      async (page) => choose(page, "Agent's choice"),
-      "Agent's choice",
-    ],
     ["several", "several-repositories", open, "main"],
   ])("%s", async (name, state, act, words) => {
     await on(newTask(state), async (page) => {
       await picker(page).waitFor();
       await act(page);
       expect(await picker(page).innerText()).toContain(words);
-      await pictures(page, name, state === "branches-loading");
-    });
-  });
-
-  it("AC4: a branch that was deleted since is red, is said under the box, and nothing starts", async () => {
-    await on(newTask("starts"), async (page) => {
-      await page.getByLabel("Request").fill("Add a gift message");
-      await choose(page, "release/2.1");
-      await page.goto(new URL(newTask("branch-deleted"), page.url()).href);
-      await page.getByText("release/2.1 no longer exists").waitFor();
-      await pictures(page, "deleted");
-      const start = page.getByRole("button", { name: "Start task" });
-      expect(await start.getAttribute("aria-disabled")).toBe("true");
-      await choose(page, "release/2.0");
-      await expect.poll(() => start.getAttribute("aria-disabled")).toBeNull();
+      await pictures(page, name);
     });
   });
 
@@ -180,11 +130,8 @@ describe("the button of New task and its menu", () => {
 
 describe("the Metadata of a task", () => {
   it.each([
-    ["chosen", /Agent's choice · The request/],
     ["made", /Agent's choice · new · The request/],
     ["apart", /Lands in\s*main/],
-    ["pending", /Agent's choice · pending/],
-    ["not-chosen", /No agent's choice · the model/],
   ])("AC3: %s", async (state, words) => {
     await on(`/workbench/shell?state=task/branch-${state}`, async (page) => {
       const facts = page.locator(".ofs-fact-rows").first();

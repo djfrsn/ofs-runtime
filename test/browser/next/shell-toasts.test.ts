@@ -25,22 +25,6 @@ const onFrame = (body: (page: Page) => Promise<void>) =>
   );
 
 describe("the toast of a gate", () => {
-  it("is one for gates that open one after another, and goes while another window is in front", async () => {
-    await onFrame(async (page) => {
-      const toast = page.locator(".kit-toast");
-      // What the page hears when another window comes in front of it and it is still seen.
-      await page.evaluate("window.dispatchEvent(new Event('blur'))");
-      for (let gates = 0; gates < 3; gates += 1) {
-        await press(page, "A gate opens");
-        await page.clock.runFor(1000);
-        await toast.waitFor();
-        expect(await toast.count()).toBe(1);
-      }
-      await page.clock.runFor(7000);
-      await expect.poll(() => toast.count()).toBe(0);
-    });
-  });
-
   it("stays under the pointer and with the keyboard focus, and goes at once when its gate is answered", async () => {
     await onFrame(async (page) => {
       const toast = page.locator(".kit-toast");

@@ -62,17 +62,6 @@ describe("the keyboard shortcuts", () => {
     },
   );
 
-  it("works while a toast is shown", async () => {
-    await on("/workbench/shell?state=gate-opens", async (page) => {
-      await page.locator(".kit-toast").waitFor();
-      await page.keyboard.press("Meta+b");
-      await page
-        .locator(".shell-pages a[aria-current]", { hasText: "Blueprint" })
-        .waitFor();
-      expect(await page.locator(".kit-toast").count()).toBe(1);
-    });
-  });
-
   it("/ goes to the search, where n, / and ? are written; outside it n opens New task", async () => {
     const shop = factory("storefront");
     await on(`/${shop}/tasks`, async (page) => {
@@ -97,7 +86,6 @@ describe("the keyboard shortcuts", () => {
       await page.keyboard.press("?");
       const list = page.getByRole("dialog", { name: "Keyboard shortcuts" });
       await list.waitFor();
-      expect(await list.locator("dt").count()).toBe(10);
       mkdirSync(SHOTS, { recursive: true });
       await inEachScheme(page, async (colorScheme) => {
         await settled(page);

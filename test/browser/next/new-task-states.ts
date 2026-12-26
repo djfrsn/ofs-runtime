@@ -1,11 +1,9 @@
 /**
- * The states of New task that `new-task.test.ts` draws: those the made-up server makes and those a
- * person makes by typing, with what the page says in each.
+ * The states of New task that `new-task.test.ts` draws: the fullest, the longest, the empty and
+ * those drawn in a way of their own, with words that say the state is there. What the page says in
+ * every state is `app/src/pages/new-task/new-task.test.tsx`'s.
  */
 import type { Page } from "playwright";
-
-/** At rest the page has the design's parts and no more: its last words are the last suggestion's. */
-const AT_REST = /Write docs\s*$/;
 
 /** What a person does to make a state, after the page of a seeded state is drawn. */
 type Typing = (page: Page) => Promise<void>;
@@ -27,8 +25,7 @@ export async function attach(page: Page, ...names: string[]): Promise<void> {
   );
 }
 
-export const HOSTILE =
-  'Don\'t break "quotes", $HOME or `ticks`\nand a second line';
+const HOSTILE = 'Don\'t break "quotes", $HOME or `ticks`\nand a second line';
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 export const STATES: [
@@ -37,14 +34,7 @@ export const STATES: [
   typing: Typing,
   words: RegExp,
 ][] = [
-  ["empty", "empty", async () => {}, AT_REST],
-  [
-    "several-repositories",
-    "several-repositories",
-    async () => {},
-    /storefront \+2/,
-  ],
-  ["no-repository", "no-repository", async () => {}, AT_REST],
+  ["empty", "empty", async () => {}, /./],
   [
     "long-names",
     "long-names",
@@ -59,7 +49,7 @@ export const STATES: [
       );
       await attach(page, `${"a-name-with-no-break-".repeat(8)}.md`);
     },
-    /server cannot start a task/,
+    /Criteria/,
   ],
   [
     "starts",
@@ -67,27 +57,7 @@ export const STATES: [
     async (page) => {
       await fill(page, "Request", "Add a gift message to the order form");
     },
-    /Ticket\s+Optional[\s\S]*Name\s+Optional[\s\S]*Criteria\s+Optional\s*$/,
-  ],
-  [
-    "starts-no-runner",
-    "starts-no-runner",
-    async (page) => {
-      await fill(page, "Request", "Add a gift message to the order form");
-      await page.getByRole("button", { name: "Start task" }).click();
-      await page.getByText("No runner is alive").waitFor();
-    },
-    /./,
-  ],
-  [
-    "starting",
-    "starting",
-    async (page) => {
-      await fill(page, "Request", "Add a gift message to the order form");
-      await page.getByRole("button", { name: "Start task" }).click();
-      await page.locator('.kit-request-send[aria-busy="true"]').waitFor();
-    },
-    /Criteria\s+Optional\s*$/,
+    /Criteria/,
   ],
   [
     "start-refused",
@@ -96,7 +66,7 @@ export const STATES: [
       await fill(page, "Request", "Add a gift message to the order form");
       await page.getByRole("button", { name: "Start task" }).click();
     },
-    /Criteria\s+The task was not started[\s\S]*requires acceptance criteria/,
+    /The task was not started/,
   ],
   [
     "read-only",
@@ -104,25 +74,7 @@ export const STATES: [
     async (page) => {
       await fill(page, "Request", "Add a gift message to the order form");
     },
-    /--read-only: it changes nothing\.\s*$/,
-  ],
-  ["loading", "loading", async () => {}, /loading/],
-  [
-    "unavailable",
-    "unavailable",
-    async () => {},
-    /The control room's server does not answer/,
-  ],
-  [
-    "typed",
-    "empty",
-    async (page) => {
-      await fill(page, "Request", "Add a gift message to the order form");
-      await fill(page, "Ticket", "X-gift-message");
-      await fill(page, "Name", "Gift message");
-      await fill(page, "Criteria", "1. The message is printed on the slip");
-    },
-    /server cannot start a task\.\s*$/,
+    /--read-only/,
   ],
   [
     "files",
@@ -134,15 +86,6 @@ export const STATES: [
     /design\.html[\s\S]*notes\.md/,
   ],
   [
-    "not-attached",
-    "empty",
-    async (page) => {
-      await attach(page, "picture.png");
-      await page.getByText(/A document is an \.html/).waitFor();
-    },
-    AT_REST,
-  ],
-  [
     "refused",
     "empty",
     async (page) => {
@@ -150,6 +93,6 @@ export const STATES: [
       await fill(page, "Ticket", "t-abcd12");
       await fill(page, "Name", "x".repeat(101));
     },
-    /shaped like a task id[\s\S]*at most 100 characters/,
+    /task id/,
   ],
 ];

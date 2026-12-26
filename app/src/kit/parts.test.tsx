@@ -231,6 +231,40 @@ test("a toast has the word of its state, and is closed", async () => {
   expect(within(region).getByText("The push")).toBeTruthy();
 });
 
+function ShowsEach() {
+  const show = useToast();
+  return (
+    <Button
+      onClick={() => {
+        for (const state of ["ok", "fail", "run", "warn", "merge"] as const)
+          show({ state, title: state });
+      }}
+    >
+      All
+    </Button>
+  );
+}
+
+test("a toast has the mark of its state", async () => {
+  render(
+    <ToastProvider>
+      <ShowsEach />
+    </ToastProvider>,
+  );
+  const region = screen.getByRole("region", { name: "Notifications" });
+  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  await within(region).findByText("merge");
+  const toasts = [...region.querySelectorAll(".kit-toast")];
+  expect(
+    toasts.map((toast) => [
+      toast.querySelector(".kit-toast-title")?.textContent,
+      toast.querySelector(".kit-mark")?.getAttribute("data-state"),
+    ]),
+  ).toEqual(
+    ["merge", "warn", "run", "fail", "ok"].map((state) => [state, state]),
+  );
+});
+
 function ShowsAgain() {
   const show = useToast();
   return (

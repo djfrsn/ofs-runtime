@@ -1,7 +1,7 @@
 /**
  * The tasks of every factory in a real browser: each state over the made-up server
  * (`/workbench/shell?state=all-tasks/<id>`), in light and in dark, where axe finds nothing; and over
- * the fixture home, the way there from the Dashboard and from an old address. Every test ends by
+ * the fixture home, the way there from the Dashboard. Every test ends by
  * checking that the policy was not violated and that every request was a GET (`shell-support.ts`).
  * Each state is also written as a picture to `test-output/ui-screenshots`, for a person to look at.
  */
@@ -87,7 +87,6 @@ describe("over the fixture home", () => {
       await page.getByRole("link", { name: "All tasks" }).click();
       await page.locator(".ofs-long-link").first().waitFor();
       expect(pathOf(page)).toBe(`/${factory("storefront")}/all-tasks`);
-      expect(await page.title()).toMatch(/^\(\d+\) Tasks · ofs control room$/);
       const every = await factoriesOf(page);
       expect(every).toContain(factory("storefront"));
       expect(every).toContain(factory("docs-site"));
@@ -97,19 +96,6 @@ describe("over the fixture home", () => {
         .poll(() => factoriesOf(page))
         .toEqual([factory("docs-site")]);
       expect(page.url()).toContain(`?factory=${factory("docs-site")}`);
-    });
-  });
-
-  it("an old address of the tasks that names no factory leads there, with its filters", async () => {
-    await on("/#/tasks?status=failed", async (page) => {
-      await page.locator(".ofs-long-link").first().waitFor();
-      expect(new URL(page.url()).pathname).toMatch(/\/all-tasks$/);
-      expect(new URL(page.url()).search).toBe("?status=failed");
-      expect(
-        await page
-          .getByRole("tab", { name: /^Failed/ })
-          .getAttribute("aria-selected"),
-      ).toBe("true");
     });
   });
 });

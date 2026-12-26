@@ -183,6 +183,18 @@ test("the pill of a state has a dot, in the head and among the facts, and that o
   expect(document.querySelector(".kit-pill-dot")).toBeNull();
 });
 
+test("a failed task asks with its two answers, and the stage that failed is open with a line for each attempt", async () => {
+  await open("failed");
+  const answers = document.querySelectorAll(
+    ".ofs-question-answers .kit-button",
+  );
+  expect([...answers].map((one) => one.textContent)).toEqual([
+    "Mark resolved",
+    "Retry",
+  ]);
+  expect(document.querySelectorAll(".ofs-stage-attempt")).toHaveLength(3);
+});
+
 test("a failed task that is resolved has no way to resolve it again", async () => {
   await open("failed");
   expect(screen.getByRole("button", { name: "Mark resolved" })).toBeTruthy();

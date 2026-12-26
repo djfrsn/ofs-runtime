@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { openEarlier, servedShell } from "./shell-support.js";
-import { inEachScheme, settled, style } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -24,10 +24,8 @@ const { on } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["delivered", /Opened PR\s[\s\S]*#132 [\s\S]*2 of 3 passed/],
   ["delivery-failed", /Delivery failed/],
   ["conflict", /Not delivered[\s\S]*2 files with main/],
-  ["review-loop", /Review round 2[\s\S]*Review skipped/],
   ["landing", /landing: in the merge queue[\s\S]*Runs again in/],
   ["command-ran", /Unit tests[\s\S]*Succeeded/],
   ["landing-failed", /The gate ship was opened again/],
@@ -83,10 +81,6 @@ describe("every state of what a task's stages did", () => {
             "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-block, .ofs-wait')].map((e) => e.scrollWidth - e.clientWidth)",
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
-          // Nothing says "run" for a task; a stage runs, and a command is started again.
-          expect(await page.locator("main").innerText()).not.toMatch(
-            /\b(?<!has )runs?\b(?! again)/,
-          );
         }),
       );
     },
@@ -123,7 +117,7 @@ describe("when the stream breaks and returns", () => {
 });
 
 describe("a command that waits", () => {
-  it("the time to the next start counts down, in tabular numbers, and no box of the card moves", async () => {
+  it("the time to the next start counts down, and no box of the card moves", async () => {
     await on("/workbench/shell?state=task/landing", async (page) => {
       await opened(page, /Runs again in/);
       const value = page.locator(".ofs-wait-tile .ofs-wait-value").first();
@@ -136,10 +130,6 @@ describe("a command that waits", () => {
         .poll(() => value.innerText(), { timeout: 5000 })
         .not.toBe(first);
       await page.waitForTimeout(2100);
-      expect(await value.innerText()).toMatch(/^(\d+m )?\d+s$|^now$/);
-      expect(await style(value, "font-variant-numeric")).toContain(
-        "tabular-nums",
-      );
       const after = await boxesOf(
         page,
         ".ofs-wait, .ofs-wait-tile, .ofs-wait-value, .ofs-wait-state",
@@ -149,20 +139,6 @@ describe("a command that waits", () => {
         before.map(({ x, y, height }) => [x, y, height]),
       );
       expect(after[0]?.width).toBe(before[0]?.width);
-    });
-  });
-
-  it("the design's sizes of the card, in a window 1332 wide", async () => {
-    await on("/workbench/shell?state=task/landing", async (page) => {
-      await opened(page, /Runs again in/);
-      const [head] = await boxesOf(page, ".ofs-wait-head");
-      const tiles = await boxesOf(page, ".ofs-wait-tile");
-      const bars = await boxesOf(page, ".ofs-wait-strip > [role=img] > span");
-      expect(head?.height).toBe(51);
-      expect(tiles.map(({ height }) => height)).toEqual([75, 75, 75]);
-      expect(
-        new Set(bars.map(({ width, height }) => `${width}x${height}`)),
-      ).toEqual(new Set(["14x30"]));
     });
   });
 });

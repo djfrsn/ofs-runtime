@@ -6,6 +6,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SPEND_DEFINITIONS } from "../../../../src/numbers/spend.ts";
+import type { SpendResponse } from "../../../../src/ui/server/api/spend-types.ts";
 import { boundedText } from "../../data/cost.ts";
 import { hoursText, moneyOf } from "../../kit/format.ts";
 import { switchExperimental } from "../../shell/experimental.ts";
@@ -380,4 +381,45 @@ test("the spend of scorers has its number where it is part of the sums, and else
   expect(main()).not.toMatch(/scorer/i);
   act(() => switchExperimental(services.openStorage, true));
   expect(kpi("Scorer spend").textContent).toContain("No scorer judged a task");
+});
+
+const isSpend = (answer: unknown): answer is SpendResponse =>
+  answer instanceof Object && "byAutomation" in answer;
+
+/** What the server of a state answers for the spend of the last 90 days. */
+function answered(state: string): SpendResponse {
+  const found = [...(BENCH.get(state)?.answers ?? [])].find(
+    ([path]) => path.startsWith("/api/spend") && path.includes("range=90d"),
+  );
+  const answer = found?.[1];
+  if (!isSpend(answer)) throw new Error(`no spend in ${state}`);
+  return answer;
+}
+
+const listed = (name: string) =>
+  within(screen.getByRole("list", { name }))
+    .getAllByRole("listitem")
+    .map((row) => row.textContent);
+
+test("Efficiency: what a merge cost is listed by automation, by worker and by week, as the server sent it", async () => {
+  await open("efficiency");
+  const { byAutomation, byWorker, weeks } = answered("efficiency");
+  const byAutomations = listed("Cost per merged PR by automation");
+  expect(byAutomations).toHaveLength(byAutomation.length);
+  for (const [index, { automation, merged }] of byAutomation.entries()) {
+    expect(byAutomations[index]).toContain(automation ?? "Manual tasks");
+    if (merged.each !== null)
+      expect(byAutomations[index]).toContain(moneyOf(merged.each));
+  }
+  expect(byAutomation.some(({ merged }) => merged.each !== null)).toBe(true);
+  expect(listed("Cost per merged PR by worker")).toEqual(
+    byWorker.map(({ tasks }) =>
+      expect.stringContaining(`${tasks.length} tasks`),
+    ),
+  );
+  const table = screen.getByRole("table", {
+    name: "Cost per merged PR by week: the numbers",
+  });
+  // A row for each week, under the names of the columns.
+  expect(within(table).getAllByRole("row")).toHaveLength(weeks.length + 1);
 });

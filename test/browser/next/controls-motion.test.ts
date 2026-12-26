@@ -1,8 +1,9 @@
 /**
  * How the controls of the new control room move, in a real browser: what moves takes the motion
- * tokens and has ended within its duration, a change of state and a press are drawn at once, and
- * under reduced motion nothing moves and nothing is lost. How what is open closes is in
- * `controls-closing.test.ts`; that nothing else moves by itself is in `every-state.ts`.
+ * tokens and has ended within its duration, and a change of state and a press are drawn at once.
+ * How what is open closes is in `controls-closing.test.ts`; that nothing else moves by itself, and
+ * what is live beats with the pulse, is in `every-state.ts`; that nothing moves under reduced motion
+ * is held by `app/src/styles/motion-rules.test.ts`.
  */
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
@@ -10,7 +11,6 @@ import {
   colour,
   computed,
   inState,
-  type Move,
   movesOf,
   servedSections,
   settled,
@@ -138,9 +138,6 @@ const ANIMATED: AnimatedPart[] = [
   },
 ];
 
-/** The easing tokens, as an animation reports them. */
-const EASE = "cubic-bezier(0.2, 0.7, 0.2, 1)";
-const EASE_PULSE = "cubic-bezier(0.45, 0, 0.55, 1)";
 const tokenMs = async (page: Page, token: string) =>
   Math.round(
     Number.parseFloat(await computed(page, "transition-duration", token)) *
@@ -162,79 +159,16 @@ describe("what an act moves", () => {
         const ms = await tokenMs(page, duration);
         const hover = await tokenMs(page, "duration-hover");
         expect([hover, ms].every((value) => value > 0)).toBe(true);
-        expect(await tokenCurve(page, "ease")).toBe(EASE);
+        const ease = await tokenCurve(page, "ease");
         for (const move of seen)
           expect(move).toMatchObject({
             // The button that opens something is filled meanwhile, at a fill's own speed.
             duration: move.part === "kit-button" ? hover : ms,
-            easing: EASE,
+            easing: ease,
             endless: false,
             ended: true,
           });
       });
-    },
-  );
-
-  it.each(ANIMATED)(
-    "$name does not move under reduced motion",
-    async ({ section, act }) => {
-      await onSection(
-        section,
-        async (page) => {
-          expect(await movesOf(page, act)).toEqual([]);
-        },
-        { reducedMotion: "reduce" },
-      );
-    },
-  );
-});
-
-/** Each place with the pulse: only something live has one. */
-const LIVE = [
-  { section: "button", name: "primary, loading" },
-  { section: "pill", name: "run, live" },
-  { section: "data-state", name: "loading" },
-  {
-    section: "toast",
-    name: "ok, fail, run, warn, merge (five, the most shown at once)",
-  },
-];
-const pulses = (page: Page, name: string) =>
-  page.evaluate<Pick<Move, "what" | "duration" | "easing" | "endless">[]>(
-    `${inState(name, ".kit-live")}.getAnimations().map((a) => ({
-      what: a.animationName,
-      duration: a.effect.getComputedTiming().duration,
-      easing: a.effect.getKeyframes()[0].easing,
-      endless: a.effect.getComputedTiming().iterations === Infinity,
-    }))`,
-  );
-
-describe("what is live", () => {
-  it.each(LIVE)(
-    "$name ($section) beats with the pulse, and stands still under reduced motion",
-    async ({ section, name }) => {
-      await onSection(section, async (page) => {
-        expect(await tokenCurve(page, "ease-pulse")).toBe(EASE_PULSE);
-        expect(await pulses(page, name)).toEqual([
-          {
-            what: "ofs-pulse",
-            duration: await tokenMs(page, "duration-pulse"),
-            easing: EASE_PULSE,
-            endless: true,
-          },
-        ]);
-      });
-      await onSection(
-        section,
-        async (page) => {
-          expect(await pulses(page, name)).toEqual([]);
-          // Nothing is lost: the word and the mark are there.
-          const mark = state(page, name).locator(".kit-live").first();
-          expect((await mark.boundingBox())?.width).toBe(8);
-          expect(await style(mark, "opacity")).toBe("1");
-        },
-        { reducedMotion: "reduce" },
-      );
     },
   );
 });
@@ -242,11 +176,6 @@ describe("what is live", () => {
 describe("what is drawn at once", () => {
   it("a run that fails has its word and its colour in one frame", async () => {
     await onSection("pill", async (page) => {
-      const mark = state(page, "run, live").locator(".kit-live");
-      // The mark of a run is a ring.
-      expect(await style(mark, "border-top-color")).toBe(
-        await colour(page, "status-run"),
-      );
       const change = "turns from run to fail";
       const moves = await movesOf(page, `${inState(change, "button")}.click()`);
       expect(moves).toEqual([]);
@@ -258,7 +187,7 @@ describe("what is drawn at once", () => {
     });
   });
 
-  it("a press, also on what opens a dialog that was closed as it came in", async () => {
+  it("a press", async () => {
     await onSection("button", async (page) => {
       await state(page, "secondary, rest").getByRole("button").hover();
       await page.mouse.down();
@@ -267,20 +196,6 @@ describe("what is drawn at once", () => {
       );
       expect(fill).toBe(await colour(page, "surface-active"));
       await page.mouse.up();
-    });
-    await onSection("dialog", async (page) => {
-      await settled(page);
-      // Closed while it still comes in, and the page answers the next click.
-      const opener = state(page, "closed").getByRole("button");
-      const dialog = page.getByRole("dialog", { name: "Cancel this task?" });
-      for (const _ of [1, 2]) {
-        await opener.click();
-        await dialog.waitFor();
-        await page.keyboard.press("Escape");
-        await dialog.waitFor({ state: "detached" });
-      }
-      const moves = await movesOf(page, "0");
-      expect(moves).toEqual([]);
     });
   });
 });

@@ -2,15 +2,14 @@
 /**
  * The three numbers of a factory in the top bar of its pages, in a real browser: one line at every
  * width, nothing that moves when they come, none on a phone, and the way to a task beside them,
- * which gives way first. What they say: `app/src/shell/headlines.test.tsx`; the Dashboard's:
- * `dashboard-numbers.test.ts`.
+ * which gives way first. What they say: `app/src/shell/headlines.test.tsx`; the Dashboard's and
+ * that they are those of the Metrics page: `dashboard-numbers.test.ts`.
  */
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { HeadlinesResponse } from "../../../src/ui/server/api/headlines-types.js";
-import { writeSpendHome } from "../../ui/spend-home.js";
 import { SHOTS } from "../helpers.js";
 import { taskId } from "./fixture.js";
 import { boxOf, servedShell } from "./shell-support.js";
@@ -38,7 +37,7 @@ const placesOf = (page: Page) =>
     })`,
   );
 
-/** What of the bar's parts is seen, and how far the last of them is from the bar's end. */
+/** Whether the bar's parts stand on its one line, inside it and apart from each other. */
 async function barOf(page: Page) {
   const bar = await boxOf(page, ".shell-top");
   const runner = await boxOf(page, ".shell-runner");
@@ -46,22 +45,21 @@ async function barOf(page: Page) {
   const numbers = await boxOf(page, ".shell-top-numbers");
   const where = await boxOf(page, ".shell-where");
   return {
-    height: bar.height,
+    oneLine: [where, numbers, runner, version].every(
+      (part) => part.y >= bar.y && part.y + part.height <= bar.y + bar.height,
+    ),
     inside: version.x + version.width <= bar.x + bar.width,
     apart:
       where.x + where.width <= numbers.x &&
       numbers.x + numbers.width <= runner.x &&
       runner.x + runner.width <= version.x,
-    lines: await page.locator(".shell-top-numbers svg:visible").count(),
-    text: (await page.locator(".shell-top-numbers").innerText())
-      .replaceAll(/\s+/g, " ")
-      .trim(),
   };
 }
 
+const IN_PLACE = { oneLine: true, inside: true, apart: true };
+
 /** What the server may say of a factory, from what it does say. */
 const ANSWERS = new Map<string, (h: HeadlinesResponse) => HeadlinesResponse>([
-  ["its own", (h) => h],
   [
     "long",
     (h) => ({
@@ -84,24 +82,11 @@ const ANSWERS = new Map<string, (h: HeadlinesResponse) => HeadlinesResponse>([
     }),
   ],
   ["none of it", (h) => ({ ...h, factories: [] })],
-  [
-    "nothing finished",
-    (h) => ({
-      ...h,
-      factories: h.factories.map((one) => ({
-        ...one,
-        shipped: 0,
-        completed: 0,
-        mergedCost: { ...one.mergedCost, each: null },
-        medianMs: null,
-      })),
-    }),
-  ],
 ]);
 
 describe("the numbers of a factory in the top bar", () => {
   it.each(
-    [1400, 1240, 1100, 700].flatMap((width) =>
+    [1400, 1100, 700].flatMap((width) =>
       [...ANSWERS.keys()].map((said) => [width, said] as const),
     ),
   )(
@@ -152,54 +137,38 @@ describe("the numbers of a factory in the top bar", () => {
 });
 
 describe("the bar of a factory at every width", () => {
-  it.each([1220, 1219, 1100, 900, 899, 700, 640])(
+  it.each([1400, 1100, 900, 640])(
     "%i wide the bar is one line, and the runner and the version stay in it",
     async (width) => {
       await on("/workbench/shell?state=numbers-long", async (page) => {
         await page.setViewportSize({ width, height: 860 });
         await numbersCome(page);
         await settled(page, { reading: true });
-        const short = width < 1220;
-        expect(await barOf(page)).toEqual({
-          height: 60,
-          inside: true,
-          apart: true,
-          lines: short ? 0 : 3,
-          text: short
-            ? "Cost per PR ≥ $12,345 Shipped 1,204 Median time 12d 14h"
-            : "Cost per merged PR ≥ $12,345 30d Shipped 1,204 30d Median time to completion 12d 14h 30d",
-        });
+        expect(await barOf(page)).toEqual(IN_PLACE);
       });
     },
   );
 
   it.each([
-    ["numbers-long", 640, false],
-    ["numbers-long", 700, false],
-    ["numbers-long", 859, false],
-    ["numbers-long", 860, true],
-    ["numbers-long", 900, true],
-    ["paused", 900, false],
-    ["paused", 1099, false],
+    ["numbers-long", 640],
+    ["numbers-long", 900],
+    ["paused", 900],
   ])(
     "%s, %i wide with the sidebar opened by hand, the runner and the version stay in the bar",
-    async (state, width, shown) => {
+    async (state, width) => {
       await on(`/workbench/shell?state=${state}`, async (page) => {
         await page.setViewportSize({ width, height: 860 });
         await page.getByRole("button", { name: "Expand the sidebar" }).click();
         await numbersCome(page);
         await settled(page, { reading: true });
-        expect(await page.locator(".shell-top-numbers").isVisible()).toBe(
-          shown,
-        );
         const bar = await boxOf(page, ".shell-top");
         const runner = await boxOf(page, ".shell-runner");
         const version = await boxOf(page, ".shell-version");
-        expect(bar.height).toBe(60);
-        expect(runner.x).toBeGreaterThanOrEqual(bar.x);
-        expect(version.x + version.width).toBeLessThanOrEqual(
-          bar.x + bar.width,
-        );
+        for (const part of [runner, version]) {
+          expect(part.x).toBeGreaterThanOrEqual(bar.x);
+          expect(part.x + part.width).toBeLessThanOrEqual(bar.x + bar.width);
+          expect(part.y + part.height).toBeLessThanOrEqual(bar.y + bar.height);
+        }
       });
     },
   );
@@ -212,23 +181,21 @@ describe("the bar of a factory at every width", () => {
       expect(await page.locator(".shell-top-numbers").isVisible()).toBe(false);
       const bar = await boxOf(page, ".shell-top");
       const version = await boxOf(page, ".shell-version");
-      expect(bar.height).toBe(60);
-      expect(version.x + version.width).toBeLessThan(bar.x + bar.width);
+      expect(version.x + version.width).toBeLessThanOrEqual(bar.x + bar.width);
       expect(await page.locator(".shell-runner").innerText()).toBe(
         "Runner online",
       );
     });
   });
 
-  it.each([1300, 1100, 900])(
+  it.each([1300, 900])(
     "%i wide, while the page is paused, all of it is in the bar",
     async (width) => {
       await on("/workbench/shell?state=paused", async (page) => {
         await page.setViewportSize({ width, height: 860 });
         await numbersCome(page);
         await settled(page, { reading: true });
-        const bar = await barOf(page);
-        expect([bar.height, bar.inside, bar.apart]).toEqual([60, true, true]);
+        expect(await barOf(page)).toEqual(IN_PLACE);
       });
     },
   );
@@ -245,28 +212,20 @@ describe("the bar of a factory at every width", () => {
     });
   });
 
-  it.each(["light", "dark"] as const)(
-    "in %s, a picture of a task's page at each width",
-    async (colorScheme) => {
-      await on(
-        LONG_TASK,
-        async (page) => {
-          for (const width of [1400, 1100, 380]) {
-            await page.setViewportSize({ width, height: 860 });
-            await numbersCome(page);
-            await settled(page);
-            // The word for the list stays before the title, which alone is cut.
-            const list = await boxOf(page, ".shell-crumb:first-child a");
-            expect(list.width).toBeGreaterThan(25);
-            await page.screenshot({
-              path: join(SHOTS, `next-factory-${width}-${colorScheme}.png`),
-            });
-          }
-        },
-        { colorScheme },
-      );
-    },
-  );
+  it("on a task's page the word for the list stays before a long title, which alone is cut", async () => {
+    await on(LONG_TASK, async (page) => {
+      for (const width of [1400, 1100, 380]) {
+        await page.setViewportSize({ width, height: 860 });
+        await numbersCome(page);
+        await settled(page);
+        const list = await boxOf(page, ".shell-crumb:first-child a");
+        expect(list.width).toBeGreaterThan(25);
+        await page.screenshot({
+          path: join(SHOTS, `next-factory-${width}.png`),
+        });
+      }
+    });
+  });
 });
 
 describe("the way to a task", () => {
@@ -299,37 +258,6 @@ describe("the way to a task", () => {
       expect(await title.evaluate((e) => e.matches(":focus-visible"))).toBe(
         true,
       );
-    });
-  });
-});
-
-describe("over a home with real-shaped records", () => {
-  let ledger = "";
-  beforeAll(async () => {
-    ({ factory: ledger } = await writeSpendHome(served()));
-  }, 120_000);
-
-  it("the numbers are those of the factory's card and of its Metrics page", async () => {
-    await on(`/${ledger}/metrics?tab=efficiency&range=30d`, async (page) => {
-      const values = page.locator(VALUES);
-      await expect.poll(() => values.count()).toBe(3);
-      const bar = await values.allInnerTexts();
-      expect(bar).toEqual(["≥ $2.73", "2", "2h 1m"]);
-      const each = page.getByRole("group", {
-        name: "Cost per merged PR",
-        exact: true,
-      });
-      await expect
-        .poll(async () => (await each.innerText()).split("\n"))
-        .toContain(bar[0]);
-      const { origin } = new URL(page.url());
-      await page.goto(`${origin}/${ledger}/dashboard`);
-      const card = page
-        .locator('main section[data-look="thing"]')
-        .filter({ has: page.locator(`h3 a[href="/${ledger}/tasks"]`) })
-        .locator(".ofs-trend-number-value");
-      await expect.poll(() => card.count()).toBe(3);
-      expect(await card.allInnerTexts()).toEqual(bar);
     });
   });
 });

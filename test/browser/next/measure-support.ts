@@ -18,7 +18,7 @@ export async function axeFinds(page: Page): Promise<string[]> {
 
 export const mainText = (page: Page) => page.locator("main").innerText();
 
-export type Box = Record<"x" | "y" | "width" | "height", number>;
+type Box = Record<"x" | "y" | "width" | "height", number>;
 
 /** The box of everything in the page that the selector names. */
 export function boxesOf(page: Page, selector: string): Promise<Box[]> {

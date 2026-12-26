@@ -3,7 +3,8 @@
  * The entries of a stage's conversation in a real browser: the forms of what came back, in light, in
  * dark and at the width of a phone; the icons at the end of a line under the pointer and by the
  * keyboard alone; a picture that a press makes larger; markup in a result, which does not run; and a
- * result of more than 500 KB, which does not hold the page. What each entry says:
+ * result of more than 500 KB, which does not hold the page. What each entry says, and what a command
+ * that writes shows:
  * `app/src/pages/task/talk.test.tsx`.
  */
 import { mkdirSync, readFileSync } from "node:fs";
@@ -184,7 +185,7 @@ describe("the entries of a conversation", () => {
       const words = "Ran cat day.log";
       await line(page, words).click();
       const more = body(page, words).getByRole("button", {
-        name: "8,984 more lines",
+        name: /^[\d,]+ more lines$/,
       });
       await more.waitFor();
       const parts = () =>
@@ -196,43 +197,38 @@ describe("the entries of a conversation", () => {
       expect(await parts()).toBeLessThan(60);
     });
   });
-
-  it("a command that writes is blue and shows its newest lines", async () => {
-    await open("visit-talk-writes", async (page) => {
-      const words = "Running npx playwright test";
-      await body(page, words).waitFor();
-      expect(await body(page, words).innerText()).toContain(
-        "stays behind its flag",
-      );
-      await shoot(page, "running");
-    });
-  });
 });
 
 describe("the thoughts of a conversation", () => {
-  it("a thought is open text that stops after seven lines, the newest in view while the agent is at it", async () => {
+  it("a long thought stops and scrolls in its own box, the newest in view while the agent is at it", async () => {
     await open("visit-talk-thinks", async (page) => {
       const now = page.locator('.ofs-thought[data-now="true"]');
       const box = now.locator(".ofs-thought-box");
       await now.getByRole("button", { name: "Show all" }).waitFor();
-      const top = (part: string) =>
-        now.locator(part).evaluate((e) => e.getBoundingClientRect().top);
       const area = page.locator(".ofs-talk-area .ofs-window");
       await inEachLook(page, async (look, width) => {
         expect(await sideways(page)).toBe(0);
         expect(await area.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(
           0,
         );
-        expect(await box.evaluate((e) => e.clientHeight)).toBe(168);
+        expect(await box.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(
+          true,
+        );
         // Its end is in view, not its beginning.
         const under = () =>
           box.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop);
         await expect.poll(under).toBeLessThanOrEqual(1);
         // Beside the words where there is room, and over them where there is not.
-        const above =
-          (await top(".ofs-thought-box")) - (await top(".ofs-thought-time"));
-        if (look === "narrow") expect(above).toBeGreaterThan(20);
-        else expect(Math.abs(above)).toBeLessThan(4);
+        const time = await now.locator(".ofs-thought-time").boundingBox();
+        const words = await box.boundingBox();
+        if (time === null || words === null) throw new Error("not drawn");
+        if (look === "narrow")
+          expect(words.y).toBeGreaterThanOrEqual(time.y + time.height - 1);
+        else
+          expect(
+            time.x >= words.x + words.width - 1 ||
+              time.x + time.width <= words.x + 1,
+          ).toBe(true);
         // The way to the JSON takes the place of the time only where it has none of its own.
         await now.locator(".ofs-thought-more").focus();
         expect(await style(now.locator(".ofs-thought-act"), "opacity")).toBe(
@@ -251,13 +247,14 @@ describe("the thoughts of a conversation", () => {
       const now = page.locator('.ofs-thought[data-now="true"]');
       const more = now.locator(".ofs-thought-more");
       await more.focus();
-      await page.keyboard.press("Enter");
       const box = now.locator(".ofs-thought-box");
       const high = () => box.evaluate((e) => e.clientHeight);
-      await expect.poll(high).toBeGreaterThan(218);
+      const folded = await high();
+      await page.keyboard.press("Enter");
+      await expect.poll(high).toBeGreaterThan(folded);
       expect(await more.innerText()).toBe("Show less");
       await page.keyboard.press("Enter");
-      await expect.poll(high).toBe(168);
+      await expect.poll(high).toBe(folded);
       await page.keyboard.press("Tab");
       const json = now.getByRole("button", { name: "View JSON: Thought" });
       expect(

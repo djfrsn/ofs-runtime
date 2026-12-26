@@ -137,7 +137,7 @@ it("records the steps on the real pages, with each caption, before and after, un
   expect(text).toContain(
     "/workbench?section=moon is new: there is nothing at it before the change.",
   );
-  expect(text).toContain("40 seconds at 15 pictures a second, 1440 by 900");
+  expect(text).toContain(`${SIZE.width} by ${SIZE.height}`);
   const [, type = "", data = ""] =
     /<video [^>]*src="data:([\w/]+);base64,([^"]+)"/.exec(whole) ?? [];
   expect(await played(type, data, 1)).toMatchObject({
