@@ -1,8 +1,10 @@
 # The order of work. Each lane is worked from the top; a task starts when what it waits for has landed and a place is free.
 # A key of plans/*.yaml, or a mapping with `key` and `on`: a machine whose tasks this control room cannot see. What a task waits for and its state are not written here.
+# `area` groups lanes under one heading on the status page. 2026-12-26, the owner: task page, plan page and blueprint are UI and UX work, one lane for each feature.
 # 2026-12-25, the owner: the running tasks of the third lane are finished first, then only the first two lanes go on, then the third again.
 lanes:
 - lane: Task page
+  area: UI and UX
   tasks:
   - X-page-send
   - X-hover-card
@@ -19,9 +21,15 @@ lanes:
   - X-states-page
   - X-conversation-near
 - lane: Plan page
+  area: UI and UX
   tasks:
   - X-plan-page
   - X-plan-queue
+- lane: Blueprint
+  area: UI and UX
+  tasks:
+  - X-blueprint-drawing
+  - X-blueprint-groups
 - lane: QA, merge first, other fixes
   tasks:
   - X-merge-then-test
