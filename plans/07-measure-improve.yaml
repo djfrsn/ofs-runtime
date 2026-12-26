@@ -68,6 +68,10 @@ groups:
     - X-old-signals
     - X-experimental
     note: Drawing chosen
+  - key: X-repeated-loop
+    title: The loop “Repeated problems” watches only what is worth a proposal, with a switch
+    after:
+    - X-sidebar-counts
 releases:
 - needs:
   - scorers
