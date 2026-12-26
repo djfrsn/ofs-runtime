@@ -56,6 +56,14 @@ has every answer it asked for. Nothing is styled by it and nothing reads it in t
 it to be gone before reading or measuring what the page shows. A read that failed and is tried
 again counts as under way until it is given up.
 
+**In a wide window** a page that has a greatest width stands in the middle of the room beside the
+sidebar: a task (1168 pixels while it runs or waits at a gate, else 1172), one of its stages (1172),
+Factory settings (952) and New task (680). It stays in the middle when the sidebar folds. The line
+under the tabs of the settings and the strip over a task still run from edge to edge. The other pages
+have no greatest width and fill the room, as the blueprint and the board do, and the top bar stays at
+the edges. A page in the middle stands where it would without a scrollbar, so it does not move when one
+comes.
+
 **The sidebar** has the Dashboard at its top, with a button that collapses it, then one group for
 every registered factory, in the registry's order. The head of a group has the factory's icon with a
 mark of its state, its name, and at its end what is wrong with it: "Can't run here", how many errors
@@ -564,6 +572,9 @@ plays with the browser's controls, `script-src 'none'`, `connect-src 'none'`,
 page. **Markdown and plain text are served as text** (`text/plain`), never rendered as HTML by the
 server; the page reads them as text and shows them preformatted. That policy, with no script, is
 what the address answers with when it is opened by itself, called or saved (`?download=1`).
+
+An HTML document can [fill the page area](ui/task.md#a-document-that-fills-the-page). It is the same
+frame then, with the same guards, and is not loaded again.
 
 In the page an HTML document is shown in an `iframe` whose `sandbox` attribute is `allow-scripts`
 alone (no same origin, no form, no new window and no navigation of the page that holds it), and a

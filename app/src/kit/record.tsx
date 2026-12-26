@@ -58,6 +58,14 @@ export const Record = (props: {
   </div>
 );
 
+/** Puts the focus on the tab that is open: of the views of what happened, or of the facts beside it. */
+export const focusTab = (record: Element, of: "main" | "side") =>
+  record
+    .querySelector<HTMLElement>(
+      `.ofs-record-page-${of} [role=tab][aria-selected=true]`,
+    )
+    ?.focus();
+
 /** The ticket of a record, an identifier; nothing for one that has none. */
 export const RecordTicket = (props: { readonly ticket: string | undefined }) =>
   props.ticket !== undefined && (

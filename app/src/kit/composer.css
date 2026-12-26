@@ -12,12 +12,19 @@
   align-items: center;
   margin: calc(-1 * var(--ofs-space-6)) 0;
   padding: var(--ofs-pad-stage);
+  /* What a scrollbar takes at the end is left at the start too, where there is room for it. */
+  padding-inline-start: var(--kit-before);
+
+  --kit-before: max(
+    0%,
+    min(var(--ofs-size-page-bar), 100% - var(--ofs-size-stage))
+  );
 }
 
 .kit-stage-drawing {
   position: absolute;
   bottom: 0;
-  left: 50%;
+  left: calc(50% + var(--kit-before) / 2);
   width: var(--ofs-size-stage-drawing);
   fill: none;
   pointer-events: none;

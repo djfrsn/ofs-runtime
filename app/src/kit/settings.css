@@ -1,6 +1,27 @@
 @import "./kit.css";
 @import "../styles/tokens/parts/settings.css";
 
+/* The whole page, its head and its tabs too: as wide as its two columns, in the middle. */
+.ofs-set-page {
+  --kit-most: calc(
+    var(--ofs-size-settings-column) +
+    var(--ofs-space-8) +
+    var(--ofs-size-settings-nav)
+  );
+
+  max-width: var(--kit-most);
+  margin-inline: max(
+      0%,
+      min(
+        (100% - var(--kit-most) + var(--ofs-size-page-bar)) /
+        2,
+        100% -
+        var(--kit-most)
+      )
+    )
+    auto;
+}
+
 /* A page of settings: its sections in a column, and beside it the way to each of them. */
 .ofs-set {
   display: flex;

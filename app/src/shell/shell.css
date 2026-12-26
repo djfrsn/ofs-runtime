@@ -11,6 +11,22 @@
   overflow: clip;
 }
 
+/* The place of the page area: as wide with a scrollbar in it as without. */
+.shell-room {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+/* A length once it is measured, so that what is in the page area reads the same one. */
+@property --shell-whole {
+  inherits: true;
+  initial-value: 0;
+  syntax: "<length>";
+}
+
 /*
  * The page area is what its parts stand in: a part taken out of the flow (text for a screen reader
  * alone) would else stand in the window, far below its end, and make the window itself scroll. A
@@ -22,6 +38,11 @@
   overflow: auto;
   border-left: var(--ofs-border-width) solid var(--ofs-line-hairline);
   padding: var(--ofs-pad-page);
+
+  /* The first is measured here, by `.shell-room`; the second where it is used, by this area. */
+  --shell-whole: calc(100cqw - var(--ofs-size-page-sides));
+  --ofs-size-page-room: 100cqw;
+  --ofs-size-page-bar: calc(var(--shell-whole) - 100cqw);
 }
 
 /*
@@ -44,6 +65,11 @@
  */
 .shell-page:has(> .shell-fill) {
   overflow: hidden;
+  padding: 0;
+}
+
+/* So does a document that was expanded (`kit/documents.css`), for as long as it is. */
+.shell-page:has(.ofs-documents[data-expanded]) {
   padding: 0;
 }
 
@@ -99,7 +125,7 @@
   }
 
   .shell-top,
-  .shell-page {
+  .shell-room {
     grid-column: 2;
   }
 }

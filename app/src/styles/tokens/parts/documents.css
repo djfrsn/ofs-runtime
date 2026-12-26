@@ -28,6 +28,8 @@
     var(--ofs-grey-900),
     var(--ofs-grey-600)
   );
+  /* Beside a document that fills the page: the strip that stands for the timeline and the panel. */
+  --ofs-size-documents-strip: 44px;
   --ofs-pad-documents-foot: 10px 14px;
   --ofs-pad-documents-text: 16px;
   --ofs-surface-document: var(--ofs-grey-0);

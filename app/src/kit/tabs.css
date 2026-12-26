@@ -211,11 +211,22 @@
   font: var(--ofs-text-tab-thing);
 }
 
-/* The line under them runs to the sides of the page area; the tabs stay where they were. */
+/*
+ * The line under them runs to the sides of the page area, also from a page that stands in the
+ * middle of it; the tabs stay where they were.
+ */
 .kit-tabs[data-look="page"][data-line="page"] {
-  padding-inline: var(--ofs-pad-tab-line-start) var(--ofs-pad-tab-line-end);
-  margin-inline: calc(-1 * var(--ofs-pad-tab-line-start))
-    calc(-1 * var(--ofs-pad-tab-line-end));
+  --kit-over: calc(var(--ofs-size-page-room) - 100%);
+  --kit-before: max(
+    0%,
+    min((var(--kit-over) + var(--ofs-size-page-bar)) / 2, var(--kit-over))
+  );
+  --kit-after: calc(var(--kit-over) - var(--kit-before));
+
+  padding-inline: calc(var(--ofs-pad-tab-line-start) + var(--kit-before))
+    calc(var(--ofs-pad-tab-line-end) + var(--kit-after));
+  margin-inline: calc(-1 * var(--ofs-pad-tab-line-start) - var(--kit-before))
+    calc(-1 * var(--ofs-pad-tab-line-end) - var(--kit-after));
   scroll-padding-inline: var(--ofs-pad-tab-line-start);
 }
 

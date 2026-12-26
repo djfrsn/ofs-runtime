@@ -122,6 +122,17 @@
   --ofs-pad-line: 14px 18px;
   /* The page area: with the hairline at its start, 34 from the sidebar to what is in it. */
   --ofs-pad-page: 24px 31px 24px 33px;
+  /* The room around a document that fills the page area. */
+  --ofs-pad-page-document: 12px 12px 12px 19px;
+  /* What is at the sides of the page area together: the hairline and the room of `pad-page`. */
+  --ofs-size-page-sides: 65px;
+  /*
+   * How wide the page area is inside, and how much of it a scrollbar takes now. A page in the middle
+   * stands where it would without the scrollbar, and a part of it can go out to the edges. The frame
+   * sets both (`shell.css`); anywhere else there is only what the page stands in.
+   */
+  --ofs-size-page-room: 100%;
+  --ofs-size-page-bar: 0px;
   /* The paper on a canvas that has no drawing: the room around it. */
   --ofs-pad-canvas: 72px 32px 64px;
   /* The panel beside the canvas: its head, its body, and a row of one of its lists. */
@@ -425,6 +436,7 @@
   :root {
     --ofs-phone: 1;
     --ofs-pad-page: 16px 16px 24px;
+    --ofs-size-page-sides: 33px;
     --ofs-pad-topbar: 12px;
     --ofs-wrap-request-bar: wrap;
   }

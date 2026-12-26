@@ -54,6 +54,7 @@ export const SECTIONS: DrawnSection[] = [
       "framed, and what is said in place of it",
       "at the width of a phone",
       "at the width of a tablet",
+      "filling the page, drawn smaller, with the strip beside it",
       "as it is written",
       "none of that name",
       "long text",

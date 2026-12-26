@@ -192,28 +192,30 @@ function Frame(props: {
         own={own}
       />
       <ReadBy frame={frame}>
-        <main
-          id="page"
-          ref={area}
-          tabIndex={-1}
-          className="shell-page"
-          data-skipped={skipped ? "" : undefined}
-          onBlur={(event) => {
-            if (event.target === event.currentTarget) setSkipped(false);
-          }}
-        >
-          <LiveProvider value={live}>
-            <PageCrash at={address}>
-              <PageArea
-                shown={shown}
-                title={title}
-                pages={pages}
-                onCrumbs={setCrumbs}
-                onTop={setTop}
-              />
-            </PageCrash>
-          </LiveProvider>
-        </main>
+        <div className="shell-room">
+          <main
+            id="page"
+            ref={area}
+            tabIndex={-1}
+            className="shell-page"
+            data-skipped={skipped ? "" : undefined}
+            onBlur={(event) => {
+              if (event.target === event.currentTarget) setSkipped(false);
+            }}
+          >
+            <LiveProvider value={live}>
+              <PageCrash at={address}>
+                <PageArea
+                  shown={shown}
+                  title={title}
+                  pages={pages}
+                  onCrumbs={setCrumbs}
+                  onTop={setTop}
+                />
+              </PageCrash>
+            </LiveProvider>
+          </main>
+        </div>
       </ReadBy>
       <ShortcutList open={listed} onOpen={setListed} />
     </div>

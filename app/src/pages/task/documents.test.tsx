@@ -2,7 +2,8 @@
  * One document of a task, open in the place of its timeline: an HTML document in a frame that lets
  * its scripts run and nothing else, at the width that is chosen, as it is drawn or as it is
  * written; its versions, a tab of its own and its file; and a text document, which has none of the
- * choices of a frame.
+ * choices of a frame. An HTML document fills the page and is put back; what a browser alone lays
+ * out of that is in `test/browser/next/large-screen.test.ts`.
  */
 import {
   act,
@@ -152,4 +153,81 @@ test("a text document is text: it has no frame, no widths and nothing to choose 
       .getByRole("link", { name: /^Download\s*: notes\.md/ })
       .getAttribute("href"),
   ).toBe("/api/task/t-doc1/document/notes.md?version=1&download=1");
+});
+
+const button = (name: RegExp) =>
+  within(shown()).queryByRole("button", { name });
+const strip = () =>
+  within(shown()).queryByRole("navigation", { name: "Back to the task" });
+
+test.each([
+  [1638, "1638 px"],
+  [1280, "1280 px"],
+  [918, "1280 px · 72%"],
+  [1279, "1280 px · 99%"],
+])("with %i pixels of room it says %s", async (room, said) => {
+  // As wide as the canvas would be, in a page that lays nothing out.
+  const canvas = vi
+    .spyOn(HTMLElement.prototype, "clientWidth", "get")
+    .mockReturnValue(room);
+  const edge = vi
+    .spyOn(HTMLElement.prototype, "offsetWidth", "get")
+    .mockReturnValue(room);
+  await open("Design: the nightly index");
+  const size = () => shown().querySelector(".ofs-documents-size")?.textContent;
+  expect(size()).toBeUndefined();
+  await press(/^Expand/);
+  expect(size()).toBe(said);
+  await press("Tablet");
+  expect(size()).toBe("768 px");
+  await press("Phone");
+  expect(size()).toBe("340 px");
+  // Text has no width to say.
+  await press("Source");
+  expect(size()).toBeUndefined();
+  canvas.mockRestore();
+  edge.mockRestore();
+});
+
+test("it fills the page and is put back by its button and by Escape, in the same frame", async () => {
+  await open("Design: the nightly index");
+  const first = frame();
+  expect(strip()).toBeNull();
+  await press(/^Expand\s*: design\.html/);
+  expect(shown().hasAttribute("data-expanded")).toBe(true);
+  expect(strip()).not.toBeNull();
+  expect(frame()).toBe(first);
+  await press(/^Shrink\s*: design\.html/);
+  expect(shown().hasAttribute("data-expanded")).toBe(false);
+  expect(document.activeElement).toBe(button(/^Expand/));
+  await press(/^Expand/);
+  button(/^Shrink/)?.blur();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await pass();
+  expect(strip()).toBeNull();
+  expect(document.activeElement).toBe(button(/^Expand/));
+  expect(frame()).toBe(first);
+});
+
+test("the marks beside it lead back to the panel and to the timeline", async () => {
+  await open("Design: the nightly index");
+  const mark = async (name: string) => {
+    await press(/^Expand/);
+    await press(name);
+  };
+  await mark("Metadata");
+  const tab = screen.getByRole("tab", { name: "Metadata" });
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  expect(document.activeElement).toBe(tab);
+  expect(frame()).not.toBeNull();
+  await mark("Timeline");
+  expect(screen.queryByRole("region", { name: "Document" })).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole("tab", { name: "Timeline" }),
+  );
+});
+
+test("a document of another kind cannot fill the page", async () => {
+  await open();
+  expect(button(/^Expand/)).toBeNull();
 });
