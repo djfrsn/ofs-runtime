@@ -233,6 +233,7 @@ groups:
   - key: X-trace-task
     title: 'Runtime telemetry 1: a trace for each task (recorder, store, ofs trace)'
     note: 'Owner 12-26: new capability, under QA; Timeline drawing approved (artifact 9mmv8WBWHgpzhP7XXd1bou), system design 3eZeJ841mUECys5CdbYAZF'
+    done: true
   - key: X-trace-memory
     title: 'Runtime telemetry 2: memory for each process'
     after:
