@@ -220,6 +220,8 @@ groups:
   - key: X-lock-held
     title: A runner frozen with the store's lock gets the documented refusal
     done: true
+  - key: X-ship-facts-queue
+    title: A task the queue started may land unasked
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:
