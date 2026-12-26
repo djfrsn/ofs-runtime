@@ -51,7 +51,6 @@ export function antigravityAdapter(): AdapterConfig {
       permissionRequests: true,
       // It takes a second `session/prompt` into a running turn, and not `_session/steering`.
       steering: false,
-      hooks: [],
     },
     modelVia: { configOptions: ["model"], category: "model" },
     reasoningVia: {

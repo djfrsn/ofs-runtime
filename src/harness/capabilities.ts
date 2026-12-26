@@ -92,22 +92,16 @@ function isNonEmptyObject(
   return value !== null && value !== undefined;
 }
 
-/** Hooks of the worker in formats the adapter cannot enforce. */
-function hookDiagnostics(
-  worker: EffectiveWorker,
-  caps: AdapterCapabilities,
-  type: string,
-): Diagnostic[] {
+/** Hooks of the worker: this runtime runs none, for any adapter. */
+function hookDiagnostics(worker: EffectiveWorker, type: string): Diagnostic[] {
   if (worker.hooks.length === 0) return [];
   const formats = [
     ...new Set(worker.hooks.map((h) => hookFormatSchema.parse(h["format"]))),
   ];
-  const unsupported = formats.filter((f) => !caps.hooks.includes(f));
-  if (unsupported.length === 0) return [];
   return [
     diag(
       "harness/hooks-unsupported",
-      `Worker \`${worker.id}\` declares hooks (${unsupported.join(", ")}), but the runtime cannot enforce hooks for adapter \`${type}\`. The spec requires rejecting a configuration whose hooks cannot be enforced.`,
+      `Worker \`${worker.id}\` declares hooks (${formats.join(", ")}), but the runtime cannot enforce hooks for adapter \`${type}\`. The spec requires rejecting a configuration whose hooks cannot be enforced.`,
       worker,
       "/hooks",
     ),
@@ -248,7 +242,7 @@ export function checkCapabilities(
     }
     const caps: AdapterCapabilities = adapter.capabilities;
 
-    out.push(...hookDiagnostics(worker, caps, type));
+    out.push(...hookDiagnostics(worker, type));
     out.push(...mcpDiagnostics(worker, caps, type));
 
     if (worker.harness.reasoningLevel && !caps.reasoningLevel) {

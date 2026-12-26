@@ -100,7 +100,6 @@ describe("resolveAdapters", () => {
         loadSession: true,
         permissionRequests: true,
         mcp: { stdio: true, http: false, sse: false },
-        hooks: [],
       },
       systemPrompt: "prompt",
     });

@@ -65,3 +65,14 @@ under `app/src/`.
 | The parts for an autonomy policy that no page drew: what it said of a gate (`kit/assessment.*`), its record and its settings (`kit/policy.*`, `kit/policy-settings.tsx`), with the page's reading of them (`pages/settings/autonomy-read.ts`, `autonomy-view.tsx`, `seed-autonomy.ts`) and the shape of a read that no server answered (`src/ui/server/api/autonomy-types.ts`) | 2026-12-25 | `f909d0a115c75932613fc5d0bb593b3b63505fa4` | `git revert` the commit |
 | The proof page of slice 0 (`/workbench/proof`: `app.tsx`, `chart.tsx`, `code.tsx`, `live-value.tsx`, `long-list.tsx`, `overlays.tsx`, `palette.tsx`, `styles.css`) and its tests | 2026-12-25 | `044b01528ed906f788bcdb60f9cab99ba511114e` | `git revert` the commit of the next row, which has the package cmdk, and then this one |
 | `CommandList` of the kit (`kit/command-list.*`), a list to go somewhere by typing a part of its name, and the package cmdk | 2026-12-25 | `2144a947554a90cfd6fdb50110010469f7f67013` | `git revert` the commit, then `npm ci --prefix app` |
+
+## Options that never did anything
+
+The column gives the commit in the history of `main`, or a command that prints it.
+
+| What | When | Commit | How to bring it back |
+| --- | --- | --- | --- |
+| `adapters.<name>.capabilities.hooks` in the machine's config: it silenced the refusal of a worker with `hooks`, and no hook was run. The key is accepted for one version with a warning | 2026-12-25 | `git log -1 --oneline -S'caps?.hooks' -- src/harness/adapters.ts` | Revert the commit, when the runtime runs hooks |
+| `ofs ui --host <address>`, from the help and the documents: `ofs ui` listens on this machine only. For a network write `ofs start --serve --host <address>` | 2026-12-25 | `25a6bed30e62fa7be71ec7bbb6ee81f95a5d05d5` | Take `.hideHelp()` from the option in `src/cli/commands/ui.ts`. The commit holds other changes too |
+| `ofs ui --next`, from the help and the documents: write `ofs ui` | 2026-12-25 | `25a6bed30e62fa7be71ec7bbb6ee81f95a5d05d5` | As for `--host` |
+| `ofs ui --classic`, from the help and the documents: write `ofs ui`. The page it opened was removed before, by `7b8bbc8051108229a933567d2009e8b98214c5e3` | 2026-12-25 | `25a6bed30e62fa7be71ec7bbb6ee81f95a5d05d5` | It has a use only with the page, which is in the history before that earlier commit |
