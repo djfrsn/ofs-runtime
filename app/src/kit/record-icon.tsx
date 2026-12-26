@@ -5,6 +5,7 @@ const DRAWN = {
   back: "M19 12H5M11 6l-6 6 6 6",
   edit: "M4 20h4L20 8l-4-4L4 16zM14.5 5.5l4 4",
   more: "M9.5 6l6 6-6 6",
+  go: "M5 12h14M13 6l6 6-6 6",
   unfold: "M6 9.5l6 6 6-6",
   spread: "M7 9l5-5 5 5M7 15l5 5 5-5",
   gather: "M7 4l5 5 5-5M7 20l5-5 5 5",

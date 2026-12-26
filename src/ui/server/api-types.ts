@@ -554,7 +554,10 @@ export interface StageVisitView {
   checks: VisitCheckView[];
   /** Cost of the stage's own turns of this visit (an edge, gate or judge turn is not one). */
   cost: CostView;
+  /** The stage's own turns that completed. */
   turns: number;
+  /** Those that began, also one that runs, was cut or failed; absent while the log has none. */
+  turnsBegun?: number;
   /** The attempts of the visit, in their order; absent when the log has none for it. */
   attempts?: VisitAttemptView[];
 }

@@ -73,6 +73,13 @@
   white-space: nowrap;
 }
 
+/* Over a window in the list, whose own button is in the middle. */
+.ofs-window-newest[data-beside="true"] {
+  right: var(--ofs-space-3);
+  left: auto;
+  translate: none;
+}
+
 @keyframes ofs-window-newest {
   from {
     opacity: 0;

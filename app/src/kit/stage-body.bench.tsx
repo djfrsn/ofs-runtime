@@ -193,7 +193,7 @@ const STAGE_BODY_STATES: readonly BenchState[] = [
           words="Completed in 44s"
           end="done"
           fold={{ open: true, onPress: nothing }}
-          talk="#stage"
+          to="#stage"
         />
       </StageList>
     ),

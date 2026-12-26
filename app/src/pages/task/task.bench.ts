@@ -24,6 +24,7 @@ import { STATES_STATES } from "./seed-states.ts";
 import { STEP_IN_STATES } from "./seed-stepin.ts";
 import { STOPPED_STATES } from "./seed-stopped.ts";
 import { VISIT_STATES } from "./seed-visit.ts";
+import { SENT_BACK_STATES } from "./seed-talks.ts";
 import { TALK_STATES } from "./seed-visit-talk.ts";
 import { KIND_STATES } from "./seed-visit-kinds.ts";
 import { WINDOW_STATES } from "./seed-window.ts";
@@ -299,6 +300,7 @@ export const BENCH: PageBench = new Map([
   ...GUARANTEE_STATES,
   ...VISIT_STATES,
   ...TALK_STATES,
+  ...SENT_BACK_STATES,
   ...KIND_STATES,
   ...STEP_IN_STATES,
   ...MATCH_STATES,

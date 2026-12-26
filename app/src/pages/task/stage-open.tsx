@@ -10,9 +10,10 @@ import type { AttemptRow } from "./entry.ts";
 import type { TaskData } from "./reads.ts";
 import type { Entry } from "./rows.ts";
 import { useEventText } from "./visit-reads.ts";
+import { VisitWorker } from "./worker-talk.tsx";
 
-/** The address of the thread of a visit's worker; none for a stage no worker is at. */
-export const threadOf = (task: TaskData, n: number | undefined) =>
+/** The address of the page of a visit; none for a stage no worker is at. */
+export const pageOfVisit = (task: TaskData, n: number | undefined) =>
   n === undefined || task.stageVisits[n - 1]?.worker === undefined
     ? undefined
     : taskPlaceAddress(task.factory.id, task.id, { stage: n });
@@ -29,18 +30,6 @@ export function Worked(props: {
       to={taskPlaceAddress(task.factory.id, task.id, { stage: entry.n })}
     />
   );
-}
-
-/**
- * The way to the conversation of a visit's worker: its thread, asked to have that open. A visit that
- * ended before its agent had a turn has none.
- */
-export function talkOf(task: TaskData, n: number | undefined) {
-  const to = threadOf(task, n);
-  const visit = task.stageVisits[(n ?? 0) - 1];
-  return to === undefined || (visit?.turns === 0 && visit.endedAt !== undefined)
-    ? undefined
-    : `${to}&conversation=open`;
 }
 
 type WorkersEntry = Extract<Entry, { kind: "workers" }>;
@@ -114,25 +103,39 @@ function Attempts(props: {
 }
 
 /**
- * The workers of a visit, right under its stage: a row for each, folded where there are several.
+ * The workers of a visit, right under its stage. One is the line that opens its conversation. Of
+ * several each is a row that leads to the stage, folded with the others: the conversation the server
+ * gives is that of the visit, and does not say which worker a turn was of.
  * Once the stage is opened its attempts follow, where there is more to say of them than how it ended.
  */
 export function Workers(props: {
   readonly entry: WorkersEntry;
   readonly task: TaskData;
   readonly open: boolean;
+  readonly now: string;
 }) {
-  const { entry, task, open } = props;
-  const to = taskPlaceAddress(task.factory.id, task.id, { stage: entry.n });
-  const rows = entry.workers.map((worker) => (
-    <WorkerRow key={worker.name} {...worker} to={to} />
-  ));
+  const { entry, task, open, now } = props;
+  const { n, visit, workers } = entry;
+  const to = taskPlaceAddress(task.factory.id, task.id, { stage: n });
   return (
-    <StageWorkers label={`Workers of ${stageName(entry.visit.stage)}`}>
-      {rows.length > 1 ? (
-        <WorkersFold count={rows.length}>{rows}</WorkersFold>
+    <StageWorkers label={`Workers of ${stageName(visit.stage)}`}>
+      {workers.length > 1 ? (
+        <WorkersFold count={workers.length}>
+          {workers.map((worker) => (
+            <WorkerRow key={worker.name} {...worker} to={to} />
+          ))}
+        </WorkersFold>
       ) : (
-        rows
+        workers.map((worker) => (
+          <VisitWorker
+            key={worker.name}
+            {...worker}
+            task={task}
+            n={n}
+            visit={visit}
+            now={now}
+          />
+        ))
       )}
       {open && entry.attempts.length > 0 && (
         <Attempts entry={entry} task={task} />

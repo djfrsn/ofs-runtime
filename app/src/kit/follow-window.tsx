@@ -1,11 +1,11 @@
 /**
  * A window of its own on a list that grows at its end. It opens at the newest row and follows it.
  * Who scrolls away stays where they are, whatever arrives, until they are back there; a button
- * says how many rows came meanwhile, and leads there.
+ * says how many rows came meanwhile, and leads there. A row may hold such a window itself, as a
+ * conversation does: while that is in sight it is what is read, and it stays where it is.
  */
 import {
   type ReactNode,
-  type RefObject,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -15,40 +15,16 @@ import {
 import { flushSync } from "react-dom";
 import "./follow-window.css";
 import { RecordIcon } from "./record-icon.tsx";
+import {
+  type Box,
+  endOf,
+  lastRowOf,
+  newestOf,
+  rowsIn,
+  useReader,
+  WINDOW,
+} from "./follow-reader.ts";
 import { goToRow, toStart, toTopOf } from "./scroller.ts";
-
-/** As near to the end as this is at it, in pixels: a browser rounds where it scrolls to. */
-const NEAR = 8;
-
-const endOf = (area: HTMLElement) => area.scrollHeight - area.clientHeight;
-
-/** The last row, or the last of those in it. */
-function lastRowOf(area: HTMLElement): HTMLElement | undefined {
-  let row = [...area.querySelectorAll("li")].at(-1);
-  for (let over = row; over !== undefined; ) {
-    row = over;
-    over = over.parentElement?.closest("li") ?? undefined;
-  }
-  return row;
-}
-
-/** Where the newest is shown: the end, or the start of the last row where that is higher than the window. */
-function newestOf(area: HTMLElement): number {
-  const row = lastRowOf(area);
-  const end = endOf(area);
-  if (row === undefined) return end;
-  const under =
-    row.getBoundingClientRect().top - area.getBoundingClientRect().top;
-  return Math.min(end, area.scrollTop + under);
-}
-
-/** Where the window is held while its reader is at the newest: where that is shown, or the end. */
-type Held = "newest" | "end";
-
-function heldAt(area: HTMLElement): Held | undefined {
-  if (Math.abs(newestOf(area) - area.scrollTop) <= NEAR) return "newest";
-  return endOf(area) - area.scrollTop <= NEAR ? "end" : undefined;
-}
 
 /**
  * Says at the tabs the window is in how high what is in it is, and how high the tabs are with all of
@@ -57,6 +33,8 @@ function heldAt(area: HTMLElement): Held | undefined {
  */
 function sayHeight(area: HTMLElement, rows: HTMLElement) {
   const tabs = area.closest<HTMLElement>(".kit-tabs-root");
+  // One in a row of another is a part of what that one says.
+  if (area.parentElement?.closest(WINDOW) != null) return;
   if (tabs === null || area.offsetHeight === 0) return;
   const { paddingTop, paddingBottom } = getComputedStyle(area);
   const all = Math.ceil(
@@ -67,21 +45,6 @@ function sayHeight(area: HTMLElement, rows: HTMLElement) {
   const around = tabs.offsetHeight - area.offsetHeight;
   tabs.style.setProperty("--ofs-window-rows", `${all}px`);
   tabs.style.setProperty("--ofs-window-tabs", `${around + all}px`);
-}
-
-/** The row at the top of what is seen, and how far under the window's edge it begins. */
-interface Reading {
-  readonly row: Element;
-  readonly top: number;
-}
-
-function readingIn(area: HTMLElement): Reading | undefined {
-  const edge = area.getBoundingClientRect().top;
-  for (const row of area.querySelectorAll("li")) {
-    const { top, bottom } = row.getBoundingClientRect();
-    if (bottom > edge) return { row, top: top - edge };
-  }
-  return undefined;
 }
 
 /** Something else of a page that scrolls in the same place: one view of it, from its beginning. */
@@ -128,9 +91,15 @@ function goToNewest(area: HTMLElement) {
 /** The way to the newest, with how many rows came since the reader left it. */
 const Newest = (props: {
   readonly fresh: number;
+  readonly beside: boolean;
   readonly onPress: () => void;
 }) => (
-  <button type="button" className="ofs-window-newest" onClick={props.onPress}>
+  <button
+    type="button"
+    className="ofs-window-newest"
+    data-beside={props.beside}
+    onClick={props.onPress}
+  >
     <RecordIcon name="unfold" />
     {props.fresh > 0 && <span>{props.fresh.toLocaleString("en-US")} new</span>}
     <span className="kit-spoken">
@@ -139,14 +108,12 @@ const Newest = (props: {
   </button>
 );
 
-type Box = RefObject<HTMLDivElement | null>;
-
 /** Makes a change to what stands over the newest row. */
 export type PutOver = (change: () => void) => void;
 
 /** How high the rows under a change of the list are together; `before` are the rows it had until then. */
 function highUnder(area: HTMLElement, before: readonly Element[]): number {
-  const after = [...area.querySelectorAll("li")];
+  const after = rowsIn(area);
   const [fewer, more] =
     before.length < after.length ? [before, after] : [after, before];
   const same = new Set<Element>(fewer);
@@ -170,7 +137,7 @@ function changeOver(area: HTMLElement | null, change: () => void) {
     change();
     return;
   }
-  const before = [...area.querySelectorAll("li")];
+  const before = rowsIn(area);
   const was = row.getBoundingClientRect().top;
   flushSync(change);
   area.scrollTop =
@@ -248,36 +215,19 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
   const { label, rows, shows, turned, at, goTo, children } = props;
   const area = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const [left, setLeft] = useState<{
-    readonly shown: Shown;
-    readonly rows: ReadonlySet<string>;
-  }>();
+  const { left, setLeft, held, measure, scrolled, toHeld, keepReading } =
+    useReader(area, rows, shows);
   const [asked, setAsked] = useState(goTo);
   if (asked !== goTo) {
     setAsked(goTo);
     // It may have come after the reader left the end: the list as it is now has it.
     if (goTo !== undefined) setLeft(undefined);
   }
-  /** Unset while the reader is anywhere else: then nothing is followed. */
-  const held = useRef<Held | undefined>("newest");
   /** The reader opened something: what grows by that is not followed. */
   const byHand = useRef(false);
-  const reading = useRef<Reading>(undefined);
   const seenTurn = useRef(turned);
   /** The row that was gone to: it is held where it is until the reader moves on or a newer row is followed. */
   const sought = useRef<HTMLElement>(undefined);
-
-  const measure = () => {
-    if (area.current === null) return;
-    held.current = heldAt(area.current);
-    if (held.current === undefined) {
-      reading.current = readingIn(area.current);
-      setLeft((was) => was ?? { shown: shows, rows: new Set(rows) });
-    } else {
-      reading.current = undefined;
-      setLeft(undefined);
-    }
-  };
 
   /** The reader is about to move in the list: from then on what they read is held, and not that row. */
   const letGo = () => {
@@ -295,23 +245,15 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
   };
 
   const newest = rows.at(-1);
-  useLayoutEffect(() => {
+  const arrived = useEffectEvent(() => {
     byHand.current = false;
     const box = area.current;
     if (held.current === undefined || box === null) return;
     held.current = "newest";
     sought.current = undefined;
-    box.scrollTop = newestOf(box);
-  }, [newest, rows.length]);
-
-  /** What is read is put back where it was in the window. */
-  const keepReading = () => {
-    const was = reading.current;
-    if (area.current === null || was?.row.isConnected !== true) return;
-    const { top } = area.current.getBoundingClientRect();
-    area.current.scrollTop +=
-      was.row.getBoundingClientRect().top - top - was.top;
-  };
+    toHeld(box);
+  });
+  useLayoutEffect(() => arrived(), [newest, rows.length]);
 
   /** After the reader turned something in it. */
   const settle = () => {
@@ -362,11 +304,11 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
       return;
     }
     if (held.current !== undefined && !byHand.current) {
-      box.scrollTop = held.current === "end" ? endOf(box) : newestOf(box);
+      toHeld(box);
       return;
     }
     byHand.current = false;
-    keepReading();
+    keepReading(true);
     measure();
   });
 
@@ -382,13 +324,15 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
         label={label}
         area={area}
         list={list}
-        onScroll={measure}
+        onScroll={scrolled}
         onMove={letGo}
         onPress={settle}
       >
         {children(left === undefined ? shows : left.shown, putOver)}
       </Area>
-      {left !== undefined && <Newest fresh={fresh} onPress={toNewest} />}
+      {left !== undefined && (left.away || fresh > 0) && (
+        <Newest fresh={fresh} beside={left.beside} onPress={toNewest} />
+      )}
     </div>
   );
 }

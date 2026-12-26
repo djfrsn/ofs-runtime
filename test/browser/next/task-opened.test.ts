@@ -4,7 +4,7 @@
  * with names that say nothing (`/workbench/shell?state=task/opened-kinds`), in light, in dark and
  * on a phone, where axe finds nothing and nothing is wider than it is seen (what each block says:
  * `app/src/pages/task/opened.test.tsx`); what the pointer and
- * the keyboard reach in a block; and the way to a stage's page and to its conversation. Every test
+ * the keyboard reach in a block; and the way to a stage's page. Every test
  * ends by checking that the policy was not violated and that every request was a GET
  * (`shell-support.ts`).
  */
@@ -145,19 +145,15 @@ describe("the block of an opened stage", () => {
     });
   });
 
-  it("the icon at the end of a stage's row leads to its page with the conversation asked for", async () => {
+  it("the arrow at the end of a stage's row leads to its page", async () => {
     await on(PAGE, async (page) => {
       await opened(page);
-      const talk = page.getByRole("link", {
-        name: "Open the conversation of Mull",
-      });
-      const box = await talk.boundingBox();
+      const arrow = page.getByRole("link", { name: "Open stage, Mull" });
+      const box = await arrow.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(28);
       expect(box?.height).toBeGreaterThanOrEqual(28);
-      expect(await talk.getAttribute("href")).toMatch(
-        /\?stage=1&conversation=open$/,
-      );
-      await talk.press("Enter");
+      expect(await arrow.getAttribute("href")).toMatch(/\?stage=1$/);
+      await arrow.press("Enter");
       await page.locator(".ofs-visit-main").waitFor();
     });
   });

@@ -4,6 +4,8 @@
  */
 import { rootRunId } from "../../../src/exec/ids.js";
 import { Store } from "../../../src/exec/store.js";
+import { MachineState } from "../../../src/runtime/machine.js";
+import { FIXTURE_NOW } from "../../../src/ui/fixture/make-fixture-home.js";
 import type { Setup } from "../helpers.js";
 
 /** The id of the fixture's task of a role ("waiting", "failed", …). */
@@ -32,5 +34,20 @@ export function appendError(s: Setup, task: string, message: string): void {
     );
   } finally {
     writer.close();
+  }
+}
+
+/** Runs a step while a runtime process (`ofs start`) holds the machine's lock. */
+export async function whileRuntimeRuns(
+  s: Setup,
+  step: () => Promise<void>,
+): Promise<void> {
+  const machine = MachineState.open(s.env, { now: () => FIXTURE_NOW });
+  const lock = machine.acquireRuntimeLock();
+  try {
+    await step();
+  } finally {
+    lock.held?.release();
+    machine.close();
   }
 }

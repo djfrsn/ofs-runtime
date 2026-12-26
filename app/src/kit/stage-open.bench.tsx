@@ -36,7 +36,6 @@ const Under = (props: { on: string; what: string; block: StageBlockProps }) => (
       words="Completed in 4m 2s"
       end="done"
       to="#thread"
-      talk="#conversation"
       fold={{ open: true, onPress: nothing }}
     />
     <StageBlockRow to="#stage" {...props.block} />

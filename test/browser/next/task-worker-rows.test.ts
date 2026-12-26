@@ -1,9 +1,10 @@
 // @module-tag ordinary
 /**
- * The rows of the workers under a stage of the timeline and the cards of its lines, in a real
- * browser over the made-up server: the whole row leads to the stage, by pointer and by keyboard, a
- * finger can hit it, and a line's other facts come under the pointer and the focus. A picture of
- * each goes to `test-output/ui-screenshots`. What each says: `app/src/pages/task/worker-rows.test.tsx`.
+ * The arrow at the end of a stage's row in the timeline, the rows of several workers under it and
+ * the cards of its lines, in a real browser over the made-up server: the arrow leads to the stage,
+ * by pointer and by keyboard, a finger can hit it, and a line's other facts come under the pointer
+ * and the focus. A picture of each goes to `test-output/ui-screenshots`. What each says:
+ * `app/src/pages/task/worker-rows.test.tsx`; the line of one worker: `task-worker-talk.test.ts`.
  */
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -43,34 +44,41 @@ async function shoot(page: Page, name: string, part?: Locator) {
   await settled(page);
 }
 
-const worker = (page: Page) =>
-  page.getByRole("link", { name: "Open stage, Implement worker" });
+const arrow = (page: Page) =>
+  page.getByRole("link", { name: "Open stage, Implement, visit 2" });
+const stage = (page: Page) =>
+  page.getByRole("button", { name: "Implement: running" });
 const box = async (part: Locator) => {
   const found = await part.boundingBox();
   if (found === null) throw new Error("not drawn");
   return found;
 };
 
-it("the row of a worker leads to the stage where it is pressed, at its start and at its end", async () => {
-  for (const end of ["start", "end"] as const)
+it("the arrow of a stage leads to its page, folded or open, and its words fold it (AC2)", async () => {
+  for (const folded of [false, true])
     await at(task("running"), WIDE, async (page) => {
-      const row = worker(page);
-      expect(await row.getAttribute("href")).toMatch(/\?stage=3$/);
-      const { width, height } = await box(row);
-      const x = end === "start" ? 3 : width - 3;
-      await row.hover({ position: { x, y: height / 2 } });
-      if (end === "start") await shoot(page, "hover");
-      await row.click({ position: { x, y: height / 2 } });
+      if (folded) {
+        const { x, y, width, height } = await box(
+          page.locator(".ofs-stage-row .ofs-stage-said").last(),
+        );
+        await page.mouse.click(x + width / 2, y + height / 2);
+        await expect
+          .poll(() => stage(page).getAttribute("aria-expanded"))
+          .toBe("false");
+      }
+      expect(await arrow(page).getAttribute("href")).toMatch(/\?stage=3$/);
+      await arrow(page).hover();
+      await shoot(page, folded ? "hover-folded" : "hover");
+      await arrow(page).click();
       await page.locator(".ofs-visit-card").first().waitFor();
     });
 });
 
-it("the row takes the focus with a ring, and Enter opens the stage", async () => {
+it("the arrow follows the row's name by the keyboard, with a ring, and Enter opens the stage", async () => {
   await at(task("running"), WIDE, async (page) => {
-    await page.locator(".ofs-stage-row a.ofs-stage-said").first().focus();
+    await stage(page).focus();
     await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    const row = worker(page);
+    const row = arrow(page);
     expect(await row.evaluate((e) => e === e.ownerDocument.activeElement)).toBe(
       true,
     );
@@ -81,10 +89,11 @@ it("the row takes the focus with a ring, and Enter opens the stage", async () =>
   });
 });
 
-it("on a phone the row is as high as a finger needs", async () => {
+it("on a phone the arrow is as large as a finger needs", async () => {
   await at(task("running"), PHONE, async (page) => {
-    const row = worker(page);
+    const row = arrow(page);
     expect((await box(row)).height).toBeGreaterThanOrEqual(HAND);
+    expect((await box(row)).width).toBeGreaterThanOrEqual(HAND);
     await row.scrollIntoViewIfNeeded();
     await shoot(page, "phone");
   });

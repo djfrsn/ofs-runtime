@@ -81,6 +81,24 @@ export function answerWords(gate: AnsweredGateData): string {
   return `${stageName(choice ?? "answered")}${by}${waited}`;
 }
 
+/**
+ * How many turns the worker of a visit has had, with the one it is in and those that were cut or
+ * failed. A server that does not say how many began says how many completed, and which one runs. A
+ * visit without any has no conversation.
+ */
+export function turnsOf(task: TaskData, n: number): number {
+  const visit = task.stageVisits[n - 1];
+  if (visit?.worker === undefined) return 0;
+  const { turnInProgress: turn } = task;
+  const isIn =
+    turn !== undefined &&
+    (turn.kind ?? "stage") === "stage" &&
+    (turn.stage ?? visit.stage) === visit.stage &&
+    n === task.stageVisits.length &&
+    visit.endedAt === undefined;
+  return Math.max(visit.turnsBegun ?? 0, visit.turns + (isIn ? 1 : 0));
+}
+
 /** Whether an agent did the stage's own work: a turn that only picks the way on after it is none. */
 export const ranAgent = (depth: VisitDepthData | null | undefined) =>
   (depth?.turns ?? []).some(({ kind }) => kind === "stage");

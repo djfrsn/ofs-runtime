@@ -23,7 +23,7 @@ import { OpenedAnswer } from "./opened.tsx";
 import type { TaskData } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
 import { StageSays } from "./stage-now.tsx";
-import { talkOf, threadOf, Worked, Workers } from "./stage-open.tsx";
+import { pageOfVisit, Worked, Workers } from "./stage-open.tsx";
 import { SettledRow, StepIn } from "./stepped-in.tsx";
 
 /** An entry that is one line, or a message: all of it is in the entry. */
@@ -121,8 +121,7 @@ function StageEntry(props: {
           end={entry.end}
           look={stageLook(entry.name, entry.reviewed)}
           risk={entry.risk}
-          to={threadOf(task, entry.n)}
-          talk={talkOf(task, entry.n)}
+          to={pageOfVisit(task, entry.n)}
           fold={fold}
         />
       )}
@@ -149,7 +148,7 @@ export function Row(props: {
     case "stage":
       return <StageEntry entry={entry} task={task} now={now} fold={fold} />;
     case "workers":
-      return <Workers entry={entry} task={task} open={open} />;
+      return <Workers entry={entry} task={task} open={open} now={now} />;
     case "criteria":
       return (
         <CriteriaEntry

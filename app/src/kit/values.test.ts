@@ -77,6 +77,7 @@ const MEASURED = new Set([
   "trial-table.tsx",
   "waterfall.tsx",
   "week-plot.tsx",
+  "worker-talk.tsx",
 ]);
 
 /** Each `var()` and each sum of them, from the inside out, as one word. */

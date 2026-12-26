@@ -61,6 +61,25 @@ describe("the visits of a stage that holds other stages", () => {
   });
 });
 
+describe("the turns of a visit that began", () => {
+  it("counts the turns that began apart, also one that never completed", () => {
+    const begun = (kind: string) =>
+      ev("turn.started", { stage: "plan", payload: { kind } });
+    const visits = stageVisits([
+      started("plan", 1, "planner"),
+      begun("stage"),
+      turn("plan", { costUsd: 0.5 }),
+      begun("stage"),
+      begun("edge"),
+      started("build", 1, "builder"),
+    ]);
+    expect(visits.map((v) => [v.turns, v.turnsBegun])).toEqual([
+      [1, 2],
+      [0, undefined],
+    ]);
+  });
+});
+
 describe("stage visits", () => {
   it("one row per stage.started, in the order the task made them", () => {
     const visits = stageVisits([

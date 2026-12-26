@@ -157,31 +157,19 @@ describe("the timeline in a low window", () => {
 });
 
 describe("what leads on", () => {
-  it("the title Stages, a stage's words and its worker's name look like links on hover and focus", async () => {
+  it("the title Stages looks like a link on hover and focus", async () => {
     await at("running", WIDE, async (page) => {
-      const row = page.locator(".ofs-stage-row").last();
-      const links = [
-        page.getByRole("link", { name: "Stages", exact: true }),
-        row.locator("a.ofs-stage-said"),
-        page.locator(".ofs-stage-worker a"),
-      ];
-      for (const [n, link] of links.entries()) {
-        // All of a worker's row is its link, and its name is what is underlined.
-        const words = n === 2 ? link.locator(".ofs-stage-worker-name") : link;
-        expect(await underlined(words)).toBe(false);
-        await link.hover();
-        expect(await underlined(words)).toBe(true);
-        await shoot(page, `link-${n}-hover`);
-        await page.mouse.move(0, 0);
-        await page.keyboard.press("Tab");
-        await link.focus();
-        await settled(page);
-        await expectRing(link, page);
-        await shoot(page, `link-${n}-focus`);
-        // The card of what has the focus lies over the row under it.
-        await page.keyboard.press("Escape");
-        await page.getByRole("tooltip").waitFor({ state: "detached" });
-      }
+      const link = page.getByRole("link", { name: "Stages", exact: true });
+      expect(await underlined(link)).toBe(false);
+      await link.hover();
+      expect(await underlined(link)).toBe(true);
+      await shoot(page, "link-hover");
+      await page.mouse.move(0, 0);
+      await page.keyboard.press("Tab");
+      await link.focus();
+      await settled(page);
+      await expectRing(link, page);
+      await shoot(page, "link-focus");
     });
   });
 

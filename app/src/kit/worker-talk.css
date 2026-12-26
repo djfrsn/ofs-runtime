@@ -1,0 +1,171 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/worker-talk.css";
+
+/* The line, and at its end the room of the button that comes once it is open: nothing moves then. */
+.ofs-worker-talk-line {
+  display: grid;
+  align-items: center;
+  margin-inline-start: var(--ofs-size-worker-talk-in);
+  gap: var(--ofs-size-worker-talk-gap);
+  grid-template-columns: minmax(0, 1fr) var(--ofs-size-hit);
+}
+
+.ofs-worker-talk-row {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ofs-size-worker-talk-row);
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-worker-talk-row);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: none;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-worker-talk-gap);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+}
+
+button.ofs-worker-talk-row {
+  cursor: pointer;
+}
+
+button.ofs-worker-talk-row:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-worker-talk-row:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-border-width));
+}
+
+.ofs-worker-talk-says {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.ofs-worker-talk-says > .kit-icon {
+  width: var(--ofs-size-worker-talk-icon);
+  height: var(--ofs-size-worker-talk-icon);
+}
+
+.ofs-worker-talk-fill .kit-button {
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+}
+
+.ofs-worker-talk-place {
+  margin: var(--ofs-gap-worker-talk);
+}
+
+/* A dialog has a look of its own in every browser, and is not drawn by it while it changes places. */
+.ofs-worker-talk-area {
+  position: static;
+  display: flex;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  max-height: none;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: inherit;
+}
+
+.ofs-worker-talk-area > .ofs-talk-area {
+  border: 0;
+}
+
+.ofs-worker-talk-area > .ofs-talk-area .ofs-window {
+  max-height: var(--ofs-size-worker-talk-most);
+}
+
+.ofs-worker-talk-area[data-full="true"] {
+  position: fixed;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: var(--ofs-surface-window);
+  inset: 0;
+}
+
+.ofs-worker-talk-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ofs-pad-worker-talk-head);
+  border-block-end: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-worker-talk-where {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+}
+
+[data-full="true"] > .ofs-talk-area,
+[data-full="true"] > .ofs-talk-area > .ofs-window-frame {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+}
+
+.ofs-worker-talk-area[data-full="true"] > .ofs-talk-area .ofs-window {
+  max-height: none;
+  flex: 1 1 0;
+  border-radius: 0;
+}
+
+/* Lines as long as a page's own, in the middle of a wide window. */
+[data-full="true"] > .ofs-talk-area .ofs-talk-entries {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--ofs-size-worker-talk-wide);
+  margin-inline: auto;
+}
+
+@container style(--ofs-phone: 1) {
+  .ofs-worker-talk-line {
+    margin-inline-start: 0;
+    grid-template-columns: minmax(0, 1fr) var(--ofs-size-worker-talk-hand);
+  }
+
+  .ofs-worker-talk-line:not(:has(> .ofs-worker-talk-fill)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ofs-worker-talk-row {
+    min-height: var(--ofs-size-worker-talk-hand);
+  }
+
+  .ofs-worker-talk-fill .kit-button,
+  .ofs-worker-talk-head .kit-button {
+    width: var(--ofs-size-worker-talk-hand);
+    height: var(--ofs-size-worker-talk-hand);
+  }
+
+  .ofs-worker-talk-place {
+    margin-inline-start: 0;
+  }
+}

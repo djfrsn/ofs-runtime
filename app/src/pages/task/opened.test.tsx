@@ -255,18 +255,25 @@ test.each([
   expect(document.querySelector(".ofs-visit-main")).not.toBeNull();
 });
 
-test("the conversation icon of a stage leads to its page with the conversation open", async () => {
+test("the arrow of a stage, folded or open, leads to its page, and a command has none (AC2)", async () => {
+  const addresses = await open();
+  const arrow = () =>
+    within(list()).getByRole("link", { name: "Open stage, Mull" });
+  const fold = () => within(list()).getByRole("button", { name: /^Mull: / });
+  expect(fold().getAttribute("aria-expanded")).toBe("false");
+  expect(arrow().getAttribute("href")).toMatch(/\/tasks\/t-odd1\?stage=1$/);
+  await opened("Mull");
+  expect(fold().getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(arrow());
+  await pass();
+  expect(addresses.current()).toMatch(/\/tasks\/t-odd1\?stage=1$/);
+  expect(document.querySelector(".ofs-visit-main")).not.toBeNull();
+  cleanup();
   await open();
-  const talk = within(list()).getByRole("link", {
-    name: "Open the conversation of Mull",
-  });
-  expect(talk.getAttribute("href")).toMatch(
-    /\/tasks\/t-odd1\?stage=1&conversation=open$/,
-  );
   // No worker was at a command.
   expect(
     within(list()).queryByRole("link", {
-      name: "Open the conversation of Crank",
+      name: "Open stage, Crank",
     }),
   ).toBeNull();
 });
@@ -292,7 +299,9 @@ test("a worker is its icon, which says its name on focus and opens the page; one
 test("the message box and the closed row of a stage name a worker in words", async () => {
   await open("opened-kinds");
   const line = list().querySelector(".ofs-stage-worker");
-  expect(line?.querySelector("a")?.textContent).toMatch(/^Lifecycle worker/);
+  expect(line?.querySelector("button")?.textContent).toMatch(
+    /^Lifecycle worker/,
+  );
   // The task has ended, and its box still says whom a message would have gone to.
   const box = screen.getByRole("region", { name: /^Reply to/ });
   expect(box.getAttribute("aria-label")).toBe("Reply to Gaze worker");

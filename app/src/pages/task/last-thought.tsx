@@ -1,6 +1,7 @@
 /**
  * The newest thought of the agent of a stage that runs, quoted in the opened stage of the timeline
- * and in the summary of the stage's page. It is read from the conversation of the visit, so it
+ * and in the summary of the stage's page. A press opens the conversation there, in place, and in the
+ * timeline it is not drawn while that is open. It is read from the conversation of the visit, so it
  * follows the live stream as that does. Draw it only while the stage runs: its outcome comes then.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import { useMemo, useState } from "react";
 import { firstWords } from "../../kit/first-words.ts";
 import { LastThought } from "../../kit/last-thought.tsx";
 import { useServices } from "../../shell/services.ts";
-import { taskPlaceAddress, useAskedThought } from "./place.ts";
+import { taskPlaceAddress, useAskedThought, useTalks } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 import { endOfVisit } from "./rows.ts";
 import {
@@ -70,12 +71,13 @@ export function LastThoughtOf(props: {
   readonly task: TaskData;
   /** The place of the visit among the task's, from 1. */
   readonly n: number;
-  /** It stands on the visit's own page, where the conversation opens in place. */
+  /** It stands on the visit's own page, and else in the timeline. */
   readonly here?: boolean;
 }) {
   const { task, n, here = false } = props;
   const { ask } = useServices();
-  const { open } = useAskedThought();
+  const { open } = useAskedThought(n);
+  const { talks, turn } = useTalks();
   const factory = task.factory.id;
   const { data } = useQuery(
     conversationQuery(ask, { factory, task: task.id }, n),
@@ -86,26 +88,24 @@ export function LastThoughtOf(props: {
   );
   const text = useWords(task.id, newest);
   if (newest === undefined || text === "") return null;
+  // It is in sight in the conversation then.
+  if (!here && talks.includes(n)) return null;
   const thought = newest.row.id;
   return (
     <LastThought
       text={text}
       to={taskPlaceAddress(factory, task.id, {
-        stage: n,
-        conversation: true,
+        ...(here ? { stage: n, conversation: true } : { talks: [n] }),
         thought,
       })}
-      onClick={
-        here
-          ? (event) => {
-              // One that is to open elsewhere is left to the browser.
-              if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-              if (event.altKey) return;
-              event.preventDefault();
-              open(thought);
-            }
-          : undefined
-      }
+      onClick={(event) => {
+        // One that is to open elsewhere is left to the browser.
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+        if (event.altKey) return;
+        event.preventDefault();
+        if (here) open(thought);
+        else turn([n], true, thought);
+      }}
     />
   );
 }

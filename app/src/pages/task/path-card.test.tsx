@@ -192,7 +192,7 @@ test("a step without an agent that succeeded at once is no row, and the card of 
   openEarlier();
   expect(rows()).not.toContain("Note change");
   const cards = [
-    ...timeline().querySelectorAll(".ofs-stage-said, .ofs-says-more"),
+    ...timeline().querySelectorAll(".ofs-stage-fold, .ofs-says-more"),
   ].map((line) => cardOf(line)["Followed by"]);
   expect(cards).toContain("Note change");
 });

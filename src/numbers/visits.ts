@@ -29,6 +29,7 @@ export type VisitEvent = NumbersEvent;
 export const VISIT_EVENT_TYPES: readonly string[] = [
   "stage.started",
   "stage.ended",
+  "turn.started",
   "turn.completed",
   CORRECTION_TYPE,
   "check.ran",
@@ -78,8 +79,10 @@ export interface StageVisit {
   checks: VisitCheck[];
   /** Cost of the stage's own turns of this visit. */
   cost: CostSum;
-  /** Agent turns of this visit (`kind: "stage"`). */
+  /** Agent turns of this visit (`kind: "stage"`) that completed. */
   turns: number;
+  /** Those that began, also one that runs, was cut or failed; absent while the log has none. */
+  turnsBegun?: number;
 }
 
 /** A string that is not empty. */
@@ -195,6 +198,10 @@ export function foldStageVisit(
   switch (event.type) {
     case "stage.ended":
       endVisit(visits, event, payload);
+      break;
+    case "turn.started":
+      if (payload["kind"] === "stage")
+        current.turnsBegun = (current.turnsBegun ?? 0) + 1;
       break;
     case "turn.completed":
       if (payload["kind"] === "stage") foldStageTurn(current, event, payload);

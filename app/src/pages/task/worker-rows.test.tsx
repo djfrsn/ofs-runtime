@@ -48,36 +48,19 @@ const stageRow = () => {
   return row;
 };
 
-test("under a running stage stands one line with its worker's state and name, and no count", async () => {
+test("under a running stage stands one line with its worker's name and how many turns it had", async () => {
   await open("running");
   const workers = within(list()).getByRole("list", {
     name: "Workers of Implement",
   });
   const [line, ...more] = within(workers).getAllByRole("listitem");
   expect(more).toEqual([]);
-  expect(line?.textContent).toBe("Implement workerrunning");
-  expect(line?.querySelector("[data-state=run]")).not.toBeNull();
-  expect(list().textContent).not.toMatch(
-    /Launched|\d+ (visit|turn|commit|denied)|denied/i,
+  expect(line?.textContent).toBe(
+    "Implement worker: conversation of Implement, visit 2, 2 turns",
   );
-});
-
-test("the line is one link that says Open stage and the worker, and leads to the stage", async () => {
-  const addresses = await open("running");
-  const link = within(list()).getByRole("link", {
-    name: "Open stage, Implement worker",
-  });
-  // The whole of the line is the link: nothing that is seen stands beside it.
-  expect(
-    [...(link.parentElement?.children ?? [])].filter(
-      (part) => part !== link && !part.hasAttribute("hidden"),
-    ),
-  ).toEqual([]);
-  expect(within(list()).queryByText(/^Open stage$/)).toBeNull();
-  fireEvent.click(link);
-  await pass();
-  expect(addresses.current()).toMatch(/\/tasks\/t-run1\?stage=3$/);
-  expect(document.querySelector(".ofs-visit-card")).not.toBeNull();
+  expect(list().textContent).not.toMatch(
+    /Launched|\d+ (visit|commit|denied)|denied/i,
+  );
 });
 
 test("three workers are one fold that says so and opens to a line for each", () => {
@@ -98,7 +81,14 @@ test("three workers are one fold that says so and opens to a line for each", () 
       { name: "docs-reviewer", end: "run" },
     ],
   };
-  render(<Workers entry={entry} task={task} open={false} />);
+  render(
+    <Workers
+      entry={entry}
+      task={task}
+      open={false}
+      now="2026-01-15T10:00:00.000Z"
+    />,
+  );
   expect(screen.queryByRole("link")).toBeNull();
   const fold = screen.getByRole("button", { name: "3 workers" });
   expect(fold.getAttribute("aria-expanded")).toBe("false");

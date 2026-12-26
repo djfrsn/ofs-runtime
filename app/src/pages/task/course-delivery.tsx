@@ -8,7 +8,7 @@ import { type CoursePart, followedFacts } from "./course-fold.ts";
 import type { DeliveryData, SyncData } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
 import { StageSays } from "./stage-now.tsx";
-import { talkOf } from "./stage-open.tsx";
+import { pageOfVisit } from "./stage-open.tsx";
 
 /** A row of a stage list ends in more ways than a body's row has marks for. */
 export const bodyEnd = (end: StageEnd | undefined): BodyEnd =>
@@ -84,7 +84,7 @@ export function DeliveryBody(props: BodyProps) {
           tile={updating ? "update" : "deliver"}
           {...said}
           fold={fold}
-          talk={talkOf(task, visit.n)}
+          to={pageOfVisit(task, visit.n)}
           end={failed ? "fail" : halted ? "stopped" : bodyEnd(visit.row?.end)}
         />
       )}

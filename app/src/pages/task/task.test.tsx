@@ -314,7 +314,7 @@ test("the stage a task is in says what happens now, in the words of its card in 
   expect(words.state).toBe("Checks running");
   expect(main()).toContain(`ImplementVisit 2${words.state}`);
   expect(main()).not.toContain("2 of 3 done");
-  const line = document.querySelector(".ofs-stage-row .ofs-stage-said");
+  const line = document.querySelector(".ofs-stage-row .ofs-stage-fold");
   if (line === null) throw new Error("no line");
   expect(cardOf(line)).toMatchObject({ Check: "browser", Done: "2 of 3" });
 });

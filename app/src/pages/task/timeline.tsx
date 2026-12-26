@@ -4,7 +4,7 @@
  * away. The newest row is open and every other is closed, but for those of a stage that
  * was opened. While a person reads further up, what they see neither closes nor leaves.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { queuedFor } from "../../data/doing.ts";
 import { titledOf } from "../../data/title.ts";
 import { spentText } from "../../kit/format.ts";
@@ -78,11 +78,10 @@ const isHead = (entry: Entry) =>
 /** The first row of a visit, under which its time stands once it is open. */
 const isStageRow = (entry: Entry) => isHead(entry) || isWaiting(entry);
 
-/** The row after which an opened stage shows what happened: its worker's, which is under its head. */
-const isBeforeOpened = (task: TaskData, n: number, entry: Entry) =>
-  entry.kind === "workers" ||
-  (isHead(entry) &&
-    (entry.kind === "course" || task.stageVisits[n - 1]?.worker === undefined));
+/** Whether an opened stage shows what happened after this row: its worker's, or its own without one. */
+const isBeforeOpened = (ofVisit: readonly Placed[], entry: Entry) =>
+  ofVisit.findLast((one) => one.entry.kind === "workers" || isHead(one.entry))
+    ?.entry === entry;
 
 /** Whether the task recorded anything of a visit that this row of it could open to. */
 const canOpen = (task: TaskData, n: number, entry: Entry) =>
@@ -136,13 +135,17 @@ const opensByItself = (
   ofVisit.some(({ entry }) => entry.id === newest) ||
   (task.status === "failed" && n === task.stageVisits.length);
 
-/** A press on the row of a visit: one the path alone brought back goes away, any other stays there closed. */
+/**
+ * A press on the row of a visit: one the path alone brought back goes away once it is closed, any
+ * other stays there, as does one whose conversation is open.
+ */
 function turnRow(
   { stages, shows, task }: ListedProps,
   n: number,
   open: boolean,
 ): void {
-  if (n >= shows.from || stages.isAmongAll(n)) stages.turn(n, open);
+  if (open || n >= shows.from || stages.isAmongAll(n) || stages.isTalking(n))
+    stages.turn(n, open);
   else stages.close(n, `path/${task.stageVisits[n - 1]?.stage ?? ""}`);
 }
 
@@ -161,7 +164,7 @@ function OfVisit(props: ListedProps & { readonly n: number }) {
   const folds = opened || canOpen(task, n, entry);
   return (
     <>
-      {opened && ofVisit[0]?.entry === entry && (
+      {(opened || stages.isTalking(n)) && ofVisit[0]?.entry === entry && (
         <StagePlace id={visitPlaceId(n)} />
       )}
       <Row
@@ -172,7 +175,7 @@ function OfVisit(props: ListedProps & { readonly n: number }) {
         {...(folds && { fold })}
       />
       {open && isStageRow(entry) && <TimeOfStage task={task} n={n} />}
-      {open && isBeforeOpened(task, n, entry) && (
+      {open && isBeforeOpened(ofVisit, entry) && (
         <Opened task={task} n={n} now={now} />
       )}
     </>
@@ -221,6 +224,10 @@ export function Timeline(
     newest: entries.at(-1)?.id,
   };
   const completed = task.status === "completed";
+  // Where a conversation is open already, the timeline is shown at it.
+  const [talk] = useState(
+    () => task.stageVisits.findIndex((_, at) => stages.isTalking(at + 1)) + 1,
+  );
   return (
     <FollowWindow
       label="Timeline"
@@ -230,7 +237,7 @@ export function Timeline(
         .map(({ entry }) => entry.id)}
       shows={shows}
       turned={stages.opened}
-      at={stages.at}
+      at={stages.at ?? (talk === 0 ? undefined : visitPlaceId(talk))}
     >
       {(seen, putOver) => (
         <RecordBody>

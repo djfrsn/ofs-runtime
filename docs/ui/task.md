@@ -207,6 +207,9 @@ comes into sight by itself. Who reads on in such a row stays where they are, as 
   nor leaves until they are back at the newest row. A button over the end of the timeline says "3 new", or is
   only an arrow while nothing is new. It leads to the newest row, at once for who asked for less
   movement, and puts the focus in the timeline.
+- **An open [conversation](#the-row-of-a-worker) in sight** counts as reading: rows that arrive do not move it, and
+  the timeline follows them again once the reader is at its end with no conversation in sight. The button to the
+  newest row stands at the side then, for the conversation has its own in the middle.
 - **A link to an earlier stage**, `?open=<n>`, `n` being the visit's place among the task's visits,
   opens that visit in the timeline and begins there. One to a [small step](#small-steps) opens the
   step whose row names it, and one to a visit the task does not have opens the page as ever.
@@ -914,16 +917,16 @@ has no row.
 The whole block is one link to the stage's page, lit under the pointer. A worker with an icon of its
 own is that icon, which says the worker's name on hover, on focus and to a screen reader; one on the
 robot, which any worker may have, keeps its name. More than four findings are the first and the last,
-with "3 more" between them, which opens the rest in place. At the end of the row of a stage whose
-worker had a turn, an icon leads to the stage's page with `conversation=open` in the address, which
-asks it to show the conversation at once.
+with "3 more" between them, which opens the rest in place.
 
 **While an agent's stage runs**, an opened stage quotes the agent's last thought under what came of it: at
 the most two lines, from the thought's beginning, without its Markdown. The summary on the stage's page has the
 same quote under what is running now.
 
-- A press on it, or Enter, opens the conversation on the stage's page at that thought, which has the focus. The link says
-  which one: `thought=<row>` beside `conversation=open`. Once the page is there the address no longer has it.
+- A press on it, or Enter, opens the conversation at that thought, which has the focus: in the timeline
+  [under the worker's line](#the-row-of-a-worker), on the stage's page in its place there. The link says
+  which one: `thought=<row>` beside `conversation=`. Once the page is there the address no longer has it.
+- In the timeline it is not shown while the stage's conversation is open.
 - A newer thought takes its place once it has words. The quote is two lines high also when its words fill one, so nothing under it moves.
 - Without a thought there is no quote and no room for one. A helper agent's thoughts are not quoted.
 - When the stage has ended the quote is gone and its outcome stands there.
@@ -988,12 +991,26 @@ The commit the checks are of, the description and the steps of a delivery are no
 
 ### The row of a worker
 
-Under a stage, open or closed, each worker is one line: the mark of its state and its name. All of the
-line is the way to [the stage's page](#a-stage-in-depth), so there is no other link for it: it is underlined
-under the pointer and with the keyboard's focus, Enter opens it, and a screen reader hears "Open stage,
-Implementer". On a phone it is 44 pixels high. More than one worker is a line "3 workers", which opens to
-such a line for each; a visit the server names has one worker today. A stage the runtime works itself,
-a command or a delivery, has none.
+Under a stage, open or closed, its worker is one line (`worker-talk.tsx`): its icon and its name, and at the end the
+number of turns it had, the one that runs and those that were cut or failed among them. A press on it, or Enter or Space, opens
+[the conversation](#the-entries-of-a-conversation) with it right under the line, in the timeline, and the next closes it; the
+focus stays on the line. On a phone it is 44 pixels high. The line of a worker that had no turn opens nothing. A
+command has no worker; a delivery has the line only where its agent had a turn.
+
+- **Its height** is what it needs, up to 480 pixels or 60% of the window, whichever is less; what is longer scrolls
+  inside it. That of a stage that has ended begins at its start. That of one that has not begins at the newest entry
+  and follows it, also where the stage waits and goes on later. Who scrolls up in it stays there, and a button says "2 new" and leads to the newest.
+- **Each visit** of a stage has its own line and its own conversation, and several can be open at once. Folding
+  the stage hides what it came to, and not its conversation. Where a step of the path or the row of the earlier stages takes an
+  earlier visit away, its conversation is closed.
+- **The address** names each one that is open: `conversation=<n>`, `n` being the visit's place among the task's
+  visits. A link and the browser's way back open the timeline with them, at the first; the way back at the top of a stage's page names none. Opening and closing one makes no entry of the history.
+- **Fill the page**, the icon after an open line, shows the conversation alone, under the names of the stage and the
+  worker. Escape or the close icon goes back to the same place in it, with the focus on that icon.
+
+More than one worker is a line "3 workers", which opens to a line for each that leads to
+[the stage's page](#a-stage-in-depth): the conversation the server gives is that of the visit, and does not say which worker a
+turn was of, though the log records it. A visit the server names has one worker today.
 
 ### One thing on a line
 
@@ -1052,9 +1069,9 @@ every id in a file that is shown and in a command that is copied. So it is on ev
 
 ## A stage in depth
 
-- **From the timeline**: what became of a stage, its time and its mark, and [the row of its worker](#the-row-of-a-worker) lead to
-  the visit's page, for a stage that runs and one that has ended. A press anywhere else on the row opens
-  and closes the stage. A stage that no worker was at has no such link.
+- **From the timeline**: the arrow at the end of a stage's row, open or closed, leads to the visit's page, for a
+  stage that runs and one that has ended. A press anywhere else on the row opens and closes the stage. A stage that no
+  worker was at has no arrow.
 - **Opened in place** the stage shows [what happened in it](#what-a-stage-did-delivery-review-waiting-conflict),
   as one link to the visit's own page. "Worked for …" leads there too.
 - **The visit's page** (the boards `RunStageDetail`, `StageLive` and `StageLive_Done`) is at
@@ -1098,10 +1115,10 @@ every id in a file that is shown and in a command that is copied. So it is on ev
   of its pull request leads to the last for the CI checks and the description. A delivery that met a
   conflict has a row that says with what and in how many files, and opens to their names: the first 50,
   and how many more there are.
-- **The conversation** opens under its row, in the page, and the same row closes it; the focus stays
+- **The conversation**, the same as [in the timeline](#the-row-of-a-worker), opens under its row, in the page, and the same row closes it; the focus stays
   on the row. It is as high as it needs to be up to 640 pixels or 68% of the window, whichever is less, and
   70% of the window on a phone; what is longer scrolls inside it. That of a stage that has ended
-  begins at its start. That of a stage at work begins at the newest entry and follows it until the
+  begins at its start. That of one that has not begins at the newest entry and follows it until the
   reader scrolls up. `conversation=open` in the address, beside `stage` or on the address of an
   event, says that it is open: a link can open it, and opening or closing it changes the address
   without an entry of the history. It holds the prompt and the reply of each turn that has ended, and between them
