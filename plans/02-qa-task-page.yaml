@@ -211,6 +211,7 @@ groups:
     title: A release steps the version a build says
     after:
     - X-releases
+    done: true
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:
