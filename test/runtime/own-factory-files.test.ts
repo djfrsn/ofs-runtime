@@ -260,13 +260,23 @@ it("tells the implementer which required test holds the browser suite's lists of
 it("AC1: runs the whole suite at the landing and no test after the implementer's turn before it", () => {
   const stages = ownFactoryStages();
   const whole = /npm run check\b(?!:)/;
-  for (const name of ["review", "deliver"])
-    expect(stages[name]?.["x-ofs"]?.checks, name).toBeUndefined();
-  // After a turn: the format, the types and the lint only, which take seconds.
-  const fast = stages["implement"]?.["x-ofs"]?.checks ?? [];
-  expect(fast.map((check) => check.name)).toEqual(["fast"]);
-  expect(JSON.stringify(fast)).not.toMatch(/vitest|\btest\b|checkpoint/);
-  expect(fast[0]?.["timeoutSeconds"]).toBeLessThanOrEqual(120);
+  expect(stages["review"]?.["x-ofs"]?.checks).toBeUndefined();
+  // After a turn, and after main is merged in at the delivery: the format, the types and the lint
+  // only, which take seconds.
+  for (const name of ["implement", "deliver"]) {
+    const fast = stages[name]?.["x-ofs"]?.checks ?? [];
+    expect(
+      fast.map((check) => check.name),
+      name,
+    ).toEqual(["fast"]);
+    expect(JSON.stringify(fast), name).not.toMatch(
+      /vitest|\btest\b|checkpoint/,
+    );
+    expect(fast[0]?.["timeoutSeconds"], name).toBeLessThanOrEqual(120);
+  }
+  expect(words("stages/implement.md")).toContain(
+    "`npm run checkpoint` is the last thing you run in every turn that changed code",
+  );
   expect(words("stages/review.md")).toContain("Run no tests");
   const runs = Object.entries(stages).filter(([, stage]) =>
     whole.test(JSON.stringify(stage)),

@@ -59,7 +59,7 @@ describe("this repository's factory", () => {
         {
           by: "rework",
           to: "implement",
-          when: "The change conflicts with the target branch.",
+          when: "The change conflicts with the target branch, or a check of the delivery fails.",
         },
       ],
       [

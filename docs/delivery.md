@@ -1280,7 +1280,7 @@ mean that the work is done. Like the landing this is no setting of the runtime: 
 | the task starts | setup | the task fails with the reason |
 | the implementer's turn ends | the fast check: format, types, lint and the pinned type findings, in seconds and with no test | the implementer gets the output in the same conversation |
 | the fast check passes | the review, by another agent, which reads the change and runs no tests | the implementer gets the findings |
-| the review approves | main is merged in, and the pull request is written | a conflict goes to the implementer |
+| the review approves | main is merged in, the fast check runs on the two together, and the pull request is written | a conflict, or two changes that do not compile together, goes to the implementer |
 | the change is accepted | the whole gate once, on main with all that waits | [the change that breaks it](#when-several-changes-wait) goes to its implementer, the others land |
 | merged | Linux, Windows and the whole browser suite, on main's newest commit | once more; then a repair, or the change comes out |
 | all three green | the commit is recorded as tested | |

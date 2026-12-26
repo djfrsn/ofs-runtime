@@ -53,9 +53,13 @@ gate once, on your change together with others. What fails there comes back to y
 
 - `npx vitest run <path>` for the runtime, `npm --prefix app test -- <path>` for the page. Run the tests
   of each behaviour you change, and those of the code that uses it.
-- `npm run checkpoint` is the short way before you end: the types, the format, the pins, the tests near
-  what you changed in both packages, and the browser tests of a page you changed. When the types, the
-  format or the pins fail at the landing, every change that waited there is tried again.
+- `npm run checkpoint` is the last thing you run in every turn that changed code or a test, once, after
+  your last change and after any merge of main: the types, the format, the pins, the tests near what
+  you changed in both packages, and the browser tests of a page you changed. It finds what the tests
+  you chose do not: a test far from your change that lists every event, state or command, or holds
+  the exact words of a message you changed. A change of one line after it means running it again.
+  When the types, the format or the pins fail at the landing, every change that waited there is
+  tried again.
 - When your turn ends, the runtime runs the fast check: the format, the types, the lint of both packages
   and the pinned type findings (`npm run check:fast:root`, `npm run check:fast:app`). It runs no test. What it
   finds comes back to you here.

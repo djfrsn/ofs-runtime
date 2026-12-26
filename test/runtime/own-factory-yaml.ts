@@ -127,6 +127,14 @@ export function factoryCopy(dir: string, log: string): string {
   settings.checks = [
     { name: "stand-in", run: `node "${script}"`, timeoutSeconds: 120 },
   ];
+  // The same check runs at the delivery, on the branch with main merged in. The copy's repository
+  // has no package to check, and what a delivery's check is given is tested in `test/deliver/`.
+  const deliver = present(
+    doc.blueprint.stages["deliver"]?.["x-ofs"],
+    "x-ofs of deliver",
+  );
+  expect(deliver.checks).toMatchObject([{ name: "fast" }]);
+  deliver.checks = [];
   // The check of the note asks `ofs`, which only a built runner puts on the path of a command. It is
   // tested in `own-factory-note.test.ts`.
   const ship = present(

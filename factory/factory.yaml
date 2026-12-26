@@ -455,8 +455,18 @@ blueprint:
         file: stages/deliver.md
       outputs: The title, the summary, the approach and the key functions of the change.
       x-ofs:
-        # No checks: a change is tested twice, by its implementer as it likes and once at the landing
-        # (docs/delivery.md, "How this factory lands a change"), as a person's pull request is.
+        # No test: a change is tested twice, by its implementer as it likes and once at the landing
+        # (docs/delivery.md, "How this factory lands a change"), as a person's pull request is. The
+        # fast check runs once more, on the branch with main merged in: two changes that each compile
+        # may not compile together, and that is found here in seconds and not at the landing.
+        checks:
+          - name: fast
+            run: >-
+              npm run -s check:fast:root & root=$!;
+              npm run -s check:fast:app; app=$?;
+              wait $root && [ $app -eq 0 ]
+            timeoutSeconds: 120
+            weight: 2
         deliver:
           rework: implement
           # Main is merged into the task's branch first, so the pull request never arrives
