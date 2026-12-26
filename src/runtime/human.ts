@@ -1,6 +1,6 @@
 /**
  * Acts for the human: answer a gate, cancel a task, retry a failed or cancelled task, open an ended one again, write to a
- * worker of a running task (`ofs say`), accept a change of a factory's files for a task, start or dismiss a
+ * worker of a running task (`ofs say`), say of a released version what is done and what is wrong (`ofs done`), accept a change of a factory's files for a task, start or dismiss a
  * factory proposal (`ofs improve`, which spends the allowance), dismiss a group of complaints, take
  * one out of it or start its fix (`ofs complaints`). Marking a failed task as finished
  * by hand (`ofs resolve`) acts for the human too and lives in `resolve.ts`, which uses the guards below. Only the CLI and the acting folder
@@ -43,6 +43,7 @@ import {
 } from "./accept-change.js";
 import { personActor } from "./actor.js";
 import { sessionMarker } from "./agent-marker.js";
+import { chooseFactory } from "./choose-factory.js";
 import {
   dismissGroup,
   startFix,
@@ -76,6 +77,11 @@ import {
   type CancelOptions,
   type SentMessage,
 } from "./task-commands.js";
+import {
+  answerLocatedVersion,
+  type AnsweredVersion,
+  type VersionAnswer,
+} from "./version-answer.js";
 
 export { agentMarker, CODING_AGENT_MARKERS } from "./agent-marker.js";
 
@@ -249,6 +255,18 @@ export async function reopenTask(
   assertHuman(runtime, "reopen a task", "reopen");
   const found = locateTask(runtime, named);
   return reopenLocated(runtime, found, reopening, whoOf(runtime, who));
+}
+
+/** Says of a released version what is done and what is wrong (`ofs done`), as `answerLocatedVersion` says. */
+export async function answerVersion(
+  runtime: Runtime,
+  answer: VersionAnswer,
+  who: HumanActor & { factory?: string } = {},
+): Promise<AnsweredVersion> {
+  assertHuman(runtime, "mark a version done", "mark");
+  const entry = await chooseFactory(runtime, who.factory);
+  const by = whoOf(runtime, who);
+  return answerLocatedVersion(runtime, entry, answer, { mark: by, reopen: by });
 }
 
 /** Sends a person's words to a worker of a running task (`ofs say`), as `sendLocated` says. */

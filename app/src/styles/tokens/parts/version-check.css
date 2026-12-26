@@ -1,0 +1,11 @@
+/* Layer 3, for one part: what `kit/version-check.css` alone uses, a released version and its tasks. */
+:root {
+  --ofs-pad-version-head: 18px 20px 14px;
+  --ofs-pad-version-task: 11px 20px;
+  --ofs-pad-version-foot: 13px 20px;
+  --ofs-size-version-gap: 12px;
+  --ofs-size-version-note-gap: 10px;
+  --ofs-size-version-note: 58px;
+  /* On a phone the title and what to try take this much of the line, and the button goes under it. */
+  --ofs-size-version-words: 80%;
+}

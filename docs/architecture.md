@@ -275,6 +275,7 @@ last block of that kind and ignores the rest of the message.
 
 - Stage turn: `status` is `done`, or `needs_gate` with `gate` (a gate declared on
   the stage) and `question`. Beside the `outputs` of `done` there may be `complaints`, what slowed the
-  agent down ([`complaints.md`](complaints.md)).
+  agent down ([`complaints.md`](complaints.md)), and `try`, one line of what a person does to see that the change
+  works ([`execution.md`](execution.md#marking-a-version-done)).
 - Edge turn: `{ "edge": <1-based index>, "reason": "..." }`.
 - Gate turn: `{ "open": true | false, "reason": "..." }`.

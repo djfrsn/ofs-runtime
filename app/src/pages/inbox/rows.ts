@@ -1,14 +1,16 @@
 /** The gates as the kit draws them: one that waits as a card, one that was answered as a row with its answer. */
 import type { AnswerRow, Answerer } from "../../kit/answer-list.tsx";
 import type { OpenGate } from "../../kit/open-gates.tsx";
+import type { WaitingVersion } from "../../kit/version-check.tsx";
 import { shownPull } from "../../data/pulls.ts";
 import { startKey, startWord } from "../../data/start.ts";
 import { titledOf } from "../../data/title.ts";
-import { taskAddress } from "../../shell/address.ts";
+import { pageAddress, taskAddress } from "../../shell/address.ts";
 import type {
   AnsweredGateData,
   InboxData,
   OpenGateData,
+  VersionData,
   WhoData,
 } from "./reads.ts";
 import { stageName } from "../../kit/stage-words.ts";
@@ -51,6 +53,46 @@ export function openRows(
     )
     .map((one) => openRow(one, now))
     .toSorted((a, b) => openedAt(b) - openedAt(a));
+}
+
+/** A name that can stand in an address as it is, which the server then answers with the page. */
+const IN_ADDRESS = /^(?!\.+$)[\w.~+-]+$/;
+
+/**
+ * What a version is called in its address and to the server: its commit where two that wait share a
+ * name, or where the name (`release/1.4`) cannot stand in an address.
+ */
+export const versionName = (
+  { version, commit }: VersionData,
+  waiting: readonly VersionData[],
+): string =>
+  IN_ADDRESS.test(version) &&
+  waiting.filter((one) => one.version === version).length === 1
+    ? version
+    : commit;
+
+/**
+ * The versions that wait, newest first. What narrows gates says nothing of a version, so there is
+ * none while one of those filters is set.
+ */
+export function versionRows(
+  versions: readonly VersionData[],
+  { gate, started }: { readonly gate: string; readonly started: string },
+): WaitingVersion[] {
+  if (gate !== "" || started !== "") return [];
+  return versions
+    .map((one) => {
+      const name = versionName(one, versions);
+      const path = pageAddress(one.factory.id, "inbox", name);
+      return {
+        id: `version:${one.commit}`,
+        version: one.version,
+        to: { kind: "inside", path } as const,
+        tasks: one.tasks.length,
+        at: one.at,
+      };
+    })
+    .toReversed();
 }
 
 /** The way an answer came in, where its actor says so. */

@@ -8,26 +8,25 @@
  */
 import { existsSync } from "node:fs";
 import type { CommitMark } from "../exec/commit-marks.js";
-import { newEvent, type PayloadMap } from "../exec/events.js";
+import type { PayloadMap } from "../exec/events.js";
 import { factoryCopy } from "../exec/factory-copy.js";
 import { NOT_ONE_LINE } from "../exec/gate-note-types.js";
-import { rootRunId } from "../exec/ids.js";
 import { InterventionError } from "../exec/interventions.js";
 import { landedOf } from "../exec/landed.js";
 import { statesOf } from "../exec/state-definitions.js";
 import type { MarkResult, TaskMark } from "../exec/states-types.js";
 import type { Store } from "../exec/store.js";
-import { TRACE_LOG_TYPES, traceOf } from "../exec/task-states.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import { gitStream } from "../registry/git.js";
 import { findCheckout } from "../registry/registry.js";
 import { repoLabel } from "../registry/remote.js";
 import { delegatingPerson } from "./actor.js";
 import { chooseFactory } from "./choose-factory.js";
+import { COMMIT_ID, heldBy } from "./commit-reach.js";
 import { delegateCommandRule } from "./delegate-rule.js";
 import { type InterventionActor, madeBy } from "./intervene.js";
+import { marksOf, writeMark } from "./mark-write.js";
 import { taskNamed } from "./records.js";
-import { COMMIT_ID, findCommit } from "./resolve.js";
+import { findCommit } from "./resolve.js";
 import type { Runtime } from "./runtime.js";
 
 const REASON_MAX = 300;
@@ -125,61 +124,6 @@ function giverOf(
   };
 }
 
-/** The full id of each of `commits` that the repository has, by the id it was given as. */
-async function knownIn(
-  dir: string,
-  commits: readonly string[],
-): Promise<Map<string, string>> {
-  const asked = commits.filter((commit) => COMMIT_ID.test(commit));
-  const lines = await answersOf(dir, ["cat-file", "--batch-check"], asked);
-  return new Map(
-    lines.flatMap((line, i) => {
-      const [id = "", type] = line.split(" ");
-      const name = asked[i];
-      return type === "commit" && name !== undefined ? [[name, id]] : [];
-    }),
-  );
-}
-
-async function answersOf(
-  dir: string,
-  args: readonly string[],
-  asked: readonly string[],
-): Promise<string[]> {
-  if (asked.length === 0) return [];
-  const chunks: Buffer[] = [];
-  const code = await gitStream(dir, args, {
-    input: `${asked.join("\n")}\n`,
-    onData: (chunk) => {
-      chunks.push(chunk);
-      return true;
-    },
-  });
-  if (code !== 0) throw new Error(`git ${args.join(" ")} failed in ${dir}`);
-  return Buffer.concat(chunks).toString("utf8").split("\n").filter(Boolean);
-}
-
-/** Which of `commits`, given as anywhere in a log, are `commit` or older. */
-async function heldBy(
-  dir: string,
-  commit: string,
-  commits: readonly string[],
-): Promise<{ known: ReadonlySet<string>; held: ReadonlySet<string> }> {
-  const known = await knownIn(dir, [...new Set(commits)]);
-  const newer = new Set(
-    await answersOf(
-      dir,
-      ["rev-list", "--stdin"],
-      known.size === 0 ? [] : [...new Set(known.values()), `^${commit}`],
-    ),
-  );
-  const held = [...known].flatMap(([name, id]) => (newer.has(id) ? [] : name));
-  return { known: new Set(known.keys()), held: new Set(held) };
-}
-
-const marksOf = (store: Store, taskId: string) =>
-  traceOf(store.eventsOf(taskId, TRACE_LOG_TYPES)).marks;
-
 /** The tasks that landed, each with the commits its log names for that, the newest first. */
 function landedTasks(store: Store): Map<string, string[]> {
   return new Map(
@@ -232,17 +176,6 @@ function assertHeld(named: readonly string[], reach: Reach, commit: string) {
     );
 }
 
-/** Whether the task gets the mark: not one that has it, nor one a newer commit was found red for. */
-function lacks(
-  has: TaskMark | undefined,
-  { result, commit }: Pick<CommitMark, "result" | "commit">,
-  isHeld: Reach["isHeld"],
-): boolean {
-  if (has === undefined) return true;
-  if (result === "red") return has.result !== "red" || has.commit !== commit;
-  return has.result === "red" && isHeld(has.commit);
-}
-
 /** Records what is said of a commit, and gives the mark to its tasks. */
 export async function giveMark(
   runtime: Runtime,
@@ -289,7 +222,7 @@ export async function giveMark(
   const reach = await reachOf(store, found.dir, said);
   if (result === "green") assertHeld(named, reach, found.commit);
   const all = result === "green" ? reach.held : [];
-  const { tasks, unchanged } = write(
+  const { tasks, unchanged } = writeMark(
     store,
     said,
     named.length > 0 ? named : all,
@@ -297,28 +230,4 @@ export async function giveMark(
   );
   const unknown = named.length > 0 || result === "red" ? [] : reach.unknown;
   return { said: { ...said, tasks }, unchanged, unknown };
-}
-
-/** Writes what is said of the commit, and the mark into each of `tasks` that lacks it by now. */
-function write(
-  store: Store,
-  said: Omit<CommitMark, "tasks">,
-  among: readonly string[],
-  isHeld: Reach["isHeld"],
-): { tasks: string[]; unchanged: boolean } {
-  return store.transaction(() => {
-    const tasks = [...new Set(among)].filter((id) =>
-      lacks(marksOf(store, id).get(said.mark), said, isHeld),
-    );
-    const [last] = store.commitMarks.last(1, said);
-    if (tasks.length === 0 && last?.result === said.result)
-      return { tasks, unchanged: true };
-    const { repo: _repo, ...payload } = said;
-    for (const id of tasks)
-      store.append(id, [newEvent("mark.given", { ...payload })], {
-        runId: rootRunId(id),
-      });
-    store.commitMarks.add({ ...said, tasks }, store.now());
-    return { tasks, unchanged: false };
-  });
 }

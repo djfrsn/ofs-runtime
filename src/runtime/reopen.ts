@@ -1,7 +1,7 @@
 /**
  * What `ofs reopen` does once it is settled who gives the command: a person (`human.ts`) or a
- * delegate given it (`delegate-commands.ts`). Nothing else imports this module, and nothing here
- * checks who acts. The rule and the record are `src/exec/reopen-plan.ts` and `src/exec/reopen.ts`.
+ * delegate given it (`delegate-commands.ts`). Beside them only the answer to a version
+ * (`version-answer.ts`), which those two call, imports this module, and nothing here checks who acts. The rule and the record are `src/exec/reopen-plan.ts` and `src/exec/reopen.ts`.
  */
 import { askMerged } from "../deliver/merged.js";
 import {
@@ -78,13 +78,16 @@ async function mergeUnseen(
   return mergeNoticed("delivery", answer.merged, when);
 }
 
-/** Opens a completed or failed task again, as `reopenTask` of `src/exec/reopen.ts` says. */
-export async function reopenLocated(
+/**
+ * Looks at all that is to be known before the task is opened again, and gives what writes it, which
+ * is decided once more in its transaction. Several can then be written in one.
+ */
+export async function prepareReopen(
   runtime: Runtime,
   found: FoundTask,
   reopening: Reopening,
   who: Who,
-): Promise<ReopenedTask> {
+): Promise<() => ReopenedTask> {
   const { entry, store, task } = found;
   const graph = graphOf(found);
   // Refused before anything else is read or asked.
@@ -93,16 +96,23 @@ export async function reopenLocated(
   const gone = await stageGone(runtime, found, plan.from);
   if (gone !== undefined) throw new InterventionError(gone);
   const seen = await mergeUnseen(runtime, found);
-  const { round, from, again, branch } = store.transaction(() => {
-    if (seen !== undefined && landedOf(store, task) === undefined)
-      store.append(task.id, [seen], { runId: rootRunId(task.id) });
-    return writeReopen(store, graph, task.id, reopening, who);
-  });
-  return {
-    task: taskSummary(entry, store.getTask(task.id) ?? task, store),
-    round,
-    from,
-    again,
-    ...(branch !== undefined && { branch }),
+  return () => {
+    const { round, from, again, branch } = store.transaction(() => {
+      if (seen !== undefined && landedOf(store, task) === undefined)
+        store.append(task.id, [seen], { runId: rootRunId(task.id) });
+      return writeReopen(store, graph, task.id, reopening, who);
+    });
+    return {
+      task: taskSummary(entry, store.getTask(task.id) ?? task, store),
+      round,
+      from,
+      again,
+      ...(branch !== undefined && { branch }),
+    };
   };
 }
+
+/** Opens a completed or failed task again, as `reopenTask` of `src/exec/reopen.ts` says. */
+export const reopenLocated = async (
+  ...given: Parameters<typeof prepareReopen>
+): Promise<ReopenedTask> => (await prepareReopen(...given))();

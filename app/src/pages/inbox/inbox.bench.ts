@@ -1,6 +1,7 @@
 /** The Inbox's states, each at `/workbench/shell?state=inbox/<id>`. */
 import type { PageBench } from "../bench.ts";
 import { ACTING_STATES } from "./seed-acting.ts";
+import { VERSION_STATES } from "./seed-version.ts";
 import {
   FIELDS_ABSENT,
   LONG_TEXT,
@@ -18,6 +19,7 @@ const HISTORY = "inbox?tab=answered";
 export const BENCH: PageBench = new Map([
   ["waiting", { name: "Gates that wait", answers: WAITING }],
   ...ACTING_STATES,
+  ...VERSION_STATES,
   [
     "nothing-waiting",
     {

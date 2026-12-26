@@ -3038,7 +3038,7 @@ they stay a person's.
 
 ### A person: `ofs answer <gate> <choice>`
 
-`ofs answer`, `accept`, `cancel`, `retry`, `reopen`, `resolve <task>` and `say` without `--as`, and `improve`,
+`ofs answer`, `accept`, `cancel`, `retry`, `reopen`, `resolve <task>`, `done <version>` and `say` without `--as`, and `improve`,
 `improve dismiss`, `improve compare`, `complaints dismiss`, `complaints take-out`, `complaints fix`, `bench <suite>`,
 `bench now`, `bench cancel`, `bench accept` and `bench leave-out`, refuse (exit 2):
 
@@ -3150,8 +3150,9 @@ delegates:
 ```
 
 `mark` is for the marks a factory keeps for a person (`personMarks`): with it `ofs mark --as
-<delegate>` may give them in that factory. It is about a commit and not about one task, so the
-control room has no act for it.
+<delegate>` may give them in that factory, and `ofs done --as <delegate>` may mark a version done there. With
+`--wrong` that also needs `reopen`. A session of the control room that acts as the delegate has the same
+rights for a version; for a mark of a single commit it has no act.
 
 The default is none: a config without `commands` gives nobody a command, and a rule of `gates` or
 `accept` gives none either. A cancel stops work in flight and cannot be undone, so give `cancel` only to a
@@ -3619,6 +3620,38 @@ A mark under `marks` may be given by anyone: a person, with or without a termina
 under `personMarks` is a person's, at a terminal, or a delegate's with the command
 [`mark`](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate).
 A refusal exits with 2 and records nothing.
+
+### `ofs done [<version>] [--wrong <task>=<text> ...] [--factory F] [--as <delegate>] [--json]`
+
+Marks a released version done: each task in it that waits for a mark a person gives gets the mark, and each
+task named with `--wrong` is opened again with the text as the reason
+([`execution.md`](execution.md#marking-a-version-done)). The [Inbox](ui/inbox.md#a-version) does the same.
+
+```console
+$ ofs done
+1.4.0  Tested  4 tasks
+  task t-k3m9qa "Export notes as a file": Open an exported note from a link
+  task t-p7w2dn "Search in the palette": Search #draft in the palette
+  task t-q7w2zc "Long files in the editor": Edit line 200, check the preview
+  task t-x4n8vb "Choose the notifications": Settings, Notifications
+$ ofs done 1.4.0 --wrong t-p7w2dn="It finds the word draft too"
+1.4.0: 3 done, 1 reopened
+  done: t-k3m9qa, t-q7w2zc, t-x4n8vb
+  task t-p7w2dn is open again: round 2 begins at implement, on its next run (ofs resume t-p7w2dn, or a runner)
+```
+
+Without a version it lists what waits and what to try, and changes nothing; anyone may run that. The
+version is its name or its commit. `--wrong` takes a task id or a ticket key, an equals sign and what is
+wrong; it takes several, so write it after the version. A task it does not name is done.
+
+It writes everything at once, so one that is stopped has recorded all of it or nothing. The same command
+run again records nothing and says so. When something else was said of a task meanwhile it is refused, exits with 2
+and records nothing.
+
+It is a person's, at a terminal, or a delegate's with the command
+[`mark`](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate), and
+`reopen` as well with `--wrong`. `--json` prints the versions that wait, or for an answer the tasks that are
+`done` and `reopened`, and whether it was `unchanged`.
 
 ## Correcting the model of past turns
 

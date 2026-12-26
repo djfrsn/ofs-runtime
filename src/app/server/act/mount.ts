@@ -45,6 +45,7 @@ import {
 import { QA_PATH, QaBody } from "../../act-qa.js";
 import { QUEUE_ACT_PATH, QUEUE_ACTS, QueueAct } from "../../act-queue.js";
 import { LABEL_PATH, LabelBody } from "../../act-label.js";
+import { VERSION_PATH, VersionBody } from "../../act-version.js";
 import { DismissBody, DISMISS_PATH } from "../../act-improve.js";
 import {
   PARALLEL_TASKS_PATH,
@@ -88,6 +89,7 @@ import { actOnRunner, type RunnerStart } from "./runner.js";
 import { setParallelTasks, setSource } from "./settings.js";
 import { startFor } from "./start.js";
 import { actOnTask, renameFor } from "./task.js";
+import { versionFor } from "./version.js";
 
 /** Every address under this is an act: nothing under it is read. */
 const ACT_ROUTES = "/api/act/*";
@@ -161,6 +163,9 @@ export function mountAct(
   );
   act(LABEL_PATH, LabelBody, (identity, body) =>
     labelFor(env, actsOf(identity, false), body),
+  );
+  act(VERSION_PATH, VersionBody, (identity, body) =>
+    versionFor(env, actsOf(identity, false), body),
   );
   act(DRAFT_CHECK_PATH, DraftBody, (identity, body) =>
     checkDraftFor(env, actsOf(identity, false), body),

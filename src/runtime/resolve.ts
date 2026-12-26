@@ -28,12 +28,10 @@ import type { Store } from "../exec/store.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import { git } from "../registry/git.js";
 import { mappedCheckout } from "../registry/remote.js";
+import { COMMIT_ID } from "./commit-reach.js";
 import { assertHuman, whoOf, type HumanActor } from "./human.js";
 import { locateTask, taskSummary, type TaskSummary } from "./records.js";
 import type { Runtime } from "./runtime.js";
-
-/** A full or abbreviated commit id, and nothing else: never a branch name or a revision. */
-export const COMMIT_ID = /^[0-9a-fA-F]{4,40}$/;
 
 /** What is said of the work when a task is resolved. */
 export interface ResolvedWork {

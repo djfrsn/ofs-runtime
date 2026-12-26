@@ -1019,6 +1019,14 @@ files declare, run with the environment the machine config lets commands have, a
 takes as long as they do. A task a runner is working on is stopped by that runner, which runs the
 steps itself. The page asks once before it cancels, and before it marks a task resolved.
 
+**The answer to a version** is `POST /api/act/version`, behind the same checks. Its body is `factory` (the id),
+`version` (its name or its commit), `done` (the tasks the page showed that work) and `wrong` (`task` and `note`
+of each that does not). It goes through the function `ofs done` calls, so all of it is recorded or nothing
+([`execution.md`](execution.md#marking-a-version-done)). The answer is how many tasks are `done` and `reopened`,
+both 0 when it was recorded before, and `runnerAlive`. A session that is nobody, and a delegate without the rules,
+is answered 403; a factory or a task that is not there 404; an answer that disagrees with what was said meanwhile, and a version that was
+not released or not fetched, 409. Every refusal carries the `ofs done` command.
+
 **A check of a merged change** is `POST /api/act/task/qa`, behind the same checks. Its body
 (`src/app/act-qa.ts`) is `task` (whatever [`ofs qa`](cli.md#ofs-qa-task-accepted--returned--not-checked---found-what---from-file---fix---json)
 takes: an id, a ticket key, or the merged commit or pull request), the fields of the event a person

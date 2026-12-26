@@ -221,6 +221,7 @@ describe("imports of the acting folder", () => {
       "runtime/delegate-accept: acceptFactoryChangeAsDelegate",
       // A delegate's commands for a task, each held to `delegates.<name>.commands`.
       "runtime/delegate-commands: answerNearMatchAsDelegate",
+      "runtime/delegate-commands: answerVersionAsDelegate",
       "runtime/delegate-commands: cancelTaskAsDelegate",
       "runtime/delegate-commands: reopenTaskAsDelegate",
       "runtime/delegate-commands: resolveTaskAsDelegate",
@@ -236,6 +237,8 @@ describe("imports of the acting folder", () => {
       "runtime/factory-slots: slotsBeside",
       "runtime/human: HumanOnlyError",
       "runtime/human: acceptFactoryChange",
+      // What a person says of a released version (`act/version.ts`).
+      "runtime/human: answerVersion",
       "runtime/human: cancelTask",
       "runtime/human: dismissImprovement",
       "runtime/human: giveAnswer",

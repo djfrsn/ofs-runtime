@@ -129,11 +129,18 @@ export interface StatesHome {
   commit: () => string;
   run: (args: string[], env?: NodeJS.ProcessEnv) => Promise<CliRun>;
   /** Starts a task of this kind; it runs to its first gate. */
-  start: (kind: "code" | "docs") => Promise<{ id: string; gate: string }>;
+  start: (
+    kind: "code" | "docs",
+    options?: string[],
+  ) => Promise<{ id: string; gate: string }>;
   /** Answers the gate; the id of the next one, when the task stops at one. */
   answer: (gate: string, choice: "approve" | "rework") => Promise<string>;
   /** Runs a task to its end; it says that it landed `commit`. */
-  landed: (commit: string) => Promise<string>;
+  landed: (commit: string, options?: string[]) => Promise<string>;
+  /** The same, for a task its worker gave this line of what to try. */
+  toTry: (commit: string, line: string) => Promise<string>;
+  /** Runs a task that releases `commit` as this version. */
+  release: (version: string, commit: string) => Promise<void>;
   /** The lines `ofs show` prints of the task's states. */
   shown: (task: string) => Promise<string[]>;
   states: (task: string) => Promise<z.infer<typeof States> | undefined>;
@@ -166,13 +173,22 @@ export async function statesHome(
   });
   let kind = "code";
   let lands = "f".repeat(40);
+  let toTry: string | undefined;
+  let released: JsonObject | undefined;
   const drivers = fakeDrivers([
-    { kind: "stage", stage: "build", reply: () => reply.done({ kind }) },
+    {
+      kind: "stage",
+      stage: "build",
+      reply: () =>
+        toTry === undefined
+          ? reply.done({ kind })
+          : { result: { status: "done", outputs: { kind }, try: toTry } },
+    },
     { kind: "stage", stage: "check", reply: reply.done({ note: "fine" }) },
     {
       kind: "stage",
       stage: "land",
-      reply: () => reply.done({ result: "merged", commit: lands }),
+      reply: () => reply.done(released ?? { result: "merged", commit: lands }),
     },
   ]);
   const run: StatesHome["run"] = (args, extra = {}) =>
@@ -187,9 +203,15 @@ export async function statesHome(
     expect(done.code, done.out + done.err).toBe(0);
     return done.out;
   };
-  const start: StatesHome["start"] = async (of) => {
+  const start: StatesHome["start"] = async (of, options = []) => {
     kind = of;
-    const out = await ok(["run", "make a change", "--factory", FACTORY]);
+    const out = await ok([
+      "run",
+      "make a change",
+      "--factory",
+      FACTORY,
+      ...options,
+    ]);
     return { id: taskIdFrom(out), gate: gateIdFrom(out) };
   };
   const answer: StatesHome["answer"] = async (id, choice) => {
@@ -197,6 +219,12 @@ export async function statesHome(
     return out.includes("gate g-") ? gateIdFrom(out) : "";
   };
   let commits = 0;
+  const landed: StatesHome["landed"] = async (commit, options) => {
+    lands = commit;
+    const task = await start("docs", options);
+    await answer(task.gate, "approve");
+    return task.id;
+  };
   return {
     home,
     env,
@@ -208,11 +236,17 @@ export async function statesHome(
       gitIn(repo, "commit", "--allow-empty", "-m", `commit ${commits}`);
       return gitIn(repo, "rev-parse", "HEAD");
     },
-    landed: async (commit) => {
-      lands = commit;
-      const task = await start("docs");
-      await answer(task.gate, "approve");
-      return task.id;
+    landed,
+    toTry: async (commit, line) => {
+      toTry = line;
+      const task = await landed(commit);
+      toTry = undefined;
+      return task;
+    },
+    release: async (version, commit) => {
+      released = { result: "released", version, commit };
+      await landed(commit);
+      released = undefined;
     },
     shown: async (task) => {
       const lines = (await ok(["show", task])).split("\n");

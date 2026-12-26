@@ -171,6 +171,7 @@ import {
 } from "./run-to.js";
 import { shellArgv } from "./shells.js";
 import { taskBranchName } from "./task-branch.js";
+import { tryEvents, tryPrompt } from "./try-line.js";
 import { owesBranch, startsFrom } from "./branch-log.js";
 import {
   isSimulatedCrash,
@@ -2489,7 +2490,8 @@ export class Executor {
         ) +
         this.proposalBrief(rs.task.id, stage, phase.visit) +
         deliverPrompt(settings.deliver !== undefined) +
-        complaintsPrompt(complaintsAsked(this.factory.ext), settings);
+        complaintsPrompt(complaintsAsked(this.factory.ext), settings) +
+        tryPrompt(this.factory.ext, settings);
     building.size({ bytes: Buffer.byteLength(prompt) });
     building.end();
     const asked = await this.turn(rs, {
@@ -2563,7 +2565,7 @@ export class Executor {
     // Only an accepted result is heard: a refused one is given again, with its complaints.
     const turnEvents = [
       ...judgedEvents,
-      ...this.complaints(rs, phase.visit, reply.complaints, ctx),
+      ...this.besideOutputs(rs, settings, phase.visit, reply, ctx),
     ];
     if (throughChecks(settings)) {
       const next = withPhase(pos, {
@@ -2620,16 +2622,25 @@ export class Executor {
     return { step: "turn", position, events, also };
   }
 
-  /** What the worker said slowed it down, in a factory that asks for it (docs/complaints.md). */
-  private complaints(
+  /**
+   * What the worker said beside its outputs, in a factory that asks for it: what slowed it down
+   * (docs/complaints.md), and what a person can try (docs/execution.md, "Marking a version done").
+   */
+  private besideOutputs(
     rs: RunState,
+    settings: StageSettings,
     visit: number,
-    given: readonly Complaint[] | undefined,
+    said: { complaints?: Complaint[]; try?: string },
     ctx: EventContext,
   ): NewEvent[] {
-    if (!complaintsAsked(this.factory.ext)) return [];
+    const { ext } = this.factory;
     const at = { taskId: rs.task.id, visit, cwd: rs.workspace.cwd };
-    return complaintEvents(this.store, at, given, ctx);
+    return [
+      ...(complaintsAsked(ext)
+        ? complaintEvents(this.store, at, said.complaints, ctx)
+        : []),
+      ...tryEvents(this.store, ext, settings, { ...at, text: said.try, ctx }),
+    ];
   }
 
   /**

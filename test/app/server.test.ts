@@ -67,6 +67,7 @@ describe("the server of ofs ui", () => {
       "/web-1a2b/tasks/t-1/events/e-1/and/deeper/x_y",
       "/web-1a2b/tasks/t%20x",
       "/web-1a2b/views/example.qa/task-quality",
+      "/web-1a2b/inbox/v1.4.0",
     ]) {
       const reply = await http(server.port, path);
       expect([reply.status, reply.body], path).toEqual([200, INDEX]);
@@ -78,6 +79,9 @@ describe("the server of ofs ui", () => {
       "/theme.css/",
       "/a.b/tasks",
       "/web-1a2b/state.db",
+      "/web-1a2b/tasks/state.db",
+      "/web-1a2b/inbox/v1.4.0/state.db",
+      "/a.b/inbox/v1.4.0",
       "/web-1a2b//tasks",
       "/web-1a2b/%2ftasks",
       "/web-1a2b/a%5cb",

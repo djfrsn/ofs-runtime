@@ -23,7 +23,9 @@ and the task has two stages, both commands:
 - Only `ofs start` looks. A look needs `gh` signed in on the machine; without it nothing is listed, and the
   control room's history of the polls says why. Let one machine have the automation on.
 
-Nothing was added to the runtime for this.
+The runtime has no part in releasing. It reads one thing: the stage `release` ends with `result: released`, the
+`version` and the `commit`, and from that a factory with a mark a person gives knows
+[which version waits for them](execution.md#marking-a-version-done).
 
 **To turn it off,** write `enabled: false` in the automation. When it is on again, the next release holds
 what landed meanwhile.

@@ -48,6 +48,27 @@ const Answered = Gate.extend({
   direction: z.enum(["on", "back"]).optional().catch(undefined),
 });
 
+/** A released version that waits for a person to try its tasks. */
+const Version = z.object({
+  factory: z.object({ id: z.string(), name: z.string() }),
+  version: z.string(),
+  commit: z.string(),
+  /** When it was released. */
+  at: z.string(),
+  /** The last state every one of its tasks has reached; absent when there is none. */
+  state: z.string().optional(),
+  tasks: z.array(
+    z.object({
+      id: z.string(),
+      ...CALLED,
+      /** The first line of its request. */
+      title: z.string(),
+      /** One line of what to open or do. */
+      try: z.string().optional(),
+    }),
+  ),
+});
+
 const Inbox = z.object({
   /** The server's clock when it answered. */
   now: z.string(),
@@ -60,10 +81,13 @@ const Inbox = z.object({
   /** Every gate and every automation there is to narrow by; absent on a server that does not say. */
   answeredGates: z.array(z.string()).optional(),
   answeredStarts: z.array(z.string()).optional(),
+  /** Absent when none waits, and on a server that does not say. */
+  versions: z.array(Version).optional(),
 });
 
 export type InboxData = z.infer<typeof Inbox>;
 export type OpenGateData = z.infer<typeof Gate>;
+export type VersionData = z.infer<typeof Version>;
 export type AnsweredGateData = z.infer<typeof Answered>;
 export type WhoData = z.infer<typeof Who>;
 
