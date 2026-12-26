@@ -84,6 +84,11 @@ groups:
     title: One line per worker in the timeline; the line opens the stage
     after:
     - X-task-fixes
+  - key: X-status-words
+    title: A task's state in status labels, not sentences
+    after:
+    - X-page-header
+    - X-worker-rows
 - group: merged-to-running
   title: From merged to running
   tasks:
