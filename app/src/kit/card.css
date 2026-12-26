@@ -172,6 +172,24 @@
   padding: var(--ofs-pad-case-foot);
 }
 
+/*
+ * The loading line of a card stands where the card's empty line will and is as high, so nothing
+ * moves when the data comes and is empty. What has another room or type for its empty line says so
+ * beside it (meter-list.css).
+ */
+.kit-box.kit-section > .kit-loading > .kit-loading-said {
+  display: flex;
+}
+
+.kit-box.kit-section[data-look="list"] > .kit-loading > .kit-loading-said {
+  font: var(--ofs-text-lead);
+}
+
+.kit-box.kit-section[data-look="rows"] > .kit-loading > .kit-loading-said {
+  padding: var(--ofs-pad-case);
+  font: var(--ofs-text-note);
+}
+
 .kit-section-words {
   display: grid;
   padding: var(--ofs-pad-case);

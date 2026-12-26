@@ -439,6 +439,11 @@ span.ofs-figure:hover {
   font: var(--ofs-text-secondary);
 }
 
+/* The loading line of a card, as high as the line that says why the card is empty. */
+.ofs-metric-card > .kit-in-place {
+  font: var(--ofs-text-secondary);
+}
+
 /* A few rows of numbers under their names: no order to choose and no pages. */
 /* What is only spoken in it is placed in it, so it scrolls with the table and widens no page. */
 .ofs-figure-table {

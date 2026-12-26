@@ -14,6 +14,12 @@
   font: var(--ofs-text-note);
 }
 
+/* The loading line in its place, which a card gives the room of a case (card.css). */
+.kit-box.kit-section[data-look="rows"] > .kit-loading:has(.kit-meters-none)
+  > .kit-loading-said {
+  padding: var(--ofs-pad-meter);
+}
+
 .kit-meter {
   padding: var(--ofs-pad-meter);
 }

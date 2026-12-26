@@ -5,7 +5,7 @@ import { Button } from "../../kit/button.tsx";
 import { Section } from "../../kit/card.tsx";
 import { CaseList, CasesDone } from "../../kit/case-list.tsx";
 import { Command } from "../../kit/command.tsx";
-import { Content, Unavailable } from "../../kit/data-state.tsx";
+import { Content, Held, Unavailable } from "../../kit/data-state.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import { AmountList, MeterList } from "../../kit/meter-list.tsx";
@@ -36,7 +36,9 @@ const PLACEHOLDER: ImprovementData = {
   now: "",
   factory: { id: "factory", name: "Factory" },
   settings: { minSignals: 0, minTasks: 0 },
-  candidateRule: "A pattern is a candidate",
+  // As long as the server's sentence, so that the card has its height before it is read.
+  candidateRule:
+    "A pattern is a candidate with at least 3 signals from 2 different tasks (x-ofs.improve).",
   signals: 0,
   excluded: { used: 0, beforeSince: 0, otherTasks: 0 },
   patterns: [],
@@ -216,6 +218,7 @@ function Next({ loading, data, hold }: Part & { readonly hold: Hold }) {
     [data],
   );
   const { shown, more } = useFirst(meters, FIRST_PATTERNS, "patterns");
+  const rule = <Text look="note" text={data.candidateRule} />;
   const foot = [
     leftOut(data),
     judgesLeftOut(data),
@@ -228,7 +231,7 @@ function Next({ loading, data, hold }: Part & { readonly hold: Hold }) {
     <Section
       title="Next proposals"
       look="rows"
-      under={<Text look="note" text={loading ? "" : data.candidateRule} />}
+      under={loading ? <Held>{rule}</Held> : rule}
       foot={
         (more !== false || foot.length > 0) && (
           <Stack gap="small">

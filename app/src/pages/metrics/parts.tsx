@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { commandClass } from "../../../../src/model/commands.ts";
 import { AgentMark } from "../../kit/agent-mark.tsx";
-import { InPlace } from "../../kit/data-state.tsx";
+import { Held, InPlace } from "../../kit/data-state.tsx";
 import { Grid, Item } from "../../kit/layout.tsx";
 import { Figures, MetricCard } from "../../kit/metric.tsx";
 import { BarRows, type Share, Shares } from "../../kit/metric-bars.tsx";
@@ -281,10 +281,13 @@ function underOf(card: Exclude<Card, SplitCard>, shown: Shown) {
 function CardView(props: { readonly card: Card; readonly shown: Shown }) {
   const { card, shown } = props;
   if (card.kind === "split") return <SplitView card={card} shown={shown} />;
+  const under = underOf(card, shown);
   return (
     <MetricCard
       title={card.title}
-      under={shown.loading ? undefined : underOf(card, shown)}
+      under={
+        shown.loading && under !== undefined ? <Held>{under}</Held> : under
+      }
       foot={footOf(card, shown)}
     >
       {shown.loading ? (

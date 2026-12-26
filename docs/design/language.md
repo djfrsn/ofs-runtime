@@ -159,6 +159,10 @@ What holds for all of them:
   `Timeline` and `Stat` are told by `holds` what will come. A chart has one height under its title,
   whatever it says or draws: its sentence takes two lines at most, and what is drawn takes the room
   that the sentence and the legend leave. Only opening its table makes it taller.
+- **In a card the loading line stands where the empty line will**: at the same left edge and as high,
+  so nothing moves when the data comes and is empty. The kit gives it that room in a `Section` with a
+  box and in a `MetricCard`; a page adds none. A line of the head whose words are awaited keeps its
+  room in a `Held`.
 - **Content outlasts its states.** What a reader set in it (a tab, a sort, a page, a half-typed range)
   is still there after it was loading or stale, when one `Content` draws it in each of these states.
 - **The focus has one ring**, of `focus-ring` and `focus-offset`. Where a box cuts what passes its

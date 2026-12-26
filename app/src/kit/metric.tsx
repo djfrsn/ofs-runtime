@@ -198,7 +198,7 @@ export const MetricPair = (props: {
 /** A card of a page of numbers: its heading, a line under it, and a quiet sentence at its foot. */
 export function MetricCard(props: {
   readonly title: string;
-  readonly under?: string | undefined;
+  readonly under?: ReactNode;
   /** A control for the whole card, at the end of its heading's line. */
   readonly action?: ReactNode;
   readonly foot?: ReactNode;

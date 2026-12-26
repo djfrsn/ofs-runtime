@@ -76,6 +76,13 @@ export function Content(props: {
   );
 }
 
+/** The room of a line whose words are awaited: laid out as they are here, not drawn and not read. */
+export const Held = (props: { readonly children: ReactNode }) => (
+  <div className="kit-loading-size" aria-hidden inert>
+    {props.children}
+  </div>
+);
+
 /** Not here yet. It is exactly as large as `sizedBy`, so what arrives moves nothing. */
 export const Loading = (props: {
   /** What is awaited: "Loading the tasks". */
