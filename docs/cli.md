@@ -1132,6 +1132,14 @@ says how the two share the limits, and what happens when either dies.
   as usual. If it does not report, the command says that it does not answer, changes nothing and
   exits with code 2. A plain `ofs start` waits the same way, and is refused in either case. A process
   that got the old one's id since is no runner, and nothing waits for it.
+- **When the old runner hangs in the middle of a write**, it keeps `$OFS_HOME/runtime.db` locked, and
+  nobody else can become the runner. Both commands wait for the lock within the same half minute, also
+  when the last heartbeat is not a minute old yet, and go on as usual when it comes free. If it does
+  not, they end with the same refusal and code 2, and change nothing. It names the runner and says
+  that the file is locked by it or by another `ofs` process that hangs, because the lock does not tell
+  whose it is: end the process that hangs by hand, then run `ofs start`. When no runner is there, it
+  says so and names none. A build that first has to add a table to `runtime.db` waits five seconds
+  only.
 - Without a runner it just starts. With `--drain` it ends only once the old runner has ended too.
 - While both are alive, [`ofs status`](#ofs-status---json) and the control room's top bar say that one
   hands over and how many steps it still has. `ofs stop` and `ofs stop --now` ask both and wait for

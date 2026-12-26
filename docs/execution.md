@@ -2463,7 +2463,8 @@ running steps. It keeps a row of its own beside the lock, with its heartbeat, un
 - **When a runner is silent**, its process being there with a heartbeat over a minute old, it is not
   taken for gone: after a sleep it goes on where it was. A start waits for its next heartbeat, for
   the time of two (half a minute). Then it is a live runner like any other; if none comes, the start
-  is refused. So two runners never both start steps. Only when the process with its id began after
+  is refused. So two runners never both start steps. When a process that hangs keeps `runtime.db`
+  locked, a start waits for the lock within the same time and is then refused with code 2 too. Only when the process with its id began after
   its last heartbeat (another program has the id by now) is the runner gone. A runner that is
   silent while it hands over is still asked by `ofs stop`, and the new one does not wait for what it
   does beside its tasks.
