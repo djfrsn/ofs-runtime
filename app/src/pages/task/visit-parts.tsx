@@ -1,7 +1,7 @@
 /** The card of what one visit did: its checks, the requests it made, its commits, its turns, its review. */
 import { RanOn } from "../../kit/agent-mark.tsx";
 import { useState } from "react";
-import { moneyText } from "../../kit/format.ts";
+import { moneyText, tokensText } from "../../kit/format.ts";
 import {
   AllowedLine,
   CardLink,
@@ -21,12 +21,8 @@ import {
 import { Markdown } from "../../markdown.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import type { VisitDepthData } from "./depth-reads.ts";
-import {
-  clockText,
-  shortCommit,
-  tokensText,
-  usageText,
-} from "./event-words.ts";
+import { PAUSED } from "../../data/doing.ts";
+import { clockText, shortCommit, usageText } from "./event-words.ts";
 import { taskPlaceAddress } from "./place.ts";
 import { useEventText } from "./visit-reads.ts";
 import { durationText } from "./words.ts";
@@ -285,6 +281,8 @@ function OneTurn(props: {
   readonly at: number;
   /** Its reply is shown from the start. */
   readonly open: boolean;
+  /** What is said of it while it has no end. */
+  readonly going: string;
 }) {
   const { turn, at } = props;
   const [shown, setShown] = useState<"prompt" | "reply" | undefined>(
@@ -305,7 +303,7 @@ function OneTurn(props: {
       text={[
         TURN_KIND.get(turn.kind) ?? turn.kind,
         `attempt ${turn.attempt}`,
-        turn.endedAt === undefined ? "still going" : undefined,
+        turn.endedAt === undefined ? props.going : undefined,
       ]
         .filter((part) => part !== undefined)
         .join(" · ")}
@@ -333,8 +331,9 @@ function OneTurn(props: {
   );
 }
 
-function Turns({ task, depth }: Props) {
+function Turns({ task, depth, paused }: Props) {
   const { turns } = depth;
+  const going = paused ? PAUSED.word.toLowerCase() : "still going";
   // What the visit came to is in the last reply; one still being written has no text yet.
   const last = turns.findLast((turn) => turn.event !== undefined);
   const running = turns.some((turn) => turn.endedAt === undefined);
@@ -352,7 +351,7 @@ function Turns({ task, depth }: Props) {
       title="Turns"
       count={turns.length}
       beside={
-        [usage, cost, running ? "1 still going" : undefined]
+        [usage, cost, running ? `1 ${going}` : undefined]
           .filter(Boolean)
           .join(" · ") || undefined
       }
@@ -366,6 +365,7 @@ function Turns({ task, depth }: Props) {
           turn={turn}
           at={at + 1}
           open={turn === last}
+          going={going}
         />
       ))}
     </VisitFold>
@@ -423,6 +423,8 @@ interface Props {
   readonly factory: string;
   readonly task: string;
   readonly depth: VisitDepthData;
+  /** Its runner is stopped: a turn without an end does not go on. */
+  readonly paused: boolean;
 }
 
 export const VisitDid = (props: Props) => (

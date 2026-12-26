@@ -123,9 +123,7 @@ test("pictures of a task without a sheet are switched off, and the sheet that is
 
 test("a review that was skipped is no page: the list has none, and its address says so", async () => {
   await open("made-none");
-  expect(panel().textContent).toBe(
-    "Nothing yet. The pull request and any documents a stage saves show up here.",
-  );
+  expect(panel().textContent).toBe("No artifacts");
   expect(screen.queryByRole("tab", { name: "Timeline" })).toBeNull();
   const shown = screen.getByRole("region", { name: "Review" });
   expect(shown.textContent).toContain("This task has no review.");

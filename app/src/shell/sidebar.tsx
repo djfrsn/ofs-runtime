@@ -3,6 +3,7 @@
  * here. Collapsed, it is a rail with an icon for the Dashboard and one for each factory.
  */
 import { useRef } from "react";
+import { PAUSED } from "../data/doing.ts";
 import type { FrameData, RecentTask } from "../data/reads.ts";
 import { titledOf } from "../data/title.ts";
 import { Icon } from "../kit/icon.tsx";
@@ -181,11 +182,14 @@ const STATES = new Map<string, readonly [Mark, string]>([
 
 const BY_HAND: readonly [Mark, string] = ["done", "Finished by hand"];
 
+const NOT_RUN: readonly [Mark, string] = ["idle", PAUSED.word];
+
 /** One a person landed is finished, as the list of tasks and its own page have it. */
-const stateOf = ({ status, finishedByHand }: RecentTask) =>
-  finishedByHand === undefined
-    ? (STATES.get(status) ?? (["idle", status] as const))
-    : BY_HAND;
+function stateOf({ status, finishedByHand, paused }: RecentTask) {
+  if (finishedByHand !== undefined) return BY_HAND;
+  if (paused === true) return NOT_RUN;
+  return STATES.get(status) ?? (["idle", status] as const);
+}
 
 function Recents({ frame }: { readonly frame: FrameData | undefined }) {
   return (

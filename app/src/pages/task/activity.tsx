@@ -12,6 +12,7 @@ import {
 } from "../../kit/activity.tsx";
 import { Switch } from "../../kit/choice.tsx";
 import { Choices } from "../../kit/choices.tsx";
+import { isPaused } from "../../data/doing.ts";
 import { useServices } from "../../shell/services.ts";
 import { ActivityList } from "./activity-list.tsx";
 import {
@@ -161,7 +162,7 @@ export function VisitActivity(props: ActivityProps) {
   return (
     <Activity
       title="Activity"
-      live={counted?.live === true}
+      live={counted?.live === true && !isPaused(task)}
       control={
         <Switch
           label="Runtime steps"

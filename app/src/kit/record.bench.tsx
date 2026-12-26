@@ -19,7 +19,6 @@ import {
   SideCard,
   SideTabs,
 } from "./record.tsx";
-import { Link } from "./link.tsx";
 import { PathList, type PathStep } from "./path-list.tsx";
 import type { Rename } from "./record-name.tsx";
 import { LONG, TASKS, TITLES, UNBROKEN } from "./samples.ts";
@@ -95,10 +94,7 @@ function PathToOpen({ name }: { readonly name: string }) {
     }),
   });
   return (
-    <SideCard
-      title={name}
-      way={<Link small text="Open blueprint" to={TASKS} />}
-    >
+    <SideCard title={name} to={TASKS}>
       <PathList
         where="at review"
         steps={[

@@ -1,5 +1,5 @@
 /**
- * "Path through the blueprint" on the page of a task, in a real browser over the made-up server: a
+ * "Stages" on the page of a task, in a real browser over the made-up server: a
  * press on a step opens its stage in the timeline, in view, and a second one takes it away, by the
  * pointer and by the keyboard; the folded path; its sizes in a wide window and in a phone's; and
  * the contrast of an opened step in both schemes. Pictures of each go to
@@ -31,12 +31,12 @@ const WIDE = { width: 1332, height: 900 };
 const PHONE = { width: 390, height: 844 };
 
 const step = (page: Page, name: RegExp) =>
+  page.getByRole("region", { name: "Stages" }).getByRole("button", { name });
+/** The rows in the timeline that stand open, of the stage a step is of. */
+const opened = (page: Page, stage: string) =>
   page
-    .getByRole("region", { name: "Path through the blueprint" })
-    .getByRole("button", { name });
-/** The rows in the timeline that stand open. */
-const opened = (page: Page) =>
-  page.locator('.ofs-stages .ofs-stage-row[aria-expanded="true"]');
+    .locator('.ofs-stages .ofs-stage-row:has([aria-expanded="true"])')
+    .filter({ hasText: stage });
 
 async function shoot(page: Page, name: string) {
   mkdirSync(SHOTS, { recursive: true });
@@ -59,13 +59,13 @@ describe("a press on a step of the path", () => {
         const review = step(page, /^Review/);
         await review.click();
         await settled(page);
-        await expect.poll(() => opened(page).count()).toBe(2);
-        const box = await opened(page).first().boundingBox();
+        await expect.poll(() => opened(page, "Review").count()).toBe(2);
+        const box = await opened(page, "Review").first().boundingBox();
         expect(box?.y).toBeGreaterThanOrEqual(0);
         expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(size.height);
         await shoot(page, `opened-${name}`);
         await review.click();
-        await expect.poll(() => opened(page).count()).toBe(0);
+        await expect.poll(() => opened(page, "Review").count()).toBe(0);
         expect(
           await page
             .locator(".ofs-stages .ofs-stage-name", { hasText: "Review" })
@@ -81,15 +81,15 @@ describe("a press on a step of the path", () => {
   it("by the keyboard the same: Enter opens, Enter again takes away, and the step keeps the focus and its ring", async () => {
     await at("path-sent-back", WIDE, async (page) => {
       const plan = step(page, /^Plan/);
-      await page.getByRole("link", { name: /^Open blueprint/ }).focus();
+      await page.getByRole("link", { name: "Stages" }).focus();
       await page.keyboard.press("Tab");
       await expectRing(plan, page);
       await page.keyboard.press("Enter");
-      await expect.poll(() => opened(page).count()).toBe(1);
+      await expect.poll(() => opened(page, "Plan").count()).toBe(1);
       expect(await plan.getAttribute("aria-expanded")).toBe("true");
       await shoot(page, "focus");
       await page.keyboard.press("Enter");
-      await expect.poll(() => opened(page).count()).toBe(0);
+      await expect.poll(() => opened(page, "Plan").count()).toBe(0);
       await expectRing(plan, page);
     });
   });

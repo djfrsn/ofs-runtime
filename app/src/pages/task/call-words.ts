@@ -92,7 +92,7 @@ interface TurnWords {
   readonly end: string;
 }
 
-/** `now` is there while the turn runs. */
+/** `now` is there while the turn runs; one that runs without it has no runner. */
 export function turnWords(
   turn: TurnData,
   visits: TaskData["stageVisits"],
@@ -115,7 +115,10 @@ export function turnWords(
     summaryOf(turn, visits) ?? (TURN_KIND.get(turn.kind) ?? turn.kind) + again;
   if (turn.endedAt === undefined)
     return {
-      words: [name, { text: " · stopped before it ended" }],
+      words: [
+        name,
+        { text: turn.running ? " · paused" : " · stopped before it ended" },
+      ],
       end: calls,
     };
   return {

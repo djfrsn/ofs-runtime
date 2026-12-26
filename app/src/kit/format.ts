@@ -23,6 +23,14 @@ const WHOLE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 export const moneyOf = (usd: number) =>
   `$${(Math.abs(usd) >= 100 ? WHOLE : MONEY).format(usd)}`;
 
+const MILLION = 1_000_000;
+
+/** `12.57m`, `128k`, `140`: a count of tokens. What rounds to a million is one, not `1000k`. */
+export function tokensText(count: number): string {
+  if (count >= MILLION - 500) return `${(count / MILLION).toFixed(2)}m`;
+  return count >= 1000 ? `${Math.round(count / 1000)}k` : String(count);
+}
+
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;

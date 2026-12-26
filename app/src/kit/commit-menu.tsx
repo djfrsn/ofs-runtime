@@ -6,13 +6,12 @@
 import { Popover } from "@base-ui/react/popover";
 import { type ReactNode, useId, useState } from "react";
 import { Button } from "./button.tsx";
-import { useCopy } from "./command.tsx";
 import "./commit-menu.css";
 import { LineCounts, type Lines } from "./commits.tsx";
+import { CopyButton } from "./copy-button.tsx";
 import { Badge } from "./pill.tsx";
 import { addressOf } from "./place.ts";
 import { RecordIcon } from "./record-icon.tsx";
-import { Swap } from "./swap.tsx";
 
 /** The rows of the list. */
 export const CommitRows = (props: { readonly children?: ReactNode }) => (
@@ -89,32 +88,6 @@ export const PushedCommit = (props: CommitFacts & { readonly url: string }) => (
   </li>
 );
 
-const COPY = [
-  { id: "rest", label: "Copy" },
-  { id: "copied", label: "Copied" },
-  { id: "refused", label: "Not copied" },
-];
-const COPY_SPOKEN = {
-  rest: "",
-  copied: "Copied",
-  refused: "Not copied. Select the id and copy it by hand.",
-};
-
-function CopyId({ id }: { readonly id: string }) {
-  const [said, copy] = useCopy(id);
-  return (
-    <>
-      <Button look="link" onClick={copy}>
-        <Swap shown={said} choices={COPY} />
-        <span className="kit-spoken"> the commit's id</span>
-      </Button>
-      <span role="status" className="kit-spoken">
-        {COPY_SPOKEN[said]}
-      </span>
-    </>
-  );
-}
-
 /** The paths a commit changed, behind the words that ask for them. */
 function CommitFiles(props: {
   readonly paths: readonly string[];
@@ -189,7 +162,7 @@ export function LocalCommit(
             <dt>Commit</dt>
             <dd>
               <code title={props.whole}>{props.id}</code>{" "}
-              <CopyId id={props.whole} />
+              <CopyButton text={props.whole} of="the commit's id" />
             </dd>
             {props.made !== undefined && (
               <>

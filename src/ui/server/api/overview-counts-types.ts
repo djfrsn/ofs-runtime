@@ -13,7 +13,10 @@ export interface ListedCounts {
   waiting: string[];
   /** At a gate that is answered, until a runner takes them; under the same tab as `waiting`. */
   answered: string[];
+  /** Those a runner has. */
   running: string[];
+  /** Under way when their runner stopped, and nothing runs them now; under the same tab as `running`. */
+  paused: string[];
   /** Between two runs of a command, or until a usage limit resets; under the same tab as `running`. */
   retrying: string[];
   /** Of those, what the ones that wait for a usage limit say, each line once: which limit, until when. */

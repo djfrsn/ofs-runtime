@@ -57,27 +57,42 @@ interface TimelineProps {
 function Listed(props: {
   readonly entry: Entry;
   readonly shown: readonly Placed[];
+  readonly shows: Shows;
   readonly task: TaskData;
   readonly now: string;
-  readonly newest: boolean;
   readonly stages: ShownStages;
 }) {
-  const { entry, shown, task, now, newest, stages } = props;
+  const { entry, shown, shows, task, now, stages } = props;
   const n = visitOf(entry);
-  if (n === undefined || !stages.isOpen(n))
+  const newest = entry.id === shows.newest;
+  if (n === undefined)
     return <Row entry={entry} task={task} now={now} newest={newest} />;
-  const stage = task.stageVisits[n - 1]?.stage ?? "";
-  const isFirst =
-    shown.find((one) => visitOf(one.entry) === n)?.entry === entry;
+  const { stage = "", worker } = task.stageVisits[n - 1] ?? {};
+  const opened = stages.isOpen(n);
+  const ofVisit = shown.filter((one) => visitOf(one.entry) === n);
+  const close = () => stages.close(n, `path/${stage}`);
+  // The newest row is open by itself, and so is the visit it is of until a person closes that.
+  const open =
+    opened ||
+    (!stages.isShut(n) && ofVisit.some((one) => one.entry.id === shows.newest));
+  const stays = n >= shows.from;
+  const fold = {
+    open,
+    onPress: () =>
+      stays ? stages.turn(n, !open) : opened ? close() : stages.press([n]),
+  };
   return (
     <>
-      {isFirst && <StagePlace id={visitPlaceId(n)} />}
+      {opened && ofVisit[0]?.entry === entry && (
+        <StagePlace id={visitPlaceId(n)} />
+      )}
       <Row
         entry={entry}
         task={task}
         now={now}
-        newest={newest}
-        onClose={() => stages.close(n, `path/${stage}`)}
+        newest={newest && !stages.isShut(n)}
+        {...(opened && { onClose: close })}
+        {...((opened || worker !== undefined) && { fold })}
       />
     </>
   );
@@ -92,6 +107,7 @@ function Rows(
   const { task, blueprint, placed, shows, now, stages } = props;
   const oneColumn = useOneColumn();
   const { shown, earlier } = splitAt(placed, shows.from, stages);
+  const listed = { shown, shows, task, now, stages };
   const steps = new Set(earlier.map(({ visit }) => visit)).size;
   return (
     <StageList label="What happened, stage by stage">
@@ -102,26 +118,12 @@ function Rows(
           text={`${steps.toLocaleString("en-US")} ${steps === 1 ? "step" : "steps"} completed`}
         >
           {earlier.map(({ entry }) => (
-            <Row
-              key={entry.id}
-              entry={entry}
-              task={task}
-              now={now}
-              newest={false}
-            />
+            <Listed key={entry.id} entry={entry} {...listed} />
           ))}
         </StagesBefore>
       )}
       {shown.map(({ entry }) => (
-        <Listed
-          key={entry.id}
-          entry={entry}
-          shown={shown}
-          task={task}
-          now={now}
-          newest={entry.id === shows.newest}
-          stages={stages}
-        />
+        <Listed key={entry.id} entry={entry} {...listed} />
       ))}
     </StageList>
   );

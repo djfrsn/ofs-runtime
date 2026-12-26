@@ -1,7 +1,7 @@
 // @module-tag ordinary
 /** Each state of a task in words, and that nothing is said that the server does not say. */
 import { expect, test } from "vitest";
-import { nowWords } from "./doing.ts";
+import { isPaused, nowWords } from "./doing.ts";
 import { Doing, type DoingData, type StandingTask } from "./doing-facts.ts";
 import { timeText } from "../kit/format.ts";
 
@@ -236,8 +236,23 @@ test("queued stands alone, or says that no runner is there", () => {
   expect(doing({ kind: "offline" })).toEqual({
     tone: "warn",
     icon: "offline",
-    state: "Stopped",
+    state: "Paused",
+    detail: "The runner is stopped. It goes on from its last saved step.",
     now: "Runner offline",
+  });
+});
+
+test("without a runner only what was running is paused: what waits or is held keeps its state", () => {
+  const offline = { kind: "offline" } as const;
+  expect(isPaused({ status: "running", doing: offline })).toBe(true);
+  expect(isPaused({ status: "running" })).toBe(false);
+  expect(
+    isPaused({ status: "running", doing: offline, holds: [{ message: "" }] }),
+  ).toBe(false);
+  for (const status of ["queued", "waiting_gate", "waiting_retry"])
+    expect(isPaused({ status, doing: offline })).toBe(false);
+  expect(doing(offline, { status: "waiting_retry" })).toMatchObject({
+    state: "Waiting to run again",
   });
 });
 

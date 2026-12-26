@@ -12,7 +12,7 @@ import type { TaskRowView } from "../../../../src/ui/server/api-types.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { tasksPath } from "./reads.ts";
-import { answerOf, EACH, FACTORY } from "./seed.ts";
+import { answerOf, EACH, FACTORY, RUNNER_STOPPED } from "./seed.ts";
 import { STANDING } from "./seed-board.ts";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -185,4 +185,12 @@ test("while the pointer is at the board a card says what is new where it stood, 
   await pass();
   expect(column("Implement")).toEqual([]);
   expect(column("Review")).toEqual(["search-index"]);
+});
+
+test("a task whose runner is stopped is paused on its card too, and none says that it runs", async () => {
+  await open("tasks", [BOARD], RUNNER_STOPPED);
+  const card = screen.getByRole("link", { name: /^search-index/ });
+  expect(card.dataset["mark"]).toBe("paused");
+  expect(card.textContent).toContain("Paused");
+  expect(board()?.textContent).not.toMatch(/Running|No runner/);
 });

@@ -153,6 +153,7 @@ test("the usage limits that tasks wait for are said beside their number, each on
     waiting: [],
     answered: [],
     running: [],
+    paused: [],
     retrying: ["t-1", "t-2"],
     limits: [limit],
     queued: 0,

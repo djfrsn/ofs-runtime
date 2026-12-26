@@ -264,7 +264,9 @@ export const NO_TASK_NO_RUNNER = answers(answerOf([], { runtimeAlive: false }));
 /** Tasks that were running when the runner stopped. */
 export const RUNNER_STOPPED = answers(
   answerOf(
-    EACH.filter(({ status }) => status === "running" || status === "queued"),
+    EACH.filter(
+      ({ status }) => status === "running" || status === "queued",
+    ).map((one) => ({ ...one, doing: { kind: "offline" as const } })),
     { runtimeAlive: false },
   ),
 );

@@ -4,6 +4,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
+import { PAUSED } from "../../data/doing.ts";
 import { Content, Empty } from "../../kit/data-state.tsx";
 import { Link } from "../../kit/link.tsx";
 import { StatusPill } from "../../kit/pill.tsx";
@@ -56,6 +57,7 @@ const PILL: Readonly<Record<StageEnd, readonly [State, string] | undefined>> = {
   done: ["ok", "Completed"],
   fail: ["fail", "Failed"],
   run: ["run", "Running"],
+  paused: ["warn", PAUSED.word],
   wait: ["warn", "Waiting on you"],
   held: ["held", "Held"],
   stopped: ["held", "Stopped"],
@@ -105,6 +107,7 @@ function HeadOfVisit(
           <StatusPill
             state={pill[0]}
             word={pill[1]}
+            detail={end === "paused" ? PAUSED.detail : undefined}
             mark="dot"
             live={end === "run"}
           />
@@ -147,6 +150,7 @@ function Did(props: {
   readonly factory: string;
   readonly task: string;
   readonly depth: Depth;
+  readonly paused: boolean;
 }) {
   if (props.depth === undefined) return null;
   if (props.depth === null)
@@ -156,7 +160,12 @@ function Did(props: {
       </VisitCard>
     );
   return (
-    <VisitDid factory={props.factory} task={props.task} depth={props.depth} />
+    <VisitDid
+      factory={props.factory}
+      task={props.task}
+      depth={props.depth}
+      paused={props.paused}
+    />
   );
 }
 
@@ -179,7 +188,7 @@ function Visit(
     n === undefined ? "idle" : (visitEnds(task, now)[n - 1] ?? "idle");
   // What is going on comes first while the stage runs, and what it came to once it has ended. As
   // the page was opened: nothing changes places under a person who watches it end.
-  const [activityFirst] = useState(end === "run");
+  const [activityFirst] = useState(end === "run" || end === "paused");
   if (n !== undefined && visit === undefined)
     return (
       <Empty
@@ -228,7 +237,12 @@ function Visit(
             end={end}
           />
           {activityFirst && activity}
-          <Did factory={factory} task={task.id} depth={depth} />
+          <Did
+            factory={factory}
+            task={task.id}
+            depth={depth}
+            paused={end === "paused"}
+          />
           {!activityFirst && depth !== undefined && activity}
         </VisitMain>
       )}

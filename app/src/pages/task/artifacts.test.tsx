@@ -155,9 +155,7 @@ test("without a pull request the files are those the commits name, with no lines
 
 test("the tab is on for a task with nothing yet, and says what will stand there", async () => {
   await open("documents-none");
-  expect(panel().textContent).toBe(
-    "Nothing yet. The pull request and any documents a stage saves show up here.",
-  );
+  expect(panel().textContent).toBe("No artifacts");
 });
 
 test("a document's line says what it is, whose it is, and its version from the second on", () => {

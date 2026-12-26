@@ -5,6 +5,7 @@ import {
   EventLine,
   GateLine,
   StageCard,
+  type StageFold,
   StageRow,
 } from "../../kit/stage-list.tsx";
 import { Markdown } from "../../markdown.tsx";
@@ -19,7 +20,7 @@ import { NearMatchRow } from "./looks-finished.tsx";
 import type { TaskData } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
 import { StageSays } from "./stage-now.tsx";
-import { Worked, Workers } from "./stage-open.tsx";
+import { threadOf, Worked, Workers } from "./stage-open.tsx";
 import { SettledRow, StepIn } from "./stepped-in.tsx";
 
 /** An entry that is one line, or a message: all of it is in the entry. */
@@ -92,8 +93,10 @@ export function Row(props: {
   readonly newest: boolean;
   /** The row is of a stage that was opened: what closes that. */
   readonly onClose?: (() => void) | undefined;
+  /** Whether the stage it is of is open, and what a press on the stage's row does. */
+  readonly fold?: StageFold | undefined;
 }) {
-  const { entry, task, now, newest, onClose } = props;
+  const { entry, task, now, newest, onClose, fold } = props;
   const open = newest || onClose !== undefined;
   // What a row begins with it has again when that changes: open as the newest, closed after that.
   const key = String(open);
@@ -112,7 +115,8 @@ export function Row(props: {
           end={entry.end}
           look={stageLook(entry.name)}
           risk={entry.risk}
-          onClose={onClose}
+          to={threadOf(task, entry.n)}
+          fold={fold}
         />
       );
     case "workers":

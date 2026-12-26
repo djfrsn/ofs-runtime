@@ -2,7 +2,8 @@
  * What a record waits for a person to say, in the place where a message is written: the question,
  * what is known about it as rows that open, and at its foot the answers. The head and the foot are
  * always in sight. An opened row makes the box higher, up to a part of the window; then the rows
- * scroll between the two.
+ * scroll between the two. On a phone the rows are behind one press, so that what the question is
+ * about has room over it.
  */
 import {
   type MouseEvent,
@@ -10,6 +11,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
 } from "react";
 import { useDraft } from "./draft.ts";
 import { FoldEnd, LineFold } from "./line-fold.tsx";
@@ -68,6 +70,7 @@ export function Question(props: {
   const { hidden = false, focused = false } = props;
   const box = useRef<HTMLElement>(null);
   const area = useRef<HTMLDivElement>(null);
+  const [details, setDetails] = useState(false);
   useEffect(() => {
     if (focused && !hidden) box.current?.focus({ preventScroll: true });
   }, [focused, hidden]);
@@ -96,7 +99,23 @@ export function Question(props: {
           </span>
         )}
       </div>
-      <div ref={area} className="ofs-question-rows" onClick={press}>
+      <button
+        type="button"
+        className="ofs-question-details"
+        aria-expanded={details}
+        aria-controls={`${id}-rows`}
+        onClick={() => setDetails(!details)}
+      >
+        <RecordIcon name="more" />
+        Details
+      </button>
+      <div
+        ref={area}
+        id={`${id}-rows`}
+        className="ofs-question-rows"
+        data-open={details || undefined}
+        onClick={press}
+      >
         {props.children}
       </div>
       {props.refused !== undefined && (

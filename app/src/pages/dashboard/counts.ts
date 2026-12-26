@@ -2,6 +2,7 @@
  * The counts of a factory's card, each with the address of the list it counts: the factory's Tasks
  * page with that state chosen. The server counts as that page lists (`listed`), so the two agree.
  */
+import { PAUSED } from "../../data/doing.ts";
 import type { StateCount } from "../../kit/state-counts.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import {
@@ -31,6 +32,7 @@ interface Counted {
   readonly waiting: Tasks;
   readonly answered: Tasks;
   readonly running: Tasks;
+  readonly paused: Tasks;
   readonly retrying: Tasks;
   readonly queued: Tasks;
   readonly blocked: Tasks;
@@ -48,6 +50,7 @@ function countedOf(
       waiting: named(listed.waiting),
       answered: named(listed.answered),
       running: named(listed.running),
+      paused: named(listed.paused ?? []),
       retrying: named(listed.retrying),
       queued: { count: listed.queued },
       blocked: { count: listed.blocked },
@@ -58,6 +61,7 @@ function countedOf(
     waiting: { count: openGates },
     answered: { count: counts.waiting_gate - atOpenGate },
     running: { count: counts.running },
+    paused: named([]),
     retrying: { count: counts.waiting_retry },
     queued: { count: counts.queued },
     blocked: { count: undefined },
@@ -69,7 +73,7 @@ function countedOf(
 /**
  * The seven the design has, zeros too. A task may be in a state it has no place for: at a gate that is
  * answered, until a runner takes it, or between two runs of a command that waits. Those are added
- * when there are any.
+ * when there are any. Where every task under way is paused, that is said in the place of Running.
  */
 export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
   const of = countedOf(card, waiting);
@@ -81,14 +85,34 @@ export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
         filtersSearch({ ...NO_FILTERS, tab, ...more }),
     }) as const;
   /**
-   * Of two states under one tab: that tab, narrowed to the tasks counted while it has others too.
+   * Of the states under one tab: that tab, narrowed to the tasks counted while it has others too.
    * No address lists none of them, so a zero beside others leads nowhere.
    */
-  const shared = (tab: TabId, { count, ids = [] }: Tasks, other: Tasks) => {
-    if ((other.count ?? 0) <= 0) return list(tab);
+  const shared = (
+    tab: TabId,
+    { count, ids = [] }: Tasks,
+    ...others: Tasks[]
+  ) => {
+    if (others.every((other) => (other.count ?? 0) <= 0)) return list(tab);
     return count === 0 ? undefined : list(tab, { ids });
   };
+  const paused: StateCount = {
+    state: "none",
+    label: PAUSED.word,
+    detail: PAUSED.detail,
+    count: of.paused.count,
+    to: shared("running", of.paused, of.running, of.retrying),
+  };
+  const running: StateCount = {
+    state: "run",
+    label: "Running",
+    count: of.running.count,
+    to: shared("running", of.running, of.paused, of.retrying),
+  };
+  // Without an `ofs start` one task may be paused while an `ofs run` in a terminal has another.
+  const isAllPaused = of.running.count === 0 && (of.paused.count ?? 0) > 0;
   const more: StateCount[] = [
+    ...(isAllPaused ? [] : [paused]),
     {
       state: "none",
       label: "At an answered gate",
@@ -99,7 +123,7 @@ export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
       state: "run",
       label: "Retrying",
       count: of.retrying.count,
-      to: shared("running", of.retrying, of.running),
+      to: shared("running", of.retrying, of.running, of.paused),
     },
   ];
   return [
@@ -109,12 +133,7 @@ export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
       count: of.waiting.count,
       to: shared("waiting_gate", of.waiting, of.answered),
     },
-    {
-      state: "run",
-      label: "Running",
-      count: of.running.count,
-      to: shared("running", of.running, of.retrying),
-    },
+    isAllPaused ? paused : running,
     {
       state: "none",
       label: "Queued",

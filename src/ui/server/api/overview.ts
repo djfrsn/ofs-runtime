@@ -267,6 +267,8 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
   const looksFinished: LooksFinishedView[] = [];
   const factories: FactoryCardView[] = [];
   let queued = 0;
+  const machine = home.machine();
+  const runtimeAlive = machine.runtimeProcess?.alive ?? false;
   for (const entry of home.factories()) {
     const store = home.store(entry);
     const index = ctx.index(entry);
@@ -313,12 +315,16 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
       name: entry.name,
       repositories: home.repositories(entry),
       counts,
-      listed: listedCounts(store, {
-        atOpenGate: new Set(open.map(({ taskId }) => taskId)),
-        blocked: new Set(open.filter(needsDecision).map((g) => g.taskId)),
-        everHeld: readEverHeld(store).keys(),
-        byHand,
-      }),
+      listed: listedCounts(
+        store,
+        {
+          atOpenGate: new Set(open.map(({ taskId }) => taskId)),
+          blocked: new Set(open.filter(needsDecision).map((g) => g.taskId)),
+          everHeld: readEverHeld(store).keys(),
+          byHand,
+        },
+        () => runtimeAlive,
+      ),
       openGates: open.length,
       cost: { today: cost(ranges.today), week: cost(ranges.week) },
       completedWeek: completedIn(index, ranges.week, byHand),
@@ -348,13 +354,12 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
   gates.sort((a, b) => a.openedAt.localeCompare(b.openedAt));
   failed.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
   held.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
-  const machine = home.machine();
   return {
     now: ctx.nowIso(),
     machine: {
       slotsUsed: machine.slots.length,
       limit: machine.limit,
-      runtimeAlive: machine.runtimeProcess?.alive ?? false,
+      runtimeAlive,
     },
     gates,
     failed,

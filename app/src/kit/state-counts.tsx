@@ -10,6 +10,8 @@ export interface StateCount {
   /** `none` is what waits for its turn, `blocked` what cannot go on. */
   readonly state: State | "none" | "blocked";
   readonly label: string;
+  /** What the label means, as its title. */
+  readonly detail?: string | undefined;
   /** Undefined where nobody can say. */
   readonly count: number | undefined;
   /** The list of what is counted; without it the count is text. */
@@ -54,7 +56,7 @@ export function StateCounts(props: {
         {props.counts.map((one) => {
           const address = one.to === undefined ? undefined : addressOf(one.to);
           return (
-            <li key={one.label} className="ofs-counts-one">
+            <li key={one.label} className="ofs-counts-one" title={one.detail}>
               {one.notBuilt === true ? (
                 <Tooltip text="Not built yet" within={beside}>
                   <button

@@ -73,6 +73,9 @@ describe("the lists of a task's page", () => {
             expect(await axeFinds(page)).toEqual([]);
             expect(await wider(page)).toEqual([]);
             await openEarlier(page);
+            // On a phone what is known of a question is behind one press.
+            const details = page.getByRole("button", { name: "Details" });
+            if (await details.isVisible()) await details.click();
             const lines = page.locator(
               ".ofs-line-fold-line > button[aria-expanded=false]:not([aria-disabled])",
             );

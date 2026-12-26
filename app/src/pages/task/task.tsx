@@ -7,6 +7,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { flushSync } from "react-dom";
+import { isPaused } from "../../data/doing.ts";
 import { Command } from "../../kit/command.tsx";
 import { listedName } from "../../data/listed-tasks.ts";
 import { itemWord } from "../../data/start.ts";
@@ -19,6 +20,7 @@ import { Tabs } from "../../kit/tabs.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { StartRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
+import { useWithRunner } from "../../shell/standing.ts";
 import type { PageProps } from "../registry.ts";
 import type { TaskCheckpointsData } from "./checkpoint-read.ts";
 import {
@@ -38,6 +40,7 @@ import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
 import { guaranteeRows } from "./guarantees.tsx";
 import {
+  atRest,
   messageRows,
   type MessagesData,
   messagesQuery,
@@ -167,6 +170,27 @@ const hasEndToSay = (task: TaskData): boolean =>
   task.finishedByHand !== undefined ||
   (task.status === "completed" && task.nothingDelivered !== undefined);
 
+/** Nothing works on it, or will, until a runner is started. */
+const lacksRunner = (task: TaskData) =>
+  isPaused(task) || (task.status === "queued" && !task.runtimeAlive);
+
+const NoRunner = ({ task }: { readonly task: TaskData }) => (
+  <Strip
+    {...(isPaused(task)
+      ? {
+          label: "The runner is stopped",
+          title: "The runner is stopped.",
+          text: "The task goes on from its last saved step.",
+        }
+      : {
+          label: "The runner is offline",
+          title: "The local runner is offline.",
+          text: "Queued tasks start as soon as it is back.",
+        })}
+    action={<StartRunner look="primary" />}
+  />
+);
+
 function Whole(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
@@ -190,7 +214,6 @@ function Whole(props: {
     show: toTimeline,
   });
   const oneColumn = useOneColumn();
-  const queued = task.status === "queued";
   const { delivery } = task;
   return (
     <Record
@@ -198,13 +221,8 @@ function Whole(props: {
       over={
         hasEndToSay(task) ? (
           <Over task={task} now={now} />
-        ) : queued && !task.runtimeAlive ? (
-          <Strip
-            label="The runner is offline"
-            title="The local runner is offline."
-            text="Queued tasks start as soon as it is back."
-            action={<StartRunner look="primary" />}
-          />
+        ) : lacksRunner(task) ? (
+          <NoRunner task={task} />
         ) : undefined
       }
       close={
@@ -342,6 +360,29 @@ function useReads(factory: string, id: string) {
   return { task, map, course, evidence, messages, waiting };
 }
 
+/** The task with its runner as it is now, on its own page or on that of one of its visits. */
+function Found({
+  place,
+  ...reads
+}: Parameters<typeof Whole>[0] & { readonly place: PageProps }) {
+  const { blueprint, now } = reads;
+  const task = useWithRunner(reads.task, now);
+  const paused = isPaused(task);
+  const beganAt = task.turnInProgress?.startedAt;
+  const messages = useMemo(
+    () => (paused ? atRest(reads.messages, beganAt) : reads.messages),
+    [paused, beganAt, reads.messages],
+  );
+  return (
+    <VisitPage place={place} task={task} blueprint={blueprint} now={now}>
+      <LooksFinishedFirst task={task}>
+        {/* What a person opened or wrote is of its task: the page of another starts without it. */}
+        <Whole {...reads} key={task.id} task={task} messages={messages} />
+      </LooksFinishedFirst>
+    </VisitPage>
+  );
+}
+
 export function Page(props: PageProps) {
   const { factory, task: id = "" } = props;
   const { task, map, course, evidence, messages, waiting } = useReads(
@@ -384,25 +425,15 @@ export function Page(props: PageProps) {
           : { kind: "ready" }
       }
     >
-      <VisitPage
+      <Found
         place={props}
         task={task.data.task}
         blueprint={map.data ?? null}
+        course={course.data ?? NO_COURSE}
+        evidence={evidence.data ?? null}
+        messages={messages.data ?? NO_MESSAGES}
         now={task.data.now}
-      >
-        <LooksFinishedFirst task={task.data.task}>
-          <Whole
-            // What a person opened or wrote is of its task: the page of another starts without it.
-            key={task.data.task.id}
-            task={task.data.task}
-            blueprint={map.data ?? null}
-            course={course.data ?? NO_COURSE}
-            evidence={evidence.data ?? null}
-            messages={messages.data ?? NO_MESSAGES}
-            now={task.data.now}
-          />
-        </LooksFinishedFirst>
-      </VisitPage>
+      />
     </Content>
   );
 }

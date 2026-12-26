@@ -1,7 +1,8 @@
 /** The rules of the list, each alone: the tab of a task, what its row says, what the filters leave. */
-import { startKey } from "../../data/start.ts";
 import { expect, test } from "vitest";
+import { PAUSED } from "../../data/doing.ts";
 import { madeUpCost, madeUpId } from "../../data/made-up.ts";
+import { startKey } from "../../data/start.ts";
 import { type Filters, NO_FILTERS } from "./filters.ts";
 import {
   automationsOf,
@@ -318,9 +319,12 @@ test("a failed task with no stage and no reason says so", () => {
   });
 });
 
-test("a task that was running when the runner stopped says that no runner has it", () => {
-  const stopped = listOf(dataOf(RUNNER_STOPPED));
-  expect(rowOf("t-run", stopped).pill).toMatchObject({ word: "No runner" });
+test("a task that was running when the runner stopped is paused, and its mark is not of one that runs", () => {
+  expect(rowOf("t-run", listOf(dataOf(RUNNER_STOPPED)))).toMatchObject({
+    mark: "paused",
+    state: "Paused",
+    pill: PAUSED,
+  });
   const waits = task({ status: "waiting_retry" });
   const [one] = listOf({ ...EACH, tasks: [waits] });
   expect(one?.row.pill?.detail).toBe(

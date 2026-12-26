@@ -61,7 +61,7 @@ test.each([
   ["held", "4be19c · older than the present files (a07d33)"],
   [
     "failed",
-    "unit-tests failed in Unit tests9m agoReasonThe check unit-tests failed 3 times.",
+    "unit-tests failed in Unit tests9m agoDetailsReasonThe check unit-tests failed 3 times.",
   ],
   [
     "cancelled",
@@ -122,7 +122,8 @@ test("Metadata: the agent time stands after the cost, in minutes under an hour a
     (label) => label.textContent,
   );
   expect(labels[labels.indexOf("Cost so far") + 1]).toBe("Agent time");
-  expect(fact("Agent time")).toBe("38m");
+  // The turns that ended, and the 8 minutes of the one that runs.
+  expect(fact("Agent time")).toBe("46m 00s");
   cleanup();
   await open("complete");
   expect(fact("Agent time")).toBe("1.4h");

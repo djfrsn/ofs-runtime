@@ -7,6 +7,7 @@ import type { Store, TaskRecord } from "../../../exec/store.js";
 import { inRange, type TimeRange } from "../../../numbers/index.js";
 import { taskHolds } from "../../../runtime/records.js";
 import type { FactoryIndex } from "../index-cache.js";
+import { withoutRunner } from "./doing.js";
 import type { ListedCounts } from "./overview-counts-types.js";
 import { stepInRow } from "./step-ins.js";
 
@@ -15,6 +16,7 @@ export const NONE_LISTED: ListedCounts = {
   waiting: [],
   answered: [],
   running: [],
+  paused: [],
   retrying: [],
   limits: [],
   queued: 0,
@@ -50,6 +52,8 @@ export function listedCounts(
     readonly everHeld: Iterable<string>;
     readonly byHand: ReadonlySet<string>;
   },
+  /** Whether an `ofs start` is there. */
+  runner: () => boolean,
 ): ListedCounts {
   const held = new Set(
     [...tasks.everHeld].filter((id) => {
@@ -57,12 +61,14 @@ export function listedCounts(
       return task !== undefined && taskHolds(store, task).length > 0;
     }),
   );
+  const tasksOf = (status: TaskRecord["status"]) =>
+    store.listTasks({ status }).filter(({ id }) => !held.has(id));
   const idsOf = (status: TaskRecord["status"]) =>
-    store
-      .listTasks({ status })
-      .map(({ id }) => id)
-      .filter((id) => !held.has(id));
+    tasksOf(status).map(({ id }) => id);
   const atGate = idsOf("waiting_gate");
+  const paused = tasksOf("running")
+    .filter((task) => withoutRunner({ store, task, moment: { runner } }))
+    .map(({ id }) => id);
   const limits = store
     .listTasks({ status: "waiting_retry" })
     .flatMap((task) => limitWaitOf(store, task) ?? [])
@@ -72,7 +78,8 @@ export function listedCounts(
       (id) => tasks.atOpenGate.has(id) && !tasks.blocked.has(id),
     ),
     answered: atGate.filter((id) => !tasks.atOpenGate.has(id)),
-    running: idsOf("running"),
+    running: idsOf("running").filter((id) => !paused.includes(id)),
+    paused,
     retrying: idsOf("waiting_retry"),
     limits: [...new Set(limits)],
     queued: idsOf("queued").length,

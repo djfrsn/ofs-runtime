@@ -228,7 +228,8 @@ describe("the counts of a card and the lists they lead to", () => {
     expect([...listed.waiting, ...listed.answered].toSorted()).toEqual(
       under("waiting_gate"),
     );
-    expect([...listed.running, ...listed.retrying].toSorted()).toEqual(
+    const { running, paused, retrying } = listed;
+    expect([...running, ...paused, ...retrying].toSorted()).toEqual(
       under("running"),
     );
     expect([listed.queued, listed.held, listed.failed]).toEqual(
@@ -247,8 +248,9 @@ describe("the counts of a card and the lists they lead to", () => {
     append("storefront", task, [HELD]);
     try {
       const after = await agree("storefront");
-      expect(before.running).toContain(task);
-      expect(after.running).not.toContain(task);
+      // The fixture has no runner: what is under way in it is paused.
+      expect(before.paused).toContain(task);
+      expect(after.paused).not.toContain(task);
       expect(after.held).toBe(before.held + 1);
     } finally {
       append("storefront", task, [RELEASED]);

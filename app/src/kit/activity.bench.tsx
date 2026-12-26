@@ -37,8 +37,14 @@ const nothing = () => {};
 
 const actions = (of: string) => (
   <>
-    <RowButton text="Copy link" of={of} onClick={nothing} />
-    <RowButton text="View JSON" of={of} pressed={false} onClick={nothing} />
+    <RowButton icon="link" text="Copy link" of={of} onClick={nothing} />
+    <RowButton
+      icon="code"
+      text="View JSON"
+      of={of}
+      pressed={false}
+      onClick={nothing}
+    />
   </>
 );
 

@@ -25,7 +25,9 @@ const workersOf = ({
     .filter(({ kind }) => kind === "leaf")
     .map(({ name: stage, worker: name }): TaskWorkerView => {
       const last = stageVisits.findLast((visit) => visit.worker === name);
-      const working = turnInProgress?.worker === name;
+      // As the server has it: a turn runs only while its runner holds the task.
+      const working =
+        turnInProgress?.worker === name && turnInProgress.runtimeAlive;
       const at = last?.endedAt ?? last?.startedAt;
       return {
         name,

@@ -19,7 +19,7 @@ export type Health = "ok" | "cannot-run" | "errors" | "hidden" | "unknown";
 export interface FactoryGroup {
   readonly id: string;
   readonly name: string;
-  /** Its tasks that the Tasks page lists under Running, by id. */
+  /** Its tasks that the Tasks page lists under Running, by id, without those that are paused. */
   readonly running: readonly string[];
   /** How many of its tasks wait for a person. */
   readonly waiting: number;

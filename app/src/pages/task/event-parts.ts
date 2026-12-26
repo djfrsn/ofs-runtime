@@ -1,5 +1,6 @@
 /** What the words of an event's row are made of (`event-words.ts`): the row, and how its parts are read and said. */
 import type { ActivityTone, Word } from "../../kit/activity.tsx";
+import { tokensText } from "../../kit/format.ts";
 import type { RecordIconName } from "../../kit/record-icon.tsx";
 import type { ListedEventData } from "./depth-reads.ts";
 import { z } from "zod";
@@ -55,13 +56,6 @@ export const worded = (...said: readonly (Said | undefined)[]): Word[] =>
 
 /** A commit as a row names it. */
 export const shortCommit = (commit: string) => commit.slice(0, 7);
-
-/** `412k`, `3.2k`, `140`: tokens, as few digits as say it. */
-export function tokensText(count: number): string {
-  if (count < 1000) return String(count);
-  const thousands = count / 1000;
-  return `${thousands < 10 ? Math.round(thousands * 10) / 10 : Math.round(thousands)}k`;
-}
 
 /** `412k in / 38k out`; nothing where neither was reported. */
 export function usageText(

@@ -93,6 +93,23 @@ export const messagesQuery = (ask: Ask, factory: string, id: string) =>
     meta: followsWork(factory, id),
   });
 
+/**
+ * The same of a task whose runner is stopped: no worker is at work, and no turn has a message. No
+ * event tells that a runner stopped, so what was read before still says that one is.
+ */
+export const atRest = (
+  { messages, workers, ...rest }: MessagesData,
+  turnBeganAt: string | undefined,
+): MessagesData => ({
+  ...rest,
+  messages: messages.map((one) => ({ ...one, inTurn: undefined })),
+  workers: workers.map((one) =>
+    one.state === "working"
+      ? { ...one, state: "idle", lastWorkedAt: turnBeganAt }
+      : one,
+  ),
+});
+
 const ENDED = new Set(["completed", "failed", "cancelled"]);
 
 /** Whether that worker is at work on a stage of the task. */

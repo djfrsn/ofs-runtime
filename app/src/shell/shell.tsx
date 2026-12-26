@@ -42,6 +42,7 @@ import {
 } from "./page.tsx";
 import { useRail } from "./rail.ts";
 import { usePlaces } from "./scroll.ts";
+import { useRunnerNews } from "./runner-news.ts";
 import {
   followInside,
   type Services,
@@ -149,6 +150,7 @@ function Frame(props: {
   });
   usePlaces(area, addresses, path);
   useGateNews(data?.gates, factory?.id);
+  useRunnerNews(data);
   useWindowTitle(data, namedBy(crumbs, title), viewed?.name);
 
   return (

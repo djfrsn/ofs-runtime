@@ -56,7 +56,9 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   factory has one hue in both places. No picture can be given to a factory. Then come its repositories, links to its Blueprint, its
   tasks and its metrics, and how many of its tasks are in each state, zeros too, each after a small
   square in the state's colour: **Needs you**, **Running**, **Queued** (a hollow square),
-  **Blocked**, **Held**, **Failed** and **Completed · 7 days**. **Blocked** are the tasks whose
+  **Blocked**, **Held**, **Failed** and **Completed · 7 days**. Where every task under way
+  has lost its runner, **Paused** stands in the place of **Running**; where an `ofs run` still has one,
+  **Paused** stands after the others. **Blocked** are the tasks whose
   worker asked for a decision before it goes on; they are not in **Needs you** as well. A server
   that does not count them apart has "not available" there.
   **Retrying** (tasks between two tries) and **At an answered gate** (tasks whose gate is answered and
@@ -65,9 +67,9 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   longer ago, are not counted there. Every other count leads to the factory's [Tasks page](tasks.md) with that state
   chosen, and is counted by that page's rule (`listed` of the card in `/api/overview`): a held task is
   under **Held** alone, and a failed task that a person landed is no longer **Failed** but complete.
-  **Retrying** shares a tab with **Running**, and **At an answered gate** with **Needs you**: while
-  both of a pair have tasks each link also names the tasks it counts (`ids`), and a zero beside the
-  other is text, since no address lists none of them. **Completed · 7 days** leads to every complete
+  **Retrying** and **Paused** share a tab with **Running**, and **At an answered gate** with **Needs you**: while
+  more than one of a tab have tasks each link also names the tasks it counts (`ids`), and a zero beside
+  another is text, since no address lists none of them. **Completed · 7 days** leads to every complete
   task, the last that ended first, so those it counts are the first rows: the page has no list of 7 days. The tile is a picture;
   the factory's name and **Open factory** lead to its tasks. Under a faint line are its cost today and in 7 days. "≥" before a cost says that some
   turns reported none, and then a small note with an info icon says so in words.
@@ -165,7 +167,7 @@ Three things of the design are not there, or not as the design has them:
 **Start runner** and **Stop runner** are in the runner's card, in the top bar's **Local runner**
 (the popover of the runner's pill: its state, which process it is and since when, the last activity,
 the queue, the parallel tasks, the name of the folder its data is in, and **Open settings**), in **Local runner** of the Factory settings,
-and **Start runner** on the page of a queued task while no runner is alive. They are one part,
+and **Start runner** on the page of a task that is queued or was running while no runner is alive. They are one part,
 `app/src/shell/runner-acts.tsx`, and send `POST /api/act/runner/start`, `.../drain` and `.../stop`
 ([Acting from the page](../ui.md#acting-from-the-page)).
 

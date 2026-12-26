@@ -33,7 +33,7 @@
   --ofs-size-activity-under: 100px;
   /* The design draws it 24 high; a hand must hit the hit size. */
   --ofs-size-activity-button: var(--ofs-size-hit);
-  --ofs-pad-activity-button: 0 8px;
+  --ofs-size-activity-touch: 44px;
   --ofs-pad-activity-quote: 8px 12px;
   --ofs-size-activity-quote-line: 1.55;
   --ofs-size-activity-text-line: 1.6;

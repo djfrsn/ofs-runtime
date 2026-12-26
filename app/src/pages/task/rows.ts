@@ -4,6 +4,7 @@
  * observations of plugins, each placed by its own time and marked with the plugin it is from. No
  * plugin host gives any yet; the list is built to take them.
  */
+import { isPaused, PAUSED } from "../../data/doing.ts";
 import { modelName } from "../../kit/model-name.ts";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import { foldCourse } from "./course-fold.ts";
@@ -46,7 +47,7 @@ const ENDED = new Set(["completed", "failed", "cancelled"]);
 interface VisitEnd {
   readonly end: StageEnd;
   readonly words: string;
-  /** The task is at work in it. */
+  /** The task is in it: its row says what happens now. */
   readonly live?: true;
 }
 
@@ -60,7 +61,9 @@ function openEnd(task: TaskData, took: string): VisitEnd | undefined {
     case "waiting_retry":
       return { end: "run", words: "Waiting to run again", live: true };
     case "running":
-      return { end: "run", words: `Running for ${took}`, live: true };
+      return isPaused(task)
+        ? { end: "paused", words: PAUSED.word, live: true }
+        : { end: "run", words: `Running for ${took}`, live: true };
     default:
       return undefined;
   }
@@ -106,7 +109,7 @@ function attemptEnd(
  * The attempts of a visit, where there is more to say than its one line does: more than one, or
  * one that did not end well. The last of a visit that is under way is running.
  */
-function attemptRows(visit: VisitData, running: boolean): AttemptRow[] {
+function attemptRows(visit: VisitData, end: StageEnd): AttemptRow[] {
   const all = visit.attempts ?? [];
   if (all.length < 2 && all.every(({ outcome }) => outcome === "accepted"))
     return [];
@@ -114,10 +117,13 @@ function attemptRows(visit: VisitData, running: boolean): AttemptRow[] {
     return [];
   return all.map((one, at) => {
     const open = one.endedAt === undefined && one.outcome === undefined;
-    const live = running && open && at === all.length - 1;
-    const ended = live
-      ? ({ end: "run", words: "Running" } as const)
-      : attemptEnd(one);
+    const last = open && at === all.length - 1;
+    const ended =
+      last && end === "run"
+        ? ({ end, words: "Running" } as const)
+        : last && end === "paused"
+          ? ({ end, words: PAUSED.word } as const)
+          : attemptEnd(one);
     return {
       attempt: one.attempt,
       ...ended,
@@ -229,7 +235,7 @@ export const visitRows: Source = (task, now) =>
       end,
     });
     if (visit.worker !== undefined) {
-      const attempts = attemptRows(visit, end === "run");
+      const attempts = attemptRows(visit, end);
       const facts = workerText(visit);
       const summary = summaryOf(visit);
       entries.push({
@@ -243,7 +249,10 @@ export const visitRows: Source = (task, now) =>
             name: visit.worker,
             text: summary ?? facts,
             detail: summary === undefined ? undefined : facts,
-            end: end === "fail" ? "fail" : end === "run" ? "run" : "done",
+            end:
+              end === "fail" || end === "run" || end === "paused"
+                ? end
+                : "done",
           },
         ],
         attempts,

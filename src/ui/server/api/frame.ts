@@ -29,6 +29,7 @@ import { titleOf, type UiContext } from "../context.js";
 import { factoryMap } from "../factory-map.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
+import { momentOf, withoutRunner } from "./doing.js";
 import { stepInRow } from "./step-ins.js";
 
 /** How many tasks the frame lists. */
@@ -61,6 +62,7 @@ function recentTasks(ctx: UiContext): RecentTaskView[] {
       .listTasks()
       .map((task) => ({ entry, task })),
   );
+  const moment = momentOf(ctx);
   return all
     .toSorted((a, b) => b.task.updatedAt - a.task.updatedAt)
     .slice(0, RECENT)
@@ -81,6 +83,11 @@ function recentTasks(ctx: UiContext): RecentTaskView[] {
         index.nearMatches.get(task.id),
       );
       if (finishedByHand !== undefined) view.finishedByHand = finishedByHand;
+      if (
+        task.status === "running" &&
+        withoutRunner({ store: ctx.home.store(entry), task, moment })
+      )
+        view.paused = true;
       return view;
     });
 }

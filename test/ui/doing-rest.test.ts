@@ -7,6 +7,11 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type {
+  FrameResponse,
+  OverviewResponse,
+  TaskResponse,
+} from "../../src/ui/server/api-types.js";
 import {
   at,
   type DoingHome,
@@ -14,6 +19,7 @@ import {
   type Script,
   turnAt,
 } from "./doing-home.js";
+import { json } from "./helpers.js";
 
 let dir: string;
 let home: DoingHome;
@@ -127,6 +133,47 @@ describe("a task nobody works on", () => {
       task.turn("implement");
     });
     expect(await home.doing(id)).toEqual({ kind: "offline" });
+  });
+});
+
+describe("a task under way while no `ofs start` is there", () => {
+  it("runs in every answer while an `ofs run` holds it, and is paused in every one when nobody does", async () => {
+    const underWay = (request: string, held: boolean) =>
+      home.task(request, (task) => {
+        task.go(1000);
+        task.step("running", turnAt("implement"));
+        task.turn("implement");
+        if (held) task.runs([]);
+      });
+    const left = await underWay("Left by its runner", false);
+    const held = await underWay("Held by a terminal", true);
+
+    const { machine, factories } = await json<OverviewResponse>(
+      home.port,
+      "/api/overview",
+    );
+    expect(machine.runtimeAlive).toBe(false);
+    const listed = factories.find(({ id }) => id === home.factory)?.listed;
+    expect(listed?.running).toEqual([held]);
+    expect(listed?.paused).toContain(left);
+    expect(listed?.paused).not.toContain(held);
+
+    const { recent } = await json<FrameResponse>(home.port, "/api/frame");
+    const pausedOf = (id: string) => recent.find((one) => one.id === id);
+    expect(pausedOf(left)?.paused).toBe(true);
+    expect(pausedOf(held)).toMatchObject({ status: "running" });
+    expect(pausedOf(held)).not.toHaveProperty("paused");
+
+    const own = async (id: string) =>
+      (await json<TaskResponse>(home.port, `/api/task/${id}`)).task;
+    expect(await own(left)).toMatchObject({
+      doing: { kind: "offline" },
+      turnInProgress: { runtimeAlive: false },
+    });
+    expect(await own(held)).toMatchObject({
+      doing: { kind: "agent" },
+      turnInProgress: { runtimeAlive: true },
+    });
   });
 });
 

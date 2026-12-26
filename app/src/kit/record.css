@@ -48,7 +48,8 @@
  */
 .ofs-record-page[data-window] {
   display: grid;
-  height: var(--ofs-size-record-page);
+  height: calc(var(--ofs-size-record-page) + var(--ofs-size-record-foot));
+  margin-block-end: calc(-1 * var(--ofs-size-record-foot));
   row-gap: 0;
   /* Out to the edge of the frame's page, as its strip and the rings of the facts go. */
   padding-inline-end: calc(var(--ofs-space-8) - var(--ofs-border-width));
@@ -81,6 +82,7 @@
 
 [data-window] > .ofs-record-page-main {
   align-self: stretch;
+  padding-block-end: var(--ofs-size-record-foot);
   grid-area: 2 / 1;
 }
 
@@ -103,9 +105,22 @@
   flex: 1 1 0;
 }
 
-/* Where what scrolls ends, over the box of a reply. */
-.ofs-record-page-main > :is(.kit-tabs-root, .ofs-window:not([data-low])) {
-  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+/*
+ * Where the page is higher than the browser's window, the box of a reply stays at the bottom of it.
+ * What scrolls behind it does not come out again under it: its second shadow has the page's colour.
+ */
+[data-window] > .ofs-record-page-main > :is(.ofs-composer, .ofs-question) {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  box-shadow: var(--ofs-shadow-record-foot);
+}
+
+/* With the focus in its text it keeps the glow it has elsewhere (`thread.css`). */
+[data-window]
+  > .ofs-record-page-main
+  > .ofs-composer:has(textarea:focus-visible) {
+  box-shadow: var(--ofs-shadow-record-foot-focus);
 }
 
 .ofs-record-page-main > .ofs-request {
@@ -125,6 +140,7 @@
   align-self: stretch;
   padding: var(--ofs-space-1);
   margin: calc(-1 * var(--ofs-space-1));
+  margin-block-end: calc(var(--ofs-size-record-foot) - var(--ofs-space-1));
   grid-area: 2 / 2;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -149,7 +165,7 @@
     overflow: visible;
     contain: none;
     align-self: start;
-    padding-top: var(--ofs-space-8);
+    padding-top: calc(var(--ofs-space-8) - var(--ofs-size-record-foot));
     grid-area: 3 / 1;
   }
 }
@@ -286,20 +302,28 @@
   padding: var(--ofs-pad-side-card);
 }
 
-.ofs-side-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 0 0 var(--ofs-size-count-gap);
-  gap: var(--ofs-space-1) var(--ofs-space-2);
-}
-
 .ofs-side-title {
-  margin: 0;
+  margin: 0 0 var(--ofs-size-count-gap);
   color: var(--ofs-ink-800);
   font: var(--ofs-text-label);
   line-height: var(--ofs-line-single);
+}
+
+/* A title that opens the whole of its card looks as one that does not, until it is pointed at. */
+.ofs-side-title > a {
+  border-radius: var(--ofs-radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+.ofs-side-title > a:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+  text-decoration: underline;
+}
+
+.ofs-side-title > a:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
 }
 
 .ofs-side-tabs {
@@ -366,6 +390,48 @@
   font: var(--ofs-text-mono-note);
   font-size: var(--ofs-text-note-size);
   line-height: var(--ofs-line-single);
+}
+
+/* On one line with its button: the start of the name gives way. */
+.ofs-fact-row > dd:has(> .ofs-fact-name) {
+  flex: 1;
+}
+
+.ofs-fact-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-1);
+  white-space: nowrap;
+}
+
+/* With words after the name the button may go under it: the name does not give way to them. */
+.ofs-fact-name:has(> .ofs-fact-note) {
+  flex-wrap: wrap;
+}
+
+.ofs-fact-name > .ofs-fact-code {
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  border-radius: var(--ofs-radius-sm);
+}
+
+.ofs-fact-name > .ofs-fact-code:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-border-width);
+}
+
+.ofs-fact-name > .ofs-fact-code > :first-child {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.ofs-fact-name > .ofs-fact-code > :last-child,
+.ofs-fact-name > :is(.kit-button, .ofs-fact-note) {
+  flex: none;
 }
 
 .ofs-fact-note {

@@ -30,6 +30,7 @@ const END = {
   done: "done",
   fail: "fail",
   run: "run",
+  paused: "none",
   wait: "none",
   held: "none",
   stopped: "none",

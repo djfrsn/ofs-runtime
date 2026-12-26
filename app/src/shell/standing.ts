@@ -4,8 +4,9 @@
  * ends, and no message tells of the machine's work pool, so what happens now is asked for again.
  */
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { z } from "zod";
-import { nowWords } from "../data/doing.ts";
+import { isPaused, nowWords } from "../data/doing.ts";
 import { Doing, type StandingTask } from "../data/doing-facts.ts";
 import type { Ask } from "../data/reads.ts";
 import type { NowWords } from "../kit/now.tsx";
@@ -49,23 +50,57 @@ const ENDED: ReadonlySet<string> = new Set([
   "cancelled",
 ]);
 
-/** `now` is when the server answered with the task: the newer of the two answers is shown. */
-export function useStanding(
-  task: StandingTask & {
-    readonly id: string;
-    readonly factory: { readonly id: string };
-  },
-  now: string,
-): NowWords {
+type NamedTask = StandingTask & {
+  readonly id: string;
+  readonly factory: { readonly id: string };
+};
+
+/** What the server said since it answered with the task, at `now`; nothing while that is the newest. */
+function useNewer(task: NamedTask, now: string) {
   const { ask } = useServices();
   const { data } = useQuery({
     ...nowQuery(ask, task.factory.id, task.id),
     enabled: !ENDED.has(task.status),
   });
-  const newer =
-    data !== undefined && Date.parse(data.now) >= Date.parse(now)
-      ? data
-      : undefined;
+  return data !== undefined && Date.parse(data.now) >= Date.parse(now)
+    ? data
+    : undefined;
+}
+
+/**
+ * The task with whether its runner is there as the server says it now: no message tells of that.
+ * The same object for as long as the answer the page has says it right.
+ */
+export function useWithRunner<
+  Task extends NamedTask & {
+    readonly turnInProgress?: { readonly runtimeAlive: boolean } | undefined;
+  },
+>(task: Task, now: string): Task {
+  const newer = useNewer(task, now);
+  const doing =
+    newer?.status === task.status &&
+    isPaused({ ...task, doing: newer.doing }) !== isPaused(task)
+      ? newer.doing
+      : task.doing;
+  return useMemo(() => {
+    const paused = isPaused({ ...task, doing });
+    const { turnInProgress: turn } = task;
+    const runs = turn !== undefined && turn.runtimeAlive && !paused;
+    return doing === task.doing && runs === (turn?.runtimeAlive ?? false)
+      ? task
+      : {
+          ...task,
+          doing,
+          ...(turn !== undefined && {
+            turnInProgress: { ...turn, runtimeAlive: runs },
+          }),
+        };
+  }, [task, doing]);
+}
+
+/** The state of the task in words: of the newer of the two answers. */
+export function useStanding(task: NamedTask, now: string): NowWords {
+  const newer = useNewer(task, now);
   const clock = useClockTime(newer?.now ?? now);
   if (newer === undefined) return nowWords(task, clock);
   const { status, statusSince, doing } = newer;

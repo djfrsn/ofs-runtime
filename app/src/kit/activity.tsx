@@ -17,6 +17,7 @@ import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./activity.css";
 import { StageName } from "./stage-name.tsx";
 import { stageName } from "./stage-words.ts";
+import { Tooltip } from "./tooltip.tsx";
 
 export function Activity(props: {
   readonly title: string;
@@ -267,22 +268,29 @@ export function ActivityRow(props: {
   );
 }
 
-/** A small button of a row: copy its link, show what was stored. */
+/** A small button of a row, as an icon with its name beside it: copy its link, show what was stored. */
 export const RowButton = (props: {
+  readonly icon: RecordIconName;
+  /** Its name, on hover and focus, and for a screen reader with what it is `of`. */
   readonly text: string;
   readonly of: string;
   readonly pressed?: boolean | undefined;
+  /** Its name says what came of a press: it stays in sight for as long as that is said. */
+  readonly says?: boolean | undefined;
   readonly onClick: () => void;
 }) => (
-  <button
-    type="button"
-    className="ofs-activity-button"
-    aria-pressed={props.pressed}
-    onClick={props.onClick}
-  >
-    {props.text}
-    <span className="kit-spoken"> of {props.of}</span>
-  </button>
+  <Tooltip text={props.text} open={props.says === true}>
+    <button
+      type="button"
+      className="ofs-activity-button"
+      aria-label={`${props.text} of ${props.of}`}
+      aria-pressed={props.pressed}
+      data-says={props.says || undefined}
+      onClick={props.onClick}
+    >
+      <RecordIcon name={props.icon} />
+    </button>
+  </Tooltip>
 );
 
 /** Under a row: the first words of what an agent said. */

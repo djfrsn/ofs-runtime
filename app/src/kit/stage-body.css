@@ -98,6 +98,10 @@
   color: var(--ofs-status-fail-ink);
 }
 
+[data-end="paused"] > .ofs-body-words {
+  color: var(--ofs-status-warn-ink);
+}
+
 [data-end="run"] > .ofs-body-words,
 [data-end="wait"] > .ofs-body-words {
   color: var(--ofs-status-held-ink);

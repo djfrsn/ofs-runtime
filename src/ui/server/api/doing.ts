@@ -283,8 +283,13 @@ function stepAt(asked: Asked): TaskDoingView | undefined {
     : { kind: "landed", since };
 }
 
+/** What says whether a runner is there for a task. */
+type Runnable = Pick<Asked, "store" | "task"> & {
+  readonly moment: Pick<Moment, "runner">;
+};
+
 /** Whether no runner is there to go on with a task that has not ended, whatever it waits for. */
-export function withoutRunner({ store, task, moment }: Asked): boolean {
+export function withoutRunner({ store, task, moment }: Runnable): boolean {
   if (moment.runner()) return false;
   if (task.status !== "running") return true;
   // `ofs run` runs a task without an `ofs start`: whoever holds the task is its runner.

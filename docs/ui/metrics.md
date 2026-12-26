@@ -224,7 +224,7 @@ trigger started the task; "Manual tasks" for the others) and **by worker** (what
 in the merged tasks reported, for each merge); and **Most expensive tasks**: the five finished tasks
 that reported the most, each with its pull request by its mark
 ([Pull requests in a list](../ui.md#pull-requests-in-a-list)), its title with the ticket under it as a link to the task's page, the model that reported the most of its
-cost, and the tokens its turns reported.
+cost, and the tokens its turns reported (`12.57m` from a million on, `128k` from a thousand on, as on the page of a task).
 
 ### Agent hours
 

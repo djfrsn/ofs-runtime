@@ -476,7 +476,7 @@ export interface TurnInProgressView {
   adapter?: string;
   model?: string;
   startedAt: string;
-  /** False when no `ofs start` process is alive: the turn was started, but nothing runs it now. */
+  /** False when no `ofs start` is alive and no `ofs run` holds the task: nothing runs the turn now. */
   runtimeAlive: boolean;
 }
 
@@ -1892,6 +1892,8 @@ export interface RecentTaskView {
   changedAt: string;
   /** As in the list of tasks: absent for a task no person landed. */
   finishedByHand?: StepInRow["finishedByHand"];
+  /** It is `running` and nothing runs it now: its runner stopped. Absent for any other. */
+  paused?: true;
 }
 
 /** `GET /api/frame`: what the frame of the new control room shows of this machine. */

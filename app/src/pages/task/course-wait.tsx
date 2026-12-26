@@ -2,6 +2,7 @@
  * A command stage among what happened: its row and what it left in the log, the runs of one that
  * was run more than once, and the card of one that waits to be run again.
  */
+import { isPaused } from "../../data/doing.ts";
 import { timeText } from "../../kit/format.ts";
 import { Link } from "../../kit/link.tsx";
 import {
@@ -286,18 +287,21 @@ interface CommandProps {
 }
 
 /** A command that was started several times: from when, how the last time ended, and each of them. */
-function Times({ visit, command }: CommandProps) {
+function Times({ visit, command, task }: CommandProps) {
   const { runs } = command;
   const first = runs[0];
   const last = runs.at(-1);
   if (runs.length < 2 || first === undefined || last === undefined) return null;
   const live = last.endedAt === undefined;
+  const paused = live && isPaused(task);
+  const said = (run: RunData) =>
+    paused && run === last ? "paused" : runWords(run);
   return (
     <StageSteps
       label={`The runs of ${stageName(visit.stage)}, visit ${visit.n}`}
     >
       <StageStep
-        end={live ? "live" : failed(last) ? "fail" : "done"}
+        end={paused ? "skip" : live ? "live" : failed(last) ? "fail" : "done"}
         title={
           <>
             Ran <code>{command.command}</code> {runs.length} times
@@ -305,12 +309,14 @@ function Times({ visit, command }: CommandProps) {
         }
         took={
           last.endedAt === undefined
-            ? "live"
+            ? paused
+              ? "paused"
+              : "live"
             : durationText(between(first.startedAt, last.endedAt))
         }
       >
         <StepLine>
-          From {clock(first.startedAt)} · the last time: {runWords(last)}
+          From {clock(first.startedAt)} · the last time: {said(last)}
           {last.reason !== undefined && ` · ${last.reason}`}
         </StepLine>
         <StepMore text={`Show all ${runs.length} times`}>
@@ -318,7 +324,7 @@ function Times({ visit, command }: CommandProps) {
             <StepRun
               key={run.run}
               name={`Run ${run.run}`}
-              text={`${clock(run.startedAt)} · ${runWords(run)}${run.reason === undefined ? "" : ` · ${run.reason}`}`}
+              text={`${clock(run.startedAt)} · ${said(run)}${run.reason === undefined ? "" : ` · ${run.reason}`}`}
               fail={failed(run)}
             />
           ))}

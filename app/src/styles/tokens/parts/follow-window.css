@@ -1,7 +1,7 @@
 /* Layer 3, for one part: what `kit/follow-window.css` alone uses. */
 :root {
   /* No lower than what can be read in. */
-  --ofs-size-window-least: 180px;
+  --ofs-size-window-least: 320px;
   /* One beside it, as of the messages on their way: no higher than this. */
   --ofs-size-window-low: 160px;
   /* The window: the room for a ring at its sides, and under its end for the button over it. */

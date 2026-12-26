@@ -1,5 +1,7 @@
 /* Layer 3, for one part: what `kit/stage-list.css` alone uses. */
 :root {
+  /* The button of a row is as high as a hand must hit, the row as high as its tile (24). */
+  --ofs-size-stage-fold-lift: -2px;
   /*
    * What happened, stage by stage: the line that says how long the work took, the row of a stage
    * with its tile, the line of its workers and the row of each under it, and a gate that was

@@ -37,9 +37,10 @@ export function everyStateInLight(
     atRest: async (page, { id }) => {
       // Also the controls a Tab does not stop at. What rises into place is moved by a transform,
       // and the box of what is moved is a fraction of a pixel off its size (27.99994 for 28)
-      // until it has come to rest.
+      // until it has come to rest. A control that is there on a phone alone has no box here.
       const small = await page.evaluate<string[]>(
         `[...document.querySelectorAll('.bench-component :is(button, input:not([aria-hidden=true]), textarea, [role=option])')]
+          .filter((e) => e.checkVisibility())
           .map((e) => ({ e, box: (e.closest('label') ?? e).getBoundingClientRect() }))
           .filter(({ box }) => box.width < 28 || box.height < 28).map(({ e }) => e.outerHTML)`,
       );

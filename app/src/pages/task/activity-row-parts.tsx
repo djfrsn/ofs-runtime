@@ -2,13 +2,14 @@
  * What the rows of the activity have in common: whose they are, what is open of each (the list
  * keeps it, so that a row that moves keeps it too), their keys, and their buttons and texts.
  */
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext } from "react";
 import {
   ActivityShows,
   ActivityText,
   RowButton,
   ShowButton,
 } from "../../kit/activity.tsx";
+import { useCopy } from "../../kit/command.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import type { ActivityOf, CallData, UnitData } from "./activity-reads.ts";
 import { type EventText, sizeText } from "./event-words.ts";
@@ -95,10 +96,10 @@ export function Stored({ event }: { readonly event: string }) {
 }
 
 const COPY = {
-  no: "Copy link",
-  yes: "Copied",
-  refused: "Not copied",
-} satisfies Readonly<Record<string, string>>;
+  rest: { icon: "link", text: "Copy link" },
+  copied: { icon: "check", text: "Copied" },
+  refused: { icon: "cross", text: "Not copied" },
+} as const;
 
 /** What a person can do with a row: copy its address, and see the event as it is stored. */
 export function RowActions(props: {
@@ -108,27 +109,24 @@ export function RowActions(props: {
   readonly what: string;
 }) {
   const { factory, task, open, onOpen } = useRows();
-  const [copied, setCopied] = useState<keyof typeof COPY>("no");
+  const address = taskAddress(factory, task.id, props.event);
+  const [copied, copy] = useCopy(new URL(address, window.location.href).href);
   const stored = `${props.row}/stored`;
-  const copy = async () => {
-    try {
-      const address = taskAddress(factory, task.id, props.event);
-      await navigator.clipboard.writeText(
-        new URL(address, window.location.href).href,
-      );
-      setCopied("yes");
-    } catch {
-      setCopied("refused");
-    }
-  };
+  const { icon, text } = COPY[copied];
   return (
     <>
       <RowButton
-        text={COPY[copied]}
+        icon={icon}
+        text={text}
         of={props.what}
-        onClick={() => void copy()}
+        says={copied !== "rest"}
+        onClick={copy}
       />
+      <span role="status" className="kit-spoken">
+        {copied !== "rest" && text}
+      </span>
       <RowButton
+        icon="code"
         text="View JSON"
         of={props.what}
         pressed={open.has(stored)}

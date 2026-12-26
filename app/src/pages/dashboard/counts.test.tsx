@@ -1,4 +1,5 @@
 /** The counts of a factory's card: where each leads, and that its list has as many tasks. */
+import type { ListedCounts } from "../../../../src/ui/server/api/overview-counts-types.ts";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { madeUpCard } from "../../data/made-up.ts";
@@ -133,6 +134,7 @@ test("a zero beside others of its tab leads nowhere: no address lists none of th
       waiting: [],
       answered: ["t-1"],
       running: [],
+      paused: [],
       retrying: [],
       limits: [],
       queued: 0,
@@ -160,4 +162,50 @@ test("no link of a card is hidden from a screen reader or without a name", async
     expect(link.textContent?.trim()).not.toBe("");
   }
   expect(card("storefront").querySelector("a .kit-tile")).toBeNull();
+});
+
+const NONE: ListedCounts = {
+  waiting: [],
+  answered: [],
+  running: [],
+  paused: [],
+  retrying: [],
+  limits: [],
+  queued: 0,
+  blocked: 0,
+  held: 0,
+  failed: 0,
+};
+/** What a card says of the tasks under way: each label, its count and where it leads. */
+function underWay(listed: Partial<ListedCounts>) {
+  const shop = madeUpCard("storefront", 0, { listed: { ...NONE, ...listed } });
+  return stateCounts(shop, { held: 0, atOpenGate: 0 })
+    .filter(({ label }) => /^(Running|Paused|Retrying)$/.test(label))
+    .map(({ label, count, to }) => [
+      label,
+      count,
+      to?.kind === "inside" ? to.path.split("?")[1] : undefined,
+    ]);
+}
+
+test("tasks whose runner is stopped are counted as paused, in the place of Running", () => {
+  expect(underWay({ paused: ["t-1", "t-2"] })).toEqual([
+    ["Paused", 2, "status=running"],
+  ]);
+  expect(underWay({})).toEqual([["Running", 0, "status=running"]]);
+});
+
+test("one that `ofs run` has beside a paused one is running still, and each count names its own", () => {
+  expect(underWay({ running: ["t-1"], paused: ["t-2"] })).toEqual([
+    ["Running", 1, "status=running&ids=t-1"],
+    ["Paused", 1, "status=running&ids=t-2"],
+  ]);
+});
+
+test("the dashboard says it by its tasks, not by whether a runner is there", async () => {
+  await open("runner-not-running");
+  expect(card("storefront").textContent).toContain("Paused");
+  expect(card("storefront").textContent).not.toContain("Running");
+  // Nor does the sidebar count them among those that run.
+  expect(document.querySelector(".shell-mark[data-kind=running]")).toBeNull();
 });

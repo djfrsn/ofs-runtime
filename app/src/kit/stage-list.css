@@ -89,6 +89,7 @@
 }
 
 .ofs-stage-row {
+  position: relative;
   display: flex;
   align-items: center;
   padding: var(--ofs-pad-stage-row);
@@ -97,7 +98,83 @@
   line-height: var(--ofs-line-single);
 }
 
-/* A stage that is open: its row is a button, in the look of the row. */
+/* What opens and closes the stage: its arrow, tile and name, and all of the row but its link. */
+.ofs-stage-fold {
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  /* A little higher than the tile in it, and the row as high as without. */
+  margin: var(--ofs-size-stage-fold-lift) 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+}
+
+.ofs-stage-fold::after {
+  position: absolute;
+  border-radius: var(--ofs-radius-sm);
+  content: "";
+  inset: 0;
+}
+
+.ofs-stage-fold:focus-visible {
+  outline: none;
+}
+
+.ofs-stage-fold:focus-visible::after {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-stage-fold:is(:hover, [data-force="hover"] *) > .ofs-stage-arrow {
+  color: var(--ofs-ink-900);
+}
+
+/* Its words and its mark: a link to the thread of its worker, over what opens the row. */
+.ofs-stage-said {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  border-radius: var(--ofs-radius-sm);
+  color: inherit;
+  gap: var(--ofs-size-disclosure-gap);
+  text-decoration: none;
+}
+
+a.ofs-stage-said {
+  position: relative;
+  padding-block: var(--ofs-space-1);
+  margin-block: calc(-1 * var(--ofs-space-1));
+}
+
+.ofs-stage-row > .ofs-risk {
+  position: relative;
+}
+
+:is(a.ofs-stage-said, .ofs-stage-worker a):is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+}
+
+:is(a.ofs-stage-said, .ofs-stage-worker a):focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-border-width));
+}
+
+.ofs-stage-worker a {
+  border-radius: var(--ofs-radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A stage of the runtime that is open: its row is a button, in the look of the row. */
 .ofs-stage-opened {
   display: flex;
   min-width: 0;
@@ -138,6 +215,10 @@
   width: var(--ofs-size-stage-arrow);
   height: var(--ofs-size-stage-arrow);
   rotate: 90deg;
+}
+
+[aria-expanded="false"] > .ofs-stage-arrow > .kit-icon {
+  rotate: 0deg;
 }
 
 .ofs-stage-place {
@@ -206,6 +287,7 @@
 }
 
 /* The state of what is at work can be long: it gives way before the stage's name does. */
+.ofs-stage-said:has(.ofs-now-line),
 .ofs-stage-words:has(> .ofs-now-line) {
   display: flex;
   min-width: 0;
@@ -221,6 +303,10 @@
   font-weight: var(--ofs-text-label-weight);
 }
 
+[data-end="paused"] > .ofs-stage-words {
+  color: var(--ofs-status-warn-ink);
+}
+
 [data-end="run"] > .ofs-stage-words {
   color: var(--ofs-status-run-ink);
 }
@@ -230,7 +316,7 @@
   font-weight: var(--ofs-text-label-weight);
 }
 
-.ofs-stage-row > .kit-icon {
+.ofs-stage-said > .kit-icon {
   color: var(--ofs-status-ok);
 }
 
@@ -274,6 +360,10 @@
   height: var(--ofs-size-mark-square);
   color: var(--ofs-status-ok);
   stroke-width: var(--ofs-size-icon-line-bold);
+}
+
+:is(.ofs-stage-worker, .ofs-stage-attempt)[data-end="paused"] .kit-icon {
+  color: var(--ofs-status-warn-ink);
 }
 
 .ofs-stage-worker[data-end="fail"] > .kit-icon {
@@ -632,6 +722,36 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
       -1 *
       (var(--ofs-size-stage-tile) + var(--ofs-size-disclosure-gap))
     );
+  }
+
+  .ofs-stage-row[data-folds] {
+    padding-inline-start: calc(
+      var(--ofs-size-stage-arrow) +
+      var(--ofs-size-stage-tile) +
+      2 *
+      var(--ofs-size-disclosure-gap)
+    );
+  }
+
+  .ofs-stage-fold {
+    margin-inline-start: calc(
+      -1 *
+      (
+        var(--ofs-size-stage-arrow) +
+        var(--ofs-size-stage-tile) +
+        2 *
+        var(--ofs-size-disclosure-gap)
+      )
+    );
+  }
+
+  .ofs-stage-said {
+    flex: 0 1 auto;
+  }
+
+  a.ofs-stage-said {
+    padding-block: var(--ofs-space-2);
+    margin-block: calc(-1 * var(--ofs-space-2));
   }
 
   /* An open stage has its arrow before the tile: what wraps stands under the name there too. */

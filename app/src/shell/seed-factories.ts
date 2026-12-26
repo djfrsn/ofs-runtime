@@ -97,6 +97,7 @@ export const listedOf = (
   waiting: [],
   answered: [],
   running: ids.filter((id) => id !== "t-run3"),
+  paused: [],
   retrying: ids.filter((id) => id === "t-run3"),
   limits: [],
   queued: 0,

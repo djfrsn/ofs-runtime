@@ -34,7 +34,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["none-in-tab", /No task has failed\./],
   ["no-match", /No task matches the search and the filters\./],
   ["chosen", /Only the 2 tasks a link chose are listed\./],
-  ["runner-stopped", /No runner/],
+  ["runner-stopped", /Paused/],
   ["five-thousand", /task-5000/],
   ["long-names", /sent back 2,000×/],
   ["fields-absent", /Limit the items of one checkout/],

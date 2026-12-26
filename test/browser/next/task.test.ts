@@ -259,6 +259,10 @@ describe("the design's sizes, in a window 1332 wide", () => {
   it("failed: what is asked is under the timeline, with its two answers, the main one last", async () => {
     await at1332("failed", async (page) => {
       const find = (selector: string) => boxesOf(page, selector);
+      // The timeline keeps its least height, so the page may be a little higher than the window.
+      await page.evaluate(
+        "document.querySelector('.shell-page').scrollTo(0, 9999)",
+      );
       const [box, main, area] = await Promise.all([
         firstOf(find(".ofs-question")),
         firstOf(find(".ofs-record-page-main")),

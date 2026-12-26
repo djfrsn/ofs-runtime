@@ -334,3 +334,16 @@ test("what is asked is told from what leads to it, and a long text is never cut 
     parts: [],
   });
 });
+
+test("what is known of a question is behind one press, which the page has on a phone", async () => {
+  await open("waiting");
+  const details = within(question()).getByRole("button", { name: "Details" });
+  const facts = document.getElementById(
+    details.getAttribute("aria-controls") ?? "",
+  );
+  expect(details.getAttribute("aria-expanded")).toBe("false");
+  expect(facts?.hasAttribute("data-open")).toBe(false);
+  fireEvent.click(details);
+  expect(details.getAttribute("aria-expanded")).toBe("true");
+  expect(facts?.hasAttribute("data-open")).toBe(true);
+});

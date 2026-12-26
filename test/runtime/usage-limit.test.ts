@@ -139,7 +139,7 @@ describe("one wait for every task of the agent", () => {
       everHeld: [],
       byHand: none,
     };
-    expect(listedCounts(home.storeOf(), card)).toMatchObject({
+    expect(listedCounts(home.storeOf(), card, () => true)).toMatchObject({
       retrying: { length: 10 },
       limits: [
         expect.stringMatching(

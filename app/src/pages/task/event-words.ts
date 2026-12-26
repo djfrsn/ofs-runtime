@@ -15,7 +15,6 @@ export type { EventRow, EventText } from "./event-parts.ts";
 export {
   shortCommit,
   sizeText,
-  tokensText,
   usageText,
 } from "./event-parts.ts";
 

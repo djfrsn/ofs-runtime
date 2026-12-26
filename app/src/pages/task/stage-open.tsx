@@ -21,6 +21,12 @@ import { blueprintQuery, type TaskData, type VisitData } from "./reads.ts";
 import type { Entry } from "./rows.ts";
 import { costText } from "./words.ts";
 
+/** The address of the thread of a visit's worker; none for a stage no worker is at. */
+export const threadOf = (task: TaskData, n: number | undefined) =>
+  n === undefined || task.stageVisits[n - 1]?.worker === undefined
+    ? undefined
+    : taskPlaceAddress(task.factory.id, task.id, { stage: n });
+
 /** How long a visit's work took: the way to the visit's own page. */
 export function Worked(props: {
   readonly entry: Extract<Entry, { kind: "worked" }>;
@@ -188,7 +194,11 @@ export function Workers(props: {
     >
       {entry.attempts.length === 0
         ? entry.workers.map((worker) => (
-            <WorkerLine key={worker.name} {...worker} />
+            <WorkerLine
+              key={worker.name}
+              {...worker}
+              to={threadOf(task, entry.n)}
+            />
           ))
         : entry.attempts.map(({ output, ...attempt }) => (
             <AttemptLine

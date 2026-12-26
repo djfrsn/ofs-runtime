@@ -6,6 +6,13 @@
    * window the page is as high as the page area that holds it.
    */
   --ofs-size-record-page: 100cqh;
+  /* The page area's own room under it (`--ofs-pad-page`), which a page higher than that takes along. */
+  --ofs-size-record-foot: 24px;
+  /* That of a box at its bottom, and under the box what hides the rows that scroll behind it. */
+  --ofs-shadow-record-foot:
+    var(--ofs-shadow-composer), 0 32px 0 0 var(--ofs-surface-window);
+  --ofs-shadow-record-foot-focus:
+    var(--ofs-shadow-request-focus), 0 32px 0 0 var(--ofs-surface-window);
   --ofs-size-record-main: 780px;
   --ofs-size-record-main-least: 520px;
   --ofs-size-record-side: 300px;

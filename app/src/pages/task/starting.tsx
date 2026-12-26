@@ -1,4 +1,5 @@
 /** A task no stage of which has begun, as the first rows of what happened. */
+import { isPaused } from "../../data/doing.ts";
 import { StartingCard, StartingLine } from "../../kit/stage-list.tsx";
 import { StageName } from "../../kit/stage-name.tsx";
 import { firstStage } from "./path.ts";
@@ -12,9 +13,10 @@ export function Starting(props: {
 }) {
   const { task, blueprint } = props;
   const first = firstStage(blueprint);
+  const paused = isPaused(task);
   return (
     <>
-      <StartingLine text="Starting task…" />
+      {!paused && <StartingLine text="Starting task…" />}
       <StartingCard
         title={
           first === undefined ? (
@@ -27,7 +29,11 @@ export function Starting(props: {
           )
         }
         look={first === undefined ? undefined : stageLook(first.name)}
-        foot="Runner: this machine · Queue position: starting now"
+        foot={
+          paused
+            ? "Runner: this machine · stopped"
+            : "Runner: this machine · Queue position: starting now"
+        }
       />
     </>
   );

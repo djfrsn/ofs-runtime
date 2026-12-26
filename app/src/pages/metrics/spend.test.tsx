@@ -21,7 +21,7 @@ import {
   namesVersion,
   tickText,
   timeCaveatOf,
-  tokensText,
+  usageText,
   weekName,
 } from "./spend-words.ts";
 
@@ -291,7 +291,7 @@ test("money as it is written", () => {
   expect(boundedText("7", cost, "≤")).toBe("7");
   expect(caveatOf(cost)).toBeUndefined();
   expect(footnote(cost)).toContain("What your providers bill can differ.");
-  expect(tokensText(cost)).toBe("1.3M in · – out");
+  expect(usageText(cost)).toBe("1.25m in · – out");
   const partly = { ...cost, estimatedUsd: 0.5, estimated: 1, notReported: 2 };
   expect(amountText(partly)).toBe("≥ $2.00");
   expect(boundedText("7", partly, "≤")).toBe("≤ 7");
@@ -308,7 +308,7 @@ test("money as it is written", () => {
       notReported: 1,
     }),
   ).toBe("not reported");
-  expect(tokensText({ ...cost, inputTokens: null })).toBeUndefined();
+  expect(usageText({ ...cost, inputTokens: null })).toBeUndefined();
   expect(hoursText(20_000)).toBe("1m");
   expect(hoursText(691_319)).toBe("12m");
   expect(hoursText(5_040_000)).toBe("1.4h");

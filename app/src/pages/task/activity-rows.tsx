@@ -3,6 +3,7 @@
  * calls. An event of a kind the page does not know is a row like any other, with what it carries as
  * text.
  */
+import { isPaused } from "../../data/doing.ts";
 import {
   ActivityQuote,
   ActivityRow,
@@ -12,6 +13,7 @@ import {
   type Word,
 } from "../../kit/activity.tsx";
 import { EndLink } from "../../kit/activity-live.tsx";
+import type { RecordIconName } from "../../kit/record-icon.tsx";
 import { useClockTime } from "../../shell/clock.ts";
 import { CallNow, CallRow, CallsGroup } from "./activity-calls.tsx";
 import type { TurnData, UnitData } from "./activity-reads.ts";
@@ -91,7 +93,7 @@ function EventRow({ event }: { readonly event: ListedEventData }) {
       actions={
         <>
           {asks !== undefined && well && (
-            <RowButton {...asks} pressed={asks.shown} />
+            <RowButton icon="terminal" {...asks} pressed={asks.shown} />
           )}
           <RowActions event={event.id} row={id} what={`the event of ${time}`} />
         </>
@@ -115,19 +117,20 @@ function EventRow({ event }: { readonly event: ListedEventData }) {
   );
 }
 
-const TURN_TEXTS: readonly EventText[] = [
-  { label: "Show prompt", path: "payload.prompt" },
-  { label: "Show reply", path: "payload.reply" },
-];
+const TURN_TEXTS = [
+  { label: "Show prompt", path: "payload.prompt", icon: "send" },
+  { label: "Show reply", path: "payload.reply", icon: "back" },
+] as const satisfies readonly (EventText & { readonly icon: RecordIconName })[];
 
 /** What is given with a turn that has ended: its prompt and its reply. */
 function TurnTexts(props: { readonly row: string; readonly what: string }) {
   const { open, onOpen } = useRows();
-  return TURN_TEXTS.map(({ label, path }) => {
+  return TURN_TEXTS.map(({ label, path, icon }) => {
     const key = `${props.row}/${path}`;
     return (
       <RowButton
         key={path}
+        icon={icon}
         text={label.replace("Show p", "P").replace("Show r", "R")}
         of={props.what}
         pressed={open.has(key)}
@@ -187,16 +190,17 @@ function TurnRow(props: {
 }
 
 export function UnitRow({ unit }: { readonly unit: UnitData }) {
-  const { now } = useRows();
+  const { now, task } = useRows();
+  const paused = isPaused(task);
   if ("event" in unit) return <EventRow event={unit.event} />;
   if ("turn" in unit)
-    return unit.turn.running ? (
+    return unit.turn.running && !paused ? (
       <RunningTurn turn={unit.turn} />
     ) : (
       <TurnRow turn={unit.turn} />
     );
   if ("calls" in unit) return <CallsGroup calls={unit.calls} />;
-  return unitKey(unit) === now ? (
+  return unitKey(unit) === now && !paused ? (
     <CallNow call={unit.call} />
   ) : (
     <CallRow call={unit.call} />

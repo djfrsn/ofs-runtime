@@ -53,6 +53,7 @@ import { readEventBody } from "../event-body.js";
 import type { Json } from "../../../model/types.js";
 import { slimEvent, valueAt } from "../slim.js";
 import { taskVeil } from "../grade-veil.js";
+import { withoutRunner } from "./doing.js";
 import { taskRow } from "./tasks.js";
 
 const TASK_ID = /^t-[a-z0-9]{4,16}$/;
@@ -264,7 +265,11 @@ async function taskDetailView(
   const inFlight = turnInProgress(
     task.status,
     facts.openTurn,
-    view.runtimeAlive,
+    !withoutRunner({
+      store,
+      task,
+      moment: { runner: () => view.runtimeAlive },
+    }),
   );
   if (inFlight !== undefined) view.turnInProgress = inFlight;
   return { now: ctx.nowIso(), task: view };
@@ -273,8 +278,8 @@ async function taskDetailView(
 /**
  * The turn a person can see running: the task's latest `turn.started` with no answer yet
  * (`OpenTurn`), while the task is still `running`. A task that left `running`, or whose turn
- * completed, has none. When no runner is alive the turn was started and nothing runs it
- * now (docs/ui.md).
+ * completed, has none. When nothing runs the task (`withoutRunner`) the turn was started and nothing
+ * runs it now (docs/ui.md).
  */
 function turnInProgress(
   status: string,

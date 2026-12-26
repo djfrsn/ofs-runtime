@@ -332,6 +332,7 @@ button.ofs-activity-face {
   inset-block-start: var(--ofs-size-activity-actions-lift);
   inset-inline-end: 100%;
   opacity: 0;
+  pointer-events: none;
 }
 
 .ofs-activity-row[data-marked] .ofs-activity-actions {
@@ -340,23 +341,38 @@ button.ofs-activity-face {
 
 .ofs-activity-row:is(:hover, :focus-within, [data-force="hover"] *)
   .ofs-activity-actions,
-.ofs-activity-actions:has([aria-pressed="true"]) {
+.ofs-activity-actions:has([aria-pressed="true"], [data-says]) {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .ofs-activity-button {
+  display: inline-flex;
+  width: var(--ofs-size-activity-button);
   height: var(--ofs-size-activity-button);
   box-sizing: border-box;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   margin: 0;
-  padding: var(--ofs-pad-activity-button);
+  padding: 0;
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-sm);
   background: var(--ofs-surface-card);
   color: var(--ofs-ink-800);
   cursor: pointer;
-  font: var(--ofs-text-micro);
-  line-height: var(--ofs-line-single);
-  white-space: nowrap;
+}
+
+.ofs-activity-button > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+}
+
+/* What it shows is shown. */
+.ofs-activity-button[aria-pressed="true"] {
+  border-color: var(--ofs-line-strong);
+  background: var(--ofs-surface-hover);
+  color: var(--ofs-ink-900);
 }
 
 .ofs-activity-button:is(:hover, [data-force="hover"] *),
@@ -453,11 +469,26 @@ button.ofs-activity-face {
     margin-inline-start: auto;
   }
 
-  /* There is no room before the end for a row's buttons: they stand over the row, from its end,
-     on as many lines as they need, and none of them past the side of the window. */
+  /* There is no room before the end for a row's buttons: they hang under the row, from its end,
+     where they cover nothing of it, each as large as a finger needs. */
   .ofs-activity-actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    z-index: 1;
+    padding: var(--ofs-space-1);
+    border-radius: 0 0 var(--ofs-radius-md) var(--ofs-radius-md);
+    gap: var(--ofs-space-2);
+    inset-block-start: 100%;
     inset-inline-end: 0;
+  }
+
+  /* Over the next row, so only while the finger or the focus is on theirs. */
+  .ofs-activity-row:not(:hover, :focus-within, [data-force="hover"] *)
+  .ofs-activity-actions:not(:has([data-says])) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .ofs-activity-button {
+    width: var(--ofs-size-activity-touch);
+    height: var(--ofs-size-activity-touch);
   }
 }

@@ -355,3 +355,41 @@ test("an address that names an event behind the middle opens the middle, and one
   await press("38 tool calls in turn 1");
   expect(rows().filter((id) => id.startsWith("call-2-"))).toEqual([]);
 });
+
+test("what can be done with a turn is icons with their names, and each does what its word did", async () => {
+  const written = vi.fn((_text: string) => Promise.resolve());
+  vi.stubGlobal("navigator", { clipboard: { writeText: written } });
+  await open("visit");
+  const actions = list().querySelector<HTMLElement>(
+    '.ofs-activity-actions:has([aria-label^="Prompt of"])',
+  );
+  if (actions === null) throw new Error("no row of a turn");
+  const buttons = within(actions).getAllByRole("button");
+  expect(
+    buttons.map((button) => [
+      button.getAttribute("aria-label")?.replace(/ of .*/, ""),
+      button.textContent,
+    ]),
+  ).toEqual([
+    ["Prompt", ""],
+    ["Reply", ""],
+    ["Copy link", ""],
+    ["View JSON", ""],
+  ]);
+  const [prompt, , link, json] = buttons;
+  act(() => prompt?.focus());
+  await pass();
+  expect(within(actions).getByRole("tooltip").textContent).toBe("Prompt");
+  for (const button of [prompt, json]) {
+    expect(button?.getAttribute("aria-pressed")).toBe("false");
+    if (button !== undefined) fireEvent.click(button);
+    await pass();
+    expect(button?.getAttribute("aria-pressed")).toBe("true");
+  }
+  if (link !== undefined) fireEvent.click(link);
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  expect(written.mock.calls[0]?.[0]).toMatch(/\/tasks\/t-\w+\/events\/e-/);
+  expect(link?.getAttribute("aria-label")).toMatch(/^Copied of /);
+  expect(within(actions).getByRole("status").textContent).toBe("Copied");
+  vi.unstubAllGlobals();
+});

@@ -2,6 +2,7 @@
  * The tasks of the answer as the rows of the list: which tab each is under, what its row says, and
  * which of them are shown for the filters. Pure, so each rule is tested alone.
  */
+import { isPaused, PAUSED } from "../../data/doing.ts";
 import { shownPull } from "../../data/pulls.ts";
 import { startKey, startWord } from "../../data/start.ts";
 import { moneyText, timeText } from "../../kit/format.ts";
@@ -161,7 +162,7 @@ function waitWords({ retryDueAt, waiting }: TaskData): string {
     : `Goes on at ${at}: ${waiting}`;
 }
 
-function runningOf(task: TaskData, runtimeAlive: boolean): Said {
+function runningOf(task: TaskData): Said {
   const { status } = task;
   const place = placeOf(task);
   const said = { mark: "running", state: "Running", place } as const;
@@ -170,13 +171,12 @@ function runningOf(task: TaskData, runtimeAlive: boolean): Said {
       ...said,
       pill: plain("Waiting to run again", waitWords(task)),
     };
-  if (runtimeAlive) return said;
+  if (!isPaused(task)) return said;
   return {
-    ...said,
-    pill: plain(
-      "No runner",
-      "It was running when the runner stopped, and goes on when one is started",
-    ),
+    mark: "paused",
+    state: PAUSED.word,
+    pill: plain(PAUSED.word, PAUSED.detail),
+    place,
   };
 }
 
@@ -200,7 +200,7 @@ function handOf(task: TaskData): Said {
 }
 
 /** What the mark and the words beside the name say of the task. */
-function saidOf(task: TaskData, runtimeAlive: boolean): Said {
+function saidOf(task: TaskData): Said {
   const { status } = task;
   const place = placeOf(task);
   if (task.finishedByHand !== undefined) return handOf(task);
@@ -239,7 +239,7 @@ function saidOf(task: TaskData, runtimeAlive: boolean): Said {
         place,
       };
     case "running":
-      return runningOf(task, runtimeAlive);
+      return runningOf(task);
     case "queued":
       return {
         mark: "queued",
@@ -273,7 +273,7 @@ export interface Listed {
 
 function listed(task: TaskData, data: TasksData, every: boolean): Listed {
   const { id, name, ticket, title, rework, stepIns, factory } = task;
-  const said = saidOf(task, data.runtimeAlive);
+  const said = saidOf(task);
   const cost = costOf(task.cost, task.status === "running");
   const row: LongRow = {
     id,

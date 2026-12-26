@@ -17,7 +17,6 @@ import {
   KNOWN_TYPES,
   rowOf,
   sizeText,
-  tokensText,
   unknownText,
 } from "./event-words.ts";
 import { readAddress, taskAddress } from "../../shell/address.ts";
@@ -116,7 +115,6 @@ test("a text an event carries by reference is offered, with its size, and never 
   ]);
   expect(sizeText(4096)).toBe("4 KB");
   expect(sizeText(120)).toBe("120 B");
-  expect(tokensText(412_000)).toBe("412k");
 });
 
 test("an event of a kind the page does not know has no words and is shown as sent", () => {

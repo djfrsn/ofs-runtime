@@ -49,6 +49,8 @@ const Card = Factory.extend({
       waiting: z.array(z.string()),
       answered: z.array(z.string()),
       running: z.array(z.string()),
+      // Under way when their runner stopped. Absent from a server that counts them as running.
+      paused: z.array(z.string()).optional(),
       retrying: z.array(z.string()),
       // Which usage limits tasks wait for, in words. Absent from a server that knows of none.
       limits: z.array(z.string()).optional(),

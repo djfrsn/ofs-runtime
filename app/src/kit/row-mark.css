@@ -13,6 +13,10 @@
   color: var(--ofs-mark-blocked);
 }
 
+.ofs-long-mark[data-mark="paused"] {
+  color: var(--ofs-status-warn-ink);
+}
+
 .ofs-long-mark[data-mark="done"] {
   color: var(--ofs-status-ok);
 }

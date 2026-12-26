@@ -432,3 +432,13 @@ test("a failed task a person finished by hand is not among the failed in Recents
     "done",
   );
 });
+
+test("without a runner a task that was running is said to be paused, and one that waits is not", async () => {
+  await open("runner-not-alive");
+  const words = within(screen.getByRole("region", { name: "Recents" }))
+    .getAllByRole("link")
+    .map((link) => link.textContent);
+  expect(words).toContainEqual(expect.stringContaining(", Paused, "));
+  expect(words).toContainEqual(expect.stringContaining(", Waiting for you, "));
+  expect(words.join()).not.toContain("Running");
+});

@@ -13,12 +13,13 @@ import { Tooltip } from "./tooltip.tsx";
 import { StageName } from "./stage-name.tsx";
 
 /** What became of the stage: as the rows of a stage list say it. */
-export type BodyEnd = "done" | "fail" | "run" | "wait" | "stopped";
+export type BodyEnd = "done" | "fail" | "run" | "paused" | "wait" | "stopped";
 
 const END_WORD = {
   done: "completed",
   fail: "failed",
   run: "running",
+  paused: "paused",
   wait: "waits",
   stopped: "stopped",
 } satisfies Record<BodyEnd, string>;

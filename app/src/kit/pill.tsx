@@ -45,7 +45,7 @@ export function StatusPill(props: {
   /** For `run`: something is happening now, and the mark beats. */
   readonly live?: boolean;
   /** More of it than the pill has room for: its title, and read after the word. */
-  readonly detail?: string;
+  readonly detail?: string | undefined;
   /** The word alone, where the mark of the state already stands before it, as in a row. */
   readonly bare?: boolean;
   /** `dot`: a small round dot in the colour of the state, where the word beside it says which. */

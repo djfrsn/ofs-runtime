@@ -10,7 +10,9 @@ task; what arrives moves nothing. It has two columns, the left one at most 780 w
 300 to 360, 28 apart while the task runs or waits at a gate and 32 apart otherwise.
 
 The page is as high as the page area, and only [the timeline scrolls](#the-window-of-the-timeline): the
-title, the right column and the box of a reply stay in place. The Evidence view, and what opens in the
+title, the right column and the box of a reply stay in place. The timeline is at least 320 high: where
+the page area has less room for it the page scrolls too, and the box of a reply, or what the task asks,
+stays in sight at its bottom. The Evidence view, and what opens in the
 place of the timeline, scroll in the same place. A right column higher than the page scrolls by itself.
 In a window under 1220 pixels the page has one column, and the right one begins under the box of a
 reply, where the page area scrolls to it.
@@ -19,7 +21,8 @@ On the left, from top to bottom:
 
 - **The way back** to the tasks, and under it **the task's title** (the start of its request, lighter,
   until it has one; all it is known by is the title of the heading). The top bar's crumb and the window's title say the same.
-- **Its state** as a pill (**Waiting on you**, **Running**, **Starting** while a runner has taken
+- **Its state** as a pill (**Waiting on you**, **Running**, **Paused** in place of it while no runner
+  is there, **Starting** while a runner has taken
   it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
   **Waiting to run again**), a pill **Resolved** when the runner found its work in the
   target branch, the chip that says how
@@ -70,18 +73,28 @@ On the left, from top to bottom:
   ([below](#a-message-to-a-worker)); before the first stage has begun, one line that says a reply can
   be written then.
 
-A queued task whose machine has no runner alive has a strip over the page that says so, with
-**Start runner**: it starts one for a session that acts as a person, and shows `ofs start` to
+A queued task whose machine has no runner alive has a strip over the page that says so, and so has one
+that was running when its runner stopped. That one is **Paused** wherever its state is shown: its stage
+says so in place of its clock, nothing on the page moves, and the title of the word says that it goes on from
+its last saved step. This is stored nowhere: the page asks every ten seconds whether a runner is there
+(`doing` of `/api/task/<id>/now`), and says **Running** again when one is. A task that waits for a
+person or for a time keeps that state. The strip has **Start runner**: it starts one for a session that acts as a person, and shows `ofs start` to
 any other ([Starting and stopping the runner](dashboard.md#starting-and-stopping-the-runner)).
 
 On the right: a card of **facts** (status, who started it with [the mark of its kind](tasks.md#who-started-a-task), the stage under its scopes, the attempt
 under way or the attempts of the last visit, and the visits, with their limits, the gates that were
 answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, the branch, the pull request, the digest
 of the factory's files with "changed since" when they changed, the cost, the **agent time**, when it started and ended),
-and **the path through the blueprint** ([below](#the-path-through-the-blueprint)).
+and **Stages**, the task's path through the blueprint ([below](#the-path-through-the-blueprint)).
+
+The name of a branch or of a repository stands on one line. One longer than the column loses its start and keeps its
+end, for a branch the task's id; the whole name is its tooltip, for the pointer and the focus, and **Copy** after it
+copies the whole of it and says that it did.
 
 **Agent time**, after "Cost so far", is how long the task's agent turns took together, judge turns
-included: `38m`, and from an hour on `1.4h`. How long a task that ended took
+included: `38m`, and from an hour on `1.4h`. While a turn runs its time is counted too, to the second, and
+goes up. What a turn cost is known when it ends, so until the first has ended "Cost so far" says
+"After the first turn". How long a task that ended took
 from its start to its end is in the row "Ended". Where a turn recorded no time it says so (`≥ 34m · one turn recorded no time`), and a task
 without a turn has "None recorded".
 
@@ -142,7 +155,8 @@ box** (`question.tsx`), and the box is back, with the words that were in it, onc
 question is the largest text of its box. Under it is a row for each thing that is known, closed to
 one line; at its foot are the note and a button for each answer, which are always in sight, on a low
 window too. A row that opens makes the box higher, up to half of the window; then the rows scroll
-between the question and the answers.
+between the question and the answers. On a phone the rows are behind one press, **Details**, so that part of
+the timeline is in sight over the question.
 
 | What is asked | The question | The rows |
 | --- | --- | --- |
@@ -520,7 +534,7 @@ how long after the proof it changed.
 The card beside the task has two tabs, **Artifacts** and **Metadata**, and the address says which is
 open: `?side=artifacts` or `?side=metadata`, beside `?view=`. The tab a view opens with adds nothing:
 Metadata, and Artifacts for what is opened from its list. So a reload, the way back and a copied
-address keep the tab.
+address keep the tab. A task that has no artifact says "No artifacts" there.
 
 The documents of a task are a group of the tab **Artifacts** beside it, under its pull request
 (`documents` of the task's answer). Each is a line: its name (an HTML page's title), what it is, and
@@ -883,6 +897,9 @@ stays as it is.
 
 ## A stage in depth
 
+- **From the timeline**: what became of a stage, its time and its mark, and the name of its worker lead to
+  the visit's page, for a stage that runs and one that has ended. A press anywhere else on the row opens
+  and closes the stage. A stage that no worker was at has no such link.
 - **Opened in place** (the board `RunStageOpen`): "Launched 1 worker" opens the visit at a glance
   (adapter, model, visit n of the limit, a line a check, turns, tokens, cost); how many requests were
   denied, with their commands while the pointer or the focus is on it, and the number of commits come from `GET /api/task/<id>/visit/<n>` when it is opened, into a line
@@ -900,8 +917,8 @@ stays as it is.
 - **The activity** lists what happened in the visit, or in the whole task, by kind, with "Runtime
   steps" off at first: `GET /api/task/<id>/visit/<n>/activity?kind=&middle=`, with `all` for `<n>`.
   A row is an event, an agent turn (its two events as one row, with what the agent said it did, its
-  calls and its time) or a tool call. A row gives its address ("Copy link") and the event as stored
-  ("View JSON"). Texts are loaded when asked for: a prompt and a reply are drawn as Markdown, the
+  calls and its time) or a tool call. At the end of a row, while the pointer or the focus is on it, icons give its address ("Copy link"), the event as stored
+  ("View JSON") and, of a turn, its "Prompt" and "Reply"; each says its name as a tooltip. Texts are loaded when asked for: a prompt and a reply are drawn as Markdown, the
   output of a command as text. A denied request says why, when its event recorded it.
 - **What is loaded first** is how the visit began (two rows) and what is newest (six). What lies
   between is counted, not sent: a block of two thin strips with one line between them, "Load 106
@@ -950,8 +967,8 @@ limit and the last activity, the summary of the accepted output).
 
 ## The path through the blueprint
 
-The card lists what is true of this task (`path.ts`), not the whole blueprint: **Open blueprint** in
-its header leads there. It has no row for the start, the end, or a stage that only holds others.
+The card, **Stages**, lists what is true of this task (`path.ts`), not the whole blueprint: its title
+leads there. It has no row for the start, the end, or a stage that only holds others.
 
 - **A task that ended** has the stages it went through, in the order it was last at them. One it
   visited more than once stands once, with how often (`×2`). A failed or cancelled task ends at the
@@ -977,8 +994,8 @@ checkpoints are not counted.
 
 **A press on a step** the task has been at opens its stage in the timeline, every visit of it, and
 scrolls to the first; from another view it goes to the timeline first. A second press closes them.
-An earlier stage is off the timeline then; the one the task is in stays, with its rows closed but the newest. An opened stage has an arrow at its
-row; a press on that row closes that visit alone, and the focus goes to the step, or to
+An earlier stage is off the timeline then; the one the task is in stays, with its rows closed but the newest. The row of a stage has an arrow at its
+start; a press on the row of an earlier one closes that visit alone, and the focus goes to the step, or to
 the line that folds it. What was opened is the open page's, and
 is not kept when the page is loaded again. A step the task has not been at is no button.
 

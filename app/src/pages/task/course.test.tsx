@@ -84,7 +84,10 @@ test.each([
   ["landing", "No agent is running. Waiting costs nothing."],
   ["command-ran", "Unit testsruntime38s"],
   // Beside what happened: the facts the course gives.
-  ["delivered", "Target branchmain @ b0b4634CI2/3 checks passed"],
+  [
+    "delivered",
+    "Target branchmain @ b0b4634CopyCopiedNot copied the target branchCI2/3 checks passed",
+  ],
   ["conflict", "MergeConflict resolved"],
   ["review-loop", "Review round3"],
   ["landing", "Runs againin 1m · every 2m"],

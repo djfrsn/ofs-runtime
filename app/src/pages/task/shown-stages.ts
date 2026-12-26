@@ -58,6 +58,10 @@ export interface ShownStages {
   readonly press: (visits: readonly number[]) => void;
   /** A press on the row of an opened visit, whose step of the path has the id `step`. */
   readonly close: (n: number, step: string) => void;
+  /** Of a visit whose row is there whatever is opened: whether a person closed it. */
+  readonly isShut: (n: number) => boolean;
+  /** A press on the row of such a visit, which stays where it is. */
+  readonly turn: (n: number, open: boolean) => void;
 }
 
 const NONE: ReadonlySet<number> = new Set();
@@ -85,6 +89,7 @@ export function useShownStages(
     readonly link?: number | undefined;
     readonly opened: ReadonlySet<number>;
   }>({ opened: NONE });
+  const [shut, setShut] = useState(NONE);
   let { opened } = kept;
   if (kept.link !== linked) {
     if (linked !== undefined) opened = new Set([...opened, linked]);
@@ -93,6 +98,8 @@ export function useShownStages(
   const put = (next: ReadonlySet<number>) =>
     setKept({ link: linked, opened: next });
   const isOpen = (n: number) => timeline.shown && opened.has(n);
+  const without = (n: number) =>
+    new Set([...opened].filter((one) => one !== n));
   return {
     isOpen,
     opened,
@@ -109,12 +116,21 @@ export function useShownStages(
       if (place !== null) toStart(place);
     },
     close: (n, step) => {
-      flushSync(() => put(new Set([...opened].filter((one) => one !== n))));
+      flushSync(() => put(without(n)));
       // The row that had the focus is gone. Its step may be folded away: then the line that folds it.
       const next =
         document.getElementById(step) ??
         document.querySelector<HTMLElement>(".ofs-path-rest button");
       next?.focus({ preventScroll: true });
+    },
+    isShut: (n) => shut.has(n),
+    turn: (n, open) => {
+      put(open ? new Set([...opened, n]) : without(n));
+      setShut(
+        open
+          ? new Set([...shut].filter((one) => one !== n))
+          : new Set([...shut, n]),
+      );
     },
   };
 }

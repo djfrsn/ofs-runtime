@@ -11,6 +11,8 @@ export type RowMark =
   | "blocked"
   | "held"
   | "running"
+  /** It was running, and nothing works on it now. */
+  | "paused"
   | "queued"
   | "done"
   /** It ended well because a person finished it. */
@@ -40,6 +42,7 @@ export function RowStateMark({ mark }: { readonly mark: RowMark }) {
       {mark === "blocked" && <RecordIcon name="warning" />}
       {mark === "held" && <Bars />}
       {mark === "running" && <Play />}
+      {mark === "paused" && <RecordIcon name="power" />}
       {mark === "queued" && <Icon name="clock" />}
       {mark === "done" && <RecordIcon name="done" />}
       {mark === "hand" && <RecordIcon name="hand" />}

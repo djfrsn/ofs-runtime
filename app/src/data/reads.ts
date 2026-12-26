@@ -35,8 +35,8 @@ const Overview = z.object({
     Factory.extend({
       openGates: z.number(),
       /**
-       * The tasks under the tab Running of the Tasks page, by id: the server counts by that page's
-       * rule (`src/ui/server/api/overview-counts.ts`). An older server does not say.
+       * The tasks under the tab Running of the Tasks page, by id, without those whose runner is
+       * stopped (`paused` of `src/ui/server/api/overview-counts.ts`). An older server does not say.
        */
       listed: z
         .object({
@@ -146,6 +146,8 @@ const Frame = z.object({
       changedAt: z.string(),
       /** A person landed its work, whatever its status. */
       finishedByHand: z.object({}).optional().catch(undefined),
+      /** It was running when its runner stopped. */
+      paused: z.boolean().optional(),
     }),
   ),
 });

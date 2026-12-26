@@ -1,8 +1,9 @@
 /** Beside what happened to a task: the facts about it, and its path through the blueprint. */
 import { ModelName } from "../../kit/agent-mark.tsx";
-import { hoursText, timeText } from "../../kit/format.ts";
+import { hoursText, timeText, tookText } from "../../kit/format.ts";
 import {
   FactCode,
+  FactName,
   FactNote,
   type FactRow,
   FactRows,
@@ -31,6 +32,7 @@ import { startedBy } from "./started.tsx";
 import { settledFacts, steppedInFacts } from "./stepped-in.tsx";
 import { ago, costNote, costText, durationText } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
+import { useCameAt, useClock } from "../../shell/clock.ts";
 
 /** How often the stage was tried: of the turn under way, or else of its last visit. */
 function attemptFact(
@@ -148,7 +150,7 @@ function branchFacts(task: TaskData, blueprint: BlueprintData | null) {
             detail={first.name}
           />
         ) : (
-          <FactCode text={repo.branch} />
+          <FactName text={repo.branch} end={task.id} of="the branch" />
         ),
     },
   ];
@@ -169,7 +171,12 @@ function workFacts(task: TaskData, blueprint: BlueprintData | null) {
   const [repo] = task.repositories;
   const where: FactRow[] =
     repo !== undefined && task.stageVisits.length === 0
-      ? [{ label: "Repository", value: repo.repository }]
+      ? [
+          {
+            label: "Repository",
+            value: <FactName text={repo.repository} of="the repository" />,
+          },
+        ]
       : [];
   const who = workerFacts(task, blueprint);
   // As the design has them: a task that waits says where it will work before who will.
@@ -185,9 +192,34 @@ function workFacts(task: TaskData, blueprint: BlueprintData | null) {
   return rows;
 }
 
+/** The time of the turns that ended, and of the one that runs: it goes up while one watches. */
+function TimeSoFar(props: {
+  readonly ms: number;
+  readonly startedAt: string;
+  readonly now: string;
+  readonly cameAt: number;
+}) {
+  const at = useClock(props.now, props.cameAt);
+  return tookText(props.ms + Math.max(0, at - Date.parse(props.startedAt)));
+}
+
 /** How long its agents worked, which is not how long it took: `Ended` says that. */
-function agentTimeFact({ agentTime }: TaskData): FactRow {
+function agentTimeFact(task: TaskData, now: string, cameAt: number): FactRow {
+  const { agentTime, turnInProgress: turn } = task;
   const label = "Agent time";
+  const runs = turn?.runtimeAlive === true;
+  if (runs && (agentTime?.notRecorded ?? 0) === 0)
+    return {
+      label,
+      value: (
+        <TimeSoFar
+          ms={agentTime?.ms ?? 0}
+          startedAt={turn.startedAt}
+          now={now}
+          cameAt={cameAt}
+        />
+      ),
+    };
   if (agentTime === undefined || agentTime.ms === null)
     return { label, value: <FactNote text="None recorded" /> };
   const { ms, notRecorded } = agentTime;
@@ -197,7 +229,17 @@ function agentTimeFact({ agentTime }: TaskData): FactRow {
     label,
     value: (
       <>
-        {`≥ ${hoursText(ms)}`}
+        {"≥ "}
+        {runs ? (
+          <TimeSoFar
+            ms={ms}
+            startedAt={turn.startedAt}
+            now={now}
+            cameAt={cameAt}
+          />
+        ) : (
+          hoursText(ms)
+        )}
         <FactNote text={` · ${silent} recorded no time`} />
       </>
     ),
@@ -219,8 +261,13 @@ function MoveToPresent({ task }: { readonly task: TaskData }) {
   );
 }
 
+/** Whether an agent works on it and no turn of its has ended: a turn's cost is known at its end. */
+const inFirstTurn = ({ turnInProgress, cost }: TaskData) =>
+  turnInProgress !== undefined &&
+  cost.reported + cost.estimated + cost.notReported === 0;
+
 /** The definition it runs under, what it cost, and how long its agents worked. */
-function costFacts(task: TaskData) {
+function costFacts(task: TaskData, now: string, cameAt: number) {
   const rows: FactRow[] = [];
   if (task.factoryDigest !== undefined)
     rows.push({
@@ -241,7 +288,12 @@ function costFacts(task: TaskData) {
     });
   const cost = costText(task.cost);
   const note = costNote(task.cost);
-  if (cost !== undefined)
+  if (inFirstTurn(task))
+    rows.push({
+      label: "Cost so far",
+      value: <FactNote text="After the first turn" />,
+    });
+  else if (cost !== undefined)
     rows.push({
       label: task.finishedAt === undefined ? "Cost so far" : "Cost",
       value: (
@@ -251,7 +303,7 @@ function costFacts(task: TaskData) {
         </>
       ),
     });
-  rows.push(agentTimeFact(task));
+  rows.push(agentTimeFact(task, now, cameAt));
   return rows;
 }
 
@@ -282,6 +334,7 @@ function factsOf(
   task: TaskData,
   blueprint: BlueprintData | null,
   now: string,
+  cameAt: number,
   /** What other reads than the task's own say of it. */
   read: Readonly<
     Record<"course" | "checkpoints" | "answers", readonly FactRow[]>
@@ -300,7 +353,7 @@ function factsOf(
     ...guaranteeFacts(task),
     ...workFacts(task, blueprint),
     ...read.course,
-    ...costFacts(task),
+    ...costFacts(task, now, cameAt),
     ...steppedInFacts(task),
     ...read.answers,
     ...timeFacts(task, now),
@@ -319,6 +372,8 @@ export function Side(props: {
   const { task, blueprint, now } = props;
   // An address that leads to anything that is opened from the list opens the list.
   const [place, go] = useTaskPlace(task.factory.id, task.id);
+  // The tab of the facts may be opened long after the answer came.
+  const cameAt = useCameAt(now);
   const course = useCourseFacts(task, now);
   const checkpoints = useCheckpoints(task);
   return (
@@ -342,7 +397,7 @@ export function Side(props: {
               label: "Metadata",
               content: (
                 <FactRows
-                  rows={factsOf(task, blueprint, now, {
+                  rows={factsOf(task, blueprint, now, cameAt, {
                     course,
                     checkpoints: checkpointFacts(checkpoints),
                     answers: gateFacts(task, gatesAnswered(checkpoints, task)),

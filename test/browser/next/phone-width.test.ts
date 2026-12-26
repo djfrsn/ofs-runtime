@@ -78,7 +78,8 @@ const STATES = [
  * drawing are placed by it. A text of more than 60 characters may end in an ellipsis: the names of
  * the made-up states have over a hundred. A line may pass its box by the space it wraps at. A word
  * counts as broken to letters when its lines hold two of them or less. In an activity, a row that
- * is kept to one line may be cut where a press shows all of it, as may a row of a question; and the
+ * is kept to one line may be cut where a press shows all of it, as may a row of a question, and the
+ * start of a name whose end is kept, which is shown whole on focus; and the
  * buttons of a row, which are placed over it from its end, are held against the row.
  */
 const FAULTS = `(() => {
@@ -102,7 +103,8 @@ const FAULTS = `(() => {
     for (let box = holder; box !== null && box !== main; box = box.parentElement) {
       if (
         (box.matches(".ofs-activity-words[data-line='one']") && box.closest("button.ofs-activity-face")) ||
-        (box.matches(".ofs-question-text") && box.closest(".ofs-line-fold"))
+        (box.matches(".ofs-question-text") && box.closest(".ofs-line-fold")) ||
+        box.matches(".ofs-fact-name > code > :first-child")
       ) {
         scrolls = true;
         break;

@@ -33,8 +33,8 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   task's title with its ticket under it (one line for a task that has no ticket). Until a title is written the start of the
   request stands in its place, lighter and in the regular weight. At the end of the row stand, where they
   apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, **Waiting to run
-  again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **No runner** for a task that
-  was running when the runner stopped), its stage, the chip that says who or what started it
+  again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **Paused** for a task that
+  was running when the runner stopped, whose mark is then not that of one that runs), its stage, the chip that says who or what started it
   ([its mark and a short name](#who-started-a-task)), its cost and
   how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
   before a cost says that some turns reported none, "~" that the runtime estimated it, and a dash that
@@ -173,13 +173,13 @@ card of a task that waits on you is filled.
 | **Usage limit** | When it goes on, or when it tries again | An agent is at the limit the third line names |
 | **Waiting on you** | The question of the open gate, or that the pull request is to be merged | |
 | **Held** | What holds it | |
-| **Queued**, and **Stopped** for one that was under way | **Runner offline**, where no runner is there | |
+| **Queued**, and **Paused** for one that was under way | **Runner offline**, where no runner is there | |
 | **Failed**, **Cancelled**, **Completed**, **Finished by hand**, how long ago | The check that failed it and after how many attempts, or the reason; the reason; the branch it was merged into; the note | It ended |
 
 The third line is who does it: the worker and its model with the mark of its agent, or who cancelled
 or finished the task. A thing the runtime does not record is left out: how many tasks are ahead of a
 queued one, since when a runner is gone or a task is held, that an `ofs run` in a terminal waits to go on
-with a task (without `ofs start` it reads **Stopped** meanwhile), and the number of checks where not all of
+with a task (without `ofs start` it reads **Waiting to run again** meanwhile), and the number of checks where not all of
 them were read. What a landing or an early check waits for is taken from its own words
 ([`delivery.md`](../delivery.md)); words that are not known stand there as they are.
 

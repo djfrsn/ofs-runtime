@@ -110,6 +110,11 @@ export const BENCH: PageBench = new Map([
     { name: "Starting: no stage has begun", ...EARLY_STATES.starting },
   ],
   [
+    "first-turn",
+    { name: "Running: its first turn", ...EARLY_STATES.firstTurn },
+  ],
+  ["paused", { name: "Paused: its runner stopped", ...EARLY_STATES.paused }],
+  [
     "held",
     {
       name: "Held, and on older files than the factory has now",

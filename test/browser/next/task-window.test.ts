@@ -37,9 +37,7 @@ const at = (
 const area = (page: Page) => page.getByRole("region", { name: "Timeline" });
 const newest = (page: Page) => page.locator(".ofs-window-newest");
 const step = (page: Page, name: RegExp) =>
-  page
-    .getByRole("region", { name: "Path through the blueprint" })
-    .getByRole("button", { name });
+  page.getByRole("region", { name: "Stages" }).getByRole("button", { name });
 
 /** A number of the element that is the window or the page area. */
 const measure = (page: Page, part: string, words: string) =>
@@ -102,7 +100,7 @@ async function shoot(page: Page, name: string) {
 async function expectFirstOpened(page: Page) {
   const box = await area(page).boundingBox();
   const row = await page
-    .locator('.ofs-stage-row[aria-expanded="true"]')
+    .locator('.ofs-stage-row:has([aria-expanded="true"])')
     .first()
     .boundingBox();
   expect(row?.y).toBeGreaterThanOrEqual(box?.y ?? 0);

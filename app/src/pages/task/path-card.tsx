@@ -1,5 +1,4 @@
-/** The task's path through the blueprint, beside what happened, and the way to the whole blueprint. */
-import { Link } from "../../kit/link.tsx";
+/** The stages of the task's path, beside what happened; the title leads to the whole blueprint. */
 import { PathList } from "../../kit/path-list.tsx";
 import { SideCard } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
@@ -29,17 +28,8 @@ export function PathCard(props: {
   });
   return (
     <SideCard
-      title="Path through the blueprint"
-      way={
-        <Link
-          small
-          text="Open blueprint"
-          to={{
-            kind: "inside",
-            path: pageAddress(task.factory.id, "blueprint"),
-          }}
-        />
-      }
+      title="Stages"
+      to={{ kind: "inside", path: pageAddress(task.factory.id, "blueprint") }}
     >
       {steps.length === 0 ? (
         <Text

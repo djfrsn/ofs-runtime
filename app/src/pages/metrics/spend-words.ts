@@ -6,7 +6,7 @@
  */
 import type { Caveat } from "../../kit/metric.tsx";
 import { boundedText } from "../../data/cost.ts";
-import { hoursText, moneyOf } from "../../kit/format.ts";
+import { hoursText, moneyOf, tokensText } from "../../kit/format.ts";
 import type { AgentTimeData, CostData } from "./spend-reads.ts";
 
 const CENTS = new Intl.NumberFormat("en-US", {
@@ -86,13 +86,14 @@ export function footnote(cost: CostData): string {
     : `${base} A lower bound: ${out}, and what your providers bill can be higher.`;
 }
 
-/** `16.4M in · 318K out tokens`: what the turns reported; nothing where none did. */
-export function tokensText(cost: CostData): string | undefined {
+const countText = (count: number | null) =>
+  count === null ? "–" : tokensText(count);
+
+/** `16.40m in · 318k out`: what the turns reported; nothing where none did. */
+export function usageText(cost: CostData): string | undefined {
   const { inputTokens, outputTokens } = cost;
   if (inputTokens === null && outputTokens === null) return undefined;
-  const said = (count: number | null) =>
-    count === null ? "–" : COMPACT.format(count);
-  return `${said(inputTokens)} in · ${said(outputTokens)} out`;
+  return `${countText(inputTokens)} in · ${countText(outputTokens)} out`;
 }
 
 /** The time as it is written, with `≥` before it where a turn recorded no time and is left out of the sum. */

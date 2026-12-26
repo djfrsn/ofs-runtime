@@ -3,7 +3,7 @@ import type { TaskCheckpointsData } from "./checkpoint-read.ts";
 import type { ClosedGateData } from "./closed-gates.tsx";
 import type { MessageProps } from "../../kit/message.tsx";
 import type { ShownRisk } from "../../kit/risk-mark.tsx";
-import type { StageEnd } from "../../kit/stage-list.tsx";
+import type { StageEnd, WorkEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { FindingsData } from "./guarantee-reads.ts";
 import type {
@@ -17,7 +17,7 @@ import type {
 interface Worker {
   readonly name: string;
   readonly text: string;
-  readonly end: "done" | "fail" | "run";
+  readonly end: WorkEnd;
   /** The facts about it, where the line says what it did instead. */
   readonly detail?: string | undefined;
 }
@@ -25,7 +25,7 @@ interface Worker {
 /** One attempt of a visit, as its line says it. */
 export interface AttemptRow {
   readonly attempt: number;
-  readonly end: "done" | "fail" | "run";
+  readonly end: WorkEnd;
   readonly words: string;
   readonly took?: string | undefined;
   readonly code?: string | undefined;

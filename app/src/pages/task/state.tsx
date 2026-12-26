@@ -1,5 +1,6 @@
 /** What several parts of a task's page say alike: its state as a pill, and a command behind a button. */
 import type { ReactNode } from "react";
+import { isPaused, PAUSED } from "../../data/doing.ts";
 import { Button } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Popover } from "../../kit/overlay.tsx";
@@ -14,6 +15,8 @@ import type { TaskData } from "./reads.ts";
 interface PillWords {
   readonly state: State | "none";
   readonly word: string;
+  /** What the word means, as its title. */
+  readonly detail?: string;
 }
 
 /** The first characters of a digest, as the design writes one. */
@@ -23,6 +26,7 @@ export const short = (digest: string | undefined) => (digest ?? "").slice(0, 6);
 function pillOf(task: TaskData): PillWords {
   if ((task.holds?.length ?? 0) > 0 && !task.finishedAt)
     return { state: "held", word: "Held" };
+  if (isPaused(task)) return { state: "none", ...PAUSED };
   if (isStarting(task)) return { state: "run", word: "Starting" };
   switch (task.status) {
     case "waiting_gate":
@@ -43,8 +47,14 @@ function pillOf(task: TaskData): PillWords {
 }
 
 function StatePill({ task }: { readonly task: TaskData }) {
-  const { state, word } = pillOf(task);
-  if (state === "none") return <PlainPill text={word} />;
+  const { state, word, detail } = pillOf(task);
+  if (state === "none")
+    return (
+      <PlainPill
+        text={word}
+        {...(detail !== undefined && { detail, icon: "power" })}
+      />
+    );
   return (
     <StatusPill
       state={state}

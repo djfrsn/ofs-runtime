@@ -14,6 +14,7 @@ import { RiskMark, type ShownRisk } from "./risk-mark.tsx";
 import "./stage-list.css";
 import { Tooltip } from "./tooltip.tsx";
 import { StageName } from "./stage-name.tsx";
+import { stageName } from "./stage-words.ts";
 
 export const StageList = (props: {
   readonly label: string;
@@ -56,6 +57,8 @@ export type StageEnd =
   | "done"
   | "fail"
   | "run"
+  /** It was at work, and its runner is stopped: nothing about it moves. */
+  | "paused"
   | "wait"
   | "held"
   | "stopped"
@@ -65,10 +68,27 @@ export type StageEnd =
 const endIcon = (end: StageEnd): RecordIconName | undefined =>
   end === "done" ? "done" : end === "fail" ? "cross" : undefined;
 
+/** How one worker of a stage, or one attempt, ended. */
+export type WorkEnd = "done" | "fail" | "run" | "paused";
+
+const WORK_ICON = {
+  done: "check",
+  fail: "cross",
+  paused: "power",
+} satisfies Record<Exclude<WorkEnd, "run">, RecordIconName>;
+
+const WorkMark = ({ end }: { readonly end: WorkEnd }) =>
+  end === "run" ? (
+    <span className="ofs-stage-live" />
+  ) : (
+    <RecordIcon name={WORK_ICON[end]} />
+  );
+
 const END_WORD = {
   done: "completed",
   fail: "failed",
   run: "running",
+  paused: "paused",
   wait: "waits on a person",
   held: "held",
   stopped: "stopped",
@@ -91,6 +111,40 @@ const StageTile = (props: { readonly look?: StageLook | undefined }) => (
   </span>
 );
 
+/** What a stage says of itself, and its mark: with `to` they lead to the thread of its worker. */
+const StageSaid = (props: {
+  readonly words: ReactNode;
+  readonly end: StageEnd;
+  readonly to?: string | undefined;
+}) => {
+  const { words, end, to } = props;
+  const icon = endIcon(end);
+  const said = (
+    <>
+      <span className="ofs-stage-words">{words}</span>
+      {end === "run" && <StateMark state="run" live />}
+      {icon !== undefined && <RecordIcon name={icon} />}
+      <span className="kit-spoken">: {END_WORD[end]}</span>
+    </>
+  );
+  return to === undefined ? (
+    <span className="ofs-stage-said" data-end={end}>
+      {said}
+    </span>
+  ) : (
+    <a className="ofs-stage-said" data-end={end} href={to}>
+      {said}
+      <span className="kit-spoken">, open the thread</span>
+    </a>
+  );
+};
+
+/** Whether what is under a stage's row is shown, and what a press on the row does about it. */
+export interface StageFold {
+  readonly open: boolean;
+  readonly onPress: () => void;
+}
+
 /** A stage: its tile, its name, and in words what became of it. */
 export const StageRow = (props: {
   readonly name: string;
@@ -100,67 +154,51 @@ export const StageRow = (props: {
   readonly look?: StageLook | undefined;
   /** How risky the change is, where the stage's own card does not say it. */
   readonly risk?: ShownRisk | undefined;
-  /** The stage was opened: a press on its row closes it. */
-  readonly onClose?: (() => void) | undefined;
+  /** The address of its worker's thread; a stage without a worker has none. */
+  readonly to?: string | undefined;
+  /** With it a press on the row, but for its link, opens and closes the stage. */
+  readonly fold?: StageFold | undefined;
 }) => {
-  const { name, words, end, onClose } = props;
-  const icon = endIcon(end);
-  const risk = props.risk !== undefined && <RiskMark risk={props.risk} />;
-  const before = (
+  const { name, words, end, to, fold } = props;
+  const named = (
     <>
       <StageTile look={props.look} />
       <StageName id={name} className="ofs-stage-name" />
-      <span className="ofs-stage-words">{words}</span>
     </>
   );
-  const after = (
-    <>
-      {end === "run" && <StateMark state="run" live />}
-      {icon !== undefined && <RecordIcon name={icon} />}
-      <span className="kit-spoken">: {END_WORD[end]}</span>
-    </>
-  );
-  if (onClose === undefined)
-    return (
-      <li className="ofs-stage-row" data-end={end}>
-        {before}
-        {risk}
-        {after}
-      </li>
-    );
   return (
-    <StageOpened beside={risk}>
-      <button
-        type="button"
-        className="ofs-stage-row"
-        data-end={end}
-        aria-expanded="true"
-        onClick={onClose}
-      >
-        <StageArrow />
-        {before}
-        {after}
-      </button>
-    </StageOpened>
+    <li className="ofs-stage-row" data-end={end} data-folds={fold?.open}>
+      {fold === undefined ? (
+        named
+      ) : (
+        <button
+          type="button"
+          className="ofs-stage-fold"
+          // Its words are a link of their own, beside it.
+          aria-label={`${stageName(name)}: ${END_WORD[end]}`}
+          aria-expanded={fold.open}
+          onClick={fold.onPress}
+        >
+          <StageArrow />
+          {named}
+        </button>
+      )}
+      <StageSaid words={words} end={end} to={to} />
+      {props.risk !== undefined && <RiskMark risk={props.risk} />}
+    </li>
   );
 };
 
-/** The arrow at the start of a stage's row that is open. */
+/** The arrow at the start of a stage's row that opens: down while it is open. */
 export const StageArrow = () => (
   <span className="ofs-stage-arrow">
     <RecordIcon name="more" />
   </span>
 );
 
-/** The row of a stage that is open, which is a button; `beside` is what a button cannot hold. */
-export const StageOpened = (props: {
-  readonly beside?: ReactNode;
-  readonly children: ReactNode;
-}) => (
-  <li className="ofs-stage-opened">
-    {props.children}
-    {props.beside}
-  </li>
+/** The row of one of the runtime's own stages that is open, which is a button. */
+export const StageOpened = (props: { readonly children: ReactNode }) => (
+  <li className="ofs-stage-opened">{props.children}</li>
 );
 
 /** The stages before those that are listed, as one closed line that opens to their rows. */
@@ -230,17 +268,24 @@ export const StageWorkers = (props: {
 export const WorkerLine = (props: {
   readonly name: string;
   readonly text: string;
-  readonly end: "done" | "fail" | "run";
+  readonly end: WorkEnd;
   /** More about it than the line says, as its title. */
   readonly detail?: string | undefined;
+  /** The address of its thread: its name leads there. */
+  readonly to?: string | undefined;
 }) => (
   <li className="ofs-stage-worker" data-end={props.end}>
-    {props.end === "run" ? (
-      <span className="ofs-stage-live" />
-    ) : (
-      <RecordIcon name={props.end === "done" ? "check" : "cross"} />
-    )}
-    <code>{props.name}</code>
+    <WorkMark end={props.end} />
+    <code>
+      {props.to === undefined ? (
+        props.name
+      ) : (
+        <a href={props.to}>
+          {props.name}
+          <span className="kit-spoken">: open the thread</span>
+        </a>
+      )}
+    </code>
     <span className="ofs-stage-worker-text" title={props.detail ?? props.text}>
       {props.text}
     </span>
@@ -253,7 +298,7 @@ export const WorkerLine = (props: {
  */
 export const AttemptLine = (props: {
   readonly attempt: number;
-  readonly end: "done" | "fail" | "run";
+  readonly end: WorkEnd;
   /** How it ended, in two or three words. */
   readonly words: string;
   readonly took?: string | undefined;
@@ -265,11 +310,7 @@ export const AttemptLine = (props: {
 }) => (
   <li className="ofs-stage-attempt" data-end={props.end}>
     <div className="ofs-stage-attempt-head">
-      {props.end === "run" ? (
-        <span className="ofs-stage-live" />
-      ) : (
-        <RecordIcon name={props.end === "done" ? "check" : "cross"} />
-      )}
+      <WorkMark end={props.end} />
       <b>Attempt {props.attempt}</b>
       <span className="ofs-stage-attempt-words">{props.words}</span>
       {props.took !== undefined && (

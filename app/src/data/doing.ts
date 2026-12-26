@@ -162,15 +162,46 @@ function pullCount(pull: NamedPullData | undefined): NowWords["count"] {
   };
 }
 
-/** Since when no runner is there is recorded nowhere; since when a task is queued is. */
-const offlineWords = (task: StandingTask, now: string): NowWords => ({
-  tone: "warn",
-  icon: "offline",
-  now: "Runner offline",
-  ...(task.status === "queued"
-    ? { state: "Queued", time: lasted(task.statusSince, now) }
-    : { state: "Stopped" }),
-});
+/** Of a task that was running when its runner stopped: the word, and what it means. */
+export const PAUSED = {
+  word: "Paused",
+  detail: "The runner is stopped. It goes on from its last saved step.",
+} as const;
+
+/**
+ * Whether a task that was running has no runner now. Nothing records it: the server says of each
+ * answer whether a runner is there.
+ */
+export const isPaused = ({
+  status,
+  holds = [],
+  doing,
+}: Pick<StandingTask, "status" | "holds" | "doing">) =>
+  status === "running" && holds.length === 0 && doing?.kind === "offline";
+
+/**
+ * Since when no runner is there is recorded nowhere; since when a task is queued is. One that waits
+ * for a time keeps the words of that.
+ */
+function offlineWords(task: StandingTask, now: string): NowWords | undefined {
+  const said = {
+    tone: "warn",
+    icon: "offline",
+    now: "Runner offline",
+  } as const;
+  switch (task.status) {
+    case "queued":
+      return {
+        ...said,
+        state: "Queued",
+        time: lasted(task.statusSince, now),
+      };
+    case "running":
+      return { ...said, state: PAUSED.word, detail: PAUSED.detail };
+    default:
+      return undefined;
+  }
+}
 
 function checksWords({ name, done, of }: DoingOf<"checks">): Said {
   return {

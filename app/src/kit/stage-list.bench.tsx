@@ -29,6 +29,7 @@ const NOTE = { text: NOTE_TEXT, drawn: <Markdown text={NOTE_TEXT} inCard /> };
 
 /** In the page a press closes the stage; here the row stays, to be looked at. */
 const nothing = () => undefined;
+const THREAD = "/workbench?section=stage-list";
 
 const STAGE_LIST_STATES: readonly BenchState[] = [
   {
@@ -42,10 +43,17 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
             name="planner"
             text="claude / sonnet · 2 turns"
             end="done"
+            to={THREAD}
           />
         </StageWorkers>
         <GateLine name="approve-plan" answer="approve" by="by sam · 12m ago" />
-        <StageRow name="implement" words="Running for 8m" end="run" />
+        <StageRow
+          name="implement"
+          words="Running for 8m"
+          end="run"
+          to={THREAD}
+          fold={{ open: false, onPress: nothing }}
+        />
         <StageRow name="review" words="Waiting on you · 2m" end="wait" />
         <StageRow name="check" words="Failed after 3m" end="fail" />
         <StageWorkers text="Launched 1 worker">
@@ -152,7 +160,8 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
           name="implement"
           words="Completed in 4m 2s · then Note change"
           end="done"
-          onClose={nothing}
+          to={THREAD}
+          fold={{ open: true, onPress: nothing }}
         />
         <StageRow name="review" words="Running for 8m" end="run" />
       </StageList>

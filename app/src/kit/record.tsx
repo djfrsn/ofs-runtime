@@ -2,13 +2,28 @@
  * The page of one record, as a task's: what stops it over both columns, then what happened beside
  * the facts about it. The third starting shape of a page (docs/design/language.md, "Layout").
  */
-import { type KeyboardEvent, type ReactNode, useId } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useId,
+} from "react";
+import { CopyButton } from "./copy-button.tsx";
 import { addressOf, type Place } from "./place.ts";
 import "./record.css";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import { RecordName, type Rename } from "./record-name.tsx";
 import { moveAmongTabs } from "./roving.ts";
 import { Tooltip } from "./tooltip.tsx";
+
+/**
+ * Where the page is higher than the browser's window, the box at its end lies over the end of what
+ * scrolls. What the keyboard comes to in there is brought out from under it: the page goes to its end.
+ */
+function overTheBox({ currentTarget, target }: FocusEvent<HTMLElement>) {
+  if (target.matches(":focus-visible") && target.closest(".ofs-window"))
+    currentTarget.scrollIntoView({ block: "end" });
+}
 
 /**
  * `over` stands over both columns; `side` goes under `children` where the browser's window is
@@ -32,7 +47,12 @@ export const Record = (props: {
     {props.over !== undefined && (
       <div className="ofs-record-page-over">{props.over}</div>
     )}
-    <div className="ofs-record-page-main">{props.children}</div>
+    <div
+      className="ofs-record-page-main"
+      onFocus={props.window === true ? overTheBox : undefined}
+    >
+      {props.children}
+    </div>
     <aside className="ofs-record-page-side">{props.side}</aside>
   </div>
 );
@@ -156,8 +176,8 @@ export const Strip = (props: {
 /** A card of the column beside what happened. With `title` it has a heading and room of its own. */
 export function SideCard(props: {
   readonly title?: string;
-  /** At the end of the title's line: the way to more of it. */
-  readonly way?: ReactNode;
+  /** Where the title leads: the whole of what the card is a part of. */
+  readonly to?: Place | undefined;
   readonly children: ReactNode;
 }) {
   const id = useId();
@@ -165,12 +185,13 @@ export function SideCard(props: {
     return <div className="ofs-side-card">{props.children}</div>;
   return (
     <section className="ofs-side-card" data-titled aria-labelledby={id}>
-      <div className="ofs-side-head">
-        <h2 id={id} className="ofs-side-title">
-          {props.title}
-        </h2>
-        {props.way}
-      </div>
+      <h2 id={id} className="ofs-side-title">
+        {props.to === undefined ? (
+          props.title
+        ) : (
+          <a href={addressOf(props.to)}>{props.title}</a>
+        )}
+      </h2>
       {props.children}
     </section>
   );
@@ -283,6 +304,42 @@ export const FactNote = (props: {
     {props.text}
   </span>
 );
+
+/** As many characters as tell the end of a long name from another's. */
+const NAME_END = 10;
+
+/**
+ * A long name that a person copies, on one line: without room its start is cut, up to `end`, and
+ * the whole is there while it is pointed at or focused. The button after it copies the whole.
+ */
+export function FactName(props: {
+  readonly text: string;
+  /** What tells it from others, at its end: it is never cut. */
+  readonly end?: string;
+  /** What it is, for the button's name: `the branch`. */
+  readonly of: string;
+  /** Said in passing after it. */
+  readonly children?: ReactNode;
+}) {
+  const { text, end = "" } = props;
+  const kept =
+    end !== "" && text.endsWith(end)
+      ? end.length
+      : Math.min(NAME_END, text.length);
+  const at = text.length - kept;
+  return (
+    <span className="ofs-fact-name">
+      <Tooltip text={text} stays>
+        <code className="ofs-fact-code" tabIndex={0}>
+          <span>{text.slice(0, at)}</span>
+          <span>{text.slice(at)}</span>
+        </code>
+      </Tooltip>
+      {props.children}
+      <CopyButton text={text} of={props.of} />
+    </span>
+  );
+}
 
 /** The facts about one record: a label and its value in each row. */
 export const FactRows = (props: { readonly rows: readonly FactRow[] }) => (

@@ -163,7 +163,12 @@ describe("the criteria of a task", () => {
       await page.setViewportSize({ width: 1332, height: 1900 });
       await page.getByRole("tab", { name: "Evidence" }).click();
       const card = page.locator(".ofs-acceptance");
-      await card.waitFor();
+      // The timeline has the list too, and is in the document until its leaving is over.
+      await page
+        .getByRole("tabpanel", { name: "Evidence" })
+        .locator(".ofs-acceptance")
+        .waitFor();
+      await expect.poll(() => card.count()).toBe(1);
       await settled(page);
       // As the drawing: the arrow 15 from the card's edge, the mark 37, the words 61.
       const box = await boxOf(page, ".ofs-acceptance");

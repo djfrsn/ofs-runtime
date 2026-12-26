@@ -1,5 +1,5 @@
 /**
- * "Path through the blueprint" on the page of a task, over the made-up server: what it lists, and
+ * "Stages" on the page of a task, over the made-up server: what it lists, and
  * what a press on a step does to the timeline. With a real page: `test/browser/next/path.test.ts`.
  */
 import {
@@ -42,8 +42,7 @@ async function open(state: string) {
   await pass();
 }
 
-const card = () =>
-  screen.getByRole("region", { name: "Path through the blueprint" });
+const card = () => screen.getByRole("region", { name: "Stages" });
 const steps = () =>
   [...card().querySelectorAll(".ofs-path-step")].map(
     (step) => step.textContent,
@@ -55,12 +54,14 @@ const press = async (button: HTMLElement) => {
 };
 const timeline = () =>
   screen.getByRole("list", { name: "What happened, stage by stage" });
+/** What opens a row: a button in it, or the row itself where it is one of the runtime's. */
+const opensFrom = (row: Element) => row.querySelector(".ofs-stage-fold") ?? row;
 /** The rows of stages in the timeline, each with whether it stands open. */
 const rows = () =>
   [...timeline().querySelectorAll(".ofs-stage-row, .ofs-body-row")].map(
     (row) =>
       `${row.querySelector(".ofs-stage-name, .ofs-body-name")?.textContent}${
-        row.getAttribute("aria-expanded") === "true" ? " open" : ""
+        opensFrom(row)?.getAttribute("aria-expanded") === "true" ? " open" : ""
       }`,
   );
 
@@ -138,15 +139,16 @@ test("a stage visited twice has both visits opened, and its own row closes one o
 });
 
 test("closing the row of a stage whose step is folded away puts the focus on the line that folds it", async () => {
-  await open("path-scoping");
-  const rest = step(/^4 more stages/);
+  await open("window-rounds");
+  const rest = step(/more stages/);
   await press(rest);
-  await press(step(/^Scoping/));
+  await press(step(/^Review/));
   await press(rest);
-  const own = within(timeline()).getByRole("button", {
-    name: /^Scoping/,
+  const [own] = within(timeline()).getAllByRole("button", {
+    name: /^Review: completed/,
     expanded: true,
   });
+  if (own === undefined) throw new Error("no row of the opened stage");
   await press(own);
   expect(document.activeElement).toBe(rest);
 });
@@ -173,8 +175,9 @@ test("a step without an agent that succeeded at once is no row, and the row befo
   expect(timeline().textContent).toContain("then Note change");
 });
 
-test("the card's header leads to the whole blueprint", async () => {
+test("the card's title alone leads to the whole blueprint", async () => {
   await open("path-sent-back");
-  const link = within(card()).getByRole("link", { name: /^Open blueprint/ });
+  const link = within(card()).getByRole("link", { name: "Stages" });
+  expect(within(card()).getAllByRole("link")).toEqual([link]);
   expect(link.getAttribute("href")).toBe("/storefront-00000001/blueprint");
 });

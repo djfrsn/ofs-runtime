@@ -38,6 +38,7 @@ import {
 } from "./seed-factories.ts";
 import type { SeedNumbers } from "./seed-headlines.ts";
 import { headlinesIn, NUMBER_STATES } from "./seed-headlines.ts";
+import { recentsOf } from "./seed-recents.ts";
 import type { Services } from "./services.ts";
 
 const Report = z.object({
@@ -244,10 +245,6 @@ function differenceOf(
 
 const TASKS = ["checkout-limits", "search-index", "gift-message"];
 
-/** How long before the server's clock each recent task changed, in minutes. */
-const AGES = [12, 18, 60 * 5, 60 * 49];
-const STATUSES = ["waiting_gate", "running", "failed", "completed"];
-
 /** The whole answer of `/api/overview`, as the Dashboard reads it too. */
 function overviewOf(seed: Seed): OverviewResponse {
   const all = seed.factories.map(({ hidden, name, running, ...of }, place) => ({
@@ -282,27 +279,12 @@ function overviewOf(seed: Seed): OverviewResponse {
 }
 
 /** `/api/frame` of a state: its tasks are of its factories in turn. */
-function frameOf(seed: Seed, overview: OverviewResponse) {
-  const { factories } = overview;
-  return {
-    now: NOW.toISOString(),
-    version: "0.0.0-made-up",
-    actor: { name: seed.actor },
-    recent: seed.recent.flatMap((name, at) => {
-      const factory = factories[at % Math.max(factories.length, 1)];
-      const age = (AGES[at] ?? 0) * 60_000;
-      if (factory === undefined) return [];
-      return {
-        factory: { id: factory.id, name: factory.name },
-        id: `t-recent${at}`,
-        name,
-        title: "Made up",
-        status: STATUSES[at % STATUSES.length],
-        changedAt: new Date(NOW.getTime() - age).toISOString(),
-      };
-    }),
-  };
-}
+const frameOf = (seed: Seed, { factories }: OverviewResponse) => ({
+  now: NOW.toISOString(),
+  version: "0.0.0-made-up",
+  actor: { name: seed.actor },
+  recent: recentsOf(seed.recent, factories, seed.runtimeAlive, NOW),
+});
 
 /**
  * `/api/frame/factories` of a state. In the state of a page the sidebar says of each factory what

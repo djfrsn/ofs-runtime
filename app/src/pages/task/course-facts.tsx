@@ -4,7 +4,7 @@
  * row; one the runtime does not store says so.
  */
 import { useQuery } from "@tanstack/react-query";
-import { FactCode, FactNote, type FactRow } from "../../kit/record.tsx";
+import { FactName, FactNote, type FactRow } from "../../kit/record.tsx";
 import { useClock } from "../../shell/clock.ts";
 import { useServices } from "../../shell/services.ts";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
@@ -33,12 +33,11 @@ function deliveryFacts(task: TaskData, course: CourseData): FactRow[] {
     rows.push({
       label: "Target branch",
       value: (
-        <>
-          <FactCode text={base} />
+        <FactName text={base} of="the target branch">
           {sync?.target !== undefined && (
             <FactNote text={` @ ${sync.target.slice(0, 7)}`} />
           )}
-        </>
+        </FactName>
       ),
     });
   const met = (outcome: string) =>

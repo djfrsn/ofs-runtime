@@ -38,7 +38,7 @@ import {
   footnote,
   tickText,
   timeCaveatOf,
-  tokensText,
+  usageText,
 } from "./spend-words.ts";
 
 /** How many of the numbers are the board's; the ones after them have a row of their own. */
@@ -180,7 +180,7 @@ const expensiveRow = (factory: string, row: ExpensiveData, now: string) => ({
       to: { kind: "inside", path: taskAddress(factory, row.taskId) },
     },
     model: modelCell(row),
-    tokens: { kind: "quiet", text: tokensText(row.cost) ?? "not recorded" },
+    tokens: { kind: "quiet", text: usageText(row.cost) ?? "not recorded" },
     cost: { kind: "amount", text: amountText(row.cost) },
   } satisfies Record<string, FigureCell>,
 });

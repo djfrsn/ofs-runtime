@@ -64,13 +64,13 @@ async function open(state: string, search = "", startedBy?: Trigger) {
 }
 
 const timeline = () => screen.getByRole("region", { name: "Timeline" });
-/** The stages in the timeline by their words, those a person opened with a mark. */
+/** The stages in the timeline by their words, those that are open with a mark. */
 const stages = () =>
   [...timeline().querySelectorAll(".ofs-stage-row")].map(
     (row) =>
       `${row.querySelector(".ofs-stage-name")?.textContent} ${
         row.querySelector(".ofs-stage-words")?.textContent
-      }${row.getAttribute("aria-expanded") === "true" ? ", open" : ""}`,
+      }${row.querySelector('.ofs-stage-fold[aria-expanded="true"]') !== null ? ", open" : ""}`,
   );
 /** Of every row that opens, whether it is open. */
 const folds = () =>
@@ -82,9 +82,9 @@ const press = async (button: HTMLElement) => {
   await pass();
 };
 const step = (name: RegExp) =>
-  within(
-    screen.getByRole("region", { name: "Path through the blueprint" }),
-  ).getByRole("button", { name });
+  within(screen.getByRole("region", { name: "Stages" })).getByRole("button", {
+    name,
+  });
 
 test("after three rounds the page opens on the fourth alone, with its newest row open", async () => {
   await open("window-rounds");

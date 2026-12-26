@@ -12,11 +12,14 @@
   flex-direction: column;
 }
 
-/* What scrolls also clips: its padding holds the focus ring of what is at its edge. */
+/*
+ * What scrolls also clips: its padding holds the focus ring of what is at its edge. At its start and
+ * its end the page goes on scrolling, where the page is higher than the browser's window.
+ */
 .ofs-window {
   overflow: hidden auto;
+  box-sizing: border-box;
   overflow-anchor: none;
-  overscroll-behavior: contain;
   padding: var(--ofs-pad-window);
   border-radius: var(--ofs-radius-sm);
   margin-inline: calc(-1 * var(--ofs-space-1));

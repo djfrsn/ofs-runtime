@@ -105,6 +105,8 @@ export interface NowWords {
   readonly icon: NowIconName;
   /** The state in words. */
   readonly state: string;
+  /** What the state means, as its title, where its word does not say it. */
+  readonly detail?: string | undefined;
   /** For how long, or how long ago: `14m`, `2h ago`; absent where it is not known. */
   readonly time?: string | undefined;
   /** What happens now or happened; the question where the thing waits on the reader. */
@@ -183,9 +185,9 @@ function Who({ who }: { readonly who: NonNullable<NowWords["who"]> }) {
 
 /** Three lines on a card of one size, whatever it says: nothing in it moves when its words change. */
 export function NowCard({ words }: { readonly words: NowWords }) {
-  const { tone, icon, state, time, now, count, who } = words;
+  const { tone, icon, state, detail, time, now, count, who } = words;
   return (
-    <span className="ofs-now-card" data-tone={tone}>
+    <span className="ofs-now-card" data-tone={tone} title={detail}>
       <span className="ofs-now-head">
         <NowIcon name={icon} />
         <b>{state}</b>{" "}
@@ -208,9 +210,9 @@ export function NowLine(props: {
   /** Said before the state, such as which time the stage is at work. */
   readonly before?: string | undefined;
 }) {
-  const { tone, icon, state, time, now, count } = props.words;
+  const { tone, icon, state, detail, time, now, count } = props.words;
   return (
-    <span className="ofs-now-line" data-tone={tone}>
+    <span className="ofs-now-line" data-tone={tone} title={detail}>
       {props.before && <span className="ofs-now-before">{props.before}</span>}
       <NowIcon name={icon} />
       <b>{state}</b>{" "}

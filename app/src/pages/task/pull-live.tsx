@@ -364,9 +364,7 @@ export function Artifacts(props: {
   const listed =
     pages + leftOut.length + (commits?.length ?? 0) + made.shots.length;
   if (task.delivery === undefined && listed === 0 && place.view !== "commits")
-    return (
-      <ArtifactList note="Nothing yet. The pull request and any documents a stage saves show up here." />
-    );
+    return <ArtifactList note="No artifacts" />;
   return (
     <ArtifactList
       note={shotsNote(made)}

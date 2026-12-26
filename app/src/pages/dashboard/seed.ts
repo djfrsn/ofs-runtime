@@ -246,10 +246,27 @@ export const CANNOT_BE_SHOWN = withCards(cardsOf(1), {
   ],
 });
 
-export const RUNNER_NOT_RUNNING = withCards(cardsOf(2), {
-  machine: { slotsUsed: 0, limit: 4, runtimeAlive: false },
-  queued: 12,
-});
+export const RUNNER_NOT_RUNNING = withCards(
+  cardsOf(2).map((card) => ({
+    ...card,
+    listed: {
+      waiting: [],
+      answered: [],
+      running: [],
+      paused: ["t-paused1", "t-paused2"],
+      retrying: [],
+      limits: [],
+      queued: card.counts.queued,
+      blocked: 0,
+      held: 0,
+      failed: 0,
+    },
+  })),
+  {
+    machine: { slotsUsed: 0, limit: 4, runtimeAlive: false },
+    queued: 12,
+  },
+);
 
 const LONG_NAME =
   "storefront-checkout-and-payments-for-every-region-and-every-currency-with-a-name-that-does-not-fit";
