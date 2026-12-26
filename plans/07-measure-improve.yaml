@@ -73,7 +73,8 @@ groups:
     title: The loop “Repeated problems” watches only what is worth a proposal, with a switch
     after:
     - X-sidebar-counts
-    note: 'On hold: one list of problems is being designed'
+    note: Replaced by the one list of items
+    dropped: true
 releases:
 - needs:
   - scorers
