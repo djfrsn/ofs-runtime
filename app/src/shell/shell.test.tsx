@@ -199,8 +199,7 @@ test("a gate that opens raises the count and is one toast that names its task; s
   expect(toasts()).toHaveLength(0);
   act(() => openGates(1));
   await pass();
-  expect(item(/Tasks/).textContent).toBe("Tasks3 tasks wait for you");
-  expect(head(/^storefront/).textContent).toBe("storefront3 waiting");
+  expect(item(/Tasks/).textContent).toBe("Tasks, 3 waiting on you");
   expect(toasts()).toHaveLength(1);
   expect(toasts()[0]?.textContent).toContain("A gate is open: checkout-limits");
   expect(
@@ -210,7 +209,7 @@ test("a gate that opens raises the count and is one toast that names its task; s
   expect(toasts()).toHaveLength(0);
   act(() => openGates(3));
   await pass();
-  expect(item(/Tasks/).textContent).toBe("Tasks6 tasks wait for you");
+  expect(item(/Tasks/).textContent).toBe("Tasks, 6 waiting on you");
   expect(toasts()).toHaveLength(1);
   expect(toasts()[0]?.textContent).toContain("3 gates opened");
 });

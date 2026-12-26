@@ -31,7 +31,21 @@ const Overview = z.object({
   gates: z.array(Gate),
   /** Tasks no runner has taken yet; an older server does not say. */
   queued: z.number().optional(),
-  factories: z.array(Factory.extend({ openGates: z.number() })),
+  factories: z.array(
+    Factory.extend({
+      openGates: z.number(),
+      /**
+       * The tasks under the tab Running of the Tasks page, by id: the server counts by that page's
+       * rule (`src/ui/server/api/overview-counts.ts`). An older server does not say.
+       */
+      listed: z
+        .object({
+          running: z.array(z.string()),
+          retrying: z.array(z.string()),
+        })
+        .optional(),
+    }),
+  ),
   /** Factories whose state cannot be read. */
   problems: z.array(Factory.extend({ message: z.string() })),
 });

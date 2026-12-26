@@ -173,6 +173,14 @@ export const PAIR_RULES: readonly PairRule[] = [
     on: ["surface-card"],
   },
   { use: "text", colours: ["status-warn-ink"], on: ["status-warn-bg"] },
+  // The number at the icon of a factory in the collapsed sidebar.
+  { use: "text", colours: ["status-warn-on"], on: ["status-warn"] },
+  // The number of running tasks in the sidebar, on a row at rest, pointed at and pressed.
+  {
+    use: "text",
+    colours: ["status-run-ink"],
+    on: ["surface-sidebar", "surface-hover", "surface-active"],
+  },
   { use: "text", colours: ["status-held"], on: ["status-held-bg"] },
   { use: "mark", colours: ["status-held"], on: PAPER },
   // A checkpoint and a policy's assessment: their words on their own fill and on a page.
@@ -284,12 +292,6 @@ export const PAIR_RULES: readonly PairRule[] = [
     use: "mark",
     colours: ["status-run"],
     on: ["status-warn-row"],
-  },
-  // The dot of the collapsed sidebar, which has no word beside it: `status-warn` itself is under 3:1.
-  {
-    use: "mark",
-    colours: ["status-warn-ink"],
-    on: ["surface-sidebar", "surface-hover", "surface-active"],
   },
   // The sidebar's own marks: the chevron of a group, and what is wrong with a factory.
   {

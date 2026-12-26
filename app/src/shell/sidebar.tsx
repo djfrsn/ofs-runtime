@@ -2,6 +2,7 @@
  * The sidebar: the Dashboard, every factory with its pages, the tasks that changed last, and who is
  * here. Collapsed, it is a rail with an icon for the Dashboard and one for each factory.
  */
+import { useRef } from "react";
 import type { FrameData, RecentTask } from "../data/reads.ts";
 import { titledOf } from "../data/title.ts";
 import { Icon } from "../kit/icon.tsx";
@@ -9,43 +10,27 @@ import { type LinkKeys, NavButton, NavLink, NavOff } from "../kit/nav.tsx";
 import { STANDS_IN, TitleWords } from "../kit/title.tsx";
 import { Tooltip } from "../kit/tooltip.tsx";
 import { pageAddress, taskAddress } from "./address.ts";
+import { ageOf } from "./age.ts";
 import { FactoryTile } from "./factory-tile.tsx";
-import { type FactoryGroup, noteOf, wordsOf } from "./groups.ts";
+import { type FactoryGroup, problemOf, wordsOf, workWords } from "./groups.ts";
 import {
   type ItemCount,
   type NavigationItem,
   NOT_BUILT,
   written,
 } from "./navigation.ts";
+import { TasksRowEnd, WorkCounts } from "./running-tasks.tsx";
 import "./sidebar.css";
+import { type Mark, TaskMark } from "./task-mark.tsx";
 
 export interface FactoryName {
   readonly id: string;
   readonly name: string;
 }
 
-/** The marks of the design: what waits is a square, what runs a dot, what failed a cross. */
-type Mark = "waiting" | "running" | "failed" | "done" | "idle";
-
-function TaskMark({ kind }: { readonly kind: Mark }) {
-  if (kind !== "failed")
-    return <span className="shell-mark" data-kind={kind} />;
-  return (
-    <svg
-      className="shell-mark"
-      data-kind={kind}
-      viewBox="0 0 8 8"
-      aria-hidden="true"
-    >
-      <path d="M2 2l4 4M6 2 2 6" />
-    </svg>
-  );
-}
-
 function Count({ count }: { readonly count: ItemCount }) {
   return (
-    <span className="shell-count" data-kind={count.kind}>
-      {count.kind === "waiting" && <TaskMark kind="waiting" />}
+    <span className="shell-count">
       {written(count.value)}
       <span className="kit-spoken"> {count.label}</span>
     </span>
@@ -68,13 +53,36 @@ function endOf({ count, from }: NavigationItem) {
 /** The shortcut that leads to an address, where one does. */
 type KeysFor = (address: string) => LinkKeys | undefined;
 
-function Pages(props: {
+interface PagesProps {
   readonly group: FactoryGroup;
   readonly keysFor: KeysFor;
   /** The reader is in this factory: one of its pages may be where the reader is. */
   readonly viewed: boolean;
   readonly current: string | undefined;
-}) {
+  /** The task on the screen. */
+  readonly task: string | undefined;
+}
+
+/** The way to the Tasks page, and beside it the count that opens the list of what runs. */
+function TasksRow(props: PagesProps & { readonly address: string }) {
+  const { group, keysFor, viewed, current, task, address } = props;
+  const link = useRef<HTMLAnchorElement>(null);
+  const said = workWords(group.running.length, group.waiting);
+  return (
+    <NavLink
+      ref={link}
+      icon="tasks"
+      label="Tasks"
+      href={address}
+      current={viewed && current === "tasks"}
+      end={said !== "" && <span className="kit-spoken">, {said}</span>}
+      keys={keysFor(address)}
+      beside={<TasksRowEnd group={group} task={task} link={link} />}
+    />
+  );
+}
+
+function Pages(props: PagesProps) {
   const { group, keysFor, viewed, current } = props;
   return (
     <nav aria-label={group.name} id={`pages-${group.id}`}>
@@ -83,6 +91,8 @@ function Pages(props: {
           <li key={item.id}>
             {item.address === undefined ? (
               <NavOff icon={item.icon} label={item.label} why={NOT_BUILT} />
+            ) : item.id === "tasks" ? (
+              <TasksRow {...props} address={item.address} />
             ) : (
               <NavLink
                 icon={item.icon}
@@ -117,16 +127,11 @@ function Branch({ branch }: Pick<FactoryGroup, "branch">) {
   );
 }
 
-function Group(props: {
-  readonly group: FactoryGroup;
-  readonly keysFor: KeysFor;
-  readonly viewed: boolean;
-  readonly current: string | undefined;
-  readonly open: boolean;
-  readonly onTurn: () => void;
-}) {
+function Group(
+  props: PagesProps & { readonly open: boolean; readonly onTurn: () => void },
+) {
   const { group, open, onTurn } = props;
-  const { waiting, problem } = noteOf(group);
+  const problem = problemOf(group);
   return (
     <li className="shell-group">
       <button
@@ -142,14 +147,12 @@ function Group(props: {
         </span>
         <FactoryTile id={group.id} health={group.health} />
         <span className="shell-head-name">{group.name}</span>
-        {waiting === undefined && group.words !== undefined && (
+        {group.words !== undefined && (
           <span className={problem === undefined ? "kit-spoken" : "shell-note"}>
             {group.words}
           </span>
         )}
-        {waiting !== undefined && (
-          <span className="shell-waiting">{waiting}</span>
-        )}
+        {!open && <WorkCounts {...group} />}
       </button>
       {open && (
         <>
@@ -183,17 +186,6 @@ const stateOf = ({ status, finishedByHand }: RecentTask) =>
   finishedByHand === undefined
     ? (STATES.get(status) ?? (["idle", status] as const))
     : BY_HAND;
-
-const MINUTE = 60_000;
-
-/** `12m`, `3h`, `2d`: how long ago, as the design writes it. */
-function ageOf(since: string, now: string): string {
-  const minutes = Math.floor((Date.parse(now) - Date.parse(since)) / MINUTE);
-  if (!(minutes >= 1)) return "now";
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-}
 
 function Recents({ frame }: { readonly frame: FrameData | undefined }) {
   return (
@@ -264,6 +256,8 @@ interface SidebarProps {
   readonly viewed: string | undefined;
   /** The id of the item the reader is at. */
   readonly current: string | undefined;
+  /** The task the reader is at, on the page of one. */
+  readonly task: string | undefined;
   /** The id of the group that is open; empty when none is. */
   readonly opened: string;
   readonly onGroup: (id: string) => void;
@@ -312,7 +306,14 @@ function Rail(props: SidebarProps) {
                 tip={wordsOf(group)}
                 href={pageAddress(group.id, "tasks")}
                 current={group.id === viewed}
-                waiting={group.gates > 0}
+                waiting={
+                  group.waiting > 0
+                    ? {
+                        count: written(group.waiting),
+                        words: workWords(0, group.waiting),
+                      }
+                    : undefined
+                }
                 keys={keysFor(pageAddress(group.id, "tasks"))}
                 rail
               />
@@ -325,7 +326,7 @@ function Rail(props: SidebarProps) {
 }
 
 function Whole(props: SidebarProps) {
-  const { groups, frame, viewed, current, opened } = props;
+  const { groups, frame, viewed, current, task, opened } = props;
   const { onGroup, onRail, keysFor } = props;
   return (
     <div className="shell-side">
@@ -367,6 +368,7 @@ function Whole(props: SidebarProps) {
                 keysFor={keysFor}
                 viewed={group.id === viewed}
                 current={current}
+                task={task}
                 open={group.id === opened}
                 onTurn={() => onGroup(group.id)}
               />

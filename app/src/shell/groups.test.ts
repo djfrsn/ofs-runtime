@@ -1,7 +1,7 @@
 /** What the sidebar says of each factory. */
 import { expect, test } from "vitest";
 import type { OverviewData } from "../data/reads.ts";
-import { groupsOf, noteOf, wordsOf } from "./groups.ts";
+import { groupsOf, problemOf, wordsOf, workWords } from "./groups.ts";
 
 const factory = (id: string, openGates = 0) => ({ id, name: id, openGates });
 const gate = (id: string, of: string, taskId: string) => ({
@@ -19,7 +19,14 @@ const DATA: OverviewData = {
     gate("g2", "a", "t-1"),
     gate("g3", "a", "t-2"),
   ],
-  factories: [factory("a", 3), factory("b"), factory("c"), factory("d")],
+  factories: [
+    // One runs and one waits to run a command again: the Tasks page lists both under Running.
+    { ...factory("a", 3), listed: { running: ["t-3"], retrying: ["t-4"] } },
+    { ...factory("b"), listed: { running: [], retrying: [] } },
+    // A server that does not say which tasks run.
+    factory("c"),
+    factory("d"),
+  ],
   problems: [{ id: "e", name: "e", message: "Its state cannot be read" }],
 };
 
@@ -71,34 +78,39 @@ test("until the server has said, a group has no state and no branch, in the over
 });
 
 test("tasks that wait are counted once each, and proposals only in the factory the reader is in", () => {
-  const counts = groups(STATES).map(({ items }) =>
-    items
-      .filter(({ count }) => count)
-      .map(({ id, count }) => [id, count?.value]),
-  );
-  expect(counts).toEqual([
-    [
-      ["tasks", 2],
-      ["improvement", 4],
-    ],
-    [],
-    [],
-    [],
-    [],
+  expect(
+    groups(STATES).map(({ id, running, waiting, items }) => [
+      id,
+      running,
+      waiting,
+      items.flatMap(({ count }) => count?.value ?? []),
+    ]),
+  ).toEqual([
+    ["a", ["t-3", "t-4"], 2, [4]],
+    ["e", [], 0, []],
+    ["b", [], 0, []],
+    ["c", [], 0, []],
+    ["d", [], 0, []],
   ]);
 });
 
-test("the end of a head says what waits, else what is wrong, else nothing", () => {
+test("a factory is wrong in words or not at all; its icon says what waits there and what is wrong", () => {
   const [a, e, b] = groups(STATES);
-  expect(a && noteOf(a)).toEqual({ waiting: "3 waiting", problem: undefined });
-  expect(b && noteOf(b)).toEqual({
-    waiting: undefined,
-    problem: "Can't run here",
-  });
+  expect(a && problemOf(a)).toBeUndefined();
+  expect(b && problemOf(b)).toBe("Can't run here");
   expect(e && wordsOf(e)).toBe("e, Can't be shown");
-  expect(a && wordsOf(a)).toBe("a, 3 waiting");
-  expect(
-    a && wordsOf({ ...a, gates: 2, health: "errors", words: "2 errors" }),
-  ).toBe("a, 2 waiting, 2 errors");
-  expect(a && wordsOf({ ...a, gates: 0 })).toBe("a");
+  // Its two running tasks are not said there.
+  expect(a && wordsOf(a)).toBe("a, 2 waiting on you");
+  expect(a && wordsOf({ ...a, health: "errors", words: "2 errors" })).toBe(
+    "a, 2 waiting on you, 2 errors",
+  );
+  expect(a && wordsOf({ ...a, waiting: 0 })).toBe("a");
+});
+
+test("both counts are said in words, what runs first, and a zero is not", () => {
+  expect(workWords(3, 1)).toBe("3 running, 1 waiting on you");
+  expect(workWords(3, 0)).toBe("3 running");
+  expect(workWords(0, 1)).toBe("1 waiting on you");
+  expect(workWords(0, 0)).toBe("");
+  expect(workWords(100, 100)).toBe("99+ running, 99+ waiting on you");
 });

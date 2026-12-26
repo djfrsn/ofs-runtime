@@ -187,6 +187,7 @@ export const SECTIONS: DrawnSection[] = [
       "rail, something waits where the reader is",
       ...touched("button"),
       "long text",
+      "long text, with a button of its own beside it",
     ],
   },
   {

@@ -82,6 +82,11 @@
   padding: 0;
 }
 
+.bench-room[data-size="list"] {
+  min-height: 600px;
+  padding: 0;
+}
+
 /* Holds what is drawn over the whole page: `contain` makes `fixed` mean this box. */
 .bench-stage {
   width: 560px;

@@ -6,12 +6,12 @@ import { itemOf, navigation, written } from "./navigation.ts";
 const FACTORY = "storefront-00000001";
 
 const list = (
-  counts: { waiting?: number; proposals?: number } = {},
+  proposals?: number,
   pluginPages: { id: string; title: string }[] = [],
 ) =>
   navigation({
     factory: FACTORY,
-    counts: { waiting: counts.waiting, proposals: counts.proposals },
+    proposals,
     pluginPages,
     shows: () => true,
   });
@@ -35,31 +35,27 @@ test("the pages come in the order of the design; one that is not built has no ad
 test("a page that is not shown has no item, and its count goes with it", () => {
   const items = navigation({
     factory: FACTORY,
-    counts: { waiting: 1, proposals: 3 },
+    proposals: 3,
     pluginPages: [],
     shows: (page) => page !== "improvement",
   });
   expect(items).toHaveLength(10);
-  expect(items.filter(({ count }) => count).map(({ id }) => id)).toEqual([
-    "tasks",
-  ]);
+  expect(items.filter(({ count }) => count)).toEqual([]);
 });
 
-test("tasks that wait are counted at Tasks and proposals at Self-improvement, and nothing elsewhere", () => {
-  const counted = (counts: { waiting?: number; proposals?: number }) =>
-    list(counts)
+test("proposals are counted at Self-improvement, and nothing elsewhere", () => {
+  const counted = (proposals?: number) =>
+    list(proposals)
       .filter(({ count }) => count)
       .map(({ id, count }) => [id, count]);
-  expect(counted({ waiting: 1, proposals: 0 })).toEqual([
-    ["tasks", { value: 1, label: "task waits for you", kind: "waiting" }],
-    ["improvement", { value: 0, label: "proposals to answer", kind: "plain" }],
+  expect(counted(0)).toEqual([
+    ["improvement", { value: 0, label: "proposals to answer" }],
   ]);
-  expect(counted({ waiting: 2, proposals: 1 })).toEqual([
-    ["tasks", { value: 2, label: "tasks wait for you", kind: "waiting" }],
-    ["improvement", { value: 1, label: "proposal to answer", kind: "plain" }],
+  expect(counted(1)).toEqual([
+    ["improvement", { value: 1, label: "proposal to answer" }],
   ]);
-  // No task that waits is no count, and so is a number that is not known.
-  expect(counted({ waiting: 0 })).toEqual([]);
+  // A number that is not known is no count.
+  expect(counted()).toEqual([]);
 });
 
 test("a count is written out up to 99, and is 99+ over it", () => {
@@ -67,7 +63,7 @@ test("a count is written out up to 99, and is 99+ over it", () => {
 });
 
 test("a plugin's view comes before the factory's definition, by id, with an address that is read back as it", () => {
-  const all = list({}, [
+  const all = list(undefined, [
     { id: "example.qa/quality", title: "Quality" },
     { id: "example.cost/budget", title: "Budget" },
   ]);

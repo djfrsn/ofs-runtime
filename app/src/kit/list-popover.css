@@ -1,0 +1,95 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/list-popover.css";
+
+/* The rows scroll by themselves, and the link under them stays. */
+.kit-popup.ofs-list-popover {
+  display: flex;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: min(var(--ofs-size-popup), var(--available-width));
+  max-height: min(var(--available-height), var(--ofs-size-list));
+  flex-direction: column;
+  padding: var(--ofs-pad-list-popover);
+  box-shadow: var(--ofs-shadow-list-popover);
+  outline: none;
+}
+
+.ofs-list-popover > ul {
+  overflow-y: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-list-popover-row {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-list-popover-row);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-nav-branch);
+  gap: var(--ofs-size-list-popover-gap);
+  text-decoration: none;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+/* The ring is inside: the list that scrolls would cut it. */
+:is(.ofs-list-popover-row, .ofs-list-popover-all):focus-visible {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+:is(.ofs-list-popover-row, .ofs-list-popover-all):is(:hover, :focus-visible) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-list-popover-row:is([aria-current="page"], :active) {
+  background: var(--ofs-surface-active);
+}
+
+.ofs-list-popover-words {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-list-popover-words .ofs-title-text {
+  font: var(--ofs-text-nav-group);
+}
+
+.ofs-list-popover-words .ofs-title-text[data-stand-in] {
+  font-weight: var(--ofs-text-nav-group-weight-plain);
+}
+
+.ofs-list-popover-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On the line of the title. */
+.ofs-list-popover-end {
+  flex: none;
+  align-self: flex-start;
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-list-popover-all {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--ofs-size-list-popover-over) 0 0;
+  padding: var(--ofs-pad-list-popover-all);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  border-radius: 0 0 var(--ofs-radius-md) var(--ofs-radius-md);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-label);
+  text-decoration: none;
+}
+
+.ofs-list-popover-none {
+  margin: 0;
+  padding: var(--ofs-pad-list-popover-row);
+}

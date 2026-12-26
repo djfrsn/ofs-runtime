@@ -1,0 +1,10 @@
+/* Layer 3, for one part: what `kit/list-popover.css` alone uses. */
+:root {
+  --ofs-pad-list-popover: 6px;
+  --ofs-shadow-list-popover: 0 12px 34px rgba(0, 0, 0, 0.18);
+  /* A row, from the mark to the time; and the link under the rows. */
+  --ofs-pad-list-popover-row: 8px 10px;
+  --ofs-size-list-popover-gap: 9px;
+  --ofs-pad-list-popover-all: 9px 10px;
+  --ofs-size-list-popover-over: 5px;
+}

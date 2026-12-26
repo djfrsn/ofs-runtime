@@ -3,6 +3,7 @@ import {
   touched,
   type BenchSection,
 } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
 import { NavButton, NavLink, NavOff } from "./nav.tsx";
 import { CountPill } from "./pill.tsx";
 import { LONG } from "./samples.ts";
@@ -20,7 +21,11 @@ const inRail = (value: number, current = false) => (
       {...tasks}
       rail
       current={current}
-      waiting={value > 0}
+      waiting={
+        value > 0
+          ? { count: String(value), words: `${value} wait for you` }
+          : undefined
+      }
       tip={`Tasks, ${value} wait for you`}
     />
   </div>
@@ -52,6 +57,22 @@ const NAV_STATES: readonly BenchState[] = [
   {
     name: "long text",
     draw: () => <NavLink {...tasks} label={LONG} end={count(140)} />,
+  },
+  {
+    name: "long text, with a button of its own beside it",
+    draw: () => (
+      <NavLink
+        {...tasks}
+        label={LONG}
+        current
+        beside={
+          <>
+            <Button size="small">Open</Button>
+            {count(3)}
+          </>
+        }
+      />
+    ),
   },
 ];
 

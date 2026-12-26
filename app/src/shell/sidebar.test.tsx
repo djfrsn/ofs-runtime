@@ -76,7 +76,8 @@ test("a factory's pages are drawn in the design's order, each with its count; on
     ]);
   expect(rows).toEqual([
     ["New task", `${shop}/new-task`],
-    ["Tasks2 tasks wait for you", `${shop}/tasks`],
+    // The words of the link, and after them the count that is drawn, which they have said.
+    ["Tasks, 2 waiting on you2 waiting on you", `${shop}/tasks`],
     ["Blueprint", `${shop}/blueprint`],
     ["Workers", `${shop}/workers`],
     ["Automations", `${shop}/automations`],
@@ -118,16 +119,64 @@ test("what is not built says so, and takes the reader nowhere", async () => {
   await pass();
   expect(screen.getByRole("tooltip").textContent).toBe("Not built yet");
   expect(at(opened)).toBe(before);
+  // Nor is the count of running tasks one, where none runs.
   expect(pages().queryAllByRole("button")).toEqual([]);
 });
 
 test("a count over 99 is 99+", async () => {
   await open("counts-over-99");
-  expect(item(/Tasks/).textContent).toBe("Tasks99+ tasks wait for you");
+  expect(item(/Tasks/).textContent).toBe("Tasks, 99+ waiting on you");
   expect(item(/Self-improvement/).textContent).toBe(
     "Self-improvement99+ proposals to answer",
   );
-  expect(head(/^storefront/).textContent).toBe("storefront99+ waiting");
+  cleanup();
+  await open("work-much");
+  fireEvent.click(head(/^storefront(?!-)/));
+  expect(head(/^storefront(?!-)/).textContent).toBe(
+    "storefrontCan run here99+ running, 99+ waiting on you",
+  );
+});
+
+const heads = () =>
+  [...document.querySelectorAll(".shell-head")].map((one) => one.textContent);
+/** Which counts of tasks are drawn there, in their order. */
+const kinds = (from: Element | null) =>
+  [...(from?.querySelectorAll(".shell-work:not([hidden])") ?? [])].map((one) =>
+    one.getAttribute("data-kind"),
+  );
+
+test("an open factory has the counts of its tasks on its Tasks row, a folded one after its name; a zero is not there", async () => {
+  await open("work");
+  expect(item(/^Tasks/).textContent).toBe("Tasks, 3 running, 1 waiting on you");
+  const [open1, ...folded] = heads();
+  expect(open1).toBe("storefrontCan run here");
+  expect(folded).toEqual([
+    "docs-siteCan run here12 running, 4 waiting on you",
+    "release-trainCan run here3 running",
+    "billingCan run here",
+    "support-deskCan't run here1 running, 1 waiting on you",
+  ]);
+  // Drawn in that order, on the row and at a name.
+  expect(kinds(item(/^Tasks/).closest("li"))).toEqual(["running", "waiting"]);
+  expect(kinds(head(/^docs-site/))).toEqual(["running", "waiting"]);
+  // Opened, a factory has its counts on its own row, and the one that closes has them at its name.
+  fireEvent.click(head(/^docs-site/));
+  expect(head(/^docs-site/).textContent).toBe("docs-siteCan run here");
+  expect(item(/^Tasks/, "docs-site").textContent).toBe(
+    "Tasks, 12 running, 4 waiting on you",
+  );
+  expect(heads()[0]).toBe("storefrontCan run here3 running, 1 waiting on you");
+  fireEvent.click(head(/^release-train/));
+  expect(item(/^Tasks/, "release-train").textContent).toBe("Tasks, 3 running");
+  expect(kinds(item(/^Tasks/, "release-train").closest("li"))).toEqual([
+    "running",
+  ]);
+  fireEvent.click(head(/^billing/));
+  expect(item(/^Tasks/, "billing").textContent).toBe("Tasks");
+  expect(kinds(item(/^Tasks/, "billing").closest("li"))).toEqual([]);
+  // One that cannot run here says so open too.
+  fireEvent.click(head(/^support-desk/));
+  expect(head(/^support-desk/).textContent).toBe("support-deskCan't run here");
 });
 
 test("nothing that waits is no count at Tasks and none at the factory", async () => {
@@ -141,11 +190,8 @@ test("nothing that waits is no count at Tasks and none at the factory", async ()
 
 test("each factory says what is wrong with it; the open one says where its files are read from", async () => {
   await open("problem-states");
-  const heads = [...document.querySelectorAll(".shell-head")];
-  expect(
-    heads.map((one) => [one.textContent, one.getAttribute("aria-expanded")]),
-  ).toEqual([
-    ["storefront2 waiting", "true"],
+  expect(heads().map((text, place) => [text, expanded()[place]])).toEqual([
+    ["storefrontCan run here", "true"],
     ["docs-siteCan't run here", "false"],
     ["release-train2 errors", "false"],
     ["billing1 error", "false"],
@@ -305,7 +351,7 @@ const marked = () =>
     (row) => row.textContent,
   );
 
-test("the rail has the Dashboard and an icon for each factory, marked where gates are open", async () => {
+test("the rail has the Dashboard and an icon for each factory, with how many tasks wait there", async () => {
   const { openGates } = await open("counts-0");
   fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
   expect(links()).toEqual([
@@ -317,17 +363,32 @@ test("the rail has the Dashboard and an icon for each factory, marked where gate
   expect(marked()).toEqual([]);
   act(() => openGates(1));
   await pass();
-  expect(marked()).toEqual(["storefront"]);
-  fireEvent.focus(screen.getByRole("link", { name: "storefront" }));
+  // The number that is drawn, and the words for who does not see it.
+  expect(marked()).toEqual(["storefront1, 1 waiting on you"]);
+  fireEvent.focus(
+    screen.getByRole("link", { name: /^storefront\s?, 1 waiting on you$/ }),
+  );
   await pass();
   expect(screen.getByRole("tooltip").textContent).toMatch(
-    /^storefront, 1 waiting \(.*1\)$/,
+    /^storefront, 1 waiting on you \(.*1\)$/,
   );
   fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
   expect(marked()).toEqual([]);
   cleanup();
   await open("rail");
-  expect(marked()).toEqual(["storefront"]);
+  expect(marked()).toEqual(["storefront2, 2 waiting on you"]);
+  cleanup();
+  // Of the tasks that run it says nothing, drawn or in words.
+  await open("work");
+  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+  expect(links().map(([text]) => text)).toEqual([
+    "Dashboard",
+    "storefront1, 1 waiting on you",
+    "docs-site4, 4 waiting on you",
+    "release-train",
+    "billing",
+    "support-desk1, 1 waiting on you",
+  ]);
   cleanup();
   await open("no-factory");
   fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));

@@ -185,7 +185,7 @@ describe("by keyboard alone", () => {
         `/${shop}/settings`,
         async (page) => {
           const pages = pagesOf(page, "storefront");
-          await pages.locator(".shell-count").first().waitFor();
+          await pages.locator(".shell-work[data-kind=waiting]").waitFor();
           const head = page.locator(`[aria-controls='pages-${shop}']`);
           await tabTo(page, "storefront");
           for (const open of ["false", "true"]) {
@@ -324,7 +324,7 @@ describe("what the server says", () => {
       `/${shop}/dashboard`,
       async (page) => {
         const count = pagesOf(page, "storefront").locator(
-          ".shell-count[data-kind=waiting]",
+          ".shell-work[data-kind=waiting]",
         );
         await count.waitFor();
         const was = Number.parseInt(await count.innerText(), 10);

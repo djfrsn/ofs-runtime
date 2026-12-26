@@ -19,8 +19,10 @@ export type Health = "ok" | "cannot-run" | "errors" | "hidden" | "unknown";
 export interface FactoryGroup {
   readonly id: string;
   readonly name: string;
-  /** Open gates of the factory. */
-  readonly gates: number;
+  /** Its tasks that the Tasks page lists under Running, by id. */
+  readonly running: readonly string[];
+  /** How many of its tasks wait for a person. */
+  readonly waiting: number;
   readonly health: Health;
   /** The words of its state: what is wrong, or that nothing is. Undefined while it is not known. */
   readonly words: string | undefined;
@@ -74,21 +76,21 @@ export function groupsOf(props: {
     (a, b) => place(a.id) - place(b.id),
   );
   return all.map(({ id, name }) => {
+    const listed = data.factories.find((one) => one.id === id)?.listed;
     const state = states?.find((one) => one.id === id);
     const { health, words } = healthOf(hidden.has(id), state);
     return {
       id,
       name,
-      gates: data.factories.find((one) => one.id === id)?.openGates ?? 0,
+      running:
+        listed === undefined ? [] : [...listed.running, ...listed.retrying],
+      waiting: waitingIn(data.gates, id),
       health,
       words,
       branch: states === undefined ? undefined : (state?.branch ?? null),
       items: navigation({
         factory: id,
-        counts: {
-          waiting: waitingIn(data.gates, id),
-          proposals: id === viewed ? proposals : undefined,
-        },
+        proposals: id === viewed ? proposals : undefined,
         pluginPages:
           id === added?.factory
             ? [...pluginPages, ...added.pages]
@@ -99,22 +101,27 @@ export function groupsOf(props: {
   });
 }
 
-/** What the end of a group's head says: what waits, else what is wrong, else nothing. */
-export function noteOf({ gates, health, words }: FactoryGroup) {
-  return {
-    waiting: gates > 0 ? `${written(gates)} waiting` : undefined,
-    problem: gates > 0 || health === "ok" ? undefined : words,
-  };
-}
+/** What is wrong with a factory, in words; nothing for one that can be used here. */
+export const problemOf = ({ health, words }: FactoryGroup) =>
+  health === "ok" ? undefined : words;
 
-/** Everything a group says in one line, for where only its icon is seen. */
-export function wordsOf(group: FactoryGroup): string {
-  const { waiting, problem } = noteOf(group);
-  const parts = [group.name, waiting, problem ?? group.words];
-  return parts
-    .filter((part) => part !== undefined && part !== "Can run here")
+/** What stands after each count of a factory's tasks, for who does not see its mark. */
+export const WORK_WORDS = { running: "running", waiting: "waiting on you" };
+
+/** Both counts of a factory's tasks in words, what runs first; a zero is not said. */
+export const workWords = (running: number, waiting: number): string =>
+  [
+    running > 0 ? `${written(running)} ${WORK_WORDS.running}` : "",
+    waiting > 0 ? `${written(waiting)} ${WORK_WORDS.waiting}` : "",
+  ]
+    .filter((words) => words !== "")
     .join(", ");
-}
+
+/** What a group says in one line where only its icon is seen: what waits there, and what is wrong. */
+export const wordsOf = (group: FactoryGroup): string =>
+  [group.name, workWords(0, group.waiting), problemOf(group)]
+    .filter((part) => part)
+    .join(", ");
 
 const KEY = "ofs-app-group-open";
 

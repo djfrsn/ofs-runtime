@@ -9,6 +9,7 @@ import {
   isValidElement,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from "react";
 import { Icon, type IconName } from "./icon.tsx";
 import "./nav.css";
@@ -34,15 +35,22 @@ interface NavFace {
   readonly tip?: string | undefined;
 }
 
-function Face(props: NavFace & { readonly marked?: boolean }) {
-  const { icon, label, end, rail = false, marked = false } = props;
+function Face(props: NavFace & { readonly waiting?: Waiting | undefined }) {
+  const { icon, label, end, rail = false, waiting } = props;
   return (
     <>
       <span className="kit-nav-icon">
         {isValidElement(icon) ? icon : <Icon name={icon} fine />}
-        {marked && <span className="kit-nav-mark" />}
       </span>
       <span className={rail ? "kit-spoken" : "kit-nav-label"}>{label}</span>
+      {rail && waiting !== undefined && (
+        <>
+          <span className="kit-nav-mark" aria-hidden="true">
+            {waiting.count}
+          </span>
+          <span className="kit-spoken">, {waiting.words}</span>
+        </>
+      )}
       {!rail && end !== undefined && end !== false && (
         <span className="kit-nav-end">{end}</span>
       )}
@@ -57,12 +65,24 @@ const row = ({ label, rail = false }: NavFace) => ({
   title: rail ? undefined : label,
 });
 
+/** How many wait there: the number as it is written, and the words with it. */
+interface Waiting {
+  readonly count: string;
+  readonly words: string;
+}
+
 interface NavLinkProps extends NavFace {
+  readonly ref?: Ref<HTMLAnchorElement>;
   readonly href: string;
   /** This is where the reader is. */
   readonly current?: boolean;
-  /** Something waits there. The rail marks the icon, since it has no room for the count. */
-  readonly waiting?: boolean;
+  /** What waits there: the rail has the number on the corner of the icon. */
+  readonly waiting?: Waiting | undefined;
+  /**
+   * What stands at the end of the row beside the link and not in it: a button of its own. A press
+   * on anything else there is one on the link. The rail has no room for it.
+   */
+  readonly beside?: ReactNode;
   /** Said by its tooltip after the words. */
   readonly keys?: LinkKeys | undefined;
 }
@@ -72,20 +92,35 @@ const withKeys = (words: string, keys: LinkKeys | undefined) =>
   keys === undefined ? words : `${words} (${keys.shown})`;
 
 export function NavLink(props: NavLinkProps) {
-  const { href, current = false, waiting = false, keys, ...face } = props;
+  const { ref, href, current = false, waiting, keys, beside, ...face } = props;
   const { label, rail = false, tip = label } = face;
-  return (
+  const split = beside !== undefined && !rail;
+  const link = (
     <Tooltip text={withKeys(tip, keys)} side="right" disabled={!rail}>
       <a
+        ref={ref}
         href={href}
         {...row(face)}
         title={rail ? undefined : withKeys(label, keys)}
         aria-current={current ? "page" : undefined}
         aria-keyshortcuts={keys?.aria}
       >
-        <Face {...face} marked={rail && waiting} />
+        {split ? (
+          <span className="kit-nav-face">
+            <Face {...face} />
+          </span>
+        ) : (
+          <Face {...face} waiting={waiting} />
+        )}
       </a>
     </Tooltip>
+  );
+  if (!split) return link;
+  return (
+    <div className="kit-nav-split">
+      {link}
+      <span className="kit-nav-beside">{beside}</span>
+    </div>
   );
 }
 

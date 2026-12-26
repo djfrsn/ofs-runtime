@@ -104,6 +104,11 @@
     var(--ofs-yellow-700),
     var(--ofs-yellow-300)
   );
+  /* A number on the state's own colour, which is the same in light and in dark. */
+  --ofs-status-warn-on: light-dark(
+    var(--ofs-yellow-990),
+    var(--ofs-yellow-990)
+  );
   --ofs-status-warn-bg: light-dark(var(--ofs-yellow-40), var(--ofs-yellow-940));
   /* The fill of a whole row that waits on a person, fainter than the pill on it. */
   --ofs-status-warn-row: light-dark(
@@ -476,6 +481,14 @@
   --ofs-text-nav-count:
     var(--ofs-text-nav-count-weight) var(--ofs-text-nav-count-size) /
     var(--ofs-text-nav-count-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-mark-size: 0.65625rem; /* 10.5px */
+  --ofs-text-nav-mark-line: 1.5238;
+  --ofs-text-nav-mark-weight: 600;
+  --ofs-text-nav-mark-tracking: normal;
+  --ofs-text-nav-mark:
+    var(--ofs-text-nav-mark-weight) var(--ofs-text-nav-mark-size) /
+    var(--ofs-text-nav-mark-line) var(--ofs-font-sans);
 
   --ofs-text-nav-name-size: 0.8125rem; /* 13px */
   --ofs-text-nav-name-line: 1.2308;

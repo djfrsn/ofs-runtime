@@ -26,24 +26,19 @@ import type { PluginPage } from "./navigation.ts";
 import { keptAddresses } from "./kept-addresses.ts";
 import type { Allowed, Notice } from "./notices.ts";
 import { keeping, SeededStream } from "./seed-browser.ts";
+import {
+  listedOf,
+  LONG_NAME,
+  PROBLEMS,
+  ready,
+  runningIds,
+  type SeedFactory,
+  tasksIn,
+  WORK_STATES,
+} from "./seed-factories.ts";
 import type { SeedNumbers } from "./seed-headlines.ts";
 import { headlinesIn, NUMBER_STATES } from "./seed-headlines.ts";
 import type { Services } from "./services.ts";
-
-/** A factory of a state: its name, with what differs from one that is ready. */
-interface SeedFactory {
-  readonly name: string;
-  /** Null for a folder outside git. */
-  readonly branch?: string | null;
-  readonly errors?: number;
-  readonly canRun?: boolean;
-  /** Its state cannot be read: it is among the overview's problems. */
-  readonly hidden?: boolean;
-}
-
-/** Factories that are ready, by name. */
-const ready = (...names: readonly string[]): SeedFactory[] =>
-  names.map((name) => ({ name }));
 
 const Report = z.object({
   proposals: z.array(z.object({ state: z.string() })),
@@ -94,19 +89,6 @@ const PLAIN: Seed = {
   pluginPages: [],
   experimental: false,
 };
-
-const LONG_NAME =
-  "storefront-checkout-and-payments-for-every-region-and-every-currency-with-a-name-that-does-not-fit";
-
-/** A factory in each state the sidebar tells apart. */
-const PROBLEMS: readonly SeedFactory[] = [
-  { name: "storefront" },
-  { name: "docs-site", canRun: false },
-  { name: "release-train", errors: 2, canRun: false },
-  { name: "billing", errors: 1, canRun: false },
-  { name: "support-desk", hidden: true },
-  { name: "scratch", branch: null },
-];
 
 /** The clock of the made-up server, and that many minutes before it. */
 const NOW = new Date(2026, 0, 15, 10, 42);
@@ -233,6 +215,7 @@ export const SEEDS: ReadonlyMap<string, Difference> = new Map<
     "switched-off",
     { name: "An experimental page, switched off", at: "scorers" },
   ],
+  ...WORK_STATES,
   ...NUMBER_STATES,
   ["loading", { name: "Not answered yet", answers: "not yet" }],
   [
@@ -267,25 +250,24 @@ const STATUSES = ["waiting_gate", "running", "failed", "completed"];
 
 /** The whole answer of `/api/overview`, as the Dashboard reads it too. */
 function overviewOf(seed: Seed): OverviewResponse {
-  const all = seed.factories.map((factory, at) => ({
-    hidden: factory.hidden === true,
-    card: madeUpCard(factory.name, at, {
-      openGates: at === 0 ? seed.gates : 0,
+  const all = seed.factories.map(({ hidden, name, running, ...of }, place) => ({
+    hidden: hidden === true,
+    card: madeUpCard(name, place, {
+      openGates: of.waiting ?? (place === 0 ? seed.gates : 0),
+      ...(running !== undefined && { listed: listedOf(runningIds(running)) }),
     }),
   }));
   const factories = all.filter(({ hidden }) => !hidden).map(({ card }) => card);
-  const [first] = factories;
   return madeUpOverview({
     machine: { slotsUsed: 2, limit: 4, runtimeAlive: seed.runtimeAlive },
-    gates:
-      first === undefined
-        ? []
-        : Array.from({ length: seed.gates }, (_, at) =>
-            madeUpGate(first, `open${at}`, {
-              taskTitle: `Task ${at + 1}`,
-              openedAt: minutesAgo(at + 1),
-            }),
-          ),
+    gates: factories.flatMap((card, place) =>
+      Array.from({ length: card.openGates }, (_, at) =>
+        madeUpGate(card, place === 0 ? `open${at}` : `open${place}-${at}`, {
+          taskTitle: `Task ${at + 1}`,
+          openedAt: minutesAgo(at + 1),
+        }),
+      ),
+    ),
     factories,
     problems: all
       .filter(({ hidden }) => hidden)
@@ -361,6 +343,8 @@ export interface SeededServer {
   readonly said: readonly Notice[];
   /** That many gates of the first factory open, and the stream tells of each. */
   readonly openGates: (count: number) => void;
+  /** These tasks of the first factory run from now on and no other, and the stream tells of it. */
+  readonly runTasks: (ids: readonly string[]) => void;
   readonly breakStream: () => void;
   readonly returnStream: () => void;
 }
@@ -407,6 +391,19 @@ export function seededServer(
       );
   }
 
+  function runTasks(ids: readonly string[]): void {
+    if (first === undefined) return;
+    const listed = listedOf(ids);
+    overview = {
+      ...overview,
+      factories: overview.factories.map((one) =>
+        one.id === first.id ? { ...one, listed } : one,
+      ),
+    };
+    const event = { factoryId: first.id, taskId: ids[0] ?? "t-run1" };
+    sayAll("append", JSON.stringify({ ...event, type: "step.committed" }));
+  }
+
   const sent: [path: string, body: unknown][] = [];
   /** What an act it took changed: the answers it gives since. */
   let since: ReadonlyMap<string, object> = new Map();
@@ -437,7 +434,9 @@ export function seededServer(
       toOpen = 0;
       return new Response(JSON.stringify(overview));
     }
-    const always = await alwaysOf(seed, overview, pathname);
+    const always =
+      tasksIn(overview, pathname + search) ??
+      (await alwaysOf(seed, overview, pathname));
     if (always !== undefined) return new Response(JSON.stringify(always));
     if (pathname === "/api/frame/proposals") {
       // In the state of a page, as many as the page's own report lists.
@@ -493,6 +492,7 @@ export function seededServer(
       pluginPages: seed.pluginPages,
     },
     openGates,
+    runTasks,
     breakStream: () => sayAll("error"),
     returnStream: () => sayAll("hello"),
   };

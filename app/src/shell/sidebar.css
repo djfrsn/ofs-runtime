@@ -199,15 +199,65 @@
   font-weight: inherit;
 }
 
-.shell-waiting {
+/* How many tasks run and how many wait, at the end of a factory's name or of its Tasks row. */
+.shell-works {
+  display: inline-flex;
   flex: none;
   margin-left: auto;
-  padding: var(--ofs-pad-nav-pill);
+  gap: var(--ofs-pad-nav-gap);
+}
+
+.shell-note + .shell-works {
+  margin-left: 0;
+}
+
+.shell-work {
+  display: inline-flex;
+  height: var(--ofs-size-pill);
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-nav-work);
+  border: 0;
   border-radius: var(--ofs-radius-pill);
+  background: none;
+  color: var(--ofs-status-run-ink);
+  font: var(--ofs-text-nav-count);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-nav-label-weight);
+  gap: var(--ofs-space-1);
+}
+
+.shell-work[hidden] {
+  display: none;
+}
+
+.shell-work[data-kind="waiting"] {
   background: var(--ofs-status-warn-bg);
   color: var(--ofs-status-warn-ink);
-  font: var(--ofs-text-nav-note);
-  font-weight: var(--ofs-text-nav-group-weight);
+}
+
+/* The count that opens the list of what runs. What a hand must hit is larger than what is drawn. */
+button.shell-work {
+  position: relative;
+  cursor: pointer;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+button.shell-work::after {
+  position: absolute;
+  content: "";
+  inset: calc(-1 * var(--ofs-space-1)) 0;
+}
+
+button.shell-work:is(:hover, [aria-expanded="true"]) {
+  background: var(--ofs-status-run-bg);
+}
+
+/* From where the list of what runs opens: it stays while the counts change. */
+.shell-work-from {
+  position: absolute;
+  inset: 0 var(--ofs-size-nav-work-from) 0 auto;
 }
 
 .shell-branch {
@@ -248,13 +298,6 @@
   font: var(--ofs-text-nav-count);
   font-variant-numeric: var(--ofs-numeric-in-place);
   gap: var(--ofs-pad-nav-count-gap);
-}
-
-.shell-count[data-kind="waiting"] {
-  padding: var(--ofs-pad-nav-count);
-  border: 0;
-  background: var(--ofs-status-warn-bg);
-  color: var(--ofs-status-warn-ink);
 }
 
 .shell-source {

@@ -57,10 +57,16 @@ again counts as under way until it is given up.
 
 **The sidebar** has the Dashboard at its top, with a button that collapses it, then one group for
 every registered factory, in the registry's order. The head of a group has the factory's icon with a
-mark of its state, its name, and at its end what needs saying: how many of its gates wait, else
-"Can't run here", how many errors its files have, or "Can't be shown" for one whose state cannot be
-read. Under the head is the branch its files are read from ("Viewing main"; "Viewing its folder"
-outside git) and its pages: New task, Tasks with the number of its tasks that wait for a person, Blueprint, Workers, Automations,
+mark of its state, its name, and at its end what is wrong with it: "Can't run here", how many errors
+its files have, or "Can't be shown" for one whose state cannot be read. Two counts say what its tasks
+do: a blue dot with the number that run, then an amber square with the number that wait for a person.
+A zero is not drawn. An open factory has them on its Tasks row, a closed one at the end of its name.
+The first counts what the tab Running of the Tasks page lists; on the Tasks row it is a button that
+opens a short list of those tasks, newest first, each with its title, its stage and the time since it
+began to run or to wait for its next try, and the task you are looking at marked. The arrow keys move in the list, Escape closes it, and "All running" at its end
+opens that tab. The list follows the tasks while it is open. Under the head is the branch its files
+are read from ("Viewing main"; "Viewing its folder"
+outside git) and its pages: New task, Tasks, Blueprint, Workers, Automations,
 while [experimental features](#experimental-features) are on Scorers, Self-improvement with the number of proposals to answer (of the factory you are in) and Benchmarks,
 Metrics, the views of plugins (each with a plug at its end), and Factory settings. One group is open
 at a time: the factory you are in. A click on another head opens that group and closes the open one,
@@ -73,7 +79,8 @@ blue dot for one that runs or waits to try again, a red cross for one that faile
 one that completed or that a person finished by hand, and a grey dot for one that is queued or cancelled.
 At the foot is the first letter and the name of who is here: the actor name the runtime
 would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
-user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
+user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory, with
+the number of its tasks that wait for a person on it; what runs is not said there.
 
 **The top bar** says the factory and the page, or the page alone on the Dashboard and on All tasks;
 then, on the Dashboard and on every page of a factory, three numbers of the last 30 days; then whether a
@@ -305,7 +312,7 @@ computes a number of its own.
 | Duration (task page) | Wall time from `task.created` to the terminal event — to now while the task has not finished — waiting at a gate included. |
 | Stage visits (task page) | One row per `stage.started`, closed by the `stage.ended` of the same stage: the worker, the adapter and model of its own turns (`turn.completed` with `kind: "stage"`), the reviewer a `review.assigned` names, each check of the visit with the result of its **last** run and whether an earlier run failed, and the cost of those turns. |
 | Rework | How often the task was sent back: the `visit.counted` events that name a stage the task had been in before and had first entered earlier than the stage it left, or the stage it had just left. The stage it left is the one of the latest `visit.counted` or `stage.ended`, so leaving a stage that holds stages is judged from that stage. `edge.chosen` is not read: a delivery that meets a conflict sends the work back without one, and it counts. A retry, a rejected output, a failed check and another run of a waiting command write no `visit.counted` and are not counted by themselves. |
-| What waits on a person | Open gates, failed tasks and held tasks, over every factory: the Dashboard's Inbox. The heads of the sidebar and the window's title count the open gates alone. |
+| What waits on a person | Open gates, failed tasks and held tasks, over every factory: the Dashboard's Inbox. The window's title counts the open gates alone, and the sidebar the tasks that wait at one: a task that waits at two is one. |
 | A task running with no runtime process | A task whose status is `running` while no live process holds a slot in `runtime.db`: the list of tasks says **No runner** of it. |
 | Cost | The sum of `usage.costUsd` over the task's agent turns (`turn.completed`), judge turns included. A turn that reported no cost is **not reported**, never zero; a sum says how many turns did not report. A task with no turn shows "—". |
 | Cost today / 7 days (per factory) | The same sum over the turns whose event time falls since local midnight (today), or since local midnight six days ago (7 days), up to now. |

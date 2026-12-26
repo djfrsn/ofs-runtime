@@ -64,7 +64,7 @@ Every name begins with `--ofs-`. The roles:
 | Lines | `line-hairline`, `-node`, `-edge`, `-group`, `-row`, `-quiet` (over the last line of a card, fainter than any other and never the only thing that parts two groups); `line-strong` is the dark rule |
 | Accent | `accent` (what a person can act on, and the focus ring), `accent-ring` (a selected node), `accent-wash`, `accent-bubble` |
 | Tour | `tour-bg`, `-head`, `-body`, `-button` |
-| States | `status-ok`, `-fail`, `-run`, `-warn` (needs a person), `-merge`, `-held`, `-fix` (something of this machine to put right); `status-ok-bg`, `-fail-bg`, `-warn-bg`, `-held-bg`, `-fix-bg`, `-run-bg`; `status-ok-ink`, `-warn-ink`, `-fail-ink` and `-run-ink` for text on them, and for a mark where the state's own colour is too light; `status-ok-ring`, the faint ring around the mark of something alive; for the mark at the start of a row, `status-fail-mark` (the cross) and `status-held-tile`, `-held-line` and `-held-ink` (the tile, its edge and the lock on it) |
+| States | `status-ok`, `-fail`, `-run`, `-warn` (needs a person), `-merge`, `-held`, `-fix` (something of this machine to put right); `status-ok-bg`, `-fail-bg`, `-warn-bg`, `-held-bg`, `-fix-bg`, `-run-bg`; `status-ok-ink`, `-warn-ink`, `-fail-ink` and `-run-ink` for text on them, and for a mark where the state's own colour is too light; `status-warn-on`, a number on `status-warn` itself; `status-ok-ring`, the faint ring around the mark of something alive; for the mark at the start of a row, `status-fail-mark` (the cross) and `status-held-tile`, `-held-line` and `-held-ink` (the tile, its edge and the lock on it) |
 | Banners | `banner-fix-bg` and `-ink`, and `banner-fail-bg`, `-ink` and `-link`: the fill of a `Banner`, its words, and the link at the end of one that says something is wrong. Its icon is `mark-blocked` or `mark-error`. `notice-fail-title`, `-text` and `-line` are the words and the edge of a `Notice` over a record that failed, and `gate-after` the stage a gate follows on the fill of what waits |
 | Counts | `count-line` (the edge of the hollow square of what is queued) and `count-held`: the squares of `StateCounts` that have no colour of their own elsewhere; what is blocked and what failed have `mark-blocked` and `mark-error`. Beside a label, never alone |
 | Tiles and marks | `tile-teal`, `-sand`, `-plum`, `-slate`, `-blue`, `-rose`, each with a `-wash`: the figure and the ground of a factory's icon, and the icon and the fill of a `Tile` before a thing's name. Decorative: a hue tells one thing from the next and says nothing by itself. `mark-blocked` (a factory this machine cannot run, tasks that are blocked) and `mark-error` (errors in its files, a task that failed), for the marks of the sidebar, the icon of a `Banner` and the squares of `StateCounts` |
@@ -278,10 +278,11 @@ Rules they share:
 | `NowCard`, `NowLine` | What happens in a thing at this moment: the mark and the word of its state and how long it has lasted, what happens, and who does it. The card has one size whatever it says and is filled only where the thing waits on the reader; the line is the same words without who, in a row that has its name already. What is not known is left out | For a state alone: a `StatusPill`. For a few words on a control: a `Tooltip` |
 | `Tile` | An icon on a tinted tile, before the name of one thing among several; `tintOf` chooses one of the six hues from the thing's id, as a factory's icon in the sidebar does, so it keeps its hue | To say anything: a tint is never the only way to tell two things apart, the name is |
 | `AgentMark`, `ModelMark`, `AgentBox` | Before the name of an agent or a model, in its line: the mark of its owner, or a plain tile with two letters. `AgentBox` is the same in a box, before a row | Without the name beside it: a mark is hidden from a screen reader |
-| `NavLink`, `NavButton`, `NavOff` | A row of a sidebar: an icon, its words, and at its end a count or a mark. The link leads to a page and marks where the reader is, the button does something, and `NavOff` is a row of what is not built: greyed, no link, with a tooltip that says why. As a `rail` only the icon has room, and the words are a tooltip; a link with `waiting` then has a dot on its icon. A link with `keys` says its shortcut after its words, in its tooltip. `Icon` draws the design's icons, at `size` `small` or `micro` and with the `fine` line of a sidebar | Outside a sidebar: `Link` or `Button` |
+| `NavLink`, `NavButton`, `NavOff` | A row of a sidebar: an icon, its words, and at its end a count or a mark. The link leads to a page and marks where the reader is, the button does something, and `NavOff` is a row of what is not built: greyed, no link, with a tooltip that says why. As a `rail` only the icon has room, and the words are a tooltip; a link with `waiting` then has the number on the corner of its icon. A link with `beside` has a button of its own at the end of its row: a press anywhere else on the row is one on the link. A link with `keys` says its shortcut after its words, in its tooltip. `Icon` draws the design's icons, at `size` `small` or `micro` and with the `fine` line of a sidebar | Outside a sidebar: `Link` or `Button` |
 | `Menu` | One of several things to be at, behind the button that says which it is now. Choosing one is done at once | In a form, or for a value that is sent later: `RadioGroup` |
 | `Tooltip` | A few words more about a control, on hover and on focus: over it, or beside it (`side="right"`) for one of a column. `within` names where it is drawn, for a control in a list that may hold only its own kind | For anything a person must know: a finger cannot hover. For anything that can be clicked: `Popover` |
 | `Popover` | A little content or a few controls that belong to one button, with the page still in use | For a decision that must be made first: `Dialog` |
+| `ListPopover` with `PopoverRows` | A few links behind the button that counts them, with a link to the page that lists them all at the end. The arrow keys move in it; a long list scrolls inside it and a long title is cut. It may change while it is open: the focus stays in it, at the same place | For several things to choose one from in a form: `Select`. For content that is not a list of links: `Popover` |
 | `Dialog` | A decision that has to be made before going on. It holds the focus, Escape closes it, and the focus returns to its button. One that no button opens (the list of the shortcuts) is given `shown`, and the focus returns to where it was | For news (`Toast`), or for content a person compares with the page |
 | `Toast` | News of something that just happened, with the word of its state. It goes by itself. Five are shown at once: with more, the oldest are hidden until there is room. One with the `id` of another replaces it whole. It may have one link, to where the thing itself stays | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
 | `Card` | One thing among others like it; a `line` for a line or two over the full width | Around a whole page, or inside another card |
@@ -339,7 +340,7 @@ bar, and the page area under it.
   and one under the top bar.
 - **The sidebar** is the Dashboard and the buttons beside it, then what scrolls (the factories and
   the recent tasks), then who is here, over a hairline. A row at rest is `ink-quiet`; where the
-  reader is, it is `ink-800` on `surface-active`. Nothing in the sidebar is blue.
+  reader is, it is `ink-800` on `surface-active`. Nothing in the sidebar is blue but what runs.
 - **A factory is a group**: a head that opens and closes it (`aria-expanded`), and under it, when
   it is open, the branch its files are read from and its pages, set in from its name with a rule at
   their left. The groups are an accordion: the factory the reader is in is open, a click on another
@@ -348,12 +349,18 @@ bar, and the page area under it.
   hues on a wash of the same hue), which says nothing by itself; the dot at its corner is the
   factory's state: `status-ok` when this machine can run it, `mark-blocked` when it cannot,
   `mark-error` when its files have errors, `ink-disabled` when its state cannot be read. The same
-  is said in words at the end of the head, unless tasks wait there: then it says how many, on
-  `status-warn-bg`. An open group draws its rows at one size, whichever factory the reader is in:
+  is said in words at the end of the head, open or closed, and on a closed head the two counts of
+  its tasks come after them. An open group draws its rows at one size, whichever factory the reader is in:
   a click on a row changes the fill of the row the reader is at and moves nothing. What can be
   pressed has the pointer of a link; what is not built keeps the plain one.
-- **A count** at Tasks is of the tasks that wait for a person, with a square in `status-warn`, and
-  is not drawn at zero; the count at Self-improvement is plain, in a bordered pill.
+- **The tasks of a factory are two counts**, always in this order: a dot in `accent` and the number
+  that run in `status-run-ink`, then a square in `status-warn` and the number that wait for a person
+  on `status-warn-bg`. A zero is not drawn, and there are no words but for who does not see the marks
+  ("3 running, 1 waiting on you"). They stand on the Tasks row of an open group and at the end of
+  the name of a closed one, never at both. On the Tasks row the number that run is a button of its
+  own, on `status-run-bg` while it is pointed at or open: it opens a `ListPopover` that hangs from a
+  fixed place of the row, so that a count which changes does not move the list. The count at
+  Self-improvement is plain, in a bordered pill.
 - **The marks of a task** in Recents are the design's: a square in `status-warn` for one that waits
   for a person, a dot in `accent` for one that runs, a cross in `mark-error` for one that failed;
   and, where the design draws none, a dot in `status-ok` for one that completed and in
@@ -364,8 +371,9 @@ bar, and the page area under it.
   factories and the recent tasks scroll in the sidebar too. Only the width of the sidebar moves the
   page area: a count, or other words in the top bar, do not.
 - **Collapsed**, the sidebar is a rail: the button that expands it, the Dashboard, and the icon of
-  every factory with its dot, each with its words as a tooltip. A factory with open gates has a dot
-  in `status-warn-ink` on the upper right of its icon. Its width goes from one to the other in
+  every factory with its dot, each with its words as a tooltip. A factory where tasks wait for a
+  person has their number in `status-warn-on` on `status-warn`, on the upper right of its icon; what
+  runs is not said there. Its width goes from one to the other in
   `duration-panel`, and what is in it is cut, never squeezed. The browser remembers the choice. In
   a window under 1100 pixels wide the sidebar is collapsed until it is opened there, which is not
   remembered.

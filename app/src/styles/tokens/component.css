@@ -226,6 +226,12 @@
   --ofs-size-nav-recent: 40px;
   --ofs-size-nav-dot: 7px;
   --ofs-size-nav-dot-ring: 1.5px;
+  /* The number at a factory's icon in the rail: how far it stands over the row, and its ring. */
+  --ofs-size-nav-mark-over: 3px;
+  --ofs-shadow-nav-mark: 0 0 0 2px var(--ofs-surface-sidebar);
+  /* The counts of running and waiting tasks; from where on the row its list of tasks opens. */
+  --ofs-pad-nav-work: 0 5px;
+  --ofs-size-nav-work-from: 62px;
   --ofs-size-avatar: 26px;
   --ofs-size-icon-small: 14px;
   --ofs-size-icon-micro: 12px;
@@ -246,7 +252,6 @@
   --ofs-pad-nav-branch: 34px;
   --ofs-pad-nav-recent: 9px;
   --ofs-pad-nav-pill: 1px 7px;
-  --ofs-pad-nav-count: 1px 8px 1px 6px;
   --ofs-pad-nav-count-gap: 5px;
   --ofs-pad-nav-foot: 12px 6px 2px;
   --ofs-pad-topbar: 20px;

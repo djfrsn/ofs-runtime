@@ -61,6 +61,24 @@ function whole(roles: Roles, mode: Mode): Required<Roles> {
   };
 }
 
+/** A little over the least, so that rounding to a whole colour never lands under it. */
+const MARGIN = 0.04;
+/** A step of lightness, of the way from black to white. */
+const STEP = 0.01;
+
+/**
+ * The ink of a number on a full hue: of the two inks the one nearer to black or to white,
+ * whichever of these reads better on the fill, moved that way until it holds.
+ */
+function inkOn(fill: string, [one, other]: readonly [string, string]): string {
+  const dark = contrast("#000000", fill) > contrast("#ffffff", fill);
+  const end = dark ? "#000000" : "#ffffff";
+  let ink = contrast(one, end) < contrast(other, end) ? one : other;
+  while (ink !== end && contrast(ink, fill) < LEAST_CONTRAST.text + MARGIN)
+    ink = shade(ink, dark ? -STEP : STEP);
+  return ink;
+}
+
 function surfaces(parts: Required<Roles>, mode: Mode) {
   const light = mode === "light";
   const { card, ink } = parts;
@@ -110,6 +128,7 @@ function inksAndLines(parts: Required<Roles>, mode: Mode) {
     "line-strong": ink,
     "line-wire": mix(line, ink, 0.4),
     "line-gate": yellow,
+    "status-warn-on": inkOn(yellow, [parts.card, ink]),
     "line-queued": mix(parts.card, parts.blue, 0.35),
     "count-line": faint,
     "count-held": mix(sub, parts.card, 0.5),
@@ -273,11 +292,6 @@ const PAIRS = PAIR_RULES.flatMap(({ use, colours, on }) =>
     on.map((surface) => ({ mark, surface, least: LEAST_CONTRAST[use] })),
   ),
 );
-
-/** A little over the least, so that rounding to a whole colour never lands under it. */
-const MARGIN = 0.04;
-/** A step of lightness, of the way from black to white. */
-const STEP = 0.01;
 
 /** Whether a pair that fails is mended by its surface: `card` then, toward which it moves. */
 function surfaceGivesWay(pair: (typeof PAIRS)[number]): boolean {

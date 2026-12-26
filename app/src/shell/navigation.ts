@@ -19,7 +19,7 @@ export interface NavigationItem {
   readonly icon: IconName;
   /** Undefined for a page that is not built yet. */
   readonly address: string | undefined;
-  /** What waits there: how many, and of what. Absent for an item that counts nothing. */
+  /** How many, and of what. Absent for an item that counts nothing. */
   readonly count?: ItemCount | undefined;
   /** The plugin a view is from. */
   readonly from?: string;
@@ -28,8 +28,6 @@ export interface NavigationItem {
 export interface ItemCount {
   readonly value: number;
   readonly label: string;
-  /** `waiting` needs a person; `plain` only says how many. */
-  readonly kind: "waiting" | "plain";
 }
 
 /** A plugin's view that attaches to `page`: one item, and one page of its own. */
@@ -69,32 +67,18 @@ export const OWN_PAGES: readonly {
 export const nameOfPage = (page: PageId): string =>
   OWN_PAGES.find(({ id }) => id === page)?.label ?? page;
 
-interface Counts {
-  /** Tasks of the factory that wait for a person. Undefined while it is not known. */
-  readonly waiting: number | undefined;
-  /** Proposals of the factory that await an answer. Undefined while it is not known. */
-  readonly proposals: number | undefined;
-}
-
 interface FactoryPage {
   readonly id: string;
   readonly label: string;
   readonly icon: IconName;
   /** The page it leads to; without one it is not built. */
   readonly page?: PageId;
-  readonly counts?: keyof Counts;
 }
 
 /** The pages of a factory before the views of plugins, and those after them. */
 const BEFORE_VIEWS: readonly FactoryPage[] = [
   { id: "new-task", label: "New task", icon: "new-task", page: "new-task" },
-  {
-    id: "tasks",
-    label: "Tasks",
-    icon: "tasks",
-    page: "tasks",
-    counts: "waiting",
-  },
+  { id: "tasks", label: "Tasks", icon: "tasks", page: "tasks" },
   { id: "blueprint", label: "Blueprint", icon: "blueprint", page: "blueprint" },
   { id: "workers", label: "Workers", icon: "workers", page: "workers" },
   {
@@ -109,7 +93,6 @@ const BEFORE_VIEWS: readonly FactoryPage[] = [
     label: "Self-improvement",
     icon: "improvement",
     page: "improvement",
-    counts: "proposals",
   },
   {
     id: "benchmarks",
@@ -135,42 +118,35 @@ const AFTER_VIEWS: readonly FactoryPage[] = [
   },
 ];
 
-const COUNTED = {
-  waiting: ["task waits for you", "tasks wait for you", "waiting"],
-  proposals: ["proposal to answer", "proposals to answer", "plain"],
-} satisfies Record<
-  keyof Counts,
-  readonly [one: string, more: string, kind: ItemCount["kind"]]
->;
-
-/** Nothing is drawn for a count that is not known, or for no task that waits. */
-function countOf(kind: keyof Counts, counts: Counts): ItemCount | undefined {
-  const value = counts[kind];
-  if (value === undefined || (kind === "waiting" && value === 0))
-    return undefined;
-  const [one, more, look] = COUNTED[kind];
-  return { value, label: value === 1 ? one : more, kind: look };
-}
+/** The proposals at Self-improvement; nothing is drawn for a count that is not known. */
+const proposalCount = (value: number | undefined): ItemCount | undefined =>
+  value === undefined
+    ? undefined
+    : {
+        value,
+        label: value === 1 ? "proposal to answer" : "proposals to answer",
+      };
 
 const byId = (a: PluginPage, b: PluginPage) => (a.id < b.id ? -1 : 1);
 
 /** The pages of one factory, in the order of the sidebar. */
 export function navigation(props: {
   readonly factory: string;
-  readonly counts: Counts;
+  /** Its proposals that await an answer. Undefined while it is not known. */
+  readonly proposals: number | undefined;
   /** The views of plugins that attach to `page`. */
   readonly pluginPages: readonly PluginPage[];
   /** Whether a page is shown: an experimental one may be switched off. */
   readonly shows: Shows;
 }): NavigationItem[] {
-  const { factory, counts, pluginPages, shows } = props;
+  const { factory, proposals, pluginPages, shows } = props;
   const drawn = ({ page }: FactoryPage) => page === undefined || shows(page);
-  const own = ({ id, label, icon, page, counts: kind }: FactoryPage) => ({
+  const own = ({ id, label, icon, page }: FactoryPage) => ({
     id,
     label,
     icon,
     address: page && pageAddress(factory, page),
-    count: kind && countOf(kind, counts),
+    count: id === "improvement" ? proposalCount(proposals) : undefined,
   });
   return [
     ...BEFORE_VIEWS.filter(drawn).map(own),

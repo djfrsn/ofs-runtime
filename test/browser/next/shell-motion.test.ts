@@ -164,7 +164,8 @@ describe("the sidebar", () => {
       expect(icons.map(({ label }) => label)).toEqual([
         "Expand the sidebar",
         "Dashboard",
-        "storefront",
+        // The number on its icon, and the words for who does not see it.
+        "storefront2, 2 waiting on you",
         "docs-site",
         "release-train",
         "billing",
@@ -181,7 +182,7 @@ describe("the sidebar", () => {
       const said = [
         "Expand the sidebar",
         `Dashboard (${command}D)`,
-        `storefront, 2 waiting (${command}1)`,
+        `storefront, 2 waiting on you (${command}1)`,
         `docs-site, Can't run here (${command}2)`,
         `release-train, 2 errors (${command}3)`,
         `billing, 1 error (${command}4)`,
@@ -199,25 +200,31 @@ describe("the sidebar", () => {
     });
   });
 
-  it("as a rail marks the icon of a factory with open gates on its upper right, in the attention colour, and moves no icon", async () => {
+  it("as a rail has the number of tasks that wait on the upper right of a factory's icon, in the attention colour, and moves no icon", async () => {
     await on("/workbench/shell?state=rail", async (page) => {
       await arrived(page);
       const marks = page.locator(".kit-nav-mark");
       expect(await marks.count()).toBe(1);
       const waiting = page.getByRole("link", { name: /^storefront/ });
       const mark = await waiting.locator(".kit-nav-mark").boundingBox();
+      const row = await waiting.boundingBox();
       const icon = await waiting.locator(".shell-tile").boundingBox();
       const plain = await page
         .getByRole("link", { name: /^docs-site/ })
         .locator(".shell-tile")
         .boundingBox();
-      if (mark === null || icon === null) throw new Error("not drawn");
-      expect([mark.width, mark.height]).toEqual([8, 8]);
-      // Its middle is the corner of the icon.
-      expect([mark.x + 4, mark.y + 4]).toEqual([icon.x + icon.width, icon.y]);
+      if (mark === null || icon === null || row === null)
+        throw new Error("not drawn");
+      expect(await marks.innerText()).toBe("2");
+      expect([mark.width, mark.height]).toEqual([16, 16]);
+      // A little over the corner of the row.
+      expect([mark.x + 16, mark.y]).toEqual([row.x + row.width + 3, row.y - 3]);
       expect(icon.x).toBe(plain?.x);
       expect(await style(marks.first(), "background-color")).toBe(
-        await colour(page, "status-warn-ink"),
+        await colour(page, "status-warn"),
+      );
+      expect(await style(marks.first(), "color")).toBe(
+        await colour(page, "status-warn-on"),
       );
       await page.getByRole("button", { name: "Expand the sidebar" }).click();
       expect(await marks.count()).toBe(0);
@@ -363,7 +370,9 @@ describe("the page area stays where it is", () => {
         await page.locator(".shell-version").waitFor();
         expect(asked).toContain("/api/frame");
         expect(asked).toContain("/api/frame/factories");
-        await page.locator(".shell-pages .shell-count").first().waitFor();
+        await page
+          .locator(".shell-pages .shell-work[data-kind=waiting]")
+          .waitFor();
         await page.locator(".shell-tile-dot").first().waitFor();
         expect(await boxOf(page, "main")).toEqual(before);
         expect(await places(page)).toBe(1);

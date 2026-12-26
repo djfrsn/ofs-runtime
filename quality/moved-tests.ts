@@ -166,6 +166,7 @@ const ALSO = new Map([
       "now-card",
       "plans",
       "pull-mark",
+      "running-tasks",
       "titles",
     ],
   ],

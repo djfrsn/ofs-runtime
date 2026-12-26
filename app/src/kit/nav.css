@@ -32,6 +32,7 @@ button.kit-nav-row:not([aria-disabled="true"]) {
 /* In the rail a row is a square with the icon in its middle. */
 .kit-nav-row[data-rail="true"] {
   position: relative;
+  overflow: visible;
   width: var(--ofs-size-nav-row);
   height: var(--ofs-size-nav-row);
   justify-content: center;
@@ -44,15 +45,65 @@ button.kit-nav-row:not([aria-disabled="true"]) {
   flex: none;
 }
 
-/* On the upper right corner of the icon, and out of the flow: it moves nothing when it comes. */
+/*
+ * How many wait, on the upper right corner of the row and a little over it, with a ring of the
+ * sidebar's own colour. It is out of the flow: it moves nothing when it comes.
+ */
 .kit-nav-mark {
   position: absolute;
-  top: calc(-1 * var(--ofs-size-dot) / 2);
-  right: calc(-1 * var(--ofs-size-dot) / 2);
-  width: var(--ofs-size-dot);
-  height: var(--ofs-size-dot);
+  top: calc(-1 * var(--ofs-size-nav-mark-over));
+  right: calc(-1 * var(--ofs-size-nav-mark-over));
+  box-sizing: border-box;
+  min-width: var(--ofs-size-mark);
+  height: var(--ofs-size-mark);
+  padding: 0 var(--ofs-space-1);
   border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-status-warn-ink);
+  background: var(--ofs-status-warn);
+  box-shadow: var(--ofs-shadow-nav-mark);
+  color: var(--ofs-status-warn-on);
+  font: var(--ofs-text-nav-mark);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  text-align: center;
+}
+
+/*
+ * A link with something beside it that is pressed by itself: the row is the link, from end to end,
+ * and its words end where the other begins, which lies over it.
+ */
+.kit-nav-split {
+  position: relative;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.kit-nav-split > .kit-nav-row {
+  display: grid;
+  gap: 0;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  grid-template-columns: subgrid;
+}
+
+.kit-nav-face {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-pad-nav-row);
+}
+
+.kit-nav-beside {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--ofs-pad-nav-row);
+  gap: var(--ofs-space-1);
+  grid-column: 2;
+  grid-row: 1;
+  pointer-events: none;
+}
+
+.kit-nav-beside > button {
+  pointer-events: auto;
 }
 
 .kit-nav-label {

@@ -25,7 +25,7 @@ import { staleMarks } from "../data/stale.ts";
 import { Reader } from "../kit/start-mark.tsx";
 import { ToastProvider } from "../kit/toast.tsx";
 import { BUILT_PAGES, type PageEntry } from "../pages/registry.ts";
-import { pageAddress, readAddress } from "./address.ts";
+import { pageAddress, type Place, readAddress } from "./address.ts";
 import { PageCrash } from "./page-crash.tsx";
 import { useGateNews } from "./gate-news.ts";
 import { useOpenGroup } from "./groups.ts";
@@ -98,6 +98,10 @@ function useLinks(): void {
   }, [addresses]);
 }
 
+/** The task whose page the reader is at. */
+const taskAt = (place: Place) =>
+  place.kind === "page" ? place.task : undefined;
+
 /** Tells the page who reads it, so that it calls them "You". */
 const ReadBy = (props: {
   readonly frame: ReturnType<typeof useKnown>["frame"];
@@ -167,6 +171,7 @@ function Frame(props: {
         dashboard={dashboard}
         viewed={viewed?.id}
         current={shown.kind === "not-found" ? undefined : itemOf(place)}
+        task={taskAt(place)}
         opened={opened}
         onGroup={turnGroup}
         rail={rail}
