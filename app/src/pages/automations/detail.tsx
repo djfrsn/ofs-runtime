@@ -106,7 +106,7 @@ const NOTICE = {
 const MISSED = {
   poll: "Polls missed while it is off are not made up. The first poll after it starts sees anything new.",
   schedule:
-    "Times missed while it is off are not made up one by one: when it runs again, one late task starts.",
+    "Times missed while it is off start one late task, not one each. A schedule that is new or was changed meanwhile starts none late.",
   hook: "What is asked for while it is off waits for it.",
   none: "What is asked for while it is off waits for it.",
 } as const;

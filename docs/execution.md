@@ -2120,16 +2120,20 @@ poll poll-factory/issues failed: the command exited with code 3; nothing started
 task, with its schedule, its last run and when it is next due, and `ofs triggers <automation>` the
 last runs of one, newest first
 ([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)); the control room shows
-the same on the factory's page ([ui.md](ui.md)). Both read the poll log and `trigger_armed`
-read-only and never poll. The next due time they give is the one the scheduler above computes:
-the first time of the schedule after the later of the last poll and when the trigger was armed
-(now, for a trigger `ofs start` has not seen yet). It holds only while an `ofs start` process
+the same on the factory's page ([ui.md](ui.md)). Both read the poll log, `trigger_armed` and
+`trigger_schedules` read-only and never poll. The next due time they give is the one the scheduler above computes:
+for a poll, the first time of the schedule after the later of the last poll and when the trigger was
+armed; for a schedule that starts a task, the first one after the moment it is
+[counted from](#schedules-that-start-a-task) (`trigger_schedules`). One that `ofs start` has not seen
+yet is counted from now. It holds only while an `ofs start` process
 runs; without one they say that no trigger fires, and give no due time.
 
 ## Schedules that start a task
 
 An automation with a schedule and no `x-ofs.poll` starts **one task** at each time of its schedule,
-with its text as the request and its `stage` as the entry stage (the blueprint's start without one):
+with its text as the request and its `stage` as the entry stage. Without a `stage` it starts
+at the blueprint's start, or, in a factory with `x-ofs.request.criteria: proposed`, at the stage that
+proposes the criteria:
 
 ```yaml
 ---
@@ -2151,8 +2155,10 @@ Update the dependencies and make the tests pass.
 - [`ofs cancel <task>`](cli.md) ends a task that was started.
 
 **Before you upgrade:** an earlier version loaded such an automation and never fired it. Now it
-fires. Look at the automations of each registered factory (`ofs triggers` lists those that fire by
-themselves) and write `enabled: false` in every one that should not start work.
+fires. Before the runner is started on the new version, read the files in `automations/` of each
+registered factory and write `enabled: false` in every one that should not start work. The new
+version's `ofs triggers` lists those that fire by themselves, also while the old runner is on; an earlier
+version's lists only the polls.
 
 **When it is due.** The schedule is read in UTC, as a poll's. It is counted from when a runner first
 sees it as it is written, so a schedule that is new, edited or switched on again is first due at its
@@ -2164,7 +2170,8 @@ the task, so a time starts at most one task, also when the runner is started aga
 
 **What starts.** The task is created `queued` through the same checks as `ofs run --detach` and runs
 within the limit of tasks at once. A start that is refused (the factory requires acceptance criteria,
-which an automation cannot give; the file has no text; the stage is not there) starts nothing, is
+which an automation cannot give; it has them proposed, and the automation names another stage than the one
+that proposes them; the file has no text; the stage is not there) starts nothing, is
 recorded with its reason, and is tried again at the next time. A schedule does not look at whether
 its last task has ended. What the file says of a `worker`, a `model` or a `harness` is not applied.
 
@@ -2180,8 +2187,10 @@ task. It works for one with `enabled: false` too, because a person asked.
 
 The request is kept in the factory's state (`trigger_asks`) and the runner takes it at its next look.
 Without a runner nothing starts until one is on, which the command and the page say. One request
-waits for each automation: asking again before it is taken changes nothing. A request cannot be taken
-back; the task it starts can be cancelled.
+waits for each automation: asking again before it is taken changes nothing. Only a request the
+runner would refuse, an agent's for an automation that was switched off meanwhile, gives way to a person's:
+it is recorded as refused. A request for a task that the factory would refuse, such as one at a stage it may not start
+at, is refused when it is made. A request cannot be taken back; the task it starts can be cancelled.
 
 Who asked is recorded: as the actor of the task's `task.created` (with
 `trigger: { automation, key, by: "asked" }`, where `key` is when it was asked for), and as `asked` in

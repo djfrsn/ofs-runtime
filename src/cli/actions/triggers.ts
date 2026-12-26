@@ -213,7 +213,9 @@ function printList(io: CliIO, view: TriggersView): void {
     if (f.problem !== undefined)
       out.push(`${f.factory.name}: triggers not read: ${f.problem}`);
     else if (f.triggers.length === 0)
-      out.push(`${f.factory.name}: no poll triggers and no schedules`);
+      out.push(
+        `${f.factory.name}: no poll trigger or schedule fires by itself`,
+      );
     else
       for (const t of f.triggers)
         out.push(triggerLine(f.factory.name, t, view.polling, view.now));

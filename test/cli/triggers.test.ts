@@ -80,7 +80,7 @@ describe("ofs triggers: the list", BESIDE, () => {
     const r = await t.triggers();
     expect(r.code, r.err).toBe(0);
     expect(r.out).toContain(
-      "trigger-factory: no poll triggers and no schedules\n",
+      "trigger-factory: no poll trigger or schedule fires by itself\n",
     );
     const j = JSON.parse((await t.triggers("--json")).out);
     expect(j.factories[0].triggers).toEqual([]);

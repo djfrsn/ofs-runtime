@@ -331,14 +331,17 @@ describe("AC6: a fix", () => {
     writeFileSync(criteria, "1. The button saves\n");
     const id = await h.finished(LANDED, ["--criteria", criteria]);
     const out = await ok(h, "qa", id, ...RETURNED);
-    expect(out).toContain(
-      `in a factory that requires acceptance criteria, with: ofs run "<request>" --factory ${h.factory} --criteria <file> --caused-by ${id}`,
-    );
+    // The factory by its id: a name may hold spaces, or be that of two factories.
+    const named =
+      /in a factory that requires acceptance criteria, with: ofs run "<request>" --factory (qa-criteria-factory-[0-9a-f]{8}) --criteria <file> --caused-by (\S+)/.exec(
+        out,
+      );
+    expect(named?.[2]).toBe(id);
     expect(await refused(h, "qa", id, "--replaces", "1", "--fix")).toContain(
       "requires acceptance criteria",
     );
     expect(await h.tasks()).toEqual([id]);
-    const start = ["run", "mend it", "--detach", "--factory", h.factory];
+    const start = ["run", "mend it", "--detach", "--factory", named?.[1] ?? ""];
     await ok(h, ...start, "--criteria", criteria, "--caused-by", id);
     const [fix] = (await h.tasks()).filter((one) => one !== id);
     expect((await h.checks(id)).at(-1)).toMatchObject({ cycle: 2, fix });

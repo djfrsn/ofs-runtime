@@ -198,7 +198,7 @@ describe.concurrent("a loop with a limit, or switched off", () => {
     await t.look();
     expect(t.started()).toEqual([]);
     expect((await t.command("triggers")).out).toContain(
-      "no poll triggers and no schedules",
+      "no poll trigger or schedule fires by itself",
     );
   });
 });

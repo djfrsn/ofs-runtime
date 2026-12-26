@@ -7,12 +7,16 @@
  */
 import type { Actor } from "../exec/actor.js";
 import type { AutomationAsk } from "../exec/automation-state.js";
-import { readAutomations } from "../load/poll.js";
+import { criteriaRefusal } from "../exec/criteria.js";
+import { readAutomations, type TaskAutomation } from "../load/poll.js";
+import type { EffectiveFactory } from "../model/types.js";
+import type { RegisteredFactory } from "../registry/config.js";
 import { runtimeProcessAlive } from "./api.js";
 import { chooseFactory } from "./choose-factory.js";
+import { stageRefusal } from "./entry-stage.js";
 import { factoryRef, type FactoryRef, LookupError } from "./records.js";
 import type { Runtime } from "./runtime.js";
-import { askRefusal, NO_REQUEST } from "./task-starts.js";
+import { askRefusal, NO_REQUEST, refuseRun } from "./task-starts.js";
 
 export interface AskedToRun {
   factory: FactoryRef;
@@ -27,6 +31,18 @@ export interface AskedToRun {
   runnerAlive: boolean;
 }
 
+/** Why the factory would refuse the task of an automation, which gives no criteria. */
+function taskRefusal(
+  entry: RegisteredFactory,
+  effective: EffectiveFactory,
+  { automation, stage, text }: TaskAutomation,
+): string | undefined {
+  if (text === "") return `${automation}: ${NO_REQUEST}`;
+  const refused =
+    stage === undefined ? undefined : stageRefusal({ entry, effective }, stage);
+  return refused ?? criteriaRefusal(effective, undefined);
+}
+
 /** Keeps the request, or refuses it (`LookupError`) when a runner would. */
 export async function askToRun(
   runtime: Runtime,
@@ -35,9 +51,10 @@ export async function askToRun(
   const { automation: name, actor } = options;
   const entry = await chooseFactory(runtime, options.factory);
   const use = await runtime.use(entry);
+  const { effective } = use.build;
   let read: ReturnType<typeof readAutomations>;
   try {
-    read = readAutomations(use.build.effective.loaded.automations);
+    read = readAutomations(effective.loaded.automations);
   } finally {
     await use.done();
   }
@@ -54,9 +71,20 @@ export async function askToRun(
   }
   const refusal =
     askRefusal(found, actor) ??
-    (task?.text === "" ? `${name}: ${NO_REQUEST}` : undefined);
+    (task === undefined ? undefined : taskRefusal(entry, effective, task));
   if (refusal !== undefined) throw new LookupError(refusal);
   const store = runtime.store(entry);
+  // An agent's request that waits for one switched off meanwhile will not run: it is refused here,
+  // as the runner would, so that it does not stand in the way of a person's.
+  const waiting = store.automations.asks().find((a) => a.automation === name);
+  const stale = waiting && askRefusal(found, waiting.actor);
+  if (waiting !== undefined && stale !== undefined)
+    refuseRun(
+      { runtime, entry, store },
+      name,
+      { ask: waiting, ...(poll !== undefined && { poll: true }) },
+      stale,
+    );
   return {
     factory: factoryRef(entry),
     automation: name,

@@ -1203,8 +1203,9 @@ named after them (`self-improvement loop`), and one whose scorer is not validate
 poll's reason is on the line, cut to 60 terminal columns with `…` when it is wider; `--json`
 and `ofs triggers <automation>` give it whole. A schedule that starts a task says `starts one task` and
 its stage in place of a command, and its `last start` in place of a last poll. A request to run one now
-that no runner has taken yet is on the line, with who asked. A factory without any says it has none on
-a line of its own; the exit code is 0, also when a trigger's last poll failed. Every line of
+that no runner has taken yet is on the line, with who asked. A factory where nothing fires by itself, such
+as one without a trigger or with all of them switched off, says so on a line of its own; the exit code
+is 0, also when a trigger's last poll failed. Every line of
 standard output is a trigger or such a factory, so a script counts the triggers by their lines.
 
 A trigger whose last run failed says on its line, before its due time, for how many polls in a
@@ -1222,7 +1223,8 @@ code 2).
 
 "Next due" is when `ofs start` polls it next: the first time of its schedule after the later of
 its last poll and when `ofs start` first saw it (`(due now)` when that time has passed and the
-poll is about to run). It means something only while an `ofs start` process runs: without one,
+poll is about to run). A schedule that starts a task is counted from when `ofs start` first saw it as
+it is written, or last took a time of it. It means something only while an `ofs start` process runs: without one,
 each line says `not polled` (or `not started`) in place of a due time, and standard error says that no
 trigger fires and how to start the runner.
 
@@ -1232,7 +1234,7 @@ web-factory/issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 1
 web-factory/alerts  schedule 0 * * * *  (run: node alerts.mjs; maxItems 10)  last poll: 2026-03-04T10:00:00.000Z  failed: line 1 is not a valid item: `key` is longer than 256 charac…; 0 items, 0 new, 0 started, 0 held, 0 refused  failed 3 polls in a row  next due: 2026-03-04T11:00:00.000Z
 web-factory/triage  schedule 0 9 * * 1  (run: node triage.mjs; maxItems 10)  last poll: never  next due: 2026-03-09T09:00:00.000Z
 web-factory/weekly  schedule 0 3 * * 1  (starts one task, stage implement)  last start: 2026-03-02T03:00:01.000Z  ok; task started  next due: 2026-03-09T03:00:00.000Z
-docs-factory: no poll triggers and no schedules
+docs-factory: no poll trigger or schedule fires by itself
 
 $ ofs triggers            # no ofs start running; the first line is on standard error
 no ofs start process is running: no trigger fires (start one with: ofs start)
@@ -3403,7 +3405,7 @@ changes nothing about the task: its status, its numbers and where it goes stay a
 $ ofs qa 411 returned --found "the save button does nothing" --severity high --category regression
 recorded for task t-k3m9qa in web-factory: cycle 1 returned by alex (person) via cli, 1 finding
   start a task for it with: ofs qa t-k3m9qa --replaces 1 --fix
-  or, in a factory that requires acceptance criteria, with: ofs run "<request>" --factory web-factory --criteria <file> --caused-by t-k3m9qa
+  or, in a factory that requires acceptance criteria, with: ofs run "<request>" --factory web-factory-1a2b3c4d --criteria <file> --caused-by t-k3m9qa
   the task is unchanged (completed); see its checks with: ofs qa t-k3m9qa
 ```
 

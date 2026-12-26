@@ -97,7 +97,7 @@ test("a reload that does not help is not made again: the screen says so, with on
   await open(() => tab);
   await pass(60_000);
   expect(reload).toHaveBeenCalledTimes(1);
-  expectScreen(/could not be loaded/);
+  expectScreen(/could not be loaded, and loading it again did not help/);
   fireEvent.click(screen.getByRole("button", { name: "Reload" }));
   expect(reload).toHaveBeenCalledTimes(2);
 });
@@ -157,5 +157,5 @@ test("a browser that keeps nothing for the tab has no reload by itself, which mi
   });
   await pass(60_000);
   expect(reload).not.toHaveBeenCalled();
-  expectScreen(/could not be loaded/);
+  expectScreen(/^This page could not be loaded\.$/);
 });

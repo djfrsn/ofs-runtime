@@ -115,11 +115,16 @@ export function PageMissing({ page }: { readonly page: string }) {
   }, [again, openSession, page, build]);
   if (again || (!isSuccess && !away))
     return <Awaited label="Loading the page" />;
+  // Where the browser keeps nothing for the tab, it was not loaded again.
+  const failed =
+    tried === undefined
+      ? "This page could not be loaded."
+      : "This page could not be loaded, and loading it again did not help.";
   return (
     <CannotLoad
       why={
         isSuccess
-          ? "This page could not be loaded, and loading it again did not help."
+          ? failed
           : "The control room does not answer right now, and this page opens by itself as soon as it does."
       }
     />

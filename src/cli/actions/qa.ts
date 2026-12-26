@@ -151,7 +151,7 @@ function fixLines(
   // Both ways are said: which one the factory takes is in its files, and recording reads none.
   return [
     `  start a task for it with: ofs qa ${task.id} --replaces ${check.cycle} --fix`,
-    `  or, in a factory that requires acceptance criteria, with: ofs run "<request>" --factory ${task.factory.name} --criteria <file> --caused-by ${task.id}`,
+    `  or, in a factory that requires acceptance criteria, with: ofs run "<request>" --factory ${task.factory.id} --criteria <file> --caused-by ${task.id}`,
   ];
 }
 
