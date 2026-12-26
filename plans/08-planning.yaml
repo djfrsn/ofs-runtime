@@ -40,6 +40,7 @@ groups:
     after:
     - X-queue-runner
     - X-queue-details
+    done: true
   - key: X-task-pause
     title: Pause, stop and resume one task
     after:
