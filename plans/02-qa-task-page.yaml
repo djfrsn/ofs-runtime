@@ -58,7 +58,7 @@ groups:
     title: Get to an agent's conversation from the timeline
     after:
     - X-task-fixes
-    note: Being drawn
+    note: Three drawings, waiting for your pick
 - group: merged-to-running
   title: From merged to running
   tasks:
