@@ -2008,6 +2008,28 @@ A task is held when the executor opened one of its gates again because the gate'
 answered and the log did not hold that answer (decision 254); the line names the gate and
 says to run `ofs verify <task>` and then `ofs answer <gate>`.
 
+### `ofs trace <task> [--json]`
+
+Who had each moment of the task (the agent, the factory, the runtime, a person, waiting, or nobody
+that is known), and under it a tree: the stages in order, and in each its turns, checks, commands
+and gates with the runtime's own operations, the largest first. `ofs show --times` tells the agent's
+commands apart; this tells the runtime's part apart. What is recorded, for how long and what it
+costs is in [`telemetry.md`](telemetry.md).
+
+At most five are listed inside each, and with them whatever still runs or was cut; a line says how
+many more there are. A task that has not ended is shown up to now. Where the runtime's part was not
+recorded, the trace says so and shows what the event log tells.
+
+`--json` prints everything: `task`, `state` (`running` while the task has not ended, also while it
+waits), `wallMs`, `owners` (milliseconds of `agent`, `factory`, `runtime`, `person` and `waiting`,
+which add up to `wallMs` with `notRecordedMs`), `spans` (`id`, `parent?`, `name`, `layer`:
+`factory` from the log or `runtime` recorded, `feature?`, `startedAt` in milliseconds since the
+epoch, `durationMs?`, absent while it runs, `end?`: `ok`, `failed`, `cancelled` or `interrupted`,
+`waitedMs?`, `waitedFor?`, `size?`, `facts?`, `process?`), `withoutDetail` (the ids of the stages
+without a recorded operation), `dropped` and `unreadable?`.
+
+It changes nothing; anyone may run it.
+
 ### `ofs document <task> <name> [--version n] [--out <file>]`
 
 Writes one document of a task ([`execution.md`](execution.md#documents-of-a-task)) to standard

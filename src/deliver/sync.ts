@@ -26,6 +26,7 @@ import { taskTarget } from "./state.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import { hasIdentity } from "../registry/git.js";
 import { FALLBACK_IDENTITY } from "../registry/worktrees.js";
+import { telemetry } from "../telemetry/telemetry.js";
 import { fetchHeads, remotePush } from "./pushed.js";
 import { syncBranch } from "./sync-base.js";
 import {
@@ -125,7 +126,11 @@ async function fetchTarget(
   { target: string; branch: string | undefined } | { reason: string }
 > {
   const { remote, base } = at;
-  const fetched = await fetchHeads(git, dir, at);
+  const fetched = await telemetry.span(
+    "git.fetch",
+    { feature: "landing" },
+    () => fetchHeads(git, dir, at),
+  );
   // The name is quoted, as it may be the forge's.
   if (fetched === "no-branch")
     return {

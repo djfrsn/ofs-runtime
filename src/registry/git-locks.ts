@@ -23,6 +23,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { performance } from "node:perf_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
 import { LockHeldError } from "../exec/errors.js";
+import { telemetry } from "../telemetry/telemetry.js";
 import { gitDirOf } from "./git-files.js";
 import { holdersOf, type GitProcess } from "./git-holders.js";
 import type {
@@ -297,7 +298,8 @@ export async function throughLocks<T extends Attempt>(
       );
     }
     until ??= performance.now() + times.waitMs;
-    await free(place, path, { ask, times, until });
+    const wait = { ask, times, until };
+    await telemetry.span("lock.wait", {}, () => free(place, path, wait));
   }
 }
 
@@ -315,7 +317,9 @@ export async function freeWorktree(dir: string, ask: LockAsk): Promise<void> {
   const times = { ...LOCK_TIMES, ...ask.times };
   const until = performance.now() + times.waitMs;
   for (const path of ownLocks(dir))
-    await free({ dir, own: true }, path, { ask, times, until });
+    await telemetry.span("lock.wait", {}, () =>
+      free({ dir, own: true }, path, { ask, times, until }),
+    );
 }
 
 /** How often `clearDead` looks again, for all locks together: with `pollMs`, about a second. */

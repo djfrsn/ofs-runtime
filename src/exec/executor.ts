@@ -252,6 +252,8 @@ import { withRound } from "./round-brief.js";
 import { workEvents } from "./rounds.js";
 import { openScratch, readingGitEnv, withScratchNote } from "./scratch.js";
 import { prepareWorkspace } from "./workspace-record.js";
+import type { Facts, Operation } from "../telemetry/names.js";
+import { telemetry } from "../telemetry/telemetry.js";
 import {
   guardAfter,
   guardBefore,
@@ -725,6 +727,18 @@ function answerOf(gate: GateRecord, visit: number): GateAnswer {
   return answer;
 }
 
+interface StepOperation {
+  name: Operation;
+  facts?: Facts;
+}
+
+/** What a step of the task is recorded as (docs/telemetry.md). */
+function operationOf(phase: Phase["kind"]): StepOperation {
+  if (phase === "edges") return { name: "edge.choose" };
+  if (phase === "enter") return { name: "stage.enter" };
+  return { name: "step.run", facts: { phase } };
+}
+
 /**
  * Walks a task through the blueprint. Every decision between stages is made in code, or by a
  * scope worker choosing from a list the code built. Each step's events and the new position are
@@ -962,7 +976,9 @@ export class Executor {
         } finally {
           // No agent process outlives the run that started it, a run that stops at a gate
           // included: the next turn loads or replays its session (decision 379).
-          await this.driver.closeTask?.(taskId).catch(() => undefined);
+          await telemetry.span("session.stop", {}, () =>
+            this.driver.closeTask?.(taskId).catch(() => undefined),
+          );
         }
       }
       // The steps of `x-ofs.finally`, after the event of the end and before the run slot is
@@ -1013,15 +1029,15 @@ export class Executor {
       ...startsFrom(this.store, taskId),
       locks,
     };
-    const workspace = await prepareWorkspace(
-      this.store,
-      this.workspaces,
-      ask,
-    ).catch((error: unknown) => {
-      // A cancel or a quit ended the wait for a lock: nothing was begun, and nothing failed.
-      if (stoppedFor(signal) === undefined) throw error;
-      return undefined;
-    });
+    const workspace = await telemetry
+      .span("workspace.prepare", { signal }, () =>
+        prepareWorkspace(this.store, this.workspaces, ask),
+      )
+      .catch((error: unknown) => {
+        // A cancel or a quit ended the wait for a lock: nothing was begun, and nothing failed.
+        if (stoppedFor(signal) === undefined) throw error;
+        return undefined;
+      });
     if (workspace === undefined) return;
     runner.workspace = workspace;
     await this.noticePush(taskId, runner, workspace);
@@ -1035,14 +1051,15 @@ export class Executor {
       if (pos.phase.kind === "checks") this.noteTaken(taskId, runner);
       let commit: Commit | undefined;
       try {
-        try {
-          commit = await this.step(
-            { task, workspace, signal, runner: runner.owner, locks },
-            pos,
-          );
-        } finally {
-          await this.noteWaits(taskId, runner, pos);
-        }
+        const rs = { task, workspace, signal, runner: runner.owner, locks };
+        const { name, facts } = operationOf(pos.phase.kind);
+        commit = await telemetry.span(name, { signal, facts }, async () => {
+          try {
+            return await this.step(rs, pos);
+          } finally {
+            await this.noteWaits(taskId, runner, pos);
+          }
+        });
       } catch (error) {
         // The work in flight was stopped for a cancel or a quit: that is no failure.
         const reason = stoppedFor(signal);
@@ -1057,9 +1074,14 @@ export class Executor {
         return;
       }
       if (!commit) return; // waiting for a gate answer or for the next run of a command
-      if (!this.commit(taskId, runner, pos, commit)) return;
-      this.steps += 1;
-      this.onStep?.({ taskId, step: commit.step, count: this.steps });
+      const { step } = commit;
+      const saved = telemetry.span("state.save", {}, () => {
+        if (!this.commit(taskId, runner, pos, commit)) return false;
+        this.steps += 1;
+        this.onStep?.({ taskId, step, count: this.steps });
+        return true;
+      });
+      if (!saved) return;
     }
   }
 
@@ -2439,6 +2461,7 @@ export class Executor {
       (g) => !phase.requested.includes(g.name),
     );
     const sessionKey = this.stageKey(rs.task.id, stage, phase.visit, settings);
+    const building = telemetry.begin("prompt.build");
     // The task's documents are material of the task, like its request: carried by the first
     // prompt of a session, and once more when one was attached while the session was open. Their
     // copies in the scratch folder are put right before every turn, whatever its prompt carries.
@@ -2467,6 +2490,8 @@ export class Executor {
         this.proposalBrief(rs.task.id, stage, phase.visit) +
         deliverPrompt(settings.deliver !== undefined) +
         complaintsPrompt(complaintsAsked(this.factory.ext), settings);
+    building.size({ bytes: Buffer.byteLength(prompt) });
+    building.end();
     const asked = await this.turn(rs, {
       kind: "stage",
       worker,
@@ -2778,6 +2803,7 @@ export class Executor {
     // The task waits for the recorded due time: no step, and the run slot is given up.
     if (waitingFor(phase.retry, this.store.now()) !== undefined)
       return undefined;
+    if (phase.retry) telemetry.waited("command.retry", phase.retry.dueAt);
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
     const cwd = commandCwd(rs.workspace.cwd, spec);
     // The wait for the work pool comes before `command.started`: a runner killed while it
@@ -3670,7 +3696,17 @@ export class Executor {
     });
   }
 
-  private async completeStage(
+  private completeStage(
+    rs: RunState,
+    pos: Position,
+    accepted: AcceptedOutputs,
+  ): Promise<Commit> {
+    return telemetry.span("stage.leave", {}, () =>
+      this.leaveStage(rs, pos, accepted),
+    );
+  }
+
+  private async leaveStage(
     rs: RunState,
     pos: Position,
     accepted: AcceptedOutputs,
@@ -3920,12 +3956,16 @@ export class Executor {
     let evaluated: PayloadMap["gate.evaluated"];
 
     if (gs.openIf) {
-      const run = await (this.options.runCommand ?? runCommand)(gs.openIf.run, {
-        cwd: rs.workspace.cwd,
-        timeoutMs: gs.openIf.timeoutSeconds * 1000,
-        env: await this.commandEnv(rs, stage),
-        signal: rs.signal,
-      });
+      const { run: command, timeoutSeconds } = gs.openIf;
+      const env = await this.commandEnv(rs, stage);
+      const run = await telemetry.span("gate.command", {}, () =>
+        (this.options.runCommand ?? runCommand)(command, {
+          cwd: rs.workspace.cwd,
+          timeoutMs: timeoutSeconds * 1000,
+          env,
+          signal: rs.signal,
+        }),
+      );
       if (rs.signal.aborted) throw rs.signal.reason;
       evaluated = {
         gate: gate.name,
@@ -4331,6 +4371,7 @@ export class Executor {
   }
 
   private async turn(rs: RunState, asking: TurnAsk): Promise<AskedTurn> {
+    const building = telemetry.begin("prompt.build");
     // What a person wrote to this worker since its last prompt goes in front of this one. It
     // counts as delivered with the step's commit: a turn that is asked again carries it again.
     const { id } = asking.worker;
@@ -4346,6 +4387,8 @@ export class Executor {
     const cleanMeta: TurnRequest["meta"] = defined(meta);
     const replay = replayContext(earlier);
     const request = this.turnRequest(rs, ask, cleanMeta, replay);
+    building.size({ bytes: Buffer.byteLength(prompt + (replay ?? "")) });
+    building.end();
     this.mayAsk(rs, request);
     // A turn that may not change files: its worktrees before it, to compare after it.
     const guard = this.turnGuard(rs);
@@ -4420,6 +4463,8 @@ export class Executor {
     } finally {
       during.stop();
     }
+    const saving = telemetry.begin("turn.save");
+    saving.size({ bytes: Buffer.byteLength(result.text) });
     const heard = await during.read(result);
     const said = [prompt, ...heard.map(({ text }) => text)].join("\n\n");
     // The turn's own time: `turn.completed` is appended when its step ends, which is later. It is
@@ -4471,6 +4516,7 @@ export class Executor {
       events.push(newEvent("message.delivered", delivered, ctx));
     }
     events.push(...permissionEvents(result, ctx));
+    saving.end();
     return { result, turn, events, undone };
   }
 
@@ -4587,13 +4633,18 @@ export class Executor {
   ): Promise<NewEvent[]> {
     if (!this.workspaces.commit || this.defaults().commit === "off") return [];
     const subject = `ofs: ${stage.name} (task ${rs.task.id})`;
-    const commits = await this.workspaces.commit({
-      paths: this.store.paths,
-      repositories: this.factory.repositories,
-      taskId: rs.task.id,
-      request: rs.task.request,
-      locks: rs.locks,
-      message: subject,
+    const commits = await telemetry.span("git.commit", {}, async (span) => {
+      const made = await this.workspaces.commit?.({
+        paths: this.store.paths,
+        repositories: this.factory.repositories,
+        taskId: rs.task.id,
+        request: rs.task.request,
+        locks: rs.locks,
+        message: subject,
+      });
+      const files = (made ?? []).reduce((sum, one) => sum + one.pathCount, 0);
+      span.size({ files });
+      return made ?? [];
     });
     return commits.map((c) =>
       newEvent("workspace.committed", { visit, ...c, subject }, ctx),

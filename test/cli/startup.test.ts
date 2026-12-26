@@ -113,7 +113,7 @@ const RESOLVES =
   "ajv app exec/config fast-deep-equal fast-uri improve json-schema-traverse load load/schemas resolve semver";
 /** What `doctor` loads besides: it puts each factory together as the runner does. */
 const RUNNER =
-  "@agentclientprotocol/sdk autonomy/gate deliver/deliver doctor documents documents/attach exec/executor harness/acp-client harness/permissions-decide identity/tokens registry/git registry/worktrees review/select runtime runtime/assembly runtime/factory-runtime";
+  "@agentclientprotocol/sdk autonomy/gate deliver/deliver doctor documents documents/attach exec/executor harness/acp-client harness/permissions-decide identity/tokens registry/git registry/worktrees review/select runtime runtime/assembly runtime/factory-runtime telemetry";
 
 /**
  * What each command may load: the areas (folders of `src/`), the files of `WORK` and the packages.

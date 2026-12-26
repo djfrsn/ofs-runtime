@@ -28,6 +28,7 @@ import type {
 } from "../exec/workspace.js";
 import type { RepoRef } from "../model/types.js";
 import { taskBranchName } from "../exec/task-branch.js";
+import { telemetry } from "../telemetry/telemetry.js";
 import {
   git,
   gitOk,
@@ -337,7 +338,8 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       };
       if (recorded !== undefined) made.recorded = recorded;
       if (request.onto !== undefined) made.onto = request.onto;
-      prepared.push(await this.worktree(made));
+      const add = () => this.worktree(made);
+      prepared.push(await telemetry.span("git.worktree", {}, add));
     }
 
     this.prepared.set(dir, prepared);

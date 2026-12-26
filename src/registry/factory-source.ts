@@ -11,6 +11,7 @@
  */
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { factorySnapshotPath, snapshotFactoryRoot } from "../exec/home.js";
+import { telemetry } from "../telemetry/telemetry.js";
 import { git } from "./git.js";
 import { readRef } from "./git-files.js";
 import {
@@ -158,11 +159,16 @@ async function fetchBranch(
   remote: string,
   name: string,
 ): Promise<string | undefined> {
-  const result = await git(
-    repo,
-    ["-c", "core.hooksPath=/dev/null", ...trackingFetch(remote, name)],
-    FETCH_TIMEOUT_MS,
-  ).catch(() => undefined);
+  const args = [
+    "-c",
+    "core.hooksPath=/dev/null",
+    ...trackingFetch(remote, name),
+  ];
+  const result = await telemetry
+    .span("git.fetch", { feature: "task" }, () =>
+      git(repo, args, FETCH_TIMEOUT_MS),
+    )
+    .catch(() => undefined);
   if (result === undefined)
     return `git could not be started to fetch ${remote}`;
   if (result.code === 0) return undefined;

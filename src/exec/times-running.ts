@@ -73,6 +73,14 @@ export function runningTurnOf(
   };
 }
 
+/** When things ended whose end the log does not say to the moment (docs/telemetry.md). */
+export interface NotedTimes {
+  /** By the id of its `check.ran`, which is written with what followed the check. */
+  checkEnds?: ReadonlyMap<string, number>;
+  /** The last sign of the runner that had the task, when it died and none came after it. */
+  diedAt?: number;
+}
+
 /** The running turn as the report prints it: how long it has run, and its tool calls so far. */
 export interface RunningTurnTimes {
   sessionKey: string;

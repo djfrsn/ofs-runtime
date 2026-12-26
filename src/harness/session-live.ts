@@ -43,6 +43,17 @@ export interface SessionForTurn {
   fresh: boolean;
 }
 
+/** Whether the kept session is still open in `at.process`, and is the one the turn asks for. */
+export const stillOpen = (
+  live: LiveSession,
+  at: Pick<LiveSession, "process" | "cwd" | "adapter" | "asked">,
+): boolean =>
+  live.process === at.process &&
+  !at.process.exited &&
+  live.cwd === at.cwd &&
+  live.adapter === at.adapter &&
+  live.asked === at.asked;
+
 /** A session whose first turn was refused for a limit: the agent may not have kept that prompt. */
 export const unanswered = (record: SessionRecord | undefined): boolean =>
   record?.turns === 0;

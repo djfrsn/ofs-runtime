@@ -55,7 +55,7 @@ function caret(character: string): string {
  * it: an escape sequence in it must not move the cursor, colour the table or clear the screen
  * (395). `--json` carries the command as it was, byte for byte.
  */
-function printable(command: string): string {
+export function printable(command: string): string {
   return command.replaceAll(/\s+/g, " ").trim().replaceAll(CONTROL, caret);
 }
 

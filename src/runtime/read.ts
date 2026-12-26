@@ -184,6 +184,25 @@ export function readTaskLog(runtime: StoreSource, named: string): TaskLog {
   };
 }
 
+/** The clock, and what goes on now, for a report of where the task's time went. */
+export function timesNow(
+  store: Store,
+  taskId: string,
+): TimesOptions & { now: number } {
+  const lease = store.leaseOwner(taskId);
+  const now = store.now();
+  const options: TimesOptions & { now: number } = { now };
+  const running = runningTurnOf(lease, store.liveTurns(taskId), now);
+  if (running !== undefined) options.running = running;
+  if (lease !== undefined && lease.expiresAt > now)
+    options.live = liveWork(
+      store.paths.home,
+      { factoryId: store.factoryId, taskId },
+      now,
+    );
+  return options;
+}
+
 /**
  * Where the task's time went, from its log, its stored turns and the turn a runner is running at
  * this moment (docs/cli.md, `ofs show --times`), with the task's own id and its ticket key: the
@@ -206,18 +225,7 @@ export function readTaskTimes(
   return store.snapshot(() => {
     const events = store.events(task.id);
     const turns = store.turns(task.id);
-    const lease = store.leaseOwner(task.id);
-    const live = store.liveTurns(task.id);
-    const now = store.now();
-    const options: TimesOptions = { now };
-    const running = runningTurnOf(lease, live, now);
-    if (running !== undefined) options.running = running;
-    if (lease !== undefined && lease.expiresAt > now)
-      options.live = liveWork(
-        store.paths.home,
-        { factoryId: store.factoryId, taskId: task.id },
-        now,
-      );
+    const options = timesNow(store, task.id);
     const out = { taskId: task.id, ...taskTimes(events, turns, options) };
     return task.ticket === undefined ? out : { ...out, ticket: task.ticket };
   });

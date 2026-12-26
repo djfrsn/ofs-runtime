@@ -20,7 +20,11 @@ import { isCheckRun } from "./check-runs.js";
 import type { OfsEvent } from "./events.js";
 import { taskSyncTimes } from "../deliver/state.js";
 import type { SyncTime } from "../deliver/sync-types.js";
-import type { RunningTurn, RunningTurnTimes } from "./times-running.js";
+import type {
+  NotedTimes,
+  RunningTurn,
+  RunningTurnTimes,
+} from "./times-running.js";
 import {
   commandTimes,
   type CommandTime,
@@ -234,6 +238,8 @@ export interface TimesOptions {
   live?: LiveWork;
   /** The turn a live runner is running now, from the store (`runningTurnOf`, 394). */
   running?: RunningTurn;
+  /** What the runtime noted beside the log of when things ended (docs/telemetry.md). */
+  noted?: NotedTimes;
 }
 
 /** The last stretch of the attempt the task is at has no end. */
@@ -253,7 +259,7 @@ export function taskTimes(
   options: TimesOptions = {},
 ): TaskTimes {
   const { now, live } = options;
-  const fold = new TimesFold(events, turns);
+  const fold = new TimesFold(events, turns, options.noted);
   const running =
     now !== undefined && fold.goesOn(live !== undefined)
       ? fold.upTo(now, live, options.running)

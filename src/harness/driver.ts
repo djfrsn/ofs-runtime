@@ -42,6 +42,7 @@ import {
 } from "./permissions.js";
 import { permissionAnswer } from "./permissions-answer.js";
 import { canonicalPath } from "./permissions-paths.js";
+import { telemetry } from "../telemetry/telemetry.js";
 import { savedOutputFolder } from "./permissions-saved.js";
 import { decideTurnPermission, isTextOnly } from "./permissions-turn.js";
 import { resolvePrices, type PriceTable } from "./prices.js";
@@ -51,6 +52,7 @@ import {
   type LiveSession,
   noteReported,
   type SessionForTurn,
+  stillOpen,
   unanswered,
 } from "./session-live.js";
 import { MemorySessionTable } from "./session-table.js";
@@ -204,14 +206,7 @@ export class AcpAgentDriver implements AgentDriver {
     const record = this.table.get(request.sessionKey);
     const fresh = unanswered(record);
     const live = this.live.get(request.sessionKey);
-    if (
-      live &&
-      live.process === proc &&
-      !proc.exited &&
-      live.cwd === cwd &&
-      live.adapter === name &&
-      live.asked === asked
-    ) {
+    if (live && stillOpen(live, { process: proc, cwd, adapter: name, asked })) {
       this.emit?.({
         type: "session",
         sessionKey: request.sessionKey,
@@ -394,7 +389,9 @@ export class AcpAgentDriver implements AgentDriver {
     const cwd = canonicalPath(request.cwd);
     const guard = new RepositoryGuard(name, adapter.ways, cwd);
     guard.check();
-    const opened = await this.openSession(request, name, adapter, cwd);
+    const opened = await telemetry.span("session.start", {}, () =>
+      this.openSession(request, name, adapter, cwd),
+    );
     const { live } = opened;
     const proc = live.process;
     reportOpened(request, opened);
