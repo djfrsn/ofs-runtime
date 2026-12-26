@@ -45,7 +45,7 @@ groups:
     - X-task-fixes
   - key: X-earlier-stages
     title: A button in the timeline that brings back the earlier stages, closed
-    note: Waits for the drawing
+    note: Waits for your designer's drawing
     after:
     - X-page-parity
   - key: X-states-page
