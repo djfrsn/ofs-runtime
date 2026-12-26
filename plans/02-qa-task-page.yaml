@@ -109,6 +109,7 @@ groups:
     - X-releases
   - key: X-task-states
     title: The runtime sums many stages up in the states a factory names
+    done: true
   - key: X-task-reopen
     title: A finished task can be opened again, as round 2
     after:
