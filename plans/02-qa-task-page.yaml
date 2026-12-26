@@ -205,6 +205,7 @@ groups:
     title: Walking tests are picked for template and single-quoted sentences too
     after:
     - X-walk-tests
+    done: true
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:
