@@ -27,8 +27,9 @@ const PLAN_PROOF: JsonObject = {
       text: "The limits page names the limit of 600 requests per minute",
       proof: {
         type: "test",
-        run: "sh tests/limits.test.sh",
-        files: ["tests/limits.test.sh"],
+        // Not `sh`: on Windows that is Git Bash, which at times writes a warning of its own.
+        run: "node tests/limits.test.cjs",
+        files: ["tests/limits.test.cjs"],
       },
     },
     {
@@ -45,7 +46,8 @@ const PLAN_PROOF: JsonObject = {
 const DOCS_CHANGE = {
   "docs/limits.md":
     "# Rate limits\n\nEach API key may make 600 requests per minute.\n",
-  "tests/limits.test.sh": 'grep -q "600 requests per minute" docs/limits.md\n',
+  "tests/limits.test.cjs":
+    'process.exit(require("node:fs").readFileSync("docs/limits.md", "utf8").includes("600 requests per minute") ? 0 : 1);\n',
 };
 
 export class Script {

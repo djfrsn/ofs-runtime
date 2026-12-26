@@ -214,8 +214,8 @@ describe("over the fixture home", () => {
         await expect
           .poll(() => page.locator(".ofs-proofs-text").allInnerTexts())
           .toEqual([
-            "base · sh tests/limits.test.sh\n\nIt wrote nothing.",
-            "head · sh tests/limits.test.sh\n\nIt wrote nothing.",
+            "base · node tests/limits.test.cjs\n\nIt wrote nothing.",
+            "head · node tests/limits.test.cjs\n\nIt wrote nothing.",
           ]);
         expect(
           asked.filter((path) => path.startsWith(`/api/task/${id}/text/`))
