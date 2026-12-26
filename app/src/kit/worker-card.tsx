@@ -9,18 +9,21 @@ import { StageTile } from "./inspector.tsx";
 import { type RowMark, RowStateMark } from "./row-mark.tsx";
 import { type Titled, TitleLink } from "./title.tsx";
 import { Tooltip } from "./tooltip.tsx";
-import { WorkerTile } from "./worker-parts.tsx";
+import { WorkerIcon, type WorkerLook } from "./worker-icon.tsx";
 import "./page-head.css";
 import "./worker-card.css";
 import { stageName } from "./stage-words.ts";
 
 const NOT_BUILT = "Not built yet";
 
-/** The head of one worker's page: its tile, its name, what it is for, and the pills under them. */
+/** The head of one worker's page: its icon, its name, what it is for, and the pills under them. */
 export const WorkerHead = (props: {
   /** The list it is one of: the way back to it, over the name. */
   readonly back?: { readonly text: string; readonly to: string };
+  readonly look: WorkerLook;
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string;
   readonly about?: string | undefined;
   readonly action?: ReactNode;
   /** The pills under the name: where it is from, its file, whether it is valid. */
@@ -35,9 +38,12 @@ export const WorkerHead = (props: {
     )}
     <div className="kit-worker-head-top">
       <div className="kit-worker-head-lead">
-        <WorkerTile large />
+        <WorkerIcon look={props.look} size={48} />
         <div className="kit-worker-words">
-          <h1 className="kit-worker-head-name" title={props.name}>
+          <h1
+            className="kit-worker-head-name"
+            title={props.known ?? props.name}
+          >
             {props.name}
           </h1>
           {props.about !== undefined && props.about !== "" && (

@@ -27,7 +27,7 @@ import { type Shown, TasksBehind } from "./plugin-behind.tsx";
 import { type PluginMeasureData, pluginMeasuresQuery } from "./plugin-reads.ts";
 import { madeOf, scaleOf, sourceText } from "./plugin-words.ts";
 import { weekName } from "./spend-words.ts";
-import { shiftOf, written } from "./words.ts";
+import { shiftOf, workerCell, written } from "./words.ts";
 
 /** Where the tasks behind a number are listed: this tab, with the number opened. */
 function useOpening() {
@@ -206,7 +206,7 @@ function measureRows(
 /** A row for each worker, model or adapter: its number of each measure that has the split. */
 function groupRows(
   measures: readonly PluginMeasureData[],
-  by: string,
+  { by, label: named }: { readonly by: string; readonly label: string },
   opening: ReturnType<typeof useOpening>,
 ): Rows {
   const keys = [
@@ -217,7 +217,7 @@ function groupRows(
   const [first] = measures;
   return {
     columns: [
-      { id: "name", label: by },
+      { id: "name", label: named },
       ...measures.map(({ id, label }) => ({ id, label, end: true })),
       { id: "trend", label: `Trend of ${first?.label ?? ""}` },
     ],
@@ -227,7 +227,7 @@ function groupRows(
       return {
         id: key,
         cells: {
-          name: { kind: "mono", text: key },
+          name: by === "worker" ? workerCell(key) : { kind: "mono", text: key },
           ...Object.fromEntries(
             measures.map((measure) => [
               measure.id,
@@ -265,7 +265,7 @@ function RowsCard({ shown }: { readonly shown: Shown }) {
   const { columns, rows } =
     having.length === 0
       ? measureRows(measures, opening)
-      : groupRows(having, chosen.label, opening);
+      : groupRows(having, chosen, opening);
   const title = having.length === 0 ? "All measures" : `By ${chosen.by}`;
   const others = measures.filter((measure) => !having.includes(measure));
   return (

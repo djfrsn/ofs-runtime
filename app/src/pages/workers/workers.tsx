@@ -3,6 +3,7 @@
  * page of its own (`/<factory>/workers/<worker>`). It reads and changes nothing: a control of the
  * design that would change something is drawn off.
  */
+import { workerName } from "../../kit/stage-words.ts";
 import { pageAddress } from "../../shell/address.ts";
 import type { Crumb, PageProps } from "../registry.ts";
 import { DetailPage } from "./detail.tsx";
@@ -23,7 +24,7 @@ export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
   if (worker === undefined) return [{ label: TITLE }];
   return [
     { label: TITLE, to: pageAddress(factory, "workers") },
-    { label: worker },
+    { label: workerName(worker) },
   ];
 }
 

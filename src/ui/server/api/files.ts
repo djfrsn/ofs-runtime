@@ -51,7 +51,7 @@ const KINDS: readonly FactoryFileKind[] = [
   "skill",
 ];
 
-function entry(ctx: UiContext, id: string): RegisteredFactory {
+export function entry(ctx: UiContext, id: string): RegisteredFactory {
   const found = ctx.home.registered().find((e) => e.id === id);
   if (!found) throw new HttpError(404, "no such factory");
   return found;
@@ -161,25 +161,39 @@ async function factoryFiles(
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
-/** The bytes of an open file, at most `MAX_BYTES` of them; a longer one is refused. */
-function bytesOf(fd: number): Buffer {
+/** The bytes of an open file, at most `most` of them; a longer one is refused. */
+function bytesOf(fd: number, most: number): Buffer {
   const stat = fstatSync(fd);
   if (!stat.isFile()) throw new HttpError(404, "no such file");
   const tooLarge = new HttpError(
     413,
-    `the file is too large to show: over ${MAX_BYTES} bytes`,
+    `the file is too large to show: over ${most} bytes`,
   );
-  if (stat.size > MAX_BYTES) throw tooLarge;
+  if (stat.size > most) throw tooLarge;
   // One byte more than is allowed: a file that grew since it was measured is still refused.
-  const buffer = Buffer.alloc(MAX_BYTES + 1);
+  const buffer = Buffer.alloc(most + 1);
   let length = 0;
   for (;;) {
     const read = readSync(fd, buffer, length, buffer.length - length, null);
     if (read === 0) break;
     length += read;
-    if (length > MAX_BYTES) throw tooLarge;
+    if (length > most) throw tooLarge;
   }
   return buffer.subarray(0, length);
+}
+
+/**
+ * The bytes of a file by a name the runtime found in the factory's folder, and no request composed:
+ * no symlink is followed, and a file over `most` bytes is refused.
+ */
+export function readListed(root: string, name: string, most: number): Buffer {
+  const fd = opened(root, name);
+  if (fd === undefined) throw new HttpError(404, "no such file");
+  try {
+    return bytesOf(fd, most);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function textOf(bytes: Buffer): string {
@@ -209,14 +223,7 @@ async function factoryFile(
   // The name is only compared. What reaches the disk is the listing's own name.
   const listed = listing(source.root).find((file) => file.name === asked);
   if (!listed) throw missing;
-  const fd = opened(source.root, listed.name);
-  if (fd === undefined) throw missing;
-  let bytes: Buffer;
-  try {
-    bytes = bytesOf(fd);
-  } finally {
-    closeSync(fd);
-  }
+  const bytes = readListed(source.root, listed.name, MAX_BYTES);
   const text = textOf(bytes);
   return {
     now: ctx.nowIso(),

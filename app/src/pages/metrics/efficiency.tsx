@@ -14,6 +14,7 @@ import {
   FigureTable,
 } from "../../kit/metric-table.tsx";
 import { hoursText, numberText } from "../../kit/format.ts";
+import { workerName } from "../../kit/stage-words.ts";
 import { WeekPlot } from "../../kit/week-plot.tsx";
 import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
@@ -133,8 +134,8 @@ function workerRows(shown: SpendShown): AmountRow[] {
   const most = Math.max(0, ...byWorker.map(({ each }) => each ?? 0));
   return byWorker.map(({ worker, tasks, cost, each }, index) => ({
     id: worker,
-    name: worker,
-    mono: true,
+    name: workerName(worker),
+    known: worker,
     aside: tasksWords(tasks.length),
     amount: eachText(each, cost) ?? "not reported",
     share: most === 0 ? 0 : (each ?? 0) / most,

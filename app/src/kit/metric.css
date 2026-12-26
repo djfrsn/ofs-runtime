@@ -495,11 +495,14 @@ span.ofs-figure:hover {
 }
 
 /* A name breaks anywhere, but keeps room for a word where the table scrolls. */
-.ofs-figure-table td[data-look="mono"] {
+.ofs-figure-table td:is([data-look="mono"], [data-look="name"]) {
   min-width: var(--ofs-size-metric-share);
+  overflow-wrap: anywhere;
+}
+
+.ofs-figure-table td[data-look="mono"] {
   font: var(--ofs-text-note);
   font-family: var(--ofs-font-mono);
-  overflow-wrap: anywhere;
 }
 
 /* Columns that keep their share of the width, whatever is in them; never narrower than can be read. */

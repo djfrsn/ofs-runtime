@@ -21,7 +21,7 @@ import { SPLITS, type SplitId } from "./choices.ts";
 import type { Card, CardLink } from "./measures.ts";
 import { CANCELLED, COMPLETED, FAILED } from "./measures.ts";
 import type { GroupData, MeasureData, NumbersData } from "./reads.ts";
-import { written } from "./words.ts";
+import { NOT_RECORDED, workerCell, written } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
 /** What a card is drawn from. */
@@ -98,9 +98,6 @@ const endedWords = (parts: readonly Share[]) =>
 
 type SplitCard = Extract<Card, { kind: "split" }>;
 
-/** The server's name for the tasks whose log names no agent: it has no mark. */
-const NOT_RECORDED = "not recorded";
-
 /** The groups of the split the reader chose, a row each; the tasks together without a split. */
 function SplitView(props: { readonly card: SplitCard; readonly shown: Shown }) {
   const { card, shown } = props;
@@ -123,14 +120,16 @@ function SplitView(props: { readonly card: SplitCard; readonly shown: Shown }) {
         name:
           group.key === ""
             ? { kind: "text", text: "All tasks" }
-            : {
-                kind: "mono",
-                text: group.key,
-                before: chosen.by === "adapter" &&
-                  group.key !== NOT_RECORDED && (
-                    <AgentMark adapter={group.key} />
-                  ),
-              },
+            : chosen.by === "worker"
+              ? workerCell(group.key)
+              : {
+                  kind: "mono",
+                  text: group.key,
+                  before: chosen.by === "adapter" &&
+                    group.key !== NOT_RECORDED && (
+                      <AgentMark adapter={group.key} />
+                    ),
+                },
         ...Object.fromEntries(
           card.listed.map(({ id, read }) => [id, figure(factory, read(group))]),
         ),

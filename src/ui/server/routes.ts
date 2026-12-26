@@ -13,6 +13,7 @@ import { routes as elapsedRoutes } from "./api/elapsed.js";
 import { routes as documentRoutes } from "./api/documents.js";
 import { routes as inboxRoutes } from "./api/inbox.js";
 import { routes as factoryRoutes } from "./api/factory.js";
+import { routes as workerIconRoutes } from "./api/worker-icon.js";
 import { routes as numbersRoutes } from "./api/numbers.js";
 import { routes as measureRoutes } from "./api/measure.js";
 import { routes as spendRoutes } from "./api/spend.js";
@@ -86,6 +87,7 @@ const ROUTES: readonly Route[] = [
   ...documentRoutes,
   ...inboxRoutes,
   ...factoryRoutes,
+  ...workerIconRoutes,
   ...numbersRoutes,
   ...measureRoutes,
   ...spendRoutes,

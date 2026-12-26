@@ -104,7 +104,7 @@ const models = (page: Page) =>
   );
 
 describe("the sizes of the boards", () => {
-  it("the list at 1440: rows of 48, the tile of 28, a head of 40 over them", async () => {
+  it("the list at 1440: rows of 48, the icon of 32, a head of 40 over them", async () => {
     await on(stateAt("list"), async (page) => {
       await page.setViewportSize({ width: 1440, height: 940 });
       await page.locator(".kit-plain-table tbody tr").first().waitFor();
@@ -113,8 +113,8 @@ describe("the sizes of the boards", () => {
       expect(rows.map(({ height }) => height)).toEqual(rows.map(() => 48));
       const [head] = await boxesOf(page, ".kit-plain-table thead tr");
       expect(head?.height).toBe(40);
-      const [tile] = await boxesOf(page, ".kit-worker-tile");
-      expect([tile?.width, tile?.height]).toEqual([28, 28]);
+      const [icon] = await boxesOf(page, ".kit-worker-icon");
+      expect([icon?.width, icon?.height]).toEqual([32, 32]);
       const chips = await boxesOf(page, ".kit-worker-chip");
       expect(new Set(chips.map(({ height }) => height))).toEqual(new Set([24]));
     });
@@ -148,13 +148,13 @@ describe("the sizes of the boards", () => {
     });
   });
 
-  it("one worker at 1440: a tile of 44, rows of 40 and of 45, two columns", async () => {
+  it("one worker at 1440: an icon of 48, rows of 40 and of 45, two columns", async () => {
     await on(stateAt("worker"), async (page) => {
       await page.setViewportSize({ width: 1440, height: 1400 });
       await page.locator(".kit-worker-config-row").first().waitFor();
       await settled(page);
-      const [tile] = await boxesOf(page, ".kit-worker-tile");
-      expect([tile?.width, tile?.height]).toEqual([44, 44]);
+      const [icon] = await boxesOf(page, ".kit-worker-icon");
+      expect([icon?.width, icon?.height]).toEqual([48, 48]);
       const config = await boxesOf(page, ".kit-worker-config-row");
       expect(config.map(({ height }) => height)).toEqual(config.map(() => 40));
       const staffed = await boxesOf(page, ".kit-worker-staffed > li");
@@ -212,7 +212,7 @@ describe("a long worker name in the top bar", () => {
       await name.hover();
       const tip = page.getByRole("tooltip");
       await tip.waitFor();
-      expect(await tip.innerText()).toContain("does-not-fit");
+      expect(await tip.innerText()).toContain("does not fit");
     });
   });
 });
@@ -249,6 +249,58 @@ describe("over the real server and the fixture home", () => {
       // It drives the tasks and no turn of it is recorded.
       expect(await shown("foreman")).toEqual(["No data", "No data"]);
     });
+  });
+
+  it("draws a worker's own picture as an image, and no script in it runs, also when it is opened by itself", async () => {
+    const id = await writeWorkersHome(served());
+    await on(`/${id}/workers`, async (page) => {
+      const icon = page
+        .getByRole("link", { name: /^Implementer/ })
+        .locator("img");
+      // Loaded, and as wide as the file says: not the mark of a broken image.
+      await expect
+        .poll(() =>
+          page.evaluate<number>(
+            `document.querySelector('[data-icon="own"]').naturalWidth`,
+          ),
+        )
+        .toBe(16);
+      const address = `${served().base}${await icon.getAttribute("src")}`;
+      expect(address).toContain(`/api/factory/${id}/worker-icon?worker=`);
+      const alone = await page.context().newPage();
+      await alone.goto(address);
+      const root = alone.locator("svg");
+      expect(await root.locator("path").count()).toBe(1);
+      expect(await root.getAttribute("data-ran")).toBeNull();
+      await alone.close();
+      await page.getByRole("link", { name: /^Implementer/ }).press("Enter");
+      await page
+        .getByRole("heading", { level: 1, name: "Implementer" })
+        .waitFor();
+      expect(await page.locator("dl").innerText()).toContain(
+        "icon.svg, from its file",
+      );
+    });
+  });
+
+  it("holds at the width of a phone: nothing is wider than it, and each icon stands beside its name", async () => {
+    for (const [state, size] of [
+      ["list", 32],
+      ["worker", 48],
+    ] as const)
+      await on(stateAt(state), (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.locator(".kit-worker-icon").first().waitFor();
+          await settled(page);
+          await page.screenshot({
+            path: join(SHOTS, `next-workers-${state}-phone-${colorScheme}.png`),
+          });
+          const [icon] = await boxesOf(page, ".kit-worker-icon");
+          expect([icon?.width, icon?.height]).toEqual([size, size]);
+          expect((await wider(page)).filter((width) => width > 0)).toEqual([]);
+        }),
+      );
   });
 
   it("lists the factory's workers, opens one, and names its tab in the address; its file is the listing's", async () => {

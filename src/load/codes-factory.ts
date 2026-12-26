@@ -414,7 +414,7 @@ export const FACTORY_CODES = {
     by: "code",
     severity: "warning",
     summary:
-      "`x-ofs.ui.icon` names an icon the control room does not have. The stage or gate is drawn with the icon it would have without the key; nothing a task does changes.",
+      "`x-ofs.ui.icon` names an icon the control room does not have. The stage or gate is drawn with the icon it would have without the key; nothing a task does changes. Of a worker: the name is no icon of a worker, or the picture it names cannot be shown (not in the worker's folder, no `.svg` or `.png`, or too large), and the worker has the robot.",
   },
   "x-ofs/unknown-tint": {
     section: "x-ofs",

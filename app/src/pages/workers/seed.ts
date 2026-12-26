@@ -79,6 +79,7 @@ function worker(
 ): MapWorkerView {
   return {
     id,
+    icon: { name: "worker", from: "none" },
     local: true,
     role: "custom",
     adapter: "claude-code",
@@ -91,15 +92,18 @@ function worker(
 const WORKERS: MapWorkerView[] = [
   worker("foreman", ["scope root"], {
     role: "foreman",
+    icon: { name: "foreman", from: "role" },
     description: "Chooses the stage that comes next",
     model: "made-up-small",
   }),
   worker("triage", ["triage"], {
+    icon: { name: "triage", from: "role" },
     description: "Reads a request and says what it needs",
     sharedBase: "example/core/triage@1.0.0",
     model: "made-up-small",
   }),
   worker("planner", ["spec"], {
+    icon: { name: "analyst", from: "file" },
     description: "Writes the spec of a change",
     reasoningLevel: "high",
     // As long as a model's name with its version and date is.
@@ -107,11 +111,13 @@ const WORKERS: MapWorkerView[] = [
   }),
   worker("implementer", ["implement", "fix", "tests"], {
     description: "Makes the change and proves it",
+    icon: { name: "implementer", from: "role" },
     declaredRole: "implementer",
     roleMapped: true,
   }),
   worker("reviewer", ["review", "security"], {
     description: "Reads a change it did not write",
+    icon: { name: "reviewer", from: "role" },
     declaredRole: "reviewer",
     roleMapped: false,
     adapter: "codex",

@@ -21,8 +21,18 @@ const Stage = z.object({
   review: z.unknown().optional(),
 });
 
+/** The icon the server chose; its names are its own, and one this page lacks is the robot. */
+const Icon = z.object({
+  name: z.string(),
+  from: z.enum(["file", "role", "none"]),
+  picture: z.string().optional(),
+  problem: z.string().optional(),
+});
+
 const Worker = z.object({
   id: z.string(),
+  /** Absent from a server that is older than the icons. */
+  icon: Icon.optional(),
   local: z.boolean(),
   role: z.string(),
   description: z.string().optional(),
@@ -155,6 +165,10 @@ export const mapQuery = (ask: Ask, factory: string) =>
     queryKey: ["workers", factory],
     queryFn: () => read(ask, factoryPath(factory), FactoryMap),
   });
+
+/** The worker's own picture, as an image; the request names the worker and no file. */
+export const pictureAddress = (factory: string, worker: string) =>
+  `${factoryPath(factory)}/worker-icon?worker=${encodeURIComponent(worker)}`;
 
 /** What each worker did in the last 30 days: the tasks it took a turn in, and what its turns cost. */
 export const numbersQuery = (ask: Ask, factory: string) =>

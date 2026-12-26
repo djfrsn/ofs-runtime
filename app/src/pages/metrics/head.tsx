@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { IconButton } from "../../kit/button.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { FilterPill, FilterRow } from "../../kit/metric-filter.tsx";
+import { workerName } from "../../kit/stage-words.ts";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import { useContributed } from "../../contributions/places.tsx";
@@ -30,7 +31,10 @@ function Narrowing(props: {
       label={label}
       choices={[
         ...ALL,
-        ...(names ?? []).map((name) => ({ value: name, label: name })),
+        ...(names ?? []).map((name) => ({
+          value: name,
+          label: by === "worker" ? workerName(name) : name,
+        })),
       ]}
       value={chosen}
       onChoose={(next) => set({ [by]: next })}

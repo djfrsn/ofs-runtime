@@ -43,6 +43,7 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "../../registry/config.js";
+import { workerIcon } from "../../resolve/worker-icon.js";
 import { addLook } from "./map-looks.js";
 import { repoLabel } from "../../registry/remote.js";
 import {
@@ -321,6 +322,7 @@ function workerViews(
   return Object.values(factory.workers).map((worker) => {
     const view: MapWorkerView = {
       id: worker.id,
+      icon: workerIcon(factory.root, worker),
       local: worker.local,
       role: worker.role,
       adapter: worker.harness.type,

@@ -1,6 +1,20 @@
 /** How the Metrics page writes a value of each unit, and how far it is from the one before. */
 import { durationText, moneyOf, numberText } from "../../kit/format.ts";
 import type { Shift } from "../../kit/metric.tsx";
+import type { FigureCell } from "../../kit/metric-table.tsx";
+import { workerName } from "../../kit/stage-words.ts";
+
+/** The server's name for the tasks whose log names no worker, model or agent. */
+export const NOT_RECORDED = "not recorded";
+
+/** The first cell of a row that is one worker's: its name, or that none was recorded. */
+export const workerCell = (
+  id: string,
+): Extract<FigureCell, { kind: "name" }> => ({
+  kind: "name",
+  text: id === NOT_RECORDED ? id : workerName(id),
+  known: id,
+});
 
 /** What a measure counts in: things, ms, a share of 1, so many for each task, or US dollars. */
 export type Unit = "count" | "duration" | "share" | "rate" | "money";

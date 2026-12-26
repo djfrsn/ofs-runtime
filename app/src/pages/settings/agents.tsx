@@ -5,6 +5,7 @@ import { titledOf } from "../../data/title.ts";
 import { AgentBox } from "../../kit/agent-mark.tsx";
 import { StartName } from "../../kit/start-mark.tsx";
 import { Command } from "../../kit/command.tsx";
+import { workerName } from "../../kit/stage-words.ts";
 import { Link } from "../../kit/link.tsx";
 import {
   CanCards,
@@ -107,7 +108,7 @@ function roleFact(role: RoleData) {
     role.from === "config" ? "set in the machine config" : "the default",
   ];
   return {
-    label: role.role,
+    label: workerName(role.role),
     value: targetWords(role),
     under: more.join(" · "),
   };
@@ -128,7 +129,7 @@ function Models({ doctor }: Shown) {
               ? []
               : [
                   {
-                    label: "every other role",
+                    label: "Every other role",
                     value: targetWords(otherRoles),
                     under: "the default",
                   },

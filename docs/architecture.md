@@ -95,6 +95,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | factory | `x-ofs.permissions` | The permission policy for agent tool calls: `{ default?, mode?: extend \| replace, rules? }`, each rule with an `action` (allow or deny) and its matchers. |
 | factory | `x-ofs.risk` | `{ default?, rules?, testFiles? }`: the mechanical risk tier of a review from the task's diff (rules on `paths`, `minDiffLines`, `testFilesChanged`). See [`review.md`](review.md). |
 | worker | `x-role` (or `x-ofs.role`) | The worker's role. The machine config's `roles` maps it to an adapter and a model. See [`review.md`](review.md). |
+| worker | `x-ofs.ui` | `{ icon? }`: the icon of the worker in the control room, by name or as a picture in the worker's folder. It changes nothing a task does. See [Worker icons](#worker-icons). |
 | factory | `x-ofs.improve` | `{ minSignals?, minTasks? }`: when a pattern of signals is a candidate for `ofs improve` (defaults 3 and 2). `worker` and `maxTurns` are read and do nothing. See [`improve.md`](improve.md). |
 | factory | `x-ofs.agentTests` | `{ queue?, prompt? }`: what agents are told about running tests and builds of their own. `queue: true` (default `false`) tells them to use the machine's work pool; `prompt` replaces the default text. See [`work-pool.md`](work-pool.md#what-agents-are-told). |
 | factory | `x-ofs.complaints` | `false`: the agents are not asked what slowed them down, and nothing of it is recorded (default `true`). See [`complaints.md`](complaints.md). |
@@ -173,6 +174,38 @@ not a name, is an error of the schema, as everywhere under `x-ofs`.
 
 A tint only tells one stage from the next. It says nothing by itself, and the control room never
 shows a state by it. `examples/sample-factory` sets both.
+
+### Worker icons
+
+A worker's icon is chosen in this order:
+
+1. The one its `worker.md` names:
+
+   ```yaml
+   x-ofs:
+     ui:
+       icon: writer        # an icon by name, or ./icon.svg
+   ```
+
+2. The one of its role: `x-role` (or `x-ofs.role`), then `workerRole`. A role with the name of an icon
+   has that icon, and five have another: `implement` has `implementer`, `review` has `reviewer`, `spec`
+   has `planner`, `qa` has `tester`, `reporter` has `writer`.
+3. The robot, `worker`.
+
+The names are one list, `src/app/worker-icons.ts`: `foreman`, `lifecycle`, `researcher`, `planner`,
+`designer`, `implementer`, `reviewer`, `tester`, `debugger`, `security`, `writer`, `release`, `triage`,
+`analyst`, `optimizer`, `oncall` and `worker`. They are for workers only; a stage has
+[its own](#stage-icons-and-tints), and a worker has no tint.
+
+A value with a dot or a slash is the path of a picture, from the worker's folder: an `.svg` or a `.png`
+of at most 256 KB, drawn as it is. A square one on a grid of 16 stays sharp at every size. Only a
+file in the worker's own folder is read: a path that leaves it is refused, and so is a symlink. A shared
+worker staffed as it is has no folder in the factory, so it can have an icon by name only.
+
+A name that is not in the list, or a picture that cannot be shown, is a **warning**
+(`x-ofs/unknown-icon`) that names the worker, the value and the reason; the worker has the robot, and
+tasks run as before. The picture is a file somebody wrote, so the control room sends it as an image
+under a policy that runs no script ([`ui.md`](ui.md#security-model)).
 
 ## Execution model
 

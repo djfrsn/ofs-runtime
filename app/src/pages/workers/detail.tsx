@@ -6,6 +6,7 @@ import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import { PageHead } from "../../kit/page-head.tsx";
+import { workerName } from "../../kit/stage-words.ts";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import { WorkerHead, WorkerPill } from "../../kit/worker-card.tsx";
@@ -20,6 +21,7 @@ import {
 import { Definition, type FileState, useFile } from "./file.tsx";
 import { Overview } from "./overview.tsx";
 import { TasksTab } from "./tasks-tab.tsx";
+import { lookOfWorker } from "./words.ts";
 
 const NOT_BUILT = "Not built yet";
 const HERE = "http://control-room.invalid";
@@ -151,7 +153,9 @@ function Shown(props: {
         <Stack gap="medium">
           <WorkerHead
             back={back}
-            name={worker.id}
+            look={lookOfWorker(factory, worker)}
+            name={workerName(worker.id)}
+            known={worker.id}
             about={worker.description}
             action={
               <>
@@ -174,7 +178,7 @@ function Shown(props: {
           <Tabs
             look="page"
             of="place"
-            label={`Views of ${worker.id}`}
+            label={`Views of ${workerName(worker.id)}`}
             value={tabIn(address)}
             onChange={go}
             items={[
@@ -235,7 +239,7 @@ export function DetailPage(props: {
   if (known === undefined && isError)
     return (
       <Stack gap="large">
-        <PageHead back={back} title={id} />
+        <PageHead back={back} title={workerName(id)} />
         <Unavailable
           what="The server's answer about this factory's workers cannot be read."
           next="The page and the server may be of two versions. Stop the control room and start it again."
@@ -245,7 +249,7 @@ export function DetailPage(props: {
   if (known !== undefined && found === undefined)
     return (
       <Stack gap="large">
-        <PageHead back={back} title={id} />
+        <PageHead back={back} title={workerName(id)} />
         <Empty
           what={`This factory has no worker named ${id}.`}
           next="Workers lists those it has."

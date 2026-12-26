@@ -19,6 +19,8 @@ export type FigureCell =
       /** Before the words, in their line: the mark of an agent. */
       readonly before?: ReactNode;
     }
+  /** What a thing is called, with its identifier as the title. */
+  | { readonly kind: "name"; readonly text: string; readonly known: string }
   | { readonly kind: "quiet"; readonly text: string }
   | {
       readonly kind: "figure";
@@ -114,6 +116,7 @@ function CellView({ cell }: { readonly cell: FigureCell }) {
       />
     );
   if (cell.kind === "pull") return <PullNamed pull={cell.pull} />;
+  if (cell.kind === "name") return <span title={cell.known}>{cell.text}</span>;
   if (cell.kind === "mono")
     return (
       <>

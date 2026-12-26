@@ -1221,6 +1221,17 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
           "description": "The worker's role (the same as x-role). The machine config maps it to an adapter and a model (docs/review.md)."
+        },
+        "ui": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How the control room draws the worker. It changes nothing a task does.",
+          "properties": {
+            "icon": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "The name of a worker icon (docs/architecture.md lists them), or the path of an .svg or .png file in the worker's own folder, such as ./icon.svg. One that cannot be drawn is a warning, and the worker has the robot. Without this key the icon is the one of the worker's role."
+            }
+          }
         }
       }
     },

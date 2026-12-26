@@ -64,7 +64,7 @@ export interface Running {
 
 /** A server over the fixture's home on a free port, with the fixture's clock (UTC for "today"). */
 export async function serve(
-  fixture: Fixture,
+  fixture: Pick<Fixture, "env">,
   options: { now?: () => number; pollMs?: number } = {},
 ): Promise<Running> {
   const now = options.now ?? (() => FIXTURE_NOW);

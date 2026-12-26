@@ -9,6 +9,7 @@ import { Icon, type IconName } from "./icon.tsx";
 import { StageTile } from "./inspector.tsx";
 import { type Titled, TitleLink } from "./title.tsx";
 import { Tooltip } from "./tooltip.tsx";
+import { WorkerIcon, type WorkerLook } from "./worker-icon.tsx";
 import "./page-head.css";
 import "./worker-parts.css";
 import { stageName } from "./stage-words.ts";
@@ -128,26 +129,22 @@ export const PlainLink = (props: {
   readonly of: Titled;
 }) => <TitleLink of={props.of} className="kit-plain-link" href={props.to} />;
 
-/** The tile every worker has: the same for all, as a worker is told by its name. */
-export const WorkerTile = (props: { readonly large?: boolean }) => (
-  <span className="kit-worker-tile" data-large={props.large} aria-hidden="true">
-    <Icon name="worker" />
-  </span>
-);
-
-/** A worker in a row, as the way to its page: its name, a mark after it, and what it is for. */
+/** A worker in a row, as the way to its page: its icon, its name, a mark, and what it is for. */
 export const WorkerName = (props: {
   readonly to: string;
+  readonly look: WorkerLook;
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string;
   /** A word after the name: what sets this worker apart. */
   readonly mark?: string | undefined;
   readonly about?: string | undefined;
 }) => (
   <a className="kit-worker-link" href={props.to}>
-    <WorkerTile />
+    <WorkerIcon look={props.look} size={32} />
     <span className="kit-worker-words">
       <span className="kit-worker-name-line">
-        <span className="kit-worker-name" title={props.name}>
+        <span className="kit-worker-name" title={props.known ?? props.name}>
           {props.name}
         </span>
         {props.mark !== undefined && (

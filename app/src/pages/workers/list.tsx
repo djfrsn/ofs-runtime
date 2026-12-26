@@ -7,6 +7,7 @@ import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import { PageHead } from "../../kit/page-head.tsx";
+import { workerName } from "../../kit/stage-words.ts";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import {
   Explain,
@@ -34,6 +35,7 @@ import {
   costOf,
   countsOf,
   drivesTask,
+  lookOfWorker,
   turnsOf,
   workerAddress,
 } from "./words.ts";
@@ -90,7 +92,9 @@ function rowOf(
       <WorkerName
         key="name"
         to={workerAddress(map.factory.id, worker.id)}
-        name={worker.id}
+        look={lookOfWorker(map.factory.id, worker)}
+        name={workerName(worker.id)}
+        known={worker.id}
         mark={
           worker.local && worker.sharedBase !== undefined ? "Custom" : undefined
         }
@@ -116,7 +120,7 @@ function rowOf(
       ) : (
         own.tasks.length
       ),
-      <PlainOff key="quality" about={`Quality of ${worker.id}`} />,
+      <PlainOff key="quality" about={`Quality of ${workerName(worker.id)}`} />,
       cost.text === undefined ? (
         <span key="cost" title={cost.note}>
           <PlainQuiet text="No data" />

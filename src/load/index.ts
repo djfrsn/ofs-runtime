@@ -10,6 +10,7 @@ import type {
 } from "../model/types.js";
 import { checkEffective } from "../resolve/check.js";
 import { type BuildOptions, buildEffective } from "../resolve/effective.js";
+import { checkWorkerIcons } from "../resolve/worker-icon.js";
 import { sortDiagnostics } from "./diagnostics.js";
 import { type FactoryTree, readFactoryTree } from "./loader.js";
 import { checkInvariants } from "./rules/index.js";
@@ -78,6 +79,7 @@ export async function validateFactory(
       if (built.effective) {
         diagnostics.push(...checkEffective(built.effective));
         diagnostics.push(...checkReviewRules(built.effective));
+        diagnostics.push(...checkWorkerIcons(built.effective));
         diagnostics.push(...checkImproveRules(built.effective));
         diagnostics.push(...checkRemovedSettings(built.effective));
         // Hand out an effective factory only for a valid factory, so no caller runs a broken one.

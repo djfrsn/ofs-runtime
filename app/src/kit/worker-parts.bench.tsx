@@ -51,7 +51,14 @@ const COLUMNS = [
 const row = (name: string, about: string, model: string) => ({
   id: name,
   cells: [
-    <WorkerName key="n" to={HERE} name={name} mark="Custom" about={about} />,
+    <WorkerName
+      key="n"
+      to={HERE}
+      look={{ icon: "implementer" }}
+      name={name}
+      mark="Custom"
+      about={about}
+    />,
     <PlainMono key="m" text={model} />,
     <PlainMono key="h" text="made-up-harness" />,
     <StageChips key="s" stages={STAGES} none="Not on a stage yet" />,
@@ -69,28 +76,39 @@ const table = (told: string, long: boolean) => (surface: string) => (
     rows={[
       long
         ? row(UNBROKEN, LONG, UNBROKEN)
-        : row("implementer", "Makes the change", "made-up-large"),
+        : row("Implementer", "Makes the change", "made-up-large"),
       {
         id: "idle",
         cells: [
-          <WorkerName key="n" to={HERE} name="release-notes" />,
+          <WorkerName
+            key="n"
+            to={HERE}
+            look={{ icon: "worker" }}
+            name="Release notes"
+          />,
           <PlainMono key="m" text="made-up-small" />,
           <PlainMono key="h" text="made-up-harness" />,
           <StageChips key="s" stages={[]} none="Not on a stage yet" />,
           <PlainQuiet key="t" text="No data" />,
-          <PlainOff key="q" about="Quality of release-notes" />,
+          <PlainOff key="q" about="Quality of Release notes" />,
           <PlainQuiet key="c" text="No data" />,
         ],
       },
       {
         id: "foreman",
         cells: [
-          <WorkerName key="n" to={HERE} name="foreman" about="Drives a task" />,
+          <WorkerName
+            key="n"
+            to={HERE}
+            look={{ icon: "foreman" }}
+            name="Foreman"
+            about="Drives a task"
+          />,
           <PlainMono key="m" text="made-up-small" />,
           <PlainMono key="h" text="made-up-harness" />,
           <PlainQuiet key="s" text="Whole task" small />,
           12,
-          <PlainOff key="q" about="Quality of foreman" />,
+          <PlainOff key="q" about="Quality of Foreman" />,
           "$0.21",
         ],
       },
@@ -101,6 +119,7 @@ const table = (told: string, long: boolean) => (surface: string) => (
 const head = (name: string, about: string) => () => (
   <WorkerHead
     back={{ text: "Workers", to: HERE }}
+    look={{ icon: "triage" }}
     name={name}
     about={about}
     action={<Button>Copy path</Button>}
@@ -348,7 +367,7 @@ const HEAD_STATES: readonly BenchState[] = [
       />
     ),
   },
-  { name: "The head of a worker", draw: head("triage", "Reads a request") },
+  { name: "The head of a worker", draw: head("Triage", "Reads a request") },
   { name: "The head of a worker, long text", draw: head(UNBROKEN, LONG) },
   { name: "The views of a worker, under its head", draw: views },
 ];

@@ -205,13 +205,13 @@ test("Agents says how each stands, its credential by the name of a variable, and
   expect(words()).not.toMatch(/Higher-quality|cost-efficient/);
   expect(within(region("Models by role")).queryAllByRole("radio")).toEqual([]);
   expect(models).toContain(
-    "implementerclaude-code · model-largeset in the machine config",
+    "Implementerclaude-code · model-largeset in the machine config",
   );
   expect(models).toContain(
-    "reviewercodex · model-review · reasoning higha high-risk review: codex · model-review-max · or claude-code · model-medium · set in the machine config",
+    "Reviewercodex · model-review · reasoning higha high-risk review: codex · model-review-max · or claude-code · model-medium · set in the machine config",
   );
   expect(models).toContain(
-    "every other roleclaude-code · model-mediumthe default",
+    "Every other roleclaude-code · model-mediumthe default",
   );
   const sessions = region("Agent sessions").textContent;
   expect(sessions).toContain("claude plugin install ofs@ofs-runtime");

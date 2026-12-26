@@ -17,8 +17,8 @@ Under the title and what workers are, **New worker** is off. Then how many worke
 how many extend a shared one, and that definitions are read-only here. The table has a row for
 each worker of the map, in the map's order:
 
-- **Worker**: a tile, the name as the link to its page, its description under it, and the mark
-  **Custom** on a worker of this factory that extends a shared one.
+- **Worker**: its [icon](#icons-and-names) at 32 px, the name as the link to its page, its description
+  under it, and the mark **Custom** on a worker of this factory that extends a shared one.
 - **Model** and **Harness** (the adapter), as the factory's files name them, each after its
   [mark](#marks). The model's column grows with the longest name, as far as the table has the room; a
   name that is still cut is whole in its title.
@@ -42,7 +42,7 @@ definition has what is wrong with them.
 
 ## One worker
 
-The head has the way back, the name, the description, and what is so of it: what it extends, the
+The head has the way back, the [icon](#icons-and-names) at 48 px, the name, the description, and what is so of it: what it extends, the
 name of its file in the factory's folder, and whether the factory's files are valid as far as
 this file goes ("Valid", "1 warning", "2 errors": the findings of the map that name this file).
 **Copy path** copies the file's name in the factory's folder, which is no path of a machine.
@@ -51,7 +51,8 @@ this file goes ("Valid", "1 warning", "2 errors": the findings of the map that n
 Three views, named in the address (`?tab=definition`, `?tab=tasks`):
 
 - **Overview**. *Configuration*: model and reasoning level, harness (both with their marks), what it extends, the session
-  of the stages it staffs, and its role, with a note when the role is not mapped on this machine.
+  of the stages it staffs, its role, with a note when the role is not mapped on this machine, and which icon it has and why
+  ("Lifecycle, from its role"), which is changed in the worker's file.
   **Runner** is off: the map does not say which runner a worker's turns ran on. *Tools and
   permissions*: the rules that allow and those that refuse, which are the factory's policy and
   the same for every worker; the card says so, since the runtime has no permissions per worker.
@@ -74,6 +75,25 @@ store read per row.
 A worker the factory does not have, a file that is not listed or cannot be shown, a worker on no
 stage, long names and a narrow window each have a state on the workbench
 (`/workbench/shell?state=workers/<state>`).
+
+## Icons and names
+
+Every worker has an icon with nothing to set up: the one its file names, else the one of its role,
+else the robot ([Worker icons](../architecture.md#worker-icons) has the names, the roles and the rules
+of a picture of one's own). The server chooses it, in one function that `ofs validate` asks too
+([`worker-icon.ts`](../../src/resolve/worker-icon.ts)), and gives it to the page with the worker
+(`icon` in the answer of the map). A worker's own picture comes from
+`GET /api/factory/<id>/worker-icon?worker=<worker id>`.
+
+The icon stands beside the name, with no tile behind it and no tint. A screen reader is given the
+worker's name and not the icon's. The Workers item of the sidebar and the card "Worker" under the list
+keep the line icon: they are of workers and not of one.
+
+A worker is named by its id in words, "Lifecycle worker" for `lifecycle-worker`, here, on
+[Metrics](metrics.md) and on [Settings](settings.md) (its roles), by the rule a stage has
+([`stage-words.ts`](../../app/src/kit/stage-words.ts)); the id is the title of the name on the Workers
+pages and in the rows of the numbers. A path, the YAML and a reference such as `@ofs/core/triage` keep the spelling
+of the file.
 
 ## Marks
 
@@ -100,7 +120,9 @@ columns of cards, rows of configuration, lines of rules, the rows of stages and 
 figures, and the link at the end of a card. Both are drawn in the sections `worker-parts` and
 `worker-head` of the workbench. A task's mark is the one the list of tasks has
 (`RowStateMark` of `long-rows`). [`agent-mark`](../../app/src/kit/agent-mark.tsx) draws the marks, in
-the section `agent-mark`.
+the section `agent-mark`, and [`worker-icon`](../../app/src/kit/worker-icon.tsx) a worker's icon at 16,
+32, 48 or 64 px, in the section `worker-icon`: the one part that draws one, wherever it stands. Given
+`alone`, the worker's name, it says that name where no name stands beside it.
 
 Three parts the kit had took an option, each off unless asked for: `PageHead` takes `lead` (its
 sentence a step smaller and broken at 600, as these boards have it), `Tabs` of a `page` takes

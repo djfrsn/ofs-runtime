@@ -148,7 +148,7 @@ describe("over the fixture home", () => {
     });
     const all = said.join("\n");
     expect(all).toContain("The runtime's home");
-    expect(all).toMatch(/implementer/);
+    expect(all).toMatch(/Implementer/);
     expect(all).toMatch(/ofs \d+\.\d+\.\d+/);
     expect(all).not.toMatch(A_FOLDER);
   });

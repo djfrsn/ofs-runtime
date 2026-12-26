@@ -38,7 +38,7 @@ const STATES: [state: string, words: RegExp][] = [
     "efficiency",
     /Cost per merged PR\s+≥ \$5\.00\s+↓\s+down\s+11% vs previous 90 days/,
   ],
-  ["efficiency-one-worker", /Worker\s*·\s*reviewer/],
+  ["efficiency-one-worker", /Worker\s*·\s*Reviewer/],
   [
     "efficiency-no-merge",
     /Cost per merged PR\s+Not recorded\s+No merge recorded/,

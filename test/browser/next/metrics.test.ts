@@ -31,7 +31,7 @@ const STATES: [state: string, words: RegExp][] = [
     /Done autonomously\s+About Done autonomously\s+64%\s+268 of 420 tasks/,
   ],
   ["by-model", /Tasks by model/],
-  ["one-worker", /Worker\s*·\s*reviewer/],
+  ["one-worker", /Worker\s*·\s*Reviewer/],
   ["one-automation", /Automation\s*·\s*Dependency updates/],
   ["none-of-automation", /No task that matches the filters has finished yet\./],
   ["all-time", /268 of 420 tasks that ended/],
@@ -214,7 +214,7 @@ describe.each(["light", "dark"] as const)("by keyboard (%s)", (colorScheme) => {
         await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
         await page.getByRole("button", { name: /^Worker ./ }).focus();
         await page.keyboard.press("Enter");
-        const reviewer = page.getByRole("menuitemradio", { name: "reviewer" });
+        const reviewer = page.getByRole("menuitemradio", { name: "Reviewer" });
         await reviewer.waitFor();
         await settled(page);
         await page.screenshot({

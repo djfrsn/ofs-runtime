@@ -154,7 +154,7 @@
   text-decoration: underline;
 }
 
-/* A worker in a row: its tile, its name, and what it is for under the name. */
+/* A worker in a row: its icon, its name, and what it is for under the name. */
 .kit-worker-link {
   display: flex;
   min-width: 0;
@@ -163,33 +163,6 @@
   color: inherit;
   gap: var(--ofs-space-3);
   text-decoration: none;
-}
-
-.kit-worker-tile {
-  display: inline-flex;
-  width: var(--ofs-size-worker-tile);
-  height: var(--ofs-size-worker-tile);
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--ofs-radius-lg);
-  background: var(--ofs-surface-ink);
-  color: var(--ofs-ink-inverse);
-}
-
-.kit-worker-tile .kit-icon {
-  width: var(--ofs-size-worker-tile-icon);
-  height: var(--ofs-size-worker-tile-icon);
-}
-
-.kit-worker-tile[data-large="true"] {
-  width: var(--ofs-size-worker-head-tile);
-  height: var(--ofs-size-worker-head-tile);
-}
-
-.kit-worker-tile[data-large="true"] .kit-icon {
-  width: var(--ofs-size-worker-head-icon);
-  height: var(--ofs-size-worker-head-icon);
 }
 
 .kit-worker-words {
@@ -211,7 +184,7 @@
 .kit-worker-name {
   overflow: hidden;
   color: var(--ofs-ink-900);
-  font: var(--ofs-text-mono-id);
+  font: var(--ofs-text-lead);
   font-weight: var(--ofs-text-card-title-weight);
   line-height: var(--ofs-line-worker-name);
   text-overflow: ellipsis;

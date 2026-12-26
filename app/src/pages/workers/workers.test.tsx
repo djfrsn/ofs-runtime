@@ -13,7 +13,14 @@ import { switchExperimental } from "../../shell/experimental.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { FACTORY } from "./seed.ts";
-import { bodyOf, ruleText, sessionText, workerAddress } from "./words.ts";
+import {
+  bodyOf,
+  iconText,
+  lookOfWorker,
+  ruleText,
+  sessionText,
+  workerAddress,
+} from "./words.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -53,27 +60,27 @@ test("the list: every worker with its model, harness and stages, the numbers of 
   );
   const rows = cells(screen.getByRole("table"));
   expect(rows[0]).toEqual([
-    "foremanChooses the stage that comes next",
+    "ForemanChooses the stage that comes next",
     "made-up-small",
     "claude-code",
     "Whole task",
     "165",
-    "–Quality of foreman: not built yet",
+    "–Quality of Foreman: not built yet",
     "$0.04",
   ]);
   expect(rows[1]?.[0]).toBe(
-    "triageCustomReads a request and says what it needs",
+    "TriageCustomReads a request and says what it needs",
   );
   expect(rows[1]?.slice(3)).toEqual([
     "Triage",
     "12",
-    "–Quality of triage: not built yet",
+    "–Quality of Triage: not built yet",
     "Not reported",
   ]);
   expect(rows[3]?.slice(3)).toEqual([
     "ImplementFix+1 more: Tests",
     "165",
-    "–Quality of implementer: not built yet",
+    "–Quality of Implementer: not built yet",
     "$6.10",
   ]);
   expect(rows[6]?.[3]).toBe("Not on a stage yet");
@@ -122,7 +129,7 @@ test("no workers, files that do not load, a server that does not answer", async 
 test("one worker: its set-up, the factory's policy, its instructions as text, where it is staffed", async () => {
   await open("worker");
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "implementer",
+    "Implementer",
   );
   expect(
     screen.getByRole("navigation", { name: "Where you are" }).textContent,
@@ -133,10 +140,11 @@ test("one worker: its set-up, the factory's policy, its instructions as text, wh
   expect(config).toEqual([
     ["Model", "made-up-large"],
     ["Harness", "claude-code"],
-    ["Runner", "Not built yetThe runner of implementer: not built yet"],
+    ["Runner", "Not built yetThe runner of Implementer: not built yet"],
     ["Extends", "Nothing"],
     ["Session", "One conversation per task"],
-    ["Worker role", "implementer"],
+    ["Worker role", "Implementer"],
+    ["Icon", "Implementer, from its role"],
   ]);
   const rules = (name: string) =>
     within(within(card("Tools and permissions")).getByRole("list", { name }))
@@ -234,7 +242,7 @@ test("a shared worker has no file here; one whose file is not listed says so; a 
   await open("worker-warned");
   expect(main().textContent).toContain("workers/reviewer/worker.md1 warning");
   expect(card("Configuration").textContent).toContain(
-    "reviewer · not mapped on this machine",
+    "Reviewer · not mapped on this machine",
   );
   expect(card("Configuration").textContent).toContain(
     "A new conversation for each visit",
@@ -299,20 +307,20 @@ test("the cost of a worker is of its own turns: a lower bound, an estimate or no
   );
   cleanup();
   await open("list");
-  expect(cost("triage")).toEqual([
+  expect(cost("Triage")).toEqual([
     "Not reported",
     "Its own 13 turns in 12 tasks in 30 days. None reported a cost",
   ]);
-  expect(cost("reviewer")).toEqual([
+  expect(cost("Reviewer")).toEqual([
     "≥ $0.42",
     "Its own 240 turns in 154 tasks in 30 days. At least this: 7 turns reported no cost",
   ]);
-  expect(cost("planner")).toEqual([
+  expect(cost("Planner")).toEqual([
     "~$0.37",
     "Its own 41 turns in 41 tasks in 30 days. An estimate: none reported a cost",
   ]);
   // No turn of it in the 30 days: the only one of which there is no data.
-  expect(cost("release-notes")).toEqual(["No data", "No turn in 30 days"]);
+  expect(cost("Release notes")).toEqual(["No data", "No turn in 30 days"]);
 });
 
 test("the cost of a worker has a card of its own, and is among the scorer results while scorers are shown", async () => {
@@ -324,4 +332,75 @@ test("the cost of a worker has a card of its own, and is among the scorer result
   const figures = card("Scorer results");
   expect(figures.textContent).toContain("Cost$6.10per task");
   expect(figures.querySelectorAll('[aria-disabled="true"]')).toHaveLength(3);
+});
+
+test("each worker has its icon beside its name, 32 px in the list and 48 px on its page, and is named by words", async () => {
+  await open("list");
+  const links = within(screen.getByRole("table")).getAllByRole("link");
+  const drawn = links.map((link) => {
+    const icon = link.querySelector("img");
+    return [
+      link.querySelector(".kit-worker-name")?.textContent,
+      icon?.getAttribute("data-icon"),
+      icon?.getAttribute("width"),
+      // The name beside it is what a screen reader says.
+      icon?.getAttribute("alt"),
+    ];
+  });
+  expect(drawn).toEqual([
+    ["Foreman", "foreman", "32", ""],
+    ["Triage", "triage", "32", ""],
+    ["Planner", "analyst", "32", ""],
+    ["Implementer", "implementer", "32", ""],
+    ["Reviewer", "reviewer", "32", ""],
+    // A reference keeps the spelling of the file.
+    ["example/core/docs-writer", "worker", "32", ""],
+    ["Release notes", "worker", "32", ""],
+  ]);
+  cleanup();
+  await open("worker-idle");
+  const title = screen.getByRole("heading", { level: 1 });
+  expect(title.textContent).toBe("Release notes");
+  expect(title.getAttribute("title")).toBe("release-notes");
+  const icon = main().querySelector(".kit-worker-head img");
+  expect(icon?.getAttribute("data-icon")).toBe("worker");
+  expect(icon?.getAttribute("width")).toBe("48");
+  expect(
+    screen.getByRole("navigation", { name: "Where you are" }).textContent,
+  ).toContain("Release notes");
+  // The path keeps the spelling of the file.
+  expect(main().textContent).toContain("workers/release-notes/worker.md");
+});
+
+test("the row Icon says which icon it is and why; a picture is asked for by the worker's name", () => {
+  const worker = {
+    id: "licence-worker",
+    local: true,
+    role: "custom",
+    adapter: "a",
+    model: "m",
+    runs: [],
+  };
+  const said = (icon?: Parameters<typeof iconText>[0]["icon"]) =>
+    iconText({ ...worker, icon });
+  expect(said({ name: "lifecycle", from: "role" })).toBe(
+    "Lifecycle, from its role",
+  );
+  expect(said({ name: "writer", from: "file" })).toBe("Writer, from its file");
+  expect(said({ name: "worker", from: "file", picture: "icon.svg" })).toBe(
+    "icon.svg, from its file",
+  );
+  expect(said({ name: "worker", from: "file", problem: "too large" })).toBe(
+    "Robot, as the icon in its file cannot be drawn",
+  );
+  expect(said({ name: "worker", from: "none" })).toBe(
+    "Robot, as its role has no icon",
+  );
+  expect(said()).toBe("Robot, as the server names none");
+  expect(
+    lookOfWorker("f-1", {
+      ...worker,
+      icon: { name: "worker", from: "file", picture: "icon.svg" },
+    }).picture,
+  ).toBe("/api/factory/f-1/worker-icon?worker=licence-worker");
 });

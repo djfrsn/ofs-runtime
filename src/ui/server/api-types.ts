@@ -14,6 +14,7 @@ import type { BenchRunStatus } from "../../exec/events/benchmark.js";
 import type { BenchVerdict } from "../../measure/verdict-types.js";
 import type { HighRisk, WorkerTurns } from "../../numbers/index.js";
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
+import type { WorkerIconName } from "../../app/worker-icons.js";
 import type {
   LooksFinishedView,
   NearMatchDetail,
@@ -1035,8 +1036,24 @@ export interface MapBlueprintView {
   stages: MapStageView[];
 }
 
+export interface MapWorkerIconView {
+  /** An icon of the control room; the robot where the worker has a `picture`. */
+  name: WorkerIconName;
+  /** Where it is from: the worker's file, its role, or neither. */
+  from: "file" | "role" | "none";
+  /**
+   * The name of the worker's own picture in its folder, drawn in place of the icon;
+   * `/api/factory/<id>/worker-icon?worker=<worker id>` sends it.
+   */
+  picture?: string;
+  /** Why the icon the file names is not drawn; `name` is then the robot. */
+  problem?: string;
+}
+
 export interface MapWorkerView {
   id: string;
+  /** The icon it has wherever the control room draws it (docs/architecture.md, "Worker icons"). */
+  icon: MapWorkerIconView;
   /** False for a shared worker staffed straight from the blueprint (no `workers/<id>/` folder). */
   local: boolean;
   /** `foreman`, `custom`, or another declared role. */

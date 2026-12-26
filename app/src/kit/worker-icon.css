@@ -1,0 +1,7 @@
+/* No tile behind it and no tint. A picture of another shape is shown whole. */
+.kit-worker-icon {
+  display: block;
+  flex: none;
+  image-rendering: pixelated;
+  object-fit: contain;
+}

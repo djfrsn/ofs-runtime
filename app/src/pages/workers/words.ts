@@ -7,6 +7,9 @@ import type { StageChip } from "../../kit/worker-parts.tsx";
 import { titledOf } from "../../data/title.ts";
 import { pageAddress, taskAddress } from "../../shell/address.ts";
 import { lookOfStage } from "./looks.ts";
+import type { WorkerLook } from "../../kit/worker-icon.tsx";
+import { workerName } from "../../kit/stage-words.ts";
+import { pictureAddress } from "./reads.ts";
 import type {
   MapData,
   NumbersData,
@@ -20,6 +23,27 @@ import type {
 /** A worker's id names it in the address: a shared one has parts (`warp/core/triage`). */
 export const workerAddress = (factory: string, worker: string) =>
   pageAddress(factory, "workers", ...worker.split("/"));
+
+/** What is drawn for a worker of the factory: its own picture, or the icon the server chose. */
+export const lookOfWorker = (
+  factory: string,
+  { id, icon }: WorkerData,
+): WorkerLook => ({
+  icon: icon?.name ?? "worker",
+  picture:
+    icon?.picture === undefined ? undefined : pictureAddress(factory, id),
+});
+
+/** Which icon a worker has, and why: "Lifecycle, from its role". */
+export function iconText({ icon }: WorkerData): string {
+  if (icon === undefined) return "Robot, as the server names none";
+  if (icon.problem !== undefined)
+    return "Robot, as the icon in its file cannot be drawn";
+  if (icon.picture !== undefined) return `${icon.picture}, from its file`;
+  if (icon.from === "none") return "Robot, as its role has no icon";
+  const name = icon.name === "worker" ? "Robot" : workerName(icon.name);
+  return `${name}, from its ${icon.from}`;
+}
 
 export const stageAddress = (factory: string, stage: string) =>
   `${pageAddress(factory, "blueprint")}?at=${encodeURIComponent(`stage:${stage}`)}`;

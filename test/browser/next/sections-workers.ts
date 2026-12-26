@@ -30,6 +30,15 @@ const HEAD: DrawnSection = {
   ],
 };
 
+const ICON: DrawnSection = {
+  id: "worker-icon",
+  surfaces: ["window", "card"],
+  states: [
+    "The icons of the set, by name",
+    "The sizes, alone: the worker's name is what is heard",
+  ],
+};
+
 /** `workers.test.ts` has what is drawn there. */
 const PAGE: DrawnSection = {
   id: "workers",
@@ -54,4 +63,4 @@ const PAGE: DrawnSection = {
   ],
 };
 
-export const SECTIONS: DrawnSection[] = [PARTS, HEAD, PAGE];
+export const SECTIONS: DrawnSection[] = [PARTS, HEAD, ICON, PAGE];

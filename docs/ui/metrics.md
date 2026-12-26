@@ -69,7 +69,8 @@ stands a tab for each group of measures of a plugin that is enabled for the fact
   first.
 - **Tasks by adapter**: a table of the tasks by adapter, worker or model, or of all in one row
   (None), chosen from the keys beside the heading, with a small bar of how each group's tasks ended. An
-  adapter has its [mark](workers.md#marks) before its name; "not recorded" has none.
+  adapter has its [mark](workers.md#marks) before its name; "not recorded" has none. A worker is
+  [named by words](workers.md#icons-and-names) ("Lifecycle worker"), in every tab and in the filter.
 
 A range in which nothing finished shows no number, those of high risk neither: it says so, how many tasks have finished in the
 factory in all, and offers the next wider range that has one as a button. A factory in which nothing

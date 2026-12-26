@@ -4,6 +4,7 @@ import { AgentMark, ModelMark } from "../../kit/agent-mark.tsx";
 import { Section } from "../../kit/card.tsx";
 import { InPlace } from "../../kit/data-state.tsx";
 import { Stack } from "../../kit/layout.tsx";
+import { workerName } from "../../kit/stage-words.ts";
 import { Text } from "../../kit/text.tsx";
 import {
   ConfigNote,
@@ -34,6 +35,7 @@ import {
   bodyOf,
   costOf,
   drivesTask,
+  iconText,
   ruleText,
   sessionText,
   staffedBy,
@@ -75,7 +77,9 @@ function configOf(worker: WorkerData, map: MapData): ConfigRow[] {
     },
     {
       label: "Runner",
-      value: <PlainOff about={`The runner of ${worker.id}`} worded />,
+      value: (
+        <PlainOff about={`The runner of ${workerName(worker.id)}`} worded />
+      ),
     },
     {
       label: "Extends",
@@ -91,9 +95,22 @@ function configOf(worker: WorkerData, map: MapData): ConfigRow[] {
       label: "Worker role",
       value: (
         <>
-          {worker.declaredRole ?? worker.role}
+          <span title={worker.declaredRole ?? worker.role}>
+            {workerName(worker.declaredRole ?? worker.role)}
+          </span>
           {worker.roleMapped === false && (
             <ConfigNote text=" · not mapped on this machine" />
+          )}
+        </>
+      ),
+    },
+    {
+      label: "Icon",
+      value: (
+        <>
+          {iconText(worker)}
+          {worker.icon?.problem !== undefined && (
+            <ConfigNote text={` · ${worker.icon.problem}`} />
           )}
         </>
       ),

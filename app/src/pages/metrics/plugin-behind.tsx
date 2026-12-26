@@ -19,6 +19,7 @@ import {
   pluginMeasuresQuery,
 } from "./plugin-reads.ts";
 import { comesTo, scaleOf } from "./plugin-words.ts";
+import { workerCell } from "./words.ts";
 
 /** What the cards of the tab are drawn from. */
 export interface Shown {
@@ -139,7 +140,7 @@ export function TasksBehind(props: {
   return (
     <MetricCard
       title={`Tasks behind ${measure.label}`}
-      under={`${row === "" ? "" : `${row} · `}${shown.range}`}
+      under={`${row === "" ? "" : `${split === "worker" ? workerCell(row).text : row} · `}${shown.range}`}
       action={
         <ButtonLink
           text="Close"

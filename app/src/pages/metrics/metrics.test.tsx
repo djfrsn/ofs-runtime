@@ -284,8 +284,8 @@ test("the split is chosen beside its card, and the tasks of one worker are those
   expect(server.services.addresses.current()).toContain("split=worker");
   expect(cells("Tasks by worker").map(([name]) => name)).toEqual([
     "Worker",
-    "implementer",
-    "reviewer",
+    "Implementer",
+    "Reviewer",
     "not recorded",
   ]);
 });
@@ -293,7 +293,7 @@ test("the split is chosen beside its card, and the tasks of one worker are those
 test("the tasks of one worker: the address says which, and the numbers are those the server sent for it", async () => {
   await open("one-worker");
   expect(screen.getByRole("button", { name: /^Worker ./ }).textContent).toBe(
-    "Worker·reviewer",
+    "Worker·Reviewer",
   );
   expect(cells("Tasks")[1]?.slice(0, 2)).toEqual(["All tasks", "121"]);
 });

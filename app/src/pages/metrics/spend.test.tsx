@@ -62,7 +62,7 @@ const STATES = [
     "efficiency",
     "Cost per merged PRAbout Cost per merged PR≥ $5.00↓ down 11% vs previous 90 days",
   ],
-  ["efficiency-one-worker", "Worker·reviewer"],
+  ["efficiency-one-worker", "Worker·Reviewer"],
   [
     "efficiency-no-merge",
     "Cost per merged PRAbout Cost per merged PRNot recordedNo merge recorded",

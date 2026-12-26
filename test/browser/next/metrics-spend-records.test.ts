@@ -105,9 +105,9 @@ describe("over a home with real-shaped records", () => {
       ]);
       // The implementer 1.25 + 0.75 + 3.00 over two merges; the reviewer 0.40; the scorer 0.05.
       expect(await rowsOf(page, "Cost per merged PR by worker")).toEqual([
-        "implementer · 4 tasks $2.50",
-        "reviewer · 2 tasks ≥ $0.20",
-        "scorer · 1 task $0.03",
+        "Implementer · 4 tasks $2.50",
+        "Reviewer · 2 tasks ≥ $0.20",
+        "Scorer · 1 task $0.03",
       ]);
       const table = page.getByRole("table", { name: "Most expensive tasks" });
       expect((await linesOf(table.getByRole("row"))).slice(1)).toEqual([

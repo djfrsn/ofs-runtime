@@ -54,6 +54,15 @@ const DOCUMENT_CSP =
 const FRAMED_DOCUMENT_CSP =
   "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
+/**
+ * The policy of a worker's own picture (`api/worker-icon.ts`), a file of the factory's author. The
+ * page draws it as an image, where no script of an SVG runs and nothing is loaded; opened by itself
+ * an SVG is a document, and this policy keeps it as still: no script, no origin, nothing loaded but
+ * what it holds itself.
+ */
+const PICTURE_CSP =
+  "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; frame-ancestors 'none'";
+
 /** The `Host` values the server answers to: its own loopback address and port, nothing else. */
 function allowedHosts(port: number): Set<string> {
   return new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
@@ -157,6 +166,19 @@ export function sendDocument(
     ...(asked.saveAs !== undefined && {
       "Content-Disposition": `attachment; filename="${asked.saveAs}"`,
     }),
+  });
+  res.end(body);
+}
+
+/** A worker's own picture, as an image under `PICTURE_CSP`. */
+export function sendPicture(
+  res: ServerResponse,
+  type: string,
+  body: Buffer,
+): void {
+  base(res, 200, type, {
+    "Content-Length": String(body.length),
+    "Content-Security-Policy": PICTURE_CSP,
   });
   res.end(body);
 }

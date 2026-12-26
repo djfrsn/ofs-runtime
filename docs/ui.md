@@ -690,6 +690,12 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   task's address. A `..` segment written as one is resolved away by the address itself before any
   route sees it, so it names no document and is a 404 (decision 271); either way nothing of
   the name reaches a file system.
+- **Sends a worker's own picture as an image.** `/api/factory/<id>/worker-icon?worker=<worker id>` sends
+  the SVG or PNG a worker's file names as its icon ([architecture.md](architecture.md#worker-icons)). The
+  request names the worker and no path; the file is in that worker's own folder, below no symlink and at
+  most 256 KB, else the answer is a 404. The page draws it with `<img>`, where no script of an SVG runs,
+  and the answer has a policy of its own (`sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src
+  data:; script-src 'none'; frame-ancestors 'none'`), so none runs when the address is opened by itself.
 - **Serves only the page's own files** by name: `index.html` at `/`, and files whose path is
   lower-case letters, digits and dashes with one `.js`, `.css` or `.svg` extension, and `.woff2` for the fonts (the page's
   build names its files to fit, and fails if it did not). Anything else is a 404, and a path that
@@ -1189,6 +1195,7 @@ task in flight.
 | Answers only to its own `Host` | the same | `test/ui/server.test.ts` ("refuses with 403 any Host…"); `serve.test.ts` ("keeps every rule…"); `test/app/access.test.ts` ("answers only to the name…") |
 | One policy on every response, errors included; no CORS header; no cookie | the same | `test/ui/server.test.ts` ("sends the security headers…"); `test/app/server.test.ts`; `serve.test.ts` ("keeps every rule…"); `access.test.ts` (the 401 and the 403) |
 | Two narrower policies for framed content | the same | `test/ui/documents.test.ts`, `test/ui/inbox.test.ts` |
+| A worker's own picture is a file of its own folder, sent as an image under a policy with no script | the same | `test/ui/worker-icon.test.ts`; `test/browser/next/workers.test.ts` ("draws a worker's own picture as an image…") |
 | Serves only its own built files, by name | the same | `test/ui/server.test.ts` ("serves the page and its files…"); `test/app/server.test.ts` |
 | Every read opens its store read-only, and reads write nothing, the session and a gate's rights included | the same | `test/ui/readonly.test.ts`; `test/app/act.test.ts` ("is the person who started it… writing nothing") |
 | Runs no step of a task (a cancel runs the factory's `x-ofs.finally` steps where no runner holds the task, as the command does), and changes anything only through `src/app/server/act/`, which takes from the runtime the functions of its acts and nothing else | [Acting from the page](#acting-from-the-page) | `test/app/act-task.test.ts` ("cancel runs the factory's finally steps…", "retry makes a failed task runnable again…"); `test/ui/imports.test.ts`, which also starts from `src/cli/actions/serve.ts` and `control-room.ts`, all that the server's process runs. Under `ofs start --serve` it is a process boundary too: the server's process holds no runner (`test/runtime/serve-supervised.test.ts`) |

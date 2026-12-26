@@ -38,7 +38,7 @@ An address with a part the settings do not have says so, with a link back.
   found**, the variable its credential comes from by name, any that is set and not passed, and
   which agent runs the workers that name none and how it was chosen. Whether an agent is signed in
   cannot be known without starting it, which the page does not ask for: it shows `ofs doctor`
-  to copy. *Models by role*: each role of the machine config with its agent, model,
+  to copy. *Models by role*: each role of the machine config, [named by words](workers.md#icons-and-names), with its agent, model,
   reasoning level, the model of a high-risk review and the candidates after it; a model that a
   variable names is said by the variable's name. *Messages to agents*: drawn, off. *Agent
   sessions*: the commands that let an agent's own session work with the runtime, what such a

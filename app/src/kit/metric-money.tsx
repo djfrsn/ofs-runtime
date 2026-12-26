@@ -10,6 +10,8 @@ import "./metric-money.css";
 export interface AmountRow {
   readonly id: string;
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string;
   /** A name as it is written in a file or a log: in the fixed-width face. */
   readonly mono?: boolean;
   /** Quiet words after the name: `384 tasks`. */
@@ -62,7 +64,7 @@ export function AmountRows(props: {
               <span
                 className="ofs-amount-name"
                 data-mono={row.mono}
-                title={row.name}
+                title={row.known ?? row.name}
               >
                 {row.name}
                 {row.aside !== undefined && (
