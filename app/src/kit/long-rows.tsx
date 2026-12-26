@@ -24,6 +24,7 @@ import {
 } from "./row-tip.tsx";
 import { type ShownStart, StartChip } from "./start-mark.tsx";
 import type { State } from "./state-mark.tsx";
+import { StateMarks } from "./states.tsx";
 import { type Titled, TitleWords } from "./title.tsx";
 import { tokenPx } from "./token.ts";
 
@@ -59,6 +60,8 @@ export interface LongRow extends Titled {
   readonly start?: ShownStart | undefined;
   /** What something outside the runtime says of it, in a word or two: a plugin's chips. */
   readonly added?: ReactNode;
+  /** How far it is in the states of its factory. */
+  readonly states?: Parameters<typeof StateMarks>[0] | undefined;
   /** Its pull request, which stands at the end of the row and leads to the forge. */
   readonly pull?: ShownPull | undefined;
   /** What it cost, as it is to be read: a missing cost is no zero. */
@@ -124,7 +127,7 @@ function RowLink(props: {
   readonly says: boolean;
 }) {
   const { id, to, mark, state, back, pill, place, start } = props.row;
-  const { cost, at, added, stepIns, guarantees } = props.row;
+  const { cost, at, added, stepIns, guarantees, states } = props.row;
   return (
     <RowTipLink
       of={props.tip}
@@ -162,6 +165,11 @@ function RowLink(props: {
         {start !== undefined && <StartChip start={start} />}{" "}
         {added !== undefined && (
           <span className="ofs-long-added">{added} </span>
+        )}
+        {states !== undefined && (
+          <>
+            <StateMarks {...states} />{" "}
+          </>
         )}
         <span className="ofs-long-cost">{cost}</span>{" "}
         <RowSince at={at} now={props.now} />

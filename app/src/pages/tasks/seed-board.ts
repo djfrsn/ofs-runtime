@@ -15,6 +15,7 @@ import {
   answerOf,
   EACH,
   FACTORY,
+  IN_STATES,
   manyTasks,
   task,
   WITH_BLOCKED,
@@ -67,6 +68,11 @@ const answers = (tasks: TaskRowView[], blueprint = BLUEPRINT) =>
 const ended = (one: TaskRowView) => one.finishedAt !== undefined;
 
 export const STANDING = answers(EACH);
+
+/** Tasks of a factory with states, those under way at one stage. */
+export const STANDING_IN_STATES = answers(
+  IN_STATES.map((one) => ({ ...one, stage: "implement" })),
+);
 
 /** One of them needs a decision. */
 export const STANDING_BLOCKED = answers(WITH_BLOCKED);

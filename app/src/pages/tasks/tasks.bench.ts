@@ -15,6 +15,7 @@ import {
   NO_TASK_NO_RUNNER,
   ONE_OF_EACH,
   RUNNER_STOPPED,
+  WITH_STATES,
 } from "./seed.ts";
 import {
   CROWDED,
@@ -24,12 +25,14 @@ import {
   NONE_STANDING,
   STANDING,
   STANDING_BLOCKED,
+  STANDING_IN_STATES,
 } from "./seed-board.ts";
 import { EVERY_MOMENT } from "./seed-doing.ts";
 import { WITH_GUARANTEES } from "./seed-guarantees.ts";
 
 export const BENCH: PageBench = new Map([
   ["one-of-each", { name: "One task of each kind", answers: ONE_OF_EACH }],
+  ["states", { name: "Tasks with states", answers: WITH_STATES }],
   ["no-task", { name: "No task yet", answers: NO_TASK }],
   [
     "no-task-no-runner",
@@ -131,6 +134,14 @@ export const BENCH: PageBench = new Map([
       name: "The board, a task that is blocked",
       at: "tasks?view=board",
       answers: STANDING_BLOCKED,
+    },
+  ],
+  [
+    "board-states",
+    {
+      name: "The board, tasks with states",
+      at: "tasks?view=board",
+      answers: STANDING_IN_STATES,
     },
   ],
   [

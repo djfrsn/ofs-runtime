@@ -241,6 +241,20 @@
   height: var(--ofs-size-icon-micro);
 }
 
+.ofs-board-facts > .ofs-state-marks {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+/* No card is in line with another: the name takes the room it needs. */
+.ofs-board-facts .ofs-state-marks-each {
+  flex: none;
+}
+
+.ofs-board-facts .ofs-state-marks-name {
+  width: auto;
+}
+
 .ofs-board-facts > .ofs-long-age {
   min-width: 0;
   margin-inline-start: auto;

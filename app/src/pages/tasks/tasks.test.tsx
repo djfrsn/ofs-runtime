@@ -127,7 +127,7 @@ test.each([
 
 test("no state of the workbench is missing from the test above", () => {
   const ofPlans = [PLAN_STATES, DRAFT_STATES, BOARD_STATES].flat();
-  expect(BENCH.size).toBe(28 + ofPlans.length);
+  expect(BENCH.size).toBe(30 + ofPlans.length); // Two are in `states.test.tsx`.
 });
 
 test("the page is named Tasks, says whose tasks it lists, and has what a person can do beside its title", async () => {

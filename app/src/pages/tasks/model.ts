@@ -15,6 +15,7 @@ import { startKey, startWord } from "../../data/start.ts";
 import { moneyText } from "../../kit/format.ts";
 import type { LongRow } from "../../kit/long-rows.tsx";
 import type { RowMark } from "../../kit/row-mark.tsx";
+import { shownStates, statesOf } from "../../data/task-states.ts";
 import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import { doerOf } from "../../data/who.ts";
@@ -288,6 +289,7 @@ function listed(task: TaskData, data: TasksData, every: boolean): Listed {
   const { id, name, ticket, title, rework, stepIns, factory } = task;
   const said = saidOf(task, data.now);
   const cost = costOf(task.cost, task.status === "running");
+  const states = statesOf(task);
   const row: LongRow = {
     id,
     to: { kind: "inside", path: taskAddress(factory.id, id) },
@@ -300,6 +302,9 @@ function listed(task: TaskData, data: TasksData, every: boolean): Listed {
     ...(stepIns !== undefined && { stepIns }),
     ...(rework > 0 && { back: rework }),
     ...guaranteesOf(task),
+    ...(states !== undefined && {
+      states: { states: shownStates(states, task), reached: states.reached },
+    }),
   };
   const words = [
     id,

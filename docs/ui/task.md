@@ -34,6 +34,9 @@ On the left, from top to bottom:
   after its state, until a person answers ([below](#a-task-that-looks-finished)).
   A task a person landed has one green pill in place of both, **Finished by hand**, with the first
   seven characters of the commit where one is recorded.
+  Where the factory names states, the pill is [how far the task is in them](#the-states-of-a-task).
+- **The rounds** of a task that was opened again, where its factory names states
+  ([below](#a-task-that-was-opened-again)).
 - **The request**, one line with its first words. A press opens all of it, drawn as Markdown, in a bubble as wide as
   the column that lies over what is under the line and moves nothing; a long one scrolls in it. A second press or
   Escape closes it, and so does going on to something else with the focus. Of a task that an automation started the line says
@@ -139,6 +142,43 @@ counts from its end. It goes on while the page is open. From an hour on "for" ha
 | Held | When what holds it was recorded |
 | Completed, Failed, Cancelled | Its end |
 | Finished by hand | When a person finished it |
+
+## The states of a task
+
+A factory may name the states its tasks reach, `Tested` or `Merged`
+([States of a task](../execution.md#states-of-a-task)). The page then says how far the task is in them, before
+all its stages (`app/src/data/task-states.ts` reads `states` of the task). The names are the
+factory's; the page adds none. A task of a factory without states, or from before it named any, has
+nothing of this, and the page has no empty place for it.
+
+**The pill** names the last state reached, then what happens now: **Tested · Waiting on you**. Before
+the first state it says only what happens now. Once the task has completed and every state its
+route needs is reached, it is the name of the last one reached alone. A task that ended well and whose mark then came back red says **Merged · Failed**. The
+[time](#the-time-of-a-state) stands after the pill. Without room the state's name is cut, never what
+happens now. The facts say the same words.
+
+**A press on the pill** lists every state with its mark and how much of what it needs is there ("0 of
+2"; **Not needed** where the task's route needs nothing of it). Escape or a press outside closes the
+list, and the focus is on the pill again. On a phone the pill is the way to the states: the card of the
+stages is under the whole page there.
+
+| Mark | The state |
+| --- | --- |
+| A check in a circle | Is reached |
+| A red cross | Has a stage or a mark that failed |
+| A yellow square | Has the stage the task is at, and the task waits on a person |
+| A ring in the colour of a run | Is begun |
+| A thin ring | Is not come to, or was left by a task that failed or was cancelled |
+
+### A task that was opened again
+
+A task in its second [round](../execution.md#rounds) or a later one has a pill **Round 2** after its state.
+Under the head the rounds before are one row that opens: **Round 1**, and at its end the states it
+reached ("Tested, merged"), or how it ended where it reached none. Opened it has each state with its mark and
+count, and what failed with its reason. Under it a row **Reopened** says why the round began and how long
+ago: the check that failed, as a link where one was given with it, or else the first words of the person's
+comment. The server reads both from the log (`rounds` of the task, `src/ui/server/api/rounds.ts`); a
+mark that came after a round ended counts for that round until the next one begins.
 
 ## The window of the timeline
 
@@ -1230,6 +1270,16 @@ how many there are and opens them in place: "7 more". Of a task that is over the
 last it was at. The stages ahead have a line of their own after it, "3 more ahead"; one alone is
 listed. Gates and checkpoints are not counted.
 
+**Where the factory names states** the stages stand under them (`path-states.ts`), and nothing is folded to the first
+and the current one. Each state is a row with its mark, its name and its count, without the count once
+it is reached. The one the task is in is open and the others are closed; each opens and closes on a
+press, and what a person opened or closed stays so while the page is open. In a state stand the stages it needs, in the
+order of the factory's file, and its marks, which are no buttons; a mark that failed says why. A
+stage inside one that is a part of the state stands there too, and one the task's route leaves out does
+not. When such a part failed, a stage inside it that passed still says so: the stage the task failed at
+is marked, or, where none of them failed, the part has a row of its own after them. The stages of no state before the first one of a state are one row, "4 earlier stages", which is
+open while the task is in it. One that comes later stands after the state before it.
+
 **The time of a stage** stands at the end of its row, all its visits together, where the server
 [says it](#elapsed-time).
 
@@ -1238,7 +1288,7 @@ scrolls to the first; from another view it goes to the timeline first. A second 
 and so does a press on a step whose stages [the row of the earlier ones](#the-window-of-the-timeline) brought back.
 An earlier stage is off the timeline then; the one the task is in stays, with its rows closed but the newest. The row of a stage has an arrow at its
 start; a press on the row of an earlier one that the path opened takes that visit alone away, and the focus goes to the step, or to
-the line that folds it; one that is there with all the others closes in its place. What was opened is the open page's, and
+the line or the state that folds it; one that is there with all the others closes in its place. What was opened is the open page's, and
 is not kept when the page is loaded again. A step the task has not been at is no button.
 
 ### Elapsed time

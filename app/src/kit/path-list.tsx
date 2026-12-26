@@ -52,7 +52,8 @@ export interface PathStep {
   readonly time?: string | undefined;
 }
 
-function Step({ step }: { readonly step: PathStep }) {
+/** One step, for a list of them: `PathList` here, and `PathGroups`. */
+export function PathStepRow({ step }: { readonly step: PathStep }) {
   const { id, name, known, state, note, times = 1, onPress, time } = step;
   const says = (
     <>
@@ -99,7 +100,7 @@ function Step({ step }: { readonly step: PathStep }) {
 const MOST_STAGES = 4;
 
 /** The states of a step the record is past, or has not come to. */
-const ELSEWHERE: ReadonlySet<PathState> = new Set([
+export const ELSEWHERE: ReadonlySet<PathState> = new Set([
   "done",
   "ahead",
   "closed",
@@ -132,7 +133,7 @@ function currentOf(stages: readonly Stage[]): number {
 }
 
 const steps = (stages: readonly Stage[]) =>
-  stages.flat().map((step) => <Step key={step.id} step={step} />);
+  stages.flat().map((step) => <PathStepRow key={step.id} step={step} />);
 
 /** One line that says how many stages it holds, and opens them in place. */
 function Rest(props: {

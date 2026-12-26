@@ -73,6 +73,7 @@ import {
   type Source,
   visitRowsOf,
 } from "./rows.ts";
+import { RoundPill, Rounds } from "./rounds.tsx";
 import { currentVisitOf, useShownStages } from "./shown-stages.ts";
 import { Side } from "./side.tsx";
 import { foldSmall, type SmallSteps, smallStepsOf } from "./small-steps.ts";
@@ -272,6 +273,7 @@ function Whole(props: {
         marks={
           <>
             <EndPills task={task} at={{ now, cameAt }} />
+            <RoundPill task={task} />
             <StartedChip task={task} />
             {/* The facts, which have it too, are out of sight then. */}
             {oneColumn && delivery !== undefined && (
@@ -287,6 +289,7 @@ function Whole(props: {
         }
       />
       <SummarySlot views={views} />
+      <Rounds task={task} now={now} />
       <Request task={task} />
       {shown.inPlace === false ? (
         <Tabs

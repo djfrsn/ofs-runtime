@@ -182,8 +182,8 @@ export function useShownStages(
       // The row that had the focus is gone. Its step may be folded away: then the line that folds it.
       const next =
         document.getElementById(step) ??
-        [...document.querySelectorAll<HTMLElement>(".ofs-path-rest")]
-          .find((rest) => rest.dataset["steps"]?.split(" ").includes(step))
+        [...document.querySelectorAll<HTMLElement>("[data-steps]")]
+          .find((fold) => fold.dataset["steps"]?.split(" ").includes(step))
           ?.querySelector("button");
       next?.focus({ preventScroll: true });
     },

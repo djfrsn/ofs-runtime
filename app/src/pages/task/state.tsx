@@ -7,13 +7,20 @@ import {
   STARTING,
   YOURS,
 } from "../../data/doing.ts";
+import {
+  hasFailed,
+  shownStates,
+  type StatesData,
+  statesOf,
+} from "../../data/task-states.ts";
 import { isPaused, waitOf } from "../../data/under-way.ts";
 import { Button } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Popover } from "../../kit/overlay.tsx";
 import { StatusPill } from "../../kit/pill.tsx";
-import { PlainPill } from "../../kit/record.tsx";
+import { FactNote, PlainPill } from "../../kit/record.tsx";
 import type { State } from "../../kit/state-mark.tsx";
+import { StatesPill } from "../../kit/states.tsx";
 import { Text } from "../../kit/text.tsx";
 import { useClock } from "../../shell/clock.ts";
 import { isStarting } from "./path.ts";
@@ -30,6 +37,8 @@ interface PillWords {
   readonly off?: true;
   /** Its word says "for" itself, so its time stands after a dot. */
   readonly waits?: true;
+  /** The last state of its factory it reached, before the word. */
+  readonly reached?: string;
 }
 
 /** The first characters of a digest, as the design writes one. */
@@ -131,6 +140,69 @@ function Pill({ state, word, detail, off }: PillWords) {
 
 const BY_HAND = "Finished by hand";
 
+/**
+ * How far the task is in the states of its factory, then what happens now: "Tested · Waiting on you".
+ * Before the first state only what happens now, and once it is in the last one only that.
+ */
+function reachedPill(
+  task: TaskData,
+  { reached, states }: StatesData,
+  now?: string,
+): PillWords {
+  const byHand = task.finishedByHand !== undefined;
+  const after = (pill: PillWords): PillWords =>
+    reached === undefined ? pill : { ...pill, reached };
+  if (byHand)
+    return after({ state: "ok", word: BY_HAND, detail: "Landed by a person" });
+  const pill = pillOf(task, now);
+  if (task.status !== "completed") return after(pill);
+  // It ended well, and what comes after its end did not.
+  if (states.some(hasFailed)) return after(OF_STATUS.failed);
+  // A state the task's route needs nothing of is never reached: the last one that needs something counts.
+  const isThrough = states.findLast(({ of }) => of > 0)?.reached === true;
+  return reached !== undefined && isThrough
+    ? { ...pill, word: reached }
+    : after(pill);
+}
+
+/** The pill of a task with states. In the head of the page it opens them, and its time is after it. */
+function ReachedPill(props: {
+  readonly task: TaskData;
+  readonly states: StatesData;
+  readonly at: AnsweredAt | undefined;
+}) {
+  const { task, states, at } = props;
+  const pill = reachedPill(task, states, at?.now);
+  if (at === undefined) {
+    const { reached, word } = pill;
+    return (
+      <Pill
+        {...pill}
+        word={reached === undefined ? word : `${reached} · ${word}`}
+      />
+    );
+  }
+  const code = task.finishedByHand?.commit?.slice(0, 7);
+  return (
+    <>
+      <StatesPill
+        state={pill.state}
+        reached={pill.reached}
+        word={pill.word}
+        detail={pill.detail}
+        icon={pill.off ? "power" : task.finishedByHand && "hand"}
+        states={shownStates(states, task)}
+      />{" "}
+      <Counted task={task} at={at}>
+        {(time) => {
+          const text = [code, time].filter((one) => one).join(" · ");
+          return text !== "" && <FactNote text={text} />;
+        }}
+      </Counted>
+    </>
+  );
+}
+
 const HandPill = (props: {
   readonly text: string;
   readonly code?: string | undefined;
@@ -147,7 +219,8 @@ export function EndPills(props: {
 }) {
   const { task, at } = props;
   const hand = task.finishedByHand;
-  if (hand !== undefined) {
+  const states = statesOf(task);
+  if (hand !== undefined && states === undefined) {
     if (at === undefined) return <HandPill text={BY_HAND} />;
     const code = hand.commit?.slice(0, 7);
     return (
@@ -166,7 +239,11 @@ export function EndPills(props: {
   }
   return (
     <>
-      <StatePill task={task} at={at} />
+      {states === undefined ? (
+        <StatePill task={task} at={at} />
+      ) : (
+        <ReachedPill task={task} states={states} at={at} />
+      )}
       {task.nearMatch !== undefined && (
         <>
           {" "}

@@ -19,7 +19,11 @@ const GATE_NOTES = new Map<PathState, string>([
   ["preapproved", "pre-approved"],
 ]);
 
-const ENDED = new Set(["completed", "failed", "cancelled"]);
+export const ENDED: ReadonlySet<string> = new Set([
+  "completed",
+  "failed",
+  "cancelled",
+]);
 
 /** A task a runner has taken, of which no stage has begun. */
 export const isStarting = (task: TaskData) =>
@@ -68,6 +72,8 @@ function hereState(task: TaskData): PathState {
 /** A step of the path, with the visits of it that can be opened, by their number from 1. */
 export interface TaskStep extends PathStep {
   readonly visits: readonly number[];
+  /** The visits are those of the step it is folded into, so their time is not its own. */
+  readonly folded?: true;
 }
 
 /** What the path is made of, beyond the task itself. */

@@ -56,6 +56,7 @@ import {
 import { nearMatchDetail } from "./near-matches.js";
 import { gateView, startOf } from "./overview.js";
 import { queuePlace } from "./queue-place.js";
+import { roundsDetail } from "./rounds.js";
 import { stepInDetail } from "./step-ins.js";
 import { toldOf } from "./told.js";
 import { sendBlob, sendPage } from "./blobs.js";
@@ -227,6 +228,7 @@ async function taskDetailView(
     ...stepInDetail(store, task),
     ...toldOf(store, task),
     ...queuePlace(ctx, entry, task),
+    ...roundsDetail(store, taskId, detail.rounds),
     request: detail.request,
     position: detail.position,
     workspace: detail.workspace,

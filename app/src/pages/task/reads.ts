@@ -10,6 +10,7 @@ import { NamedPull } from "../../data/pulls.ts";
 import { StartedBy } from "../../data/start.ts";
 import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
+import { States } from "../../data/task-states.ts";
 import { CALLED } from "../../data/title.ts";
 import { Findings } from "./guarantee-reads.ts";
 
@@ -206,6 +207,18 @@ const Queue = z.object({
   first: z.object({ id: z.string(), title: z.string(), ...CALLED }).optional(),
 });
 
+/** One round of a task that was opened again; an earlier one with the states it ended with. */
+const Round = z.object({
+  round: z.number(),
+  startedAt: z.string(),
+  reason: z.string().optional(),
+  check: z.object({ name: z.string(), url: z.string().optional() }).optional(),
+  end: z.enum(["completed", "failed", "cancelled"]).optional(),
+  states: States,
+});
+
+export type RoundData = z.infer<typeof Round>;
+
 const Task = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   id: z.string(),
@@ -229,6 +242,8 @@ const Task = z.object({
   finishedAt: z.string().optional(),
   /** What happens in it now, where the runtime records it. */
   doing: Doing,
+  /** How far it is in the states of its factory. */
+  states: States,
   /** Its worker asked for the gate it waits at. */
   blocked: z.literal(true).optional().catch(undefined),
   pull: NamedPull,
@@ -250,6 +265,7 @@ const Task = z.object({
     })
     .optional(),
   // A server of an older version says none of these, and the page then shows no step-in.
+  rounds: z.array(Round).optional().catch(undefined),
   stepIns: z.number().optional().catch(undefined),
   steppedIn: z.array(StepIn).optional().catch(undefined),
   finishedByHand: z

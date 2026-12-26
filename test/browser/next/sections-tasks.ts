@@ -47,6 +47,7 @@ export const SECTIONS: DrawnSection[] = [
     surfaces: ["window"],
     states: [
       "One task of each kind",
+      "Tasks with states",
       "No task yet",
       "No task yet, runner not running",
       "The tab of failed tasks",
@@ -65,6 +66,7 @@ export const SECTIONS: DrawnSection[] = [
       "A server that does not say everything",
       "The board",
       "The board, a task that is blocked",
+      "The board, tasks with states",
       "The board, every stage empty",
       "The board, remembered with the finished tasks",
       "The board, a stage the blueprint no longer has",

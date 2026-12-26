@@ -1,0 +1,79 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/path-groups.css";
+
+.ofs-path-group + li,
+li + .ofs-path-group {
+  padding-block-start: var(--ofs-size-path-groups-gap);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-row);
+  margin-block-start: var(--ofs-size-path-groups-gap);
+}
+
+/* Its fill reaches past its words, as that of a step does. */
+.ofs-path-group-head {
+  display: flex;
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--ofs-size-path-groups-reach));
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  margin: 0 calc(-1 * var(--ofs-size-path-groups-reach));
+  padding: 0 var(--ofs-size-path-groups-reach);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-space-2);
+  text-align: start;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-path-group-head[data-early] {
+  font-weight: inherit;
+}
+
+.ofs-path-group-head:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-path-group-head:focus-visible,
+[data-force="focus"] .ofs-path-group-head {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-path-group-name {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.ofs-path-group-count {
+  flex: none;
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-note-weight);
+}
+
+.ofs-path-group-head > .ofs-record-page-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  flex: none;
+  color: var(--ofs-ink-500);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+.ofs-path-group-head[aria-expanded="true"] > .ofs-record-page-icon {
+  rotate: 90deg;
+}
+
+.ofs-path-group-in {
+  padding-inline-start: var(--ofs-size-path-groups-in);
+}
+
+/* What a check said of its failure is as long as it is. */
+.ofs-path-group-in .ofs-path-note {
+  min-width: 0;
+  white-space: normal;
+}

@@ -24,6 +24,7 @@ import type {
 import type { TaskDoingView } from "./api/doing-types.js";
 import type { WithPull } from "./api/named-pulls-types.js";
 import type { ListedCounts } from "./api/overview-counts-types.js";
+import type { TaskRounds } from "./api/rounds-types.js";
 import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
 import type { TaskTold } from "./api/told-types.js";
 
@@ -709,6 +710,7 @@ export interface TaskDetailView
   extends TaskRowView,
     StepInDetail,
     NearMatchDetail,
+    TaskRounds,
     TaskTold {
   /** How long the task's agent turns took together, judge turns included. */
   agentTime: AgentTime;

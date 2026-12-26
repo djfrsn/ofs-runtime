@@ -37,7 +37,9 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, **Waiting to run
   again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **Paused** for a task that
   was running when the runner stopped, whose mark is then not that of one that runs), its stage, the chip that says who or what started it
-  ([its mark and a short name](#who-started-a-task)), its cost and
+  ([its mark and a short name](#who-started-a-task)), one small mark for each state its factory
+  names with the name of the last one the task reached ([the states of a
+  task](task.md#the-states-of-a-task); a task without states has no place for them), its cost and
   how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
   before a cost says that some turns reported none, "~" that the runtime estimated it, and a dash that
   nobody reported one; it is never shown as $0.00.
@@ -108,7 +110,7 @@ browser blocks storage, the choice is kept in the address instead.
   one line under it where that is so: **Waiting on you** or **Blocked** where a task waits for a
   person's answer, **Waiting for a runner slot** (**Runner offline** without one) under **Not started**. One with no task folds to a narrow strip.
 - **A card** is a link to its task and says what the row says: the mark, the title and the ticket, the state in words
-  (**Running** and **Completed** too), how it was started, how often it was sent back and how long ago
+  (**Running** and **Completed** too), the marks of its factory's states with the name of the last one reached, how it was started, how often it was sent back and how long ago
   it was created. One under **Waiting on you** is yellow. A name has four lines at most. The card has
   the row's card over it while it is pointed at; the cost is on the list and on the task's page.
 - **Show finished tasks**, a switch in the bar that the list does not have, adds a last column,

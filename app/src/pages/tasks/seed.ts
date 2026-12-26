@@ -13,6 +13,7 @@ import {
 } from "../../data/made-up-pulls.ts";
 import { madeUpMatches } from "../../data/made-up-matches.ts";
 import { madeUpCost, madeUpId, minutesAgo } from "../../data/made-up.ts";
+import { type MadeUpState, madeUpStates } from "../../data/made-up-states.ts";
 import { LONG, UNBROKEN } from "../../kit/samples.ts";
 import { tasksPath } from "./reads.ts";
 
@@ -257,6 +258,76 @@ export const FINISHED = answers(
     }),
   ]),
 );
+
+const SIX_STATES: readonly MadeUpState[] = [
+  "Planned",
+  "Built",
+  "Tested",
+  "Reviewed",
+  "Merged",
+  "Done",
+].map((name) => [name, [name.toLowerCase()]]);
+const LONG_STATES: readonly MadeUpState[] = [
+  [LONG, ["test"]],
+  ["Done", ["+checks"]],
+];
+
+/** How far each is in the states of its factory; the last two have others, and one has none. */
+export const IN_STATES: TaskRowView[] = [
+  task("state1", 6, {
+    title: "Keep heading anchors in exported HTML",
+    stage: "browser-tests",
+    states: madeUpStates("or- -- --"),
+  }),
+  task("state2", 40, {
+    title: "Match note tags in the palette",
+    status: "waiting_gate",
+    stage: "approve-merge",
+    states: madeUpStates("ooo w- --"),
+  }),
+  task("state3", HOUR, {
+    title: "Restore preview scroll after an edit",
+    status: "completed",
+    stage: "merge",
+    finishedAt: minutesAgo(20),
+    states: madeUpStates("ooo oo o-"),
+  }),
+  task("state4", 2 * HOUR, {
+    title: "Add wiki-link autocomplete to the editor",
+    status: "completed",
+    stage: "merge",
+    finishedAt: minutesAgo(HOUR),
+    states: madeUpStates("ooo oo f-"),
+    pull: MERGED,
+  }),
+  task("state5", DAY, {
+    title: "Add a push opt-in prompt",
+    status: "completed",
+    stage: "merge",
+    finishedAt: minutesAgo(20 * HOUR),
+    states: madeUpStates("ooo oo oo"),
+  }),
+  task("state6", DAY + HOUR, {
+    title: "Say which tag a note has",
+    status: "completed",
+    stage: "merge",
+    finishedAt: minutesAgo(DAY),
+  }),
+  task("state7", 2 * DAY, {
+    title: "Sort the tags by use",
+    stage: "reviewed",
+    states: madeUpStates("o o o r - -", SIX_STATES),
+  }),
+  task("state8", 3 * DAY, {
+    title: "Fold a long list of tags",
+    status: "failed",
+    stage: "checks",
+    failureReason: "the check unit-tests failed 3 times",
+    states: madeUpStates("o -", LONG_STATES),
+  }),
+];
+
+export const WITH_STATES = answers(answerOf(IN_STATES));
 
 export const NO_TASK = answers(answerOf([]));
 

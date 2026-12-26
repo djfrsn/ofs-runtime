@@ -23,7 +23,8 @@ import {
   recipientOf,
 } from "./messages.ts";
 import { messagesOf } from "./seed-reply-to.ts";
-import { RUNNING } from "./seed.ts";
+import { readTaskAnswer } from "./reads.ts";
+import { answer as answerOf, RUNNING } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -390,6 +391,7 @@ test("an answer this version cannot read is one that takes no message, and one m
 test("before an agent has worked the box writes to the first worker with a stage, also after a command stage", () => {
   const { turnInProgress: _turn, ...idle } = RUNNING;
   const none = { ...idle, stageVisits: [] };
+  const read = readTaskAnswer(answerOf(none)).task;
   const said = readMessages(messagesOf(none));
   expect(said.reply).toHaveProperty("refused");
   // The visit of a command stage names a worker too, whose agent did nothing in it.
@@ -397,7 +399,7 @@ test("before an agent has worked the box writes to the first worker with a stage
   if (visit === undefined) throw new Error("no visit");
   const command = { ...visit, stage: "setup", worker: "deliver-worker" };
   for (const stageVisits of [[], [command]])
-    expect(recipientOf({ ...none, stageVisits }, said, undefined)).toEqual({
+    expect(recipientOf({ ...read, stageVisits }, said, undefined)).toEqual({
       to: "plan-worker",
       closed: undefined,
     });

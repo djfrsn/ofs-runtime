@@ -20,6 +20,7 @@ import { OPENED_STATES } from "./seed-opened.ts";
 import { PATH_STATES } from "./seed-path.ts";
 import { PULL_STATES } from "./seed-pulls.ts";
 import { QUESTION_STATES } from "./seed-question.ts";
+import { STATES_STATES } from "./seed-states.ts";
 import { STEP_IN_STATES } from "./seed-stepin.ts";
 import { STOPPED_STATES } from "./seed-stopped.ts";
 import { VISIT_STATES } from "./seed-visit.ts";
@@ -293,6 +294,7 @@ export const BENCH: PageBench = new Map([
   ...COURSE_STATES,
   ...OPENED_STATES,
   ...PATH_STATES,
+  ...STATES_STATES,
   ...PULL_STATES,
   ...GUARANTEE_STATES,
   ...VISIT_STATES,
