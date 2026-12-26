@@ -20,10 +20,6 @@ groups:
     title: Accepted work goes first for a run slot
     note: Owner's yes 12-26
     done: true
-  - key: X-trace-totals
-    title: 'Runtime telemetry 3: totals and findings for each operation'
-    after:
-    - X-trace-memory
   - key: X-trace-pages
     title: 'Runtime telemetry 4: pages, after the drawing'
     after:
