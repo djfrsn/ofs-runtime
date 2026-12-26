@@ -332,7 +332,8 @@ async function eachOther(
     if (!one.merged.clean) {
       one.report.notCompared = others
         .filter(({ merged }) => !merged.clean)
-        .map(({ task }) => task);
+        .map(({ task }) => task)
+        .toSorted();
       return;
     }
     const { tree } = one.merged;

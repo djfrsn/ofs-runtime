@@ -79,8 +79,12 @@ function gitIn(
 /** The scopes of the configuration an agent cannot write: the user's and the machine's. */
 const TRUSTED_SCOPES: ReadonlySet<string> = new Set(["global", "system"]);
 
-/** What `safeGitIn` gives: `git` to run, or why the sync does not run, in the runtime's words. */
+/** What `safeGitIn` gives: `git` to run, or why it does not run there, in the runtime's words. */
 export type SafeGit = { git: Git } | { refused: string };
+
+/** Why a sync beside a refusal of `safeGitIn` does nothing: the refusal, and what comes of it. */
+export const syncRefused = (refused: string): string =>
+  `${refused}, so the sync merges nothing`;
 
 /**
  * The settings whose name matches `pattern` that the checkout's own configuration holds, which an
@@ -130,7 +134,7 @@ async function settingsFor(
     const section = name.slice(0, name.lastIndexOf("."));
     if (section.startsWith("filter."))
       return {
-        refused: `the checkout's own git configuration (${scope}) declares the filter ${JSON.stringify(section.slice("filter.".length))}, which the runtime does not run, so the sync merges nothing`,
+        refused: `the checkout's own git configuration (${scope}) declares the filter ${JSON.stringify(section.slice("filter.".length))}, which the runtime does not run`,
       };
     if (/[=\n\r]/.test(section)) return { refused: CONFIG_UNREAD };
     merges.add(section);
@@ -141,7 +145,7 @@ async function settingsFor(
 }
 
 const CONFIG_UNREAD =
-  "the checkout's git configuration could not be read, or names a merge driver the runtime cannot switch off, so the sync merges nothing";
+  "the checkout's git configuration could not be read, or names a merge driver the runtime cannot switch off";
 
 /**
  * `git` in `dir` with hooks, the file-system monitor and signing off (`QUIET`) and every merge

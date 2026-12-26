@@ -30,6 +30,7 @@ import { fetchHeads, remotePush } from "./pushed.js";
 import { syncBranch } from "./sync-base.js";
 import {
   safeGitIn,
+  syncRefused,
   SHA,
   tools,
   type Git,
@@ -279,7 +280,13 @@ async function sync(ask: SyncAsk, tool: SyncTools): Promise<Found> {
   const safe = await safeGitIn(tool, dir);
   // Not a failed fetch: a cause an agent can make never lets the delivery go on unlooked-at.
   if ("refused" in safe)
-    return { outcome: "blocked", head, base, remote, reason: safe.refused };
+    return {
+      outcome: "blocked",
+      head,
+      base,
+      remote,
+      reason: syncRefused(safe.refused),
+    };
   const { git } = safe;
   const began = Date.now();
   const published = ask.events.some((e) => e.type === "deliver.pushed");

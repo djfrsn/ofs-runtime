@@ -112,6 +112,16 @@ describe("ofs meets, the open tasks with each other", () => {
     );
   });
 
+  it("names the tasks it was not compared with in one order, whichever was read first", async () => {
+    const s = await openTasks(6);
+    for (const n of s.ids.keys())
+      commit(s.tree(n), { "lines.txt": lines({ 3: `task ${n}` }) });
+    commit(s.checkout, { "lines.txt": lines({ 3: "landed" }) });
+    expect(places(await s.report()).map((p) => p?.notCompared)).toEqual(
+      s.ids.map((id) => s.ids.filter((other) => other !== id).toSorted()),
+    );
+  });
+
   it("counts what a task got from a newer target as the target's, not as its work", async () => {
     const s = await openTasks(2);
     // The target sync fetches the branch and moves no ref: `main` stays where it was.
@@ -253,6 +263,12 @@ describe("ofs meets <commit>", () => {
     );
   });
 
+  it("does not check a name when no open task can be read", async () => {
+    const s = await openTasks(1);
+    remove(s.tree(0));
+    expect((await s.report("no-such-branch")).landing).toEqual([]);
+  });
+
   it("refuses a name that is no commit", async () => {
     const s = await openTasks(1);
     const ran = await s.ofs(["meets", "no-such-branch"]);
@@ -297,6 +313,21 @@ describe("ofs meets, a workspace that cannot be read", () => {
   });
 });
 
+describe("ofs meets, a checkout that declares a filter", () => {
+  it("says so of each task, in words that are not of a target sync", async () => {
+    const s = await openTasks(1);
+    commit(s.tree(0), { "lines.txt": lines({ 3: "first" }) });
+    gitIn(s.checkout, "config", "filter.own.clean", "cat");
+    expect(places(await s.report())).toMatchObject([
+      {
+        state: "unavailable",
+        reason:
+          'the checkout\'s own git configuration (local) declares the filter "own", which the runtime does not run',
+      },
+    ]);
+  });
+});
+
 describe("ofs meets, what it costs", () => {
   it("starts a fixed number of git processes for each of ten tasks", async () => {
     const s = await openTasks(10);
@@ -311,6 +342,8 @@ describe("ofs meets, what it costs", () => {
     const git = readFileSync(log, "utf8")
       .split("\n")
       .filter((line) => line.split("\t")[2] === "src");
+    // The launches are counted at all: reading a task's work takes more than one.
+    expect(git.length).toBeGreaterThan(10);
     // Ten for each task and a few for them all, although 45 pairs were merged in both orders.
     expect(git.length).toBeLessThanOrEqual(10 * 11);
   });

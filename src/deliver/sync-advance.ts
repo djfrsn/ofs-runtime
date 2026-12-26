@@ -12,6 +12,7 @@ import type { LockAsk } from "../registry/git-lock-types.js";
 import {
   revParse,
   safeGitIn,
+  syncRefused,
   tools,
   type Git,
   type GitAsk,
@@ -68,7 +69,7 @@ export async function advanceToMerge(
   if (tool === undefined || repo === undefined || more.length > 0) return {};
   const dir = join(taskWorkspacePath(ask.paths, ask.taskId), repo.dir);
   const safe = await safeGitIn(tool, dir);
-  if ("refused" in safe) return { failed: safe.refused };
+  if ("refused" in safe) return { failed: syncRefused(safe.refused) };
   const git = await waitingGit(safe.git, dir, ask.locks);
   const move: Move = {
     from: ask.from,

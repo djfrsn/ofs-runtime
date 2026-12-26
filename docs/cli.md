@@ -1473,8 +1473,10 @@ Which open tasks would conflict, found by merging them and not by comparing list
 takes every task of the factory that has not ended and has a git worktree, and says for each:
 
 - whether it merges with its target branch, with the files when it does not. Nothing is fetched: the
-  target is the newest commit of the branch that the checkout has, from its own ref or from the last
-  target sync of one of these tasks. Run `git fetch` in the checkout first when the remote has moved;
+  target is the newest commit of the branch that the checkout has from origin, or a later one from the
+  last target sync of one of these tasks. Run `git fetch` in the checkout first when the remote has
+  moved. A local branch of that name counts only when the checkout has none from origin, so what was
+  landed by hand and not pushed is not in the target;
 - which other open tasks it would conflict with once one of the two has landed, with the files. A
   file in which a task conflicts with the target already is named there, and not again for a task.
 
@@ -1494,7 +1496,8 @@ t-a1b2c3  0.2.5-4 Show the total  running
 once that has landed: what to ask before landing something by hand. The tasks that conflict with the
 target already are named as such. A commit that itself conflicts with the target is compared with no
 task. `HEAD` is that of the current directory when it is in the tasks' repository, else of the main
-checkout. A name that is no commit there is a usage error (exit 2).
+checkout. A name that is no commit there is a usage error (exit 2). When no open task can be read,
+there is no repository to look in: the name is not checked, and the exit code is 0.
 
 - **Landing** is played as one new commit on the target with the tree of the merge, as a squash
   merge and the runtime's own landing make it. So a task started on top of another one can conflict

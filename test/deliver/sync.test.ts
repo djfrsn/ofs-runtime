@@ -272,12 +272,17 @@ describe("moving the branch to a merge the log names", () => {
       required: "true",
     });
     const moved = await advanceToMerge(to);
-    expect(moved.failed).toContain('declares the filter "evil"');
+    expect(moved.failed).toMatch(
+      /declares the filter "evil", .*, so the sync merges nothing$/,
+    );
     expect(refOf(s.dir)).toBe(s.head);
     expect(existsSync(marker)).toBe(false);
     // The sync itself stops the delivery: a cause an agent can make never lets it go on.
     const { payload } = await syncTarget(s.ask);
-    expect(payload).toMatchObject({ outcome: "blocked" });
+    expect(payload).toMatchObject({
+      outcome: "blocked",
+      reason: moved.failed,
+    });
     expect(existsSync(marker)).toBe(false);
   });
 
