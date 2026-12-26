@@ -38,7 +38,7 @@
   color: var(--ofs-ink-quiet);
 }
 
-[data-kind="preapproved"] > .ofs-gate-line-tile {
+[data-kind="preapproved"] .ofs-gate-line-tile {
   border: var(--ofs-border-width) dashed var(--ofs-line-gate);
   background: transparent;
   color: var(--ofs-status-warn-ink);
@@ -60,17 +60,13 @@
   white-space: nowrap;
 }
 
-[data-kind="preapproved"] > .ofs-gate-line-name {
+[data-kind="preapproved"] .ofs-gate-line-name {
   color: var(--ofs-ink-900);
   font-weight: var(--ofs-text-label-weight);
 }
 
 .ofs-gate-line code {
   font-family: var(--ofs-font-mono);
-}
-
-.ofs-gate-line-how code {
-  font-size: var(--ofs-text-note-size);
 }
 
 .ofs-gate-line-word {
@@ -89,11 +85,6 @@
 .ofs-gate-line-word > .kit-icon {
   width: var(--ofs-size-gate-line-mark);
   height: var(--ofs-size-gate-line-mark);
-}
-
-.ofs-gate-line-how {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 /* The way to the answer it follows, at the end of the row. */

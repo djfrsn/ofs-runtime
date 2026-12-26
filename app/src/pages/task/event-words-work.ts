@@ -15,6 +15,7 @@ import {
   plain,
   plural,
   quiet,
+  ranOn,
   shortCommit,
   str,
   text,
@@ -30,11 +31,7 @@ const assigned = (role: string, p: Payload): EventRow =>
   plain(
     "eye",
     role,
-    {
-      code: [str(p["adapter"]), modelName(str(p["model"]) ?? "")]
-        .filter(Boolean)
-        .join(" · "),
-    },
+    ranOn(str(p["adapter"]), str(p["model"])),
     ...quiet(
       str(p["role"]) && `role ${str(p["role"])}`,
       str(p["independence"]),
@@ -207,12 +204,10 @@ export const SAYS_WORK = {
       "worker",
       { strong: "Agent turn asked" },
       ` · ${turnKind(p)} · attempt ${num(p["attempt"]) ?? 1}`,
-      ...quiet(
-        event.worker,
-        [str(event["adapter"]), event.model && modelName(event.model)]
-          .filter(Boolean)
-          .join(" / "),
-      ),
+      ...quiet(event.worker),
+      ...(event["adapter"] === undefined && event.model === undefined
+        ? []
+        : [{ quiet: " · " }, ranOn(str(event["adapter"]), str(event.model))]),
     ),
   "turn.completed": turnCompleted,
   "turn.limited": (p) =>

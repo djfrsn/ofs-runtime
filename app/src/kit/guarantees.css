@@ -32,6 +32,14 @@
   gap: var(--ofs-size-disclosure-gap);
 }
 
+/* The words of the line, and what its card hangs under. */
+.ofs-guarantees-says {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-size-disclosure-gap);
+}
+
 .ofs-guarantees-tile {
   display: flex;
   width: var(--ofs-size-stage-tile);
@@ -50,32 +58,23 @@
   stroke-width: var(--ofs-size-icon-line-drawn);
 }
 
-.ofs-guarantees-head > b {
+.ofs-guarantees-head b {
   color: var(--ofs-ink-900);
   font-size: var(--ofs-text-nav-size);
   font-weight: var(--ofs-text-card-title-weight);
 }
 
-.ofs-guarantees-where {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-[data-open="false"] > .ofs-guarantees-head > .ofs-guarantees-where {
-  color: var(--ofs-ink-quiet);
-  font-size: var(--ofs-text-lead-size);
-}
-
-.ofs-guarantees-head > .kit-icon {
+.ofs-guarantees-head :is(.ofs-guarantees-says, .ofs-says-more) > .kit-icon {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);
   color: var(--ofs-status-ok);
   stroke-width: var(--ofs-size-icon-line-drawn);
 }
 
-/* What is left of the line, before what stands at its end. */
-.ofs-guarantees-room {
-  flex: 1;
+/* At the end of the line; all kept and closed, it is beside the words. */
+.ofs-guarantees:not([data-open="false"][data-end="kept"]) > .ofs-guarantees-head
+  > .ofs-guarantees-from {
+  margin-inline-start: auto;
 }
 
 .ofs-guarantees-from {
@@ -143,7 +142,7 @@
 
 /* A state with its icon, a little lower than a pill of the kit. */
 .ofs-guarantees-pill,
-.ofs-guarantees-head > .kit-pill {
+.ofs-guarantees-head :is(.ofs-guarantees-says, .ofs-says-more) > .kit-pill {
   min-height: 0;
   padding: var(--ofs-pad-guarantees-pill);
   border: var(--ofs-border-width) solid transparent;
@@ -341,25 +340,16 @@
   color: var(--ofs-status-fail);
 }
 
-[data-stacked="true"] > .ofs-guarantees-head > b {
+[data-stacked="true"]
+  > .ofs-guarantees-head
+  :is(.ofs-guarantees-says, .ofs-says-more) {
+  flex: 1;
+}
+
+[data-stacked="true"] > .ofs-guarantees-head b {
   flex: 1;
   font-size: var(--ofs-text-card-title-size);
   font-weight: var(--ofs-text-label-weight);
-}
-
-.ofs-guarantees-tally {
-  min-width: 0;
-  color: var(--ofs-ink-500);
-  font-size: var(--ofs-text-lead-size);
-  font-weight: var(--ofs-text-card-title-weight);
-}
-
-[data-end="kept"] > .ofs-guarantees-head > .ofs-guarantees-tally {
-  color: var(--ofs-status-ok-ink);
-}
-
-[data-end="broken"] > .ofs-guarantees-head > .ofs-guarantees-tally {
-  color: var(--ofs-status-fail);
 }
 
 [data-stacked="true"] .ofs-guarantees-opens > .kit-icon {

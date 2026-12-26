@@ -17,6 +17,7 @@ import type { Entry } from "./entry.ts";
 import { Hold } from "./gate.tsx";
 import { GuaranteesEntry } from "./guarantees.tsx";
 import { NearMatchRow } from "./looks-finished.tsx";
+import { LineFacts } from "../../kit/line-facts.tsx";
 import { OpenedAnswer } from "./opened.tsx";
 import type { TaskData } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
@@ -40,10 +41,14 @@ function Line(props: {
         <GateLine
           name={entry.name}
           answer={entry.answer}
-          by={entry.by}
+          facts={entry.facts}
           newest={newest}
           note={entry.note}
         >
+          {/* A finger that opens the row sees no card; who answered is under the answer. */}
+          <LineFacts
+            facts={entry.facts.filter(({ label }) => label !== "By")}
+          />
           <OpenedAnswer task={task} gate={entry.gate} />
         </GateLine>
       );
@@ -100,20 +105,26 @@ export function Row(props: {
       return <Worked entry={entry} task={task} />;
     case "stage":
       return (
-        <StageRow
-          name={entry.name}
-          words={
-            <StageSays live={entry.live} task={task} now={now}>
-              {entry.words}
-            </StageSays>
-          }
-          end={entry.end}
-          look={stageLook(entry.name, entry.reviewed)}
-          risk={entry.risk}
-          to={threadOf(task, entry.n)}
-          talk={talkOf(task, entry.n)}
-          fold={fold}
-        />
+        <StageSays
+          live={entry.live === true}
+          task={task}
+          now={now}
+          said={{ words: entry.words, facts: entry.facts }}
+        >
+          {(said) => (
+            <StageRow
+              name={entry.name}
+              visit={entry.visit}
+              {...said}
+              end={entry.end}
+              look={stageLook(entry.name, entry.reviewed)}
+              risk={entry.risk}
+              to={threadOf(task, entry.n)}
+              talk={talkOf(task, entry.n)}
+              fold={fold}
+            />
+          )}
+        </StageSays>
       );
     case "workers":
       return <Workers entry={entry} task={task} open={open} />;

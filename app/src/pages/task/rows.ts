@@ -5,7 +5,7 @@
  * plugin host gives any yet; the list is built to take them.
  */
 import { isPaused, PAUSED } from "../../data/doing.ts";
-import { modelName } from "../../kit/model-name.ts";
+import type { LineFact } from "../../kit/line-facts.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import { foldCourse } from "./course-fold.ts";
 import type { AttemptRow, Entry } from "./entry.ts";
@@ -19,7 +19,7 @@ import type {
 export type { Entry } from "./entry.ts";
 import { nearMatchRows } from "./looks-finished.tsx";
 import { stepInRows } from "./stepped-in.tsx";
-import { ago, between, costText, durationText } from "./words.ts";
+import { ago, between, durationText } from "./words.ts";
 
 /** Rows that belong together, with the time they are placed by. */
 interface Timed {
@@ -47,6 +47,7 @@ const ENDED = new Set(["completed", "failed", "cancelled"]);
 interface VisitEnd {
   readonly end: StageEnd;
   readonly words: string;
+  readonly facts?: readonly LineFact[];
   /** The task is in it: its row says what happens now. */
   readonly live?: true;
 }
@@ -54,7 +55,7 @@ interface VisitEnd {
 /** A visit the log has no end for, of the stage the task is at: the task's own state says which. */
 function openEnd(task: TaskData, took: string): VisitEnd | undefined {
   if ((task.holds?.length ?? 0) > 0)
-    return { end: "held", words: `Held · ${took}` };
+    return { end: "held", words: `Held for ${took}` };
   switch (task.status) {
     case "waiting_gate":
       return { end: "wait", words: `Waiting on you · ${took}` };
@@ -72,7 +73,7 @@ function openEnd(task: TaskData, took: string): VisitEnd | undefined {
 /** How an attempt ended, in the words of its line, and what the log says of that end. */
 export function attemptEnd(
   one: AttemptData,
-): Pick<AttemptRow, "end" | "words" | "code" | "detail"> {
+): Pick<AttemptRow, "end" | "words" | "code" | "detail" | "facts"> {
   switch (one.outcome) {
     case "accepted":
       return { end: "done", words: "Accepted" };
@@ -94,9 +95,11 @@ export function attemptEnd(
         limit === "stall"
           ? `Stalled for ${after}`
           : `Cut at the ${limit ?? "time"} limit of ${after}`;
-      const last =
-        lastActivity === undefined ? "" : ` · last activity: ${lastActivity}`;
-      return { end: "fail", words: "Turn cut", detail: what + last };
+      const facts =
+        lastActivity === undefined
+          ? []
+          : [{ label: "Last activity", value: lastActivity }];
+      return { end: "fail", words: "Turn cut", detail: what, facts };
     }
     default:
       return one.endedAt === undefined
@@ -157,10 +160,10 @@ function visitEnd(
   if (here && task.status === "failed")
     return {
       end: "fail",
-      words:
-        tried > 1
-          ? `Failed after ${tried} attempts · ${took}`
-          : `Failed after ${took}`,
+      words: `Failed after ${took}`,
+      ...(tried > 1 && {
+        facts: [{ label: "Attempts", value: `${tried}` }],
+      }),
     };
   if (here && task.status === "cancelled")
     return { end: "stopped", words: `Cancelled after ${took}` };
@@ -175,46 +178,16 @@ function visitEnd(
   );
 }
 
-const plural = (count: number, one: string) =>
-  `${count.toLocaleString("en-US")} ${one}${count === 1 ? "" : "s"}`;
-
-/** One line about the worker of a visit: what it ran on, its turns, its checks and its cost. */
-function workerText(visit: VisitData): string {
-  const { adapter, model, reviewer, checks, turns, cost } = visit;
-  const on = [adapter, model && modelName(model)]
-    .filter((part) => part !== undefined)
-    .join(" / ");
-  const failed = checks.filter(({ passed }) => !passed);
-  const checked =
-    checks.length === 0
-      ? undefined
-      : failed.length === 0
-        ? `${plural(checks.length, "check")} passed`
-        : `check ${failed.map(({ name }) => name).join(", ")} failed`;
-  return [
-    on === "" ? undefined : on,
-    reviewer &&
-      `reviewed by ${reviewer.adapter} / ${modelName(reviewer.model)}`,
-    visit.reviewSkipped && `review skipped: ${visit.reviewSkipped}`,
-    turns > 0 ? plural(turns, "turn") : undefined,
-    checked,
-    costText(cost),
-  ]
-    .filter((part) => part !== undefined && part !== "")
-    .join(" · ");
-}
-
 /** The visits of the task's stages, each with the line over it and its worker under it. */
 export const visitRows: Source = (task, now) =>
   task.stageVisits.map((visit, at, all) => {
     const id = `${visit.stage}/${visit.visit}`;
-    const { end, words, live } = visitEnd(
+    const { end, words, facts, live } = visitEnd(
       task,
       visit,
       at === all.length - 1,
       now,
     );
-    const again = visit.visit > 1 ? `Visit ${visit.visit} · ` : "";
     const entries: Entry[] = [];
     // A visit the log has no end for ended when the task did.
     const ended = visit.endedAt ?? task.finishedAt;
@@ -230,14 +203,14 @@ export const visitRows: Source = (task, now) =>
       id: `stage/${id}`,
       n: at + 1,
       name: visit.stage,
-      words: again + words,
-      ...(live && { live: { before: again } }),
+      visit: visit.visit,
+      words,
+      ...(facts && { facts }),
+      ...(live && { live }),
       end,
     });
     if (visit.worker !== undefined) {
       const attempts = attemptRows(visit, end);
-      const facts = workerText(visit);
-      const summary = summaryOf(visit);
       entries.push({
         kind: "workers",
         id: `workers/${id}`,
@@ -246,12 +219,7 @@ export const visitRows: Source = (task, now) =>
         workers: [
           {
             name: visit.worker,
-            text: summary ?? facts,
-            detail: summary === undefined ? undefined : facts,
-            end:
-              end === "fail" || end === "run" || end === "paused"
-                ? end
-                : "done",
+            end,
           },
         ],
         attempts,
@@ -260,19 +228,22 @@ export const visitRows: Source = (task, now) =>
     return { at: visit.startedAt, entries };
   });
 
-function answeredBy(gate: AnsweredGateData, now: string): string {
+/** Who answered a gate, when, and how long it had waited. */
+function answerFacts(gate: AnsweredGateData, now: string): LineFact[] {
   const who = gate.actor?.name ?? gate.answerer;
-  const waited =
-    gate.answeredAt === undefined
-      ? undefined
-      : `waited ${durationText(between(gate.openedAt, gate.answeredAt))}`;
+  const { openedAt, answeredAt } = gate;
   return [
-    who === undefined ? undefined : `by ${who}`,
-    gate.answeredAt === undefined ? undefined : ago(gate.answeredAt, now),
-    waited,
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
+    ...(who === undefined ? [] : [{ label: "By", value: who }]),
+    ...(answeredAt === undefined
+      ? []
+      : [
+          { label: "Answered", value: ago(answeredAt, now) },
+          {
+            label: "Waited",
+            value: durationText(between(openedAt, answeredAt)),
+          },
+        ]),
+  ];
 }
 
 /** The gates that were answered. One that waits stands under the timeline (`question.tsx`). */
@@ -286,7 +257,7 @@ export const gateRows: Source = (task, now) =>
         name: gate.gate,
         // A gate that takes any words has no choice: what was written is the note.
         answer: gate.choice ?? "Answered",
-        by: answeredBy(gate, now),
+        facts: answerFacts(gate, now),
         note: gate.text?.trim() === "" ? undefined : gate.text,
         gate,
       } as const,
@@ -337,8 +308,7 @@ const endRows: Source = (task, now) => {
   // The card of whoever cancelled it says so with their name.
   const named = (task.steppedIn ?? []).some(({ kind }) => kind === "cancel");
   if (status === "cancelled" && !named) {
-    const since =
-      statusSince === undefined ? "" : ` · ${ago(statusSince, now)}`;
+    const since = statusSince === undefined ? "" : ` ${ago(statusSince, now)}`;
     const text = `Cancelled${since}`;
     return [
       {
@@ -414,18 +384,16 @@ export function entriesOf(
   ];
 }
 
-/** How many of each thing the task took, for the line over a task that completed. */
-export function tookWords(task: TaskData): string {
-  const stages = new Set(task.stageVisits.map(({ stage }) => stage)).size;
-  const gates = (task.answeredGates ?? []).length;
+/** How many of each thing the task took, for the card of the line over one that completed. */
+export function tookFacts(task: TaskData): LineFact[] {
+  const { stageVisits, answeredGates = [] } = task;
+  const stages = new Set(stageVisits.map(({ stage }) => stage)).size;
   const workers = new Set(
-    task.stageVisits.flatMap(({ worker }) => (worker ? [worker] : [])),
+    stageVisits.flatMap(({ worker }) => (worker ? [worker] : [])),
   ).size;
   return [
-    plural(stages, "stage"),
-    plural(gates, "gate"),
-    plural(workers, "worker"),
-  ]
-    .map((part) => `· ${part}`)
-    .join(" ");
+    { label: "Stages", value: stages },
+    { label: "Gates", value: answeredGates.length },
+    { label: "Workers", value: workers },
+  ];
 }

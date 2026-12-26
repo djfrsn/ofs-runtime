@@ -5,10 +5,17 @@
  */
 import { After } from "./after.tsx";
 import type { ReactNode } from "react";
+import type { LineFact } from "./line-facts.tsx";
 import { LineFold } from "./line-fold.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-body.css";
-import { type StageFold, StageOpener, StageTalk } from "./stage-list.tsx";
+import { SaysMore } from "./says-more.tsx";
+import {
+  StageAgain,
+  type StageFold,
+  StageOpener,
+  StageTalk,
+} from "./stage-list.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import { StageName } from "./stage-name.tsx";
 
@@ -45,12 +52,16 @@ export const RuntimeRow = (props: {
   readonly words: ReactNode;
   readonly end: BodyEnd;
   readonly tile: keyof typeof TILE;
+  /** What else is known of it, for the card of the row. */
+  readonly facts?: readonly LineFact[] | undefined;
+  /** Which visit of the stage it is, from 1. */
+  readonly visit?: number | undefined;
   /** With it a press on the row opens and closes the stage. */
   readonly fold?: StageFold | undefined;
   /** The address of the conversation of a worker that had a part in it. */
   readonly talk?: string | undefined;
 }) => {
-  const { name, end, fold, talk } = props;
+  const { name, end, fold, talk, facts } = props;
   const named = (
     <>
       <span className="ofs-body-tile" data-tile={props.tile}>
@@ -70,12 +81,15 @@ export const RuntimeRow = (props: {
       {fold === undefined ? (
         named
       ) : (
-        <StageOpener name={name} says={END_WORD[end]} fold={fold}>
+        <StageOpener name={name} says={END_WORD[end]} fold={fold} facts={facts}>
           {named}
         </StageOpener>
       )}
+      <StageAgain visit={props.visit} />
       <RuntimeChip />
-      <span className="ofs-body-words">{props.words}</span>
+      <SaysMore facts={fold === undefined ? facts : undefined}>
+        <span className="ofs-body-words">{props.words}</span>
+      </SaysMore>
       {end === "done" && <RecordIcon name="done" />}
       {end === "fail" && <RecordIcon name="cross" />}
       <span className="kit-spoken">: {END_WORD[end]}</span>

@@ -6,8 +6,10 @@
  */
 import { type ReactNode, useId } from "react";
 import { IconButton } from "./button.tsx";
+import type { LineFact } from "./line-facts.tsx";
 import { ShareBar } from "./progress.tsx";
 import { RecordIcon } from "./record-icon.tsx";
+import { SaysMore } from "./says-more.tsx";
 import "./match.css";
 
 /** One of several questions, and the way to the ones beside it. */
@@ -186,22 +188,17 @@ export const MatchDone = (props: {
 /** What became of the question, as a line among the rows of what happened (`StageList`). */
 export const MatchRow = (props: {
   readonly good: boolean;
-  readonly children: ReactNode;
-  readonly when: string;
-  /** The whole time, for the title of `when`. */
-  readonly at: string;
-  /** The words that were left with it. */
-  readonly note?: string | undefined;
+  readonly text: string;
+  /** The commit, how much was alike, who said it and when: the card of the row. */
+  readonly facts: readonly LineFact[];
 }) => (
   <li className="ofs-match-row" data-good={props.good}>
-    <span className="ofs-match-row-tile">
-      <RecordIcon name={props.good ? "done" : "minus"} />
-    </span>
-    <span>
-      {props.children}
-      {props.note !== undefined && `: ${props.note}`}{" "}
-      <time title={props.at}>{props.when}</time>
-    </span>
+    <SaysMore facts={props.facts}>
+      <span className="ofs-match-row-tile">
+        <RecordIcon name={props.good ? "done" : "minus"} />
+      </span>
+      <span>{props.text}</span>
+    </SaysMore>
   </li>
 );
 

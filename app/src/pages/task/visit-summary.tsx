@@ -290,7 +290,7 @@ export function VisitSummary(props: SummaryProps) {
   if (visit === undefined) return null;
   const outcome = outcomeOf(props, visit);
   const lead = AT_WORK.has(end) ? (
-    <StageNow task={task} now={now} before="" />
+    <StageNow task={task} now={now} />
   ) : end === "wait" ? (
     <Waits task={task} stage={visit.stage} />
   ) : (

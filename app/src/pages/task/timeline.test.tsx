@@ -69,6 +69,8 @@ const stages = () =>
   [...timeline().querySelectorAll(".ofs-stage-row")].map(
     (row) =>
       `${row.querySelector(".ofs-stage-name")?.textContent} ${
+        row.querySelector(".ofs-stage-again")?.textContent.concat(" ") ?? ""
+      }${
         row.querySelector(".ofs-stage-words")?.textContent
       }${row.querySelector('.ofs-stage-fold[aria-expanded="true"]') !== null ? ", open" : ""}`,
   );
@@ -88,7 +90,7 @@ const step = (name: RegExp) =>
 
 test("after three rounds the page opens on the fourth alone, with its newest row open", async () => {
   await open("window-rounds");
-  expect(stages()).toEqual(["Implement Visit 4 · Running   12m"]);
+  expect(stages()).toEqual(["Implement Visit 4 Running   12m"]);
   expect(folds().length).toBeGreaterThan(10);
   expect(folds().at(-1)).toBe(true);
   expect(folds().filter(Boolean)).toHaveLength(1);
@@ -101,14 +103,14 @@ test("an earlier stage opens from the path with its rows open, and closes from t
   await press(review);
   expect(stages()).toEqual([
     "Review Completed in 4m, open",
-    "Review Visit 2 · Completed in 4m, open",
-    "Review Visit 3 · Completed in 8m, open",
-    "Implement Visit 4 · Running   12m",
+    "Review Visit 2 Completed in 4m, open",
+    "Review Visit 3 Completed in 8m, open",
+    "Implement Visit 4 Running   12m",
   ]);
   expect(timeline().querySelectorAll(".ofs-block")).toHaveLength(3);
   expect(scrolled.mock.calls).toEqual([["visit-3"]]);
   await press(review);
-  expect(stages()).toEqual(["Implement Visit 4 · Running   12m"]);
+  expect(stages()).toEqual(["Implement Visit 4 Running   12m"]);
 });
 
 test("the stage the task is in is not taken away by closing it", async () => {
@@ -118,14 +120,14 @@ test("the stage the task is in is not taken away by closing it", async () => {
   await press(implement);
   expect(stages()).toHaveLength(4);
   await press(implement);
-  expect(stages()).toEqual(["Implement Visit 4 · Running   12m"]);
+  expect(stages()).toEqual(["Implement Visit 4 Running   12m"]);
 });
 
 test("a link to an earlier stage opens it and begins there, also when the page is open", async () => {
   const { services } = await open("window-rounds", "?open=3");
   expect(stages()).toEqual([
     "Review Completed in 4m, open",
-    "Implement Visit 4 · Running   12m",
+    "Implement Visit 4 Running   12m",
   ]);
   expect(scrolled.mock.calls).toEqual([["visit-3"]]);
   const { addresses } = services;
@@ -152,7 +154,7 @@ test("without the path in sight the earlier stages are one closed line with thei
   const [line] = within(timeline()).getAllByRole("button");
   expect(line?.textContent).toBe("7 steps completed");
   expect(line?.getAttribute("aria-expanded")).toBe("false");
-  expect(stages()).toEqual(["Implement Visit 4 · Running   12m"]);
+  expect(stages()).toEqual(["Implement Visit 4 Running   12m"]);
   if (line !== undefined) await press(line);
   expect(stages()).toHaveLength(8);
 });

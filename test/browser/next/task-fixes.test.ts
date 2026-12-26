@@ -170,11 +170,11 @@ describe("what leads on", () => {
         page.locator(".ofs-stage-worker a"),
       ];
       for (const [n, link] of links.entries()) {
-        // The name of the worker is under the row of a stage that is closed.
-        if (n === 2) await page.locator(".ofs-stage-fold").last().click();
-        expect(await underlined(link)).toBe(false);
+        // All of a worker's row is its link, and its name is what is underlined.
+        const words = n === 2 ? link.locator(".ofs-stage-worker-name") : link;
+        expect(await underlined(words)).toBe(false);
         await link.hover();
-        expect(await underlined(link)).toBe(true);
+        expect(await underlined(words)).toBe(true);
         await shoot(page, `link-${n}-hover`);
         await page.mouse.move(0, 0);
         await page.keyboard.press("Tab");
@@ -182,6 +182,9 @@ describe("what leads on", () => {
         await settled(page);
         await expectRing(link, page);
         await shoot(page, `link-${n}-focus`);
+        // The card of what has the focus lies over the row under it.
+        await page.keyboard.press("Escape");
+        await page.getByRole("tooltip").waitFor({ state: "detached" });
       }
     });
   });

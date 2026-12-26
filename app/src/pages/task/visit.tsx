@@ -110,8 +110,7 @@ function stateOf(
   const row = visitRows(task, now)[n - 1]?.entries.find(
     (entry) => entry.kind === "stage",
   );
-  // Which visit it is stands beside the page.
-  return (row?.words ?? "").replace(/^Visit \d+ · /, "");
+  return row?.words ?? "";
 }
 
 /** The parts that only a kind of stage has, or that a gate in any of them adds. */

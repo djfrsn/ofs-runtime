@@ -14,9 +14,11 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { GatherStrip } from "./activity-live.tsx";
+import type { LineFact } from "./line-facts.tsx";
 import "./line-fold.css";
 import { RecordIcon } from "./record-icon.tsx";
 import { scrollerOf } from "./scroller.ts";
+import { Tooltip } from "./tooltip.tsx";
 
 /** How high an open list is before it closes from its end too: its line may be out of sight then. */
 const LONG = 360;
@@ -41,6 +43,10 @@ function useLong(open: boolean, body: RefObject<HTMLDivElement | null>) {
 const isElsewhere = ({ target }: MouseEvent) =>
   target instanceof Element && target.closest("a, [role=tooltip]") !== null;
 
+/** Without words after it the card of its facts describes the line, which an empty attribute would undo. */
+const describedBy = (says: ReactNode, id: string) =>
+  says === undefined ? {} : { "aria-describedby": `${id}-says` };
+
 export function LineFold(props: {
   /** The name of the list, or what there is one of. */
   readonly title: string;
@@ -50,6 +56,8 @@ export function LineFold(props: {
   readonly lead?: ReactNode;
   /** The rest of the line: what is in the list. It holds no button of its own. */
   readonly says?: ReactNode;
+  /** What else is known of it, in a card while the line is pointed at or has the focus. */
+  readonly facts?: readonly LineFact[] | undefined;
   /** Under the line, open or not. */
   readonly always?: ReactNode;
   /** Open at first. */
@@ -89,7 +97,7 @@ export function LineFold(props: {
       type="button"
       aria-expanded={open}
       aria-controls={open ? id : undefined}
-      aria-describedby={props.says === undefined ? undefined : `${id}-says`}
+      {...describedBy(props.says, id)}
       aria-disabled={waits || undefined}
     >
       <RecordIcon name="more" />
@@ -103,6 +111,11 @@ export function LineFold(props: {
       </span>
     </button>
   );
+  const told = (
+    <Tooltip text="" facts={props.facts}>
+      {opener}
+    </Tooltip>
+  );
   const Outline = level === undefined ? undefined : (`h${level}` as const);
   return (
     <div
@@ -111,6 +124,7 @@ export function LineFold(props: {
       data-look={look}
       data-open={open}
       data-cut={props.cut}
+      data-facts={props.facts !== undefined || undefined}
     >
       <div
         className="ofs-line-fold-line"
@@ -121,7 +135,7 @@ export function LineFold(props: {
           setOpen(!open);
         }}
       >
-        {Outline === undefined ? opener : <Outline>{opener}</Outline>}
+        {Outline === undefined ? told : <Outline>{told}</Outline>}
         {props.says !== undefined && (
           <span id={`${id}-says`} className="ofs-line-fold-says">
             {props.says}

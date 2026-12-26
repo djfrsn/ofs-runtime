@@ -205,15 +205,10 @@ export function NowCard({ words }: { readonly words: NowWords }) {
 }
 
 /** The same words but for who does it, on the one line of a row that says that itself. */
-export function NowLine(props: {
-  readonly words: NowWords;
-  /** Said before the state, such as which time the stage is at work. */
-  readonly before?: string | undefined;
-}) {
+export function NowLine(props: { readonly words: NowWords }) {
   const { tone, icon, state, detail, time, now, count } = props.words;
   return (
     <span className="ofs-now-line" data-tone={tone} title={detail}>
-      {props.before && <span className="ofs-now-before">{props.before}</span>}
       <NowIcon name={icon} />
       <b>{state}</b>{" "}
       {now !== undefined && <span className="ofs-now-text">{now}</span>}{" "}

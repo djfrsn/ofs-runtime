@@ -8,7 +8,9 @@ import { useMemo } from "react";
 import { z } from "zod";
 import { isPaused, nowWords } from "../data/doing.ts";
 import { Doing, type StandingTask } from "../data/doing-facts.ts";
+import { nowFacts } from "../data/now-facts.ts";
 import type { Ask } from "../data/reads.ts";
+import type { LineFact } from "../kit/line-facts.tsx";
 import type { NowWords } from "../kit/now.tsx";
 import { useClockTime } from "./clock.ts";
 import { useServices } from "./services.ts";
@@ -98,11 +100,29 @@ export function useWithRunner<
   }, [task, doing]);
 }
 
-/** The state of the task in words: of the newer of the two answers. */
-export function useStanding(task: NamedTask, now: string): NowWords {
+/** The task as the newer of the two answers has it, and the time it is now. */
+function useCurrent(task: NamedTask, now: string) {
   const newer = useNewer(task, now);
   const clock = useClockTime(newer?.now ?? now);
-  if (newer === undefined) return nowWords(task, clock);
+  if (newer === undefined) return { current: task, clock };
   const { status, statusSince, doing } = newer;
-  return nowWords({ ...task, status, statusSince, doing }, clock);
+  return { current: { ...task, status, statusSince, doing }, clock };
+}
+
+/** The state of the task in words: of the newer of the two answers. */
+export function useStanding(task: NamedTask, now: string): NowWords {
+  const { current, clock } = useCurrent(task, now);
+  return nowWords(current, clock);
+}
+
+/** The moment a task is at: its words, and what a line that says only the state leaves out. */
+interface Standing {
+  readonly words: NowWords;
+  readonly facts: readonly LineFact[];
+}
+
+/** The same, with what else is known of the moment, each fact under its label. */
+export function useStandingFacts(task: NamedTask, now: string): Standing {
+  const { current, clock } = useCurrent(task, now);
+  return { words: nowWords(current, clock), facts: nowFacts(current, clock) };
 }

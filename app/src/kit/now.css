@@ -185,12 +185,6 @@
   gap: var(--ofs-space-2);
 }
 
-.ofs-now-before {
-  flex: none;
-  color: var(--ofs-ink-500);
-  white-space: nowrap;
-}
-
 .ofs-now-line > .ofs-now-icon {
   width: var(--ofs-size-now-line-icon);
   height: var(--ofs-size-now-line-icon);

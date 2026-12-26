@@ -15,6 +15,7 @@ import {
   GuaranteeStack,
   GuaranteeTable,
 } from "../../kit/guarantees.tsx";
+import type { LineFact } from "../../kit/line-facts.tsx";
 import type { FactRow } from "../../kit/record.tsx";
 import { useServices } from "../../shell/services.ts";
 import { useNarrow } from "../dashboard/narrow.ts";
@@ -30,6 +31,9 @@ import { StageName } from "../../kit/stage-name.tsx";
 const said = (...words: readonly (string | undefined)[]) =>
   words.filter((one) => one !== undefined);
 
+const capital = (word: string) =>
+  word.slice(0, 1).toUpperCase() + word.slice(1);
+
 /** What a run comes to: the count that matters most, and all of them in two orders. */
 function standing(run: FindingsData) {
   const { kept, broken, unknown, word } = countsOf(run.findings);
@@ -44,7 +48,12 @@ function standing(run: FindingsData) {
     end,
     kept,
     pill: brokenText ?? unknownText ?? keptText ?? nothing,
-    tally: said(keptText, brokenText, unknownText),
+    /** Each under its label, for the card of the line. */
+    counts: [
+      { label: "Kept", value: kept },
+      { label: "Broke", value: broken },
+      { label: capital(word), value: unknown },
+    ].filter(({ value }) => value > 0),
     /** Where the counts stand alone, what broke comes first. */
     alone: said(brokenText, keptText, unknownText),
   };
@@ -144,9 +153,6 @@ function Problem(props: {
   );
 }
 
-const capital = (word: string) =>
-  word.slice(0, 1).toUpperCase() + word.slice(1);
-
 /** What the numbers are of, and that an earlier run is not here. */
 const Foot = ({ run }: { readonly run: FindingsData }) => (
   <GuaranteeFoot>
@@ -182,29 +188,32 @@ export function GuaranteesEntry(props: {
   const { ask } = useServices();
   // Read before the page was drawn, and kept.
   const { data: blueprint } = useQuery(blueprintQuery(ask, task.factory.id));
-  const { end, kept, pill, tally, alone } = standing(run);
+  const { end, kept, pill, counts } = standing(run);
   const [open, setOpen] = useState(props.open);
   const narrow = useNarrow();
   const next =
     end === "kept" ? undefined : nextOf(task, run, blueprint ?? null);
   const rows = rowsOf(run, next);
-  const counts = narrow ? alone : tally;
-  // A check runs when the work of its stage is done; a command stage is the check itself.
-  const place = run.kind === "check" ? "after" : "at";
-  const did = rows.length > 0 ? "checked" : "tried";
+  const did = rows.length > 0 ? "Checked" : "Tried";
+  const facts: LineFact[] = [
+    ...counts,
+    // A check runs when the work of its stage is done; a command stage is the check itself.
+    ...(run.stage === undefined
+      ? []
+      : [
+          {
+            label: `${did} ${run.kind === "check" ? "after" : "at"}`,
+            value: <StageName id={run.stage} />,
+          },
+        ]),
+    { label: "When", value: ago(run.at, now) },
+  ];
   return (
     <Guarantees
       end={end}
       title={`${kept} ${kept === 1 ? "guarantee" : "guarantees"} kept`}
       pill={pill}
-      tally={counts.length === 0 ? undefined : counts.join(" · ")}
-      where={
-        <>
-          {open && rows.length > 0 ? did : capital(did)} {place}{" "}
-          {run.stage !== undefined && <StageName id={run.stage} />} ·{" "}
-          {ago(run.at, now)}
-        </>
-      }
+      facts={facts}
       from={
         <>
           From <Checked run={run} />

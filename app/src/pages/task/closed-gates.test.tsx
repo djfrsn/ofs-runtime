@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cardOf } from "../../kit/card.testing.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { openEarlier } from "./earlier.testing.ts";
@@ -99,12 +100,18 @@ test("the page says of each closed gate that it was not opened, and what decided
   });
   const text = within(list).getAllByText("Not opened");
   expect(text).toHaveLength(2);
-  expect(list.textContent).toContain(
-    "approve-planafter PlanNot opened· the worker decided: a change to the documents alone, with no plan to approve",
-  );
-  expect(list.textContent).toContain(
-    "shipafter ReviewNot opened· test -f needs-a-person exited 1",
-  );
+  expect(list.textContent).toContain("approve-plan Not opened");
+  expect(list.textContent).toContain("ship Not opened");
+  expect(
+    text.map((said) => cardOf(said.closest(".ofs-says-more") ?? said)),
+  ).toEqual([
+    {
+      After: "Plan",
+      "Decided by": "The worker",
+      Reason: "a change to the documents alone, with no plan to approve",
+    },
+    { After: "Review", Command: "test -f needs-a-person", "Exit code": "1" },
+  ]);
   fireEvent.click(screen.getByRole("button", { name: /^3 more stages/ }));
   expect(screen.getByRole("main").textContent).toContain(
     "ship: passed without being openednot opened",

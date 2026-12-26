@@ -273,6 +273,12 @@
   vertical-align: middle;
 }
 
+/* What an agent ran on is a fact like the others: in their weight, on the middle of the line. */
+.ofs-fact-row > dd > .kit-ran-on {
+  font-weight: inherit;
+  vertical-align: middle;
+}
+
 .ofs-record-page-ticket {
   color: var(--ofs-ink-500);
   font: var(--ofs-text-mono-note);

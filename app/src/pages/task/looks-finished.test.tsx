@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cardOf } from "../../kit/card.testing.ts";
 import { firstLines, type MatchFile } from "../../kit/match-lines.tsx";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
@@ -62,9 +63,9 @@ test.each([
   ["looks-finished-cancelled", "not on the target branch"],
   ["looks-finished-long", "3+ lines"],
   ["looks-finished-long", "29 more files differ, not kept with the match."],
-  ["confirmed", "Looked finished: 7c03e9a on main matched 98%"],
+  ["confirmed", "Looked finished"],
   ["confirmed", "41 of the task's 42 changed lines are on main"],
-  ["not-finished", "Not finished: sam said 7c03e9a on main isn't this work"],
+  ["not-finished", "Not finished"],
 ])("%s says: %s", async (state, words) => {
   await open(state);
   expect(said()).toContain(words);
@@ -94,7 +95,13 @@ test("no sends the same commit, and the failed task has its commands again", asy
   const server = await open("looks-finished-refusing");
   await press(NO);
   expect(server.sent).toEqual([["/api/act/task/refuse", { task, commit }]]);
-  expect(said()).toContain("sam said 7c03e9a on main isn't this work");
+  const line = screen.getByText("Not finished").closest(".ofs-says-more");
+  if (line === null) throw new Error("no line");
+  expect(cardOf(line)).toMatchObject({
+    Commit: "7c03e9a",
+    Branch: "main",
+    By: "sam",
+  });
   button(/^Retry/);
 });
 

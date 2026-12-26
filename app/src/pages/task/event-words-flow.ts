@@ -10,6 +10,7 @@ import {
   plain,
   plural,
   quiet,
+  ranOn,
   shortCommit,
   stageOf,
   str,
@@ -20,9 +21,7 @@ import { stageLook } from "./stage-look.ts";
 
 /** An agent as an event names it: its harness and its model. */
 const named = (agent: unknown) =>
-  [str(obj(agent)["harness"]), str(obj(agent)["model"])]
-    .filter(Boolean)
-    .join(" / ");
+  ranOn(str(obj(agent)["harness"]), str(obj(agent)["model"]));
 
 const HOW = new Map([
   ["code", "by a rule"],
@@ -380,13 +379,14 @@ export const SAYS_FLOW = {
     const waits = p["takes"] === undefined;
     return plain(
       waits ? "clock" : "info",
-      waits
-        ? `Waiting: no agent may do the work of ${worker}`
-        : `${worker} runs on ${named(p["takes"])}`,
-      ...quiet(
-        `passed over ${list(p["passed"]).map(named).join(", ")}`,
-        str(p["reason"]),
+      ...(waits
+        ? [`Waiting: no agent may do the work of ${worker}`]
+        : [`${worker} runs on `, named(p["takes"])]),
+      { quiet: " · passed over " },
+      ...list(p["passed"]).flatMap((agent, at) =>
+        at === 0 ? [named(agent)] : [{ quiet: ", " }, named(agent)],
       ),
+      ...quiet(str(p["reason"])),
     );
   },
   "gate.noted": (p) =>

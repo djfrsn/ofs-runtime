@@ -171,6 +171,18 @@ describe("the card of the guarantees, 1440 wide, at the design's sizes", () => {
       await settled(page);
       const closed = await boxOf(page, ".ofs-guarantees");
       expect(closed.height).toBeLessThanOrEqual(40);
+      // Pointing at the words shows the rest of what is known.
+      const card = page.getByRole("tooltip");
+      await page.mouse.move(closed.x + 60, closed.y + closed.height / 2);
+      await card.waitFor();
+      expect(await card.locator("dt").allTextContents()).toEqual([
+        "Kept",
+        "Checked after",
+        "When",
+      ]);
+      await page.screenshot({
+        path: join(SHOTS, "next-guarantees-line-card.png"),
+      });
       // The whole line is the button's.
       await page.mouse.click(closed.x + 60, closed.y + closed.height / 2);
       await page.locator(".ofs-guarantees-table").waitFor();

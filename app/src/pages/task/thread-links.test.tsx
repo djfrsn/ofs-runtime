@@ -67,7 +67,7 @@ test.each([
   ],
   ["failed", "", "Unit tests", 3, /22m: failed, open the thread$/],
 ])(
-  "%s%s: the words and the mark of %s, and its worker's name once it is closed, open the thread",
+  "%s%s: the words and the mark of %s, and the row of its worker, open the thread",
   async (state, search, name, n, words) => {
     const addresses = await open(state, search);
     const [link, talk, ...more] = within(row(name)).getAllByRole("link");
@@ -78,17 +78,12 @@ test.each([
     expect(talk?.getAttribute("href")).toBe(
       `${link?.getAttribute("href")}&conversation=open`,
     );
-    // A stage that was tried more than once lists its attempts, not a name.
-    if (state === "running") {
-      const own = within(list()).getByRole("button", {
-        name: `${name}: running`,
-      });
-      await press(own);
-      const worker = within(list()).getByRole("link", {
-        name: new RegExp(`^${name} worker ?: open the thread$`, "i"),
-      });
-      expect(worker.getAttribute("href")).toBe(link?.getAttribute("href"));
-    }
+    const workers = within(list()).getAllByRole("link", {
+      name: new RegExp(`^Open stage, ${name} worker$`, "i"),
+    });
+    expect(workers.map((one) => one.getAttribute("href"))).toContain(
+      link?.getAttribute("href"),
+    );
     if (link !== undefined) await press(link);
     expect(addresses.current()).toMatch(thread);
     expect(document.querySelector(".ofs-visit-card")).not.toBeNull();

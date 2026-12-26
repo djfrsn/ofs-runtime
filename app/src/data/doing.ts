@@ -23,7 +23,10 @@ const passed = (at: string, now: string) =>
   Math.max(0, Date.parse(now) - Date.parse(at));
 
 /** `8s`, `14m`, `2h`, `3d`: how long something has lasted; nothing for what is no time. */
-function lasted(at: string | undefined, now: string): string | undefined {
+export function lasted(
+  at: string | undefined,
+  now: string,
+): string | undefined {
   if (at === undefined) return undefined;
   const ms = passed(at, now);
   if (Number.isNaN(ms)) return undefined;
@@ -43,10 +46,11 @@ function past(at: string | undefined, now: string): string | undefined {
 const joined = (...parts: readonly (string | undefined)[]) =>
   parts.filter((part) => part).join(" · ") || undefined;
 
-const firstLine = (text: string) => text.trim().split("\n", 1)[0] || undefined;
+export const firstLine = (text: string) =>
+  text.trim().split("\n", 1)[0] || undefined;
 
 /** `14:30`, and with its day when that is another one. */
-function clock(at: string, now: string): string {
+export function clock(at: string, now: string): string {
   const time = timeText(at);
   const [day, hour = ""] = time.split(" ");
   const short = hour.slice(0, 5);
@@ -101,7 +105,8 @@ function againWords(
   };
 }
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const capital = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
 function agentWords(doing: DoingOf<"agent">, now: string): NowWords {
   const { call, round, since: began } = doing;
@@ -152,7 +157,7 @@ function callWords(
 }
 
 /** The checks of its pull request that have ended, of all; nothing while some were not read. */
-function pullCount(pull: NamedPullData | undefined): NowWords["count"] {
+export function pullCount(pull: NamedPullData | undefined): NowWords["count"] {
   const { checks = [], unread = 0 } = pull ?? {};
   if (checks.length === 0 || unread > 0) return undefined;
   const open = new Set(["running", "queued", "expected"]);

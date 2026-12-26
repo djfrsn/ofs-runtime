@@ -437,7 +437,7 @@ test.each([
 
 test("a delivery that met a conflict names the files git could not merge", async () => {
   await open("kind-conflict");
-  expect(part("Summary").textContent).toContain("Update from main · conflict");
+  expect(part("Summary").textContent).toContain("Conflict with main");
   expect(rowsOf("Delivery")).toEqual([
     "Branchofs/t-kinds1 → main",
     "Conflict with main3 files",

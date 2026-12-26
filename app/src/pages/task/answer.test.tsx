@@ -12,6 +12,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cardOf } from "../../kit/card.testing.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { openEarlier } from "./earlier.testing.ts";
@@ -72,7 +73,7 @@ test("an answer is sent with its note, and the gate is answered by what the serv
   expect(screen.getByRole("textbox", { name: /^Message to/ })).toBeDefined();
 });
 
-const row = () => screen.getByRole("button", { name: /^ship approve by sam/ });
+const row = () => screen.getByRole("button", { name: /^ship approve/ });
 const item = () =>
   screen.queryByText("The old index is there until the new one is whole.");
 
@@ -81,13 +82,15 @@ test("the note of an answer is a part of its row: open while it is the newest, a
   expect(row().getAttribute("aria-expanded")).toBe("true");
   expect(item()?.closest("ul")?.children).toHaveLength(2);
   const words = "Keep it to the index. The search page can wait";
-  expect(row().textContent).not.toContain(words);
+  expect(cardOf(row())).toMatchObject({ By: "sam" });
+  expect(cardOf(row())["Note"]).toBeUndefined();
 
   await server.services.send("/api/act/any", "made-up", {});
   await pass();
   openEarlier();
   expect(row().getAttribute("aria-expanded")).toBe("false");
-  expect(row().textContent).toContain(words);
+  expect(row().textContent).not.toContain(words);
+  expect(cardOf(row())["Note"]).toContain(words);
   expect(item()).toBeNull();
 });
 

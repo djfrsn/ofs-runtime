@@ -19,7 +19,7 @@ import {
 
 const runs = (count: number) =>
   Array.from({ length: count }, (_, at) => ({
-    title: `Run ${at + 1} · exit 75 · retry`,
+    title: `Run: ${at + 1}\nResult: Retry`,
     fail: at === 4,
   }));
 
@@ -41,7 +41,7 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
     name: "waiting, with a note",
     draw: (surface) => (
       <StageList label={`A wait, on ${surface}`}>
-        <WaitCard name="land" chip="runtime · wait" state={waits("26m")}>
+        <WaitCard name="land" chip="runtime" state={waits("26m")}>
           <WaitLead note="landing: in the merge queue">
             Runs <code>node land.mjs</code> every 2m until it succeeds.
           </WaitLead>
@@ -65,8 +65,8 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
             last="14:44"
             next="The next run is due at 14:46"
           />
-          <WaitLast title="Last run · 48s ago">
-            <WaitChip end="wait" text="exit 75 · retry" />
+          <WaitLast title="Last ran 48s ago">
+            <WaitChip end="wait" text="Retry" />
             <WaitChip end="done" text="exit 0" />
             <WaitChip end="fail" text="exit 1" />
             <WaitChip end="off" text="the checks it saw" />
@@ -96,11 +96,7 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
     name: "waiting, with no limit and no run yet",
     draw: (surface) => (
       <StageList label={`A wait with no limit, on ${surface}`}>
-        <WaitCard
-          name="wait-for-build"
-          chip="runtime · wait"
-          state={waits("9s")}
-        >
+        <WaitCard name="wait-for-build" chip="runtime" state={waits("9s")}>
           <WaitLead>
             Runs <code>build-ready</code> every 30s until it succeeds.
           </WaitLead>
@@ -125,7 +121,7 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
     name: "long text",
     draw: (surface) => (
       <StageList label={`A wait with long text, on ${surface}`}>
-        <WaitCard name={UNBROKEN} chip="runtime · wait" state={waits("1h 34m")}>
+        <WaitCard name={UNBROKEN} chip="runtime" state={waits("1h 34m")}>
           <WaitLead note={LONG}>
             Runs <code>{UNBROKEN}</code> every 2m until it succeeds.
           </WaitLead>
@@ -136,14 +132,14 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
           </WaitTiles>
           <WaitRuns
             title="Runs"
-            note="40 so far · the last 30 are drawn"
+            note="The last 30 of 40"
             label="40 runs"
             runs={runs(30)}
             first="14:20"
             last="15:44"
             next="The next run is due at 15:49"
           />
-          <WaitLast title="Last run · 1m ago">
+          <WaitLast title="Last ran 1m ago">
             <WaitChip end="wait" text={UNBROKEN} />
           </WaitLast>
           <WaitNote>{LONG}</WaitNote>

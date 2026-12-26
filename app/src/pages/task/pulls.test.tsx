@@ -286,5 +286,5 @@ test("a server without this read: the card says that, and the page is whole", as
   await look("conflict");
   openEarlier();
   expect(checks()).toContain("does not read the forge");
-  expect(main()).toContain("Update from main · conflict");
+  expect(main()).toContain("Conflict with main");
 });

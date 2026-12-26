@@ -1,0 +1,55 @@
+@import "./kit.css";
+
+.ofs-line-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-1);
+  text-align: start;
+  white-space: normal;
+}
+
+.ofs-line-facts > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ofs-space-4);
+}
+
+.ofs-line-facts dt {
+  flex: none;
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-line-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-line-facts code {
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-note-size);
+}
+
+/* Words that say more of themselves: they take the focus for it, over what opens their row. */
+.ofs-says-more {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  /* As high as what a person can press, on a row that is as high as without it. */
+  margin-block: calc(-1 * var(--ofs-space-1));
+  border-radius: var(--ofs-radius-sm);
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-says-more:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-border-width));
+}

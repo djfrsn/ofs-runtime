@@ -1,5 +1,4 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
-import { PlainPill } from "./record.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { StageList } from "./stage-list.tsx";
 import {
@@ -60,7 +59,7 @@ const STEP_IN_STATES: readonly BenchState[] = [
         <StepInLine
           icon="check"
           title="Marked resolved"
-          pill={<PlainPill icon="check" text="Resolved ·" code="c41a9b2" />}
+          facts={[{ label: "Commit", value: <code>c41a9b2</code> }]}
           who={SAM}
           when="2m ago"
         >

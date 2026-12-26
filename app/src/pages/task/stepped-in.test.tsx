@@ -7,6 +7,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cardOf } from "../../kit/card.testing.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { openEarlier } from "./earlier.testing.ts";
@@ -52,12 +53,12 @@ const idsOf = (task: TaskData) =>
   );
 
 test.each([
-  ["step-in-one", "Reran its checksSby sam · 20m agonpm test, lint and e2e"],
+  ["step-in-one", "Reran its checksBySsamWhen20m agonpm test, lint and e2e"],
   ["step-in-one", "Stepped in1 · sam"],
   ["step-in-delegate", "Changed the machine's config"],
-  ["step-in-delegate", "Retried the taskby foreman-bot for sam · 9m ago"],
-  ["step-in-cancelled", "Cancelled the taskby foreman-bot for sam · 20m ago"],
-  ["step-in-note", "NoteRby release-desk · 10m agoTried it on a copy"],
+  ["step-in-delegate", "Retried the taskByforeman-bot for samWhen9m ago"],
+  ["step-in-cancelled", "Cancelled the taskByforeman-bot for samWhen20m ago"],
+  ["step-in-note", "NoteByRrelease-deskWhen10m agoTried it on a copy"],
   ["step-in-note", "Stepped inNone · 1 note"],
   [
     "finished-by-hand",
@@ -92,15 +93,17 @@ test.each([
   expect(main()).toContain(words);
 });
 
-test("a note is one line with who left it, when and its first words, and opens to all of them", async () => {
+test("a note is one line, with who left it, when and its first words in its card, and opens to all of them", async () => {
   await open("step-in-note");
   openEarlier();
   const note = screen.getByRole("button", { name: "Note" });
   expect(note.getAttribute("aria-expanded")).toBe("false");
   expect(document.querySelector(".ofs-step-in-words")).toBeNull();
-  expect(note.closest("li")?.textContent).toContain(
-    "by release-desk · 10m agoTried it on a copy",
-  );
+  expect(note.closest("li")?.textContent).toBe("Note");
+  const card = cardOf(note);
+  expect(card["By"]).toContain("release-desk");
+  expect(card["When"]).toBe("10m ago");
+  expect(card["Words"]).toContain("Tried it on a copy");
   fireEvent.click(note);
   expect(document.querySelector(".ofs-step-in-words")?.textContent).toContain(
     "Tried it on a copy",
@@ -166,6 +169,10 @@ test("a task nobody stepped into shows nothing of it", async () => {
 
 test("what was left is drawn as text, never as markup", async () => {
   await open("step-in-long");
+  for (const line of document.querySelectorAll(
+    '.ofs-step-in button[aria-expanded="false"]',
+  ))
+    fireEvent.click(line);
   expect(document.querySelector(".ofs-step-in b b, .ofs-step-in strong")).toBe(
     null,
   );

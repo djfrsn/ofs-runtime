@@ -17,6 +17,7 @@ import { doerOf } from "../../data/who.ts";
 import { Button, ButtonLink } from "../../kit/button.tsx";
 import { timeText } from "../../kit/format.ts";
 import { ActRefused, NotBuiltButton } from "../../kit/gate-card.tsx";
+import type { LineFact } from "../../kit/line-facts.tsx";
 import {
   MatchAlone,
   MatchCheck,
@@ -417,19 +418,30 @@ export function NearMatchRow(props: {
   readonly now: string;
 }) {
   const { step, now } = props;
-  const code = <code>{shortCommit(step.commit)}</code>;
-  const time = { when: ago(step.at, now), at: timeText(step.at) };
-  if (step.kind === "found")
-    return (
-      <MatchRow good {...time}>
-        Looked finished: {code} on {branchOf(step)} matched {percentOf(step)}%
-      </MatchRow>
-    );
-  const who = doerOf({ ...step, by: step.by ?? "human" }).words;
+  const found = step.kind === "found";
+  const facts: LineFact[] = [
+    { label: "Commit", value: <code>{shortCommit(step.commit)}</code> },
+    { label: "Branch", value: branchOf(step) },
+    found
+      ? { label: "Match", value: `${percentOf(step)}%` }
+      : {
+          label: "By",
+          value: doerOf({ ...step, by: step.by ?? "human" }).words,
+        },
+    ...(found || step.note === undefined
+      ? []
+      : [{ label: "Note", value: step.note }]),
+    {
+      label: "When",
+      value: <span title={timeText(step.at)}>{ago(step.at, now)}</span>,
+    },
+  ];
   return (
-    <MatchRow good={false} note={step.note} {...time}>
-      Not finished: {who} said {code} on {branchOf(step)} isn't this work
-    </MatchRow>
+    <MatchRow
+      good={found}
+      text={found ? "Looked finished" : "Not finished"}
+      facts={facts}
+    />
   );
 }
 

@@ -4,12 +4,17 @@
  * course draws, a review says its verdict in its stage's row and has no body of its own, and a
  * task with more than one review has a line over each. Without a course no row changes.
  */
+import type { LineFact } from "../../kit/line-facts.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CourseVisitData, ReviewData } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
 import { riskOf } from "./risk-words.ts";
 import type { Entry } from "./rows.ts";
 import { ago } from "./words.ts";
+
+/** The small steps that came after a visit, for the card of its row. */
+export const followedFacts = (names: string | undefined): LineFact[] =>
+  names === undefined ? [] : [{ label: "Followed by", value: names }];
 
 /** A visit of the course as a row of what happened, with what the rows around it said. */
 export type CoursePart = CourseVisitData & {
@@ -19,9 +24,9 @@ export type CoursePart = CourseVisitData & {
   readonly row?: {
     readonly end: StageEnd;
     readonly words: string;
-    readonly live?: { readonly before: string };
+    readonly live?: true;
   };
-  /** The small steps after it that have no row of their own: `then Label` (`small-steps.ts`). */
+  /** The names of the small steps after it that have no row of their own (`small-steps.ts`). */
   readonly followedBy?: string;
   /** When the visit began, in words, for the line over a review. */
   readonly when?: string;
@@ -31,16 +36,11 @@ export type CoursePart = CourseVisitData & {
 
 type CourseEntry = Extract<Entry, { kind: "course" }>;
 
-const plural = (count: number, one: string) =>
-  `${count} ${one}${count === 1 ? "" : "s"}`;
-
 /** What a review came to, for the row of its stage; nothing while it has no verdict. */
 export function reviewWords(review: ReviewData): string | undefined {
   if (review.skipped !== undefined) return "Review skipped";
   if (review.verdict === undefined) return undefined;
-  const verdict =
-    review.verdict === "approved" ? "Approved" : "Changes requested";
-  return `${verdict} · ${plural(review.findings.length, "finding")}`;
+  return review.verdict === "approved" ? "Approved" : "Changes requested";
 }
 
 /** The runtime worked the visit itself: no agent's row stands for it. */
@@ -75,6 +75,22 @@ const numbered = (entry: Entry): entry is Numbered =>
 
 type Row = NonNullable<CoursePart["row"]>;
 
+/** The row of a stage that reviewed: its verdict, with how many findings there were in its card. */
+function withReview(
+  entry: Extract<Numbered, { kind: "stage" }>,
+  review: NonNullable<CourseVisitData["review"]>,
+): Entry {
+  const words = entry.end === "done" ? reviewWords(review) : undefined;
+  if (words === undefined) return { ...entry, reviewed: true };
+  const risk = riskOf(review);
+  const found: LineFact[] =
+    review.skipped === undefined
+      ? [{ label: "Findings", value: (review.findings ?? []).length }]
+      : [];
+  const facts = [...(entry.facts ?? []), ...found];
+  return { ...entry, reviewed: true, words, facts, ...(risk && { risk }) };
+}
+
 /**
  * A row of a visit that has a course, as it stands with it: the runtime's own visit keeps only the
  * line over it, reworded, and its stage's row is kept for the course; a review's row says its verdict.
@@ -87,7 +103,7 @@ function withCourse(
   const runtime = byRuntime(visit);
   if (entry.kind === "worked")
     return runtime
-      ? { ...entry, text: entry.text.replace(/^Worked for /, "Runtime · ") }
+      ? { ...entry, text: entry.text.replace(/^Worked/, "Runtime worked") }
       : entry;
   if (entry.kind === "workers") return runtime ? undefined : entry;
   if (runtime) {
@@ -95,15 +111,7 @@ function withCourse(
     keep({ end, words, ...(live && { live }) });
     return undefined;
   }
-  const said =
-    entry.end === "done" && visit.review !== undefined
-      ? reviewWords(visit.review)
-      : undefined;
-  const again = /^Visit \d+ · /.exec(entry.words)?.[0] ?? "";
-  const reviewed = visit.review !== undefined && { reviewed: true as const };
-  if (said === undefined) return { ...entry, ...reviewed };
-  const risk = visit.review && riskOf(visit.review);
-  return { ...entry, ...reviewed, words: again + said, ...(risk && { risk }) };
+  return visit.review === undefined ? entry : withReview(entry, visit.review);
 }
 
 /** The visits of the course by their number, and the last row of each, after which its course stands. */

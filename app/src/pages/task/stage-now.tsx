@@ -1,39 +1,51 @@
-/** What happens in the stage a task is at, in the words its card in the list has. */
+/**
+ * What the row of a stage says: one thing, and in its card the rest, each under a label. A stage
+ * that is at work says the state of the task, in the word its card in the list has.
+ */
 import type { ReactNode } from "react";
+import type { LineFact } from "../../kit/line-facts.tsx";
 import { NowLine } from "../../kit/now.tsx";
-import { stageName } from "../../kit/stage-words.ts";
-import { useStanding } from "../../shell/standing.ts";
+import { useStanding, useStandingFacts } from "../../shell/standing.ts";
 import type { TaskData } from "./reads.ts";
 
-export function StageNow(props: {
-  readonly task: TaskData;
-  readonly now: string;
-  /** Said before them: that the stage was at work before. */
-  readonly before: string;
-}) {
-  const { task, now, before } = props;
-  const words = useStanding(task, now);
-  // Its row begins with the stage's name.
-  const named = task.stage !== undefined && words.now === stageName(task.stage);
-  return (
-    <NowLine
-      before={before}
-      words={named ? { ...words, now: undefined } : words}
-    />
-  );
+/** The words of a row, and what stands in their card. */
+export interface RowSaid {
+  readonly words: ReactNode;
+  readonly facts: readonly LineFact[];
 }
 
-/** What the row of a stage says: the state of the task while the stage is at work, else its words. */
-export function StageSays(props: {
-  readonly live: { readonly before: string } | undefined;
+interface StageSaysProps {
+  /** The task is at work in the stage: what happens now stands in place of its words. */
+  readonly live: boolean;
   readonly task: TaskData;
   readonly now: string;
-  readonly children: ReactNode;
-}) {
-  const { live, task, now, children } = props;
-  return live === undefined ? (
-    children
-  ) : (
-    <StageNow task={task} now={now} before={live.before} />
-  );
+  readonly said: {
+    readonly words: ReactNode;
+    readonly facts?: readonly LineFact[] | undefined;
+  };
+  /** Draws the row with what it says. */
+  readonly children: (said: RowSaid) => ReactNode;
 }
+
+function Live({ task, now, said, children }: StageSaysProps) {
+  const { words, facts } = useStandingFacts(task, now);
+  // What waits on a person is asked on the line itself.
+  const asks = words.tone === "you";
+  const line = asks ? words : { ...words, now: undefined, count: undefined };
+  return children({
+    words: <NowLine words={line} />,
+    facts: [...facts, ...(said.facts ?? [])],
+  });
+}
+
+export function StageSays(props: StageSaysProps) {
+  if (props.live) return <Live {...props} />;
+  const { words, facts = [] } = props.said;
+  return props.children({ words, facts });
+}
+
+/** All that is said of the task at this moment, on the stage's own page, which has the room for it. */
+export const StageNow = (props: {
+  readonly task: TaskData;
+  readonly now: string;
+}) => <NowLine words={useStanding(props.task, props.now)} />;

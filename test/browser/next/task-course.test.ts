@@ -24,7 +24,7 @@ const { on } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["delivered", /Completed in 1m · opened PR #132[\s\S]*2 of 3 passed/],
+  ["delivered", /Opened PR #132[\s\S]*2 of 3 passed/],
   ["delivery-failed", /Delivery failed/],
   ["conflict", /Not delivered[\s\S]*2 files with main/],
   ["review-loop", /Review round 2[\s\S]*Review skipped/],
@@ -95,7 +95,7 @@ describe("every state of what a task's stages did", () => {
 
 describe("when the stream breaks and returns", () => {
   it.each([
-    ["delivered", /opened PR #132/],
+    ["delivered", /Opened PR #132/],
     ["review-loop", /Review round 2/],
     ["landing", /landing: in the merge queue/],
   ] as const)(

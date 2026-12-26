@@ -90,7 +90,7 @@ function Opens() {
         end="kept"
         title="1 guarantee kept"
         pill="1 kept"
-        where="Checked"
+        facts={[{ label: "When", value: "3m ago" }]}
         from="From check guarantees"
         open={open}
         onOpenChange={setOpen}

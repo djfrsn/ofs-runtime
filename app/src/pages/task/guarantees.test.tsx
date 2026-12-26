@@ -59,9 +59,9 @@ const main = () => said(screen.getByRole("main"));
 const opener = () => screen.getByRole("button", { name: "Each guarantee" });
 
 test.each([
-  ["guarantees-kept", "6 guarantees keptChecked after Implement · 31m ago"],
+  ["guarantees-kept", "6 guarantees kept"],
   ["guarantees-kept", "Guarantees6 kept"],
-  ["guarantees-broken", "Guarantees1 broke5 kept · 1 broke · checked after"],
+  ["guarantees-broken", "Guarantees1 broke"],
   ["guarantees-broken", "From check guarantees"],
   ["guarantees-broken", "53 ms is 10 ms over the limit"],
   [
@@ -70,7 +70,6 @@ test.each([
   ],
   ["guarantees-broken", "Before is commit 1a2b3c4, which"],
   ["guarantees-broken", "Guarantees1 broke · 5 kept"],
-  ["guarantees-sent-back", "checked at Unit tests"],
   ["guarantees-sent-back", "From stage Unit tests"],
   ["guarantees-sent-back", "Sent back to Implement. Visit 2 of 3."],
   [
@@ -78,7 +77,7 @@ test.each([
     "The task waits on a person at the gate visit-limit, below.",
   ],
   ["guarantees-limit", "This is the last of 3 checks."],
-  ["guarantees-unmeasured", "Guarantees1 not measured5 kept · 1 not measured"],
+  ["guarantees-unmeasured", "Guarantees1 not measured"],
   ["guarantees-unmeasured", "The task went on to Review."],
   ["guarantees-nothing", "must have the key 'says'"],
   ["guarantees-nothing", "What happens nextThe task failed."],

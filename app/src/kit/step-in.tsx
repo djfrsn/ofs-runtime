@@ -1,11 +1,15 @@
 /**
  * What somebody did to a record from outside, as a card among the rows of what happened
- * (`StageList`): what it was, who did it and when, and, opened, the words they left. Every text is drawn as
- * plain text: it comes from a log anybody may have written to.
+ * (`StageList`): what it was; who did it and when are in its card, and under it once it is opened,
+ * with the words they left. Every text is drawn as plain text: it comes from a log anybody may have
+ * written to.
  */
 import type { ReactNode } from "react";
+import { firstWords } from "./first-words.ts";
+import { type LineFact, LineFacts } from "./line-facts.tsx";
 import { LineFold } from "./line-fold.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { SaysMore } from "./says-more.tsx";
 import "./step-in.css";
 
 /** What kind of doer stands behind a name: only a person has a letter. */
@@ -73,20 +77,21 @@ export const StepInLine = (props: {
   readonly title: string;
   /** It settled the record: its tile is green. */
   readonly good?: boolean;
-  /** The state it gave the record, as a pill: `PlainPill`. */
-  readonly pill?: ReactNode;
   readonly who: { readonly kind: FaceKind; readonly words: string };
   readonly when: string;
   /** The whole time, for the title of `when`. */
   readonly at?: string;
-  /** The words that were left, of which the closed line has the first. */
+  /** What else is known of it, as the commit it is about. */
+  readonly facts?: readonly LineFact[];
+  /** The words that were left, of which the card has the first. */
   readonly first?: string | undefined;
   /** Open at first. */
   readonly open?: boolean;
   /** What the line opens to. Without it there is nothing to open. */
   readonly children?: ReactNode;
 }) => {
-  const { icon, title, good, pill, who, when, at, first, children } = props;
+  const { icon, title, good, who, when, at, first, children } = props;
+  const { facts = [] } = props;
   const open = props.open === true;
   const tile = (
     <span
@@ -96,30 +101,41 @@ export const StepInLine = (props: {
       <RecordIcon name={icon} />
     </span>
   );
-  const says = (
-    <>
-      {pill}
-      <span className="ofs-step-in-who">
-        <Face kind={who.kind} name={who.words} />
-        <span title={at}>
-          by {who.words} · {when}
+  const known: readonly LineFact[] = [
+    {
+      label: "By",
+      value: (
+        <span className="ofs-step-in-who">
+          <Face kind={who.kind} name={who.words} />
+          <span>{who.words}</span>
         </span>
-      </span>
-      {first !== undefined && (
-        <span className="ofs-step-in-first">{first}</span>
-      )}
-    </>
-  );
+      ),
+    },
+    { label: "When", value: <span title={at}>{when}</span> },
+    ...facts,
+  ];
+  const card =
+    first === undefined
+      ? known
+      : [...known, { label: "Words", value: firstWords(first) }];
   return (
     <li className="ofs-step-in">
       {children === undefined ? (
         <div className="ofs-step-in-head">
-          {tile}
-          <b>{title}</b>
-          {says}
+          <SaysMore facts={card}>
+            {tile}
+            <b>{title}</b>
+          </SaysMore>
         </div>
       ) : (
-        <LineFold look="card" lead={tile} title={title} says={says} open={open}>
+        <LineFold
+          look="card"
+          lead={tile}
+          title={title}
+          facts={card}
+          open={open}
+        >
+          <LineFacts facts={known} />
           {children}
         </LineFold>
       )}

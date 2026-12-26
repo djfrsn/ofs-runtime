@@ -46,7 +46,7 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-step-in-head > b {
+.ofs-step-in-head b {
   min-width: 0;
   color: var(--ofs-ink-900);
   font-weight: var(--ofs-text-label-weight);
@@ -64,19 +64,6 @@
 
 .ofs-step-in-who > span:last-child {
   min-width: 0;
-}
-
-/* The first of the words that were left, as many as the line has room for, until it is open. */
-.ofs-step-in-first {
-  overflow: hidden;
-  min-width: 0;
-  flex: 1 1 var(--ofs-size-step-in-first);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ofs-line-fold[data-open="true"] .ofs-step-in-first {
-  display: none;
 }
 
 /* Who did it: the first letter of a person's name, or the mark of what is no person. */

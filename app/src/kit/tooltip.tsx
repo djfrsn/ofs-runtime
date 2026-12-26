@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type LineFact, LineFacts } from "./line-facts.tsx";
 import "./tooltip.css";
 
 /** From a card to what it stands under, with the room every popup keeps. */
@@ -15,10 +16,10 @@ const CARD_GAP = 8;
 /** Over or beside its control; a card hangs from the start of what it stands under. */
 const placed = (
   side: "top" | "right" | "bottom",
-  title: string | undefined,
+  card: boolean,
   under: RefObject<HTMLElement | null> | undefined,
 ) => ({
-  ...(title === undefined
+  ...(!card
     ? { side }
     : {
         side: "bottom" as const,
@@ -33,6 +34,23 @@ const Heading = ({ title }: { readonly title: string | undefined }) =>
   title === undefined ? null : (
     <span className="kit-tooltip-title">{title}</span>
   );
+
+/** What the popup says: words, labelled facts, or both. */
+const Said = (props: {
+  readonly title: string | undefined;
+  readonly text: string;
+  readonly facts: readonly LineFact[];
+  readonly note: string | undefined;
+}) => (
+  <>
+    <Heading title={props.title} />
+    {props.text}
+    {props.facts.length > 0 && <LineFacts facts={props.facts} />}
+    {props.note !== undefined && (
+      <span className="kit-tooltip-note">{props.note}</span>
+    )}
+  </>
+);
 
 export function Tooltip(props: {
   /** Never the only place something is said: a finger cannot hover. */
@@ -64,15 +82,19 @@ export function Tooltip(props: {
   readonly title?: string;
   /** Under the words of a card, quieter: why it says them. */
   readonly note?: string;
+  /** Each a label with its value, under the words or without any: a small card too. */
+  readonly facts?: readonly LineFact[] | undefined;
   readonly under?: RefObject<HTMLElement | null>;
 }) {
-  const { text, children, open = false } = props;
+  const { text, children } = props;
   const { side = "top", disabled = false, stays = false, title, when } = props;
+  const { facts = [] } = props;
+  const card = title !== undefined || facts.length > 0;
   const [shown, setShown] = useState(false);
   const id = useId();
   const place = useRef<HTMLSpanElement>(null);
-  if (text.trim() === "") return children;
-  const visible = !disabled && (open || shown);
+  if (text.trim() === "" && facts.length === 0) return children;
+  const visible = !disabled && (props.open === true || shown);
   return (
     <Base.Root
       open={visible}
@@ -100,19 +122,15 @@ export function Tooltip(props: {
         <Base.Positioner
           className="kit-place"
           positionMethod="fixed"
-          {...placed(side, title, props.under)}
+          {...placed(side, card, props.under)}
         >
           <Base.Popup
             id={id}
             role="tooltip"
             className="kit-popup kit-tooltip"
-            data-look={title === undefined ? undefined : "card"}
+            data-look={card ? "card" : undefined}
           >
-            <Heading title={title} />
-            {text}
-            {props.note !== undefined && (
-              <span className="kit-tooltip-note">{props.note}</span>
-            )}
+            <Said title={title} text={text} facts={facts} note={props.note} />
           </Base.Popup>
         </Base.Positioner>
       </Base.Portal>

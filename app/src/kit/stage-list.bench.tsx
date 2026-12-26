@@ -1,6 +1,5 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
-import { PlainPill } from "./record.tsx";
 import {
   AttemptLine,
   EventLine,
@@ -13,8 +12,8 @@ import {
   StartingCard,
   StartingLine,
   WorkedFor,
-  WorkerLine,
 } from "./stage-list.tsx";
+import { WorkerRow, WorkersFold } from "./stage-workers.tsx";
 import { BlockPerson, StageBlock } from "./stage-open.tsx";
 import { StepInLine, StepInWords } from "./step-in.tsx";
 import { StageName } from "./stage-name.tsx";
@@ -43,6 +42,12 @@ const ANSWERED = (
 const nothing = () => undefined;
 const THREAD = "/workbench?section=stage-list";
 
+/** What an answered gate keeps for its card. */
+const BY_SAM = [
+  { label: "By", value: "sam" },
+  { label: "Answered", value: "12m ago" },
+];
+
 const STAGE_LIST_STATES: readonly BenchState[] = [
   {
     name: "every row",
@@ -51,14 +56,9 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <WorkedFor text="Worked for 4m 2s" />
         <StageRow name="plan" words="Completed in 4m 2s" end="done" />
         <StageWorkers label="Workers of the stage">
-          <WorkerLine
-            name="planner"
-            text="claude / sonnet · 2 turns"
-            end="done"
-            to={THREAD}
-          />
+          <WorkerRow name="planner" end="done" to={THREAD} />
         </StageWorkers>
-        <GateLine name="approve-plan" answer="approve" by="by sam · 12m ago" />
+        <GateLine name="approve-plan" answer="approve" facts={BY_SAM} />
         <StageRow
           name="implement"
           words="Running for 8m"
@@ -69,11 +69,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <StageRow name="review" words="Waiting on you · 2m" end="wait" />
         <StageRow name="check" words="Failed after 3m" end="fail" />
         <StageWorkers label="Workers of the stage">
-          <WorkerLine
-            name="checker"
-            text="check unit-tests failed"
-            end="fail"
-          />
+          <WorkerRow name="checker" end="fail" to={THREAD} />
         </StageWorkers>
         <StageRow name="hold" words="Held before visit 1" end="held" />
         <StageRow name="stop" words="Cancelled after 1m" end="stopped" />
@@ -90,7 +86,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <GateLine
           name="approve-plan"
           answer="approve"
-          by="by sam · 1h 4m ago"
+          facts={BY_SAM}
           note={NOTE_TEXT}
         >
           {ANSWERED}
@@ -98,7 +94,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <GateLine
           name="ship"
           answer="approve"
-          by="by sam · just now"
+          facts={BY_SAM}
           note={NOTE_TEXT}
           newest
         >
@@ -113,7 +109,8 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
       <StageList label={`Attempts, on ${surface}`}>
         <StageRow
           name="security-check"
-          words="Failed after 2 attempts · 9m"
+          words="Failed after 9m"
+          facts={[{ label: "Attempts", value: 2 }]}
           end="fail"
           look={{ icon: "security", hue: "security" }}
         />
@@ -133,7 +130,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <StepInLine
           icon="check"
           title="Marked resolved"
-          pill={<PlainPill icon="check" text="Resolved ·" code="c41a9b2" />}
+          facts={[{ label: "Commit", value: <code>c41a9b2</code> }]}
           who={{ kind: "person", words: "sam" }}
           when="2m ago"
         >
@@ -169,12 +166,33 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "one worker, and three",
+    draw: (surface) => (
+      <StageList label={`Workers, on ${surface}`}>
+        <StageRow name="implement" visit={2} words="Running for 8m" end="run" />
+        <StageWorkers label="The worker of the stage">
+          <WorkerRow name="implementer" end="run" to={THREAD} />
+        </StageWorkers>
+        <StageRow name="review" words="Failed after 3m" end="fail" />
+        <StageWorkers label="The workers of the review">
+          <WorkersFold count={3}>
+            <WorkerRow name="reviewer" end="done" to={THREAD} />
+            <WorkerRow name="security-reviewer" end="fail" to={THREAD} />
+            <WorkerRow name="docs-reviewer" end="paused" to={THREAD} />
+          </WorkersFold>
+        </StageWorkers>
+      </StageList>
+    ),
+  },
+  {
     name: "a stage that was opened",
     draw: (surface) => (
       <StageList label={`An opened stage, on ${surface}`}>
         <StageRow
           name="implement"
-          words="Completed in 4m 2s · then Note change"
+          words="Completed in 4m 2s"
+          facts={[{ label: "Followed by", value: "Note change" }]}
+          visit={2}
           end="done"
           to={THREAD}
           talk={THREAD}
@@ -197,7 +215,12 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
   },
   {
     name: "completed",
-    draw: () => <StageStrip text="Completed in 58m" more="· 5 stages" />,
+    draw: () => (
+      <StageStrip
+        text="Completed in 58m"
+        facts={[{ label: "Stages", value: 5 }]}
+      />
+    ),
   },
   {
     name: "long text",
@@ -206,10 +229,10 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <WorkedFor text={LONG} />
         <StageRow name={UNBROKEN} words="Completed in 4m" end="done" />
         <StageWorkers label={LONG}>
-          <WorkerLine name={UNBROKEN} text={LONG} end="done" />
+          <WorkerRow name={UNBROKEN} end="done" to={THREAD} />
         </StageWorkers>
-        <GateLine name={UNBROKEN} answer={LONG} by="by sam" />
-        <GateLine name={UNBROKEN} answer="approve" by="by sam" note={LONG}>
+        <GateLine name={UNBROKEN} answer={LONG} facts={BY_SAM} />
+        <GateLine name={UNBROKEN} answer="approve" facts={BY_SAM} note={LONG}>
           {LONG}
         </GateLine>
         <EventLine icon="cross" text={LONG} fail from={UNBROKEN} />

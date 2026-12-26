@@ -173,14 +173,14 @@ test("a gate an answer approved ahead is listed as that, once, and leads to the 
   await open("at-checkpoint");
   openEarlier();
   expect(lines()).toEqual([
-    "Passed checkpointbuilt· kept going: the answer at approve-plan sent it to reviewed",
-    "shipPre-approvedby the answer at approve-plan · task to reviewedShow the answer that approved ship",
+    "Passed checkpoint built",
+    "ship Pre-approvedShow the answer that approved ship",
   ]);
   // The row of an answer is somebody's: only the gate that was answered by a person has one.
   const listed = screen.getByRole("list", {
     name: "What happened, stage by stage",
   }).textContent;
-  expect(listed).toContain("approve-plan approve by sam");
+  expect(listed).toContain("approve-plan approve");
   expect(listed).not.toContain("ship approve");
   const link = screen.getByRole("link", {
     name: "Show the answer that approved ship",

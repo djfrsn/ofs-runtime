@@ -11,6 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cardOf } from "../../kit/card.testing.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { openEarlier } from "./earlier.testing.ts";
@@ -168,11 +169,14 @@ test("a press on a step goes back to the timeline from another tab", async () =>
   expect(rows()).toContain("Plan open");
 });
 
-test("a step without an agent that succeeded at once is no row, and the row before it names it", async () => {
+test("a step without an agent that succeeded at once is no row, and the card of the row before it names it", async () => {
   await open("path-sent-back");
   openEarlier();
   expect(rows()).not.toContain("Note change");
-  expect(timeline().textContent).toContain("then Note change");
+  const cards = [
+    ...timeline().querySelectorAll(".ofs-stage-said, .ofs-says-more"),
+  ].map((line) => cardOf(line)["Followed by"]);
+  expect(cards).toContain("Note change");
 });
 
 test("the card's title alone leads to the whole blueprint", async () => {

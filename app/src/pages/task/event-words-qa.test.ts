@@ -15,8 +15,8 @@ test("a task that checks says what it was asked and who does it", () => {
     role: "qa",
     independence: "different-family",
   };
-  expect(said("qa.assigned", chosen)).toMatch(
-    /^Checker codex · .* · role qa · different-family$/,
+  expect(said("qa.assigned", chosen)).toBe(
+    "Checker Codex, acme/strong · role qa · different-family",
   );
 });
 

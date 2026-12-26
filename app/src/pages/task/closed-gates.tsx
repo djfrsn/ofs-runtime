@@ -4,9 +4,9 @@
  * it, is read as one that names none, so the page of a task is the same page without it.
  */
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import type { LineFact } from "../../kit/line-facts.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { TaskData } from "./reads.ts";
 import type { Source } from "./rows.ts";
@@ -61,23 +61,22 @@ export function useClosedGates(task: TaskData): readonly ClosedGateData[] {
   return useQuery(closedGatesQuery(ask, task.factory.id, task.id)).data ?? NONE;
 }
 
-/** What kept a gate closed, in the words after "Not opened". */
-export function closedHow(gate: ClosedGateData): ReactNode {
-  if (gate.how === "model")
-    return gate.reason === undefined || gate.reason.trim() === ""
-      ? "the worker decided that no person is needed"
-      : `the worker decided: ${gate.reason}`;
-  const ended =
-    gate.exitCode === null || gate.exitCode === undefined
-      ? "did not exit"
-      : `exited ${gate.exitCode}`;
-  return gate.command === undefined ? (
-    `its command ${ended}`
-  ) : (
-    <>
-      <code>{gate.command}</code> {ended}
-    </>
-  );
+/** What kept a gate closed: the worker's reason, or the command and how it ended. */
+export function closedHow(gate: ClosedGateData): readonly LineFact[] {
+  if (gate.how === "model") {
+    const reason = gate.reason?.trim();
+    return [
+      { label: "Decided by", value: "The worker" },
+      { label: "Reason", value: reason || "No person is needed" },
+    ];
+  }
+  const { command, exitCode } = gate;
+  return [
+    ...(command === undefined
+      ? []
+      : [{ label: "Command", value: <code>{command}</code> }]),
+    { label: "Exit code", value: exitCode ?? "None" },
+  ];
 }
 
 /** The rows of the gates that stayed closed, each at the time it was decided. */

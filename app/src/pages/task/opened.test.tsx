@@ -72,7 +72,12 @@ const blocks = () => [
 ];
 
 function blockAfter(row: Element | null, name: string) {
-  const block = row?.nextElementSibling;
+  // Between the row of the stage and the block stand its workers.
+  const workers = row?.nextElementSibling;
+  const block =
+    workers?.querySelector(".ofs-stage-worker") == null
+      ? workers
+      : workers.nextElementSibling;
   if (!(block instanceof HTMLElement) || !block.matches(".ofs-block-row"))
     throw new Error(`nothing under ${name}`);
   return block;
@@ -174,10 +179,18 @@ test("a person's answer: the question, the answer, the note, and who gave it", a
     order: [LINK, LEAD, FACTS, BY],
   };
   expect(said(await opened("Nod"))).toEqual(answer);
-  // The row of the gate opens to the same.
+  // The row of the gate opens to the same, under when it was answered and how long it waited.
   fireEvent.click(within(list()).getByRole("button", { name: /^blessing/ }));
   const gate = document.querySelector<HTMLElement>(".ofs-stage-gate-more");
   if (gate === null) throw new Error("the gate did not open");
+  const block = gate.querySelector<HTMLElement>(".ofs-block");
+  if (block?.parentElement == null) throw new Error("no block");
+  const own = [...gate.querySelectorAll(".ofs-line-facts dt")];
+  expect(own.map(({ textContent }) => textContent)).toEqual([
+    "Answered",
+    "Waited",
+  ]);
+  gate.querySelector(".ofs-line-facts")?.remove();
   expect(said(gate)).toEqual(answer);
 });
 
@@ -279,7 +292,7 @@ test("a worker is its icon, which says its name on focus and opens the page; one
 test("the message box and the closed row of a stage name a worker in words", async () => {
   await open("opened-kinds");
   const line = list().querySelector(".ofs-stage-worker");
-  expect(line?.querySelector("code")?.textContent).toMatch(/^Lifecycle worker/);
+  expect(line?.querySelector("a")?.textContent).toMatch(/^Lifecycle worker/);
   // The task has ended, and its box still says whom a message would have gone to.
   const box = screen.getByRole("region", { name: /^Reply to/ });
   expect(box.getAttribute("aria-label")).toBe("Reply to Gaze worker");

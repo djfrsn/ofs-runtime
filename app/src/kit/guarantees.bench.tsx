@@ -11,6 +11,7 @@ import {
   GuaranteeStack,
   GuaranteeTable,
 } from "./guarantees.tsx";
+import type { LineFact } from "./line-facts.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { StageList } from "./stage-list.tsx";
 
@@ -125,7 +126,7 @@ function Checked(props: {
   readonly surface: string;
   readonly end: GuaranteeEnd;
   readonly pill: string;
-  readonly tally?: string;
+  readonly counts?: readonly LineFact[];
   readonly rows: readonly GuaranteeRow[];
   readonly closed?: boolean;
   readonly stacked?: boolean;
@@ -137,12 +138,11 @@ function Checked(props: {
         end={props.end}
         title="2 guarantees kept"
         pill={props.pill}
-        tally={props.tally}
-        where={
-          <>
-            {open ? "checked" : "Checked"} after <code>implement</code> · 3m ago
-          </>
-        }
+        facts={[
+          ...(props.counts ?? []),
+          { label: "Checked after", value: <code>implement</code> },
+          { label: "When", value: "3m ago" },
+        ]}
         from={
           <>
             From <code>check guarantees</code>
@@ -190,7 +190,7 @@ const STATES: readonly BenchState[] = [
         surface={`open ${surface}`}
         end="kept"
         pill="2 kept"
-        tally="2 kept"
+        counts={[{ label: "Kept", value: 2 }]}
         rows={[KEPT, PASSED]}
       />
     ),
@@ -202,7 +202,10 @@ const STATES: readonly BenchState[] = [
         surface={surface}
         end="broken"
         pill="1 broke"
-        tally="2 kept · 1 broke"
+        counts={[
+          { label: "Kept", value: 2 },
+          { label: "Broke", value: 1 },
+        ]}
         rows={[BROKEN, KEPT, PASSED]}
       />
     ),
@@ -214,7 +217,10 @@ const STATES: readonly BenchState[] = [
         surface={surface}
         end="unknown"
         pill="1 not measured"
-        tally="1 kept · 1 not measured"
+        counts={[
+          { label: "Kept", value: 1 },
+          { label: "Not measured", value: 1 },
+        ]}
         rows={[UNKNOWN, KEPT]}
       />
     ),
@@ -227,7 +233,7 @@ const STATES: readonly BenchState[] = [
           end="unknown"
           title="Guarantees"
           pill="Nothing was checked"
-          where="Tried 9m ago"
+          facts={[{ label: "When", value: "9m ago" }]}
           from={
             <>
               From <code>check guarantees</code>
@@ -255,7 +261,10 @@ const STATES: readonly BenchState[] = [
         surface={`stacked ${surface}`}
         end="broken"
         pill="1 broke"
-        tally="1 broke · 2 kept"
+        counts={[
+          { label: "Broke", value: 1 },
+          { label: "Kept", value: 2 },
+        ]}
         rows={[BROKEN, KEPT, PASSED]}
         stacked
       />
@@ -268,7 +277,10 @@ const STATES: readonly BenchState[] = [
         surface={`long ${surface}`}
         end="broken"
         pill="1 broke"
-        tally="1 kept · 1 broke"
+        counts={[
+          { label: "Kept", value: 1 },
+          { label: "Broke", value: 1 },
+        ]}
         rows={[LONG_ROW, KEPT]}
       />
     ),
@@ -280,7 +292,10 @@ const STATES: readonly BenchState[] = [
         surface={`long and stacked ${surface}`}
         end="broken"
         pill="1 broke"
-        tally="1 broke · 1 kept"
+        counts={[
+          { label: "Broke", value: 1 },
+          { label: "Kept", value: 1 },
+        ]}
         rows={[LONG_ROW, KEPT]}
         stacked
       />
@@ -293,7 +308,10 @@ const STATES: readonly BenchState[] = [
         surface={`many ${surface}`}
         end="broken"
         pill="1 broke"
-        tally="24 kept · 1 broke"
+        counts={[
+          { label: "Kept", value: 24 },
+          { label: "Broke", value: 1 },
+        ]}
         rows={MANY}
       />
     ),

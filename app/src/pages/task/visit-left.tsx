@@ -18,7 +18,7 @@ import {
 import { countText, filesOf } from "./changes-reads.ts";
 import { useCommits } from "./changes.tsx";
 import { reviewWords } from "./course-fold.ts";
-import type { CourseVisitData } from "./depth-reads.ts";
+import type { CourseVisitData, ReviewData } from "./depth-reads.ts";
 import { useDocumentText, versionPath } from "./document-text.ts";
 import { list, obj, plural, str } from "./event-parts.ts";
 import { taskPlaceAddress } from "./place.ts";
@@ -217,6 +217,14 @@ function Answered(props: {
   );
 }
 
+/** What the review came to, and how many findings it had. */
+function foundWords(review: ReviewData): string | undefined {
+  const words = reviewWords(review);
+  return words === undefined || review.skipped !== undefined
+    ? words
+    : `${words} · ${plural((review.findings ?? []).length, "finding")}`;
+}
+
 /**
  * What there was to look at when the gate opened: the change, the last review, the documents. In a
  * stage that did other work, also the question and its answer, which no other part of the page has.
@@ -257,7 +265,7 @@ export function AnswerOwn(props: {
           to={taskPlaceAddress(task.factory.id, task.id, {
             stage: reviewed.n,
           })}
-          end={reviewWords(review)}
+          end={foundWords(review)}
         >
           Review
         </VisitWay>

@@ -119,17 +119,23 @@ export const SECTIONS: readonly BenchSection[] = [
         name: "what became of it",
         draw: (surface) => (
           <StageList label={`What became of it, on ${surface}`}>
-            <MatchRow good when="3d ago" at="12 Jan 2026">
-              Looked finished: <code>7c03e9a</code> on main matched 98%
-            </MatchRow>
+            <MatchRow
+              good
+              text="Looked finished"
+              facts={[
+                { label: "Commit", value: <code>7c03e9a</code> },
+                { label: "On", value: "main" },
+                { label: "Matched", value: "98%" },
+              ]}
+            />
             <MatchRow
               good={false}
-              when="2m ago"
-              at="15 Jan 2026"
-              note="It is another index."
-            >
-              Not finished: sam said <code>7c03e9a</code> isn't this work
-            </MatchRow>
+              text="Not finished"
+              facts={[
+                { label: "By", value: "sam" },
+                { label: "Said", value: "It is another index." },
+              ]}
+            />
           </StageList>
         ),
       },

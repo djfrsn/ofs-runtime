@@ -81,7 +81,7 @@ const STAGE_BODY_STATES: readonly BenchState[] = [
           tile="update"
           words={
             <>
-              Update from <code>main</code> · conflict
+              Conflict with <code>main</code>
             </>
           }
           end="fail"
@@ -138,12 +138,7 @@ const STAGE_BODY_STATES: readonly BenchState[] = [
     name: "a command, and one that waits",
     draw: (surface) => (
       <StageList label={`Commands, on ${surface}`}>
-        <RuntimeRow
-          name="unit-tests"
-          tile="command"
-          words="exit 0 · 38s"
-          end="done"
-        />
+        <RuntimeRow name="unit-tests" tile="command" words="38s" end="done" />
         <StageLog
           way={<Link small text="Log" to={ELSEWHERE} />}
           text="· 38s · stays in the log, no agent sees it"

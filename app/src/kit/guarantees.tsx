@@ -4,12 +4,14 @@
  * a promise that was not kept what was found and what comes of it. On a narrow page the rows are
  * stacked. Every text of a check is drawn as plain text: a command of the application wrote it.
  */
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useRef } from "react";
 import { Button } from "./button.tsx";
 import { GuaranteeScale, type ScaleMarks } from "./guarantee-scale.tsx";
 import "./guarantees.css";
+import type { LineFact } from "./line-facts.tsx";
 import { StatusPill } from "./pill.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { SaysMore } from "./says-more.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 /** What was found of one promise: `unknown` is one that has no number, or nothing to hold it to. */
@@ -94,8 +96,8 @@ export const GuaranteeLater = (props: {
 );
 
 /**
- * The run of the checks. Closed it is a line: what became of the promises, and where they were
- * checked. Open it has the same as its head, with what is under it.
+ * The run of the checks. Closed it is a line: what became of the promises, and in its card how many
+ * of each and where they were checked. Open it has the same as its head, with what is under it.
  */
 export function Guarantees(props: {
   readonly end: GuaranteeEnd;
@@ -103,9 +105,8 @@ export function Guarantees(props: {
   readonly title: string;
   /** The count that matters, as a pill beside the title of an open one. */
   readonly pill: string;
-  /** How many of each, then where and when they were checked. */
-  readonly tally?: string | undefined;
-  readonly where: ReactNode;
+  /** How many of each, then where and when they were checked: the card of the line. */
+  readonly facts: readonly LineFact[];
   /** What checked them, and the way to it. */
   readonly from: ReactNode;
   readonly open: boolean;
@@ -113,7 +114,8 @@ export function Guarantees(props: {
   readonly stacked?: boolean | undefined;
   readonly children: ReactNode;
 }) {
-  const { end, open, stacked = false } = props;
+  const { end, open, facts, stacked = false } = props;
+  const words = useRef<HTMLSpanElement>(null);
   /** All kept, and closed: one line that needs no count beside it. */
   const quiet = end === "kept" && !open;
   return (
@@ -124,57 +126,36 @@ export function Guarantees(props: {
       data-end={end}
     >
       <div className="ofs-guarantees-head">
-        <span className="ofs-guarantees-tile">
-          <RecordIcon name="target" />
+        <span ref={words} className="ofs-guarantees-says">
+          {/* Closed, all of the line is the button's, and so is the card. */}
+          <SaysMore facts={open ? facts : undefined}>
+            <span className="ofs-guarantees-tile">
+              <RecordIcon name="target" />
+            </span>
+            <b>{quiet ? props.title : "Guarantees"}</b>
+            {!quiet && <StatusPillOf end={end} text={props.pill} />}
+            {quiet && <RecordIcon name="done" />}
+          </SaysMore>
         </span>
-        <b>{quiet ? props.title : "Guarantees"}</b>
-        {stacked ? (
-          <span className="ofs-guarantees-tally">
-            {!quiet && (props.tally ?? props.pill)}
-          </span>
-        ) : (
-          <Standing {...props} />
-        )}
         <span className="ofs-guarantees-from">
           {open && !stacked && props.from}
-          <button
-            type="button"
-            className="ofs-guarantees-opens"
-            aria-expanded={open}
-            onClick={() => props.onOpenChange(!open)}
-          >
-            <RecordIcon name="more" />
-            <span className="kit-spoken">Each guarantee</span>
-          </button>
+          <Tooltip text="" facts={facts} disabled={open} under={words}>
+            <button
+              type="button"
+              className="ofs-guarantees-opens"
+              aria-expanded={open}
+              onClick={() => props.onOpenChange(!open)}
+            >
+              <RecordIcon name="more" />
+              <span className="kit-spoken">Each guarantee</span>
+            </button>
+          </Tooltip>
         </span>
       </div>
       {open && props.children}
     </li>
   );
 }
-
-/** What became of the promises, and where they were checked, in the head of a wide one. */
-const Standing = (
-  props: Pick<
-    Parameters<typeof Guarantees>[0],
-    "end" | "open" | "pill" | "tally" | "where"
-  >,
-) => (
-  <>
-    {(props.open || props.end !== "kept") && (
-      <StatusPillOf end={props.end} text={props.pill} />
-    )}
-    <span className="ofs-guarantees-where">
-      {props.open && props.tally !== undefined && `${props.tally} · `}
-      {props.where}
-    </span>
-    {!props.open && props.end === "kept" ? (
-      <RecordIcon name="done" />
-    ) : (
-      <span className="ofs-guarantees-room" />
-    )}
-  </>
-);
 
 /** The count in the head: with the dot of its state, or none where nothing is said by one. */
 const StatusPillOf = (props: {

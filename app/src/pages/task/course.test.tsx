@@ -4,13 +4,14 @@
  */
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cardOf } from "../../kit/card.testing.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { openEarlier } from "./earlier.testing.ts";
 import { CourseBody, courseRows } from "./course.tsx";
 import { deliveryWords } from "./course-delivery.tsx";
 import { reviewWords } from "./course-fold.ts";
-import { commandWords, runWords } from "./course-wait.tsx";
+import { commandSaid, runWords } from "./course-wait.tsx";
 import { readCourseAnswer } from "./depth-reads.ts";
 import { readTaskAnswer } from "./reads.ts";
 import { entriesOf, gateRows, visitRows } from "./rows.ts";
@@ -65,13 +66,13 @@ const said = (id: string) =>
   );
 
 test.each([
-  ["delivered", "DeliverruntimeCompleted in 1m · opened PR #132"],
+  ["delivered", "DeliverruntimeOpened PR #132"],
   ["delivered", "#132 Build the search index at night"],
   ["delivered", "StateOpenCI2 of 3 passed"],
   ["delivery-failed", "DeliverruntimeDelivery failed"],
   ["conflict", "Review round 2"],
-  ["review-loop", "ReviewChanges requested · 3 findings"],
-  ["delivered", "ReviewApproved · 0 findings"],
+  ["review-loop", "ReviewChanges requested"],
+  ["delivered", "ReviewApproved"],
   ["review-loop", "Review skipped"],
   ["landing", "landing: in the merge queue"],
   ["landing", "Runs again in1m "],
@@ -104,7 +105,7 @@ test("a delivery and a command take the place of their stage's row and its worke
   // The runtime did them: one row each, where the stage's own and its workers' were.
   expect(rows.filter((row) => row.startsWith("stage "))).toEqual([
     "stage implement: Completed in 21m",
-    "stage review: Approved · 0 findings",
+    "stage review: Approved",
   ]);
   expect(rows.filter((row) => row === "workers")).toHaveLength(2);
   expect(rows.slice(-2)).toEqual(["worked", "course deliver"]);
@@ -123,12 +124,12 @@ test("each review of several has its line before the rows of its visit, and no r
   expect(rows.slice(first, first + 5)).toEqual([
     "round review",
     "worked",
-    "stage review: Changes requested · 3 findings",
+    "stage review: Changes requested",
     "workers",
     "worked",
   ]);
   expect(rows.filter((row) => row === "round review")).toHaveLength(3);
-  expect(rows).toContain("stage review: Visit 3 · Review skipped");
+  expect(rows).toContain("stage review: Review skipped");
   // One review alone has no line.
   expect(said("delivered")).not.toContain("round review");
 });
@@ -144,20 +145,23 @@ test("a command before a reopened gate says so", () => {
   ).toBeUndefined();
 });
 
-test("a delivery that a conflict stopped names the small step after it too", () => {
+test("a delivery that a conflict stopped has the small step after it in its card", () => {
   const { task, now, course } = made("conflict");
   const visit = course.visits.find((one) => one.delivery !== undefined);
   if (visit === undefined) throw new Error("no delivery");
   render(
     <CourseBody
-      visit={{ ...visit, followedBy: "then Note change" }}
+      visit={{ ...visit, followedBy: "Note change" }}
       task={task}
       now={now}
     />,
   );
   expect(document.querySelector(".ofs-body-words")?.textContent).toBe(
-    "Update from main · conflict · then Note change",
+    "Conflict with main",
   );
+  const more = document.querySelector(".ofs-says-more");
+  if (more === null) throw new Error("no card");
+  expect(cardOf(more)).toEqual({ "Followed by": "Note change" });
 });
 
 test("the words of a delivery, a review and a command", () => {
@@ -168,28 +172,23 @@ test("the words of a delivery, a review and a command", () => {
   const conflict = delivery("conflict");
   const failed = delivery("delivery-failed");
   if (!ok || !conflict || !failed) throw new Error("no delivery");
-  expect(deliveryWords(ok, "Completed in 44s")).toBe(
-    "Completed in 44s · opened PR #132",
-  );
-  expect(deliveryWords(conflict, "Completed in 1s")).toBe(
-    "Update from main · conflict",
-  );
+  expect(deliveryWords(ok, "Completed in 44s")).toBe("Opened PR #132");
+  expect(deliveryWords(conflict, "Completed in 1s")).toBe("Conflict with main");
   expect(deliveryWords(failed, "Failed")).toBe("Delivery failed");
   const reviews = visits("review-loop").flatMap((visit) =>
     visit.review ? [reviewWords(visit.review)] : [],
   );
-  expect(reviews).toEqual([
-    "Changes requested · 3 findings",
-    "Approved · 0 findings",
-    "Review skipped",
-  ]);
+  expect(reviews).toEqual(["Changes requested", "Approved", "Review skipped"]);
   const land = visits("landing-failed").find(
     (visit) => visit.stage === "land",
   )?.command;
   if (!land) throw new Error("no command");
-  expect(commandWords(land, "")).toBe("Succeeded after 4m · ran 3 times");
+  expect(commandSaid(land, "")).toEqual({
+    words: "Succeeded after 4m",
+    facts: [{ label: "Runs", value: 3 }],
+  });
   // The gate before it is open again: the command did not succeed at what it was for.
-  expect(commandWords(land, "", true)).toBe("Ended after 4m · ran 3 times");
+  expect(commandSaid(land, "", true).words).toBe("Ended after 4m");
   expect(
     runWords({
       run: 1,
@@ -214,11 +213,12 @@ test("the words of a delivery, a review and a command", () => {
       },
     ],
   });
-  expect(commandWords(once("success", 0, 999), "")).toBe("");
-  expect(commandWords(once("success", 0, 1000), "")).toBe("1s");
-  expect(commandWords(once("failed", 1, 2000), "")).toBe(
-    "exit 1 · failed · 2s",
-  );
+  expect(commandSaid(once("success", 0, 999), "").words).toBe("");
+  expect(commandSaid(once("success", 0, 1000), "").words).toBe("1s");
+  expect(commandSaid(once("failed", 1, 2000), "")).toMatchObject({
+    words: "Failed",
+    facts: [{ label: "Exit code" }, { label: "Took", value: "2s" }],
+  });
 });
 
 test("the time to the next start counts down each second, and what is past is due now", async () => {

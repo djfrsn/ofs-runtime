@@ -5,7 +5,7 @@ import { said } from "./event-said.ts";
 test.each([
   [
     { takes: { harness: "codex", model: "gpt-5.6-luna" } },
-    "lifecycle-worker runs on codex / gpt-5.6-luna",
+    "lifecycle-worker runs on Codex, GPT-5.6 Luna",
   ],
   [{}, "Waiting: no agent may do the work of lifecycle-worker"],
 ])("an agent passed over with %j is told as %j", (takes, words) => {
@@ -15,6 +15,6 @@ test.each([
     ...takes,
   };
   expect(said("agent.passed_over", payload)).toBe(
-    `${words} · passed over antigravity / gemini-4-hydrogen · nobody asked for the work`,
+    `${words} · passed over antigravity, gemini-4-hydrogen · nobody asked for the work`,
   );
 });

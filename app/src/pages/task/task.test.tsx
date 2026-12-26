@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cardOf } from "../../kit/card.testing.ts";
 import { nowWords } from "../../data/doing.ts";
 import { Doing } from "../../data/doing-facts.ts";
 import { minutesAgo } from "../../data/made-up.ts";
@@ -55,7 +56,7 @@ function taskOf(state: keyof typeof STATES) {
 test.each([
   ["waiting", "Ship this change?Waiting 12m"],
   ["waiting", "ContextThe review found nothing that blocks."],
-  ["running", "ImplementVisit 2 · Agent working Running tests · 12s ago  8m"],
+  ["running", "ImplementVisit 2Agent working   8m"],
   ["queued", "Queued"],
   ["held", "Unit testsHeld before visit 1"],
   ["held", "4be19c · older than the present files (a07d33)"],
@@ -77,7 +78,7 @@ test.each([
     "queued",
     "The local runner is offline. Queued tasks start as soon as it is back.",
   ],
-  ["complete", "Completed in 58m· 5 stages · 2 gates · 5 workers"],
+  ["complete", "Completed in 58m"],
   ["unchanged", "Completed: nothing to changeThe work is on main as 8c1d0e4."],
   ["long-names", "a-task-with-a-name-that-does-not-fit"],
   // Its server says neither the blueprint nor what is ahead: the path is what ran.
@@ -307,9 +308,11 @@ test("the stage a task is in says what happens now, in the words of its card in 
     minutesAgo(0),
   );
   expect(words.state).toBe("Checks running");
-  expect(main()).toContain(
-    `ImplementVisit 2 · ${words.state} ${words.now} 2/32 of 3 done ${words.time}`,
-  );
+  expect(main()).toContain(`ImplementVisit 2${words.state}`);
+  expect(main()).not.toContain("2 of 3 done");
+  const line = document.querySelector(".ofs-stage-row .ofs-stage-said");
+  if (line === null) throw new Error("no line");
+  expect(cardOf(line)).toMatchObject({ Check: "browser", Done: "2 of 3" });
 });
 
 test("the page says who started the task with the mark of its kind, wherever it says so", async () => {

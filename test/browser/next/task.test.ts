@@ -33,7 +33,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["message-long", /Swap the two indexes in one step/],
   ["at-checkpoint", /Reached checkpoint\s+reviewed/],
   ["running-to-checkpoint", /Run to\s+reviewed/],
-  ["running", /Visit 2 ·\s+Agent working\s+Running tests · \d+s ago\s+8m/],
+  ["running", /Visit 2\s+Agent working\s+8m/],
   ["queued", /Queued/],
   ["held", /The task is held/],
   ["failed", /unit-tests failed in Unit tests/],
@@ -44,7 +44,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["complete", /Completed in 58m/],
   ["long-names", /a-task-with-a-name-that-does-not-fit/],
   ["fields-absent", /Unit tests\s+: passed/],
-  ["path-sent-back", /Completed in 12m · then Note change/],
+  ["path-sent-back", /Completed in 12m/],
   ["path-blocked", /Ask for help\s+: is here/],
   ["no-such-task", /There is no task t-none/],
   ["loading", /Loading the task/],
@@ -214,7 +214,8 @@ describe("the design's sizes, in a window 1332 wide", () => {
       expect(
         await page.locator(".ofs-question-answers .kit-button").allInnerTexts(),
       ).toEqual(["Mark resolved", "Retry"]);
-      // One line for each attempt of the stage that failed.
+      // Opened, the stage that failed has a line for each attempt.
+      await page.getByRole("button", { name: "Unit tests: failed" }).click();
       expect(await page.locator(".ofs-stage-attempt").count()).toBe(3);
     });
   });

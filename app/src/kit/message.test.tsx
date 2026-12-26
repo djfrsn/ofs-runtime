@@ -5,6 +5,7 @@
  */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { cardOf } from "./card.testing.ts";
 import { firstWords } from "./first-words.ts";
 import { Message } from "./message.tsx";
 import { GateLine } from "./stage-list.tsx";
@@ -68,7 +69,7 @@ const answer = (newest: boolean) => (
   <GateLine
     name="ship"
     answer="approve"
-    by="by sam"
+    facts={[{ label: "By", value: "sam" }]}
     newest={newest}
     note="Keep **it** small."
   >
@@ -89,14 +90,21 @@ test("the note of an answer is open while its row is the newest, and its first w
   fireEvent.click(row());
   rerender(answer(false));
   expect(row().getAttribute("aria-expanded")).toBe("false");
-  expect(row().textContent).toContain("Keep it small.");
+  expect(cardOf(row())).toEqual({ By: "sam", Note: "Keep it small." });
   expect(screen.queryByText("the note")).toBeNull();
   fireEvent.click(row());
   screen.getByText("the note");
 });
 
 test("an answer with nothing to open to is a row that does not open", () => {
-  render(<GateLine name="ship" answer="approve" by="by sam" newest />);
+  render(
+    <GateLine
+      name="ship"
+      answer="approve"
+      facts={[{ label: "By", value: "sam" }]}
+      newest
+    />,
+  );
   expect(screen.queryByRole("button")).toBeNull();
 });
 

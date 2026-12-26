@@ -74,8 +74,16 @@ it("the page of a task says of a gate its command kept closed that it was not op
     await line.waitFor();
     await settled(page);
     expect((await line.innerText()).replace(/\s+/g, " ")).toBe(
-      "ship after Implement Not opened · exit 3 exited 3",
+      "ship Not opened",
     );
+    await line.locator(".ofs-says-more").hover();
+    const card = page.getByRole("tooltip");
+    await card.waitFor();
+    expect((await card.innerText()).replace(/\s+/g, " ")).toBe(
+      "After Implement Command exit 3 Exit code 3",
+    );
+    await page.mouse.move(0, 0);
+    await card.waitFor({ state: "detached" });
     const step = page.locator('.ofs-path > li[data-state="closed"]');
     expect((await step.innerText()).replace(/\s+/g, " ")).toContain(
       "ship : passed without being opened not opened",

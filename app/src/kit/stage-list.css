@@ -175,19 +175,13 @@ a.ofs-stage-said {
   outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
-:is(a.ofs-stage-said, .ofs-stage-worker a):is(:hover, [data-force="hover"] *) {
+a.ofs-stage-said:is(:hover, [data-force="hover"] *) {
   text-decoration: underline;
 }
 
-:is(a.ofs-stage-said, .ofs-stage-worker a):focus-visible {
+a.ofs-stage-said:focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: calc(-1 * var(--ofs-border-width));
-}
-
-.ofs-stage-worker a {
-  border-radius: var(--ofs-radius-sm);
-  color: inherit;
-  text-decoration: none;
 }
 
 .ofs-stage-arrow {
@@ -261,6 +255,13 @@ a.ofs-stage-said {
   white-space: nowrap;
 }
 
+/* Which visit of its stage it is, after the name. */
+.ofs-stage-again {
+  flex: none;
+  color: var(--ofs-ink-500);
+  white-space: nowrap;
+}
+
 [data-end="idle"] > .ofs-stage-name {
   color: var(--ofs-ink-quiet);
 }
@@ -317,50 +318,63 @@ a.ofs-stage-said {
   list-style: none;
 }
 
-.ofs-stage-worker {
+/* One worker: all of its line is the way to the stage, and looks like it under the pointer. */
+.ofs-stage-worker > a {
   display: flex;
   min-width: 0;
+  min-height: var(--ofs-size-hit);
+  box-sizing: border-box;
   align-items: center;
-  padding: var(--ofs-pad-stage-worker);
+  margin-inline-start: var(--ofs-size-stage-worker-in);
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-900);
   font: var(--ofs-text-secondary);
   gap: var(--ofs-size-stage-worker-gap);
   line-height: var(--ofs-line-single);
+  text-decoration: none;
 }
 
-.ofs-stage-worker > .kit-icon {
-  width: var(--ofs-size-mark-square);
-  height: var(--ofs-size-mark-square);
-  color: var(--ofs-status-ok);
-  stroke-width: var(--ofs-size-icon-line-bold);
-}
-
-:is(.ofs-stage-worker, .ofs-stage-attempt)[data-end="paused"] .kit-icon {
-  color: var(--ofs-status-warn-ink);
-}
-
-.ofs-stage-worker[data-end="fail"] > .kit-icon {
-  color: var(--ofs-status-fail-mark);
-}
-
-.ofs-stage-worker > code {
-  overflow: hidden;
-  min-width: 0;
-  flex: 0 1 auto;
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-mono-id);
-  line-height: var(--ofs-line-single);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* What it did gives way before its name does. */
-.ofs-stage-worker-text {
-  overflow: hidden;
-  min-width: 0;
-  flex-shrink: 1000;
+.ofs-stage-worker > a > .kit-icon {
+  width: var(--ofs-size-stage-arrow);
+  height: var(--ofs-size-stage-arrow);
+  flex: none;
   color: var(--ofs-ink-500);
+}
+
+.ofs-stage-worker-name {
+  overflow: hidden;
+  min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ofs-stage-worker
+  > a:is(:hover, :focus-visible, [data-force="hover"] *)
+  > .ofs-stage-worker-name {
+  text-decoration: underline;
+}
+
+.ofs-stage-worker > a:is(:hover, [data-force="hover"] *) > .kit-icon {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-stage-worker > a:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-border-width));
+}
+
+.ofs-stage-workers-fold ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-stage-workers-fold > .ofs-line-fold {
+  margin-inline-start: var(--ofs-size-stage-worker-in);
+}
+
+.ofs-stage-workers-fold .ofs-stage-worker > a {
+  margin-inline-start: 0;
 }
 
 .ofs-stage-gate {
@@ -413,19 +427,15 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
   rotate: 90deg;
 }
 
-.ofs-stage-gate-first {
-  overflow: hidden;
-  min-width: 0;
-  flex: 1;
-  color: var(--ofs-ink-500);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Under the name of the gate, past the arrow and the tile. */
 .ofs-stage-gate-more {
   max-width: var(--ofs-size-gate-more);
   padding: var(--ofs-pad-gate-more);
+}
+
+/* In line with the block of the answer under it, which has this much room inside. */
+.ofs-stage-gate-more > .ofs-line-facts {
+  padding-inline: var(--ofs-space-2);
 }
 
 .ofs-stage-answer {
@@ -434,12 +444,6 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
   flex: 0 1 auto;
   color: var(--ofs-ink-800);
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ofs-stage-by {
-  flex: none;
-  color: var(--ofs-ink-quiet);
   white-space: nowrap;
 }
 
@@ -508,17 +512,13 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
   line-height: var(--ofs-line-single);
 }
 
-.ofs-stage-strip > .kit-icon {
+.ofs-stage-strip .kit-icon {
   color: var(--ofs-status-ok);
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
-.ofs-stage-strip > b {
+.ofs-stage-strip b {
   font-weight: var(--ofs-text-card-title-weight);
-}
-
-.ofs-stage-strip > span {
-  color: var(--ofs-ink-quiet);
 }
 
 /* An attempt of a stage, under the line of its workers: how it ended, then what the log says. */
@@ -662,12 +662,6 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
 
 /* On a phone a line is as many lines as it needs, each under the name: nothing in it is cut. */
 @container style(--ofs-phone: 1) {
-  /* The first words of a note have a line of their own, under the others. */
-  .ofs-stage-gate-first {
-    flex: 1 1 100%;
-    order: 1;
-  }
-
   .ofs-stage-gate-more {
     padding-inline: var(--ofs-space-1);
   }
@@ -721,34 +715,17 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
     margin-block: calc(-1 * var(--ofs-space-2));
   }
 
-  :is(
-    .ofs-stage-name,
-    .ofs-stage-words,
-    .ofs-stage-answer,
-    .ofs-stage-by,
-    .ofs-stage-from,
-    .ofs-stage-worker > code,
-    .ofs-stage-worker-text
-  ) {
+  :is(.ofs-stage-name, .ofs-stage-words, .ofs-stage-answer, .ofs-stage-from) {
     flex-shrink: 1;
     overflow-wrap: anywhere;
     white-space: normal;
   }
 
-  .ofs-stage-worker {
-    flex-wrap: wrap;
-    padding-inline-start: calc(
-      var(--ofs-space-3) +
-      var(--ofs-size-mark-square) +
-      var(--ofs-size-stage-worker-gap)
-    );
-    row-gap: 0;
+  .ofs-stage-worker > a {
+    min-height: var(--ofs-size-stage-worker-hand);
   }
 
-  .ofs-stage-worker > :first-child {
-    margin-inline-start: calc(
-      -1 *
-      (var(--ofs-size-mark-square) + var(--ofs-size-stage-worker-gap))
-    );
+  .ofs-stage-workers-fold .ofs-line-fold-line {
+    min-height: var(--ofs-size-stage-worker-hand);
   }
 }

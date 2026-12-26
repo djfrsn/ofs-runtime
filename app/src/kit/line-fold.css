@@ -74,6 +74,17 @@
   text-align: start;
 }
 
+/* Where the line has a card its button is as large as the line: all of it can be pointed at. */
+.ofs-line-fold[data-facts] > .ofs-line-fold-line {
+  position: relative;
+}
+
+.ofs-line-fold[data-facts] > .ofs-line-fold-line > button::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+}
+
 /* The ring is around the whole line: all of it is what is pressed. */
 .ofs-line-fold-line button[aria-expanded]:focus-visible {
   outline: none;

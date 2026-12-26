@@ -11,8 +11,10 @@
   --ofs-pad-stage-row: 7px 0;
   --ofs-pad-stage-event: 6px 0 6px 2px;
   --ofs-size-stage-rule: 11px;
-  --ofs-pad-stage-worker: 6px 0 6px 18px;
+  /* The line of a worker begins under the name of its stage, and is as high as a hand on a phone. */
+  --ofs-size-stage-worker-in: 30px;
   --ofs-size-stage-worker-gap: 9px;
+  --ofs-size-stage-worker-hand: 44px;
   --ofs-pad-gate-row: 8px 12px;
   /* The arrow of a row that opens, and what an answered gate opens to, under its name. */
   --ofs-size-stage-arrow: 14px;

@@ -73,6 +73,7 @@ const RECORD_SECTIONS: DrawnSection[] = [
       "attempts, and what a person settled",
       "starting",
       "a row from a plugin",
+      "one worker, and three",
       "a stage that was opened",
       "the stages before",
       "completed",

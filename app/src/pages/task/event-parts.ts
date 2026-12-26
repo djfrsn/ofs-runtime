@@ -1,6 +1,7 @@
 /** What the words of an event's row are made of (`event-words.ts`): the row, and how its parts are read and said. */
 import type { ActivityTone, Word } from "../../kit/activity.tsx";
 import { tokensText } from "../../kit/format.ts";
+import { modelName } from "../../kit/model-name.ts";
 import type { RecordIconName } from "../../kit/record-icon.tsx";
 import type { ListedEventData } from "./depth-reads.ts";
 import { z } from "zod";
@@ -96,6 +97,15 @@ export const quiet = (...parts: (string | undefined)[]): Word[] => {
   const said = parts.filter((part) => part !== undefined && part !== "");
   return said.length === 0 ? [] : [{ quiet: ` · ${said.join(" · ")}` }];
 };
+
+/** What an agent runs on: with its icon where both are known, else the one that is. */
+export const ranOn = (
+  adapter: string | undefined,
+  model: string | undefined,
+): Word =>
+  adapter !== undefined && model !== undefined
+    ? { adapter, model }
+    : { code: adapter ?? (model && modelName(model)) ?? "not known" };
 
 export const plural = (count: number, one: string) =>
   `${count.toLocaleString("en-US")} ${one}${count === 1 ? "" : "s"}`;

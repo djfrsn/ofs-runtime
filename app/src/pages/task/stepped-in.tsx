@@ -5,7 +5,7 @@
  */
 import { timeText } from "../../kit/format.ts";
 import type { FactRow } from "../../kit/record.tsx";
-import { FactCode, FactNote, PlainPill } from "../../kit/record.tsx";
+import { FactCode, FactNote } from "../../kit/record.tsx";
 import {
   StepInFound,
   StepInLine,
@@ -172,14 +172,12 @@ export function SettledRow(props: {
     <StepInLine
       icon="check"
       title="Marked resolved"
-      pill={
-        <PlainPill
-          icon="check"
-          text={commit === undefined ? "Resolved" : "Resolved ·"}
-          code={commit && shortCommit(commit)}
-        />
-      }
       {...time}
+      facts={
+        commit === undefined
+          ? []
+          : [{ label: "Commit", value: <code>{shortCommit(commit)}</code> }]
+      }
       first={resolved.note}
       open={open}
     >

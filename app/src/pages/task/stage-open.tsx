@@ -1,10 +1,6 @@
 /** The workers of a stage of what happened, and the ways from it to the stage's own page. */
-import {
-  AttemptLine,
-  StageWorkers,
-  WorkedFor,
-  WorkerLine,
-} from "../../kit/stage-list.tsx";
+import { AttemptLine, StageWorkers, WorkedFor } from "../../kit/stage-list.tsx";
+import { WorkerRow, WorkersFold } from "../../kit/stage-workers.tsx";
 import { stageName } from "../../kit/stage-words.ts";
 import { taskPlaceAddress } from "./place.ts";
 import type { TaskData } from "./reads.ts";
@@ -43,8 +39,8 @@ export function talkOf(task: TaskData, n: number | undefined) {
 }
 
 /**
- * The workers of a visit, under its stage. The block of an opened stage names its worker itself
- * (`opened.tsx`), so only the attempts stay there, where there are any to show.
+ * The workers of a visit, right under its stage: a row for each, folded where there are several.
+ * Once the stage is opened its attempts follow, where there is more to say of them than how it ended.
  */
 export function Workers(props: {
   readonly entry: Extract<Entry, { kind: "workers" }>;
@@ -52,25 +48,25 @@ export function Workers(props: {
   readonly open: boolean;
 }) {
   const { entry, task, open } = props;
-  if (open && entry.attempts.length === 0) return null;
-  // The attempts say more than the one line of the worker, where there are any to show.
+  const to = taskPlaceAddress(task.factory.id, task.id, { stage: entry.n });
+  const rows = entry.workers.map((worker) => (
+    <WorkerRow key={worker.name} {...worker} to={to} />
+  ));
   return (
     <StageWorkers label={`Workers of ${stageName(entry.visit.stage)}`}>
-      {entry.attempts.length === 0
-        ? entry.workers.map((worker) => (
-            <WorkerLine
-              key={worker.name}
-              {...worker}
-              to={threadOf(task, entry.n)}
-            />
-          ))
-        : entry.attempts.map(({ output, ...attempt }) => (
-            <AttemptLine
-              key={attempt.attempt}
-              {...attempt}
-              output={output ? "Show output" : undefined}
-            />
-          ))}
+      {rows.length > 1 ? (
+        <WorkersFold count={rows.length}>{rows}</WorkersFold>
+      ) : (
+        rows
+      )}
+      {open &&
+        entry.attempts.map(({ output, ...attempt }) => (
+          <AttemptLine
+            key={attempt.attempt}
+            {...attempt}
+            output={output ? "Show output" : undefined}
+          />
+        ))}
     </StageWorkers>
   );
 }

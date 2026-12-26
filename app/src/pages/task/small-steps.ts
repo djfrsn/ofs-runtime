@@ -1,10 +1,10 @@
 /**
  * The steps of a task that are no row of their own: a command that succeeded at its first run, in
- * under a second, and made nothing. Each folds into the step before it, whose row says that it came
- * after. One that failed, or whose result the page does not know, has its own row.
+ * under a second, and made nothing. Each folds into the step before it, whose card names it. One that failed, or whose result the page does not know, has its own row.
  */
 import { stageName } from "../../kit/stage-words.ts";
 import type { ClosedGateData } from "./closed-gates.tsx";
+import { followedFacts } from "./course-fold.ts";
 import type { CourseData, CourseVisitData } from "./depth-reads.ts";
 import type { Entry } from "./entry.ts";
 import type { TaskData, VisitData } from "./reads.ts";
@@ -91,7 +91,7 @@ export function visitOf(entry: Entry): number | undefined {
   }
 }
 
-/** The rows without those of small steps; the row of the step before each names it. */
+/** The rows without those of small steps; the card of the row before each names it. */
 export function foldSmall(
   entries: readonly Entry[],
   task: TaskData,
@@ -108,9 +108,12 @@ export function foldSmall(
     .map((entry) => {
       const names = after.get(visitOf(entry) ?? 0);
       if (names === undefined) return entry;
-      const followedBy = `then ${names.join(", ")}`;
+      const followedBy = names.join(", ");
       if (entry.kind === "stage")
-        return { ...entry, words: `${entry.words} · ${followedBy}` };
+        return {
+          ...entry,
+          facts: [...(entry.facts ?? []), ...followedFacts(followedBy)],
+        };
       return entry.kind === "course" && entry.visit.part !== "round"
         ? { ...entry, visit: { ...entry.visit, followedBy } }
         : entry;

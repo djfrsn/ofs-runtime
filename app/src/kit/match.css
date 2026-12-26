@@ -424,23 +424,6 @@
   gap: var(--ofs-size-disclosure-gap);
 }
 
-.ofs-match-row > :last-child {
-  min-width: 0;
-  padding: var(--ofs-size-under-gap) 0 0;
-  overflow-wrap: anywhere;
-}
-
-.ofs-match-row time {
-  margin: 0 0 0 var(--ofs-size-count-gap);
-  color: var(--ofs-ink-quiet);
-}
-
-.ofs-match-row code {
-  color: var(--ofs-ink-700);
-  font-family: var(--ofs-font-mono);
-  font-size: var(--ofs-text-note-size);
-}
-
 .ofs-match-row-tile {
   display: flex;
   width: var(--ofs-size-stage-tile);
@@ -453,7 +436,7 @@
   color: var(--ofs-ink-500);
 }
 
-.ofs-match-row[data-good="true"] > .ofs-match-row-tile {
+.ofs-match-row[data-good="true"] .ofs-match-row-tile {
   background: var(--ofs-status-ok-bg);
   color: var(--ofs-status-ok-ink);
 }

@@ -20,7 +20,7 @@ import { isStarting } from "./path.ts";
 import { onlyAnswerOf, Opened } from "./opened.tsx";
 import type { BlueprintData, TaskData } from "./reads.ts";
 import { Row } from "./row.tsx";
-import { tookWords } from "./rows.ts";
+import { tookFacts } from "./rows.ts";
 import {
   type Placed,
   placedOf,
@@ -64,6 +64,12 @@ const isHead = (entry: Entry) =>
   (entry.kind === "course" &&
     entry.visit.part === undefined &&
     !isWaiting(entry));
+
+/** The row after which an opened stage shows what happened: its worker's, which is under its head. */
+const isBeforeOpened = (task: TaskData, n: number, entry: Entry) =>
+  entry.kind === "workers" ||
+  (isHead(entry) &&
+    (entry.kind === "course" || task.stageVisits[n - 1]?.worker === undefined));
 
 /** Whether the task recorded anything of a visit that this row of it could open to. */
 const canOpen = (task: TaskData, n: number, entry: Entry) =>
@@ -128,7 +134,7 @@ function OfVisit(props: ListedProps & { readonly n: number }) {
         newest={newest && !stages.isShut(n)}
         {...(folds && { fold })}
       />
-      {open && isHead(entry) && <Opened task={task} n={n} />}
+      {open && isBeforeOpened(task, n, entry) && <Opened task={task} n={n} />}
     </>
   );
 }
@@ -193,7 +199,7 @@ export function Timeline(
           {completed && (
             <StageStrip
               text={`Completed in ${durationText(task.durationMs)}`}
-              more={tookWords(task)}
+              facts={tookFacts(task)}
             />
           )}
           {/* The rows come last: the window opens at its end, which is the newest of them. */}

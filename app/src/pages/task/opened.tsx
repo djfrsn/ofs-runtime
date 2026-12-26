@@ -347,8 +347,13 @@ function workLead(visit: VisitData): Pick<Said, "lead" | "mark"> {
   const last = visit.attempts?.at(-1);
   if (last?.outcome === undefined || last.outcome === "accepted") return {};
   const { words, code, detail } = attemptEnd(last);
+  const activity = last.cut?.lastActivity;
   return {
-    lead: [words, [code, detail].filter(Boolean).join(" ")]
+    lead: [
+      words,
+      [code, detail].filter(Boolean).join(" "),
+      activity && `last activity: ${activity}`,
+    ]
       .filter(Boolean)
       .join(" · "),
     mark: "fail",

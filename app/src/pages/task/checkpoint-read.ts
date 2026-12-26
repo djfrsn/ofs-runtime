@@ -325,7 +325,7 @@ export const passedOf = (data: TaskCheckpointsData) =>
     .filter(({ stopped }) => !stopped)
     .map(({ checkpoint, to, sinceGate, at }) => ({
       name: checkpoint,
-      words: `kept going: the answer at ${gateWords(sinceGate)} sent it to ${targetWords(to)}`,
+      words: `The answer at ${gateWords(sinceGate)} sent it to ${targetWords(to)}`,
       at,
     }));
 

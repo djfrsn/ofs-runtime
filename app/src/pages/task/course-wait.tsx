@@ -3,6 +3,8 @@
  * What it did stands under its row when that is opened (`opened.tsx`).
  */
 import { timeText } from "../../kit/format.ts";
+import type { LineFact } from "../../kit/line-facts.tsx";
+import { SaysMore } from "../../kit/says-more.tsx";
 import { RuntimeRow } from "../../kit/stage-body.tsx";
 import type { StageFold } from "../../kit/stage-list.tsx";
 import {
@@ -21,10 +23,10 @@ import {
 } from "../../kit/wait-card.tsx";
 import { useClock } from "../../shell/clock.ts";
 import { bodyEnd } from "./course-delivery.tsx";
-import type { CoursePart } from "./course-fold.ts";
+import { type CoursePart, followedFacts } from "./course-fold.ts";
 import type { CommandData } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
-import { StageNow, StageSays } from "./stage-now.tsx";
+import { type RowSaid, StageSays } from "./stage-now.tsx";
 import { between, durationText } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
@@ -67,27 +69,60 @@ export const failed = (run: RunData) =>
   run.result !== "success" &&
   run.result !== "retry";
 
-/** What the command came to, for the row of its stage. */
-export function commandWords(
+/** How a run ended, in a word or two: the stage's own word for it, where that says more. */
+function endWord({ timedOut, result }: RunData): string {
+  if (timedOut === true) return "Timed out";
+  return result === undefined || /^fail(ed|ure)?$/.test(result)
+    ? "Failed"
+    : stageName(result);
+}
+
+/** The exit code of a run and how long it took. */
+function runFacts(run: RunData): LineFact[] {
+  const { exitCode } = run;
+  const took = runTook(run);
+  return [
+    ...(exitCode === null || exitCode === undefined
+      ? []
+      : [{ label: "Exit code", value: exitCode }]),
+    ...(took === undefined ? [] : [{ label: "Took", value: took }]),
+  ];
+}
+
+/** What the command came to: the one thing the row of its stage says, and the rest for its card. */
+export function commandSaid(
   command: CommandData,
   said: string,
   reopened = false,
-): string {
+): RowSaid {
   const last = command.runs.at(-1);
-  if (last === undefined || last.endedAt === undefined) return said;
+  if (last === undefined || last.endedAt === undefined)
+    return { words: said, facts: [] };
   const first = command.runs[0] ?? last;
   if (command.runs.length === 1) {
-    if (last.result !== "success") return runWords(last);
+    if (last.result !== "success")
+      return { words: endWord(last), facts: runFacts(last) };
+    const took = runTook(last);
     // The mark at the end of the row says that it succeeded.
-    return reopened ? joined("Ended", runTook(last)) : (runTook(last) ?? "");
+    if (!reopened) return { words: took ?? "", facts: [] };
+    return {
+      words: took === undefined ? "Ended" : `Ended after ${took}`,
+      facts: [],
+    };
   }
   const over = durationText(between(first.startedAt, last.endedAt));
   const how = last.result === "success" && !reopened ? "Succeeded" : "Ended";
-  return `${how} after ${over} · ran ${plural(command.runs.length, "time")}`;
+  return {
+    words: `${how} after ${over}`,
+    facts: [{ label: "Runs", value: command.runs.length }],
+  };
 }
 
 /** A time left, to the second under an hour; what is past is due. */
 const left = (ms: number) => (ms <= 0 ? "now" : durationText(ms));
+
+/** `in 3m`, or that it is due. */
+const dueIn = (ms: number) => (ms <= 0 ? "Now" : `in ${durationText(ms)}`);
 
 /** How long it has waited: to the minute, so that it changes once a minute. */
 const waited = (ms: number) =>
@@ -149,6 +184,32 @@ function Tiles(props: WaitingProps & { readonly at: number }) {
   );
 }
 
+/** What a line about the wait leaves out: how often it runs, how many times it did, and what is due. */
+function waitFacts(command: CommandData, wait: WaitData, at: number) {
+  const { ended, since, due, limit } = waitTimes(command, wait);
+  const most = wait.maxRuns === undefined ? "" : ` of ${wait.maxRuns}`;
+  const facts: LineFact[] = [
+    { label: "Interval", value: durationText(wait.intervalSeconds * SECOND) },
+    { label: "Runs", value: `${ended.length}${most}` },
+    {
+      label: "Next run",
+      value: Number.isNaN(due) ? "Not known" : dueIn(due - at),
+    },
+  ];
+  return limit === undefined
+    ? facts
+    : [...facts, { label: "Times out", value: dueIn(since + limit - at) }];
+}
+
+/** A run in the strip, whose title has a line for each fact. */
+const runTitle = (run: RunData) =>
+  [
+    `Run: ${run.run}`,
+    `Started: ${clock(run.startedAt)}`,
+    `Result: ${run.result === "success" ? "Succeeded" : endWord(run)}`,
+    ...runFacts(run).map(({ label, value }) => `${label}: ${value}`),
+  ].join("\n");
+
 /** The strip of the runs that ended, the last of them drawn. */
 function Runs({ command, wait }: WaitingProps) {
   const { ended, due } = waitTimes(command, wait);
@@ -159,12 +220,12 @@ function Runs({ command, wait }: WaitingProps) {
       title="Runs"
       note={
         ended.length > drawn.length
-          ? `${ended.length} so far · the last ${drawn.length} are drawn`
+          ? `The last ${drawn.length} of ${ended.length}`
           : `${ended.length} so far`
       }
       label={`${plural(ended.length, "run")} of the command so far`}
       runs={drawn.map((run) => ({
-        title: `Run ${run.run} · ${clock(run.startedAt)} · ${runWords(run)}`,
+        title: runTitle(run),
         fail: failed(run),
       }))}
       first={drawn[0] && clock(drawn[0].startedAt)}
@@ -184,10 +245,17 @@ function Last(props: { readonly run: RunData; readonly at: number }) {
   const ago = waited(
     Math.max(0, at - Date.parse(run.endedAt ?? run.startedAt)),
   );
+  const { reason } = run;
+  const word = endWord(run);
+  const facts =
+    reason === undefined
+      ? runFacts(run)
+      : [{ label: "Result", value: word }, ...runFacts(run)];
   return (
-    <WaitLast title={`Last ran · ${ago} ago`}>
-      <WaitChip end={failed(run) ? "fail" : "wait"} text={runWords(run)} />
-      {run.reason !== undefined && <WaitChip end="wait" text={run.reason} />}
+    <WaitLast title={`Last ran ${ago} ago`}>
+      <SaysMore facts={facts}>
+        <WaitChip end={failed(run) ? "fail" : "wait"} text={reason ?? word} />
+      </SaysMore>
       <WaitChip end="off" text="what the command saw, check by check" />
     </WaitLast>
   );
@@ -201,8 +269,18 @@ function Waiting(props: WaitingProps) {
   return (
     <WaitCard
       name={visit.stage}
-      chip="runtime · wait"
-      state={<StageNow task={task} now={props.now} before="" />}
+      visit={visit.visit}
+      chip="runtime"
+      state={
+        <StageSays
+          live
+          task={task}
+          now={props.now}
+          said={{ words: "", facts: waitFacts(command, wait, at) }}
+        >
+          {({ words, facts }) => <SaysMore facts={facts}>{words}</SaysMore>}
+        </StageSays>
+      }
     >
       <WaitLead note={wait.note}>
         The runtime starts <code>{command.command}</code> again after{" "}
@@ -249,44 +327,35 @@ interface CommandProps {
   readonly fold?: StageFold | undefined;
 }
 
-const endedWords = (visit: CoursePart, command: CommandData) =>
-  joined(
-    commandWords(
-      command,
-      visit.row?.words ?? "",
-      visit.reopened !== undefined,
-    ) || undefined,
-    visit.followedBy,
-  );
-
 /** The row of a command that ended, or that is under way. */
 function Ended(props: CommandProps) {
   const { visit, command, task } = props;
   const { runs } = command;
   const last = runs.at(-1);
   const bad = last !== undefined && failed(last);
+  const reopened = visit.reopened !== undefined;
+  const said = commandSaid(command, visit.row?.words ?? "", reopened);
   return (
-    <RuntimeRow
-      name={visit.stage}
-      tile={runs.length > 1 ? "wait" : "command"}
-      words={
-        <StageSays
-          live={last?.endedAt === undefined ? visit.row?.live : undefined}
-          task={task}
-          now={props.now}
-        >
-          {endedWords(visit, command)}
-        </StageSays>
-      }
-      fold={props.fold}
-      end={
-        bad
-          ? "fail"
-          : visit.reopened !== undefined
-            ? "stopped"
-            : bodyEnd(visit.row?.end)
-      }
-    />
+    <StageSays
+      live={visit.row?.live === true && last?.endedAt === undefined}
+      task={task}
+      now={props.now}
+      said={{
+        words: said.words,
+        facts: [...said.facts, ...followedFacts(visit.followedBy)],
+      }}
+    >
+      {(row) => (
+        <RuntimeRow
+          name={visit.stage}
+          visit={visit.visit}
+          tile={runs.length > 1 ? "wait" : "command"}
+          {...row}
+          fold={props.fold}
+          end={bad ? "fail" : reopened ? "stopped" : bodyEnd(visit.row?.end)}
+        />
+      )}
+    </StageSays>
   );
 }
 

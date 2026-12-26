@@ -1,5 +1,5 @@
 /** Beside what happened to a task: the facts about it, and its path through the blueprint. */
-import { ModelName } from "../../kit/agent-mark.tsx";
+import { ModelName, RanOn } from "../../kit/agent-mark.tsx";
 import { hoursText, timeText, tookText } from "../../kit/format.ts";
 import {
   FactCode,
@@ -131,7 +131,15 @@ function workerFacts(task: TaskData, blueprint: BlueprintData | null) {
   if (last?.worker !== undefined)
     rows.push({ label: "Worker", value: <FactCode text={last.worker} /> });
   if (last?.model !== undefined && task.status !== "queued")
-    rows.push({ label: "Model", value: <ModelName id={last.model} /> });
+    rows.push({
+      label: "Model",
+      value:
+        "adapter" in last && last.adapter !== undefined ? (
+          <RanOn adapter={last.adapter} model={last.model} />
+        ) : (
+          <ModelName id={last.model} />
+        ),
+    });
   return rows;
 }
 

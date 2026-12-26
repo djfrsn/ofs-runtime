@@ -88,7 +88,7 @@ describe("a gate answered from the page", () => {
       await gate(page).waitFor({ state: "detached" });
       await expect
         .poll(() => page.locator("main").innerText())
-        .toMatch(/ship\s+approve\s+by sam/);
+        .toMatch(/ship\s+approve/);
       await shot(page, "answered");
       expect(changing).toEqual([`POST ${ANSWER_PATH}`]);
       expect(errors).toEqual([]);
@@ -117,7 +117,7 @@ describe("a gate answered from the page", () => {
       await gate(page).waitFor({ state: "detached" });
       await expect
         .poll(() => page.locator("main").innerText())
-        .toMatch(/ship\s+rework\s+by sam/);
+        .toMatch(/ship\s+rework/);
       expect(changing).toEqual([`POST ${ANSWER_PATH}`]);
     });
     expect(await answers(g)).toEqual([
@@ -160,7 +160,7 @@ describe("a gate answered from the page", () => {
       await openEarlier(page);
       await expect
         .poll(() => page.locator("main").innerText())
-        .toMatch(/ship\s+reject\s+by sam/);
+        .toMatch(/ship\s+reject/);
       await shot(page, "refused");
       expect(changing).toEqual([`POST ${ANSWER_PATH}`]);
       // The browser logs the refusal, and the stream that was cut; the page logs nothing.

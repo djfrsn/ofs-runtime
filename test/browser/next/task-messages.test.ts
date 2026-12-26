@@ -142,15 +142,21 @@ describe("the messages of a task", () => {
 });
 
 describe("the note of an answer", () => {
-  it("is open in the newest row, and closes to its first words on a press", async () => {
+  it("is open in the newest row, and closes on a press, with its first words in its card", async () => {
     await inEachWidth("answer-noted", async (page) => {
-      const row = page.getByRole("button", { name: /^ship approve by sam/ });
+      const row = page.getByRole("button", { name: /^ship approve/ });
       expect(await row.getAttribute("aria-expanded")).toBe("true");
       expect(await pointsOf(row.locator(".kit-icon").first())).toBe("down");
       const open = await heightOf(page, ".ofs-stage-gate:has(button)");
       await row.click();
       await settled(page);
-      await page.getByText(/^Keep it to the index\. The search/).waitFor();
+      // The press hid the card of the row: it comes with the pointer again.
+      await page.mouse.move(0, 0);
+      await row.hover();
+      const card = page.getByRole("tooltip");
+      await card.getByText(/^Keep it to the index\. The search/).waitFor();
+      await page.mouse.move(0, 0);
+      await card.waitFor({ state: "detached" });
       expect(await pointsOf(row.locator(".kit-icon").first())).toBe("right");
       expect(await heightOf(page, ".ofs-stage-gate:has(button)")).toBeLessThan(
         open / 2,

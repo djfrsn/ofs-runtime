@@ -189,10 +189,7 @@ test("a way that forks says that the task decides it, and a gate no approval ans
 test("a checkpoint the task went past says which answer carried it on, and one it stopped at is not one it passed", () => {
   const task = read(readTaskCheckpoints(STOPPED));
   expect(passedOf(task).map(({ name, words }) => [name, words])).toEqual([
-    [
-      "spec-done",
-      "kept going: the answer at scoping sent it to ready-for-review",
-    ],
+    ["spec-done", "The answer at scoping sent it to ready-for-review"],
   ]);
   const marks = pathMarksOf(task);
   expect([...marks.preApproved]).toEqual(["g-review1"]);

@@ -39,36 +39,35 @@ On the left, from top to bottom:
   "Request from the automation", or "Request from the loop" where it is one, and the bubble names it
   and what it asked about; of what a loop found in the log it says "found in the log".
 - **What happened, stage by stage**, of the stage the task is in ([the window](#the-window-of-the-timeline)): for each visit of a stage a line "Worked for 4m 2s", the stage
-  with what became of it ("Completed in 4m 2s", "Failed after 22m", "Visit 2 · …"; while it is at work the
-  state of the task and what happens in it, in the words of [its card in the list](tasks.md#the-card-of-a-row)),
-  and under it, while it is closed, the worker that ran it with what the worker said it did (the summary of its accepted
-  output; what it ran on, its turns, its checks and its cost are the line's title, and the line
-  itself where there is no summary). A stage is named as a person reads it: `unit-tests` and
+  with what became of it ("Completed in 4m 2s", "Failed after 22m"; while it is at work the
+  state of the task and how long it has lasted, in the words of [its card in the list](tasks.md#the-card-of-a-row)),
+  and under it [the worker that ran it](#the-row-of-a-worker). A stage that is visited again says "Visit 2"
+  beside its name, and a first visit says nothing. [Each line says one thing](#one-thing-on-a-line). A stage is named as a person reads it: `unit-tests` and
   `early_result` are "Unit tests" and "Early result", here, in every other place that names a stage,
   and on the other pages. The identifier of the factory's file is the title of the name, and stands
   as it is in an address, a command and a filter. A stage has the icon and the tint of its kind, by its name:
   triage, review, spec (also plan, design), implement (also build, fix), security; any other has
   a cube on a grey tile. A stage a review was recorded in has the eye of a review, whatever its name. Opened,
   a stage shows [what happened in it](#what-a-stage-did-delivery-review-waiting-conflict). Where a visit took more than one attempt, or its one attempt did not end
-  well, each attempt has a line in place of the worker's: its number, how it ended (**Accepted**,
+  well, each attempt has a line under the worker's once the stage is open: its number, how it ended (**Accepted**,
   **Check failed** with the command and its exit code, **Output rejected** with the reason, **Turn
-  cut** with the limit and the last activity), and how long it took. A gate
-  that was answered is a row in its place: its name, the answer, who gave it and how long it waited. The
+  cut** with the limit, and the last activity in its card), and how long it took. A gate
+  that was answered is a row in its place: its name and the answer; who gave it, when and how long it waited are in its card. The
   row opens to the question, the answer and the note, drawn as Markdown: open while the row is the
-  newest entry, and closed to the note's first words after that. An
+  newest entry, and closed after that, with the note's first words in its card. An
   answer in free words, to a gate without choices, is the answer itself, and the row says "Answered". A
   gate that waits is no row here: it is asked [under the timeline](#what-a-task-asks-a-person). What holds the task is a card too. Then come how the
   task ended (the reason of a failure, "Cancelled"), and how it was settled (below). A stage the task has not started is no row here: the path beside it
   has it when it is ahead. A small step has no row either ([below](#small-steps)). A queued task has a card "Nothing has run yet" instead, and one that is starting a card with
-  the stage it starts at. A completed task has one line over the list: how long it took,
-  and how many stages, gates and workers.
+  the stage it starts at. A completed task has one line over the list: how long it took;
+  how many stages, gates and workers are in its card.
 - **What became of the application's guarantees**, right after the visit that checked them
   ([below](#the-guarantees)).
 - **When somebody stepped in** from outside the factory: a card at its time among the stages, with
   what was done, who did it, when, and the words they left. A take, a push, a merge, a rerun, a change
   of the machine's config, a change in the worktree and a note come from `ofs note`; a
-  retry and a cancel from their commands. A delegate reads "by foreman-bot for sam" where the log has
-  the person. It is one line with the first of the words, and opens to all of them. A resolved task ends with **Marked resolved** (the commit and the note), or with **Found
+  retry and a cancel from their commands. A delegate reads "foreman-bot for sam" where the log has
+  the person. Closed it is one line that says what was done; its card has who, when and the first of the words, and it opens to all of them. A resolved task ends with **Marked resolved** (the commit and the note), or with **Found
   the work on** the branch when the runner found it, and by what. Only what somebody recorded is here:
   the factory does not notice a push, a merge or a rerun by itself. The words are drawn as plain text,
   and long ones scroll in the card.
@@ -272,9 +271,9 @@ off. A session that may not answer has the buttons off, with the server's reason
 in the row **Terminal**.
 
 **On the way there** the timeline has a line for a gate the answer approved ahead, marked
-**Pre-approved**, with the gate whose answer it was and **Show the answer**, which opens that answer
-in the task's events; such a gate has no row of an answer, because nobody answered it. A checkpoint
-the task went past has the line **Passed checkpoint**. Beside the task, Metadata has **Run to** (how
+**Pre-approved**, with **Show the answer**, which opens that answer
+in the task's events, and in its card the gate whose answer it was; such a gate has no row of an answer, because nobody answered it. A checkpoint
+the task went past has the line **Passed checkpoint**, with the answer that sent it on in its card. Beside the task, Metadata has **Run to** (how
 far the task runs, and at which gate that was said) and **Checkpoints** (those it came to), and the
 path has the checkpoints of the stages on it ([below](#the-path-through-the-blueprint)) and marks a gate that was approved ahead. All of it is
 only there for a factory that declares checkpoints, except the mark and the line of a gate approved
@@ -408,7 +407,7 @@ has answered for it, a card stands over both columns, in place of what the failu
 
 After a yes the page has the notice **Resolved by** with who confirmed it, and its timeline has "Looked
 finished" and "Marked resolved". After a no the failure has its commands again, and the
-timeline says who said no. An answer that comes too late changes nothing: the page says that it was not
+timeline says "Not finished", with the commit and who said no in the card of the line. An answer that comes too late changes nothing: the page says that it was not
 recorded, why, and shows the task as it now is. Any other refusal leaves the question, with the reason
 and the command. A session that may not answer has the command behind each button.
 
@@ -438,7 +437,7 @@ right after the visit it was a part of. The task carries the last run only; the 
 its log, and the card says of how many it is the last.
 
 - **All kept** is one line, "6 guarantees kept", which opens to the table. Any other run is a line with
-  the count that matters most. It is open while it is the newest row, as every row is.
+  the count that matters most. The card of the line has each count, after which stage they were checked, and when. It is open while it is the newest row, as every row is.
 - **The table** has a row for each guarantee: its id with what it says, its kind (Budget, Ratchet,
   Replay, Stress), its limit or its pin, the number before, the number now, and what became of it. What
   broke comes first, then what has no answer, then the others in the order they ran. A limit has "≤"
@@ -835,16 +834,17 @@ asks it to show the conversation at once.
 In what happened, beside that:
 
 - **A delivery** and a command are one row each, marked `runtime`. The row of a delivery that a
-  conflict stopped says so.
-- **A review** says its verdict and how many findings it has on its stage's row, with the
+  conflict stopped says "Conflict with main"; one that opened a pull request says which.
+- **A review** says its verdict on its stage's row, with how many findings it has in the row's card, and the
   risk of the change as [three bars](#the-risk-of-a-change). A finding of a review that
   does not say what it blocks is counted, and called no blocker. From the second review on a line
   says "Review round N". One that was skipped says why when it is opened.
 - **A command that ran once** says no more than its time when it succeeded, and that only from a second
-  on: the check mark of its row says the rest. One that failed says its exit code and what the stage
-  makes of it.
+  on: the check mark of its row says the rest. One that failed says what the stage
+  makes of it, with its exit code and its time in the row's card.
 - **A command that waits** (`waiting_retry`) is the wait card: the state of the task
-  in the words of [its card in the list](tasks.md#the-card-of-a-row), its note as the headline ("landing:
+  in the words of [its card in the list](tasks.md#the-card-of-a-row), with the interval, the runs, the next run and
+  the end of the wait in the card of those words, its note as the headline ("landing:
   in the merge queue"), when it is started again (counted down each second, in place), when it
   times out, how often it ran, the last of its runs. Landing is on no board; it is drawn in the
   grammar of the board `RunWaitStage`. When a landing failed and the ship gate is open again, the
@@ -886,6 +886,29 @@ says its state and no checks.
   that commit, which are skipped as a rule, are left out where it has others.
 
 The commit the checks are of, the description and the steps of a delivery are not on the timeline.
+
+### The row of a worker
+
+Under a stage, open or closed, each worker is one line: the mark of its state and its name. All of the
+line is the way to [the stage's page](#a-stage-in-depth), so there is no other link for it: it is underlined
+under the pointer and with the keyboard's focus, Enter opens it, and a screen reader hears "Open stage,
+Implementer". On a phone it is 44 pixels high. More than one worker is a line "3 workers", which opens to
+such a line for each; a visit the server names has one worker today. A stage the runtime works itself,
+a command or a delivery, has none.
+
+### One thing on a line
+
+A line of the timeline says one thing. What else is known of it stands in a card under the line while it is
+pointed at, while it has the keyboard's focus and, where the line neither leads anywhere nor opens, after a press: each fact
+under its label, as **Interval**, **Runs** and **Next run** of a command that waits. What the line of a stage at
+work leaves out is there too: the newest action and when it began or ended, the check that runs and how many are done, the
+findings an agent works on. A line that waits on a person keeps its question. What opens on a press has no card for a finger: a step-in
+and an answered gate say those facts again once they are open. A [message](#a-message-to-a-worker) is no such line: it is a
+person's words, with who wrote them to whom and whether they arrived (`LineFacts`, `SaysMore`,
+`nowFacts` in `app/src/data/now-facts.ts`).
+
+Wherever the page names what an agent runs on, the harness is its icon, which says its name on hover, on focus and
+to a screen reader, and the model stands after it.
 
 ### One line for each list
 
@@ -929,7 +952,7 @@ stays as it is.
 
 ## A stage in depth
 
-- **From the timeline**: what became of a stage, its time and its mark, and the name of its worker lead to
+- **From the timeline**: what became of a stage, its time and its mark, and [the row of its worker](#the-row-of-a-worker) lead to
   the visit's page, for a stage that runs and one that has ended. A press anywhere else on the row opens
   and closes the stage. A stage that no worker was at has no such link.
 - **Opened in place** the stage shows [what happened in it](#what-a-stage-did-delivery-review-waiting-conflict),
@@ -1072,8 +1095,7 @@ is not kept when the page is loaded again. A step the task has not been at is no
 ### Small steps
 
 A step without an agent that succeeded at its first run, in under a second, and made nothing has no
-row, on the path or in the timeline: the row of the step before it says so ("Completed in 4m 2s ·
-then Note change"). It made something when a commit was made in its visit (`committed` of the
+row, on the path or in the timeline: the card of the row of the step before it names it ("Followed by: Note change"). It made something when a commit was made in its visit (`committed` of the
 command in `GET /api/task/<id>/course`), or when it left a document, findings or a gate. One that
 failed has its own row, and so has the step the task is at, the first step of a task, and one of which the
 server does not say whether it committed.
@@ -1084,7 +1106,7 @@ The page also reads `/api/task/<id>/closed-gates`: the gates the task was evalua
 stayed closed (`gate.evaluated` with `open: false`), oldest first, each with its stage, how it was
 decided (`openIf` or `model`), the command and its exit code or the worker's reason, and when. Each
 is a line among the stages at the time it was decided, with an edge of dashes and the words **Not
-opened**, and a ring of dashes with "not opened" at its step of the path, after its stage: neither can be taken for a
+opened** (after which stage and what decided are in its card), and a ring of dashes with "not opened" at its step of the path, after its stage: neither can be taken for a
 person's answer. A server without the route, or one that does not answer it, is read as naming none,
 and the page is the page it was.
 

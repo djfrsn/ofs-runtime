@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { RecordIcon } from "./record-icon.tsx";
+import { StageAgain } from "./stage-list.tsx";
 import { StageName } from "./stage-name.tsx";
 import { stageName } from "./stage-words.ts";
 import { Tooltip } from "./tooltip.tsx";
@@ -12,7 +13,9 @@ import "./wait-card.css";
 
 export const WaitCard = (props: {
   readonly name: string;
-  /** What kind of stage it is: `runtime · wait`. */
+  /** Which visit of the stage it is, from 1. */
+  readonly visit?: number | undefined;
+  /** What works it: `runtime`. */
   readonly chip: string;
   /** Its state and since when, at the end of its head. */
   readonly state: ReactNode;
@@ -28,6 +31,7 @@ export const WaitCard = (props: {
           <RecordIcon name="clock" />
         </span>
         <StageName id={props.name} />
+        <StageAgain visit={props.visit} />
         <span className="ofs-wait-kind">{props.chip}</span>
         <span className="ofs-wait-state">
           <span className="ofs-wait-dot kit-live" data-state="run" />

@@ -1,6 +1,7 @@
 /** One row of what happened to a task, of whichever source (`rows.ts`). */
 import type { TaskCheckpointsData } from "./checkpoint-read.ts";
 import type { ClosedGateData } from "./closed-gates.tsx";
+import type { LineFact } from "../../kit/line-facts.tsx";
 import type { MessageProps } from "../../kit/message.tsx";
 import type { ShownRisk } from "../../kit/risk-mark.tsx";
 import type { StageEnd, WorkEnd } from "../../kit/stage-list.tsx";
@@ -17,10 +18,7 @@ import type {
 
 interface Worker {
   readonly name: string;
-  readonly text: string;
-  readonly end: WorkEnd;
-  /** The facts about it, where the line says what it did instead. */
-  readonly detail?: string | undefined;
+  readonly end: StageEnd;
 }
 
 /** One attempt of a visit, as its line says it. */
@@ -31,6 +29,7 @@ export interface AttemptRow {
   readonly took?: string | undefined;
   readonly code?: string | undefined;
   readonly detail?: string | undefined;
+  readonly facts?: readonly LineFact[] | undefined;
   /** Its output is kept, and the way to it is not built yet. */
   readonly output: boolean;
 }
@@ -50,9 +49,14 @@ export type Entry =
       /** The visit it is of, from 1; a stage that has not begun has none. */
       readonly n?: number;
       readonly name: string;
+      /** Which visit of its stage it is, from 1. */
+      readonly visit?: number;
+      /** The one thing its row says. */
       readonly words: string;
-      /** The task is at work in it: it says what happens now in place of its words, after `before`. */
-      readonly live?: { readonly before: string };
+      /** What else is known of it, for the card of its words. */
+      readonly facts?: readonly LineFact[];
+      /** The task is at work in it: it says what happens now in place of its words. */
+      readonly live?: true;
       readonly end: StageEnd;
       /** How risky the change is, on the row of its review. */
       readonly risk?: ShownRisk;
@@ -90,7 +94,8 @@ export type Entry =
       readonly id: string;
       readonly name: string;
       readonly answer: string;
-      readonly by: string;
+      /** Who gave it, when, and how long it waited. */
+      readonly facts: readonly LineFact[];
       /** The note written with it, as Markdown. */
       readonly note?: string | undefined;
       readonly gate: AnsweredGateData;

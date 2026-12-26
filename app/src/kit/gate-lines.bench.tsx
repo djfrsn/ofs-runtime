@@ -19,11 +19,10 @@ const GATE_LINE_STATES: readonly BenchState[] = [
         <ClosedGateLine
           name="cut"
           after="release"
-          how={
-            <>
-              <code>test -f build.ok</code> exited 1
-            </>
-          }
+          how={[
+            { label: "Command", value: <code>test -f build.ok</code> },
+            { label: "Exit code", value: 1 },
+          ]}
         />
       </StageList>
     ),
@@ -35,7 +34,10 @@ const GATE_LINE_STATES: readonly BenchState[] = [
         <ClosedGateLine
           name="scoping"
           after="triage"
-          how="the worker decided: docs-only change, no scope to approve"
+          how={[
+            { label: "Decided by", value: "The worker" },
+            { label: "Reason", value: "Docs only, no scope to approve" },
+          ]}
         />
       </StageList>
     ),
@@ -47,7 +49,11 @@ const GATE_LINE_STATES: readonly BenchState[] = [
         <GateLine
           name="scoping"
           answer="Approved scope"
-          by="by release-desk · 29m ago · waited 12m · task to ready-for-review"
+          facts={[
+            { label: "By", value: "release-desk" },
+            { label: "Answered", value: "29m ago" },
+            { label: "Waited", value: "12m" },
+          ]}
         />
         <PreApprovedLine
           name="spec-review"
@@ -69,7 +75,7 @@ const GATE_LINE_STATES: readonly BenchState[] = [
       <StageList label={`Passed, on ${surface}`}>
         <CheckpointLine
           name="spec-done"
-          words="kept going: the answer at scoping sent it to ready-for-review"
+          words="The answer at scoping sent it to ready-for-review"
         />
       </StageList>
     ),
@@ -78,7 +84,11 @@ const GATE_LINE_STATES: readonly BenchState[] = [
     name: "Long text",
     draw: (surface) => (
       <StageList label={`Long, on ${surface}`}>
-        <ClosedGateLine name={UNBROKEN} after={UNBROKEN} how={LONG} />
+        <ClosedGateLine
+          name={UNBROKEN}
+          after={UNBROKEN}
+          how={[{ label: "Reason", value: LONG }]}
+        />
         <PreApprovedLine
           name={UNBROKEN}
           at={<code>{UNBROKEN}</code>}
