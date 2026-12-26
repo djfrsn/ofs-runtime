@@ -15,6 +15,11 @@ const SECTION = z.object({
   states: z.array(z.string()),
   /** Something on it is live: only its mark moves by itself, and on no other section anything. */
   live: z.boolean().optional(),
+  /**
+   * The controls, as a selector, that are as wide as what they stand for and drawn lower than a hand
+   * hits: each is held to 28 pixels that can be hit from top to bottom, and to no width.
+   */
+  toScale: z.string().optional(),
   /** Drawn on the first surface only. */
   once: z.string().optional(),
   /** What comes after the page itself, and how many of it: a test that reads the page waits for it. */

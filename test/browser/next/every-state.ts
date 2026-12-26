@@ -29,11 +29,21 @@ const MOVING = `document.getAnimations().map((a) => [
   a.effect.target.matches('.kit-live[data-state=run]'),
 ])`;
 
-/** Each control on the page that is under 28 pixels, also those a Tab does not stop at. */
-const SMALL = `[...document.querySelectorAll('.bench-component :is(button, input:not([aria-hidden=true]), textarea, [role=option])')]
-  .filter((e) => e.checkVisibility())
+/** Each control on the page that is under 28 pixels, also those a Tab does not stop at, but `toScale`. */
+const small = (
+  toScale: string,
+) => `[...document.querySelectorAll('.bench-component :is(button, input:not([aria-hidden=true]), textarea, [role=option])')]
+  .filter((e) => e.checkVisibility() && !e.matches(${JSON.stringify(toScale)}))
   .map((e) => ({ e, box: (e.closest('label') ?? e).getBoundingClientRect() }))
   .filter(({ box }) => box.width < 28 || box.height < 28).map(({ e }) => e.outerHTML)`;
+
+/** Each control of `toScale`, and whether a press 13.5 pixels over and under its middle hits it. */
+const reached = (toScale: string) =>
+  `[...document.querySelectorAll(${JSON.stringify(toScale)})].map((e) => {
+  e.scrollIntoView({ block: 'center' });
+  const { x, y, width, height } = e.getBoundingClientRect();
+  return [-13.5, 13.5].every((off) => document.elementFromPoint(x + width / 2, y + height / 2 + off) === e);
+})`;
 
 /** The tests of each of `sections`, on what `servedSections` gave the file. */
 export function everyState(
@@ -43,7 +53,14 @@ export function everyState(
   describe("every state", () => {
     it.each(sections)(
       "$id: each state is drawn, axe finds nothing in light and in dark, each control is at least 28 pixels, and only the mark of what is live moves, with the steady pulse",
-      async ({ id, surfaces, states, once, live: expected = false }) => {
+      async ({
+        id,
+        surfaces,
+        states,
+        once,
+        toScale,
+        live: expected = false,
+      }) => {
         await onSection(id, async (page) => {
           const drawnOn = await page.evaluate<string[]>(
             "[...document.querySelectorAll('[data-surface]')].map((e) => e.dataset.surface)",
@@ -66,7 +83,15 @@ export function everyState(
           // fraction of a pixel off its size (27.99994 for 28) until it has come to rest. A control
           // that is there on a phone alone has no box here.
           await settled(page);
-          expect(await page.evaluate<string[]>(SMALL), id).toEqual([]);
+          expect(
+            await page.evaluate<string[]>(small(toScale ?? ":not(*)")),
+            id,
+          ).toEqual([]);
+          if (toScale !== undefined) {
+            const hit = await page.evaluate<boolean[]>(reached(toScale));
+            expect(hit.length, toScale).toBeGreaterThan(0);
+            expect(hit, toScale).not.toContain(false);
+          }
           // A chart is drawn first; once that is over only the pulses are left.
           expect(await page.evaluate<unknown[]>(MOVING)).toEqual(
             Array.from({ length: live }, () => [
