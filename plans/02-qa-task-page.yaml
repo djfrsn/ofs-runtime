@@ -148,6 +148,7 @@ groups:
     title: One switch hides scorers, benchmarks and self-improvement
   - key: X-hover-card
     title: The hover card says what a task is doing right now
+    done: true
   - key: X-factory-numbers
     title: Each factory’s own three numbers in its top bar
   - key: X-sidebar-counts
