@@ -177,17 +177,23 @@ them. Such a test says what it walks in a line at its top, and that line is the 
 
 - **In doubt they run.** The first three rules look at which files changed, not at whether a state in one
   really came or went.
-- **A sentence** is a string, a template or the text between two tags. One that a changed file said and
-  no changed file says any more was edited. A walking test of any kind holds it when it has, outside its
-  comments, three of its words in a row, or all of it when it is shorter, also a single word. The parts
-  of a template between its values are each looked for alone.
+- **A sentence** is a string in double or single quotes, a template, or the text between two tags. A string
+  or a template inside a value of a template is one of its own. One that a changed file said and no changed
+  file says any more was edited; a template is compared whole, but for the code of its values. A walking
+  test of any kind holds it when it has, outside its comments, three of its words in a row, or all of it
+  when it is shorter, also a single word. The parts of a template between its values are each looked for
+  alone. A comment after code in a test is still read when it has a quote in it.
+- **A change of comments alone runs none**, also in a file that holds states or sections.
 - **A change without page code runs none.** Page code is `app/src` without its tests. A walking test
   that the change itself edits runs all the same, as every edited browser test does.
 - **What they cost**, measured on the factory's machine (30 processors, with other tasks at work, load
   20 to 40, 2026-12-26): 69 to 71 s for `sections`, 64 to 67 s for `states`, 64 to 70 s for both, and 73 to 84 s for all
   fourteen files, with up to eight side by side. The build of the page before them takes some five
   seconds and is needed for the short test of a page too. A machine with fewer processors runs fewer
-  side by side and takes longer.
+  side by side and takes longer. Of the last 70 commits of `app/src` that day 50 (71%) run one, and it adds
+  57 s to a commit on average, 79 s where one runs and 85 s at most: worked out from the times of the
+  fourteen files in one run, eight side by side. Above 85% the rule would pick nearly everything, and
+  should be thought over instead of widened.
 - **What is left to main**: a page's own test that repeats a shared sentence and has no such line. The
   tests of the pages took 17 minutes for one page, which is why the checkpoint does not run them.
 

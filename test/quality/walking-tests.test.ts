@@ -192,7 +192,13 @@ describe("the walking tests a change runs", () => {
       "sections",
     ]);
   });
+});
 
+/** A source with a comment, or a line that ends in one, between two functions. */
+const source = (said: string) =>
+  `function a() {}\n${said}function b(n) {\n  return <b>{n}</b>;\n}`;
+
+describe("the walking tests a change of words runs", () => {
   it.each([
     [
       "a sentence with words put before it",
@@ -220,6 +226,41 @@ describe("the walking tests a change runs", () => {
       '`${n} ${n === 1 ? "step" : "steps"} left`',
       '`${n} ${n === 1 ? "step" : "steps"} to go`',
     ],
+    [
+      "a sentence that gets words after its value",
+      "`It changes package.json, which ${who}.`",
+      "`It changes package.json, which ${who}, as you know.`",
+    ],
+    [
+      "a sentence that gets words before its value",
+      "`${n} steps left`",
+      "`Only ${n} steps left`",
+    ],
+    [
+      "a sentence of a template with braces in its value",
+      "`It changes ${of({ path })}, which this factory lists.`",
+      "`It changes ${of({ path })}, a listed path.`",
+    ],
+    [
+      "a sentence that stands in a value of a template",
+      '`${on ? "The checks alone decide." : "Two look."} ${HELD}`',
+      '`${on ? "Nobody decides." : "Two look."} ${HELD}`',
+    ],
+    [
+      "a sentence of a template within a template",
+      "`${on ? `The checks alone decide ${what}.` : none} ${HELD}`",
+      "`${on ? `Nobody decides ${what}.` : none} ${HELD}`",
+    ],
+    [
+      "a sentence in single quotes",
+      "low: 'The checks alone decide \"it\".',",
+      "low: 'Nobody decides \"it\".',",
+    ],
+    [
+      "a sentence after a pattern with a quote in it",
+      'const FENCE = /^[`"]{3}/;\nconst low = "The checks alone decide.";',
+      'const FENCE = /^[`"]{3}/;\nconst low = "Nobody decides.";',
+    ],
   ])("AC3: the test that asserts %s", (_, before, after) => {
     const file = "pages/task/risk-words.ts";
     expect(of(edited(file, before, after))).toEqual(["risk"]);
@@ -227,10 +268,57 @@ describe("the walking tests a change runs", () => {
     expect(of(edited(file, before, `${before}\nconst more = 1;`))).toEqual([]);
   });
 
-  it("AC3: not the test that has the words in a comment alone", () => {
-    expect(
-      of(edited("kit/a.ts", '"Only one reviewer looks."', '"Two look."')),
-    ).toEqual([]);
+  it.each([
+    "/** Only one reviewer looks. */",
+    "const n = 1; // Only one reviewer looks.",
+  ])("AC3: not the test that has the words in a comment alone: %s", (said) => {
+    const tests = new Map([["risk", `// @walks words\n${said}`]]);
+    const change = edited("kit/a.ts", '"Only one reviewer looks."', '"Two."');
+    expect(walkingTestsOf(tests, [change])).toEqual([]);
+  });
+
+  it.each([
+    ["a line of its own", "// The checks alone decide.\n"],
+    ["a block before a function", "/** The checks alone decide. */\n"],
+    ["the end of a line", "const n = 1; // The checks alone decide.\n"],
+    ["a value of a template", "`a ${/* The checks alone decide. */ n}`;\n"],
+  ])("AC3: none for an edit of a comment alone, as %s", (_, comment) => {
+    const before = source(comment);
+    const after = source(comment.replace("The checks alone", "Nobody will"));
+    // Also in a file whose every other change runs the tests that walk the sections.
+    for (const file of ["kit/tabs.tsx", "kit/tabs.bench.tsx"])
+      expect(of(edited(file, before, after))).toEqual([]);
+  });
+
+  it("AC3: none for a comment that comes or goes in a bench file", () => {
+    const bare = "const A = () => (\n  <b>\n    {n}\n  </b>\n);\nrun(a);";
+    const more =
+      "const A = () => (\n  <b>\n    {/* It is\n bold. */}\n    {n}\n  </b>\n);\nrun(a /* first */); // Now.";
+    expect(of(edited("kit/tabs.bench.tsx", bare, more))).toEqual([]);
+    expect(of(edited("kit/tabs.bench.tsx", more, bare))).toEqual([]);
+  });
+
+  it("AC3: none for a comment after a pattern that is returned", () => {
+    const before =
+      'const f = (s) => {\n  return /[",`]/.test(s);\n};\n// It is "Low".\n';
+    const after = before.replace("Low", "Small");
+    expect(of(edited("pages/a.ts", before, after))).toEqual([]);
+  });
+
+  it("AC1: a test holds a sentence that stands after two slashes in a string", () => {
+    const tests = new Map([["risk", '// @walks words\n"See // two of us."']]);
+    const change = edited("kit/a.ts", "`${n} two of us`", "`${n} three`");
+    expect(walkingTestsOf(tests, [change])).toEqual(["risk"]);
+  });
+
+  it("AC1: the sentences in the switch of the complaints are read", () => {
+    const file = "pages/automations/switch.tsx";
+    const before = readFileSync(join(ROOT, "app/src", file), "utf8");
+    const said = "New tasks ask their agents what slowed them down.";
+    expect(before).toContain(said);
+    const tests = new Map([["asks", `// @walks words\n"${said}"`]]);
+    const change = edited(file, before, before.replace(said, "They ask."));
+    expect(walkingTestsOf(tests, [change])).toEqual(["asks"]);
   });
 
   it.each([
