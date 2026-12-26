@@ -1,0 +1,9 @@
+# The order of work. Each lane is worked from the top; a task starts when what it waits for has landed and a place is free.
+# Only keys of plans/*.yaml. What a task waits for and its state are not written here.
+lanes:
+- lane: Task page
+  tasks: [X-page-send, X-hover-card, X-task-fixes, X-page-parity, X-earlier-stages, X-states-page, X-conversation-near]
+- lane: Plan page
+  tasks: [X-plan-page, X-plan-queue]
+- lane: QA, merge first, other fixes
+  tasks: [X-merge-then-test, X-task-states, X-start-branch, X-refused-commands, X-experimental, X-complaints-rank, X-sidebar-counts, X-page-polish, X-releases, X-deploys, X-task-reopen, X-agent-branch, X-branch-page, X-version-done, X-one-spelling, X-why-waiting, X-core-pages-walk, X-qa-first-ten, X-epic-blueprints, X-wide-screen, X-fewer-words, X-landing-says]
