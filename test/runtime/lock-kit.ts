@@ -54,7 +54,8 @@ export async function holdIndex(
   const editor = join(scratch, "editor.sh");
   writeFileSync(
     editor,
-    `while [ ! -e '${go}' ]; do sleep 0.05; done\necho 'by hand' > "$1"\n`,
+    // It ends by itself when the test's folder is gone: a killed test must leave nothing looping.
+    `while [ ! -e '${go}' ]; do [ -e "$0" ] || exit 1; sleep 0.05; done\necho 'by hand' > "$1"\n`,
   );
   const args = ["-c", "user.name=p", "-c", "user.email=p@example.invalid"];
   const child = spawn(
