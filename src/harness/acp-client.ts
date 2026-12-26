@@ -34,6 +34,7 @@ import type { AdapterCapabilities } from "./adapters.js";
 import { describeError, HarnessError } from "./errors.js";
 import { QUOTA_STATUS, quotaWindows } from "./limits.js";
 import type { TurnCut } from "../model/turn-cut.js";
+import { packageVersion } from "../runtime/version.js";
 import { promptOn } from "./refusals.js";
 import {
   DEFAULT_STALL_SECONDS,
@@ -258,7 +259,7 @@ export class AcpAgentProcess {
         agent.connection.agent.request("initialize", {
           protocolVersion: 1,
           clientCapabilities: {},
-          clientInfo: { name: "ofs-runtime", version: "0.3.0" },
+          clientInfo: { name: "ofs-runtime", version: packageVersion() },
         }),
         "initialize",
       );

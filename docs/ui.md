@@ -88,7 +88,8 @@ the number of its tasks that wait for a person on it; what runs is not said ther
 then, on the Dashboard and on every page of a factory, three numbers of the last 30 days; then whether a
 runner is online, which opens what that means and the command that starts one, and which reads
 "Handing over, 2 steps left" while another runner [takes over](execution.md#a-runner-that-takes-over);
-then the version: the newest release the build is at or after, and the one of `package.json` where the build knows of none. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
+then the runtime's version, `0.4.2+3` for a build that is three commits ahead of the release 0.4.2
+([`releasing.md`](releasing.md#the-version-a-build-says)). While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 On the page of a task the way to it begins with the list ("Tasks / Add gift messages") and does not
 name the factory, which the sidebar and the window's title say. A step that has no room is cut, and is
 whole while it is pointed at or has the keyboard's focus.

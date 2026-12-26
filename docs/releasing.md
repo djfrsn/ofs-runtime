@@ -37,14 +37,31 @@ its own. Its parent is the tested commit, and it changes these lines and nothing
 
 - `package.json`, and the two lines of the package itself in `package-lock.json`;
 - `plugin/.claude-plugin/plugin.json`;
-- `clientInfo` in `src/harness/acp-client.ts`;
 - the status line of the README.
 
 The release compares the two commits before it tags, and tags nothing when anything else differs. No
 branch gets that commit. So the files on main go on saying the version they said, and the tags are what
-says which version is the last. The control room shows the newest release its build is at or after:
-`npm run build` asks git for it (`scripts/build-release.mjs`) and writes `dist/app/release.json`. A checkout
-without the tags shows the version of its files, and so does `ofs --version` everywhere. To compare a release yourself: `git diff v0.3.1^ v0.3.1`.
+says which version is the last. To compare a release yourself: `git diff v0.3.1^ v0.3.1`.
+
+## The version a build says
+
+`npm run build`, which `npm ci` and `npm pack` run too, works the version out from the release tags of the
+checkout and writes it into the build, `dist/app/release.json` (`scripts/build-release.mjs`). `ofs --version`,
+`ofs status` and the control room say that one:
+
+| Built from | Says |
+| --- | --- |
+| The tag of a release, or the tested commit it stands on | `0.4.2` |
+| A commit after it | `0.4.2+3`: three commits ahead of 0.4.2, the newest release that the commit holds |
+| Files without git, or a checkout without the tags | What `package.json` says: the release's version in the files of a release, an older one in those of main |
+
+- An installed package keeps the version of its build and needs no git. So `npm pack` in a checkout and
+  `npm install -g` of the tarball gives an `ofs` that says it. The file name of the tarball has the version of
+  `package.json`.
+- Fetch the tags before you build (`git fetch --tags origin`). A build knows the releases its checkout has, and
+  a pull of main may not bring the newest: its tag stands beside main. Then the build counts from an older one,
+  as in `0.3.0+202`.
+- Changes that are not committed do not show in the version.
 
 ## The number
 

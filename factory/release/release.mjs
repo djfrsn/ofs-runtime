@@ -38,7 +38,6 @@ export const PLACES = [
   // The package itself in its lock file; others there may have the same version.
   ["package-lock.json", /(^ {4}"": \{\n {6}"name": "[^"]*",\n {6}"version": ")([^"]+)/m],
   ["plugin/.claude-plugin/plugin.json", /(^ {2}"version": ")([^"]+)/m],
-  ["src/harness/acp-client.ts", /(clientInfo: \{ name: "ofs-runtime", version: ")([^"]+)/],
   ["README.md", /(^\*\*Status:\*\* v)(\d+\.\d+\.\d+)/m],
 ];
 

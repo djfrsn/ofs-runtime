@@ -16,6 +16,7 @@ import { listChanges, listProposals } from "../../../improve/read.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { git } from "../../../registry/git.js";
 import { readerName } from "../../../runtime/actor.js";
+import { packageVersion } from "../../../runtime/version.js";
 import type {
   FrameFactoriesResponse,
   FrameFactoryView,
@@ -28,17 +29,11 @@ import { titleOf, type UiContext } from "../context.js";
 import { factoryMap } from "../factory-map.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
-import { shownVersion } from "../version.js";
 import { momentOf, waitOf, withoutRunner } from "./doing.js";
 import { stepInRow } from "./step-ins.js";
 
 /** How many tasks the frame lists. */
 const RECENT = 4;
-
-/** The version of this build, read once: it does not change while the server runs. */
-let version: string | undefined;
-export const runtimeVersion = (): string =>
-  (version ??= shownVersion(new URL("../../../../", import.meta.url)));
 
 /** The tasks of every readable factory that changed last, newest first. */
 function recentTasks(ctx: UiContext): RecentTaskView[] {
@@ -81,7 +76,7 @@ function recentTasks(ctx: UiContext): RecentTaskView[] {
 function frame(ctx: UiContext): FrameResponse {
   return {
     now: ctx.nowIso(),
-    version: runtimeVersion(),
+    version: packageVersion(),
     actor: { name: readerName(ctx.home) },
     recent: recentTasks(ctx),
   };
