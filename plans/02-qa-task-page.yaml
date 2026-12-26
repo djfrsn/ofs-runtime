@@ -312,6 +312,7 @@ groups:
   - key: X-rework-seen
     title: A rework answer at the ship gate reaches the reviewer
     note: Friction found 12-26 on X-repair-once
+    done: true
 - group: core-pages
   title: Every core page
   tasks:
