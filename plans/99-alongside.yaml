@@ -25,10 +25,6 @@ groups:
     after:
     - X-trace-totals
     dropped: true
-  - key: X-trace-profile
-    title: 'Runtime telemetry 5: a profile on request'
-    after:
-    - X-trace-totals
   - key: X-newest-tested
     title: Main's newest commit always gets its run on the forge
     note: 'Found 12-26: runs on main cancelled on arrival'
