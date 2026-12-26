@@ -56,6 +56,9 @@ groups:
     title: Options that do nothing go, or say so
   - key: X-survey-items
     title: Smaller items from the four code surveys
+  - key: X-one-spelling
+    title: One name for each setting and option
+    note: On the PC
 releases:
 - needs:
   - choices
