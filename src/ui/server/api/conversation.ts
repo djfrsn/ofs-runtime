@@ -1,6 +1,7 @@
 /**
  * What came back in the turns of a task (docs/events.md, "What came back in a turn"):
- * `GET /api/task/<id>/visit/<n>/conversation` lists it by reference (`conversation-types.ts`), and
+ * `GET /api/task/<id>/visit/<n>/conversation?worker=` lists it by reference
+ * (`conversation-types.ts`), of all its workers or of the one at that place among them, and
  * `GET /api/task/<id>/conversation/<event>/<content>?offset=&limit=` gives one content of the turn
  * that ended with `<event>`, a page at a time. It was written by an agent's tools and is data: a
  * text is sent as `text/plain` whatever is in it, and only a picture of a form without scripts is
@@ -28,7 +29,7 @@ import type {
 } from "./conversation-types.js";
 import { setIf } from "./lenient-fields.js";
 import { findTask } from "./task.js";
-import { type TurnListed, turnsOfRange } from "./visit-activity.js";
+import { type TurnListed, turnsOfRange } from "./visit-turns.js";
 
 /** The pictures a browser draws without running anything of them. */
 const DRAWN = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
@@ -240,6 +241,7 @@ function turnView(store: Store, listed: TurnListed): ConversationTurnView {
       : undefined;
   const recorded = event === undefined ? undefined : recordedOf(store, event);
   const view: ConversationTurnView = { turn, entries: [] };
+  setIf(view, "worker", listed.worker);
   setIf(view, "event", event);
   if (recorded !== undefined) {
     const { entries, expired } = recorded;
@@ -259,8 +261,9 @@ function conversation(
   ctx: UiContext,
   taskId: string,
   n: string,
+  worker: string | null,
 ): ConversationResponse {
-  const { store, turns } = turnsOfRange(ctx, taskId, n);
+  const { store, turns } = turnsOfRange(ctx, taskId, n, worker);
   return { turns: turns.map((listed) => turnView(store, listed)) };
 }
 
@@ -309,9 +312,14 @@ function sendContent(
 export const routes: Route[] = [
   {
     pattern: /^\/api\/task\/(?<task>[^/]+)\/visit\/(?<n>[^/]+)\/conversation$/,
-    handle: ({ ctx, params }) =>
+    handle: ({ ctx, params, url }) =>
       findTask(ctx, params["task"] ?? "").store.snapshot(() =>
-        conversation(ctx, params["task"] ?? "", params["n"] ?? ""),
+        conversation(
+          ctx,
+          params["task"] ?? "",
+          params["n"] ?? "",
+          url.searchParams.get("worker"),
+        ),
       ),
   },
   {

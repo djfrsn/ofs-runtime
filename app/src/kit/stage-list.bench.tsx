@@ -13,7 +13,7 @@ import {
   StartingLine,
   WorkedFor,
 } from "./stage-list.tsx";
-import { WorkerRow, WorkersFold } from "./stage-workers.tsx";
+import { WorkersFold } from "./stage-workers.tsx";
 import { BlockPerson, StageBlock } from "./stage-open.tsx";
 import { StepInLine, StepInWords } from "./step-in.tsx";
 import { StageName } from "./stage-name.tsx";
@@ -68,7 +68,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <WorkedFor text="Worked for 4m 2s" />
         <StageRow name="plan" words="Completed in 4m 2s" end="done" />
         <StageWorkers label="Workers of the stage">
-          <WorkerRow name="planner" end="done" to={THREAD} />
+          <WorkerTalk {...talkWith("planner", "Plan")} open={false} />
         </StageWorkers>
         <GateLine name="approve-plan" answer="approve" facts={BY_SAM} />
         <StageRow
@@ -81,7 +81,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <StageRow name="review" words="Waiting on you · 2m" end="wait" />
         <StageRow name="check" words="Failed after 3m" end="fail" />
         <StageWorkers label="Workers of the stage">
-          <WorkerRow name="checker" end="fail" to={THREAD} />
+          <WorkerTalk {...talkWith("checker", "Check")} open={false} />
         </StageWorkers>
         <StageRow name="hold" words="Held before visit 1" end="held" />
         <StageRow name="stop" words="Cancelled after 1m" end="stopped" />
@@ -183,14 +183,18 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
       <StageList label={`Workers, on ${surface}`}>
         <StageRow name="implement" visit={2} words="Running for 8m" end="run" />
         <StageWorkers label="The worker of the stage">
-          <WorkerRow name="implementer" end="run" to={THREAD} />
+          <WorkerTalk {...talkWith("implementer", "Implement")} open={false} />
         </StageWorkers>
         <StageRow name="review" words="Failed after 3m" end="fail" />
         <StageWorkers label="The workers of the review">
           <WorkersFold count={3}>
-            <WorkerRow name="reviewer" end="done" to={THREAD} />
-            <WorkerRow name="security-reviewer" end="fail" to={THREAD} />
-            <WorkerRow name="docs-reviewer" end="paused" to={THREAD} />
+            <WorkerTalk {...talkWith("reviewer", "Review")} open={false} />
+            <WorkerTalk
+              {...talkWith("reviewer", "Review")}
+              again={2}
+              open={false}
+            />
+            <WorkerTalk {...talkWith("docs-reviewer", "Review")} open={false} />
           </WorkersFold>
         </StageWorkers>
       </StageList>
@@ -266,7 +270,7 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <WorkedFor text={LONG} />
         <StageRow name={UNBROKEN} words="Completed in 4m" end="done" />
         <StageWorkers label={LONG}>
-          <WorkerRow name={UNBROKEN} end="done" to={THREAD} />
+          <WorkerTalk {...talkWith(UNBROKEN, "Plan")} open={false} />
         </StageWorkers>
         <GateLine name={UNBROKEN} answer={LONG} facts={BY_SAM} />
         <GateLine name={UNBROKEN} answer="approve" facts={BY_SAM} note={LONG}>

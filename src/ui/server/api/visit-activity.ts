@@ -52,7 +52,7 @@ const MAX_CALLS = 1000;
 // The turns and their calls
 // ---------------------------------------------------------------------------
 
-interface Turn {
+export interface Turn {
   view: TurnView;
   sessionKey: string;
   calls: readonly LiveToolCall[];
@@ -123,7 +123,7 @@ function callView(turn: Turn, at: number): TurnCallView | undefined {
 const cut = (text: string) =>
   text.length > LONGEST ? `${text.slice(0, LONGEST - 1)}…` : text;
 
-const callsOf = (turn: Turn, from: number, to: number): TurnCallView[] =>
+export const callsOf = (turn: Turn, from: number, to: number): TurnCallView[] =>
   Array.from({ length: to - from }, (_, at) =>
     callView(turn, from + at),
   ).filter((view) => view !== undefined);
@@ -148,7 +148,7 @@ interface Listed {
 }
 
 /** Reads the range `[after + 1, end)` of the task's log as the pieces of the list. */
-function readPieces(
+export function readPieces(
   store: Store,
   taskId: string,
   after: number,
@@ -369,33 +369,13 @@ function turnWithin(
   return found;
 }
 
-function rangeOf(ctx: UiContext, taskId: string, n: string) {
+export function rangeOf(ctx: UiContext, taskId: string, n: string) {
   if (n === "all") {
     const { entry, store, task } = findTask(ctx, taskId);
     return { entry, store, task, after: 0, end: undefined };
   }
   const { entry, store, task, span, end } = findVisit(ctx, taskId, n);
   return { entry, store, task, after: span.seq - 1, end };
-}
-
-/** A turn with all of its calls, and while it runs its thoughts. */
-export interface TurnListed {
-  turn: TurnView;
-  calls: TurnCallView[];
-  thoughts: readonly LiveThought[];
-}
-
-/** The turns of a visit, or with `all` those of the task, for the conversation (`conversation.ts`). */
-export function turnsOfRange(ctx: UiContext, taskId: string, n: string) {
-  const { store, task, after, end } = rangeOf(ctx, taskId, n);
-  const turns = readPieces(store, task.id, after, end).turns.map(
-    (turn): TurnListed => ({
-      turn: turn.view,
-      calls: callsOf(turn, 0, turn.calls.length),
-      thoughts: turn.thoughts,
-    }),
-  );
-  return { store, turns };
 }
 
 function activity(

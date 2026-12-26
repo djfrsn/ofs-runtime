@@ -5,6 +5,7 @@
 import { stageName } from "../../kit/stage-words.ts";
 import type { CourseVisitData, VisitDepthData } from "./depth-reads.ts";
 import type { AnsweredGateData, TaskData, VisitData } from "./reads.ts";
+import type { VisitWorkerData } from "./visit-worker-read.ts";
 import { between, durationText } from "./words.ts";
 
 export type StageKind =
@@ -81,12 +82,34 @@ export function answerWords(gate: AnsweredGateData): string {
   return `${stageName(choice ?? "answered")}${by}${waited}`;
 }
 
+/** The workers of a visit in which several worked, each at its place; undefined for any other. */
+export function severalIn(
+  visit: VisitData | undefined,
+): readonly VisitWorkerData[] | undefined {
+  const workers = visit?.workers ?? [];
+  return workers.length > 1 ? workers : undefined;
+}
+
+/** Whether the turn that runs is of this one of several workers. */
+export const isAtWork = (
+  { id, turnInProgress }: TaskData,
+  { session }: VisitWorkerData,
+) => turnInProgress?.sessionKey === `${id}:${session}`;
+
 /**
  * How many turns the worker of a visit has had, with the one it is in and those that were cut or
- * failed. A server that does not say how many began says how many completed, and which one runs. A
- * visit without any has no conversation.
+ * failed. A visit without any has no conversation. `place` is that of the worker among those of the
+ * visit, from 1; the visit has none at any other.
  */
-export function turnsOf(task: TaskData, n: number): number {
+export function turnsOf(task: TaskData, n: number, place = 1): number {
+  const several = severalIn(task.stageVisits[n - 1]);
+  if (several === undefined) return place === 1 ? turnsOfOnly(task, n) : 0;
+  const { turns = 0, turnsBegun = 0 } = several[place - 1] ?? {};
+  return Math.max(turnsBegun, turns);
+}
+
+/** A server that does not say how many began says how many completed, and which one runs. */
+function turnsOfOnly(task: TaskData, n: number): number {
   const visit = task.stageVisits[n - 1];
   if (visit?.worker === undefined) return 0;
   const { turnInProgress: turn } = task;

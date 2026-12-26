@@ -404,15 +404,12 @@ function thinkingNow(turn: ConversationTurnView): ConversationTurnView {
 
 const kept = ({ turn, event }: ConversationTurnView, talk?: MadeTalk) => ({
   turn,
-  event,
+  ...(event !== undefined && { event }),
   entries: talk?.entries ?? [],
 });
 
-export function answersOf(
-  task: string,
-  live: boolean,
-  thinks = false,
-): [string, object][] {
+/** The turns of the visit's conversation, and the answers for what they hold. */
+export function madeTurns(task: string, live: boolean, thinks = false) {
   const pieces = piecesOf(live ? BOARD_RUNNING : BOARD_DONE, { running: live });
   const [first, second, third] = talkOf(pieces);
   if (first === undefined || second === undefined || third === undefined)
@@ -447,19 +444,21 @@ export function answersOf(
       },
     })),
   };
-  return [
-    [
-      `/api/task/${task}/visit/4/conversation`,
-      {
-        turns: [
-          { ...first, notKept: { why: "expired", text: NOT_KEPT.expired } },
-          kept(second, kinds),
-          live ? (thinks ? thinkingNow(going) : going) : kept(third, wrong),
-        ],
-      },
-    ],
-    ...talks.flatMap(({ answers }) => answers),
+  const turns: ConversationTurnView[] = [
+    { ...first, notKept: { why: "expired", text: NOT_KEPT.expired } },
+    kept(second, kinds),
+    live ? (thinks ? thinkingNow(going) : going) : kept(third, wrong),
   ];
+  return { turns, contents: talks.flatMap(({ answers }) => answers) };
+}
+
+export function answersOf(
+  task: string,
+  live: boolean,
+  thinks = false,
+): [string, object][] {
+  const { turns, contents } = madeTurns(task, live, thinks);
+  return [[`/api/task/${task}/visit/4/conversation`, { turns }], ...contents];
 }
 
 /** Each state with its id in the address of the workbench. */

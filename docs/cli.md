@@ -1782,7 +1782,22 @@ higher. The same figure for a whole factory over a range is on the control room'
 `GET /api/spend` ([`ui/metrics.md`](ui/metrics.md#agent-hours)), and
 [`ofs numbers`](#ofs-numbers---factory-f---since-time---json) prints it.
 
-The **reasoning effort** the agents reported for the task's turns is counted on the line after
+The **workers** of each visit come next, one line for each in the order they began, with what it ran on and
+how many turns it had; a turn that runs, was cut or failed counts, and the line then says how many
+completed. A second worker of one name in the same visit is numbered:
+
+```console
+  workers:
+    implement, visit 1: implementer on claude-code/opus, 3 turns
+    review, visit 1: reviewer on claude-code/opus, 2 turns
+    review, visit 1: reviewer 2 on codex/gpt-terra, 1 turn, 0 completed
+```
+
+With `--json` this is the field `stageVisits` (`stage`, `visit`, and `workers` with `name`, `again?`,
+`session`, `adapter?`, `model?`, `turns`, those that completed, and `turnsBegun?`), in the terms of the control
+room's answer about a task ([`ui.md`](ui.md#what-came-back-in-a-turn)). A visit no agent worked in is not in it.
+
+The **reasoning effort** the agents reported for the task's turns is counted after
 that, most turns first: `reported effort: medium (default) on 12 turns, not reported on 2
 turns`, followed by one line per completed turn in log order,
 `    #42 stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)`, the

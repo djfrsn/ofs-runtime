@@ -39,6 +39,21 @@ function useLong(open: boolean, body: RefObject<HTMLDivElement | null>) {
   return open && long;
 }
 
+/** Whether it is wanted open: as it began, as a hand left it, or since `opens` turned true. */
+function useOpened(from: {
+  readonly open?: boolean;
+  readonly opens?: boolean | undefined;
+}) {
+  const { open = false, opens = false } = from;
+  const [wanted, setWanted] = useState(open || opens);
+  const [was, setWas] = useState(opens);
+  if (was !== opens) {
+    setWas(opens);
+    if (opens) setWanted(true);
+  }
+  return [wanted, setWanted] as const;
+}
+
 /** A press on a way elsewhere, or in the words over a part of the line, is not one on the line. */
 const isElsewhere = ({ target }: MouseEvent) =>
   target instanceof Element && target.closest("a, [role=tooltip]") !== null;
@@ -62,6 +77,10 @@ export function LineFold(props: {
   readonly always?: ReactNode;
   /** Open at first. */
   readonly open?: boolean;
+  /** It opens each time this turns true, and a person may close it again. */
+  readonly opens?: boolean | undefined;
+  /** A person closed it. */
+  readonly onClose?: (() => void) | undefined;
   /** What it holds is not known yet: the line has its place and does not open. */
   readonly waits?: boolean;
   /** A card by itself, a row of one, a quiet line in a text, or a fact of a question (`question.tsx`). */
@@ -73,7 +92,7 @@ export function LineFold(props: {
   readonly children: ReactNode;
 }) {
   const { title, look = "row", waits = false, level } = props;
-  const [wanted, setOpen] = useState(props.open === true);
+  const [wanted, setOpen] = useOpened(props);
   // Only what a hand opened rises into place; what is open from the start is there.
   const [byHand, setByHand] = useState(false);
   const open = wanted && !waits;
@@ -86,7 +105,10 @@ export function LineFold(props: {
     const fold = root.current;
     if (fold === null) return;
     const was = fold.getBoundingClientRect().bottom;
-    flushSync(() => setOpen(false));
+    flushSync(() => {
+      setOpen(false);
+      props.onClose?.();
+    });
     const moved = fold.getBoundingClientRect().bottom - was;
     scrollerOf(fold)?.scrollBy({ top: moved, behavior: "instant" });
     button.current?.focus({ preventScroll: true });
@@ -133,6 +155,7 @@ export function LineFold(props: {
           if (waits || isElsewhere(event)) return;
           setByHand(true);
           setOpen(!open);
+          if (open) props.onClose?.();
         }}
       >
         {Outline === undefined ? told : <Outline>{told}</Outline>}

@@ -2,10 +2,10 @@
 import { useState } from "react";
 import { AttemptLine, type AttemptOutput } from "../../kit/attempt-line.tsx";
 import { StageWorkers, WorkedFor } from "../../kit/stage-list.tsx";
-import { WorkerRow, WorkersFold } from "../../kit/stage-workers.tsx";
+import { WorkersFold } from "../../kit/stage-workers.tsx";
 import { stageName } from "../../kit/stage-words.ts";
 import { useAttemptsSpent } from "./elapsed-stage.tsx";
-import { taskPlaceAddress } from "./place.ts";
+import { talkOf, taskPlaceAddress, useTalks } from "./place.ts";
 import type { AttemptRow } from "./entry.ts";
 import type { TaskData } from "./reads.ts";
 import type { Entry } from "./rows.ts";
@@ -103,9 +103,9 @@ function Attempts(props: {
 }
 
 /**
- * The workers of a visit, right under its stage. One is the line that opens its conversation. Of
- * several each is a row that leads to the stage, folded with the others: the conversation the server
- * gives is that of the visit, and does not say which worker a turn was of.
+ * The workers of a visit, right under its stage: for each a line that opens its conversation.
+ * Several are folded into one line, which is open while a conversation under it is; folding it closes
+ * them, so that the address names no conversation that is out of sight.
  * Once the stage is opened its attempts follow, where there is more to say of them than how it ended.
  */
 export function Workers(props: {
@@ -116,26 +116,30 @@ export function Workers(props: {
 }) {
   const { entry, task, open, now } = props;
   const { n, visit, workers } = entry;
-  const to = taskPlaceAddress(task.factory.id, task.id, { stage: n });
+  const { talks, turn } = useTalks();
+  const own = workers.map(({ place }) => talkOf(n, place));
+  const lines = workers.map((worker) => (
+    <VisitWorker
+      key={worker.place ?? worker.name}
+      {...worker}
+      task={task}
+      n={n}
+      visit={visit}
+      now={now}
+    />
+  ));
   return (
     <StageWorkers label={`Workers of ${stageName(visit.stage)}`}>
       {workers.length > 1 ? (
-        <WorkersFold count={workers.length}>
-          {workers.map((worker) => (
-            <WorkerRow key={worker.name} {...worker} to={to} />
-          ))}
+        <WorkersFold
+          count={workers.length}
+          opens={own.some((talk) => talks.includes(talk))}
+          onClose={() => turn(own, false)}
+        >
+          {lines}
         </WorkersFold>
       ) : (
-        workers.map((worker) => (
-          <VisitWorker
-            key={worker.name}
-            {...worker}
-            task={task}
-            n={n}
-            visit={visit}
-            now={now}
-          />
-        ))
+        lines
       )}
       {open && entry.attempts.length > 0 && (
         <Attempts entry={entry} task={task} />

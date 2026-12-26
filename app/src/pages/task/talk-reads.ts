@@ -81,6 +81,8 @@ export type EntryData = z.infer<
 
 const TalkTurn = z.object({
   turn: Turn,
+  /** The place of its worker, of a visit in which several worked. */
+  worker: count,
   event: text,
   notKept: NotKept.optional(),
   entries: z.array(
@@ -91,16 +93,27 @@ export type TalkTurnData = z.infer<typeof TalkTurn>;
 
 const Conversation = z.object({ turns: z.array(TalkTurn) });
 
-/** Null where the server has no such list. */
+/**
+ * The turns of a visit, or only those of the worker at this place in it. Null where the server has
+ * no such list.
+ */
 export const conversationQuery = (
   ask: Ask,
   { factory, task }: { readonly factory: string; readonly task: string },
   n: number,
+  worker?: number,
 ) =>
   queryOptions({
-    queryKey: ["task", task, "conversation", n],
+    queryKey: ["task", task, "conversation", n, worker],
     queryFn: () =>
-      readOr(ask, under(task, `visit/${n}/conversation`), Conversation),
+      readOr(
+        ask,
+        under(
+          task,
+          `visit/${n}/conversation${worker === undefined ? "" : `?worker=${worker}`}`,
+        ),
+        Conversation,
+      ),
     meta: followsWork(factory, task),
     retry: false,
   });

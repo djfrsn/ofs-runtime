@@ -4,23 +4,12 @@
  * says one thing and keeps the rest for its card. Over the made-up server; how they are drawn and
  * reached in a real browser: `test/browser/next/task-worker-rows.test.ts`.
  */
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cardOf } from "../../kit/card.testing.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { openEarlier } from "./earlier.testing.ts";
-import { readTaskAnswer } from "./reads.ts";
-import type { Entry } from "./rows.ts";
-import { STATES, taskPath } from "./seed.ts";
-import { Workers } from "./stage-open.tsx";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -61,45 +50,6 @@ test("under a running stage stands one line with its worker's name and how many 
   expect(list().textContent).not.toMatch(
     /Launched|\d+ (visit|commit|denied)|denied/i,
   );
-});
-
-test("three workers are one fold that says so and opens to a line for each", () => {
-  const { task } = readTaskAnswer(
-    STATES.running.answers.get(taskPath(STATES.running.at.slice(6))),
-  );
-  const [visit] = task.stageVisits;
-  if (visit === undefined) throw new Error("no visit");
-  const entry: Extract<Entry, { kind: "workers" }> = {
-    kind: "workers",
-    id: "workers/1",
-    n: 1,
-    visit,
-    attempts: [],
-    workers: [
-      { name: "reviewer", end: "done" },
-      { name: "security-reviewer", end: "fail" },
-      { name: "docs-reviewer", end: "run" },
-    ],
-  };
-  render(
-    <Workers
-      entry={entry}
-      task={task}
-      open={false}
-      now="2026-01-15T10:00:00.000Z"
-    />,
-  );
-  expect(screen.queryByRole("link")).toBeNull();
-  const fold = screen.getByRole("button", { name: "3 workers" });
-  expect(fold.getAttribute("aria-expanded")).toBe("false");
-  fireEvent.click(fold);
-  expect(
-    screen.getAllByRole("link").map((link) => link.getAttribute("aria-label")),
-  ).toEqual([
-    "Open stage, Reviewer",
-    "Open stage, Security reviewer",
-    "Open stage, Docs reviewer",
-  ]);
 });
 
 test("a second visit says so beside the name of the stage, and a first one says nothing", async () => {

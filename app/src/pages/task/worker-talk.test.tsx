@@ -22,6 +22,8 @@ import { InSight, pass } from "./talk.testing.tsx";
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", InSight);
+  // The tests' page has no layer over it.
+  HTMLElement.prototype.showPopover = () => undefined;
 });
 afterEach(() => {
   cleanup();
@@ -197,18 +199,25 @@ test("filled, the page has the conversation with its stage and worker, and going
   });
   // The same element, so that nothing in it is lost.
   expect(page.contains(said)).toBe(true);
+  // Nothing else of the page is reached meanwhile: neither its own line nor what is around it.
+  expect(line(SECOND).closest("[inert]")).not.toBeNull();
+  expect(page.closest("[inert]")).toBeNull();
   expect(page.textContent).toMatch(/^ImplementVisit 2Lifecycle worker/);
   await press(within(page).getByRole("button", { name: "Back to the task" }));
-  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(document.querySelector('dialog, [role="dialog"]')).toBeNull();
+  expect(document.querySelector("[inert]")).toBeNull();
   expect(under(SECOND)).toBe(said);
   expect(document.activeElement).toBe(fill);
 });
 
 test("the address keeps the open conversations in the order they were opened, and beside a stage has none", () => {
-  const address = taskPlaceAddress("f", "t", { talks: [4, 3], thought: "a/b" });
+  const address = taskPlaceAddress("f", "t", {
+    talks: ["4", "3"],
+    thought: "a/b",
+  });
   expect(address).toMatch(/\?conversation=4&conversation=3&thought=a%2Fb$/);
   expect(readTaskPlace(address)).toMatchObject({
-    talks: [4, 3],
+    talks: ["4", "3"],
     thought: "a/b",
   });
   expect(readTaskPlace("/f/tasks/t?stage=2&conversation=open").talks).toEqual(
@@ -216,5 +225,5 @@ test("the address keeps the open conversations in the order they were opened, an
   );
   expect(
     readTaskPlace("/f/tasks/t?conversation=3&conversation=3").talks,
-  ).toEqual([3]);
+  ).toEqual(["3"]);
 });

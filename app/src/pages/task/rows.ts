@@ -23,6 +23,7 @@ export type { Entry } from "./entry.ts";
 import { nearMatchRows } from "./looks-finished.tsx";
 import { stepInRows } from "./stepped-in.tsx";
 import type { TaskSpent, VisitSpent } from "./elapsed.ts";
+import { severalIn } from "./visit-kind.ts";
 import { ago, between, durationText } from "./words.ts";
 
 /** Rows that belong together, with the time they are placed by. */
@@ -270,12 +271,12 @@ export const visitRowsOf =
           id: `workers/${id}`,
           n: at + 1,
           visit,
-          workers: [
-            {
-              name: visit.worker,
-              end,
-            },
-          ],
+          workers: severalIn(visit)?.map(({ name, again }, one) => ({
+            name,
+            again,
+            place: one + 1,
+            end,
+          })) ?? [{ name: visit.worker, end }],
           attempts,
         });
       }

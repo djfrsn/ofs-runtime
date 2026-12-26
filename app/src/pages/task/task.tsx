@@ -56,7 +56,6 @@ import { lacksRunner, NoRunner } from "./no-runner.tsx";
 import { Over } from "./over.tsx";
 import { stepsAheadQuery } from "./ahead-read.ts";
 import { isStarting, scopesOf } from "./path.ts";
-import { useTalks } from "./place.ts";
 import { PullFact } from "./pull-live.tsx";
 import {
   type BlueprintData,
@@ -87,8 +86,8 @@ import { LooksFinishedFirst } from "./looks-finished.tsx";
 import { Timeline, useOneColumn } from "./timeline.tsx";
 import { useViews } from "./views.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
-import { turnsOf } from "./visit-kind.ts";
 import { nameOf } from "./words.ts";
+import { useVisitTalks } from "./worker-talk.tsx";
 
 /**
  * The sources of what happened: the task's own log, what its visits did beyond their one line
@@ -204,7 +203,7 @@ function Whole(props: {
     // Drawn at once, so that what is looked for in it is there.
     if (!isTimeline) flushSync(() => shown.onChange("Timeline"));
   };
-  const { talks, turn } = useTalks();
+  const talks = useVisitTalks(task);
   const elapsed = useElapsedView({ shown: isTimeline, show: toTimeline });
   const stages = useShownStages(
     task,
@@ -217,8 +216,7 @@ function Whole(props: {
         toTimeline();
         elapsed.leave();
       },
-      talks: talks.filter((n) => turnsOf(task, n) > 0),
-      endTalks: (visits) => turn(visits, false),
+      ...talks,
     },
   );
   const oneColumn = useOneColumn();

@@ -13,5 +13,6 @@ export function stageName(id: string): string {
  * A shared worker staffed as it is has a reference for its id (`@ofs/core/triage`), which keeps the
  * spelling of the file.
  */
-export const workerName = (id: string): string =>
-  id.includes("/") ? id : stageName(id);
+export const workerName = (id: string, again?: number): string =>
+  (id.includes("/") ? id : stageName(id)) +
+  (again === undefined ? "" : ` ${again}`);

@@ -7,7 +7,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
-import { stageName } from "../../kit/stage-words.ts";
+import { stageName, workerName } from "../../kit/stage-words.ts";
 import {
   AgentSaid,
   SaidToAgent,
@@ -24,6 +24,7 @@ import { newChoices, TalkChoices } from "./talk-choices.ts";
 import { RowEntry } from "./talk-entry.tsx";
 import { conversationQuery, type TalkTurnData } from "./talk-reads.ts";
 import { newestFailed, type Row, rowsOf } from "./talk-rows.ts";
+import { isAtWork, severalIn, turnsOf } from "./visit-kind.ts";
 import { useEventText } from "./visit-reads.ts";
 
 interface Entry {
@@ -41,6 +42,8 @@ const WORDS = {
     missing: "is not in the log for this turn",
   },
 };
+
+const NOTHING_KEPT = "Nothing was kept of this turn: it did not complete.";
 
 /** A text of a turn that has ended: what the agent was sent, or what it said at the end. */
 function TurnText(props: {
@@ -83,6 +86,9 @@ function entriesOf(
   const { turn } = one;
   const { task, newest, now } = how;
   const id = `turn-${turn.seq}`;
+  // One that failed before it did anything has neither its texts nor a call to show.
+  if (!turn.running && one.event === undefined && rows.length === 0)
+    return [{ id: `${id}/note`, drawn: <TalkNote text={NOTHING_KEPT} /> }];
   const text = (event: string, part: "prompt" | "reply"): Entry => ({
     id: `${id}/${part}`,
     drawn: <TurnText task={task} event={event} part={part} />,
@@ -121,21 +127,24 @@ function entriesOf(
 export function Entries(props: {
   readonly task: TaskData;
   readonly n: number;
+  /** The place of its worker, of a visit in which several worked. */
+  readonly worker?: number | undefined;
   readonly label: string;
   /** The stage is at work: more is coming. */
   readonly live: boolean;
   readonly now: string;
 }) {
-  const { task, n, now } = props;
+  const { task, n, worker, now } = props;
   const { ask } = useServices();
-  const read = useQuery(
-    conversationQuery(ask, { factory: task.factory.id, task: task.id }, n),
-  );
+  const where = { factory: task.factory.id, task: task.id };
+  const read = useQuery(conversationQuery(ask, where, n, worker));
   // As it was opened: a stage that ends while its end is read does not go back to its start.
-  const { thought, reached } = useAskedThought(n);
+  const { thought, reached } = useAskedThought(n, worker);
   // One that waits or is held goes on later: until its end it begins at the newest and follows it.
+  // Of several workers only the one that is at work is known to go on.
   const goesOn =
     task.finishedAt === undefined &&
+    (worker === undefined || props.live) &&
     task.stageVisits[n - 1]?.endedAt === undefined;
   // The window that follows is the one that can go to an entry.
   const [follows] = useState(goesOn || thought !== undefined);
@@ -180,7 +189,7 @@ export function Entries(props: {
   );
 }
 
-export function VisitTalk(props: {
+interface TalkProps {
   readonly task: TaskData;
   readonly n: number;
   readonly stage: string;
@@ -188,17 +197,54 @@ export function VisitTalk(props: {
   /** The stage is at work: more is coming. */
   readonly live: boolean;
   readonly now: string;
-}) {
-  const [open, turn] = useConversation();
-  const { stage, live } = props;
+}
+
+/** The row of one conversation, which opens it: the visit's, or that of one of its workers. */
+function OneTalk(
+  props: TalkProps & {
+    readonly title: string;
+    readonly label: string;
+    readonly worker?: number;
+  },
+) {
+  const { live, worker } = props;
+  const [open, turn] = useConversation(worker);
   return (
     <TalkCard
-      title="Conversation"
+      title={props.title}
       says={plural(props.turns, "turn") + (live ? " so far" : "")}
       open={open}
       onTurn={() => turn(!open)}
     >
-      <Entries {...props} label={`Conversation of ${stageName(stage)}`} />
+      <Entries {...props} />
     </TalkCard>
   );
+}
+
+/** The conversation of a visit; of one in which several worked one for each, under its name. */
+export function VisitTalk(props: TalkProps) {
+  const { task, n, stage, live } = props;
+  const several = severalIn(task.stageVisits[n - 1]);
+  if (several === undefined)
+    return (
+      <OneTalk
+        {...props}
+        title="Conversation"
+        label={`Conversation of ${stageName(stage)}`}
+      />
+    );
+  return several.map((worker, at) => {
+    const title = `Conversation of ${workerName(worker.name, worker.again)}`;
+    return (
+      <OneTalk
+        key={worker.session}
+        {...props}
+        title={title}
+        label={`${title}, ${stageName(stage)}`}
+        worker={at + 1}
+        turns={turnsOf(task, n, at + 1)}
+        live={live && isAtWork(task, worker)}
+      />
+    );
+  });
 }

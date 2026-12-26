@@ -138,15 +138,15 @@ test("the place of a visit is read from the address and written to it", () => {
   expect(readTaskPlace("/shop/tasks/t-1?stage=4x").stage).toBeUndefined();
   expect(readTaskPlace("/shop/tasks/t-1?stage=-1").stage).toBeUndefined();
   expect(readTaskPlace("/shop/tasks/t-1").stage).toBeUndefined();
-  expect(readTaskPlace("/shop/tasks/t-1?stage=4").conversation).toBe(false);
+  expect(readTaskPlace("/shop/tasks/t-1?stage=4").conversations).toEqual([]);
   expect(
-    readTaskPlace("/shop/tasks/t-1?stage=4&conversation=open").conversation,
-  ).toBe(true);
+    readTaskPlace("/shop/tasks/t-1?stage=4&conversation=open").conversations,
+  ).toEqual([1]);
   expect(taskPlaceAddress("shop", "t-1", { stage: 4 })).toMatch(
     /\/tasks\/t-1\?stage=4$/,
   );
   expect(
-    taskPlaceAddress("shop", "t-1", { stage: 4, conversation: true }),
+    taskPlaceAddress("shop", "t-1", { stage: 4, conversations: [1] }),
   ).toMatch(/\/tasks\/t-1\?stage=4&conversation=open$/);
 });
 

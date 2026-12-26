@@ -936,7 +936,8 @@ same quote under what is running now.
 - A press on it, or Enter, opens the conversation at that thought, which has the focus: in the timeline
   [under the worker's line](#the-row-of-a-worker), on the stage's page in its place there. The link says
   which one: `thought=<row>` beside `conversation=`. Once the page is there the address no longer has it.
-- In the timeline it is not shown while the stage's conversation is open.
+- In the timeline it is not shown while the conversation it is of is open. Of several workers it is the newest
+  thought of any, and leads to the conversation of the one that thought it.
 - A newer thought takes its place once it has words. The quote is two lines high also when its words fill one, so nothing under it moves.
 - Without a thought there is no quote and no room for one. A helper agent's thoughts are not quoted.
 - When the stage has ended the quote is gone and its outcome stands there.
@@ -1018,9 +1019,20 @@ command has no worker; a delivery has the line only where its agent had a turn.
 - **Fill the page**, the icon after an open line, shows the conversation alone, under the names of the stage and the
   worker. Escape or the close icon goes back to the same place in it, with the focus on that icon.
 
-More than one worker is a line "3 workers", which opens to a line for each that leads to
-[the stage's page](#a-stage-in-depth): the conversation the server gives is that of the visit, and does not say which worker a
-turn was of, though the log records it. A visit the server names has one worker today.
+**More than one worker** is a line "3 workers", which opens to a line for each in the order they began. Each opens the
+conversation of its own worker under itself, as the line of a single worker does, and several can be open at once.
+
+- **A worker** of a visit is one conversation in which the stage's own turns were asked, as the log has it
+  (`sessionKey`). The second of one name says so: "Reviewer 2". A turn that only chose the way on after the
+  stage makes nobody a worker and is not counted on a line. Asked in the conversation of a worker it stands in that
+  one; else it is only in the activity of [the stage's page](#a-stage-in-depth).
+- **The address** names the first as it names the only one, `conversation=<n>`, and each later one by its place:
+  `conversation=<n>.2`. So an address from before the second worker began opens the same conversation.
+- **The line "3 workers"** is open while the address names a conversation under it. Folding it closes them.
+- One that is not at work begins at its start, also while another worker of the stage goes on.
+
+A turn that did not complete and left no call says one line in its place: "Nothing was kept of this turn: it did not
+complete." The runtime asks one worker in a visit today; the page shows whatever the log has.
 
 ### One thing on a line
 
@@ -1091,7 +1103,8 @@ every id in a file that is shown and in a command that is copied. So it is on ev
   2. The **summary**: what the visit came to, the facts of it, and who did it (the model, the worker,
      the cost; or the person). While the stage is at work it says what is running now, and under it
      [the agent's last thought](#what-a-stage-did-delivery-review-waiting-conflict).
-  3. The **conversation**, where an agent worked, with its number of turns.
+  3. The **conversation**, where an agent worked, with its number of turns. Where several workers did, one for
+     each, under its name: "Conversation of Reviewer 2".
   4. What only its kind of stage has (the table below).
   5. **Checks**, a row for each command with how it went and how long it took, which opens to the
      output of each attempt.
@@ -1130,7 +1143,7 @@ every id in a file that is shown and in a command that is copied. So it is on ev
   70% of the window on a phone; what is longer scrolls inside it. That of a stage that has ended
   begins at its start. That of one that has not begins at the newest entry and follows it until the
   reader scrolls up. `conversation=open` in the address, beside `stage` or on the address of an
-  event, says that it is open: a link can open it, and opening or closing it changes the address
+  event, says that it is open, and `conversation=open.2` that of the visit's second worker: a link can open it, and opening or closing it changes the address
   without an entry of the history. It holds the prompt and the reply of each turn that has ended, and between them
   [what the agent did and thought](#the-entries-of-a-conversation). Of a turn that runs it holds the
   calls and the newest thoughts so far.
@@ -1188,7 +1201,7 @@ limit and the last activity, the summary of the accepted output).
 
 ### The entries of a conversation
 
-The list is one read, `GET /api/task/<id>/visit/<n>/conversation`; every content is read by itself
+The list is one read, `GET /api/task/<id>/visit/<n>/conversation`, with `?worker=<place>` for one of several workers; every content is read by itself
 ([ui.md](../ui.md#what-came-back-in-a-turn)). The code is `talk-*.ts(x)` and `result-*.ts` in
 `app/src/pages/task/`, and `entry-row`, `thought` and `result` in the kit.
 

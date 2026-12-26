@@ -5,13 +5,13 @@
 import { type RefObject, useEffect, useRef } from "react";
 import { StageAgain, type StageEnd } from "../../kit/stage-list.tsx";
 import { StageName } from "../../kit/stage-name.tsx";
-import { stageName } from "../../kit/stage-words.ts";
+import { stageName, workerName } from "../../kit/stage-words.ts";
 import { WorkerQuiet, WorkerTalk } from "../../kit/worker-talk.tsx";
 import { plural } from "./event-parts.ts";
-import { useTalks } from "./place.ts";
+import { partsOfTalk, talkOf, useTalks } from "./place.ts";
 import type { TaskData, VisitData } from "./reads.ts";
 import { WINDOW } from "./talk-reads.ts";
-import { turnsOf } from "./visit-kind.ts";
+import { isAtWork, severalIn, turnsOf } from "./visit-kind.ts";
 import { Entries } from "./visit-talk.tsx";
 import { useWorkerLooks } from "./worker-looks.ts";
 
@@ -62,22 +62,45 @@ function useInSight(
   };
 }
 
+/** The visits with a conversation open in the timeline, and what closes every one of some visits. */
+export function useVisitTalks(task: TaskData) {
+  const { talks, turn } = useTalks();
+  return {
+    talks: talks
+      .map(partsOfTalk)
+      .filter(({ n, place }) => turnsOf(task, n, place) > 0)
+      .map(({ n }) => n),
+    endTalks: (visits: readonly number[]) =>
+      turn(
+        talks.filter((talk) => visits.includes(partsOfTalk(talk).n)),
+        false,
+      ),
+  };
+}
+
 export function VisitWorker(props: {
   readonly task: TaskData;
   /** The place of the visit among the task's, from 1. */
   readonly n: number;
   readonly visit: VisitData;
   readonly name: string;
+  /** Its place among the workers of the visit, from 1, where there are several. */
+  readonly place?: number;
+  /** Which of those of its name it is, from 2. */
+  readonly again?: number | undefined;
   readonly end: StageEnd;
   readonly now: string;
 }) {
-  const { task, n, visit, name, end, now } = props;
+  const { task, n, visit, name, place, again, end, now } = props;
   const look = useWorkerLooks(task.factory.id)(name);
   const { talks, turn } = useTalks();
   const row = useRef<HTMLLIElement>(null);
-  const live = end === "run";
-  const turns = turnsOf(task, n);
-  const open = turns > 0 && talks.includes(n);
+  const worker = severalIn(visit)?.[(place ?? 1) - 1];
+  const live =
+    end === "run" && (worker === undefined || isAtWork(task, worker));
+  const talk = talkOf(n, place);
+  const turns = turnsOf(task, n, place);
+  const open = turns > 0 && talks.includes(talk);
   const onOpen = useInSight(row, open, live);
   if (turns === 0) return <WorkerQuiet name={name} look={look} />;
   const of =
@@ -85,13 +108,14 @@ export function VisitWorker(props: {
   return (
     <WorkerTalk
       name={name}
+      again={again}
       look={look}
       of={of}
       turns={plural(turns, "turn")}
       open={open}
       onTurn={() => {
         onOpen();
-        turn([n], !open);
+        turn([talk], !open);
       }}
       head={
         <>
@@ -105,7 +129,8 @@ export function VisitWorker(props: {
         <Entries
           task={task}
           n={n}
-          label={`Conversation of ${of}`}
+          worker={place}
+          label={`Conversation of ${place === undefined ? "" : `${workerName(name, again)}, `}${of}`}
           live={live}
           now={now}
         />

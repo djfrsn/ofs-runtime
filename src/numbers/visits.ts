@@ -58,6 +58,23 @@ interface VisitReviewer {
   escalated?: boolean;
 }
 
+/** One worker of a visit: one conversation in which the stage's own turns were asked. */
+interface VisitWorker {
+  /** Its name in the factory. */
+  name: string;
+  /** Which of the visit's workers of that name it is, from 2; absent for the first. */
+  again?: number;
+  /** The key of its conversation, without the task's prefix. */
+  session: string;
+  /** What its turns ran on: the last that completed, or the first that began while none has. */
+  adapter?: string;
+  model?: string;
+  /** Its turns that completed. */
+  turns: number;
+  /** Those that began, also one that runs, was cut or failed; absent while the log has none. */
+  turnsBegun?: number;
+}
+
 /** One visit of one stage. */
 export interface StageVisit {
   stage: string;
@@ -83,6 +100,8 @@ export interface StageVisit {
   turns: number;
   /** Those that began, also one that runs, was cut or failed; absent while the log has none. */
   turnsBegun?: number;
+  /** Who worked in it, in the order they began; absent before the first of its own turns. */
+  workers?: VisitWorker[];
 }
 
 /** A string that is not empty. */
@@ -114,7 +133,40 @@ function startedVisit(
   return row;
 }
 
-/** One of the stage's own turns: its cost, and who ran it. */
+/** The worker whose turn the event is of: another conversation in the visit is another worker. */
+function workerOfTurn(
+  current: StageVisit,
+  event: VisitEvent,
+  payload: PayloadFields,
+): VisitWorker {
+  const key = textOf(payload["sessionKey"]) ?? "";
+  const prefix = `${event.taskId ?? ""}:`;
+  const session = key.startsWith(prefix) ? key.slice(prefix.length) : key;
+  const workers = (current.workers ??= []);
+  const known = workers.find((one) => one.session === session);
+  if (known !== undefined) return known;
+  const name = event.worker ?? current.worker ?? "";
+  const before = workers.filter((one) => one.name === name).length;
+  const worker: VisitWorker = { name, session, turns: 0 };
+  if (before > 0) worker.again = before + 1;
+  if (event.adapter !== undefined) worker.adapter = event.adapter;
+  if (event.model !== undefined) worker.model = event.model;
+  workers.push(worker);
+  return worker;
+}
+
+/** One of the stage's own turns that began. */
+function foldTurnBegun(
+  current: StageVisit,
+  event: VisitEvent,
+  payload: PayloadFields,
+): void {
+  current.turnsBegun = (current.turnsBegun ?? 0) + 1;
+  const worker = workerOfTurn(current, event, payload);
+  worker.turnsBegun = (worker.turnsBegun ?? 0) + 1;
+}
+
+/** One of the stage's own turns that completed: its cost, and who ran it. */
 function foldStageTurn(
   current: StageVisit,
   event: VisitEvent,
@@ -126,6 +178,10 @@ function foldStageTurn(
   if (event.adapter !== undefined) current.adapter = event.adapter;
   if (event.model !== undefined) current.model = event.model;
   if (event.worker !== undefined) current.worker = event.worker;
+  const worker = workerOfTurn(current, event, payload);
+  worker.turns += 1;
+  if (event.adapter !== undefined) worker.adapter = event.adapter;
+  if (event.model !== undefined) worker.model = event.model;
 }
 
 /** One run of a check in the visit; an earlier pass of it that was counted again is none. */
@@ -200,8 +256,7 @@ export function foldStageVisit(
       endVisit(visits, event, payload);
       break;
     case "turn.started":
-      if (payload["kind"] === "stage")
-        current.turnsBegun = (current.turnsBegun ?? 0) + 1;
+      if (payload["kind"] === "stage") foldTurnBegun(current, event, payload);
       break;
     case "turn.completed":
       if (payload["kind"] === "stage") foldStageTurn(current, event, payload);
@@ -232,3 +287,14 @@ export function stageVisits(events: readonly VisitEvent[]): StageVisit[] {
     foldStageVisit(visits, asCorrected(event, models));
   return visits;
 }
+
+/** A visit by its stage and number, with who worked in it. */
+export type WorkedVisit = Pick<StageVisit, "stage" | "visit"> & {
+  workers: VisitWorker[];
+};
+
+/** The visits an agent worked in, each with its workers, in the order the task made them. */
+export const workedVisits = (events: readonly VisitEvent[]): WorkedVisit[] =>
+  stageVisits(events).flatMap(({ stage, visit, workers }) =>
+    workers === undefined ? [] : [{ stage, visit, workers }],
+  );

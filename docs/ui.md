@@ -764,7 +764,12 @@ stops a script; what is left is a link or an image that sends a person, or a req
 back, its thinking and its to-do list, turn by turn and in order, with `all` for `<n>`
 (`src/ui/server/api/conversation.ts`). Every content is a reference with its size, kind and, where
 there is one, the reason it is not kept; a turn of which nothing is kept says why: it did not
-complete, recorded nothing, or its results were removed.
+complete, recorded nothing, or its results were removed. With `?worker=<place>` it answers only the
+turns of one worker of the visit, the place being that in `workers` of the visit in the task's answer
+(`stageVisits`), from 1. There each worker has its `name`, `again` (from 2, for a further one of the
+same name), `session` (the key of its conversation without the task's prefix), `adapter`, `model`, `turns`
+(those that completed) and `turnsBegun`. Of a visit with several workers each of their
+turns says whose it is (`worker`).
 `GET /api/task/<id>/conversation/<event>/<content>?offset=&limit=` gives one content of the turn that
 ended with that `turn.completed`: 64 KB at a time unless more is asked for, at most 1 MB, with
 `X-Next-Offset`. It is data: always `text/plain`, except a PNG, JPEG, GIF or WebP picture, which is

@@ -312,6 +312,8 @@ const TASK_SECTION: DrawnSection = {
     "A conversation in which the agent thinks",
     "Running: the opened stage quotes its agent's last thought",
     "Two visits of a stage, each with its conversation open in the timeline",
+    "Three workers in one visit, one of which failed",
+    "The page of a visit in which three workers ran",
     "A stage of any name: results",
     "A stage of any name: a document",
     "A stage of any name: a change",

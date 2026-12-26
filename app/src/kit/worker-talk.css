@@ -66,7 +66,7 @@ button.ofs-worker-talk-row:is(:hover, [data-force="hover"] *) {
   margin: var(--ofs-gap-worker-talk);
 }
 
-/* A dialog has a look of its own in every browser, and is not drawn by it while it changes places. */
+/* What is put over the page has a look of its own in every browser; this one keeps its own. */
 .ofs-worker-talk-area {
   position: static;
   display: flex;

@@ -9,7 +9,12 @@ import { useMemo, useState } from "react";
 import { firstWords } from "../../kit/first-words.ts";
 import { LastThought } from "../../kit/last-thought.tsx";
 import { useServices } from "../../shell/services.ts";
-import { taskPlaceAddress, useAskedThought, useTalks } from "./place.ts";
+import {
+  talkOf,
+  taskPlaceAddress,
+  useAskedThought,
+  useTalks,
+} from "./place.ts";
 import type { TaskData } from "./reads.ts";
 import { endOfVisit } from "./rows.ts";
 import {
@@ -28,6 +33,8 @@ interface Newest {
   readonly row: ThoughtRow;
   /** The last thought in that row that has words. */
   readonly entry: ThoughtData;
+  /** The place of the worker that thought it among those of the visit. */
+  readonly worker: number;
 }
 
 const hasWords = ({ newest, text }: ThoughtData) =>
@@ -40,11 +47,14 @@ function newestIn(
   task: string,
   turns: readonly TalkTurnData[],
 ): Newest | undefined {
-  for (const turn of turns.toReversed())
+  const several = turns.some(({ worker }) => worker !== undefined);
+  // Among several, a turn that is of none of them is in no conversation the page can open.
+  const asked = turns.filter(({ worker }) => !several || worker !== undefined);
+  for (const turn of asked.toReversed())
     for (const row of rowsOf(task, turn, true).toReversed()) {
       if (row.row !== "thought") continue;
       const entry = row.entries.findLast(hasWords);
-      if (entry !== undefined) return { row, entry };
+      if (entry !== undefined) return { row, entry, worker: turn.worker ?? 1 };
     }
   return undefined;
 }
@@ -76,7 +86,6 @@ export function LastThoughtOf(props: {
 }) {
   const { task, n, here = false } = props;
   const { ask } = useServices();
-  const { open } = useAskedThought(n);
   const { talks, turn } = useTalks();
   const factory = task.factory.id;
   const { data } = useQuery(
@@ -87,15 +96,19 @@ export function LastThoughtOf(props: {
     [task.id, data],
   );
   const text = useWords(task.id, newest);
+  const { open } = useAskedThought(n, newest?.worker);
   if (newest === undefined || text === "") return null;
   // It is in sight in the conversation then.
-  if (!here && talks.includes(n)) return null;
+  const talk = talkOf(n, newest.worker);
+  if (!here && talks.includes(talk)) return null;
   const thought = newest.row.id;
   return (
     <LastThought
       text={text}
       to={taskPlaceAddress(factory, task.id, {
-        ...(here ? { stage: n, conversation: true } : { talks: [n] }),
+        ...(here
+          ? { stage: n, conversations: [newest.worker] }
+          : { talks: [talk] }),
         thought,
       })}
       onClick={(event) => {
@@ -104,7 +117,7 @@ export function LastThoughtOf(props: {
         if (event.altKey) return;
         event.preventDefault();
         if (here) open(thought);
-        else turn([n], true, thought);
+        else turn([talk], true, thought);
       }}
     />
   );

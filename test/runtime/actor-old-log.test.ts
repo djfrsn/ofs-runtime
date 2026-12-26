@@ -77,6 +77,8 @@ describe("a log without actors", () => {
       "  factory read from: the working tree (not in a git repository)",
       "  cost: not reported (1 turn)",
       "  agent time: 1m over 1 turn, none of it in tool calls; 1m from start to end",
+      "  workers:",
+      "    implement, visit 1: implementer on claude-code/test-model, 1 turn",
       "  reported effort: not reported on 1 turn",
       "    #<n> stage implement, visit 1, attempt 1: claude-code/test-model, effort not reported",
       "  outputs:",

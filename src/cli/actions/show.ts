@@ -47,6 +47,7 @@ import { taskIdOf } from "../task-ref.js";
 import { criteriaLines, reviewerLine, reviewLines } from "./show-criteria.js";
 import { originLines } from "./show-origin.js";
 import { roundsLines } from "./show-rounds.js";
+import { noteWorkers, workerLines, type WithWorkers } from "./show-workers.js";
 import { renderTaskTimes, type TimesTextOptions } from "./show-times.js";
 
 export interface ShowFlags {
@@ -187,7 +188,8 @@ function printTimes(
 
 /** A task and its recorded decisions as text; `decisions.ts` is loaded only for a task that has any. */
 type Shown = TaskDetail &
-  folders.WithScratch & {
+  folders.WithScratch &
+  WithWorkers & {
     decisionsText: string;
     /** What the last review said of each criterion, by its id (`show-criteria.ts`). */
     reviewed: Map<string, string>;
@@ -207,6 +209,7 @@ async function shown(
   const located = locateTask(runtime, task.id);
   const { store } = located;
   folders.noteScratch(task, store);
+  await noteWorkers(task, store);
   // A running task may wait for the machine's work pool; read only for one that runs.
   if (task.status === "running" && task.waiting === undefined) {
     const { poolWaits } = await import("../../runtime/work-status.js");
@@ -473,6 +476,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
     io.stdout(`  repositories:\n${formatRepositories(t.repositories, "    ")}`);
   io.stdout(costLine(t));
   io.stdout(agentTimeLine(t));
+  io.stdout(workerLines(t));
   io.stdout(reportedEffortLines(t));
   io.stdout(documentLines(t.documents));
   io.stdout(leftOutLines(t.documentsLeftOut));

@@ -25,13 +25,15 @@ const BACK = "Back to the task";
 
 interface WorkerProps {
   readonly name: string;
+  /** Which of the workers of that name in the visit it is, from 2. */
+  readonly again?: number | undefined;
   readonly look: WorkerLook;
 }
 
-const Named = ({ name, look }: WorkerProps) => (
+const Named = ({ name, again, look }: WorkerProps) => (
   <>
     <WorkerIcon look={look} size={16} />
-    <span className="ofs-stage-worker-name">{workerName(name)}</span>
+    <span className="ofs-stage-worker-name">{workerName(name, again)}</span>
   </>
 );
 
@@ -46,6 +48,26 @@ export const WorkerQuiet = (props: WorkerProps) => (
   </li>
 );
 
+/**
+ * Puts the area over everything and makes the rest of the page one that nothing reaches; gives what
+ * takes both back. It is no `<dialog>`, which a screen reader calls one in its place too.
+ */
+function putOver(area: HTMLElement): () => void {
+  area.showPopover();
+  const quiet: Element[] = [];
+  for (
+    let at: Element | null = area;
+    at !== null && at !== document.body;
+    at = at.parentElement
+  )
+    for (const beside of at.parentElement?.children ?? [])
+      if (beside !== at && !beside.hasAttribute("inert")) quiet.push(beside);
+  for (const one of quiet) one.setAttribute("inert", "");
+  return () => {
+    for (const one of quiet.splice(0)) one.removeAttribute("inert");
+  };
+}
+
 /** The area under the line, and over the page once it fills it. */
 function Area(props: {
   readonly label: string;
@@ -56,30 +78,37 @@ function Area(props: {
   readonly children: ReactNode;
 }) {
   const { label, full, onBack } = props;
-  const area = useRef<HTMLDialogElement>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const giveBack = useRef<() => void>(undefined);
   useLayoutEffect(() => {
-    if (!full) return;
-    area.current?.showModal();
+    if (!full || area.current === null) return;
+    const back = putOver(area.current);
+    giveBack.current = back;
     // The keys scroll it at once, and no button says what it does before it is asked.
     area.current
-      ?.querySelector<HTMLElement>(".ofs-window")
+      .querySelector<HTMLElement>(".ofs-window")
       ?.focus({ preventScroll: true });
+    return back;
   }, [full]);
+  const close = () => {
+    // First: what gets the focus next is a part of the page.
+    giveBack.current?.();
+    onBack();
+  };
   return (
-    <dialog
+    <div
       ref={area}
       className="ofs-worker-talk-area"
       aria-label={label}
-      // In its place it is open like any part of the page; `showModal` says it of one that fills it.
-      open={!full}
       data-full={full}
       // Said only while it is over the page: the shortcuts of the page wait for one that says it.
-      role={full ? "dialog" : undefined}
-      onClose={onBack}
-      // One press is enough where a hint is shown too, which would take it for itself.
+      role={full ? "dialog" : "group"}
+      aria-modal={full || undefined}
+      popover={full ? "manual" : undefined}
+      // A press on its words keeps the keys in it.
+      tabIndex={full ? -1 : undefined}
       onKeyDown={(event) => {
-        if (full && event.key === "Escape" && !event.defaultPrevented)
-          area.current?.close();
+        if (full && event.key === "Escape" && !event.defaultPrevented) close();
       }}
     >
       {full && (
@@ -89,13 +118,13 @@ function Area(props: {
             <IconButton
               label={BACK}
               icon={<Icon name="close" />}
-              onClick={() => area.current?.close()}
+              onClick={close}
             />
           </Tooltip>
         </div>
       )}
       <div className="ofs-talk-area">{props.children}</div>
-    </dialog>
+    </div>
   );
 }
 
@@ -114,14 +143,14 @@ export function WorkerTalk(
     readonly children: ReactNode;
   },
 ) {
-  const { name, look, of, turns, open } = props;
+  const { name, again, look, of, turns, open } = props;
   const id = useId();
   const place = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLSpanElement>(null);
   /** While it fills the page: how high it was, which its place keeps, so that nothing moves. */
   const [high, setHigh] = useState<number>();
   const full = open && high !== undefined;
-  const label = `Conversation of ${workerName(name)}, ${of}`;
+  const label = `Conversation of ${workerName(name, again)}, ${of}`;
   return (
     <li ref={props.row} className="ofs-stage-worker">
       <div className="ofs-worker-talk-line">
@@ -133,7 +162,7 @@ export function WorkerTalk(
           aria-controls={open ? id : undefined}
           onClick={props.onTurn}
         >
-          <Named name={name} look={look} />
+          <Named name={name} again={again} look={look} />
           <span className="kit-spoken">: conversation of {of}, </span>
           <span className="ofs-worker-talk-says">
             <RecordIcon name="conversation" />
@@ -172,7 +201,7 @@ export function WorkerTalk(
             head={
               <>
                 {props.head}
-                <Named name={name} look={look} />
+                <Named name={name} again={again} look={look} />
               </>
             }
           >

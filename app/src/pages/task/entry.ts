@@ -19,6 +19,10 @@ import type {
 
 interface Worker {
   readonly name: string;
+  /** Of several in the visit: its place among them, from 1. */
+  readonly place?: number;
+  /** Which of those of its name it is, from 2. */
+  readonly again?: number | undefined;
   readonly end: StageEnd;
 }
 

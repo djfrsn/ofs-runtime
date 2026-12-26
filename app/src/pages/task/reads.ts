@@ -14,6 +14,7 @@ import type { Ask } from "../../data/reads.ts";
 import { States } from "../../data/task-states.ts";
 import { CALLED } from "../../data/title.ts";
 import { Findings } from "./guarantee-reads.ts";
+import { VisitWorker } from "./visit-worker-read.ts";
 
 const Actor = z.object({ kind: z.string(), name: z.string(), via: z.string() });
 
@@ -140,6 +141,8 @@ const Visit = z.object({
   turns: z.number(),
   /** Those that began; an older server says only how many completed. */
   turnsBegun: z.number().optional().catch(undefined),
+  /** An older server names the one worker of the visit and not those of it. */
+  workers: z.array(VisitWorker).optional().catch(undefined),
   // A server that says them another way is read as one that does not say them.
   attempts: z.array(Attempt).optional().catch(undefined),
 });
@@ -332,6 +335,8 @@ const Task = z.object({
     .object({
       /** `stage` for the work of a stage, and not a choice after it. */
       kind: z.string().optional(),
+      /** The conversation it is of, with the task's prefix. */
+      sessionKey: z.string().optional().catch(undefined),
       attempt: z.number(),
       stage: z.string().optional(),
       worker: z.string().optional(),

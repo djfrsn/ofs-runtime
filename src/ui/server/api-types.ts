@@ -553,6 +553,21 @@ export interface VisitAttemptView {
   summary?: string;
 }
 
+/** One worker of a visit: one conversation in which the stage's own turns were asked. */
+export interface VisitWorkerView {
+  name: string;
+  /** Which of the visit's workers of that name it is, from 2; absent for the first. */
+  again?: number;
+  /** The key of its conversation, without the task's prefix. */
+  session: string;
+  adapter?: string;
+  model?: string;
+  /** Its turns that completed. */
+  turns: number;
+  /** Those that began, also one that runs, was cut or failed; absent while the log has none. */
+  turnsBegun?: number;
+}
+
 /** One visit of one stage, shown above the timeline (docs/ui.md, "Task"). */
 export interface StageVisitView {
   stage: string;
@@ -581,6 +596,11 @@ export interface StageVisitView {
   turns: number;
   /** Those that began, also one that runs, was cut or failed; absent while the log has none. */
   turnsBegun?: number;
+  /**
+   * Who worked in it, in the order they began: the place in this list, from 1, names a worker's
+   * conversation (`visit/<n>/conversation?worker=`). Absent before the first of its own turns.
+   */
+  workers?: VisitWorkerView[];
   /** The attempts of the visit, in their order; absent when the log has none for it. */
   attempts?: VisitAttemptView[];
 }

@@ -1,6 +1,6 @@
 /**
  * The answer of `GET /api/task/<id>/visit/<n>/conversation` (`conversation.ts`): the turns of a
- * visit, or with `all` for `<n>` of the task, each with what its calls were given and what came
+ * visit, or with `?worker=<place>` those of one of its workers, or with `all` for `<n>` of the task, each with what its calls were given and what came
  * back, the thinking and the to-do list, in the order they happened. Every content is a reference:
  * `GET /api/task/<id>/conversation/<event>/<content>` gives it.
  */
@@ -69,7 +69,13 @@ export type ConversationEntryView = EntryBase &
   );
 
 export interface ConversationTurnView {
+  /** Its `n` is its place in the visit, also where only the turns of one worker are given. */
   turn: TurnView;
+  /**
+   * Whose turn it is, of a visit in which several worked: the worker's place in the visit's
+   * `workers`, from 1. Absent for a visit with one, and for a turn that is of none of them.
+   */
+  worker?: number;
   /** The `turn.completed` its contents are asked for by; absent while it runs, and for one that did not complete. */
   event?: string;
   /** No result of the turn can be had: it did not complete, none was recorded, or they were removed since. */
