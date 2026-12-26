@@ -78,11 +78,9 @@ const logged = async (s: Scratch, type: string) =>
 const SAM = { kind: "person", name: "sam", via: "control-room" };
 const MOVE = "Move to the present files";
 
-/** The tab beside the task that is open. */
+/** The tab beside the task that is open, once the page has loaded, which a new window does first. */
 const besideIs = (page: Page, name: string) =>
-  expect
-    .poll(() => page.getByRole("tab", { name }).getAttribute("aria-selected"))
-    .toBe("true");
+  page.getByRole("tab", { name, selected: true }).waitFor();
 
 describe("the name of a task and the tab beside it, by clicks", () => {
   it("a new name is in the title, the top bar, the sidebar and the list of tasks without a reload; Escape leaves it", async () => {
@@ -290,7 +288,10 @@ describe("a message to a worker, written on the page", () => {
   it("Enter sends what was typed, line break included, and the page shows it waiting; Shift+Enter only breaks the line", async () => {
     const s = await scratchTask("click-say", "older");
     await onTask(s, async ({ page, changing, errors }) => {
-      const box = page.getByRole("textbox", { name: "Message to Implementer" });
+      // The task has a turn of the foreman ahead. It is chosen in the menu, which leads to the words.
+      await page.getByRole("button", { name: "To Implementer" }).click();
+      await page.getByRole("menuitemradio", { name: /^Foreman/ }).click();
+      const box = page.getByRole("textbox", { name: "Message to Foreman" });
       const send = page.getByRole("button", { name: "Send the message" });
       expect(await send.getAttribute("aria-disabled")).toBe("true");
       await box.click();
@@ -304,25 +305,25 @@ describe("a message to a worker, written on the page", () => {
       await sent.waitFor();
       await expect.poll(() => box.inputValue()).toBe("");
       expect(changing).toEqual([`POST ${TASK_ACT_PATH}/say`]);
-      expect(await sent.innerText()).toMatch(/sam\s*→\s*to\s*Implementer/);
+      expect(await sent.innerText()).toMatch(/sam\s*→\s*to\s*Foreman/);
       expect(errors).toEqual([]);
       await shot(page, "say-queued");
-      // To another worker than the one that worked last: chosen in the menu, which leads to the words.
-      await page.getByRole("button", { name: "To Implementer" }).click();
-      await page.getByRole("menuitemradio", { name: /^Foreman/ }).click();
-      await page.getByRole("textbox", { name: "Message to Foreman" }).fill("B");
+      // The stage of the implementer is over and no way leads back to it: the page says so.
+      await page.getByRole("button", { name: "To Foreman" }).click();
+      await page.getByRole("menuitemradio", { name: /^Implementer/ }).click();
+      await page.getByRole("textbox", { name: "to Implementer" }).fill("B");
       await page.keyboard.press("Enter");
-      await page.getByText("waiting · Foreman isn't working now").waitFor();
+      await page.getByText("no turn of Implementer is ahead").waitFor();
     });
     expect(await logged(s, "message.sent")).toEqual([
       expect.objectContaining({
-        to: "implementer",
+        to: "foreman",
         text: "Keep the old flag.\nIt is used by the docs.",
         by: "human",
         channel: "control-room",
         actor: SAM,
       }),
-      expect.objectContaining({ to: "foreman", text: "B" }),
+      expect.objectContaining({ to: "implementer", text: "B" }),
     ]);
   });
 
