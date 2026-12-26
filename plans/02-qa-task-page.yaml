@@ -259,6 +259,7 @@ groups:
   - key: X-linux-shards
     title: Linux test shards well under their time limit
     note: Done by the architect session outside the factory (owner 12-26)
+    done: true
   - key: X-reply-menu-test
     title: Worker menu test of the message box passes every time
     note: Failed one run in two under load for three agents, 12-26
