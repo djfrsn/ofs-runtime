@@ -134,6 +134,7 @@ groups:
     after:
     - X-conversation-entries
     note: Owner approved 12-26; drawing AV7mQUUgrgVVN52QDgzPJ4
+    done: true
   - key: X-last-thought
     title: A running stage quotes its agent's last thought
     after:
