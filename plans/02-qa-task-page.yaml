@@ -196,6 +196,9 @@ groups:
     - X-plan-page
     - X-hover-card
     note: Drawn
+  - key: X-blueprint-drawing
+    title: 'Blueprint drawing readable at a glance: the normal path first, routes back on their stage, Show all routes, optional groups'
+    note: Owner 12-25. Waits for the designer's drawing; brief sent to the designer
 releases:
 - needs:
   - task-page
