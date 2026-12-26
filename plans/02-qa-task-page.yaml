@@ -91,6 +91,9 @@ groups:
     after:
     - X-page-header
     - X-worker-rows
+  - key: X-worker-icons
+    title: Every worker gets a pixel icon from its role, and a readable name
+    note: Owner's brief 12-26, high priority
 - group: merged-to-running
   title: From merged to running
   tasks:
