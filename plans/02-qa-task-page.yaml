@@ -201,6 +201,10 @@ groups:
     after:
     - X-deploys
     done: true
+  - key: X-walk-words
+    title: Walking tests are picked for template and single-quoted sentences too
+    after:
+    - X-walk-tests
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:
