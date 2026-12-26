@@ -199,6 +199,11 @@ groups:
     - X-trace-task
     - X-elapsed-page
     note: 'Owner 12-26: new capability, under QA; Timeline drawing approved (artifact 9mmv8WBWHgpzhP7XXd1bou), system design 3eZeJ841mUECys5CdbYAZF; five groups Agent, Factory, Runtime, Person, Waiting'
+  - key: X-performance-page
+    title: 'Telemetry page: a factory''s Performance'
+    after:
+    - X-trace-totals
+    - X-trace-page
 - group: core-pages
   title: Every core page
   tasks:
