@@ -62,6 +62,9 @@ groups:
     after:
     - X-queue-runner
     done: true
+  - key: X-queue-total
+    title: Slot numbers never raise how many tasks a machine runs at once
+    note: From the reviews of X-queue-notes and X-queue-slots, 12-26
 releases:
 - needs:
   - planning
