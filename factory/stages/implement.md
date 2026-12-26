@@ -61,8 +61,8 @@ gate once, on your change together with others. What fails there comes back to y
   the exact words of a message you changed. A change of one line after it means running it again.
   When the types, the format or the pins fail at the landing, every change that waited there is
   tried again.
-- When your turn ends, the runtime runs the fast check: the format, the types, the lint of both packages
-  and the pinned type findings (`npm run check:fast:root`, `npm run check:fast:app`). It runs no test. What it
+- When your turn ends, the runtime runs the fast check: the format, the types, the lint of both packages,
+  the pinned type findings and the page's unused exports (`npm run check:fast:root`, `npm run check:fast:app`). It runs no test. What it
   finds comes back to you here.
 - The whole suite is the landing's to run. Run it only when the work needs a number from it.
 - A test that fails and has nothing to do with your change, and passes alone, failed because the machine is

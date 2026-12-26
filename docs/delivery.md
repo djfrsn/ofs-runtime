@@ -1290,7 +1290,8 @@ mean that the work is done. Like the landing this is no setting of the runtime: 
 
 - **No test runs after a turn.** Only the fast check does (`npm run check:fast:root` and
   `check:fast:app`, side by side): what takes seconds and would else fail at the landing, where it
-  costs a round trip. It stays under ten seconds; nothing slower is added to it. The implementer is
+  costs a round trip. The page's part also looks for exports nothing uses and at the page's format:
+  an unused exported type once sent a change of 73 files back from the landing. It stays under ten seconds; nothing slower is added to it. The implementer is
   told that it owns the proof ([`implement.md`](../factory/stages/implement.md)). `npm run checkpoint`
   ([`quality/checkpoint.ts`](../quality/checkpoint.ts)) is there for it: the types, the format, the pins
   and the tests near the change. A change of a page also runs the short
