@@ -14,6 +14,9 @@ lanes:
   - X-opened-stages
   - X-conversation-results
   - X-conversation-entries
+  - X-results-gaps
+  - X-conversation-thinking
+  - X-last-thought
   - X-page-header
   - X-worker-rows
   - X-status-words
