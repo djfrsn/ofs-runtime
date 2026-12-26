@@ -44,6 +44,7 @@ groups:
     after:
     - X-page-send
     - X-elapsed-page
+    done: true
   - key: X-earlier-stages
     title: A button in the timeline that brings back the earlier stages, closed
     note: Drawn
