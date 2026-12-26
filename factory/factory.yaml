@@ -230,6 +230,64 @@ blueprint:
           maxSeconds: 3600
       to: end
 
+    # Entered only by a task of the automation `send-backs` (docs/improve.md, "What the landing sent
+    # back"): one short turn of the cheap worker, which reads and changes nothing. All that can be copied
+    # is in the request already, from the poll.
+    send_backs:
+      description: >-
+        Says for each change the landing sent back, and each repair of main, what caused it and what
+        would have caught it earlier. It changes nothing.
+      worker: reporter
+      prompt:
+        file: stages/send-backs.md
+      outputs: One answer for each item of the request.
+      x-ofs:
+        readOnly: true
+        outputSchema:
+          type: object
+          required: [findings]
+          properties:
+            findings:
+              type: array
+              items:
+                type: object
+                required: [id, cause, earlier, belongs]
+                properties:
+                  id: { type: string }
+                  cause: { enum: [far-test, with-main, static, machine, criterion, other] }
+                  earlier: { type: string, minLength: 1, maxLength: 500 }
+                  belongs: { enum: [prompt, fast-check, checkpoint, request, nowhere] }
+        # Each item of the request has exactly one answer.
+        checks:
+          - name: answers
+            run: node factory/poll/send-backs.mjs --check
+            timeoutSeconds: 120
+            # It only reads the log.
+            weight: 0
+        turn:
+          stallSeconds: 300
+          maxSeconds: 600
+      to: send_backs_record
+
+    # Puts what the poll copied and what the turn said into one finding for each item. They are the
+    # outputs of this stage (`ofs show`); nothing starts from them.
+    send_backs_record:
+      description: Records one finding for each item. Nothing acts on them.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it joins the facts of the request with the
+        answers of the stage before, one finding for each item.
+      outputs: '{ "findings": [{ "id": "...", "caught": "landing" | "main", "cause": "...", ... }] }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/poll/send-backs.mjs --record
+          timeoutSeconds: 120
+          weight: 0
+          # It reads the task's log and writes its outputs: safe to run again after a stop.
+          rerun: true
+      to: end
+
     implement:
       description: >-
         Makes the change with its tests, and mends what a check, a review or the forge sends

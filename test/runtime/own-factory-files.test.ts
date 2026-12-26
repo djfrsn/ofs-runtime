@@ -326,6 +326,7 @@ it("brings no task but one of the automation after-landing to a stage that measu
     "qa-after-merge": undefined,
     "repeated-problems": "propose",
     "self-healing": "mend",
+    "send-backs": "send_backs",
     "small-findings": undefined,
   });
 });

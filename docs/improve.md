@@ -527,6 +527,65 @@ open at a time:
 | `automations/repeated-problems` | `problems: any`: 3 of one kind in 2 tasks within 14 days |
 | `automations/failed-grades` | `grades: quality`: 3 tasks the scorer `quality` failed within 14 days. It starts nothing while that scorer is not [validated](measure.md#when-a-scorer-is-validated). A factory without a scorer of that name has to leave this file out: it does not validate |
 
+### What the landing sent back
+
+A loop of this repository's own factory,
+[`factory/automations/send-backs`](../factory/automations/send-backs/automation.md). It records what the
+implementer of a change could have done to catch a failure that came after its turn. It is on here;
+`enabled: false` in its file turns it off. Nothing acts on what it records, and no task starts from it.
+
+**What it takes.** Once an hour its poll, [`factory/poll/send-backs.mjs`](../factory/poll/send-backs.mjs), reads
+the logs of this factory's tasks for
+
+- each time the landing sent a change back (the stage `land` ended as `broken`);
+- each task of `self-healing` that ended: a repair of main, also one that was flaky or failed.
+
+What QA or a person's own testing finds after the merge is to be a third source. Its place is named in the
+script (`SOURCES`), and it is not built.
+
+At most ten make a batch, the oldest first, and a batch is one task; the next one starts when that task has
+ended. What was handed on is read from the requests of the tasks the loop started, so nothing is handed on
+twice. A batch whose task fails or is cancelled is not listed again: `ofs retry` goes on with it.
+
+**What a finding holds.** The script copies from the logs: the task, its ticket, the commit, where it was caught
+(`landing` or `main`), what failed with the output the landing or the repair kept of it, the test commands of the implementer's last turn before
+the delivery (the last 30, each once), the minutes and the reported cost until the next delivery, and for a repair
+whether it was flaky. For a repair, the task, the commit and the commands are those of the landing that brought the
+failure. When that landing is not known, the task and the commit are empty and the commands are `not recorded`. Its
+minutes and cost are those from its start to its first delivery, or to its end without one.
+
+The commands come from the permission requests in the log (`permission.decided`), which hold the
+command of each call an agent asked for. Of a command line only the commands whose program is `vitest` or `npm run`
+and `npm test` count, also inside `ofs exec`, `sh -c` and `xargs`: text that is quoted or written to a file is none.
+For an agent that asks for none the finding says `not recorded`.
+
+A model adds the rest, in one turn of the worker `reporter` at the stage `send_backs`, which may change no file:
+
+| Field | What it says |
+| --- | --- |
+| `cause` | `far-test` (a test far from the change), `with-main` (broke only with what landed meanwhile), `static` (format, types, lint, pins), `machine` (flaky), `criterion` (a criterion not met) or `other` |
+| `earlier`, `belongs` | One sentence on what would have caught it before the landing, and where that belongs: `prompt`, `fast-check`, `checkpoint`, `request` or `nowhere` |
+
+A check asks again until each item has exactly one answer, within the stage's attempts. The stage
+`send_backs_record`, a command, then joins the two, and its outputs are the findings.
+
+**Reading them.** `ofs show <task>` gives those of one batch. All of the last days, grouped by cause with a count:
+
+```sh
+node factory/poll/send-backs.mjs --list --days 14
+node factory/poll/send-backs.mjs --list --days 14 --json
+```
+
+Without `--days` it is seven. For a change that was not delivered again when its finding was recorded, the list
+reads the minutes and the cost from the log of its task; the recorded outputs, which `ofs show` gives, stay without.
+
+**What it costs.** The poll holds no run slot and asks no model. Tried by hand on 2026-12-25, a first look at the
+tasks of two days took 33 seconds; later ones read only the tasks that changed since an hour before the last thing
+handed on. A batch holds one run slot for about a minute, by estimate: the install that every task begins with (20
+seconds in the middle, 51 or less in nine of ten) and one short turn. The other turns of that worker took 12 seconds
+and half a cent in the middle, and 23 seconds and 2 cents or less in nine of ten. The turn of a batch has not been
+measured; one to three cents is the estimate. An hour in which nothing was sent back starts no task.
+
 ### Making a loop
 
 A loop is one file, so it can be written by hand, as above. A person can also make one with a form:

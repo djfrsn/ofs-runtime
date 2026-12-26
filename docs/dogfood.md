@@ -200,3 +200,8 @@ every task was built, tried by hand on this machine, and taken out before it lan
 The automation `after-landing` ([guarantees.md](guarantees.md#this-repositorys-own-factory)) measures
 the four budgets on each commit that landed and starts a task for a broken one, beside the daily run on
 the forge. It is switched off since 2026-12-25 (D-suite-time-6).
+
+## What the landing sent back
+
+The automation `send-backs` ([improve.md](improve.md#what-the-landing-sent-back)) records for each change the landing
+sent back, and each repair of main, what would have caught it earlier.

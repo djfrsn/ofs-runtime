@@ -104,7 +104,14 @@ describe("this repository's factory", () => {
       "mend",
       "merge",
     ]);
-    expect(root?.starts).toEqual(["criteria", "propose", "qa", "broken"]);
+    expect(root?.starts).toEqual([
+      "criteria",
+      "propose",
+      "qa",
+      "send_backs",
+      "send_backs_record",
+      "broken",
+    ]);
   });
 });
 

@@ -16,9 +16,9 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { plain } from "../land/queue.mjs";
 
-const FACTORY = "ofs-runtime";
+export const FACTORY = "ofs-runtime";
 const AUTOMATION = "small-findings";
-const ENDED = new Set(["completed", "failed", "cancelled"]);
+export const ENDED = new Set(["completed", "failed", "cancelled"]);
 const DAY_MS = 24 * 3600_000;
 /** So many are enough to start at once, and past so many the rest waits for the next batch. */
 const ENOUGH = 10;
@@ -92,7 +92,7 @@ export function batchOf(tasks, logOf, { now, since }) {
 }
 
 /** Asks the runtime's own CLI, which it puts first on the PATH of a poll's command. */
-function ofs(words) {
+export function ofs(words) {
   const ran = spawnSync(`ofs ${words} --json`, {
     shell: true,
     encoding: "utf8",
@@ -102,17 +102,19 @@ function ofs(words) {
   return ran.stdout;
 }
 
+/** The events of a task, oldest first. */
+export const logOf = (id) =>
+  ofs(`log ${id}`)
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+
 const script = process.argv[1];
 if (script && import.meta.url === pathToFileURL(realpathSync(script)).href) {
   try {
     const { values } = parseArgs({ options: { since: { type: "string" } } });
     const since = Date.parse(values.since ?? "");
     if (Number.isNaN(since)) throw new Error("--since takes a day, such as 2026-01-31");
-    const logOf = (id) =>
-      ofs(`log ${id}`)
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => JSON.parse(line));
     const tasks = JSON.parse(ofs(`tasks --factory ${FACTORY}`));
     const { item, why } = batchOf(tasks, logOf, { now: Date.now(), since });
     if (item === undefined) process.stderr.write(`findings: ${why}\n`);
