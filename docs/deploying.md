@@ -70,8 +70,14 @@ ln -sf ~/.ofs/releases/current/dist/cli/main.js ~/.local/bin/ofs   # once, in pl
 `keep.mjs` takes the place of `ofs start --serve` and stays in the terminal: it installs the release, starts
 its control room (`--port`, by default 7419) and its runner. It starts the control room again when that ends,
 and the runner when it was killed; a runner that somebody stopped stays stopped. Both have the environment it
-was started with. Ctrl-C stops the runner after its running steps, then the rest; a move it cuts off is made
-again by the next start. After a restart of the machine, start it again without naming a release.
+was started with, but for the marker of a task (`OFS_TASK_ID`), so that a deploy does not change who counts
+as a person: what you answer on the page is yours, also when a task's command started `keep.mjs`
+([`events.md`](events.md#who-caused-an-event)). The markers of an agent's session stay, and the page of a
+`keep.mjs` that an agent started answers nothing as a person. `ofs start --serve` and `ofs ui` do not leave
+the task's marker out.
+
+Ctrl-C stops the runner after its running steps, then the rest; a move it cuts off is made again by the next
+start. After a restart of the machine, start it again without naming a release.
 
 `ofs triggers run deploys` puts the newest release to work once, by hand. To have it done every five minutes,
 land `enabled: true` in the automation on main and put a release that holds it to work. Written in the checkout

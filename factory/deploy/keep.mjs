@@ -5,8 +5,8 @@
 //   node factory/deploy/keep.mjs [<release>] [--port <n>]
 //
 // from the factory's checkout. `<release>` is needed the first time only. Ctrl-C stops the runner after its
-// running steps, then the control room, then this. Both run with this process's environment, so the page
-// answers gates as the person who started it.
+// running steps, then the control room, then this. Both run with this process's environment but for the mark
+// of a task, so the page answers gates as the person who started it.
 //
 // A move, in the order it is made. Each step may be made twice, so one that was cut off is made again from
 // the start by the next `keep.mjs`:
@@ -83,9 +83,17 @@ const say = (text) => process.stdout.write(`keep: ${text}\n`);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const messageOf = (error) => line(error.message);
 
+/**
+ * What a program of a release is given: this environment without the mark of a task, should a task's command
+ * have started this process: what a person does on the page would count as that task's. The marks of an
+ * agent's session stay: a page that an agent brought up must not answer as a person.
+ */
+const env = { ...process.env };
+delete env.OFS_TASK_ID;
+
 /** A program of a release that goes on: its process, and how it ended once it has. */
 function begin(release, args, stdio) {
-  const child = spawn(process.execPath, [programOf(release), ...args], { cwd: HOME, stdio });
+  const child = spawn(process.execPath, [programOf(release), ...args], { cwd: HOME, env, stdio });
   const run = { release, child, ended: undefined };
   child.once("error", (error) => (run.ended ??= { code: null, why: messageOf(error) }));
   child.once("close", (code, signal) => {

@@ -73,6 +73,8 @@ if (differs.data) {
 }
 writeFileSync("dist/cli/main.js", \`\${SLOW}import { runCli } from "./program.js";
 const [command] = process.argv.slice(2);
+if (command === "start" || command === "control-room")
+  writeFileSync(process.env.OFS_HOME + "/given-" + command, JSON.stringify(Object.keys(process.env)));
 const slow = \${JSON.stringify(differs.slow ?? "")};
 if (slow && command === "start" && existsSync(slow)) {
   writeFileSync(slow + ".asked", "");
@@ -318,6 +320,16 @@ export async function machine(env: Record<string, string> = {}) {
       away: () => rmSync(hold),
     },
     runs: () => readlinkSync(join(releases, "current")),
+    /** The variables the keeper has that the last start of a program of a release was not given. */
+    withheld: (command: "start" | "control-room") => {
+      const given = parseJson(
+        z.array(z.string()),
+        readFileSync(join(home, `given-${command}`), "utf8"),
+      );
+      return Object.keys(person).filter(
+        (name) => person[name] !== undefined && !given.includes(name),
+      );
+    },
     /** The copies of the saved data, but for the one the very first start makes; or of the checkout's files. */
     saved: (what: "data" | "checkout" = "data") => {
       const folder = join(releases, "saved");
