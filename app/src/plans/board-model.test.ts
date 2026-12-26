@@ -33,6 +33,14 @@ test("while the runtime's next one has begun, the first that can start after it 
   const begun = { ...first, next: { key: "Q-pay", task: "t-pay" } };
   const { columns } = boardOf({ ...queue, lanes: [begun, ...rest] }, new Map());
   expect(columns[0]?.next?.key).toBe("Q-again");
+  // It is the one that gets the next free slot, and not the card of the queued one.
+  const own = { ...queue, nextFree: { lane: first.name } };
+  const [main] = boardOf(
+    { ...own, lanes: [begun, ...rest] },
+    new Map(),
+  ).columns;
+  expect(main?.free).toBe("Q-pay");
+  expect(main?.now[0]?.key).toBe("Q-pay");
 });
 
 test("a task is connected with all it needs and all that waits for it, however far", () => {

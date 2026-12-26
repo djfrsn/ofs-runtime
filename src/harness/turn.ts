@@ -311,6 +311,7 @@ export class TurnCollector {
     this.now = now;
     this.onCalls = onCalls;
     this.conversation = conversation;
+    if (conversation?.begins(this.time()) === true) this.report();
   }
 
   private time(): string {

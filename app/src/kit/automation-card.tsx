@@ -31,6 +31,12 @@ const TILE_ICON = {
   poll: "search",
 } as const;
 
+/** One line of words; what stands between two code marks is drawn as code, without them. */
+const CodeMarks = ({ text }: { readonly text: string }) =>
+  [...text.matchAll(/`([^`]+)`|[^`]+|`/g)].map(({ 0: part, 1: code, index }) =>
+    code === undefined ? part : <code key={index}>{code}</code>,
+  );
+
 export function AutomationCard(props: {
   readonly tile: AutomationTile;
   readonly name: string;
@@ -65,8 +71,8 @@ export function AutomationCard(props: {
           <PlainPill text={props.fires} />
         </div>
         {about !== "" && (
-          <p className="ofs-automation-about" title={about}>
-            {about}
+          <p className="ofs-automation-about" title={about.replaceAll("`", "")}>
+            <CodeMarks text={about} />
           </p>
         )}
         <div className="ofs-automation-facts">

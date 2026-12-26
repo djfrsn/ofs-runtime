@@ -324,3 +324,16 @@ test("a server that says nothing of the moment, or in a way this page does not k
   });
   expect(say({ status: "asleep" }).state).toBe("asleep");
 });
+
+test("OpenCode, whose mark is too high for the card, is named there; another agent has its mark", () => {
+  const who = (adapter: string) =>
+    doing({
+      kind: "agent",
+      since: "2026-01-15T10:00:00.000Z",
+      worker: "implementer",
+      adapter,
+      model: "anthropic/claude-sonnet-5-6",
+    }).who?.text;
+  expect(who("opencode")).toMatch(/^Implementer · OpenCode · Sonnet 5\.6/);
+  expect(who("claude-code")).toMatch(/^Implementer · Sonnet 5\.6/);
+});

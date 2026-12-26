@@ -169,7 +169,7 @@ test("the pill lists every state with its mark and count; Escape closes the list
 test("the path has a row for each state, only the one in progress open, and those before the first in one row", async () => {
   await open("states-waiting");
   expect(groups()).toEqual([
-    "4 earlier stages",
+    "4 stages before Tested",
     "Tested: reached",
     "Merged: waiting on you, 0 of 2 (open)",
     "Done: not reached, 0 of 2",
@@ -225,7 +225,7 @@ test("a stage that the row of the earlier ones brought back is shown as open und
 });
 
 test.each([
-  ["states-early", "4 earlier stages (open)"],
+  ["states-early", "4 stages before Tested (open)"],
   ["states-failed-after", "Done: failed, 0 of 2 (open)"],
   ["states-one", "Tested: in progress, 1 of 3 (open)"],
   ["states-six", "Merged: waiting on you, 0 of 2 (open)"],

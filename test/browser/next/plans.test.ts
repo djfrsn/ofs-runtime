@@ -60,6 +60,7 @@ const STATES = [
   "tasks/plans-queue-unread",
   "tasks/queue-board",
   "tasks/queue-paused",
+  "tasks/queue-stopped",
   "tasks/queue-reserved",
   "tasks/queue-pool",
   "tasks/queue-empty",

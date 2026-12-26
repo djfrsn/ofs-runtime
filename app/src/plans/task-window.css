@@ -289,6 +289,10 @@
   gap: var(--ofs-space-4);
 }
 
+.ofs-task-newer:empty {
+  display: contents;
+}
+
 .ofs-task-document > .ofs-documents-frame {
   flex: 1;
   border: var(--ofs-border-width) solid var(--ofs-line-node);

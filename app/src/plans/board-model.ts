@@ -68,12 +68,26 @@ export function standOf(
     const state = told.get(task.key)?.state;
     return state === "person" || state === "paused" ? state : "running";
   }
+  // It ended and was paused: it starts again when it is resumed.
+  if (task.paused && hasBegun(task)) return "paused";
   const mark = markOf(task);
   if (task.state !== "queued" || mark === "paused") return mark;
   if (task.byPerson === true) return "person";
   if (told.get(task.key)?.state === "away") return "away";
   return task.needsDetails ? "waiting" : mark;
 }
+
+/** The tasks that failed and made the queue pause by itself, if it did: what it says names each with its run. */
+export const stoppedBy = ({
+  tasks,
+  stopped,
+}: Pick<QueueData, "tasks" | "stopped">): readonly QueuedTask[] | undefined =>
+  stopped === undefined
+    ? undefined
+    : tasks.filter(
+        ({ key, taskId }) =>
+          taskId !== null && stopped.includes(`${key} as ${taskId} `),
+      );
 
 const FIRST: readonly MarkId[] = ["person", "running", "paused"];
 

@@ -49,6 +49,13 @@ describe("adapter presets", () => {
     expect(adapters["claude-code"]?.env[name]).toBe("omitted");
   });
 
+  it("says which agents send a summary of their thinking", () => {
+    const summed = Object.entries(builtinAdapters())
+      .filter(([, { thinking }]) => thinking === "summary")
+      .map(([name]) => name);
+    expect(summed.toSorted()).toEqual(["antigravity", "claude-code", "codex"]);
+  });
+
   it("declares no SSE for OpenCode, which reports none and would start no turn", () => {
     const { mcp } = builtinAdapters()["opencode"]!.capabilities;
     expect(mcp).toEqual({ stdio: true, http: true, sse: false });

@@ -104,6 +104,7 @@ export const SECTIONS: DrawnSection[] = [
       "The queue, opened on new tasks",
       "The queue",
       "The queue, a lane and a task paused",
+      "The queue, paused by itself after two tasks failed",
       "The queue, slots reserved for other work",
       "The queue without lanes",
       "The queue, nothing in it",

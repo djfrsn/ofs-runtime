@@ -33,6 +33,17 @@
   gap: var(--ofs-size-queue-paused-gap);
 }
 
+.ofs-queue-stopped {
+  flex-basis: 100%;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.ofs-queue-stopped > a {
+  color: inherit;
+}
+
 .ofs-queue-acts {
   display: flex;
   flex-wrap: wrap;
@@ -215,6 +226,12 @@
 
 .ofs-queue-now > a:focus-visible {
   outline: none;
+}
+
+/* Over the link of the row. */
+.ofs-queue-now > .ofs-queue-act {
+  z-index: 1;
+  position: relative;
 }
 
 .ofs-queue-now:has(> a:focus-visible) {

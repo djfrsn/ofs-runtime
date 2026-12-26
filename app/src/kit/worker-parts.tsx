@@ -20,7 +20,13 @@ export interface PlainColumn {
   readonly label: string;
   /** A number: at the end of its column. */
   readonly end?: boolean;
+  /** A mark alone: in the middle of its column. */
+  readonly middle?: boolean;
 }
+
+/** On which side of its column a cell stands. */
+const sideOf = (column: PlainColumn | undefined) =>
+  column?.end === true ? "end" : column?.middle === true ? "middle" : undefined;
 
 export interface PlainRow {
   readonly id: string;
@@ -44,7 +50,7 @@ export const PlainTable = (props: {
       <thead>
         <tr>
           {props.columns.map((column) => (
-            <th key={column.label} scope="col" data-end={column.end}>
+            <th key={column.label} scope="col" data-side={sideOf(column)}>
               {column.label}
             </th>
           ))}
@@ -56,7 +62,8 @@ export const PlainTable = (props: {
             {row.cells.map((cell, at) => (
               <td
                 key={props.columns[at]?.label ?? at}
-                data-end={props.columns[at]?.end}
+                data-label={props.columns[at]?.label}
+                data-side={sideOf(props.columns[at])}
               >
                 {cell}
               </td>

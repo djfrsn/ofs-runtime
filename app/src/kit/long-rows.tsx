@@ -48,6 +48,8 @@ export interface LongRow extends Titled {
         readonly state: State | "none" | "hand";
         readonly word: string;
         readonly detail: string;
+        /** When it goes on, after the word: `Tries again 14:30`; only for `none`. */
+        readonly when?: string | undefined;
         /** The commit it ended with, after the word; only for `hand`. */
         readonly code?: string | undefined;
       }
@@ -89,7 +91,7 @@ export function RowPill(props: {
   readonly pill: NonNullable<LongRow["pill"]>;
 }) {
   const { pill } = props;
-  const { state, word, detail, code } = pill;
+  const { state, word, detail, when, code } = pill;
   if (state === "hand")
     return (
       <>
@@ -107,7 +109,9 @@ export function RowPill(props: {
     return <StatusPill bare state={state} word={word} detail={detail} />;
   return (
     <span className="kit-pill ofs-long-plain" title={detail}>
-      <span className="kit-pill-word">{word}</span>
+      <span className="kit-pill-word">
+        {when === undefined ? word : `${word} · ${when}`}
+      </span>
       <span className="kit-spoken">: {detail}</span>
     </span>
   );

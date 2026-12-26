@@ -37,6 +37,8 @@ export type FigureCell =
       readonly kind: "line";
       readonly lead?: string | undefined;
       readonly text: string;
+      /** Its identifier, where that is not its text: the title of it. */
+      readonly known?: string;
       readonly to?: Place | undefined;
       /** Quiet words after it: `merged`. */
       readonly aside?: string | undefined;
@@ -73,17 +75,18 @@ export interface FigureRow {
 
 type LineCell = Extract<FigureCell, { kind: "line" }>;
 
-function LineView({ lead, text, to, aside, mono }: LineCell) {
+function LineView(props: LineCell) {
+  const { lead, text, known = text, to, aside, mono } = props;
   const address = to === undefined ? undefined : addressOf(to);
   return (
     <span className="ofs-figure-line" data-mono={mono}>
       {lead !== undefined && <span className="ofs-figure-lead">{lead}</span>}
       {address === undefined ? (
-        <span title={text}>{text}</span>
+        <span title={known}>{text}</span>
       ) : (
         <a
           href={address}
-          title={text}
+          title={known}
           // A place outside opens in a tab that cannot reach back to this page.
           {...(to?.kind === "outside" && {
             target: "_blank",

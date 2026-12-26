@@ -57,7 +57,12 @@ export interface TaskActing {
   /** Which command that was. */
   readonly refusedAct: Kind | undefined;
   /** Gives it; `taken` runs once the server took it and the task has been read again. */
-  readonly give: (act: Given, taken?: () => void) => void;
+  readonly give: (
+    act: Given,
+    taken?: () => void,
+    /** The draft of its words, where that is not the one of the command. */
+    draft?: string,
+  ) => void;
 }
 
 const DONE = {
@@ -110,13 +115,14 @@ export function useTaskAct(
       client.invalidateQueries({ queryKey: ["overview"] }),
     ]);
   const giving = useMutation({
-    mutationFn: (act: Given) =>
-      sendTaskAct({ ask, send, client }, task.id, act),
-    // Named at the click: the page may show another task when the server answers.
-    onMutate: (given) =>
-      taskDraft(task, given.act, given.act === "say" ? given.to : undefined),
-    onSuccess: ({ runnerAlive }, given, draft) => {
-      const { act } = given;
+    // The draft is named at the click: the page may show another task when the server answers.
+    mutationFn: ({
+      given,
+    }: {
+      readonly given: Given;
+      readonly draft: string;
+    }) => sendTaskAct({ ask, send, client }, task.id, given),
+    onSuccess: ({ runnerAlive }, { given: { act }, draft }) => {
       // Here and not in `taken`: that one is not called when the page has gone on meanwhile.
       clearDraft(draft);
       // A task that goes on needs a runner; one that was ended or settled does not.
@@ -133,7 +139,7 @@ export function useTaskAct(
         });
       return reread(act);
     },
-    onError: (refused, { act }) => {
+    onError: (refused, { given: { act } }) => {
       // The task is not as the page showed it any more: the reason is said where it stays.
       if (
         refused instanceof ActRefused &&
@@ -160,7 +166,7 @@ export function useTaskAct(
     delegate: acts?.kind === "delegate" ? acts.name : undefined,
     draftOf: (kind) => taskDraft(task, kind),
     // Until the task has been read again: the mutation ends only when that read has.
-    sending: giving.isPending ? giving.variables.act : undefined,
+    sending: giving.isPending ? giving.variables.given.act : undefined,
     refused:
       failed === null ||
       refusals === "toast" ||
@@ -169,8 +175,16 @@ export function useTaskAct(
         : failed instanceof ActRefused
           ? failed
           : new ActRefused("The command could not be sent."),
-    refusedAct: failed === null ? undefined : giving.variables?.act,
-    give: (act, taken) => giving.mutate(act, { onSuccess: () => taken?.() }),
+    refusedAct: failed === null ? undefined : giving.variables?.given.act,
+    give: (
+      given,
+      taken,
+      draft = taskDraft(
+        task,
+        given.act,
+        given.act === "say" ? given.to : undefined,
+      ),
+    ) => giving.mutate({ given, draft }, { onSuccess: () => taken?.() }),
   };
 }
 

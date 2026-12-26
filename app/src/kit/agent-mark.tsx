@@ -1,12 +1,23 @@
 /**
  * The mark of an agent or of a model beside its name: Claude's before Claude Code, Anthropic's
- * before its models, OpenAI's before Codex and GPT models, and a plain tile with two letters
- * before any other. The marks are trademarks of their owners (Anthropic, OpenAI) and stand here
- * only to name the agent or the model each belongs to. The words beside a mark name it, so it is
+ * before its models, OpenAI's before Codex and GPT models, Gemini's before its models, Antigravity's
+ * and OpenCode's before those agents, and a plain tile with two letters before any other. A model
+ * has the mark of its maker, whichever agent runs it. The words beside a mark name it, so it is
  * hidden from a screen reader.
+ *
+ * The marks are trademarks of their owners (Anthropic, OpenAI, Google, OpenCode) and stand here
+ * only to name the agent or the model each belongs to. Those of `agent-marks/` are their owners'
+ * files, unchanged: Gemini's from https://gemini.google/overview/, Antigravity's from
+ * https://antigravity.google/press and OpenCode's from https://opencode.ai/brand. They are drawn as
+ * images: the ids in one would clash with those of another in the page. OpenCode's has a file for
+ * light and one for dark, and is 16 by 20 pixels and never smaller.
  */
+import antigravity from "./agent-marks/antigravity.svg";
+import gemini from "./agent-marks/gemini.svg";
+import opencodeDark from "./agent-marks/opencode-dark.svg";
+import opencodeLight from "./agent-marks/opencode-light.svg";
 import "./agent-mark.css";
-import { modelName } from "./model-name.ts";
+import { modelName, modelParts } from "./model-name.ts";
 import { Tooltip } from "./tooltip.tsx";
 
 const MARKS = {
@@ -24,17 +35,23 @@ const MARKS = {
   },
 } satisfies Record<string, { readonly box: string; readonly path: string }>;
 
-type MarkName = keyof typeof MARKS;
+const FILES = { antigravity, gemini } satisfies Record<string, string>;
+
+type MarkName = keyof typeof MARKS | keyof typeof FILES | "opencode";
 
 /** The agents with a mark, by their names in the factory's files. */
 const AGENTS = new Map<string, MarkName>([
   ["claude-code", "claude"],
   ["codex", "openai"],
+  ["antigravity", "antigravity"],
+  ["opencode", "opencode"],
 ]);
 /** What the agents with a mark are called; any other is called by its name in those files. */
 const AGENT_NAMES = new Map([
   ["claude-code", "Claude Code"],
   ["codex", "Codex"],
+  ["antigravity", "Antigravity"],
+  ["opencode", "OpenCode"],
 ]);
 
 /** What an agent is called in a line of text. */
@@ -46,28 +63,39 @@ const MAKERS = new Map<string, MarkName>([
   ["claude-code", "anthropic"],
   ["codex", "openai"],
 ]);
-/** Short letters that are not the first two of the name. */
-const LETTERS = new Map([
-  ["opencode", "oc"],
-  ["antigravity", "ag"],
-]);
-
-/** Who made a model: its agent says it, or else how the id begins; undefined where neither does. */
+/** Who made a model: how its id begins says it, or else its agent; undefined where neither does. */
 function makerOf(model: string, adapter: string | undefined) {
-  const maker = MAKERS.get(adapter ?? "");
-  if (maker !== undefined) return maker;
   if (/^(anthropic\/|claude-)/.test(model)) return "anthropic";
-  return /^(openai\/|gpt-)/.test(model) ? "openai" : undefined;
+  if (/^(openai\/|gpt-)/.test(model)) return "openai";
+  if (/^(google\/|gemini-)/.test(model)) return "gemini";
+  return MAKERS.get(adapter ?? "");
 }
 
 const lettersOf = (name: string) =>
-  LETTERS.get(name) ??
   [...name.replaceAll(/[^\p{L}\p{N}]/gu, "")]
     .slice(0, 2)
     .join("")
     .toLowerCase();
 
+const Picture = (props: {
+  readonly src: string;
+  readonly on?: "light" | "dark";
+}) => <img src={props.src} alt="" data-on={props.on} />;
+
 function Drawn({ name }: { readonly name: MarkName }) {
+  if (name === "opencode")
+    return (
+      <span className="kit-agent-mark" aria-hidden="true" data-mark={name}>
+        <Picture src={opencodeLight} on="light" />
+        <Picture src={opencodeDark} on="dark" />
+      </span>
+    );
+  if (name === "gemini" || name === "antigravity")
+    return (
+      <span className="kit-agent-mark" aria-hidden="true" data-mark={name}>
+        <Picture src={FILES[name]} />
+      </span>
+    );
   const { box, path } = MARKS[name];
   return (
     <svg
@@ -86,9 +114,19 @@ const Tile = ({ letters }: { readonly letters: string }) => (
   <span className="kit-agent-tile" aria-hidden="true" data-letters={letters} />
 );
 
+/** The name that stands in place of a mark on a line that is too low for it; none where the mark fits. */
+export const nameWhereLow = (adapter: string): string | undefined =>
+  AGENTS.get(adapter) === "opencode" ? agentName(adapter) : undefined;
+
 /** Before an agent's name in a line of text. */
-export function AgentMark({ adapter }: { readonly adapter: string }) {
+export function AgentMark(props: {
+  readonly adapter: string;
+  /** The line is lower than OpenCode's mark, whose name then stands without it. */
+  readonly low?: boolean;
+}) {
+  const { adapter, low = false } = props;
   const name = AGENTS.get(adapter);
+  if (low && nameWhereLow(adapter) !== undefined) return null;
   return name === undefined ? (
     <Tile letters={lettersOf(adapter)} />
   ) : (
@@ -132,20 +170,54 @@ export function ModelName({ id }: { readonly id: string }) {
   return name === id ? <code>{id}</code> : <span title={id}>{name}</span>;
 }
 
+/** A line of words with each model in it by its everyday name, and its id as the title. */
+export const ModelWords = ({ text }: { readonly text: string }) =>
+  modelParts(text).map(({ 0: part, index }) =>
+    modelName(part) === part ? part : <ModelName key={index} id={part} />,
+  );
+
+/** A model on a line of its own: its mark, and its name in the face of the text around it. */
+export const ModelLine = (props: {
+  readonly id: string;
+  /** The agent that runs it, where that is known. */
+  readonly adapter?: string | undefined;
+}) => (
+  // Its id is the title of all of it: a name that is cut is whole there.
+  <span className="kit-model-line" title={props.id}>
+    <ModelMark model={props.id} adapter={props.adapter} />
+    <ModelName id={props.id} />
+  </span>
+);
+
+/** Whether an agent has a mark: one without is named by letters, and beside them in words. */
+export const hasMark = (adapter: string): boolean => AGENTS.has(adapter);
+
+/** An agent by its mark alone, which names it when it is pointed at or has the focus. */
+export function AgentAlone({ adapter }: { readonly adapter: string }) {
+  const agent = agentName(adapter);
+  return (
+    <Tooltip text={agent} stays>
+      <span
+        className="kit-agent-alone"
+        role="img"
+        aria-label={agent}
+        tabIndex={0}
+      >
+        <AgentMark adapter={adapter} />
+      </span>
+    </Tooltip>
+  );
+}
+
 /** Who did it, on a line: the agent's mark, which names it when it is pointed at, and its model. */
 export function RanOn(props: {
   readonly adapter: string;
   readonly model: string;
 }) {
   const { adapter, model } = props;
-  const agent = agentName(adapter);
   return (
     <span className="kit-ran-on">
-      <Tooltip text={agent} stays>
-        <span role="img" aria-label={agent} tabIndex={0}>
-          <AgentMark adapter={adapter} />
-        </span>
-      </Tooltip>
+      <AgentAlone adapter={adapter} />
       <ModelName id={model} />
     </span>
   );

@@ -11,6 +11,7 @@ import type {
   TurnRequest,
   TurnResult,
 } from "../model/types.js";
+import type { ToolCallsListener } from "../model/tool-call.js";
 import type { LimitWait } from "./agent-limits.js";
 import { isSimulatedCrash } from "./errors.js";
 import { askedForByPerson, localTime } from "./limit-wait.js";
@@ -47,6 +48,17 @@ export class AgentLimitError extends Error {
 
 /** How a turn got to its agent: nothing stood in its way, or it finds out whether a limit is over. */
 type Admitted = "free" | "try";
+
+/**
+ * Whether a report of a running turn shows that the model took it. One without a call or the words of
+ * a thought does not: it may only say that the turn began, or that words came, which may be the refusal.
+ */
+const answers: (...report: Parameters<ToolCallsListener>) => boolean = (
+  calls,
+  newest,
+) =>
+  calls.length > 0 ||
+  newest?.().thoughts.some(({ text }) => text !== "") === true;
 
 export class LimitedDriver implements AgentDriver {
   private readonly inner: AgentDriver;
@@ -99,9 +111,9 @@ export class LimitedDriver implements AgentDriver {
     try {
       const result = await this.inner.runTurn({
         ...request,
-        // A tool call is an answer of the model: the others need not wait for the turn's end.
+        // A tool call or a thought is an answer of the model: the others need not wait for the turn's end.
         onToolCalls: (calls, newest) => {
-          taken();
+          if (finding && answers(calls, newest)) taken();
           onToolCalls?.(calls, newest);
         },
       });

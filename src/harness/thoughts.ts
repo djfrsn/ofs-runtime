@@ -47,6 +47,15 @@ export class TurnThoughts {
     this.options = options;
   }
 
+  /**
+   * The turn began, and nothing came from the agent yet. Whether a reader of the turn sees a
+   * difference: an agent that is known to send its thinking is taken to think from here on.
+   */
+  begins(at: string): boolean {
+    if (this.options.summary) this.idles(at);
+    return this.waits() !== undefined;
+  }
+
   /** `message` is the agent's id of the thought the text is a piece of, when it says one. */
   add(text: string, moment: Moment, message: string | undefined): void {
     if (this.now !== undefined && this.now.moment.parent !== moment.parent)
@@ -136,12 +145,11 @@ export class TurnThoughts {
 
   /**
    * Since when the agent is taken to think although it sent no words of it yet: it thought before
-   * in this turn, and since its last call ended nothing came from it. Agents say nothing before
-   * the first words.
+   * in this turn, or is known to send its thinking, and since the turn began or its last call ended
+   * nothing came from it. Agents say nothing before the first words.
    */
   private waits(): string | undefined {
-    return this.now === undefined && this.ended.length > 0
-      ? this.idleSince
-      : undefined;
+    const thinks = this.options.summary || this.ended.length > 0;
+    return this.now === undefined && thinks ? this.idleSince : undefined;
   }
 }

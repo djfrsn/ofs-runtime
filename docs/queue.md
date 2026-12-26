@@ -82,6 +82,7 @@ task in the Backlog.** A move takes along only what would break it:
 - When a queued task comes to need one in the Backlog (`set --after`), it goes to the Backlog too.
 
 A whole feature that is moved up or down passes the whole feature beside it in one step, also when it has one task.
+What was removed from a feature of a draft goes with it.
 
 A change that would make tasks wait for each other in a circle is refused.
 

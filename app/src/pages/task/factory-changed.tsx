@@ -3,7 +3,11 @@
  * its lines (`GET /api/task/<id>/factory-change`), and what a person can do. The runtime keeps the
  * task on the files it started with until somebody moves it, so to keep them takes no button.
  */
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
@@ -95,7 +99,11 @@ function ChangedFile({ file }: { readonly file: ChangedData }) {
 function Card(props: { readonly task: TaskData; readonly present: string }) {
   const { task, present } = props;
   const { ask } = useServices();
-  const { data } = useQuery(factoryChangeQuery(ask, task.id, task));
+  const { data } = useQuery({
+    ...factoryChangeQuery(ask, task.id, task),
+    // The rows stay while other files are read, so that one a person opened stays open.
+    placeholderData: keepPreviousData,
+  });
   const acting = useTaskAct(task);
   const files = data?.files ?? [];
   return (
@@ -137,7 +145,7 @@ export const isOnOlderFiles = (task: TaskData) =>
 
 export const FactoryChanged = ({ task }: { readonly task: TaskData }) =>
   task.factoryNow === undefined || !isOnOlderFiles(task) ? null : (
-    <StageCard>
+    <StageCard key={task.id}>
       <Card task={task} present={task.factoryNow} />
     </StageCard>
   );

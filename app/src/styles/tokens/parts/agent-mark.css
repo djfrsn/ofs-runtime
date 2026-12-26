@@ -9,9 +9,15 @@
   --ofs-size-agent-mark: 13px;
   --ofs-space-agent-mark: 6px;
   --ofs-drop-agent-mark: -2px;
+  /* What OpenCode asks of who draws its mark: 16 by 20 at least, and always 4 to 5. */
+  --ofs-size-agent-opencode-wide: 16px;
+  --ofs-size-agent-opencode-high: 20px;
+  --ofs-space-agent-opencode: -4px;
+  --ofs-drop-agent-opencode: -5px;
   --ofs-radius-agent-tile: 3px;
   --ofs-text-agent-tile:
     600 0.4375rem / 11px var(--ofs-font-mono); /* 7px, on the tile's height */
+  --ofs-size-agent-alone: 28px;
   --ofs-size-agent-box: 32px;
   --ofs-size-agent-box-mark: 18px;
   --ofs-size-agent-box-claude: 20px;

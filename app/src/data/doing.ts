@@ -4,7 +4,7 @@
  * state of a task in a line takes its words from `nowWords` here, so the card of a row and the
  * page of the task never disagree. What is not recorded is left out, never guessed.
  */
-import { agentName } from "../kit/agent-mark.tsx";
+import { agentName, nameWhereLow } from "../kit/agent-mark.tsx";
 import { agoText, timeText } from "../kit/format.ts";
 import { modelName } from "../kit/model-name.ts";
 import type { NowWords } from "../kit/now.tsx";
@@ -62,6 +62,7 @@ export function clock(at: string, now: string): string {
 function whoOf({ worker, adapter, model }: DoingOf<"agent">, more?: string) {
   const text = joined(
     worker && stageName(worker),
+    adapter && nameWhereLow(adapter),
     model && modelName(model),
     more,
   );

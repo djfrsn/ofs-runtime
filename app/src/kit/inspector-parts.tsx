@@ -2,6 +2,7 @@
  * The cards and rows of the panel beside a canvas, as the design's boards draw them: a note in a
  * grey card, figures side by side, a way to another stage, a numbered way, and what a gate is. Each says one thing about what is chosen.
  */
+import { ModelWords } from "./agent-mark.tsx";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -204,7 +205,9 @@ export const WorkerCard = (props: {
     {props.chips.length > 0 && (
       <div className="kit-worker-chips">
         {props.chips.map((chip) => (
-          <Chip key={chip}>{chip}</Chip>
+          <Chip key={chip}>
+            <ModelWords text={chip} />
+          </Chip>
         ))}
       </div>
     )}

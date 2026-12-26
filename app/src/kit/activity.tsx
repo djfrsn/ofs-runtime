@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { RanOn } from "./agent-mark.tsx";
+import { RanOn, ModelName } from "./agent-mark.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./activity.css";
 import { StageName } from "./stage-name.tsx";
@@ -129,6 +129,8 @@ export type Word =
   | { readonly quiet: string }
   /** What an agent ran on: its icon, which says its name, before the model. */
   | { readonly adapter: string; readonly model: string }
+  /** A model alone, by its identifier. */
+  | { readonly model: string }
   | { readonly ok: string }
   | { readonly fail: string };
 
@@ -139,6 +141,7 @@ const wordOf = (word: Word, at: number) => {
   if ("strong" in word) return <b key={at}>{word.strong}</b>;
   if ("quiet" in word) return <q key={at}>{word.quiet}</q>;
   if ("adapter" in word) return <RanOn key={at} {...word} />;
+  if ("model" in word) return <ModelName key={at} id={word.model} />;
   if ("ok" in word)
     return (
       <em key={at} data-tone="ok">

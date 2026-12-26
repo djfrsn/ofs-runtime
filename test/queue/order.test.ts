@@ -3,7 +3,12 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDraft, commitDraft } from "../../src/queue/drafts.js";
-import { addTask, moveTasks, type Target } from "../../src/queue/edits.js";
+import {
+  addTask,
+  dropTask,
+  moveTasks,
+  type Target,
+} from "../../src/queue/edits.js";
 import { addLane, deleteLane } from "../../src/queue/lanes.js";
 import { flat, type Queue, queueOf, taskSlots } from "../../src/queue/model.js";
 import { brokenRule } from "../../src/queue/order.js";
@@ -88,6 +93,26 @@ describe("a move", () => {
       "X-loose",
       "X-a2",
     ]);
+  });
+
+  it("of a feature of a draft goes past the whole one beside it, also with tasks that were removed", () => {
+    const q = openQueue(temp("order-removed"));
+    q.draft("Search");
+    const add = (key: string, feature: string) =>
+      q.add(key, { draft: "Search" }, { feature });
+    for (const key of ["X-a1", "X-a2", "X-a3"]) add(key, "One");
+    for (const key of ["X-b1", "X-b2"]) add(key, "Two");
+    for (const key of ["X-a2", "X-b2"])
+      q.act("drop", (queue, writer) => dropTask(queue, writer, key));
+    const [one, two] = [
+      ["X-a1", "X-a2", "X-a3"],
+      ["X-b1", "X-b2"],
+    ];
+    expect(q.move(["X-a1", "X-a3"], "down").moved).toEqual([]);
+    expect(keysIn(q, "Search")).toEqual([...two, ...one]);
+    q.move(["X-b1"], "down");
+    expect(keysIn(q, "Search")).toEqual([...one, ...two]);
+    expect(q.move(["X-b1"], "down").change).toBeNull();
   });
 
   it("to another lane brings what the task needs", () => {

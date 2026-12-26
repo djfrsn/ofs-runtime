@@ -21,6 +21,10 @@ export interface MenuAction {
   readonly onReach?: () => void;
 }
 
+/** It takes the keys from the moment it is there: by itself it has the focus only at the next frame. */
+const takeKeys = (menu: HTMLDivElement | null) =>
+  menu?.focus({ preventScroll: true });
+
 export function ActionMenu(props: {
   readonly open: boolean;
   /** The control it is at; the focus returns there. */
@@ -43,6 +47,9 @@ export function ActionMenu(props: {
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
+      onItemHighlighted={(item, { reason }) => {
+        if (reason !== "pointer") item?.focus({ preventScroll: true });
+      }}
     >
       {/* Beside its control: it may not stand outside the page's landmarks. */}
       <div ref={place} className="kit-menu-place" />
@@ -54,6 +61,7 @@ export function ActionMenu(props: {
           anchor={at}
         >
           <Base.Popup
+            ref={takeKeys}
             className="kit-popup kit-action-menu"
             aria-label={label}
             finalFocus={() => (keeps.current ? false : at)}

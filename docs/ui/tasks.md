@@ -23,7 +23,8 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   `requested`); such a task is not under **Waiting on you** as well, and it leaves the tab when the
   question is answered. The arrow keys go from tab to tab.
 - **The bar**: a search that narrows the list as it is typed (it looks through the name, the ticket
-  key, the first line of the request, the id, the stage by its name and its identifier, and the state), **Stage**, **Trigger**
+  key, the first line of the request, the id, the stage by its name and its identifier, the state, and the
+  model that has the turn by its name and its id), **Stage**, **Trigger**
   (**Person**, **Agent** for an agent, or the automation whose poll trigger started the
   task), and at the far end **Sort**:
   **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**, **Slowest**
@@ -34,8 +35,8 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 - **The list**: a row for each task, a link to the task. It begins with the mark of its state, then the
   task's title with its ticket under it (one line for a task that has no ticket). Until a title is written the start of the
   request stands in its place, lighter and in the regular weight. At the end of the row stand, where they
-  apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, **Waiting to run
-  again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **Paused** for a task that
+  apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, what it
+  waits for in the words of [its card](#the-card-of-a-row) with when it goes on ("Tries again 14:30"; no time while no runner is on), **Queued**, **Failed at** with the stage, **Cancelled**, and **Paused** for a task that
   was running when the runner stopped, whose mark is then not that of one that runs), its stage, the chip that says who or what started it
   ([its mark and a short name](#who-started-a-task)), one small mark for each state its factory
   names with the name of the last one the task reached ([the states of a
@@ -155,8 +156,8 @@ The picture of a factory with no task is 320 wide between its edges, 80 under th
 
 ## The card of a row
 
-The card is 320 wide and 83 high whatever it says, and nothing in it wraps but a question, which has
-two lines. There is one for the list and one for the board; the pointer goes through it, Escape closes
+The card is 320 wide and as high as the two or three lines it has. Nothing in it wraps but a question,
+which has two lines. There is one for the list and one for the board; the pointer goes through it, Escape closes
 it, a finger does not open it, and a screen reader reads it as the description of the row. Only the
 card of a task that waits on you is filled.
 
@@ -332,7 +333,9 @@ tasks is deleted, the page lists what goes where; **Undo** brings it back. Witho
 that can still be ordered, and a new lane takes it over. Five lanes stand beside each other in a window 1280 wide; more scroll sideways.
 
 **Pauses** are of the queue, a lane or a task, each with its own way to resume. The mark is two grey bars, never the yellow of what
-needs a person. With the queue or the lane paused, what comes next has a dashed edge. What runs goes on.
+needs a person. With the queue or the lane paused, what comes next has a dashed edge. What runs goes on. A task that
+failed or was cancelled and is paused has the mark and **Resume** too, which puts it back in the queue. A queue that
+[paused by itself](../queue.md#when-starting-does-not-help) says so under its name and names the tasks that failed.
 
 **Slots** stand over the lanes ([what they mean](../queue.md#pauses-and-slots)):
 
@@ -387,14 +390,15 @@ Whoever may start a task may do this ([Acting from the page](../ui.md#acting-fro
 A task of a draft or of the queue opens in a large window: its request as it was written, its criteria
 with their number, its documents, what it waits for and what waits for it, its branch, its ticket once
 it is queued, and when it was edited. Once it was begun the window says **Started**, **Landed**, **Failed** or
-**Cancelled**, and offers no change. **Fill the page** gives it the whole page; on a phone it has the whole screen. The arrows
+**Cancelled**, and offers no change, also where its request was never written. **Fill the page** gives it the whole page; on a phone it has the whole screen. The arrows
 lead to the task before and after it in its draft or lane, a name under **After** or **Needed by** to that task. A
 document opens in the same window, with the way back over it.
 
 Where a text was changed, the old line stands in red over the new one in green, and **Restore old text**
 brings the old one back. **Restore task** brings back a removed one. A task an agent is writing cannot be removed.
 What an agent changes while the window is open is shown at once: the window stays open, and what is being
-read stays where it is on the screen. Closed, the window gives the focus back to the row.
+read stays where it is on the screen. An HTML document keeps the version that is read, under **Show new version**: only
+the page in the frame knows how far it was read. Closed, the window gives the focus back to the row.
 
 ### What these brought to the kit
 

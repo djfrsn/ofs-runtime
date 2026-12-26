@@ -14,7 +14,11 @@ import { cancelTask, InterventionError } from "../../src/exec/interventions.js";
 import { everLanded, landedOf } from "../../src/exec/landed.js";
 import { rebuildTaskState } from "../../src/exec/rebuild.js";
 import { reopenTask } from "../../src/exec/reopen.js";
-import { stagesFrom, type Reopening } from "../../src/exec/reopen-plan.js";
+import {
+  planReopen,
+  stagesFrom,
+  type Reopening,
+} from "../../src/exec/reopen-plan.js";
 import { taskRounds } from "../../src/exec/rounds.js";
 import { Store } from "../../src/exec/store.js";
 import { verifyTaskState } from "../../src/exec/verify.js";
@@ -297,6 +301,9 @@ describe("opening a task again is refused, and nothing changes", () => {
   it("for a stage the blueprint does not have, a worker that had none, and no reason", async () => {
     const t = await shipped();
     refusedWith(t, { from: "polish" }, /has no stage "polish"; its stages: /);
+    expect(
+      planReopen(t.store, t.graph, t.id, { from: "polish" }),
+    ).not.toHaveProperty("forNow");
     refusedWith(t, { worker: "painter" }, /painter has had no stage/);
     refusedWith(t, { from: "ship", reason: "  " }, /say why/);
   });
@@ -305,6 +312,8 @@ describe("opening a task again is refused, and nothing changes", () => {
     const t = await shipped();
     expect(t.store.acquireLease(t.id, "clean", 60_000).ok).toBe(true);
     refusedWith(t, { from: "ship" }, /its workspace is being removed/);
+    // It ends by itself: the page asks again, and does not for a refusal that stays.
+    expect(planReopen(t.store, t.graph, t.id)).toMatchObject({ forNow: true });
     t.store.releaseLease(t.id, "clean");
     expect(t.reopen({ from: "ship" }).round).toBe(2);
   });

@@ -58,6 +58,8 @@ function NowRow(props: {
         // Its mark has said that it needs the person.
         <b aria-hidden={end === says || undefined}>{end}</b>
       )}
+      {task.paused &&
+        board.end({ keys: [key], name: title, grip: `task ${key}` }, task)}
     </li>
   );
 }

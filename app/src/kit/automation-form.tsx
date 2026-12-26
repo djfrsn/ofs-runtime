@@ -202,7 +202,7 @@ export const PickCards = (props: {
 /** A switch at the end of a row that says what it does and what follows from it; off without `onChange`. */
 export const ActivateRow = (props: {
   readonly title: string;
-  readonly under: string;
+  readonly under?: string;
   readonly checked: boolean;
   readonly onChange?: (checked: boolean) => void;
 }) => (
@@ -211,7 +211,9 @@ export const ActivateRow = (props: {
       <div className="ofs-activate-title" aria-hidden="true">
         {props.title}
       </div>
-      <div className="ofs-activate-under">{props.under}</div>
+      {props.under !== undefined && (
+        <div className="ofs-activate-under">{props.under}</div>
+      )}
     </div>
     {props.onChange === undefined ? (
       <OffSwitch label={props.title} checked={props.checked} />

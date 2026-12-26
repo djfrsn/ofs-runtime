@@ -2,6 +2,7 @@
  * One scorer, as the design's board has it: its numbers, its trend, its validation, the tasks it
  * scored last and the proposals from them; and under Config what its file says.
  */
+import { modelName } from "../../kit/model-name.ts";
 import { useState } from "react";
 import { Card } from "../../kit/card.tsx";
 import { Choices } from "../../kit/choices.tsx";
@@ -316,7 +317,10 @@ const About = ({ scorer }: { readonly scorer: ScorerData }) => (
   <Facts look="mono">
     <Fact label={scorer.config?.file ?? `scorers/${scorer.slug}/scorer.md`} />
     {scorer.config?.model !== undefined && (
-      <Fact label={`Observer ${scorer.config.model}`} />
+      <Fact
+        label={`Observer ${modelName(scorer.config.model)}`}
+        known={scorer.config.model}
+      />
     )}
     {scorer.config !== undefined && (
       <Fact

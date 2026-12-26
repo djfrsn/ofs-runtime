@@ -373,13 +373,13 @@ describe("a row says more of its task when it is pointed at", () => {
     });
   });
 
-  it("in one size and at one place over its row, whatever it says, and filled only where it waits on the reader", async () => {
+  it("in one width and at one place over its row, whatever it says, and filled only where it waits on the reader", async () => {
     await on("/workbench/shell?state=tasks/every-moment", async (page) => {
       await page.setViewportSize({ width: 1280, height: 1800 });
       await expect.poll(() => page.locator(".ofs-long-link").count()).toBe(24);
       const rows = await page.locator(".ofs-long-link").all();
       const plain = await colour(page, "surface-card");
-      const sizes = new Set<string>();
+      const places = new Set<string>();
       const filled: string[] = [];
       for (const row of rows) {
         const id = await row.getAttribute("id");
@@ -391,7 +391,7 @@ describe("a row says more of its task when it is pointed at", () => {
         const [card] = await boxesOf(page, `${TIP} .ofs-now-card`);
         const [name] = await boxesOf(page, `[id="${id}"] .ofs-long-text`);
         if (!card || !name) throw new Error("it is drawn");
-        sizes.add(`${card.width} × ${card.height}, ${card.x - name.x}`);
+        places.add(`${card.width} wide, ${card.x - name.x} in`);
         const ground = await style(
           page.locator(`${TIP} .ofs-now-card`),
           "background-color",
@@ -399,7 +399,7 @@ describe("a row says more of its task when it is pointed at", () => {
         if (ground !== plain)
           filled.push(await page.locator(`${TIP} b`).innerText());
       }
-      expect([...sizes]).toEqual(["320 × 83, 0"]);
+      expect([...places]).toEqual(["320 wide, 0 in"]);
       expect(filled).toEqual(["Waiting on you", "Waiting on you"]);
       for (const id of ["agent", "question"]) {
         const text = page.locator(`[href$="/t-${id}"] .ofs-long-text`);

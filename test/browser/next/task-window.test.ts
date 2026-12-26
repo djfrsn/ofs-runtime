@@ -215,7 +215,7 @@ describe("the window of a task's timeline", () => {
 });
 
 describe("the row of the earlier stages", () => {
-  it("the earlier stages come over a stage shorter than the window, which stays and is followed", async () => {
+  it("the earlier stages over a stage shorter than the window are in sight, with the row that was pressed", async () => {
     await on("/workbench/shell?state=task/running", async (page) => {
       await page.setViewportSize(WIDE);
       await page.locator("main h1").waitFor();
@@ -224,18 +224,14 @@ describe("the row of the earlier stages", () => {
       await shoot(page, "earlier-closed");
       await earlierRow(page).click();
       expect(await stageRows(page).count()).toBe(3);
-      expect(await newestAt(page)).toBe(was);
       await settled(page);
-      expect(await newestAt(page)).toBe(was);
-      expect(await newest(page).count()).toBe(0);
-      // Also in a window of another height.
-      await page.setViewportSize({ width: 1440, height: 860 });
-      await settled(page);
-      expect(await newestAt(page)).toBe(was);
-      await wheel(page, -5000);
+      const isSeen = (selector: string) =>
+        page.evaluate<boolean>(
+          `(() => { const one = document.querySelector('${selector}'); const row = one.getBoundingClientRect(); const box = one.closest('.ofs-window').getBoundingClientRect(); return row.top >= box.top && row.bottom <= box.bottom; })()`,
+        );
+      expect(await isSeen(".ofs-stages-before button")).toBe(true);
+      expect(await isSeen(".ofs-stage-row")).toBe(true);
       await shoot(page, "earlier-open");
-      await newest(page).click();
-      await expect.poll(() => newestAt(page)).toBe(was);
       // Taken away from the path, they leave no room behind that the newest is out of sight in.
       await step(page, /^Plan/).click();
       await step(page, /^Implement/).click();

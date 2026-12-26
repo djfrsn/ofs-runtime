@@ -15,6 +15,6 @@ test.each([
     ...takes,
   };
   expect(said("agent.passed_over", payload)).toBe(
-    `${words} · passed over antigravity, gemini-4-hydrogen · nobody asked for the work`,
+    `${words} · passed over Antigravity, Gemini Hydrogen · nobody asked for the work`,
   );
 });

@@ -21,9 +21,9 @@ const AGENTS: DoctorResponse["agents"] = [
       notPassed: ["ANTHROPIC_API_KEY"],
     },
     models: {
-      implementer: "model-large",
-      reviewer: "model-medium",
-      other: "model-medium",
+      implementer: "claude-opus-5-6",
+      reviewer: "claude-sonnet-5-5",
+      other: "claude-sonnet-5-5",
     },
   },
   {
@@ -65,7 +65,7 @@ export const SET_UP: DoctorResponse = {
       role: "implementer",
       from: "config",
       adapter: "claude-code",
-      model: "model-large",
+      model: "claude-opus-5-6",
     },
     {
       role: "reviewer",
@@ -74,10 +74,10 @@ export const SET_UP: DoctorResponse = {
       model: "model-review",
       reasoningLevel: "high",
       escalation: { model: "model-review-max" },
-      candidates: [{ adapter: "claude-code", model: "model-medium" }],
+      candidates: [{ adapter: "claude-code", model: "claude-sonnet-5-5" }],
     },
   ],
-  otherRoles: { adapter: "claude-code", model: "model-medium" },
+  otherRoles: { adapter: "claude-code", model: "claude-sonnet-5-5" },
   limits: { parallelRuns: 2 },
   delegates: [
     {

@@ -269,6 +269,31 @@ export const BOARD_STATES: readonly [string, PageState][] = [
     },
   ],
   [
+    "queue-stopped",
+    {
+      name: "The queue, paused by itself after two tasks failed",
+      at,
+      answers: answers(
+        queueOf({
+          paused: true,
+          stopped:
+            "the last 2 tasks it started failed or could not go on within 10 minutes of their start: Q-pay as t-pay (no npm) and Q-tax as t-tax (no npm). Look at them, then run ofs queue resume",
+          nextFree: null,
+          tasks: queueOf().tasks.map((task) =>
+            task.key === "Q-pay" || task.key === "Q-tax"
+              ? {
+                  ...task,
+                  state: "failed" as const,
+                  paused: task.key === "Q-tax",
+                }
+              : task,
+          ),
+        }),
+      ),
+      act: TAKES,
+    },
+  ],
+  [
     "queue-reserved",
     {
       name: "The queue, slots reserved for other work",

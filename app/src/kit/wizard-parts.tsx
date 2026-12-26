@@ -320,7 +320,7 @@ export const PictureRepos = (props: {
 
 export interface SummaryTerm {
   readonly term: string;
-  readonly value: string;
+  readonly value: ReactNode;
   readonly mono?: boolean;
   /** Nothing is known of it: the value says why, quieter. */
   readonly off?: boolean;

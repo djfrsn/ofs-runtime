@@ -57,6 +57,8 @@ export interface ElapsedView {
   readonly choose: (kind: TimeKind, opened: ReadonlySet<number>) => void;
   /** All kinds, from one. */
   readonly all: () => void;
+  /** The kind that was chosen has no time left: all kinds from now on, also when it has some again. */
+  readonly forget: () => void;
   /** Back to the timeline as it was. */
   readonly leave: () => void;
   /** The visits whose attempts are shown in the waterfall. */
@@ -96,6 +98,7 @@ export function useElapsedView(timeline: {
       put(again ? "all" : kind);
     },
     all: () => put("all"),
+    forget: () => setPicked("all"),
     leave: () => {
       if (picked !== undefined) flushSync(() => setPicked(undefined));
     },

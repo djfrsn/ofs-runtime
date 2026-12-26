@@ -153,12 +153,10 @@ const PARTS = [
 const wordsOf = ({ n, stage, harness, model }: TrialTurn): Word[] => [
   { strong: `Turn ${n}` },
   ...(stage === undefined ? [] : [{ text: " of " }, { stage }]),
-  ...(harness === undefined && model === undefined
-    ? []
-    : [
-        { text: " with " },
-        { code: [harness, model].filter((one) => one !== undefined).join(" ") },
-      ]),
+  ...(harness === undefined && model === undefined ? [] : [{ text: " with " }]),
+  ...(harness === undefined ? [] : [{ code: harness }]),
+  ...(harness === undefined || model === undefined ? [] : [{ text: " " }]),
+  ...(model === undefined ? [] : [{ model }]),
 ];
 
 function Turn(props: { readonly place: TrialPlace; readonly turn: TrialTurn }) {

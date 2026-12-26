@@ -19,6 +19,7 @@ import { FAILED, HELD, taskPath } from "./seed.ts";
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.useRealTimers();
 });
 
@@ -131,6 +132,7 @@ test("AC3: a task that cannot be opened for a moment is asked for again, and its
         ? {
             refused:
               "task t-done1 is completed and something still works on it",
+            forNow: true,
           }
         : undefined,
   });
@@ -139,6 +141,20 @@ test("AC3: a task that cannot be opened for a moment is asked for again, and its
   await pass(6000);
   expect(box().textContent).toContain("Runs again: Implement");
   expect(words().readOnly).toBe(false);
+});
+
+test("a refusal that lasts is asked for once", async () => {
+  const asked = vi.fn();
+  await open("complete-person", {
+    ask: (path) => {
+      if (!path.endsWith("/reopen")) return undefined;
+      asked();
+      return { refused: "the blueprint of task t-done1 has no such stage" };
+    },
+  });
+  await pass(30_000);
+  expect(asked).toHaveBeenCalledTimes(1);
+  expect(box().textContent).toContain("Cannot be opened again");
 });
 
 test("the server is not asked what an opening would run while the task goes on", async () => {
@@ -176,6 +192,45 @@ test("AC3: words begun while the task went on open it only after a question", as
       },
     ],
   ]);
+});
+
+test("words begun while the task went on are there after a reload, and still ask before they open it", async () => {
+  const name = `ofs-app-draft:task:${FAILED.factory.id}:t-done1:say:implement-worker`;
+  localStorage.setItem(name, `${Date.now()} Log the time.`);
+  const server = await open("complete-person");
+  expect(words().value).toBe("Log the time.");
+  fireEvent.keyDown(words(), { key: "Enter" });
+  await pass();
+  expect(server.sent).toEqual([]);
+  const asked = screen.getByRole("dialog", { name: /Open it again\?/ });
+  fireEvent.click(within(asked).getByRole("button", { name: "Open again" }));
+  await pass();
+  expect(server.sent).toHaveLength(1);
+  expect(words().value).toBe("");
+  expect(localStorage.length).toBe(0);
+});
+
+const change = (after: string) => ({
+  files: [{ path: "b.md", kind: "changed", before: "one\n", after }],
+});
+
+test("a file that a person opened stays open when the factory's files change again", async () => {
+  let hasChanged = false;
+  const server = await open("held-person", {
+    ask: (path) => {
+      if (path.endsWith("/factory-change"))
+        return change(hasChanged ? "three\n" : "two\n");
+      return hasChanged && path === taskPath(HELD.id)
+        ? { now: HELD.createdAt, task: { ...HELD, factoryNow: "ffff00" } }
+        : undefined;
+    },
+  });
+  await press("Show the lines of b.md");
+  hasChanged = true;
+  await readAgain(server);
+  const card = screen.getByRole("group", { name: /^The factory changed/ });
+  expect(card.textContent).toContain("ffff00");
+  expect(card.textContent).toContain("three");
 });
 
 test("AC5: files that change again while the page is open leave what a person opened as it is", async () => {

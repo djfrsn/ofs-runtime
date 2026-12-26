@@ -11,6 +11,7 @@ import { Content, Empty } from "../../kit/data-state.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Record } from "../../kit/record.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
+import { spentText } from "../../kit/format.ts";
 import { stageName } from "../../kit/stage-words.ts";
 import { VisitCard, VisitNote } from "../../kit/visit-card.tsx";
 import { VisitHead, VisitMain } from "../../kit/visit-head.tsx";
@@ -26,8 +27,10 @@ import {
   visitQuery,
 } from "./depth-reads.ts";
 import { readTaskPlace, taskPlaceAddress, useTaskPlace } from "./place.ts";
+import type { TaskSpent } from "./elapsed.ts";
+import { useSpentAtRead } from "./elapsed-view.ts";
 import type { AnsweredGateData, BlueprintData, TaskData } from "./reads.ts";
-import { visitRows } from "./rows.ts";
+import { visitRowsOf } from "./rows.ts";
 import { stageLook } from "./stage-look.ts";
 import { useVisitFiles } from "./visit-data.ts";
 import {
@@ -97,7 +100,7 @@ const backTo = (task: TaskData) => ({
 });
 
 /**
- * How the visit stands, in the words of its row in the timeline. A stage that was for a person's
+ * How the visit stands, in the words and with the time of its row in the timeline. A stage that was for a person's
  * answer and has ended well says the answer, and whose it is.
  */
 function stateOf(
@@ -105,12 +108,15 @@ function stateOf(
   n: number,
   end: StageEnd,
   answer: AnsweredGateData | undefined,
+  spent: TaskSpent | undefined,
 ): string {
   if (answer !== undefined && end === "done") return answerWords(answer);
-  const row = visitRows(task, now)[n - 1]?.entries.find(
+  const row = visitRowsOf(spent)(task, now)[n - 1]?.entries.find(
     (entry) => entry.kind === "stage",
   );
-  return row?.words ?? "";
+  if (row?.counts !== true) return row?.words ?? "";
+  const seconds = spent?.visits.find((visit) => visit.n === n)?.seconds ?? 0;
+  return `${row.words} · ${spentText(seconds)}`;
 }
 
 /** The parts that only a kind of stage has, or that a gate in any of them adds. */
@@ -299,6 +305,7 @@ function Visit(props: VisitProps) {
   const { task, blueprint, now, n } = props;
   const visit = task.stageVisits[n - 1];
   const read = useVisit(props);
+  const spent = useSpentAtRead(task);
   if (visit === undefined)
     return (
       <Empty
@@ -331,7 +338,7 @@ function Visit(props: VisitProps) {
           back={backTo(task)}
           name={visit.stage}
           look={stageLook(visit.stage)}
-          state={stateOf(props, n, end, answer)}
+          state={stateOf(props, n, end, answer, spent)}
           detail={end === "paused" ? PAUSED.detail : undefined}
           end={END[end]}
         />

@@ -132,6 +132,12 @@ const stepsOf = (units: readonly Unit[]) => units.flatMap(({ steps }) => steps);
 const isHere = (steps: readonly TaskStep[]) =>
   steps.some(({ state }) => !ELSEWHERE.has(state));
 
+/** The row of a part that failed and is ahead again, while the task mends it, says so in a note. */
+const failedBefore = (step: TaskStep, part: PartData): TaskStep =>
+  part.is === "failed" && step.state === "ahead" && step.known === part.name
+    ? { ...step, note: step.note ?? "failed" }
+    : step;
+
 /**
  * The rows of a part: its own, or those of the stages inside it. When it failed and none of them
  * did, its own row comes after them and says so. One that has its own row, ahead again since it
@@ -143,7 +149,7 @@ function partSteps(
   reads: { readonly units: readonly Unit[]; readonly small: SmallSteps },
 ): readonly TaskStep[] {
   const units = reads.units.filter(({ of }) => of?.part === part);
-  const steps = stepsOf(units);
+  const steps = stepsOf(units).map((step) => failedBefore(step, part));
   const isSaid =
     part.is === "failed"
       ? units.some(({ stage }) => stage === part.name) ||
@@ -162,12 +168,15 @@ function earlyStand(steps: readonly TaskStep[]): StateStand {
   return ahead === steps.length ? "open" : "run";
 }
 
-/** The stages of no state that come before the first one of a state, in one row. */
-function earlyGroup(units: readonly Unit[]): TaskPathGroup {
+/**
+ * The stages of no state that come before the first one of a state, in one row. It names that state:
+ * the timeline counts its own "earlier stages", the visits that are not shown.
+ */
+function earlyGroup(units: readonly Unit[], state: string): TaskPathGroup {
   const steps = stepsOf(units);
   return {
     id: "early",
-    name: `${units.length} earlier ${units.length === 1 ? "stage" : "stages"}`,
+    name: `${units.length} ${units.length === 1 ? "stage" : "stages"} before ${state}`,
     stand: earlyStand(steps),
     early: true,
     open: isHere(steps),
@@ -213,7 +222,9 @@ export function pathGroups(task: TaskData, reads: Reads): TaskPathGroup[] {
       ({ stand }) => !isElsewhere && stand !== "done" && stand !== "open",
     );
   return [
-    ...(early.length === 0 ? [] : [earlyGroup(early)]),
+    ...(early.length === 0
+      ? []
+      : [earlyGroup(early, states.states[0]?.name ?? "")]),
     ...groups.map((group) => ({ ...group, open: group === open })),
   ];
 }

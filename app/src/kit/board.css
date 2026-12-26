@@ -222,6 +222,11 @@
   color: var(--ofs-ink-500);
 }
 
+/* With the time it goes on it may be longer than a card is wide: it takes a second line then. */
+.ofs-board-facts > .ofs-long-plain > .kit-pill-word {
+  white-space: normal;
+}
+
 .ofs-board-facts > .kit-chip {
   box-sizing: border-box;
   height: auto;

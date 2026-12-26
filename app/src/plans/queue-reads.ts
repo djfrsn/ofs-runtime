@@ -121,6 +121,8 @@ export const Queue = z.object({
   /** What an act names as the state it rests on. */
   version: z.number(),
   paused: z.boolean().optional(),
+  /** Why it paused by itself, until it is resumed; it names each task that failed and its run. */
+  stopped: z.string().optional(),
   /** Whose the next free slot is: a lane's (`null` without lanes), or other work's. */
   nextFree: z
     .union([

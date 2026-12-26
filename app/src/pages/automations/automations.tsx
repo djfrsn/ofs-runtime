@@ -2,8 +2,7 @@
  * Automations: the files of the factory that start work by themselves, what fires each, when it
  * last started a task and when it is due next. `/<factory>/automations/<name>` opens one with its polls, and
  * `/<factory>/automations/new/automation` the form of a new one. Each can be run now
- * (`run-now.tsx`); whether it is on is what its file says, which its own page switches
- * (`switch.tsx`) and the list shows.
+ * (`run-now.tsx`), and switched on or off (`switch.tsx`), which is written in its file.
  */
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -17,7 +16,6 @@ import { Command } from "../../kit/command.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Stack } from "../../kit/layout.tsx";
-import { PlainPill } from "../../kit/record.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { useClockTime } from "../../shell/clock.ts";
 import { placeOf } from "../../shell/places.ts";
@@ -26,6 +24,7 @@ import type { Crumb, PageProps } from "../registry.ts";
 import { Detail } from "./detail.tsx";
 import { NewAutomation } from "./new.tsx";
 import { RunNow } from "./run-now.tsx";
+import { AutomationSwitch } from "./switch.tsx";
 import {
   type AutomationData,
   automationsQuery,
@@ -36,7 +35,6 @@ import {
   lastFacts,
   nameOf,
   nextWords,
-  switchWords,
   waitingWords,
 } from "./words.ts";
 
@@ -100,7 +98,10 @@ function Card(props: {
   const { factory, automation, data } = props;
   const { name, kind, fires } = automation;
   const now = useClockTime(data.now);
-  const next = nextWords(automation, data.polling, now);
+  // Of one that is off the switch says all there is to say.
+  const next = automation.enabled
+    ? nextWords(automation, data.polling, now)
+    : undefined;
   const waiting = waitingWords(automation, data.polling, now);
   return (
     <AutomationCard
@@ -111,7 +112,7 @@ function Card(props: {
       about={automation.about}
       facts={[
         ...lastFacts(automation, now),
-        { label: "Next", ...next },
+        ...(next === undefined ? [] : [{ label: "Next", ...next }]),
         ...(waiting === undefined ? [] : [{ label: "Asked for", ...waiting }]),
       ]}
       file={automation.file}
@@ -126,15 +127,14 @@ function Card(props: {
             look="ghost"
           />
           <EndRule />
-          <PlainPill text={switchWords(automation)} />
+          <AutomationSwitch factory={factory} automation={automation} />
         </>
       }
     />
   );
 }
 
-const NOTE =
-  "Automations fire only while the runner is running. One is switched on or off on its own page.";
+const NOTE = "Automations fire only while the runner is running.";
 
 function Runner({ data }: { readonly data: ListData }) {
   const all = data.automations.length;

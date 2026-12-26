@@ -395,6 +395,37 @@ test("AC4: a document that is open stays while its new version is read", async (
   expect(dialog().queryByText("Loading")).toBeNull();
 });
 
+const page = (name: string) => ({
+  name: "page.html",
+  title: "page",
+  kind: "html" as const,
+  size: 90,
+  sha256: name.repeat(64),
+});
+
+test("an HTML document that is open stays as it is read until its new version is asked for", async () => {
+  const { change, tell } = await changing();
+  const attach = async (name: string, version: number) => {
+    change(({ tasks }) => ({
+      version,
+      tasks: tasks.map((task) =>
+        task.key === "X-link" ? { ...task, documents: [page(name)] } : task,
+      ),
+    }));
+    await tell("plans", { factoryId: FACTORY });
+  };
+  await attach("1", 56);
+  await press(/^Share a note by a link/);
+  await press(/^page\.html$/);
+  const frame = () => dialog().getByTitle("page.html").getAttribute("src");
+  expect(frame()).toContain("of=1111");
+  await attach("2", 57);
+  expect(frame()).toContain("of=1111");
+  await press(/^Show new version$/);
+  expect(frame()).toContain("of=2222");
+  expect(dialog().queryByRole("button", { name: /new version/ })).toBeNull();
+});
+
 test("a name an agent gave meanwhile is not written over by a field nobody typed in", async () => {
   const { sent, change, tell } = await changing();
   await press(/^Draft menu$/);
@@ -415,7 +446,15 @@ test("a queue with a task that failed is read, and its window says so and offers
   const { change, tell } = await changing();
   change(({ tasks }) => ({
     tasks: tasks.map((task) =>
-      task.key === "X-headings" ? { ...task, state: "failed" as const } : task,
+      task.key === "X-headings"
+        ? {
+            ...task,
+            state: "failed" as const,
+            request: "",
+            criteria: [],
+            needsDetails: true,
+          }
+        : task,
     ),
   }));
   await tell("plans", { factoryId: FACTORY });

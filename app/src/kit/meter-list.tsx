@@ -2,6 +2,7 @@
  * Small lists for a card beside the page's own: how far each of several things is towards a
  * threshold, and amounts with what they are of.
  */
+import type { ReactNode } from "react";
 import "./meter-list.css";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -117,7 +118,7 @@ export const AmountList = (props: {
 
 export interface PairRow {
   readonly label: string;
-  readonly value: string;
+  readonly value: ReactNode;
   /** The value is an identifier. */
   readonly mono?: boolean;
   /** More of it, quieter, after the value. */

@@ -1,5 +1,7 @@
 /** A document of a queued task, in the task's window at its full width. */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Button } from "../kit/button.tsx";
 import {
   DocumentFrame,
   DocumentSaid,
@@ -41,17 +43,34 @@ function Text(props: {
   );
 }
 
+/**
+ * An HTML page. Only it knows how far it was read, and a new version starts at its top: so the one
+ * that is read stays until the reader asks for the other.
+ */
+function Page(props: { readonly path: string; readonly title: string }) {
+  const { path, title } = props;
+  const [read, setRead] = useState(path);
+  return (
+    <>
+      <div role="status" className="ofs-task-newer">
+        {read !== path && (
+          <Button size="small" onClick={() => setRead(path)}>
+            Show new version
+          </Button>
+        )}
+      </div>
+      <DocumentFrame title={title} src={read} runs="scripts" />
+    </>
+  );
+}
+
 /** An HTML page stands in a frame that gives it nothing of this page; any other document is text. */
 export const QueuedDocument = (props: {
   readonly path: string;
   readonly document: DocumentData;
 }) =>
   props.document.kind === "html" ? (
-    <DocumentFrame
-      title={props.document.name}
-      src={props.path}
-      runs="scripts"
-    />
+    <Page path={props.path} title={props.document.name} />
   ) : (
     <Text {...props} />
   );

@@ -198,19 +198,36 @@ function stageToBegin(
   );
 }
 
+/** Why a task is not opened again. */
+export interface NotReopened {
+  refused: string;
+  /** It ends by itself, and no event of the task tells when. */
+  forNow?: true;
+}
+
 /** Why the task cannot be opened again as it is now; undefined when it can. */
-function notNow(store: Store, task: TaskRecord): string | undefined {
+function notNow(store: Store, task: TaskRecord): NotReopened | undefined {
   const { id, status } = task;
   if (status === "cancelled")
-    return `task ${id} was cancelled, and goes on where it stood with: ofs retry ${id}`;
+    return {
+      refused: `task ${id} was cancelled, and goes on where it stood with: ofs retry ${id}`,
+    };
   if (status !== "completed" && status !== "failed")
-    return `task ${id} is ${status}: only a completed or a failed task is opened again`;
+    return {
+      refused: `task ${id} is ${status}: only a completed or a failed task is opened again`,
+    };
   if (leaseHeld(store, id))
-    return `task ${id} is ${status} and something still works on it: the steps of its end run, or its workspace is being removed; try again when that is done`;
+    return {
+      refused: `task ${id} is ${status} and something still works on it: the steps of its end run, or its workspace is being removed; try again when that is done`,
+      forNow: true,
+    };
   const fix = otherRunningFix(store, id);
   return fix === undefined
     ? undefined
-    : `task ${id} fixes the complaints ${fix.group}, and another fix of them is running (${fix.taskId}); open it again when that one has ended`;
+    : {
+        refused: `task ${id} fixes the complaints ${fix.group}, and another fix of them is running (${fix.taskId}); open it again when that one has ended`,
+        forNow: true,
+      };
 }
 
 /** The branch the change landed on: the task's own target, else what its pull request was against. */
@@ -258,11 +275,11 @@ export function planReopen(
   graph: BlueprintIndex,
   taskId: string,
   { from: named, worker }: Pick<Reopening, "from" | "worker"> = {},
-): ReopenPlan | { refused: string } {
+): ReopenPlan | NotReopened {
   const task = store.getTask(taskId);
   if (!task) throw new UnknownTaskError(taskId);
   const refused = notNow(store, task);
-  if (refused !== undefined) return { refused };
+  if (refused !== undefined) return refused;
   const begin =
     named === undefined
       ? stageToBegin(store, taskId, graph, worker)

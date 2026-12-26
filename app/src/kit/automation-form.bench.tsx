@@ -92,12 +92,7 @@ const STATES: readonly BenchState[] = [
   {
     name: "A switch at a row's end that works",
     draw: () => (
-      <ActivateRow
-        title="Turn on now"
-        under="Runs from its next time."
-        checked
-        onChange={() => undefined}
-      />
+      <ActivateRow title="Turn on now" checked onChange={() => undefined} />
     ),
   },
   {

@@ -2,8 +2,6 @@
 :root {
   --ofs-size-now-card: 320px;
   --ofs-pad-now-card: 10px 12px;
-  /* The state, two lines of a question, which is the most a card says, and the room around them. */
-  --ofs-size-now-card-high: 83px;
   --ofs-shadow-now-card: 0 6px 20px rgba(0, 0, 0, 0.12);
   --ofs-text-now:
     400 var(--ofs-text-label-size) / 18px var(--ofs-font-sans); /* 13px */

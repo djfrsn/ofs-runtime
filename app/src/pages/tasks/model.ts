@@ -3,13 +3,14 @@
  * which of them are shown for the filters. Pure, so each rule is tested alone.
  */
 import {
+  clock,
   nowWords,
   PAUSED,
   queuedFor,
   STARTING,
   YOURS,
 } from "../../data/doing.ts";
-import { isPaused, waitOf } from "../../data/under-way.ts";
+import { isPaused, waitOf, waitsForMachine } from "../../data/under-way.ts";
 import { shownPull } from "../../data/pulls.ts";
 import { startKey, startWord } from "../../data/start.ts";
 import { moneyText } from "../../kit/format.ts";
@@ -24,6 +25,7 @@ import { guaranteesOf } from "./guarantees.ts";
 import { looksFinishedOf } from "./looks-finished.ts";
 import type { CostData, TaskData, TasksData } from "./reads.ts";
 import { searchFor } from "./search.ts";
+import { modelName } from "../../kit/model-name.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
 /** A tab of one state. Every task is under one of them at most, so the counts add up. */
@@ -164,20 +166,36 @@ function cancelledOf(task: TaskData): Said {
   };
 }
 
-/** What it waits for, in the words of its card, and what else is known of the wait. */
+/** What it waits for, in the words of its card, what else is known of the wait, and when it goes on. */
 function waitingOf(task: TaskData, now: string): Said {
-  const { state, now: more, count } = nowWords(task, now);
+  const { state, now: more, count, who } = nowWords(task, now);
   const done = count && `${count.done} of ${count.of} done`;
+  const { doing, retryDueAt } = task;
+  // The words of a usage limit are its time.
+  const isLimit = doing?.kind === "limit";
+  // Without a runner nothing is tried, whatever time was set.
+  const again =
+    retryDueAt === undefined || doing?.kind === "offline"
+      ? undefined
+      : `Tries again ${clock(retryDueAt, now)}`;
+  const known = isLimit ? who?.text : (more ?? done);
   return {
     mark: "queued",
     state: "Waiting",
-    pill: plain(state, more ?? done ?? "Not using a runner slot"),
+    pill: {
+      ...plain(state, known ?? "Not using a runner slot"),
+      when: isLimit ? more : again,
+    },
     place: placeOf(task),
   };
 }
 
-function runningOf(task: TaskData): Said {
+function runningOf(task: TaskData, now: string): Said {
   const place = placeOf(task);
+  if (waitsForMachine(task)) {
+    const { state, now: more = "" } = nowWords(task, now);
+    return { mark: "running", state, pill: plain(state, more), place };
+  }
   if (!isPaused(task))
     return {
       mark: "running",
@@ -253,7 +271,7 @@ function saidOf(task: TaskData, now: string): Said {
     case "waiting":
       return waitingOf(task, now);
     case "running":
-      return runningOf(task);
+      return runningOf(task, now);
     case "queued":
       return {
         mark: "queued",
@@ -316,6 +334,9 @@ function listed(task: TaskData, data: TasksData, every: boolean): Listed {
     task.stage && stageName(task.stage),
     said.state,
     said.pill?.word,
+    // The model that has the turn, by its id and as it is shown.
+    task.doing?.kind === "agent" && task.doing.model,
+    task.doing?.kind === "agent" && modelName(task.doing.model ?? ""),
     every && factory.name,
   ]
     .filter((word) => word)

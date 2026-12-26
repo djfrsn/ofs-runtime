@@ -126,13 +126,14 @@ describe("the sizes of the boards", () => {
       await page.locator(".kit-plain-table tbody tr").first().waitFor();
       await settled(page);
       const shown = await models(page);
-      expect(shown.map(({ text }) => text)).toContain(
-        "made-up-large-4-5-20251001",
-      );
+      expect(shown.map(({ text }) => text)).toContain("Opus 4.5");
+      // The room is the worker's, whose description is read there.
+      const [worker, model] = await boxesOf(page, ".kit-plain-table th");
+      expect(worker?.width).toBeGreaterThan(2 * (model?.width ?? 0));
       expect(shown.map(({ more }) => more)).toEqual(shown.map(() => 0));
       // The table is no wider than its box for it, and neither a heading nor a number is cut.
       const wide = await page.evaluate<number[]>(
-        "[...document.querySelectorAll('.kit-plain-box, .kit-plain-table th, .kit-plain-table td[data-end]')].map((e) => e.scrollWidth - e.clientWidth)",
+        "[...document.querySelectorAll('.kit-plain-box, .kit-plain-table th, .kit-plain-table td[data-side=end]')].map((e) => e.scrollWidth - e.clientWidth)",
       );
       expect(wide.filter((width) => width > 0)).toEqual([]);
     });
@@ -146,6 +147,49 @@ describe("the sizes of the boards", () => {
       expect(long?.tip).toContain("with-a-name-that-does-not-fit");
       expect(others.map(({ more }) => more)).toEqual(others.map(() => 0));
     });
+  });
+
+  it("each harness is its mark alone, in the middle of its column, and OpenCode's is the file for the scheme at 16 by 20 (AC3)", async () => {
+    await on(stateAt("list"), (page) =>
+      inEachScheme(page, async (colorScheme) => {
+        await page.setViewportSize({ width: 1440, height: 940 });
+        await page.locator(".kit-plain-table tbody tr").first().waitFor();
+        await settled(page);
+        // From the middle of the cell to the middle of what is in it.
+        const aside = await page.evaluate<number[]>(
+          `[...document.querySelectorAll('.kit-plain-table td:nth-child(3) .kit-agent-alone')].map((mark) => {
+            const [a, b] = [mark, mark.closest('td')].map((e) => e.getBoundingClientRect());
+            return Math.abs(a.x + a.width / 2 - b.x - b.width / 2);
+          })`,
+        );
+        expect(aside.length).toBeGreaterThan(4);
+        expect(Math.max(...aside)).toBeLessThanOrEqual(1);
+        // Loaded, which the page's policy allows only from this server.
+        const drawn = await page.evaluate<[string, string, number, number][]>(
+          `[...document.querySelectorAll('.kit-plain-table .kit-agent-mark > img')]
+            .filter((e) => e.checkVisibility() && e.naturalWidth > 0)
+            .map((e) => [e.parentElement.dataset.mark, e.dataset.on ?? '', e.offsetWidth, e.offsetHeight])`,
+        );
+        const marks = new Set(drawn.map(([mark]) => mark));
+        expect([...marks].toSorted()).toEqual([
+          "antigravity",
+          "gemini",
+          "opencode",
+        ]);
+        expect(drawn.filter(([mark]) => mark === "opencode")).toEqual([
+          ["opencode", colorScheme, 16, 20],
+        ]);
+        const mark = page.getByRole("img", { name: "OpenCode" });
+        await mark.hover();
+        await expect
+          .poll(() => page.getByRole("tooltip").innerText())
+          .toBe("OpenCode");
+        await page.screenshot({
+          path: join(SHOTS, `next-workers-harness-${colorScheme}.png`),
+        });
+        await page.mouse.move(0, 0);
+      }),
+    );
   });
 
   it("one worker at 1440: an icon of 48, rows of 40 and of 45, two columns", async () => {
@@ -299,6 +343,17 @@ describe("over the real server and the fixture home", () => {
           const [icon] = await boxesOf(page, ".kit-worker-icon");
           expect([icon?.width, icon?.height]).toEqual([size, size]);
           expect((await wider(page)).filter((width) => width > 0)).toEqual([]);
+          if (state !== "list") return;
+          // The list too is whole: nothing of it is out of its box, and no part has to be scrolled to (AC7).
+          const cells = await boxesOf(page, ".kit-plain-table td");
+          expect(cells.length).toBe(7 * 7);
+          expect(
+            Math.max(...cells.map((one) => one.x + one.width)),
+          ).toBeLessThan(390);
+          const [table] = await page.evaluate<number[]>(
+            "[...document.querySelectorAll('.kit-plain-box')].map((e) => e.scrollWidth - e.clientWidth)",
+          );
+          expect(table).toBe(0);
         }),
       );
   });

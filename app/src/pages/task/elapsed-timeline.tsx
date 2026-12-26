@@ -2,6 +2,7 @@
  * The timeline as a waterfall: the task's stages on one time axis, one kind of time in colour and
  * the rest of each stage grey, or all kinds. The times of the rows add up to the time over them.
  */
+import { useEffect, useEffectEvent } from "react";
 import { partsText, type TimeKind } from "../../kit/elapsed.tsx";
 import { ScrollWindow } from "../../kit/follow-window.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
@@ -88,9 +89,14 @@ export function ElapsedTimeline(props: {
 }) {
   const { task, now, view, picked } = props;
   const spent = useSpent(task);
-  if (spent === undefined) return null;
+  const part = spent?.parts.find((one) => one.kind === picked);
   // A later read may split the time of a kind into others: with nothing left of it, all are shown.
-  const part = spent.parts.find((one) => one.kind === picked);
+  const isGone = spent !== undefined && picked !== "all" && part === undefined;
+  const forget = useEffectEvent(view.forget);
+  useEffect(() => {
+    if (isGone) forget();
+  }, [isGone]);
+  if (spent === undefined) return null;
   const kind = part?.kind;
   const axis = axisOf(spent);
   const { shown, folded } = splitVisits(spent, kind);

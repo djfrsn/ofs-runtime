@@ -194,8 +194,10 @@ comes into sight by itself. Who reads on in such a row stays where they are, as 
 - **The earlier stages** are one row at the start of the timeline, "7 earlier stages", which counts the
   visits that are not shown; a [small step](#small-steps) is not counted, and with none there is no row.
   A press brings back all of them, in order and each closed, and the row is then open and says how many
-  the next press takes away: all of them, also those that a person opened. The newest stage stays where it
-  is on the screen, so they come above it, and who followed it goes on following. A stage that ends while the row is open
+  the next press takes away: all of them, also those that a person opened. They come above the newest stage. Where
+  that is shorter than the window, the window goes to its beginning, so the row that was pressed and the
+  stages under it are in sight. One that fills the window stays where it is on the screen, and who followed
+  it goes on following. A stage that ends while the row is open
   stays, closed.
 - **An earlier stage** alone opens from [the path](#the-path-through-the-blueprint). It is the same state:
   the row counts it no more, and counts it again once the path takes it away. Where the page has one
@@ -1033,9 +1035,10 @@ has it. A level the page does not know has no bars.
 ### The name of a model
 
 The page calls a model by its everyday name, made from its id by one rule
-(`app/src/kit/model-name.ts`): `claude-sonnet-5-5` is "Sonnet 5.5", `gpt-5.6-luna` is
-"GPT-5.6 Luna", `kimi-k3` is "Kimi K3". The rule names the families it knows; an id of any other
-stays as it is.
+(`src/model/model-name.ts`, which the server uses too): `claude-sonnet-5-5` is "Sonnet 5.5",
+`gpt-5.6-luna` is "GPT-5.6 Luna", `gemini-4-carbon` is "Gemini Carbon", `kimi-k3` is "Kimi K3". The
+id is the title of the name. The rule names the families it knows; an id of any other stays as it is, and so does
+every id in a file that is shown and in a command that is copied. So it is on every page.
 
 ### What these brought to the kit
 
@@ -1278,7 +1281,8 @@ press, and what a person opened or closed stays so while the page is open. In a 
 order of the factory's file, and its marks, which are no buttons; a mark that failed says why. A
 stage inside one that is a part of the state stands there too, and one the task's route leaves out does
 not. When such a part failed, a stage inside it that passed still says so: the stage the task failed at
-is marked, or, where none of them failed, the part has a row of its own after them. The stages of no state before the first one of a state are one row, "4 earlier stages", which is
+is marked, or, where none of them failed, the part has a row of its own after them. While the task mends a part that failed, that part is ahead again and
+its row says "failed" after its name. The stages of no state before the first one of a state are one row, "4 stages before Tested", which is
 open while the task is in it. One that comes later stands after the state before it.
 
 **The time of a stage** stands at the end of its row, all its visits together, where the server
@@ -1447,8 +1451,9 @@ and of **Mark resolved**; each goes when the server has taken what it was for.
 had (`POST /api/act/task/reopen`). Under them stands what runs again, from
 `/api/task/<id>/reopen`: "Runs again: Implement, Unit tests and 2 more · 1 gate", with all the stages, the gates and
 the branch in its card. Where the server says that it cannot be opened the box is off, with "Cannot be opened
-again", and the page asks again every five seconds, as the steps of the task's end may still run. Words that were
-begun while the task went on open it only after a question, which names what runs again. A cancelled task has it off too, with "Cancelled" and **Retry from** its stage. A session that may not
+again". A refusal that ends by itself (the steps of the task's end still run, or another fix of the same complaints
+does: `forNow` in the answer) is asked again every five seconds. Words that were
+begun while the task went on open it only after a question, which names what runs again, also after a reload. A cancelled task has it off too, with "Cancelled" and **Retry from** its stage. A session that may not
 open it has **Open again from a terminal**, with the command. A message the task ended before leaves its words
 in the field, under "The task has ended." An opening or a retry the server refuses has its reason there, with the
 id of the task taken out, and the command behind **Open again from a terminal** or **Retry from a terminal**.

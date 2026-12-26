@@ -422,16 +422,15 @@ test("a message half written is there after a reload, for its task and its worke
   expect(words().value).toBe("");
 });
 
-test("a message the server refused is still there after a reload", async () => {
+test("a message the server refused is still there after a reload, and opens the ended task only after a question", async () => {
   await open("message-refused");
   write(TEXT);
   fireEvent.click(send());
   await pass();
   cleanup();
-  // The task has ended by now, so the draft is of the message that would open it again.
-  await open("complete-person");
+  // The task has ended by now, and the draft still says whom the words were begun for.
   expect(Object.keys(localStorage)).toEqual([
-    "ofs-app-draft:task:storefront-00000001:t-run1:reopen",
+    "ofs-app-draft:task:storefront-00000001:t-run1:say:implement-worker",
   ]);
 });
 

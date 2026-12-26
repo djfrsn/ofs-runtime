@@ -1,4 +1,5 @@
 /** How the Metrics page writes a value of each unit, and how far it is from the one before. */
+import { modelName } from "../../kit/model-name.ts";
 import { durationText, moneyOf, numberText } from "../../kit/format.ts";
 import type { Shift } from "../../kit/metric.tsx";
 import type { FigureCell } from "../../kit/metric-table.tsx";
@@ -15,6 +16,14 @@ export const workerCell = (
   text: id === NOT_RECORDED ? id : workerName(id),
   known: id,
 });
+
+/** The first cell of a row that is one model's: its everyday name, or its id where it has none. */
+export function modelCell(id: string): FigureCell {
+  const text = modelName(id);
+  return text === id
+    ? { kind: "mono", text }
+    : { kind: "name", text, known: id };
+}
 
 /** What a measure counts in: things, ms, a share of 1, so many for each task, or US dollars. */
 export type Unit = "count" | "duration" | "share" | "rate" | "money";

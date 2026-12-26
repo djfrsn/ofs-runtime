@@ -7,6 +7,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
+import { ModelName } from "../../kit/agent-mark.tsx";
 import { Button } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
@@ -14,6 +15,7 @@ import { Facts } from "../../kit/facts.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import { Menu } from "../../kit/menu.tsx";
+import { modelWords } from "../../kit/model-name.ts";
 import { Notice } from "../../kit/notice.tsx";
 import { Rows, type RowsColumn, type RowsRow } from "../../kit/rows.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
@@ -190,10 +192,10 @@ const QUEUE =
   "The runner runs a queued benchmark where the tasks leave room. A cost is what the adapters reported: read it as a lower bound.";
 
 /** What a cell of an override is when none names it: the factory's own. */
-const part = (words: string) =>
+const part = (words: string, name = modelWords(words)) =>
   words === ""
     ? { text: undefined, why: "As the factory has it" }
-    : { text: words, mono: true };
+    : { text: name, known: words, mono: name === words };
 
 function Runs(props: {
   readonly factory: string;
@@ -267,10 +269,9 @@ function Config({ suite }: { readonly suite: SuiteData | undefined }) {
       />
       <Facts look="note">
         Measures {suite.target}
-        {suite.judgeModel === undefined
-          ? ""
-          : `, judged by ${suite.judgeModel}`}
-        . Configurations live in benchmarks/{suite.slug}/suite.yaml.
+        {suite.judgeModel !== undefined && ", judged by "}
+        {suite.judgeModel !== undefined && <ModelName id={suite.judgeModel} />}.
+        Configurations live in benchmarks/{suite.slug}/suite.yaml.
       </Facts>
     </Stack>
   );

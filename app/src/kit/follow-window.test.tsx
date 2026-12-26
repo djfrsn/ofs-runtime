@@ -285,46 +285,40 @@ const press = (row: string) =>
   });
 const topOf = (row: string) =>
   screen.getByText(row).closest("li")?.getBoundingClientRect().top;
-/** As high as the rows, or as the window made the list. */
-const highAsMade = () =>
-  stub("scrollHeight", () => {
-    const list = area().querySelector<HTMLElement>(".ofs-window-list");
-    return Math.max(
-      HIGH,
-      document.querySelectorAll("li").length * ROW,
-      Number.parseFloat(list?.style.minHeight ?? "") || 0,
-    );
-  });
 
-test("what is put over the newest row leaves it where it is, and it is followed on", async () => {
-  highAsMade();
+test("rows under it that are together as high as the window stay where they are, opened and closed", async () => {
+  render(<Over count={4} over={7} />);
+  const was = topOf("row 4");
+  await press("row 1");
+  expect(topOf("row 4")).toBe(was);
+  await press("row 1");
+  expect(topOf("row 4")).toBe(was);
+});
+
+test("what is put over a newest row as high as the window leaves it where it is, and it is followed on", async () => {
+  last = 400;
   const { rerender } = render(<Over count={10} over={7} />);
-  expect(topOf("row 10")).toBe(200);
+  expect(topOf("row 10")).toBe(0);
   await press("row 8");
   expect(document.querySelectorAll("li")).toHaveLength(17);
-  expect(topOf("row 10")).toBe(200);
+  expect(topOf("row 10")).toBe(0);
   expect(button()).toBeNull();
   rerender(<Over count={11} over={7} />);
-  expect(topOf("row 11")).toBe(200);
+  expect(topOf("row 11")).toBe(0);
   await press("row 9");
-  expect(topOf("row 11")).toBe(200);
+  expect(topOf("row 11")).toBe(0);
   expect(button()).toBeNull();
 });
 
-test("a list shorter than the window has room made under it, until what was put over it is gone", async () => {
-  highAsMade();
-  const { rerender } = render(<Over count={1} over={7} />);
-  const list = area().querySelector<HTMLElement>(".ofs-window-list");
-  expect(topOf("row 1")).toBe(0);
+test("what is put over a short newest row is in sight from its beginning, and the way back is there", async () => {
+  render(<Over count={1} over={7} />);
+  await press("row 1");
+  expect(document.querySelectorAll("li")).toHaveLength(8);
+  expect(area().scrollTop).toBe(0);
+  resize();
+  expect(area().scrollTop).toBe(0);
+  expect(button()).not.toBeNull();
   await press("row 1");
   expect(topOf("row 1")).toBe(0);
   expect(button()).toBeNull();
-  // The next one comes under it, and nothing moves while there is room.
-  rerender(<Over count={2} over={7} />);
-  expect(topOf("row 1")).toBe(0);
-  resize();
-  expect(topOf("row 1")).toBe(0);
-  await press("row 1");
-  expect(topOf("row 1")).toBe(0);
-  expect(list?.style.minHeight).toBe("");
 });

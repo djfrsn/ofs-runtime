@@ -111,51 +111,42 @@ const Newest = (props: {
 
 type Box = RefObject<HTMLDivElement | null>;
 
-/** Makes a change to what stands over the newest row, which stays where it is on the screen. */
+/** Makes a change to what stands over the newest row. */
 export type PutOver = (change: () => void) => void;
 
+/** How high the rows under a change of the list are together; `before` are the rows it had until then. */
+function highUnder(area: HTMLElement, before: readonly Element[]): number {
+  const after = [...area.querySelectorAll("li")];
+  const [fewer, more] =
+    before.length < after.length ? [before, after] : [after, before];
+  const same = new Set<Element>(fewer);
+  const changed = more.findLastIndex((row) => !same.has(row));
+  const first = after[after.length - (more.length - 1 - changed)];
+  const last = after.at(-1);
+  if (first === undefined || last === undefined) return 0;
+  return (
+    last.getBoundingClientRect().bottom - first.getBoundingClientRect().top
+  );
+}
+
 /**
- * The room under a list: how far it can be scrolled where it is too short for that by itself, so that
- * its newest row stays where it was under what was put over it.
+ * Rows under the change that are together at least as high as the window fill it, so they stay where
+ * they are on the screen. Over fewer there is room to see what comes: the window goes to its
+ * beginning, where the button that was pressed is, with what it brought under it.
  */
-function useRoom(area: Box, list: Box) {
-  const room = useRef<number>(undefined);
-  const make = (top: number | undefined) => {
-    room.current = top;
-    if (area.current === null || list.current === null) return;
-    const { paddingTop, paddingBottom } = getComputedStyle(area.current);
-    const padding =
-      (Number.parseFloat(paddingTop) || 0) +
-      (Number.parseFloat(paddingBottom) || 0);
-    list.current.style.minHeight =
-      top === undefined ? "" : `${top + area.current.clientHeight - padding}px`;
-  };
-  return {
-    /** Makes the change, with the last row held where it is. */
-    hold: (change: () => void) => {
-      const box = area.current;
-      const row = box === null ? undefined : lastRowOf(box);
-      if (box === null || row === undefined) {
-        change();
-        return;
-      }
-      const was = row.getBoundingClientRect().top;
-      flushSync(change);
-      make(undefined);
-      const top = box.scrollTop + row.getBoundingClientRect().top - was;
-      if (top > endOf(box)) make(top);
-      box.scrollTop = top;
-    },
-    /** The window may have another height. */
-    keep: () => {
-      if (room.current !== undefined) make(room.current);
-    },
-    /** What it was made for may be gone, unless the reader turned something in the list itself. */
-    release: () => {
-      if (area.current?.contains(document.activeElement) !== true)
-        make(undefined);
-    },
-  };
+function changeOver(area: HTMLElement | null, change: () => void) {
+  const row = area === null ? undefined : lastRowOf(area);
+  if (area === null || row === undefined) {
+    change();
+    return;
+  }
+  const before = [...area.querySelectorAll("li")];
+  const was = row.getBoundingClientRect().top;
+  flushSync(change);
+  area.scrollTop =
+    highUnder(area, before) >= area.clientHeight
+      ? area.scrollTop + row.getBoundingClientRect().top - was
+      : 0;
 }
 
 /** What scrolls, with the list in it. */
@@ -227,7 +218,6 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
   const { label, rows, shows, turned, at, goTo, children } = props;
   const area = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const room = useRoom(area, list);
   const [left, setLeft] = useState<{
     readonly shown: Shown;
     readonly rows: ReadonlySet<string>;
@@ -301,12 +291,11 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
 
   const putOver: PutOver = (change) => {
     letGo();
-    room.hold(change);
+    changeOver(area.current, change);
     settle();
   };
 
   const turn = useEffectEvent(() => {
-    room.release();
     keepReading();
     settle();
   });
@@ -335,7 +324,6 @@ export function FollowWindow<Shown>(props: FollowWindowProps<Shown>) {
   useResized(area, list, () => {
     const box = area.current;
     if (box === null) return;
-    room.keep();
     // What stands over it may be read only now, and is higher then.
     if (sought.current?.isConnected === true) {
       toTopOf(box, sought.current);

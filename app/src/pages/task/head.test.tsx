@@ -130,6 +130,13 @@ test("AC3, AC5: a task that waits to run again says what it waits for, and never
     doing: { kind: "merge", since: minutesAgo(3) },
   });
   expect(state()).toBe("Waiting on you for 3m");
+  cleanup();
+  // It holds its slot and does nothing yet.
+  await open("running", {
+    status: "running",
+    doing: { kind: "machine", since: minutesAgo(3), next: "browser" },
+  });
+  expect(state()).toBe("Waiting for local machine · 3m");
 });
 
 const SINCE = { since: minutesAgo(3) };
@@ -145,6 +152,7 @@ test.each([
   ],
   ["running", { status: "running", doing: { kind: "pull-checks", ...SINCE } }],
   ["running", { status: "waiting_retry", doing: undefined }],
+  ["running", { doing: { kind: "machine", next: "browser", ...SINCE } }],
 ] satisfies [keyof typeof STATES, Partial<TaskData>][])(
   "AC3: the head of the page of a task (%s, %j) has the words of its row and its card on the board",
   async (name, other) => {

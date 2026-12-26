@@ -89,6 +89,8 @@ export const SECTIONS: DrawnSection[] = [
       "One is run now",
       "One is run now, no runner",
       "One is run now and refused",
+      "One is switched on",
+      "A delegate",
       "A server that only reads",
       "No automation",
       "Files that cannot be read",

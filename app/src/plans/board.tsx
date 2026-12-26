@@ -17,6 +17,7 @@ import {
   foldsOverTask,
   needsAny,
   nowFold,
+  stoppedBy,
   targetOf,
 } from "./board-model.ts";
 import { Next, Now } from "./board-rows.tsx";
@@ -353,6 +354,8 @@ export function Board(props: InBoard) {
   return (
     <section className="ofs-queue" aria-label="Queue">
       <BoardHead
+        factory={factory}
+        stoppedBy={stoppedBy(queue)}
         paused={paused}
         runnerStopped={runnerStopped}
         may={acts.may}

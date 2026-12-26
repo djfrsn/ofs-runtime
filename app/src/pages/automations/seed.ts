@@ -88,7 +88,7 @@ const LAST_TASK = POLLS.find((one) => one.started.length > 0);
 const ISSUES: AutomationView = {
   name: "issues",
   title: "Issues labelled factory",
-  about: "An issue of the repository was labelled for the factory.",
+  about: "An issue of the repository was labelled `factory`.",
   file: "automations/issues/automation.md",
   kind: "poll",
   enabled: true,
@@ -238,6 +238,14 @@ export const NO_RUNNER_ASKED: AutomationsResponse = {
   ...NO_RUNNER,
   automations: NO_RUNNER.automations.map((one) =>
     one.name === NIGHTLY.name ? { ...one, asked: ASKED } : one,
+  ),
+};
+
+/** The list once `stale-branches` is switched on in its file. */
+export const LIST_SWITCHED: AutomationsResponse = {
+  ...LIST,
+  automations: LIST.automations.map((one) =>
+    one.name === ASLEEP.name ? { ...one, enabled: true, fires: true } : one,
   ),
 };
 

@@ -73,6 +73,60 @@ describe("every state of the Automations page", () => {
   );
 });
 
+describe("the switch of a card", () => {
+  it("on a phone each card is whole, with its switch, and nothing scrolls sideways (AC7)", async () => {
+    for (const state of ["five", "long-names"])
+      await on(stateOf(state), (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          await page.setViewportSize({ width: 390, height: 844 });
+          await settled(page);
+          await expect
+            .poll(
+              () =>
+                page.evaluate<number[]>(
+                  "[document.documentElement, document.querySelector('main')].map((e) => e.scrollWidth - e.clientWidth)",
+                ),
+              { message: state },
+            )
+            .toEqual([0, 0]);
+          const cards = page.locator("main section[aria-label]");
+          const switches = page.locator("main").getByRole("switch");
+          expect(await switches.count()).toBe(await cards.count());
+          for (const one of await switches.all()) {
+            const box = await one.boundingBox();
+            expect((box?.x ?? 390) + (box?.width ?? 0)).toBeLessThan(390);
+          }
+          await page.screenshot({
+            path: join(
+              SHOTS,
+              `next-automations-${state}-phone-${colorScheme}.png`,
+            ),
+            fullPage: true,
+          });
+        }),
+      );
+  });
+
+  it("the switch of a card asks before it writes, and shows what the file says then (AC5)", async () => {
+    await on(stateOf("switched"), (page) =>
+      inEachScheme(page, async (colorScheme) => {
+        await page.setViewportSize({ width: 1332, height: 1100 });
+        const card = page.getByRole("region", { name: "stale-branches" });
+        const toggle = card.getByRole("switch");
+        if (await toggle.isChecked()) return;
+        await toggle.click();
+        const dialog = page.getByRole("dialog");
+        await dialog.waitFor();
+        await page.screenshot({
+          path: join(SHOTS, `next-automations-switch-${colorScheme}.png`),
+        });
+        await dialog.getByRole("button", { name: "Switch on" }).click();
+        await expect.poll(() => toggle.isChecked()).toBe(true);
+      }),
+    );
+  });
+});
+
 describe("the page over the made-up server", () => {
   it("a narrow window keeps every card inside it", async () => {
     for (const state of ["five", "long-names", "one", "one-long-names", "new"])

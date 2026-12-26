@@ -13,7 +13,7 @@ const step = (
 const EACH: readonly PathGroup[] = [
   {
     id: "early",
-    name: "4 earlier stages",
+    name: "4 stages before Tested",
     stand: "done",
     early: true,
     open: false,

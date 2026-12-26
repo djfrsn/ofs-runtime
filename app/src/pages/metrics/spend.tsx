@@ -2,6 +2,7 @@
  * The Spend tab of Metrics, laid out as the design's board of it: what the agents' turns of the
  * range reported as their cost, for each day, by week and by model, with the scorers' turns apart.
  */
+import { modelName } from "../../kit/model-name.ts";
 import { aboutCost, boundedText } from "../../data/cost.ts";
 import { moneyOf } from "../../kit/format.ts";
 import { Grid } from "../../kit/layout.tsx";
@@ -102,8 +103,13 @@ function modelRows(data: SpendData): AmountRow[] {
     const none = cost.usd === null && cost.estimatedUsd === null;
     return {
       id: model ?? "",
-      name: model ?? "model not recorded",
-      mono: model !== null,
+      ...(model === null
+        ? { name: "model not recorded" }
+        : {
+            name: modelName(model),
+            known: model,
+            mono: modelName(model) === model,
+          }),
       aside: none ? undefined : silent(cost),
       under:
         model === null || namesVersion(model)

@@ -313,7 +313,11 @@ function runningAt(asked: Asked): TaskDoingView | undefined {
 
 function waitingAt(asked: Asked): TaskDoingView | undefined {
   const { store, task, index } = asked;
-  if (withoutRunner(asked)) return { kind: "offline" };
+  const wait = index.doing.get(task.id)?.command?.wait;
+  const waits = wait && waitAt(asked, wait);
+  // A person merges with or without a runner.
+  if (withoutRunner(asked))
+    return waits?.kind === "merge" ? waits : { kind: "offline" };
   const limited = limitWaitOf(store, task);
   const since = index.task(task.id).statusSince;
   if (limited !== undefined && since !== undefined) {
@@ -326,8 +330,7 @@ function waitingAt(asked: Asked): TaskDoingView | undefined {
       ...(resetsAt !== undefined && { resetsAt }),
     };
   }
-  const wait = index.doing.get(task.id)?.command?.wait;
-  return wait === undefined ? undefined : waitAt(asked, wait);
+  return waits;
 }
 
 function gateAt({ store, task }: Asked): TaskDoingView | undefined {

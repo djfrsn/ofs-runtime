@@ -186,8 +186,8 @@ export function useEndedBox(props: {
   readonly chosen: string | undefined;
   readonly onChoose: (worker: string) => void;
   readonly text: string;
-  /** The words were begun while the task went on, for a worker at work. */
-  readonly begunBefore: boolean;
+  /** The worker the words were begun for while the task went on. */
+  readonly begunFor: string | undefined;
   readonly onSent: () => void;
 }): ReplyBox {
   const { task, messages, acting, chosen, text } = props;
@@ -195,11 +195,17 @@ export function useEndedBox(props: {
   const to = chosen ?? reopen?.worker ?? recipientOf(task, messages, chosen).to;
   const open = reopen !== undefined && reopen !== null;
   const [asking, setAsking] = useState(false);
+  // Its draft keeps the name it had, which says after a reload too that they are not for this.
+  const keep =
+    props.begunFor === undefined
+      ? taskDraft(task, "reopen")
+      : taskDraft(task, "say", props.begunFor);
   const give = () => {
     if (open)
       acting.give(
         { act: "reopen", reason: text.trim(), from: reopen.stage },
         props.onSent,
+        keep,
       );
   };
   return {
@@ -210,8 +216,8 @@ export function useEndedBox(props: {
         ? []
         : messages.workers.filter(({ state }) => state !== "not-started"),
     onTo: props.onChoose,
-    keep: taskDraft(task, "reopen"),
-    onSend: props.begunBefore ? () => setAsking(true) : give,
+    keep,
+    onSend: props.begunFor === undefined ? give : () => setAsking(true),
     sending: acting.sending === "reopen" || acting.sending === "say",
     off: !open || acting.may("reopen") !== true,
     children: (

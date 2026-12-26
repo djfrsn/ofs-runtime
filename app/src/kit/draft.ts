@@ -64,6 +64,8 @@ function readDraft(keep: string): string {
   }, "");
 }
 
+export const hasDraft = (keep: string): boolean => readDraft(keep) !== "";
+
 function write(keep: string, text: string): void {
   withStorage((storage) => {
     storage.setItem(PREFIX + keep, `${Date.now()} ${text}`);

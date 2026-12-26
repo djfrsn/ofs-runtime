@@ -96,6 +96,10 @@ test("the card of a row names the state of its task, and only what waits on the 
     if (card.dataset["tone"] === "you") filled.push(id);
   }
   expect(filled).toEqual(["question", "merge"]);
+  // The row itself says when a wait goes on, without the card.
+  expect(screen.getByRole("main").textContent).toMatch(
+    /Waiting for usage limit · Resumes \d\d:\d\d/,
+  );
 }, 20_000);
 
 /** How many words a label has. */

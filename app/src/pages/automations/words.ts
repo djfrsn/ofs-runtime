@@ -207,10 +207,6 @@ export function waitingWords(
     : { value: `${who} · nothing starts until a runner is on`, tone: "warn" };
 }
 
-/** What its file says of it, for the pill. */
-export const switchWords = ({ enabled }: AutomationData) =>
-  enabled ? "On in its file" : "Off in its file";
-
 export const tasksWords = (n: number) => count(n, "task");
 export const pollsWords = (n: number) => count(n, "poll");
 export const startsWords = (n: number) => count(n, "start");

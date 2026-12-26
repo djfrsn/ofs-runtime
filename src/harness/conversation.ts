@@ -108,6 +108,11 @@ export class TurnConversation {
 
   // --- what the agent reports ------------------------------------------------
 
+  /** The turn began; whether that is something new for `newest`. */
+  begins(at: string): boolean {
+    return this.thoughts.begins(at);
+  }
+
   /** An update of the turn that is not of a call; whether it has something new for `newest`. */
   hear(update: SessionUpdate, at: string): boolean {
     const moment = { at, parent: parentCallId(update) };

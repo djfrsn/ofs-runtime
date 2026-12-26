@@ -210,7 +210,7 @@ taking its target in, and a delivered task is not a merged one; neither is count
 **Spend** has three numbers (Reported spend with its change, Daily average over the days of the
 range, Scorer spend: the turns of kind `judge`, apart, which is left out when experimental features are off and
 no such turn is in the range with a cost or without a reported one), **Spend by week** as columns with the
-running week lighter, and **Spend by model** as bars, a model named as each turn's event names it, or as
+running week lighter, and **Spend by model** as bars, a model by its [everyday name](task.md#the-name-of-a-model), with the id each turn's event has as the title, or as
 a later correction of the turn does ([`scripts/correct-models.mjs`](../cli.md#correcting-the-model-of-past-turns)):
 a name without a digit (`opus`) is an alias and its row says "version not recorded" under it, a model with only estimated cost is striped and marked `~`, one whose turns reported nothing has their
 count in place of an amount (the board has one row for all such turns, which hid whose they were), and under the rows **Rework** says how often the tasks that finished were sent

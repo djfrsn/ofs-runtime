@@ -62,8 +62,9 @@ test("the list: every worker with its model, harness and stages, the numbers of 
   const rows = cells(screen.getByRole("table"));
   expect(rows[0]).toEqual([
     "ForemanChooses the stage that comes next",
-    "made-up-small",
-    "claude-code",
+    "Opus 5.6",
+    // The mark alone: its name is no text.
+    "",
     "Whole task",
     "165",
     "–Quality of Foreman: not built yet",
@@ -85,12 +86,48 @@ test("the list: every worker with its model, harness and stages, the numbers of 
     "$6.10",
   ]);
   expect(rows[6]?.[3]).toBe("Not on a stage yet");
+  // One without a mark has two letters, which are drawn, and its name.
+  expect(rows[6]?.[2]).toBe("made-up-harness");
   const link = screen.getByRole("link", {
     name: /^example\/core\/docs-writer/,
   });
   expect(link.getAttribute("href")).toBe(
     `/${FACTORY.id}/workers/example/core/docs-writer`,
   );
+});
+
+const rowOf = (name: RegExp) => {
+  const found = screen.getByRole("link", { name }).closest("tr");
+  if (found === null) throw new Error("no row");
+  return within(found);
+};
+
+test("AC1, AC3: a model is called by its name with its id as the title, and a harness by its mark, which says its name", async () => {
+  await open("list");
+  const triage = rowOf(/^Triage/);
+  const [name] = triage.getAllByTitle("gemini-helium");
+  expect(name?.textContent).toBe("Gemini Helium");
+  expect(name?.querySelector("[data-mark]")?.getAttribute("data-mark")).toBe(
+    "gemini",
+  );
+  const mark = triage.getByRole("img", { name: "Antigravity" });
+  expect(mark.querySelector('[data-mark="antigravity"]')).not.toBeNull();
+  expect(mark.tabIndex).toBe(0);
+  fireEvent.focus(mark);
+  await pass();
+  expect(screen.getByRole("tooltip").textContent).toBe("Antigravity");
+  // The maker's mark, whoever runs the model.
+  const writer = rowOf(/^example/);
+  const [model] = writer.getAllByTitle("anthropic/claude-sonnet-5-6");
+  expect(model?.textContent).toBe("Sonnet 5.6");
+  expect(model?.querySelector('[data-mark="anthropic"]')).not.toBeNull();
+  expect(writer.getByRole("img", { name: "OpenCode" })).toBeDefined();
+  // An id without such a name stands as it is.
+  expect(
+    rowOf(/^Implementer/)
+      .getAllByTitle("made-up-large")
+      .map((one) => one.textContent),
+  ).toContain("made-up-large");
 });
 
 test("New worker is drawn and off", async () => {

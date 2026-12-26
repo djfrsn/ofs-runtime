@@ -53,7 +53,13 @@ export function Menu(props: {
   const { trigger, label, choices, value, onChoose } = props;
   const place = useRef<HTMLDivElement>(null);
   return (
-    <Base.Root modal={false}>
+    // The next key goes to the row that is lit, before the menu's next frame gives it the focus.
+    <Base.Root
+      modal={false}
+      onItemHighlighted={(item, { reason }) => {
+        if (reason !== "pointer") item?.focus({ preventScroll: true });
+      }}
+    >
       <Base.Trigger render={trigger} />
       {/* Beside its button: it may not stand outside the page's landmarks. */}
       <div ref={place} className="kit-menu-place" />

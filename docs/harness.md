@@ -553,7 +553,8 @@ stage, an edge or a gate), the collector keeps what `TurnResult.toolCalls` leave
   nothing before the first words of a thought, so after a call or a to-do list it began when that ended,
   unless the agent wrote words in between; else with its first words. One that lasted until the turn
   ended has no end of its own. Where the agent is known to send a summary of its thinking (the
-  presets `claude-code` and `antigravity`), the record says so. Nothing is said of any other agent, nor in turns recorded
+  presets `claude-code`, `codex` and `antigravity`), the record says so, and its first thought in a turn
+  began with the turn when nothing else came before it. Nothing is said of any other agent, nor in turns recorded
   before this was.
 - **Secrets** are replaced before anything is written or cut: the values of the variables of the
   runtime's environment and the adapter's `env` whose names say token, key, secret, password, auth,
@@ -640,7 +641,8 @@ place among the calls, and the one under way as far as its last whole word, sinc
 could not be found. Secrets are replaced. The newest 64,000 characters are held; the whole is in the
 record once the turn has ended. Once an agent has thought in a turn, it is taken to think again from the
 moment its last call or to-do list ended until something comes from it, and that thought has no words yet.
-Before the first thought of a turn nothing says that an agent thinks, and so nothing is shown.
+An agent whose preset says that it sends its thinking (`claude-code`, `codex`, `antigravity`) is taken to
+think from the beginning of the turn. Of any other nothing is shown before its first thought.
 
 **Asking for the thinking.** Codex, OpenCode and Antigravity send what they give unasked. Claude Code
 sends its thinking without the text, so the preset `claude-code` sets

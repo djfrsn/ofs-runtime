@@ -16,7 +16,13 @@ const TWO: readonly MadeUpState[] = [
 ];
 
 const said = (steps: readonly TaskStep[]) =>
-  steps.map(({ name, state }) => `${name} ${state}`).join(", ");
+  steps
+    .map(({ name, state, note }) =>
+      state === "ahead" && note !== undefined
+        ? `${name} ${state} (${note})`
+        : `${name} ${state}`,
+    )
+    .join(", ");
 
 /** Each row as `name stand`, with its steps as `name state`, and those after it. */
 function rowsOf(
@@ -66,7 +72,7 @@ test("sent back, a stage of a state is ahead again and the work before it is an 
       { ahead: ["review", "land"] },
     ),
   ).toEqual([
-    { row: "1 earlier stage: run, unfolded", in: "Implement run" },
+    { row: "1 stage before Tested: run, unfolded", in: "Implement run" },
     { row: "Tested: open", in: "Checks ahead, Review ahead" },
     { row: "Merged: open", in: "Land ahead" },
   ]);
@@ -218,7 +224,7 @@ test("a stage that failed and is ahead again, while the task mends it, has one r
     )[0],
   ).toEqual({
     row: "Tested: fail",
-    in: "Checks done, Review ahead",
+    in: "Checks done, Review ahead (failed)",
     after: "Fix run",
   });
 });

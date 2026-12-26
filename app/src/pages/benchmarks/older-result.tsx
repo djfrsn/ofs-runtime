@@ -296,6 +296,7 @@ function ByScorer({ place, run }: RunProps) {
         />
         <Text
           look="note"
+          models
           text={`Task correctness is the share of trials the task's own checks passed. A dash: nothing decided the trials. The judge${run.judgeModel === undefined ? "" : ` (${run.judgeModel})`} graded ${countWords(run.judge.verdicts, "trial")}; it is not validated, so its grades are not shown.`}
         />
       </Stack>

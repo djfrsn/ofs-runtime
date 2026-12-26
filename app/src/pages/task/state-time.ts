@@ -2,7 +2,7 @@
  * The one time beside a task's state: "for" while the state goes on, counted from when it began, and
  * "ago" once the task is over, counted from its end.
  */
-import { isPaused, waitOf } from "../../data/under-way.ts";
+import { isPaused, waitOf, waitsForMachine } from "../../data/under-way.ts";
 import type { TaskData } from "./reads.ts";
 
 const SECOND = 1000;
@@ -56,7 +56,7 @@ function sinceOf(task: TaskData): string | undefined {
   if (isPaused(task))
     return doing?.kind === "offline" ? doing.since : undefined;
   // Each look at what it waits for sets the status again; the wait itself goes on.
-  if (waitOf(task) !== undefined)
+  if (waitOf(task) !== undefined || waitsForMachine(task))
     return doing !== undefined && "since" in doing
       ? (doing.since ?? statusSince)
       : statusSince;

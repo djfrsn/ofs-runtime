@@ -2454,7 +2454,7 @@ machine. While it stands:
   ([review.md](review.md#reviewers-take-turns)).
 - Work for another agent goes on, and so do checks, commands and landings.
 - One minute after the time the agent gave, **one** task tries. As soon as the agent
-  calls a tool or answers, the row is gone and the others follow. When it refuses again, all
+  calls a tool, sends words of a thought or answers, the row is gone and the others follow. When it refuses again, all
   wait for the new time.
 - When the agent gave no time, one task tries after 5 minutes, then after 10, 20, 40
   and then every 60. A time in the past or more than 35 days away counts as none.

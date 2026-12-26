@@ -1,8 +1,8 @@
 // @module-tag ordinary
 // @walks sections
 /**
- * The card a row of the Tasks list has under the pointer, in a real browser: every state of it at
- * one size, whatever it says, and filled only where it waits on the reader. Each state is written
+ * The card a row of the Tasks list has under the pointer, in a real browser: every state of it as
+ * wide as the others and as high as its lines, and filled only where it waits on the reader. Each state is written
  * as a picture to `test-output/ui-screenshots`, in light and in dark, to be held against the design.
  */
 import { mkdirSync } from "node:fs";
@@ -21,7 +21,11 @@ const LONG = "long text, as a card";
 
 interface Drawn {
   readonly state: string;
-  readonly size: string;
+  readonly width: number;
+  /** The room over its first line and under its last one, its border with it. */
+  readonly room: readonly number[];
+  /** An element of it that has no words and still takes height. */
+  readonly empty: boolean;
   readonly ground: string;
   /** Every line of it ends inside it, and stands on one line; a question may have two. */
   readonly holds: boolean;
@@ -30,12 +34,14 @@ interface Drawn {
 const cardsOf = (page: Page, name: string) =>
   page.evaluate<Drawn[]>(
     `[...document.querySelectorAll('[data-surface="window"] > [aria-label="${name}"] .ofs-now-card')].map((card) => {
-      const { right, bottom, width, height } = card.getBoundingClientRect();
+      const { top, right, bottom, width } = card.getBoundingClientRect();
       const most = card.dataset.tone === "you" ? 41 : 19;
       const lines = [...card.children].map((line) => line.getBoundingClientRect());
       return {
         state: card.querySelector("b").textContent,
-        size: width + " × " + height,
+        width,
+        room: [lines[0].top - top, bottom - lines.at(-1).bottom],
+        empty: [...card.children].some((line) => line.textContent.trim() === ""),
         ground: getComputedStyle(card).backgroundColor,
         holds: lines.every((line) => line.right <= right && line.bottom <= bottom && line.height <= most),
       };
@@ -46,17 +52,25 @@ describe("the card of what happens now", () => {
   it.each([
     [EACH, EACH_NOW],
     [LONG, LONG_NOW],
-  ])("has one size, and no line of it wraps: %s", async (name, words) => {
-    await on("now", async (page) => {
-      const cards = await cardsOf(page, name);
-      // Every one the workbench lists is drawn, and one that is added there is held to the size too.
-      expect(cards.map((card) => card.state)).toEqual(
-        words.map((each) => each.state),
-      );
-      expect([...new Set(cards.map(({ size }) => size))]).toEqual(["320 × 83"]);
-      expect(cards.filter(({ holds }) => !holds)).toEqual([]);
-    });
-  });
+  ])(
+    "is as high as its lines, and none of them wraps: %s",
+    async (name, words) => {
+      await on("now", async (page) => {
+        const cards = await cardsOf(page, name);
+        // Every one the workbench lists is drawn, and one that is added there is held to this too.
+        expect(cards.map((card) => card.state)).toEqual(
+          words.map((each) => each.state),
+        );
+        expect([...new Set(cards.map(({ width }) => width))]).toEqual([320]);
+        // The card's own room, whether it has one line or three.
+        expect(
+          cards.filter(({ room }) => room.some((at) => at !== 11)),
+        ).toEqual([]);
+        expect(cards.filter(({ empty }) => empty)).toEqual([]);
+        expect(cards.filter(({ holds }) => !holds)).toEqual([]);
+      });
+    },
+  );
 
   it("is filled where it waits on the reader and nowhere else, in light and in dark", async () => {
     await on("now", async (page) => {

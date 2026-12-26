@@ -253,6 +253,28 @@ test("AC6: the queue, a lane and a task each show their pause with a way to resu
   ]);
 });
 
+test("a queue that stopped by itself says so and names the tasks; a failed one that is paused shows it and is resumed", async () => {
+  const { acts } = await board("queue-stopped");
+  const why = queue().getByText(/^Stopped by itself/);
+  expect(why.textContent).toBe(
+    "Stopped by itself: Pay with a saved card and Show the tax of each line failed or could not go on",
+  );
+  expect(
+    within(why)
+      .getAllByRole("link")
+      .map((one) => one.getAttribute("href")),
+  ).toEqual([
+    expect.stringContaining("t-pay"),
+    expect.stringContaining("t-tax"),
+  ]);
+  expect(row("Q-pay").dataset["mark"]).toBe("person");
+  await press("2 more running");
+  expect(row("Q-tax").dataset["mark"]).toBe("paused");
+  expect(row("Q-tax").textContent).toContain("Failed");
+  await press("Resume Show the tax of each line");
+  expect(acts()).toEqual([["resume", { what: { task: "Q-tax" } }]]);
+});
+
 test("AC6: a lane and a task are paused from their menus", async () => {
   const { acts } = await board();
   await press("Main menu");

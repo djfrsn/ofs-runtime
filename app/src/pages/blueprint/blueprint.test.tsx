@@ -149,6 +149,10 @@ test("a stage: its prompt as it reads and as written, its settings, and the task
       within(panel()).getByRole("button", { name: `${name}: not built yet` }),
     ).toBeTruthy();
   expect(panel().textContent).toMatch(/Worker.*task-worker/);
+  // Its model by its name, and by its id on hover (AC1).
+  expect(within(panel()).getByText("Sonnet 5.6").title).toBe(
+    "claude-sonnet-5-6",
+  );
   expect(panel().textContent).toContain("Goes on to2in priority order");
   expect(panel().textContent).toMatch(
     /Max visits\d+of a taskMax attempts\d+per visit/,

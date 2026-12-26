@@ -17,6 +17,49 @@
   fill: var(--ofs-ink-agent-claude);
 }
 
+/* A mark that is an image of its owner's file. */
+.kit-agent-mark > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+span.kit-agent-mark {
+  display: inline-block;
+  flex: none;
+}
+
+/* Never smaller, whatever the size of the other marks there. In a line it takes no more height than they do. */
+.kit-agent-mark[data-mark="opencode"] {
+  min-width: var(--ofs-size-agent-opencode-wide);
+  max-width: var(--ofs-size-agent-opencode-wide);
+  min-height: var(--ofs-size-agent-opencode-high);
+  margin-block: var(--ofs-space-agent-opencode);
+  vertical-align: var(--ofs-drop-agent-opencode);
+}
+
+.kit-agent-mark > img[data-on="dark"] {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .kit-agent-mark > img[data-on="light"] {
+    display: none;
+  }
+
+  :root:not([data-mode="light"]) .kit-agent-mark > img[data-on="dark"] {
+    display: block;
+  }
+}
+
+:root[data-mode="dark"] .kit-agent-mark > img[data-on="light"] {
+  display: none;
+}
+
+:root[data-mode="dark"] .kit-agent-mark > img[data-on="dark"] {
+  display: block;
+}
+
 .kit-agent-tile,
 .kit-agent-box {
   box-sizing: border-box;
@@ -62,6 +105,35 @@
   height: var(--ofs-size-agent-box-claude);
 }
 
+/* An agent's mark where its name has no room: a box around it that shows where it is pointed at. */
+.kit-agent-alone {
+  display: inline-flex;
+  min-width: var(--ofs-size-agent-alone);
+  min-height: var(--ofs-size-agent-alone);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-md);
+  vertical-align: middle;
+}
+
+.kit-agent-alone > * {
+  margin: 0;
+}
+
+.kit-agent-alone:hover {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-agent-alone:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.kit-model-line > code {
+  font-family: var(--ofs-font-mono);
+}
+
 /* An agent's mark and its model on a line; the mark takes the focus, to say whose it is. */
 .kit-ran-on {
   display: inline-flex;
@@ -72,25 +144,12 @@
   gap: var(--ofs-space-1);
 }
 
-.kit-ran-on > [role="img"] {
-  display: inline-flex;
+.kit-ran-on > .kit-agent-alone {
   min-width: var(--ofs-size-hit);
   min-height: var(--ofs-size-hit);
-  flex: none;
-  align-items: center;
-  justify-content: center;
   border-radius: var(--ofs-radius-xs);
   margin-block: calc(-1 * var(--ofs-space-2));
   margin-inline: calc(-1 * var(--ofs-space-1));
-}
-
-.kit-ran-on > [role="img"] > * {
-  margin: 0;
-}
-
-.kit-ran-on > [role="img"]:focus-visible {
-  outline: var(--ofs-focus-ring);
-  outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
 .kit-ran-on > code {

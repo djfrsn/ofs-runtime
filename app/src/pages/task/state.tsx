@@ -13,7 +13,7 @@ import {
   type StatesData,
   statesOf,
 } from "../../data/task-states.ts";
-import { isPaused, waitOf } from "../../data/under-way.ts";
+import { isPaused, waitOf, waitsForMachine } from "../../data/under-way.ts";
 import { Button } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Popover } from "../../kit/overlay.tsx";
@@ -64,7 +64,7 @@ function pillOf(task: TaskData, now?: string): PillWords {
   const wait = waitOf(task);
   // The command that waits for a merge is started again and again: it is the person it waits for.
   if (wait === "person") return OF_STATUS.waiting_gate;
-  if (wait === "step") {
+  if (wait === "step" || waitsForMachine(task)) {
     const { state: word, now: detail } = nowWords(task, now ?? task.createdAt);
     return {
       state: "none",
