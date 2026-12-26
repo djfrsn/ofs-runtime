@@ -189,12 +189,19 @@ worker must have a role. The runtime then:
     criterion; a decision they do not cover is not a finding by itself, and whether the
     reviewer would have chosen differently is not asked. A task without any has no such
     section, and its prompt is unchanged;
-  - every answer given in this task at a gate an agent asked for in the middle of its work
-    ([review-loop.md](review-loop.md#an-implementer-that-cannot-go-on)), under *Decisions given at a
-    gate*: the gate and its id, the agent's question, the answer with its text, and who gave it. Of
-    an answer without a text it says that the answer itself decides, and that the question's
-    recommendation holds where the answer accepts it. The runtime reads them from the event log, and the section says that an answer
-    settles the question it answers (707). A task without any has no such section.
+  - the answers given at the task's gates, oldest first, under *Decisions given at a gate*: every
+    answer with a text, such as the note of a `rework`, and every answer to what an agent asked in
+    the middle of its work ([review-loop.md](review-loop.md#an-implementer-that-cannot-go-on)), with
+    its question. Each has the gate and its id, the choice, the text, who gave it and when. The
+    section says that an answer stands: it holds over the request and over a criterion given before
+    it, and a later answer over an earlier one. Of an answer to a question without a text it says
+    that the answer itself decides, and that the question's recommendation holds where the answer
+    accepts it. The runtime reads them from the event log (707), and shows all of the task's and not only
+    those since the last review, because each review is a new conversation (D-rework-seen-1). What
+    a review does about a contradiction is for the factory's own prompt to say. No text takes a
+    criterion out of the list above: only an answer's own option does
+    ([`--remove-criterion`](cli.md)) (D-rework-seen-2). A task without such answers has no such
+    section.
 
   Apart from those decisions and questions it never sees the author's conversation, outputs or summary.
 

@@ -1450,6 +1450,10 @@ for the single flags: each criterion in force after it as `kept`, `changed` or `
 `removed` ones, by id and first line. With `--json` it prints nothing of this; the answer's
 event and `ofs show --json` hold it.
 
+The words of `--text` remove no criterion (D-rework-seen-2). When they name one (`AC4`,
+`criterion 4`) and the answer removes none, the command says so in one line after it recorded the
+answer, and names `--remove-criterion`; with `--json` it does not.
+
 The reviewer's brief lists the criteria in force and says in one line what the answers since
 its last review did to single criteria ("`AC1` removed; `AC2` changed; `AC3` added";
 [`review.md`](review.md#the-review-stage)). The MCP record of a task carries `criteriaChange`

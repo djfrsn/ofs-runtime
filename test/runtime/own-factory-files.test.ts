@@ -246,7 +246,7 @@ it("tells the implementer to name a decision of the gate blocked, and the review
   expect(review).toContain("it settles the question it answers");
   expect(review).toContain('"met by the decision at gate <id>"');
   expect(review).toMatch(
-    /decision that contradicts the request .* severity `high` that names the gate/,
+    /decision that contradicts the request .* report it once, as a finding of severity `low` that names the gate, with `blocks: "none"`/,
   );
   const record = words("../docs/dogfood.md");
   expect(record).toMatch(/## The gate `blocked`: .*t-t65xtr/);

@@ -17,7 +17,7 @@ import type {
 } from "../exec/events.js";
 import { newEvent } from "../exec/events.js";
 import type { AttendedRule } from "../exec/attended.js";
-import { askedAnswers } from "../exec/edge-gate.js";
+import { answersForReview } from "../exec/edge-gate.js";
 import { workEvents } from "../exec/rounds.js";
 import type { Store } from "../exec/store.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
@@ -367,7 +367,7 @@ export class ReviewPolicy {
           readReviewContext(events, input.request),
           input.decisions,
         ),
-        askedAnswers(events),
+        answersForReview(events),
       ),
       diff: renderDiff(diff, settings.maxDiffBytes),
       rules: settings.rules,

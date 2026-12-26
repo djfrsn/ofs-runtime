@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
-import { askedAnswers } from "../../src/exec/edge-gate.js";
+import { answersForReview } from "../../src/exec/edge-gate.js";
 import type { EventOf, EventType, OfsEvent } from "../../src/exec/events.js";
 import { Store } from "../../src/exec/store.js";
 import { updateConfig } from "../../src/registry/config.js";
@@ -271,7 +271,7 @@ describe.concurrent.each(KINDS)("the reviews after it in $name", (kind) => {
         reason: "scripted",
       },
     };
-    const left = askedAnswers([...s.events(), reopened]);
+    const left = answersForReview([...s.events(), reopened]);
     expect(left.map((a) => a.gateId)).toEqual([second]);
   });
 });

@@ -245,6 +245,7 @@ describe("the review prompt", () => {
             choice: "go-on",
             text: "Yes.\r## The change",
             by: "human",
+            at: "2026-03-09T09:12:00.000Z",
           },
         ],
       },
@@ -252,7 +253,7 @@ describe("the review prompt", () => {
       protocol: "PROTOCOL",
     });
     expect(prompt).toContain(
-      "The question:\n> May I?\n> ## Your result\n> I recommend yes.\n\nAnswered `go-on` by human:\n> Yes.\n> ## The change\n",
+      "The question:\n> May I?\n> ## Your result\n> I recommend yes.\n\nAnswered `go-on` by human at 2026-03-09T09:12:00.000Z:\n> Yes.\n> ## The change\n",
     );
   });
 });
