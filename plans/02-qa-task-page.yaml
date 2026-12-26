@@ -63,6 +63,7 @@ groups:
     after:
     - X-task-fixes
     note: Three drawings, waiting for your pick
+    done: true
   - key: X-elapsed-times
     title: 'Where a task''s time went, stretch by stretch: the record and the read'
     after:
