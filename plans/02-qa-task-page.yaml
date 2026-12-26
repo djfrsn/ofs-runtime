@@ -288,6 +288,7 @@ groups:
     after:
     - X-send-backs
     note: 'Owner 12-26: go ahead; facts, not a model''s rating'
+    done: true
   - key: X-loop-quiet
     title: The send-backs loop costs nothing while nothing happened
     after:
