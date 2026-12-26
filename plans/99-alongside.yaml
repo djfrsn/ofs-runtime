@@ -27,7 +27,7 @@ groups:
     title: The reviewer writes a failing test for each P0 or P1 finding; the implementer only has to make it pass
     after:
     - X-two-runs
-    note: 'Owner 12-25: an option, on by default; findings with a repro go first. Later, after tests-run-twice has landed and been measured'
+    note: 'Owner 12-25: an option, on by default; findings with a repro go first. The reviewer writes and runs its repros, wherever that code base keeps its tests: no rule on where or how many files. Later, after tests-run-twice has landed and been measured'
 - group: yours
   title: Yours, whenever you like
   tasks:
