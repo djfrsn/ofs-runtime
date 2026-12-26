@@ -222,6 +222,7 @@ groups:
     done: true
   - key: X-ship-facts-queue
     title: A task the queue started may land unasked
+    done: true
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:
