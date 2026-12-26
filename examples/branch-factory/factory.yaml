@@ -1,0 +1,130 @@
+schemaVersion: "0.2.0"
+name: branch-factory
+description: >-
+  Lands on a long-lived branch and not on main. A task is started with `ofs run --branch <name>`:
+  it is implemented, reviewed, checked on that branch's newest commit and pushed there as one
+  commit. The landing is this repository's own script, `factory/land/direct.mjs`, used as it is;
+  the README says which files to copy and what to change.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  x-ofs:
+    # Before any agent works: without a branch the landing would take `main`, and without its files
+    # it could not run after the work was paid for.
+    setup:
+      - name: has-a-branch
+        shell: sh
+        command: |
+          [ -n "$BRANCH" ] || { echo "name the branch to land on: ofs run --branch <name>"; exit 1; }
+          [ -f branch-factory/land/direct.mjs ] && [ -f branch-factory/land/waiting.mjs ] ||
+            { echo "$BRANCH does not hold branch-factory/land/ (see the README)"; exit 1; }
+        timeoutSeconds: 60
+        env:
+          BRANCH: "{{task.target}}"
+    # A task that ends leaves the line of those that wait, so a cancelled change lands with nobody.
+    finally:
+      - name: leave-the-line
+        shell: sh
+        command: node branch-factory/land/direct.mjs release
+        timeoutSeconds: 60
+  start:
+    to: implement
+
+  stages:
+    implement:
+      worker: implementer
+      prompt: |
+        Make the change the request describes, with a test. Keep the diff small, and run the tests it
+        can affect. Do not commit and do not push; the runtime commits your work.
+
+        When a review lists findings, fix each one. When the stage `land` ended as `failed`, its
+        `reason` holds the end of the check's output: fix what it names. When it ended as `behind`,
+        your work conflicts with the branch it lands on: run `git merge --no-ff --no-commit` with the
+        commit the reason names, which is fetched already, resolve the conflict, and leave the merge
+        uncommitted.
+      outputs: The title of the commit in one line, and a summary of what changed and why.
+      x-ofs:
+        outputSchema:
+          type: object
+          required: [title, summary]
+          properties:
+            title: { type: string, minLength: 1, maxLength: 100 }
+            summary: { type: string }
+        # At the limit a person decides: `again`, `accept` (try the landing) or `stop`.
+        maxVisits: 4
+        atVisitLimit:
+          accept: land
+      to: review
+
+    review:
+      worker: reviewer
+      prompt: For each criterion, name the test that shows it, or say that no test does.
+      x-ofs:
+        review: true
+      to:
+        - stage: implement
+          when: The review requested changes (verdict changes_requested).
+          x-ofs:
+            when: { output: verdict, equals: changes_requested }
+        - stage: land
+          when: The review approved the change (verdict approved).
+          x-ofs:
+            when: { output: verdict, equals: approved }
+
+    # No agent turn. One landing at a time checks the branch's newest commit with the changes that
+    # wait on it, and pushes a commit for each (docs/delivery.md, "Landing on the factory's own
+    # check").
+    land:
+      worker: foreman
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it checks the change on the newest
+        commit of the branch the task started from, and pushes it there when the check passes.
+      outputs: '{ "result": "merged", "commit": "..." }, or "behind" or "failed" with the reason.'
+      x-ofs:
+        run:
+          shell: sh
+          # The last line of the commit names the task: `examples/pick-factory` finds it by that.
+          command: |
+            LAND_BODY="$SUMMARY
+
+            ofs-task: $OFS_TASK_ID" node branch-factory/land/direct.mjs
+          env:
+            # THE TEAM'S CHECK, here and nowhere else: the tests, then the pages. It runs in a new
+            # checkout, so it installs first.
+            LAND_CHECK: npm ci --no-audit --no-fund && npm test && npm run test:pages
+            LAND_CHECK_TIMEOUT_SECONDS: "1800"
+            # One run of the check for up to this many changes that wait.
+            LAND_BATCH: "8"
+            LAND_BASE: "{{task.target}}"
+            LAND_TITLE: "{{outputs.implement.title}}"
+            SUMMARY: "{{outputs.implement.summary}}"
+          # Room for more than one check: when several changes fail together, fewer are tried.
+          timeoutSeconds: 7200
+          # Each run decides from git, so one that was stopped is simply run again.
+          rerun: true
+          exitCodes: { 0: success, 75: retry }
+          retry: { intervalSeconds: 20, timeoutSeconds: 28800 }
+      to:
+        - stage: implement
+          when: The change conflicts with the branch.
+          x-ofs:
+            when: { output: result, equals: behind }
+            targetMoved: true
+        - stage: implement
+          when: The check failed, or the branch did not take the push.
+          x-ofs:
+            when: { output: result, equals: failed }
+        - stage: end
+          when: The change is on the branch.
+          x-ofs:
+            when: { output: result, equals: merged }

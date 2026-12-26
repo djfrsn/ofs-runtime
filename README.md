@@ -332,6 +332,11 @@ publish recorded and never failing the delivery.
 delivers, and so does [`factory/`](factory/factory.yaml), the factory this repository uses on
 itself. Details: [`docs/delivery.md`](docs/delivery.md).
 
+A team that does not land on main can start from two more:
+[`examples/branch-factory`](examples/branch-factory) lands each task on the long-lived branch it was
+started from, and [`examples/pick-factory`](examples/pick-factory) picks changes from that branch
+into one pull request.
+
 After the pull request is open, people review it. A factory can **wait for that review and act on
 it**: a command stage asks `gh` for the pull request's review state until a person has approved it
 or asked for changes, a read-only stage (`x-ofs.readOnly`) plans the fix and names the level each

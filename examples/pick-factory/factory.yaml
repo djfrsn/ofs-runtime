@@ -1,0 +1,127 @@
+schemaVersion: "0.2.0"
+name: pick-factory
+description: >-
+  Picks changes from a long-lived branch into one pull request against the default branch. The
+  request names tasks or commits and the branch: "Take t-k3m9qa and 1a2b3c4 from epic/gifts". The
+  runtime picks them in the branch's order, an agent mends a conflict, the team's check runs, and
+  the runtime opens the pull request, which names each change. Nothing is merged.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+x-ofs:
+  defaults:
+    # `pick.mjs` makes the commits, each with the message and the author of the change it picks. A
+    # commit by the runtime would close a pick that stopped at a conflict before it was mended.
+    commit: "off"
+
+blueprint:
+  worker: foreman
+  start:
+    to: pick
+
+  stages:
+    # No agent turn. It finds what it has picked already in the task's branch, so it goes on where it
+    # stopped: after a conflict was mended, and after a restart.
+    pick:
+      worker: foreman
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it picks the changes the request names
+        onto the task's branch, in the order they have on the branch they come from.
+      outputs: >-
+        { "result": "picked", "lines": "one line for each change" }, or "conflict" with the commit
+        and its files, or "nothing" when nothing was left to take.
+      x-ofs:
+        # Once, and once more after each of at most 12 conflicts.
+        maxVisits: 13
+        run:
+          shell: sh
+          command: node pick-factory/pick.mjs
+          timeoutSeconds: 600
+          rerun: true
+      to:
+        - stage: mend
+          when: A change conflicts.
+          x-ofs:
+            when: { output: result, equals: conflict }
+        - stage: check
+          when: Every change is on the task's branch.
+          x-ofs:
+            when: { output: result, equals: picked }
+        - stage: end
+          when: Nothing was left to take. `lines` in the outputs says why for each change.
+          x-ofs:
+            when: { output: result, equals: nothing }
+
+    mend:
+      worker: implementer
+      prompt: |
+        The request is being carried out by a command, and you do one part of it. The stage `pick`
+        stopped at a conflict: its outputs name the `commit` and the `files` that conflict, and the
+        worktree holds the stopped cherry-pick.
+
+        Edit those files so that the change does here exactly what it does on the branch it comes
+        from (`git show <commit>`), and nothing else: keep what this branch has, add nothing the
+        commit does not hold, and improve nothing. Remove every conflict marker. Change no other file
+        and leave no new one: the runtime refuses the result then.
+
+        A binary file, or one that a side deleted, has no markers: put the right content there, or
+        delete it. When it is right as it is, say so with `git add <file>`.
+
+        Leave the result uncommitted. Do not run `git commit`, and do not continue, skip or abort the
+        cherry-pick: the runtime finishes it when you are done.
+      outputs: One sentence that says what conflicted and how it was mended.
+      x-ofs:
+        maxVisits: 12
+        outputSchema:
+          type: object
+          required: [mended]
+          properties:
+            mended: { type: string, minLength: 1, maxLength: 300 }
+        # Finishes the stopped pick, and says in its commit that it was mended. It refuses a conflict
+        # that was left as it was, and a change to any other file.
+        checks:
+          - name: mended
+            run: node pick-factory/pick.mjs mended
+            timeoutSeconds: 120
+      to: pick
+
+    # When it fails the task fails, and nothing is pushed.
+    check:
+      worker: foreman
+      prompt: "The runtime runs a command instead of an agent turn: the team's check on the picked changes."
+      outputs: Nothing.
+      x-ofs:
+        run:
+          shell: sh
+          # THE TEAM'S CHECK, here and nowhere else: the tests, then the pages.
+          command: npm ci --no-audit --no-fund && npm test && npm run test:pages
+          timeoutSeconds: 1800
+          rerun: true
+      to: deliver
+
+    deliver:
+      worker: implementer
+      prompt: >-
+        Write the description of a pull request that takes the changes listed by the stage `pick` to
+        the default branch. Give `lines` of that stage as the `approach`, word for word and nothing
+        else. In the `summary` say what the changes do together and, for each one that was mended,
+        what the stage `mend` said about it. Do not push and do not run gh: the runtime delivers.
+      outputs: The title, the summary, the approach and the key functions of the change.
+      x-ofs:
+        # The description has to hold every line of `pick`; the agent is asked again when it does not.
+        checks:
+          - name: names-every-change
+            run: node pick-factory/pick.mjs named
+            timeoutSeconds: 120
+        deliver:
+          # The default branch. Naming it has a task start from its newest commit on the remote.
+          base: main
+      to: end

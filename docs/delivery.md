@@ -752,6 +752,8 @@ What reads it:
   in its `env` ([`execution.md`](execution.md), decision D-start-branch-5). That is empty for a task
   that has none recorded. A landing command whose `env` names one fixed branch lands there, whatever
   the task says.
+  [`examples/branch-factory`](../examples/branch-factory) lands so with git alone, and
+  [`examples/pick-factory`](../examples/pick-factory) takes changes from such a branch into a pull request.
 - **Whether the work reached its target** ([`cli.md`](cli.md)) and `ofs meets` look at that branch.
 
 `ofs show` prints it: `target branch: epic/gifts (starts from it and lands on it)`.

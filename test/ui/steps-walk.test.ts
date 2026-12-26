@@ -144,6 +144,7 @@ describe("the steps ahead in every example", () => {
   /** From the start of the task; every factory in `examples/` is here. */
   const FROM_START = {
     "examples/bench/factory": ["implement", end],
+    "examples/branch-factory": ["implement review land", end],
     "examples/claim-factory": ["implement report", end],
     "examples/command-factory": [
       "implement measure",
@@ -156,6 +157,8 @@ describe("the steps ahead in every example", () => {
       end,
     ],
     "examples/guarantees/factory": ["implement guarantees report", end],
+    // A conflict is a detour; whether anything was left to pick is the run's to say.
+    "examples/pick-factory": ["pick", choice("pick", "check", "end")],
     "examples/poll-factory": ["implement report", end],
     "examples/post-review-factory": ["implement deliver review publish", end],
     "examples/proof-factory": ["plan implement", end],
