@@ -144,6 +144,7 @@ groups:
     after:
     - X-start-branch
     - X-task-states
+    done: true
   - key: X-version-done
     title: A version is marked done in one place, and what is wrong goes back with a note
     after:
