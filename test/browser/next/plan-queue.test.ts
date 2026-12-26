@@ -189,6 +189,10 @@ describe("the queue with the mouse", () => {
         await middle(page, '.ofs-queue [data-key="X-find"]'),
         () => ghost.getByText("Stays where it is").waitFor(),
       );
+      // A drag may leave text selected. Pressed there, the browser would begin a drag of its own.
+      await page.evaluate(
+        "getSelection().selectAllChildren(document.querySelector('.ofs-queue'))",
+      );
       await drag(
         page,
         "X-find",

@@ -296,3 +296,13 @@ test("no text of a task is written here", async () => {
   await board();
   expect(queue().queryAllByRole("textbox")).toEqual([]);
 });
+
+test("the browser begins no drag of its own while a row is pressed, as it would on selected text", async () => {
+  await board();
+  const pressed = row("Q-sort");
+  fireEvent.pointerDown(pressed, { pointerType: "mouse", button: 0 });
+  // `false`: it was prevented.
+  expect(fireEvent.dragStart(pressed)).toBe(false);
+  fireEvent.pointerUp(window);
+  expect(fireEvent.dragStart(pressed)).toBe(true);
+});

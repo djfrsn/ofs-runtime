@@ -146,7 +146,7 @@ function stand(card: HTMLElement, { x, y }: Point): void {
   card.style.translate = `${Math.min(x, window.innerWidth - past)}px ${y}px`;
 }
 
-const stopSelecting = (event: Event) => event.preventDefault();
+const prevent = (event: Event) => event.preventDefault();
 
 const stopClick = (click: MouseEvent) => {
   click.preventDefault();
@@ -239,6 +239,8 @@ function followPress(given: {
     { signal },
   );
   window.addEventListener("pointercancel", end, { signal });
+  // On text that is selected the browser would begin a drag of its own, and cancel the pointer.
+  window.addEventListener("dragstart", prevent, { signal });
   window.addEventListener(
     "keydown",
     (event) => {
@@ -247,9 +249,8 @@ function followPress(given: {
       event.stopPropagation();
       end();
       // The button is still held: what it goes over now is not selected.
-      window.addEventListener("selectstart", stopSelecting);
-      const free = () =>
-        window.removeEventListener("selectstart", stopSelecting);
+      window.addEventListener("selectstart", prevent);
+      const free = () => window.removeEventListener("selectstart", prevent);
       window.addEventListener("pointerup", free, { once: true });
     },
     { signal, capture: true },

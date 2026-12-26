@@ -239,6 +239,8 @@ it("AC5: a lowered number stops nothing and starts nothing until fewer run, and 
   await runs.said(new RegExp(`${await idOf("X-a")} waiting_gate`));
   b.go();
   await runs.said(new RegExp(`${await idOf("X-b")} waiting_gate`));
+  // The runner says how a run ended before it gives its slot back.
+  await until(() => (status().slots.length === 1 ? true : undefined));
   expect(await runningKeys()).toEqual(["X-c"]);
   expect((await taskOf("X-d")).state).toBe("queued");
   expect((await list()).pool?.next?.why).toBe(
