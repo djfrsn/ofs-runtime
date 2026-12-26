@@ -41,7 +41,7 @@ groups:
     title: 'Every state as drawn: finished, failed, cancelled, held, queued, blocked'
     after:
     - X-page-send
-    - X-task-fixes
+    - X-elapsed-page
   - key: X-earlier-stages
     title: A button in the timeline that brings back the earlier stages, closed
     note: Drawn
