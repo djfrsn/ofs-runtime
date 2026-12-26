@@ -69,6 +69,11 @@ groups:
     - X-task-fixes
     - X-page-send
     note: Drawn
+  - key: X-page-header
+    title: One time in the state under the title, and no Started by line
+    after:
+    - X-task-fixes
+    note: Drawn
 - group: merged-to-running
   title: From merged to running
   tasks:
