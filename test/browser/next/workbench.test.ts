@@ -181,7 +181,9 @@ describe("the tokens as drawn", () => {
   it("the sizes are to scale, and the text is the browser's 16px times the token", async () => {
     await onWorkbench(async (page) => {
       const bar = page.locator('[data-token="size-inspector"] .bench-bar');
-      expect((await bar.boundingBox())?.width).toBe(439);
+      expect(`${(await bar.boundingBox())?.width}px`).toBe(
+        await computed(page, "width", "var(--ofs-size-inspector)"),
+      );
       expect(
         await computed(page, "font-size", "var(--ofs-text-body-size)"),
       ).toBe("14px");
