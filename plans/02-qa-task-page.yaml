@@ -100,6 +100,11 @@ groups:
     - X-task-fixes
     - X-worker-icons
     note: Owner's brief 12-26, high priority
+  - key: X-stage-page
+    title: 'The stage page: same frame for every kind of stage, the conversation opens in place'
+    after:
+    - X-task-fixes
+    note: Owner's brief 12-26, high priority
 - group: merged-to-running
   title: From merged to running
   tasks:
