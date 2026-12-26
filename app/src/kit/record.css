@@ -3,24 +3,56 @@
 
 /*
  * The two columns. What happened takes what is left, up to a most width; the facts have their own
- * width. Where what happened would get narrower than its least, the facts go under it.
+ * width. Where what happened would get narrower than its least, the facts go under it. The page
+ * stands in the middle of a wider window.
  */
 .ofs-record-page {
+  --kit-between: var(--ofs-size-record-columns);
+  /*
+   * Both columns at their most, or the first alone where there is no room for the least of both: the
+   * large number makes a hairline of room the whole way from the one to the other.
+   */
+  --kit-most: clamp(
+    var(--ofs-size-record-main),
+    (
+      100% -
+      var(--ofs-size-record-main-least) -
+      var(--kit-between) -
+      var(--ofs-size-record-side) +
+      var(--ofs-border-width)
+    ) *
+    9999,
+    var(--ofs-size-record-main) +
+    var(--kit-between) +
+    var(--ofs-size-record-side-most)
+  );
+  --kit-before: max(
+    0%,
+    min(
+      (100% - var(--kit-most) + var(--ofs-size-page-bar)) /
+      2,
+      100% -
+      var(--kit-most)
+    )
+  );
+
   display: flex;
+  max-width: var(--kit-most);
   flex-wrap: wrap;
   align-items: flex-start;
   /* The frame's page begins a little lower than the design has the way back. */
-  margin: calc(-1 * var(--ofs-size-nudge)) 0 0;
+  margin: calc(-1 * var(--ofs-size-nudge)) auto 0 var(--kit-before);
   color: var(--ofs-ink-700);
   font: var(--ofs-text-body);
   font-variant-numeric: var(--ofs-numeric-in-place);
-  gap: var(--ofs-space-8) var(--ofs-size-record-columns);
+  gap: var(--ofs-space-8) var(--kit-between);
 }
 
 /* As the design has a record that is not under way: a little lower, the columns further apart. */
 .ofs-record-page:not([data-close]) {
-  margin: 0;
-  column-gap: var(--ofs-space-8);
+  --kit-between: var(--ofs-space-8);
+
+  margin: 0 auto 0 var(--kit-before);
 }
 
 .ofs-record-page-main {
@@ -47,8 +79,25 @@
  * than the page.
  */
 .ofs-record-page[data-window] {
+  --kit-widest: calc(
+    var(--ofs-size-record-main) +
+    var(--ofs-size-record-columns) +
+    var(--ofs-size-record-side-most)
+  );
+
   display: grid;
+  max-width: none;
   height: calc(var(--ofs-size-record-page) + var(--ofs-size-record-foot));
+  /*
+   * It is as wide as the page area, and its columns stand in the middle. What a scrollbar takes at
+   * the end is left at the start too, where there is room for it.
+   */
+  justify-content: center;
+  margin-inline-start: 0;
+  padding-inline-start: max(
+    0%,
+    min(var(--ofs-size-page-bar), 100% - var(--kit-widest))
+  );
   margin-block-end: calc(-1 * var(--ofs-size-record-foot));
   row-gap: 0;
   /* Out to the edge of the frame's page, as its strip and the rings of the facts go. */
@@ -156,6 +205,8 @@
  */
 @container style(--ofs-bar-two: 1) {
   .ofs-record-page[data-window] {
+    --kit-widest: var(--ofs-size-record-main);
+
     grid-template:
       auto minmax(min-content, 1fr) 0 /
       minmax(0, var(--ofs-size-record-main));
@@ -172,6 +223,36 @@
 
 .ofs-record-page-icon {
   stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/*
+ * A document of the record fills the page (`documents.css`): the rest of the page is not shown, and
+ * is there as it was when the document is put back.
+ */
+.ofs-record-page[data-window]:has(.ofs-documents[data-expanded]) {
+  display: flex;
+  box-sizing: border-box;
+  height: var(--ofs-size-record-page);
+  margin: 0;
+  padding: var(--ofs-pad-page-document);
+}
+
+.ofs-record-page:has(.ofs-documents[data-expanded])
+  > :not(.ofs-record-page-main),
+.ofs-record-page-main:has(.ofs-documents[data-expanded]) > :not(.ofs-window) {
+  display: none;
+}
+
+.ofs-record-page-main:has(.ofs-documents[data-expanded]) {
+  max-width: none;
+  padding: 0;
+}
+
+.ofs-record-page-main > .ofs-window:has(> .ofs-documents[data-expanded]) {
+  overflow: hidden;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
 }
 
 /* The way back, the name, its marks. */
@@ -903,16 +984,37 @@ button.ofs-path-step:is(:hover, [data-force="hover"] *, [aria-expanded="true"])
 
 /* Over everything, from one edge of the page to the other. */
 .ofs-record-page-strip {
+  --kit-over: calc(var(--ofs-size-page-room) - 100%);
+  --kit-before: max(
+    0%,
+    min((var(--kit-over) + var(--ofs-size-page-bar)) / 2, var(--kit-over))
+  );
+  --kit-after: calc(var(--kit-over) - var(--kit-before));
+
   display: flex;
   box-sizing: border-box;
   flex-wrap: wrap;
   align-items: center;
-  /* Out to the edges of the frame's page, whose room is a line wider at its start. */
+  /*
+   * Out to the edges of the frame's page, whose room is a line wider at its start, over what is
+   * beside the columns. What it says stands over them.
+   */
   margin-top: calc(var(--ofs-space-6) * -1);
-  margin-right: calc(var(--ofs-border-width) - var(--ofs-space-8));
+  margin-right: calc(
+    var(--ofs-border-width) -
+    var(--ofs-space-8) -
+    var(--kit-after)
+  );
   margin-bottom: var(--ofs-space-6);
-  margin-left: calc(-1 * var(--ofs-space-8) - var(--ofs-border-width));
-  padding: var(--ofs-space-3) var(--ofs-space-8);
+  margin-left: calc(
+    -1 *
+    var(--ofs-space-8) -
+    var(--ofs-border-width) -
+    var(--kit-before)
+  );
+  padding-block: var(--ofs-space-3);
+  padding-inline: calc(var(--ofs-space-8) + var(--kit-before))
+    calc(var(--ofs-space-8) + var(--kit-after));
   border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
   background: var(--ofs-surface-muted);
   gap: var(--ofs-space-3);

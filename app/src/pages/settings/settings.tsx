@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Stack } from "../../kit/layout.tsx";
-import { Settings } from "../../kit/settings.tsx";
+import { Settings, SettingsPage } from "../../kit/settings.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import {
@@ -177,7 +177,7 @@ function Drawn(props: {
   );
 }
 
-export function Page({ factory, rest = HERE }: PageProps) {
+function Whole({ factory, rest = HERE }: PageProps) {
   const { ask } = useServices();
   const query = useQuery(doctorQuery(ask));
   const place = placeAt(rest, groupsShown(useShows()));
@@ -213,3 +213,9 @@ export function Page({ factory, rest = HERE }: PageProps) {
     </Content>
   );
 }
+
+export const Page = (props: PageProps) => (
+  <SettingsPage>
+    <Whole {...props} />
+  </SettingsPage>
+);

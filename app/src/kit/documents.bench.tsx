@@ -4,9 +4,13 @@ import {
   DocumentCanvas,
   DocumentSaid,
   DocumentShown,
+  DocumentSize,
   DocumentSource,
+  DocumentStrip,
   DocumentText,
   DocumentWay,
+  type Expanded,
+  ExpandButton,
   OpenDocument,
 } from "./documents.tsx";
 import { Icon } from "./icon.tsx";
@@ -28,6 +32,17 @@ const actions = (name: string, version = 2) => (
     <DocumentWay href="/workbench" text="Download" about={name} saveAs={name} />
   </>
 );
+
+/** One that fills the page, or that could; a press changes nothing here. */
+const expanded = (on: boolean): Expanded => ({
+  on,
+  region: { current: null },
+  button: { current: null },
+  turn: stay,
+});
+
+/** Too little room for a desktop: it is drawn smaller. */
+const SMALLER = { width: 1280, scale: 0.4 };
 
 const WIDTHS = [
   { value: "phone", label: "Phone" },
@@ -100,7 +115,12 @@ const STATES: readonly BenchState[] = [
         name="design.html"
         safe={SAFE}
         facts="HTML page · version 2 · 11 KB · 56m ago"
-        actions={actions("design.html")}
+        actions={
+          <>
+            {actions("design.html")}
+            <ExpandButton expanded={expanded(false)} about="design.html" />
+          </>
+        }
         tools={tools("desktop", "design")}
         foot={foot("design.html")}
       >
@@ -138,6 +158,42 @@ const STATES: readonly BenchState[] = [
           <DocumentSaid text="Loading…" />
         </DocumentCanvas>
       </DocumentShown>
+    ),
+  },
+  {
+    name: "filling the page, drawn smaller, with the strip beside it",
+    draw: (surface) => (
+      <OpenDocument
+        label={`A document that fills the page, on ${surface}`}
+        onBack={stay}
+        strip={
+          <DocumentStrip
+            label={`Back to the task, on ${surface}`}
+            marks={[
+              { icon: "clock", label: "Timeline", onPress: stay },
+              { icon: "list", label: "Artifacts", onPress: stay },
+              { icon: "info", label: "Metadata", onPress: stay },
+            ]}
+          />
+        }
+      >
+        <DocumentShown
+          name="wide.html"
+          safe={SAFE}
+          facts="HTML page · version 2 · 11 KB · 56m ago"
+          actions={<ExpandButton expanded={expanded(true)} about="wide.html" />}
+          tools={
+            <>
+              {tools("desktop", "design")}
+              <DocumentSize fit={SMALLER} />
+            </>
+          }
+        >
+          <DocumentCanvas width="desktop" fit={SMALLER}>
+            <DocumentSaid text="Loading…" />
+          </DocumentCanvas>
+        </DocumentShown>
+      </OpenDocument>
     ),
   },
   {

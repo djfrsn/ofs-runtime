@@ -155,6 +155,87 @@
   height: var(--ofs-size-documents-phone-high);
 }
 
+/*
+ * A document that fills the page area (`useExpanded`): its frame takes the height its bar leaves,
+ * and beside it is the strip. The bar does not scroll, so the way back is always in sight.
+ */
+.ofs-documents[data-expanded] {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 0;
+  gap: var(--ofs-space-3);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--ofs-size-documents-strip);
+}
+
+.ofs-documents[data-expanded] > .ofs-documents-shown {
+  display: flex;
+  flex-direction: column;
+}
+
+.ofs-documents[data-expanded] > .ofs-documents-shown > * {
+  flex: none;
+}
+
+.ofs-documents[data-expanded] .ofs-documents-foot {
+  display: none;
+}
+
+.ofs-documents[data-expanded]
+  > .ofs-documents-shown
+  > :is(.ofs-documents-canvas, .ofs-documents-text) {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+}
+
+/* The width the page has, drawn smaller where there is less room (`fitOf`). */
+.ofs-documents-canvas[data-fitted] {
+  overflow: auto;
+}
+
+.ofs-documents-canvas[data-fitted] > .ofs-documents-device {
+  width: calc(var(--document-width) * var(--document-scale));
+  max-width: none;
+  flex: none;
+  box-sizing: content-box;
+}
+
+.ofs-documents-canvas[data-fitted] .ofs-documents-frame {
+  width: var(--document-width);
+  height: calc(100% / var(--document-scale));
+  transform: scale(var(--document-scale));
+  transform-origin: 0 0;
+}
+
+.ofs-documents-canvas[data-fitted][data-width="phone"] > .ofs-documents-device {
+  align-self: flex-start;
+}
+
+.ofs-documents-canvas[data-fitted][data-width="phone"] .ofs-documents-frame {
+  height: var(--ofs-size-documents-phone-high);
+}
+
+.ofs-documents-size {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ofs-documents-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+/* A phone has no more room to give; who made the window that narrow since still has the way back. */
+@container style(--ofs-phone: 1) {
+  .ofs-documents:not([data-expanded]) .ofs-documents-expand {
+    display: none;
+  }
+}
+
 /* Under the document: what this version is, and at the end what can be done between versions. */
 .ofs-documents-foot {
   display: flex;

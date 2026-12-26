@@ -7,7 +7,8 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 its heading. It reads the task (`/api/task/<id>`) and the map of the task's factory
 (`/api/factory/<id>`), is drawn when both have answered, and is read again at every event of the
 task; what arrives moves nothing. It has two columns, the left one at most 780 wide and the right one
-300 to 360, 28 apart while the task runs or waits at a gate and 32 apart otherwise.
+300 to 360, 28 apart while the task runs or waits at a gate and 32 apart otherwise. In a wider window
+it stands in the middle of the room beside the sidebar.
 
 The page is as high as the page area, and only [the timeline scrolls](#the-window-of-the-timeline): the
 title, the right column and the box of a reply stay in place. The timeline is at least 320 high: where
@@ -15,7 +16,7 @@ the page area has less room for it the page scrolls too, and the box of a reply,
 stays in sight at its bottom. The Evidence view, and what opens in the
 place of the timeline, scroll in the same place. A right column higher than the page scrolls by itself.
 In a window under 1220 pixels the page has one column, and the right one begins under the box of a
-reply, where the page area scrolls to it.
+reply, where the page area scrolls to it. That column stands in the middle too.
 
 On the left, from top to bottom:
 
@@ -605,7 +606,8 @@ The document that is shown has three parts over and under it. In its bar: its na
 version, its size and when it was attached; then its versions (every one is kept, and an earlier
 one is chosen from the menu, where the bar and the foot then say only its number), **Open in new
 tab**, which opens the document's own address, where the server lets none of its scripts run, and
-**Download**, which saves it under its name (`?download=1`). Under the bar, for an HTML document:
+**Download**, which saves it under its name (`?download=1`); and, for an HTML document, **Expand**
+([below](#a-document-that-fills-the-page)). Under the bar, for an HTML document:
 **Phone**, **Tablet** and **Desktop**, which show the frame 340 pixels wide with a phone's edge
 drawn, 768 pixels wide, or as wide as its place; **Design** and **Source**, the document drawn or
 the text it is written in, in the colours of HTML and never as markup; and at the end the line that
@@ -623,6 +625,29 @@ viewer (*ArtifactDesign*) says the frame has no scripts and no network: scripts 
 says only what holds, that the document cannot reach the page. Its head has the document's kind
 and stage as pills; the page keeps them as one line of text. Its foot names the worker that made a
 version; the task's answer has the stage or the person, and only for the newest.
+
+### A document that fills the page
+
+**Expand**, at the end of the bar of an HTML document, lets it fill the page area; the sidebar and the
+top bar stay. A document opens without it, in the place of the timeline. Which kinds can expand is
+said in one place, `EXPANDABLE` in `app/src/kit/documents.tsx`: HTML alone now, and any other document
+has no such button. Nor has a phone (a window under 640 pixels), where it would gain nothing.
+
+- **The strip** beside it stands for the timeline and the panel. **Timeline** closes the document and
+  goes to the timeline; **Artifacts** and **Metadata** put the document back and open that tab beside
+  it. The focus is then on the tab.
+- **Its size** is said after the choices over it. Phone is 340 pixels, Tablet 768, and Desktop as wide
+  as there is room and never under 1280. Where there is less room than that, the document is laid out
+  at that width and drawn smaller, and the percentage is said: "1638 px", "1280 px · 72%". Source has
+  no size.
+- **The way back** is the same button, now **Shrink**, which is always in sight, and Escape, wherever
+  the focus is on the page; a list that is open takes the first Escape. The page then stands where it
+  stood, each of its parts scrolled as it was, with the focus on **Expand**. A key pressed inside the
+  document stays in its frame, so once a reader has clicked into it the button is the way back.
+- **What a reader did in it** stays: it is the same frame, and is not loaded again. The document may
+  lay itself out anew at its new width, as in any window that changes.
+- **It is not in the address.** A reload or a link shows the document as it opens. The foot, with who
+  made the version, is not shown while it fills the page.
 
 ## The commits and the changed files
 

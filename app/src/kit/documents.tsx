@@ -5,19 +5,157 @@
  * frame), from an address that serves it under a policy of its own
  * (docs/decisions/document-scripts.md); any other document is text.
  */
-import { Fragment, type ReactNode, useEffect, useRef } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Button, IconButton } from "./button.tsx";
 import "./documents.css";
-import { RecordIcon } from "./record-icon.tsx";
+import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import { type Language, useHighlight } from "./syntax.ts";
 import { Pieces } from "./syntax-text.tsx";
+import { Tooltip } from "./tooltip.tsx";
+
+/** The kinds of document that can fill the page. The one place that says it. */
+const EXPANDABLE: ReadonlySet<string> = new Set(["html"]);
+
+export const canExpand = (kind: string): boolean => EXPANDABLE.has(kind);
+
+/** What lies over the page and takes the first Escape for itself. */
+const LIES_OVER = "[role=menu], [role=listbox], [role=dialog]:not(.kit-toast)";
+
+/** A part of the page that was scrolled, and to where. */
+interface Stood {
+  readonly part: Element;
+  readonly top: number;
+  readonly left: number;
+}
+
+/** What is scrolled around the document: a part that is not shown for a while forgets it. */
+function scrolledAround(shown: Element): readonly Stood[] {
+  const page = shown.closest("main") ?? shown;
+  return [page, ...page.querySelectorAll("*")]
+    .filter(
+      (part) =>
+        (part.scrollTop !== 0 || part.scrollLeft !== 0) &&
+        part.closest(".ofs-documents-shown") === null,
+    )
+    .map((part) => ({ part, top: part.scrollTop, left: part.scrollLeft }));
+}
+
+export interface Expanded {
+  readonly on: boolean;
+  /** Of the region the document is in. */
+  readonly region: RefObject<HTMLElement | null>;
+  /** Of the button that expands it and puts it back. */
+  readonly button: RefObject<HTMLButtonElement | null>;
+  readonly turn: (on: boolean) => void;
+}
+
+/**
+ * Whether the open document fills the page area. Escape puts it back, wherever the focus is on the
+ * page; a key pressed inside the document's frame stays there. When it is put back the page stands
+ * where it stood, with the focus on the button.
+ */
+export function useExpanded(): Expanded {
+  const [on, setOn] = useState(false);
+  const region = useRef<HTMLElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const stood = useRef<readonly Stood[]>(undefined);
+  const turn = (next: boolean) => {
+    if (next && region.current !== null)
+      stood.current = scrolledAround(region.current);
+    setOn(next);
+  };
+  useLayoutEffect(() => {
+    if (on || stood.current === undefined) return;
+    for (const { part, top, left } of stood.current) {
+      part.scrollTop = top;
+      part.scrollLeft = left;
+    }
+    stood.current = undefined;
+    button.current?.focus({ preventScroll: true });
+  }, [on]);
+  useEffect(() => {
+    if (!on) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      if (event.target instanceof Element && event.target.closest(".kit-toast"))
+        return;
+      if (document.querySelector(LIES_OVER) === null) setOn(false);
+    };
+    // On its way down: what lies over the page is still there to be seen.
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [on]);
+  return { on, region, button, turn };
+}
+
+/** The button that lets a document fill the page, and then puts it back. */
+export const ExpandButton = (props: {
+  readonly expanded: Expanded;
+  /** The document's name. */
+  readonly about: string;
+}) => {
+  const { on, button, turn } = props.expanded;
+  return (
+    <span className="ofs-documents-expand">
+      <Button
+        ref={button}
+        size="small"
+        title={on ? "Shrink (Esc)" : undefined}
+        onClick={() => turn(!on)}
+      >
+        <RecordIcon name={on ? "shrink" : "expand"} />
+        {on ? "Shrink" : "Expand"}
+        <span className="kit-spoken">: {props.about}</span>
+      </Button>
+    </span>
+  );
+};
+
+interface StripMark {
+  readonly icon: RecordIconName;
+  readonly label: string;
+  readonly onPress: () => void;
+}
+
+/** Beside a document that fills the page: a mark for each part of the page it took the place of. */
+export const DocumentStrip = (props: {
+  readonly label: string;
+  readonly marks: readonly StripMark[];
+}) => (
+  <nav className="ofs-documents-strip" aria-label={props.label}>
+    {props.marks.map(({ icon, label, onPress }) => (
+      <Tooltip key={label} text={label}>
+        <IconButton
+          framed
+          label={label}
+          icon={<RecordIcon name={icon} />}
+          onClick={onPress}
+        />
+      </Tooltip>
+    ))}
+  </nav>
+);
 
 /** A document that is open in the place of the timeline, and over it the way back to the task. */
 export function OpenDocument(props: {
   /** The accessible name of the region it is in. */
   readonly label: string;
   readonly onBack: () => void;
+  /** It fills the page, with this strip beside it: the way back to the task is then in the strip. */
+  readonly strip?: ReactNode;
+  readonly region?: RefObject<HTMLElement | null>;
   readonly children: ReactNode;
 }) {
+  const expanded = props.strip !== undefined;
   const back = useRef<HTMLButtonElement>(null);
   // Chosen from a list that stands below the page on a phone: what was opened comes into view.
   // The braces matter: a browser may answer the call with a promise, which is no clean-up.
@@ -25,17 +163,25 @@ export function OpenDocument(props: {
     void back.current?.scrollIntoView({ block: "nearest" });
   }, []);
   return (
-    <section className="ofs-documents" aria-label={props.label}>
-      <button
-        ref={back}
-        type="button"
-        className="ofs-documents-back"
-        onClick={props.onBack}
-      >
-        <RecordIcon name="back" />
-        Back to task
-      </button>
+    <section
+      ref={props.region}
+      className="ofs-documents"
+      aria-label={props.label}
+      data-expanded={expanded ? true : undefined}
+    >
+      {!expanded && (
+        <button
+          ref={back}
+          type="button"
+          className="ofs-documents-back"
+          onClick={props.onBack}
+        >
+          <RecordIcon name="back" />
+          Back to task
+        </button>
+      )}
       {props.children}
+      {props.strip}
     </section>
   );
 }
@@ -119,15 +265,101 @@ export const DocumentWay = (props: {
 /** How wide the document is shown: as on a phone, on a tablet, or as wide as there is room. */
 export type DocumentWidth = "phone" | "tablet" | "desktop";
 
-/** What an HTML document stands on, at the width that is chosen; a phone has its edge drawn. */
-export const DocumentCanvas = (props: {
-  readonly width: DocumentWidth;
-  readonly children: ReactNode;
-}) => (
-  <div className="ofs-documents-canvas" data-width={props.width}>
-    <div className="ofs-documents-device">{props.children}</div>
-  </div>
+/**
+ * The widths of a document that fills the page, in pixels; a desktop is as wide as there is room,
+ * and no narrower than this. The first two are also the most of one that does not
+ * (`tokens/parts/documents.css`).
+ */
+const WIDE = {
+  phone: 340,
+  tablet: 768,
+  desktop: 1280,
+} satisfies Record<DocumentWidth, number>;
+
+/** How wide the document is laid out, and how much smaller it is drawn. */
+export interface DocumentFit {
+  readonly width: number;
+  readonly scale: number;
+}
+
+/** What fits in `room` pixels; undefined until the room was measured. */
+export function fitOf(
+  kind: DocumentWidth,
+  room: number,
+): DocumentFit | undefined {
+  if (room <= 0) return undefined;
+  const width = kind === "desktop" ? Math.max(WIDE.desktop, room) : WIDE[kind];
+  return { width, scale: Math.min(1, room / width) };
+}
+
+/** `1638 px`, or `1280 px · 72%` where it is drawn smaller. */
+function fitText({ width, scale }: DocumentFit): string {
+  if (scale === 1) return `${width} px`;
+  return `${width} px · ${Math.min(99, Math.round(scale * 100))}%`;
+}
+
+/** The size a document that fills the page is shown at, among its tools. */
+export const DocumentSize = (props: { readonly fit: DocumentFit }) => (
+  <span className="ofs-documents-size">{fitText(props.fit)}</span>
 );
+
+/** The width a document can have on its canvas: without the room and the edge around it. */
+function roomIn(canvas: HTMLElement): number {
+  const { paddingLeft, paddingRight } = getComputedStyle(canvas);
+  const device = canvas.firstElementChild;
+  const edge =
+    device instanceof HTMLElement ? device.offsetWidth - device.clientWidth : 0;
+  const around =
+    (parseFloat(paddingLeft) || 0) + (parseFloat(paddingRight) || 0);
+  return canvas.clientWidth - around - edge;
+}
+
+/** The custom properties `documents.css` reads of a document that is fitted. */
+interface Fitted extends CSSProperties {
+  readonly "--document-width": string;
+  readonly "--document-scale": number;
+}
+
+const fitted = ({ width, scale }: DocumentFit): Fitted => ({
+  "--document-width": `${width}px`,
+  "--document-scale": scale,
+});
+
+/**
+ * What an HTML document stands on, at the width that is chosen; a phone has its edge drawn. One that
+ * fills the page says its room (`onRoom`) and is given what fits in it.
+ */
+export function DocumentCanvas(props: {
+  readonly width: DocumentWidth;
+  readonly fit?: DocumentFit | undefined;
+  /** Told at once and at every change, while it is given. */
+  readonly onRoom?: ((room: number) => void) | undefined;
+  readonly children: ReactNode;
+}) {
+  const { width, fit, onRoom } = props;
+  const canvas = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = canvas.current;
+    if (box === null || onRoom === undefined) return;
+    const measure = () => onRoom(roomIn(box));
+    measure();
+    if (!("ResizeObserver" in window)) return;
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(box);
+    return () => sizes.disconnect();
+  }, [onRoom, width]);
+  return (
+    <div
+      ref={canvas}
+      className="ofs-documents-canvas"
+      data-width={width}
+      data-fitted={fit === undefined ? undefined : true}
+      style={fit && fitted(fit)}
+    >
+      <div className="ofs-documents-device">{props.children}</div>
+    </div>
+  );
+}
 
 /**
  * An HTML page in a frame. A task's document lets its own scripts run and gets nothing else

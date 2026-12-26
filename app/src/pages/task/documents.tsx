@@ -4,26 +4,36 @@
  * (`/api/task/<id>/document/<name>`, which the server answers under the document's own policy), and
  * Markdown and plain text are read as text. An HTML document is shown at the width of a phone, of a
  * tablet or of its place, as it is drawn or as it is written; every document has its versions, a
- * tab of its own and a file to save.
+ * tab of its own and a file to save. An HTML document can fill the page area; the timeline and the
+ * panel are then a strip of marks that lead back to them.
  */
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "../../kit/button.tsx";
 import {
+  canExpand,
   DocumentCanvas,
   DocumentFrame,
   DocumentSaid,
   DocumentShown,
+  DocumentSize,
   DocumentSource,
+  DocumentStrip,
   DocumentText,
   DocumentWay,
   type DocumentWidth,
+  ExpandButton,
+  type Expanded,
+  fitOf,
   OpenDocument,
+  useExpanded,
 } from "../../kit/documents.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Segments } from "../../kit/list-bar.tsx";
 import { Menu } from "../../kit/menu.tsx";
+import { focusTab } from "../../kit/record.tsx";
 import { useDocumentText, versionPath } from "./document-text.ts";
-import { usualSide, useTaskPlace } from "./place.ts";
+import { sideOf, type TaskSide, usualSide, useTaskPlace } from "./place.ts";
 import type { DocumentData, TaskData } from "./reads.ts";
 import { ago } from "./words.ts";
 import { StageName } from "../../kit/stage-name.tsx";
@@ -160,11 +170,16 @@ function Shown(props: {
   readonly task: string;
   readonly document: DocumentData;
   readonly now: string;
+  /** What lets it fill the page, for a kind that can. */
+  readonly expanded: Expanded | undefined;
 }) {
-  const { task, document, now } = props;
+  const { task, document, now, expanded } = props;
   const [version, setVersion] = useState(document.version);
   const [width, setWidth] = useState<DocumentWidth>("desktop");
   const [way, setWay] = useState("design");
+  const [room, setRoom] = useState(0);
+  const fills = expanded?.on === true;
+  const fit = fills ? fitOf(width, room) : undefined;
   const html = document.kind === "html";
   const path = versionPath(task, document.name, version);
   return (
@@ -190,6 +205,9 @@ function Shown(props: {
             about={document.name}
             saveAs={document.name}
           />
+          {expanded !== undefined && (
+            <ExpandButton expanded={expanded} about={document.name} />
+          )}
         </>
       }
       tools={
@@ -212,13 +230,20 @@ function Shown(props: {
               value={way}
               onChange={setWay}
             />
+            {fit !== undefined && way === "design" && (
+              <DocumentSize fit={fit} />
+            )}
           </>
         ) : undefined
       }
       foot={<Foot document={document} version={version} now={now} />}
     >
       {html && way === "design" ? (
-        <DocumentCanvas width={width}>
+        <DocumentCanvas
+          width={width}
+          fit={fit}
+          onRoom={fills ? setRoom : undefined}
+        >
           <DocumentFrame
             key={path}
             title={document.title === "" ? document.name : document.title}
@@ -240,13 +265,55 @@ export function DocumentView(props: {
   readonly now: string;
 }) {
   const { task, name, now } = props;
-  const [, go] = useTaskPlace(task.factory.id, task.id, usualSide(task));
+  const usual = usualSide(task);
+  const [place, go] = useTaskPlace(task.factory.id, task.id, usual);
   const shown = task.documents?.find((one) => one.name === name);
+  const expanded = useExpanded();
+  const expands = shown !== undefined && canExpand(shown.kind);
+  /** Leads back to a part of the page: it is drawn, and its tab has the focus. */
+  const lead = (part: "main" | "side", to: () => void) => {
+    const record = expanded.region.current?.closest(".ofs-record-page");
+    flushSync(() => {
+      expanded.turn(false);
+      to();
+    });
+    if (record) focusTab(record, part);
+  };
+  const toSide = (side: TaskSide) =>
+    lead("side", () => {
+      if (side !== sideOf(place, usual))
+        go({ view: place.view, doc: place.doc, side });
+    });
   return (
     <OpenDocument
       label="Document"
       key={name}
       onBack={() => go({ view: "timeline" })}
+      region={expanded.region}
+      strip={
+        expands && expanded.on ? (
+          <DocumentStrip
+            label="Back to the task"
+            marks={[
+              {
+                icon: "clock",
+                label: "Timeline",
+                onPress: () => lead("main", () => go({ view: "timeline" })),
+              },
+              {
+                icon: "list",
+                label: "Artifacts",
+                onPress: () => toSide("artifacts"),
+              },
+              {
+                icon: "info",
+                label: "Metadata",
+                onPress: () => toSide("metadata"),
+              },
+            ]}
+          />
+        ) : undefined
+      }
     >
       {shown === undefined ? (
         <DocumentSaid text={`This task has no document named ${name}.`} />
@@ -256,6 +323,7 @@ export function DocumentView(props: {
           task={task.id}
           document={shown}
           now={now}
+          expanded={expands ? expanded : undefined}
         />
       )}
     </OpenDocument>

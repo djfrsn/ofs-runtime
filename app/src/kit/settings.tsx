@@ -27,6 +27,11 @@ interface NavItem {
   readonly current?: boolean;
 }
 
+/** Around the whole page, with its title and its tabs: it stands in the middle of a wide window. */
+export const SettingsPage = (props: { readonly children: ReactNode }) => (
+  <div className="ofs-set-page">{props.children}</div>
+);
+
 /** The sections, and beside them the way to each. */
 export const Settings = (props: {
   /** What the sections are of: over the list of them. */
