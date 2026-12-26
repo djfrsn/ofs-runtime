@@ -158,6 +158,7 @@ groups:
     title: Each tested version is released by itself
     after:
     - X-merge-then-test
+    done: true
   - key: X-deploys
     title: The newest release is put to work by itself, and taken back when it is not healthy
     after:
