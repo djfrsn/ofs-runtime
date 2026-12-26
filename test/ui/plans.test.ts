@@ -4,20 +4,20 @@
  * and a real store (`plans-home.ts`).
  */
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { get } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlansResponse } from "../../src/ui/server/plans/types.js";
-import type { Room } from "../app/act-helpers.js";
 import { gitIn, useTemp } from "../runtime/helpers.js";
 import {
   COMPLETED,
   commit,
   FIRST,
+  listen,
   planned as plannedIn,
   pulled,
   PULLS,
   SECOND,
+  soon,
 } from "./plans-home.js";
 
 const temp = useTemp();
@@ -25,24 +25,6 @@ afterEach(() => vi.unstubAllEnvs());
 
 const planned = (plans?: Record<string, string>) =>
   plannedIn(temp("plans"), plans);
-
-/** The live stream of the room, and all it has said. */
-function listen({ port }: Room) {
-  const heard = { text: "" };
-  const stream = get({ host: "127.0.0.1", port, path: "/api/live" }, (res) => {
-    res.setEncoding("utf8");
-    res.on("data", (chunk: string) => {
-      heard.text += chunk;
-    });
-  });
-  // The test ends the stream itself.
-  stream.on("error", () => undefined);
-  return { heard, stream };
-}
-
-/** Until it holds. */
-const soon = (check: () => void) =>
-  vi.waitFor(check, { timeout: 20_000, interval: 10 });
 
 /** Every task of an answer by its key. */
 const byKey = ({ plans }: PlansResponse) =>

@@ -239,6 +239,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs bench <suite>`, `bench list`, `show`, `now`, `cancel`, `report` | Queues a benchmark that compares configurations; `ofs start` runs it where tasks leave room. For a person. |
 | `ofs bench candidate`, `check`, `tasks`, `accept`, `leave-out` | Turns a finished task into a benchmark task and checks it; a comparison takes only tasks that passed. Accepting one is for a person. |
 | `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
+| `ofs queue <command>` | The tasks that are planned and not started, each with its request, criteria and documents: lanes, the Backlog and drafts. Starts nothing. |
 | `ofs complaints [<group>]` | What agents said slowed them down, similar complaints as one group, the worst first. Reads only. |
 | `ofs complaints fix <group>`, `dismiss <group>`, `take-out <complaint>` | Starts one task that fixes a group, puts it away until a new complaint comes in, or takes one complaint out of its group. For a person. |
 | `ofs reviews` | How long a factory's reviews take, what they cost, what they find and how often approved work was sent back, by reviewer model and risk tier. Reads only. |
@@ -584,6 +585,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): its page, numbers, acting and security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
 | [`docs/complaints.md`](docs/complaints.md) | `ofs complaints`: what slowed agents down, how it is grouped and what that misses, dismissing a group and starting its fix |
+| [`docs/queue.md`](docs/queue.md) | The queue: planned tasks in lanes, the Backlog and drafts, what a change does to the order, and bringing in plans kept as files |
 | [`docs/plugins.md`](docs/plugins.md) | Plugins: writing, installing, enabling and checking one, the protocol, and what is not built yet |
 | [`docs/dogfood.md`](docs/dogfood.md) | This repository changed through its own factory: the rules in force, how many tasks at once, failed tasks with cause and fix |
 | [`docs/principles.md`](docs/principles.md) | What the project is trying to be, in three parts, and what every feature is designed and reviewed against |

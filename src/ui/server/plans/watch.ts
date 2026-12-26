@@ -1,6 +1,6 @@
 /**
- * Tells when the plans of a factory, or what landed of them, changed in its checkout: the commits
- * the two branches name are read at every look and compared with the last.
+ * Tells when the plans of a factory, or what landed of them, changed: the commits the two branches
+ * of its checkout name and the version of its queue are read at every look and compared with the last.
  */
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { unlinkedFolder } from "../../../registry/git.js";
@@ -28,15 +28,19 @@ export class PlansWatch {
         void this.lookAt(entry);
   }
 
-  private async lookAt({ id, path }: RegisteredFactory): Promise<void> {
+  private async lookAt(entry: RegisteredFactory): Promise<void> {
+    const { id, path } = entry;
     this.resting.set(id, Infinity);
     let rest = 0;
     try {
+      const queue = this.ctx.home.storeOrNone(entry)?.queue.version() ?? 0;
       const folder = unlinkedFolder(path);
-      if (folder === undefined) return;
-      const { tips, asked } = await readTips(folder);
+      const { tips, asked } =
+        folder === undefined
+          ? { tips: undefined, asked: false }
+          : await readTips(folder);
       if (asked) rest = ASK_GIT_MS;
-      const now = `${tips?.plans} ${tips?.landed}`;
+      const now = `${tips?.plans} ${tips?.landed} ${queue}`;
       const last = this.seen.get(id);
       this.seen.set(id, now);
       if (last !== undefined && last !== now) this.changed(id);

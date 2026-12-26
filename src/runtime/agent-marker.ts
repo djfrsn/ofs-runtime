@@ -78,3 +78,20 @@ export function agentActor(
   if (startedForTask(env)) actor.ofTask = true;
   return actor;
 }
+
+/** The variables in which a coding agent names its session, as seen in its shell. */
+const SESSION_IDS = [
+  "CLAUDE_CODE_SESSION_ID",
+  "CODEX_THREAD_ID",
+  "OFS_TASK_ID",
+];
+
+/**
+ * The session of the agent that runs this command; undefined when a person does. Agents that give
+ * no name of theirs count as one session.
+ */
+export function agentSession(env: NodeJS.ProcessEnv): string | undefined {
+  if (sessionMarker(env) === undefined) return undefined;
+  const id = SESSION_IDS.map((name) => env[name]).find(Boolean);
+  return id ?? "agent";
+}

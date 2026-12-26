@@ -3610,3 +3610,82 @@ the factory's records do not name one session.
 
 The old spelling of the script, for one version: it takes the same arguments, does the same and says
 what to write.
+
+## The queue
+
+### `ofs queue <command> [--factory F] [--json] [--from <version>]`
+
+The tasks that are planned and not started: in lanes, in the Backlog and in drafts. What each of these
+is, and what a change does to the order, is in [`queue.md`](queue.md). Nothing here starts a task.
+
+```console
+$ ofs queue lane add Search
+added the lane Search (change 1)
+version 1
+$ ofs queue add X-help --title "The help page"
+added X-help to Search (change 2)
+version 2
+$ ofs queue add X-index --title "Build the index"
+added X-index to Search (change 3)
+version 3
+$ ofs queue add X-page --title "The page of results" --after X-index
+added X-page to Search (change 4)
+version 4
+$ ofs queue move X-page --top
+moved X-page to the top of Search, with X-index (change 5)
+order now: X-index, X-page, X-help
+version 5
+$ ofs queue list
+queue of shop-factory, version 5
+2 slots: 2 for tasks, 0 for benchmarks, 0 for automations, 0 for repairs
+
+Search  2 slots
+  X-index  Build the index  (needs details)
+  X-page  The page of results  (needs details, waits for X-index)
+  X-help  The help page  (needs details)
+
+Backlog
+  empty
+```
+
+| Command | What it does |
+| --- | --- |
+| `list` | The lanes, the Backlog and the drafts. `--json` has every task in full |
+| `show <key> [--document <name>]` | One task in full, or the text of one of its documents |
+| `add <key> --title <text>` | Adds a task to the end of `--lane <lane>`, to its `--front`, or to the `--backlog` |
+| `set <key>` | Changes what the options name, and nothing else |
+| `attach <key> <file...>`, `detach <key> <name>` | Attaches documents, or takes one away. One of the same name is replaced |
+| `move <key...>` | Moves tasks together: `--top`, `--up`, `--down`, `--end`, `--before <key>`, `--lane <lane> [--front]`, `--queue [--front]` (the only lane, or the queue without lanes) or `--backlog` |
+| `drop <key>` | Decides against a queued task, or removes one from its draft |
+| `restore <key>` | Brings back a task removed from its draft, or gives a changed one the text it had |
+| `pause [<key>]`, `resume [<key>]` | The whole queue, a lane (`--lane <lane>`) or a task |
+| `lane add <name>`, `rename <lane> <name>`, `delete <lane>`, `order <lane...>` | The lanes. `order` names each once |
+| `lane slots <lane> <number>` | Gives a lane so many slots; the others share the rest |
+| `slots <what> <number>` | `total`, `benchmarks`, `automations` or `repairs` |
+| `draft new <name> [--about <text>]`, `rename <draft> <name>`, `show <draft>` | Makes a draft, names it anew, shows it with what is new, changed and removed |
+| `draft add <draft> <key> --title <text>` | Adds a task to a draft. `set`, `attach`, `move` and `drop` work on it as on any other |
+| `draft commit <draft> [--lane <lane>] [--front]` | Puts its tasks in a lane, in their order, and closes it |
+| `draft discard <draft>` | Deletes a draft with its tasks |
+| `draft done <draft>` | An agent says that it is done writing |
+| `draft seen <draft>` | Marks what is new, changed and removed as seen |
+| `history [<key>] [--limit <number>]` | Every change, or those of what a task says and where it stands, with who, when, and what each field was before and after: the newest 30, `0` for all |
+| `undo <change>` | Takes back a commit, a move, a removed task, a deleted lane or a discarded draft, once |
+| `import [--from-branch] [--requests <folder>]` | [Brings in plans kept as files](queue.md#bringing-in-plans-kept-as-files) |
+| `export` | The queue as YAML, for a copy in git. Nothing reads it back |
+
+`add`, `set` and `draft add` take `--request <text>` or `--request-file <file>`, `--criteria <file>` (read
+as `ofs run` reads it), `--after <key>`, `--files <path>`, `--branch <name>`,
+`--on <machine>`, `--feature <label>` and `--note <text>`; `add` and `draft add` also `--attach <file>`.
+`--after`, `--files` and `--attach` may be given several times. With `set`, an empty text empties the
+field, and `--after` and `--files` give the whole list anew. `<key>` is the ticket the task will have.
+
+**A person and an agent may use every command**, and the history says which of them it was; `draft
+done` alone is an agent's. A person may leave out `--from`. An agent gives it with every write but
+`draft new`, `draft done`, `draft seen` and `import`: it is the version its last read or write printed. When
+the queue was changed since, the command names each change, writes nothing and exits with 2.
+
+Each command writes everything at once, so one that is stopped has written all of it or nothing. A
+command that finds everything so already records nothing and says so. An `add` that is run twice is
+refused the second time, since the key is there. A refusal exits with 2.
+`--json` prints for a write its `version`, `change` (`null` when nothing was recorded), `summary`, the
+tasks that `moved` along, `notes` and, for a move and a commit, the `order` of the place.

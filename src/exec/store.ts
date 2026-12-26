@@ -51,6 +51,7 @@ import type {
 } from "./poll-types.js";
 import { projectEvent } from "./projection.js";
 import type { Position } from "./position.js";
+import { QUEUE_RECORD_TABLES, QueueRecord } from "./queue-record.js";
 import type { GateState, TaskState } from "./rebuild.js";
 import type { TaskResolution } from "./resolution.js";
 
@@ -481,6 +482,8 @@ export class Store {
   readonly automations: AutomationState;
   /** What was said of the commits of this factory (`commit-marks.ts`). */
   readonly commitMarks: CommitMarks;
+  /** The tasks that are planned and not started, and every change of them (`queue-record.ts`). */
+  readonly queue: QueueRecord;
   /** The agents of this machine that are at a usage limit (`agent-limits.ts`). */
   readonly agentLimits: AgentLimits;
   readonly now: () => number;
@@ -505,6 +508,7 @@ export class Store {
     this.readOnly = readOnly;
     this.automations = new AutomationState(db, () => this.assertWritable());
     this.commitMarks = new CommitMarks(db, () => this.assertWritable());
+    this.queue = new QueueRecord(db, () => this.assertWritable());
     const machine = join(paths.home, "runtime.db");
     this.agentLimits = new AgentLimits(machine, { now, readOnly });
     this.sessions = {
@@ -542,6 +546,7 @@ export class Store {
       db.exec(POLL_TABLES);
       db.exec(AUTOMATION_TABLES);
       db.exec(COMMIT_MARK_TABLE);
+      db.exec(QUEUE_RECORD_TABLES);
       if (seedRefusals) store.seedRefusals();
       store.checkIdentity(factory.name);
     } catch (error) {

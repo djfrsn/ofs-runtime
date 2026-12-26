@@ -260,7 +260,8 @@ the address. An old address of the tasks that names no factory leads to
 ## The plans
 
 A factory whose repository has [the plan kept as files](../ui.md#the-plan-kept-as-files) has two tabs over
-the page: **Tasks**, and **Plans** at `/<factory>/tasks?tab=plans`. Without a branch of plans there are no
+the page: **Tasks**, and **Plans** at `/<factory>/tasks?tab=plans`. So has one whose [queue](../queue.md#reading-it)
+holds a task or a lane; the tab then shows the queue and not the files. Without either there are no
 tabs, and that address shows the list of tasks. This browser remembers that a factory has plans
 (`ofs-app-plans/<factory>` in its storage), so the tabs have their place before the answer comes.
 The page asks `GET /api/factory/<id>/plans` and takes the order, the state of each task and the counts from it.

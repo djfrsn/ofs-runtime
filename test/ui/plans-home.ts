@@ -3,8 +3,9 @@
  * control room over it: what the tests of `GET /api/factory/<id>/plans` read.
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { get } from "node:http";
 import { join } from "node:path";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import type { NewEvent } from "../../src/exec/events.js";
 import { rootRunId } from "../../src/exec/ids.js";
 import { registerFactory } from "../../src/registry/registry.js";
@@ -106,6 +107,24 @@ export function commit(
   }
   gitIn(remote, "commit", "-q", "--allow-empty", "-m", message);
 }
+
+/** The live stream of the room, and all it has said. */
+export function listen({ port }: Room) {
+  const heard = { text: "" };
+  const stream = get({ host: "127.0.0.1", port, path: "/api/live" }, (res) => {
+    res.setEncoding("utf8");
+    res.on("data", (chunk: string) => {
+      heard.text += chunk;
+    });
+  });
+  // The test ends the stream itself.
+  stream.on("error", () => undefined);
+  return { heard, stream };
+}
+
+/** Until it holds. */
+export const soon = (check: () => void) =>
+  vi.waitFor(check, { timeout: 20_000, interval: 10 });
 
 /** A factory in a folder of a checkout of `remote`, and the control room over it. */
 export async function planned(dir: string, plans?: Files, order?: string) {

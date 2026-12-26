@@ -26,8 +26,9 @@ export const OFFLINE = {
 const TIMEOUT_MS = 15_000;
 
 /** The commits a plan and the state of its tasks are read at. */
-interface Tips {
-  plans: string;
+export interface Tips {
+  /** The tip of the branch `plans`; absent when the repository has none. */
+  plans?: string;
   /** The tip of the default branch; absent when the checkout has no copy of it. */
   landed?: string;
 }
@@ -39,7 +40,6 @@ function inFiles(folder: string): Map<string, string> | undefined {
     const known = readRef(folder, ref);
     if (known === undefined) return undefined;
     if (known.id !== undefined) ids.set(ref, known.id);
-    else if (ref === PLANS_REF) break;
   }
   return ids;
 }
@@ -59,19 +59,15 @@ async function byGit(folder: string): Promise<Map<string, string>> {
   return ids;
 }
 
-/**
- * `tips` is absent when the repository has no branch `plans`, or there is no repository. `asked`:
- * git had to be started for it.
- */
+/** Both are absent when there is no repository. `asked`: git had to be started for it. */
 export async function readTips(
   folder: string,
-): Promise<{ tips?: Tips; asked: boolean }> {
+): Promise<{ tips: Tips; asked: boolean }> {
   const known = inFiles(folder);
   const ids = known ?? (await byGit(folder));
   const asked = known === undefined;
-  const plans = ids.get(PLANS_REF);
-  if (plans === undefined) return { asked };
-  const tips: Tips = { plans };
+  const tips: Tips = {};
+  setIf(tips, "plans", ids.get(PLANS_REF));
   const landed = DEFAULT_REFS.find((ref) => ids.has(ref));
   if (landed !== undefined) setIf(tips, "landed", ids.get(landed));
   return { tips, asked };

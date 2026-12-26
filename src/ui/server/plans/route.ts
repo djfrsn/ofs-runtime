@@ -1,13 +1,15 @@
 /**
- *   GET /api/factory/<id>/plans   the plans kept as files on the branch `plans` of the factory's
- *                                 repository, with how far each task is, and the order of work
+ *   GET /api/factory/<id>/plans   the plans, with how far each task is, and the order of work: from
+ *                                 the factory's queue once that holds any (`src/queue/plans.ts`),
+ *                                 else from the files on the branch `plans` of its repository
  *
- * It stands in until the runtime plans by itself, and is kept easy to remove: docs/ui.md, "The plan
- * kept as files", says what is outside this folder.
+ * The files stand in until every plan is in the queue, and are kept easy to remove: docs/ui.md, "The
+ * plan kept as files", says what is outside this folder.
  */
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { unlinkedFolder } from "../../../registry/git.js";
 import { isTerminalStatus } from "../../../numbers/index.js";
+import { plansInQueue } from "../../../queue/plans.js";
 import { taskHolds } from "../../../runtime/records.js";
 import {
   type Asked,
@@ -20,7 +22,7 @@ import type { UiContext } from "../context.js";
 import { HttpError, refuseOtherSites } from "../http.js";
 import type { Route } from "../routes.js";
 import { type Landed, NOTHING_LANDED, readLanded } from "./landed.js";
-import { type PlanFiles, readPlans, readTips } from "./read.js";
+import { type PlanFiles, readPlans, readTips, type Tips } from "./read.js";
 import type { OpenState, PlansResponse } from "./types.js";
 import { machinesOf, planViews, queueOf, type TaskHere } from "./view.js";
 
@@ -100,26 +102,55 @@ function tasksHere(
   return here;
 }
 
-async function plans(ctx: UiContext, id: string): Promise<PlansResponse> {
+export function factoryNamed(ctx: UiContext, id: string): RegisteredFactory {
   const entry = ctx.home.registered().find((one) => one.id === id);
   if (entry === undefined) throw new HttpError(404, "no such factory");
+  return entry;
+}
+
+/** What landed of a factory's work, and the plans' own commit. */
+export async function landedOf(
+  ctx: UiContext,
+  entry: RegisteredFactory,
+): Promise<{ folder?: string; tips: Tips; landed: Landed }> {
+  // The checkout may not hold the factory's folder, when its files are read from a branch.
+  const folder = unlinkedFolder(entry.path);
+  if (folder === undefined) return { tips: {}, landed: NOTHING_LANDED };
+  const { tips } = await readTips(folder);
+  const tip = tips.landed;
+  const landed =
+    tip === undefined
+      ? NOTHING_LANDED
+      : await keptOf(ctx, entry.id).landed.get(tip, () =>
+          readLanded(folder, tip),
+        );
+  return { folder, tips, landed };
+}
+
+/** The plans the factory's queue holds, else those of the branch; undefined for none. */
+async function filesOf(
+  ctx: UiContext,
+  entry: RegisteredFactory,
+  { folder, tips }: Awaited<ReturnType<typeof landedOf>>,
+): Promise<PlanFiles | undefined> {
+  const queued = plansInQueue(ctx.home.storeOrNone(entry));
+  if (queued !== undefined) return queued;
+  const commit = tips.plans;
+  if (folder === undefined || commit === undefined) return undefined;
+  return keptOf(ctx, entry.id).files.get(commit, () =>
+    readPlans(folder, commit),
+  );
+}
+
+async function plans(ctx: UiContext, id: string): Promise<PlansResponse> {
+  const entry = factoryNamed(ctx, id);
   const answer = {
     now: ctx.nowIso(),
     factory: { id: entry.id, name: entry.name },
   };
-  // The checkout may not hold the factory's folder, when its files are read from a branch.
-  const folder = unlinkedFolder(entry.path);
-  const { tips } = folder === undefined ? {} : await readTips(folder);
-  if (folder === undefined || tips === undefined)
-    return { ...answer, plans: null, unread: [] };
-  const { files, landed } = keptOf(ctx, entry.id);
-  const tip = tips.landed;
-  const [found, done] = await Promise.all([
-    files.get(tips.plans, () => readPlans(folder, tips.plans)),
-    tip === undefined
-      ? NOTHING_LANDED
-      : landed.get(tip, () => readLanded(folder, tip)),
-  ]);
+  const known = await landedOf(ctx, entry);
+  const found = await filesOf(ctx, entry, known);
+  if (found === undefined) return { ...answer, plans: null, unread: [] };
   const { order } = found;
   const lanes = order !== undefined && "lanes" in order ? order.lanes : [];
   const moment = momentOf(ctx);
@@ -127,7 +158,7 @@ async function plans(ctx: UiContext, id: string): Promise<PlansResponse> {
   const response: PlansResponse = {
     ...answer,
     plans: planViews(found.plans, {
-      landed: done,
+      landed: known.landed,
       here,
       on: machinesOf(lanes),
     }),

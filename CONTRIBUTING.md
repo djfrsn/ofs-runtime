@@ -81,6 +81,7 @@ By name; the row of a new folder goes in its place, not at the end.
 | `src/measure` | Scorers and benchmarks |
 | `src/plugins` | The host of runtime plugins, and the SDK a plugin imports ([`docs/plugins.md`](docs/plugins.md)) |
 | `src/published` | The published events: what a plugin may see of a task ([`docs/published-events.md`](docs/published-events.md)) |
+| `src/queue` | The queue: planned tasks in lanes, the Backlog and drafts, how it is written and read ([`docs/queue.md`](docs/queue.md)) |
 | `src/registry`, `src/runtime` | The machine config, factory selection, the runtime assembly |
 | `src/ui` | The control room's reading API (`src/ui/server`), and the fixture home its tests read (`src/ui/fixture`) |
 

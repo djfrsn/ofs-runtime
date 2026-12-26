@@ -431,12 +431,13 @@ is not registered is a 404. No page shows it yet.
 
 ### The plan kept as files
 
-A person can keep a plan as files until the runtime plans by itself: `plans/*.yaml` on a branch
+The tab Plans reads [the queue](queue.md#reading-it) once that holds a task or a lane, and then none of
+the files below. Until then a person can keep a plan as files: `plans/*.yaml` on a branch
 `plans` of the repository the factory's folder is in. `GET /api/factory/<id>/plans` gives them with
 how far each task is (types in `src/ui/server/plans/types.ts`). The tab **Plans** of the
 [Tasks page](ui/tasks.md#the-plans) and a row on the [Dashboard](ui/dashboard.md) show it. The route reads the
 checkout's copy of the remote's branch, `refs/remotes/origin/plans`, as last fetched: it fetches
-nothing and checks nothing out. Without that branch `plans` is `null` in the answer. There is no setting.
+nothing and checks nothing out. Without that branch, and with nothing in the queue, `plans` is `null` in the answer. There is no setting.
 
 ```yaml
 plan: search
@@ -512,10 +513,11 @@ The files and the commits are read once for each commit the branches name and ke
 memory. With 300 tasks and 3,000 commits the first answer took 456 ms and the next ones 6 ms (one
 run on 2026-12-25, on a busy Mac). While a page is connected the server looks at each check of the
 logs whether a branch moved, or every two seconds where only git can read the checkout's branches, and
-announces it on the event stream as `plans`, with the factory's id. A change of a task is announced by its events.
+announces it on the event stream as `plans`, with the factory's id. A change of the queue is announced in the same way. A change of a task is announced by its events.
 A runner that stops is announced by nothing, so the page asks again every 30 seconds.
 
-**To remove it:** delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-queue.test.ts`,
+**To remove it:** the queue reads the two branches with `read.ts`, `landed.ts`, `order.ts` and `route.ts` of
+`src/ui/server/plans/`, and `test/ui/queue.test.ts` and `test/cli/queue.test.ts` use `plans-home.ts`: move what they need first. Then delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-queue.test.ts`,
 `test/ui/plans-home.ts`, `app/src/plans/`, `app/src/styles/tokens/parts/plans.css`, `test/browser/next/plans.test.ts` and this
 section, and take out what names them: the route in `routes.ts`, the watch in `live.ts`, the kind
 `plans` in `app/src/data/live.ts`, its test and `stale.ts`, `PlanTabs` in the Tasks page, `PlanWay` in
@@ -618,7 +620,8 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   `GET /api/bench-source?factory=<id>` lists the branches of the factory's repository, with git
   commands that only read and fetch nothing; a request from another site is refused.
   `GET /api/factory/<id>/plans` reads [the plan kept as files](#the-plan-kept-as-files) and the
-  messages of the default branch's commits in the same way.
+  messages of the default branch's commits in the same way, and `GET /api/factory/<id>/queue` reads
+  [the queue](queue.md#reading-it) with those messages.
 - **Reads a factory's files only to draw its blueprint and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response, but for what an agent or a

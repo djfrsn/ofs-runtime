@@ -9,7 +9,7 @@
  * an event, so a change of that store's files is sent as `plugins`: `{ factoryId }`. Benchmarks have
  * a store of their own: when its files change it is looked into, and a new event of a run or of a
  * task's check is sent as `bench`: `{ factoryId }`. When a branch that a plan or its landed work is read from moves,
- * `plans` is sent: `{ factoryId }` (`plans/watch.ts`). A comment line every 15 s keeps the connection open.
+ * or the factory's queue changes, `plans` is sent: `{ factoryId }` (`plans/watch.ts`). A comment line every 15 s keeps the connection open.
  */
 import { statSync } from "node:fs";
 import type { ServerResponse } from "node:http";

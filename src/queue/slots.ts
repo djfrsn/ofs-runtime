@@ -1,0 +1,78 @@
+/**
+ * The slots of a factory: those kept for other work and those of the lanes always add up to the
+ * factory's number, and tasks keep at least one. Nothing uses them yet.
+ */
+import {
+  type Lane,
+  type Queue,
+  QueueError,
+  type Reserved,
+  taskSlots,
+} from "./model.js";
+
+/** `count` whole slots in the ratio of `weights`, as close as whole slots allow. */
+function split(count: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((all, one) => all + one, 0);
+  const exact = weights.map((one) =>
+    sum === 0 ? count / weights.length : (count * one) / sum,
+  );
+  const slots = exact.map(Math.floor);
+  const left = count - slots.reduce((all, one) => all + one, 0);
+  const next = exact
+    .map((one, at) => ({ at, rest: one - Math.floor(one) }))
+    .toSorted((a, b) => b.rest - a.rest || a.at - b.at)
+    .slice(0, left);
+  for (const { at } of next) slots[at] = (slots[at] ?? 0) + 1;
+  return slots;
+}
+
+/** Gives the lanes but `kept` the slots that are left, in the ratio they have. */
+export function share(queue: Queue, kept?: Lane): void {
+  const others = queue.lanes.filter((lane) => lane !== kept);
+  const slots = split(
+    taskSlots(queue) - (kept?.slots ?? 0),
+    others.map((lane) => lane.slots),
+  );
+  for (const [at, lane] of others.entries()) lane.slots = slots[at] ?? 0;
+}
+
+function whole(count: number, least: number): void {
+  if (!Number.isSafeInteger(count) || count < least)
+    throw new QueueError(`slots are a whole number of at least ${least}`);
+}
+
+/** Sets the factory's number, or how many of it are kept for other work; the lanes keep their ratio. */
+export function setSlots(
+  queue: Queue,
+  what: "total" | Reserved,
+  count: number,
+): void {
+  whole(count, what === "total" ? 1 : 0);
+  queue[what] = count;
+  if (taskSlots(queue) < 1)
+    throw new QueueError(
+      `tasks keep at least one slot: the factory would have ${queue.total}, and ${queue.total - taskSlots(queue)} of them would be kept for other work`,
+    );
+  share(queue);
+}
+
+/** Gives a lane so many slots; the others give or take by their ratio. */
+export function setLaneSlots(queue: Queue, lane: Lane, count: number): void {
+  whole(count, 0);
+  const all = taskSlots(queue);
+  if (count > all) throw new QueueError(`the lanes have ${all} slots together`);
+  if (queue.lanes.length === 1 && count !== all)
+    throw new QueueError(
+      `it is the only lane, so it has all ${all} slots of the tasks`,
+    );
+  lane.slots = count;
+  share(queue, lane);
+}
+
+/** What a new lane takes from the lane with the most: one slot, unless that has only one. */
+export function slotForNewLane(queue: Queue): number {
+  const most = queue.lanes.reduce((a, b) => (b.slots > a.slots ? b : a));
+  if (most.slots <= 1) return 0;
+  most.slots -= 1;
+  return 1;
+}
