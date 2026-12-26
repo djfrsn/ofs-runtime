@@ -169,6 +169,7 @@ groups:
     title: The newest release is put to work by itself, and taken back when it is not healthy
     after:
     - X-releases
+    done: true
   - key: X-task-states
     title: The runtime sums many stages up in the states a factory names
     done: true
