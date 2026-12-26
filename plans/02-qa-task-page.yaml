@@ -115,6 +115,10 @@ groups:
     after:
     - X-conversation-results
     - X-stage-page
+  - key: X-results-gaps
+    title: 'Conversation results: thinking with Claude Code, three secret-file gaps'
+    after:
+    - X-conversation-results
 - group: merged-to-running
   title: From merged to running
   tasks:
