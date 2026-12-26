@@ -21,7 +21,7 @@ export const NUMBER_DEFINITIONS = {
     "Tasks whose last terminal event in the range set the status completed.",
   failed: "Tasks whose last terminal event in the range set the status failed.",
   failedResolved:
-    "Failed tasks in the range that are resolved and were not retried since: a person marked them as finished by hand (ofs resolve), or the runtime found their work in its target branch. They are counted as failed as well: the factory did not finish them.",
+    "Failed tasks in the range that are resolved and were not retried or opened again since: a person marked them as finished by hand (ofs resolve), or the runtime found their work in its target branch. They are counted as failed as well: the factory did not finish them.",
   cancelled:
     "Tasks whose last terminal event in the range set the status cancelled.",
   costSum:
@@ -48,10 +48,10 @@ export const NUMBER_DEFINITIONS = {
     "task.retried events: a person made a failed or cancelled task runnable again.",
   cancels: "task.cancelled events: a person stopped a task.",
   clean:
-    "Of every task that ended in the range (completed, failed or cancelled; a task that checks the merged change of another one, ofs qa check, is not among them), the share that completed without needing a person: no act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it.",
+    "Of every task that ended in the range (completed, failed or cancelled; a task that checks the merged change of another one, ofs qa check, is not among them), the share that completed without needing a person: no act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a finished task opened again, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it.",
   ...HAND_DEFINITIONS,
   ttcMedian:
-    "The middle time from task.created to the completing event, over the completed tasks in the range.",
+    "The middle time from task.created to the completing event, less any time between the end of a round and the task being opened again, over the completed tasks in the range.",
   ttcP90:
     "The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times.",
   rework:

@@ -13,8 +13,8 @@
  * the server sends with the numbers and docs/ui.md repeats word for word.
  *
  * A task counts in a range by the time of its **last terminal event**: the event that set its
- * final status (`completed`, `failed` or `cancelled`). A task that failed and was retried counts
- * by whatever finished it in the end, and a task still running counts in no range at all.
+ * final status (`completed`, `failed` or `cancelled`). A task that was retried or opened again
+ * counts once, by whatever finished it in the end, and a task still running counts in no range at all.
  */
 import { completionTimes } from "./completion-times.js";
 import { byName, type NamedMeasure } from "./by-name.js";
@@ -24,7 +24,7 @@ import { decisionNumbers, type DecisionNumbers } from "./decisions.js";
 
 // What each number means lives next door; importers of the report take it from here.
 export { NUMBER_DEFINITIONS } from "./definitions.js";
-import type { TerminalStatus } from "./facts.js";
+import { terminalAt, type TerminalStatus } from "./facts.js";
 import {
   handNumbers,
   isClean,
@@ -35,11 +35,7 @@ import {
 } from "./hands.js";
 import { inRange, type TimeRange } from "./range.js";
 import { median, percentile } from "./stats.js";
-import {
-  DENIAL_EXAMPLES,
-  terminalAt,
-  type TaskNumbers,
-} from "./task-numbers.js";
+import { DENIAL_EXAMPLES, type TaskNumbers } from "./task-numbers.js";
 
 /** What the numbers of 4 to 9 may be split by. */
 const SPLIT_KINDS = ["none", "worker", "model", "adapter"] as const;

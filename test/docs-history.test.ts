@@ -152,7 +152,6 @@ describe("what stays where people are sent", () => {
       "`--interrupt`",
       "Taking a message back",
       '"status": "blocked"',
-      "`task.reopened`",
       "`mode: enforce`",
       "**A force push**",
       "**A task whose change spans several repositories**",

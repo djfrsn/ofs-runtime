@@ -45,6 +45,7 @@ wrong, or a record a plugin gave ([below](#signals-of-plugins)). No model reads 
 | --- | --- | --- | --- |
 | `kickback`: a person or a delegate sent the work back | `edge.chosen` with `kickback: true` | `back to <stage>` | the choice and text of the `gate.answered` before it, and the accepted output of the stage it left (that stage's last `output.accepted`); both ids are in `related` |
 | `retried` | `task.retried` | none | `note` (when given) and `previousFailure` |
+| `reopened` | `task.reopened` | the name of the check that failed, when that was the reason | `reason` |
 | `cancelled` | `task.cancelled` | none | `reason` |
 | `check-failed` | `check.ran` with `passed: false` | the check's `name` | the command, exit code or timeout, the last 400 characters of the output |
 | `output-rejected` | `output.rejected` | the reason's class | `reason` |

@@ -17,6 +17,7 @@ import {
   type NewEvent,
   type OfsEvent,
 } from "../exec/events.js";
+import { workEvents } from "../exec/rounds.js";
 import type { Store } from "../exec/store.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
 import type { EffectiveFactory, Gate, Json, Stage } from "../model/types.js";
@@ -367,7 +368,7 @@ async function taskRepos(
   taskId: string,
   workspace: PreparedWorkspace,
 ): Promise<TaskRepo[]> {
-  const record = workspaceRecord(store.events(taskId));
+  const record = workspaceRecord(workEvents(store, taskId));
   const taskDir = taskWorkspacePath(store.paths, taskId);
   const out: TaskRepo[] = [];
   for (const wt of loggedWorktrees(taskDir, record)) {
@@ -417,13 +418,15 @@ export async function stageEvidence(input: {
   context: Partial<EventContext>;
 }): Promise<EvidenceOutcome> {
   if (!collectsEvidence(input.stage)) return { events: [] };
-  const { recorded, approved } = planState(input.store.events(input.taskId));
+  const { recorded, approved } = planState(
+    workEvents(input.store, input.taskId),
+  );
   if (!recorded || !approved)
     return {
       events: [],
       fatal:
         evidenceStartRefusal(input.stage, () =>
-          input.store.events(input.taskId),
+          workEvents(input.store, input.taskId),
         ) ?? "no approved proof plan",
     };
   let repos: TaskRepo[];

@@ -90,6 +90,7 @@ type Factory = ReturnType<FactoryStores["task"]>["entry"];
 const COMMANDS = {
   cancel: "cancel",
   retry: "retry",
+  reopen: "reopen",
   resolve: "resolve",
   // The two answers to a near match are options of `ofs resolve`.
   confirm: "resolve",

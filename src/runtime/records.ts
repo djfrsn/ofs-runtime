@@ -4,6 +4,7 @@
  * id or by its **ticket key** (decision 403). One task's full record is in `task-detail.ts`.
  */
 import {
+  DELIVER_LOG_TYPES,
   labelsOf,
   taskArtifacts,
   taskDelivery,
@@ -46,6 +47,7 @@ import {
 } from "../exec/store.js";
 import type { GateNoteView } from "../exec/gate-note.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import { workEvents } from "../exec/rounds.js";
 import { statesField, summaryTypes } from "./summary-states.js";
 
 /**
@@ -260,16 +262,18 @@ export function taskSummary(
   // asked for, which is written with `task.created`, and its states.
   const events = store.eventsOf(task.id, summaryTypes(factory));
   Object.assign(out, statesField(store, task, factory, events));
-  const delivery = taskDelivery(events);
+  // Of a round on a new branch, only what it delivered: the pull request before is spent.
+  const work = workEvents(store, task.id, DELIVER_LOG_TYPES);
+  const delivery = taskDelivery(work);
   if (delivery !== undefined) out.delivery = delivery;
-  const onto = taskOnto(events);
+  const onto = taskOnto(work);
   if (onto !== undefined) out.onto = onto;
-  Object.assign(out, branchFields(events));
+  Object.assign(out, branchFields(work));
   const effort = taskEffort(events);
   if (Object.keys(effort).length > 0) out.effort = effort;
-  const stack = taskStack(events);
+  const stack = taskStack(work);
   if (stack !== undefined) out.stack = stack;
-  const artifacts = taskArtifacts(events);
+  const artifacts = taskArtifacts(work);
   if (artifacts.length > 0) out.artifacts = artifacts;
   const nearMatch = waitingNearMatch(store, task);
   if (nearMatch !== undefined) out.nearMatch = nearMatch;

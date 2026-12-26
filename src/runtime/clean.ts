@@ -22,6 +22,7 @@ import {
   taskSummary,
   type TaskSummary,
 } from "./records.js";
+import { holding } from "./holding.js";
 import type { Runtime } from "./runtime.js";
 import { removeScratch, type RemovedScratch } from "./scratch.js";
 
@@ -30,10 +31,31 @@ export interface CleanedTask {
   worktrees: RemovedWorktree[];
   /** The task's scratch folder; absent when there was none, and while a worktree is still there. */
   scratch?: RemovedScratch;
+  /** A live process holds the task, so nothing of it was looked at or removed. */
+  held?: true;
 }
 
-/** Removes a finished task's worktrees and, when none is left, its scratch folder. */
+/**
+ * Removes a finished task's worktrees and, when none is left, its scratch folder; undefined, and
+ * nothing removed, for a task that a live process holds or that was opened again meanwhile. It is
+ * held for that long, so that nobody opens it again over a workspace that goes away.
+ */
 async function cleanTask(
+  entry: RegisteredFactory,
+  store: Store,
+  { id }: TaskRecord,
+  force: { force?: true },
+): Promise<CleanedTask | undefined> {
+  let cleaned: CleanedTask | undefined;
+  await holding(store, id, async () => {
+    const task = store.getTask(id);
+    if (task !== undefined && TERMINAL_STATUSES.includes(task.status))
+      cleaned = await removeFolders(entry, store, task, force);
+  });
+  return cleaned;
+}
+
+async function removeFolders(
   entry: RegisteredFactory,
   store: Store,
   task: TaskRecord,
@@ -72,14 +94,28 @@ export async function cleanTasks(
         `task ${task.id} is ${task.status}; only completed, failed and cancelled tasks are cleaned`,
       );
     }
-    return [await cleanTask(entry, store, task, force)];
+    const cleaned = await cleanTask(entry, store, task, force);
+    if (cleaned === undefined)
+      throw new LookupError(
+        `task ${task.id} is held by a live process (the steps of its end may still run), or was opened again: nothing was removed; try again when it is over`,
+      );
+    return [cleaned];
   }
   const out: CleanedTask[] = [];
   for (const { entry, store } of allStores(runtime)) {
     for (const task of store.listTasks()) {
       if (!TERMINAL_STATUSES.includes(task.status)) continue;
       const cleaned = await cleanTask(entry, store, task, force);
-      if (
+      if (cleaned === undefined) {
+        const now = store.getTask(task.id) ?? task;
+        // One that was opened again meanwhile is no finished task any more.
+        if (TERMINAL_STATUSES.includes(now.status))
+          out.push({
+            task: taskSummary(entry, now, store),
+            worktrees: [],
+            held: true,
+          });
+      } else if (
         cleaned.scratch !== undefined ||
         cleaned.worktrees.some((w) => w.result !== "absent")
       )

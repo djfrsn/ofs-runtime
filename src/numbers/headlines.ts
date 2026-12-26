@@ -15,7 +15,7 @@ import {
 } from "./spend-report.js";
 import type { TaskSpend } from "./spend.js";
 import { median } from "./stats.js";
-import { terminalAt } from "./task-numbers.js";
+import { terminalAt } from "./facts.js";
 
 const DAY = 86_400_000;
 /** How many days each point of a line looks back over, its own included. */

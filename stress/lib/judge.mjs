@@ -165,7 +165,11 @@ export function titleLimitProblems(spans) {
  */
 export function commandProblems(task, events, spans) {
   const problems = [];
-  const allowed = 1 + takeovers(events) + count(events, "task.retried");
+  const allowed =
+    1 +
+    takeovers(events) +
+    count(events, "task.retried") +
+    count(events, "task.reopened");
   for (const [what, type] of [
     ["check", "check.ran"],
     ["command", "command.ended"],

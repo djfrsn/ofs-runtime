@@ -21,7 +21,7 @@ import {
 } from "./review-facts.js";
 import { median, percentile } from "./stats.js";
 import { countOf, type Of, type TaskCount } from "./task-count.js";
-import { terminalAt } from "./task-numbers.js";
+import { terminalAt } from "./facts.js";
 
 /** Some values and the tasks they are of; null, never zero, where there is no value. */
 export interface Spread extends TaskCount {

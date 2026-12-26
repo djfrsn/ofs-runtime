@@ -14,6 +14,7 @@ import {
   type TaskRecord,
 } from "../exec/store.js";
 import { ownChangeBase } from "../exec/task-base.js";
+import { workLog } from "../exec/rounds.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { AgentDriver, RepoRef } from "../model/types.js";
 import { checkoutFor, parseCheckoutKey } from "../registry/remote.js";
@@ -88,7 +89,7 @@ function reposAt(
   events: readonly OfsEvent[],
   opened: Opened,
 ): RepoAt[] {
-  const before = events.slice(0, events.indexOf(opened));
+  const before = workLog(events.slice(0, events.indexOf(opened)));
   const record = workspaceRecord(before);
   const folder = taskWorkspacePath(input.store.paths, task.id);
   const recorded = before
@@ -176,7 +177,7 @@ async function replayGate(
   const { store, judge } = input;
   const before = beforeGate(events, opened);
   const look = await stepsBeforeJudge(at.policy, before, () =>
-    diffAt(reposAt(input, task, events, opened), syncedTarget(before)),
+    diffAt(reposAt(input, task, events, opened), syncedTarget(workLog(before))),
   );
   const row = {
     taskId: task.id,

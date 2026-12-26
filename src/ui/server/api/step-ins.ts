@@ -77,10 +77,14 @@ function noteText(view: StepInView, text: string | undefined): void {
   if (text.length > TEXT_MOST) view.textCut = true;
 }
 
-type StepInEvent = Extract<
-  OfsEvent,
-  { type: "task.intervened" | "task.retried" | "task.cancelled" }
->;
+const STEP_IN_TYPES = [
+  "task.intervened",
+  "task.retried",
+  "task.reopened",
+  "task.cancelled",
+] as const;
+
+type StepInEvent = Extract<OfsEvent, { type: (typeof STEP_IN_TYPES)[number] }>;
 
 function stepInView(event: StepInEvent): StepInView {
   const { by, delegate, actor } = event.payload;
@@ -102,6 +106,9 @@ function stepInView(event: StepInEvent): StepInView {
   if (event.type === "task.retried") {
     view.kind = "retry";
     noteText(view, event.payload.note);
+  } else if (event.type === "task.reopened") {
+    view.kind = "reopen";
+    noteText(view, event.payload.reason);
   } else if (event.payload.reason !== NO_REASON)
     noteText(view, event.payload.reason);
   return view;
@@ -109,7 +116,7 @@ function stepInView(event: StepInEvent): StepInView {
 
 export function stepInDetail(store: Store, task: TaskRecord): StepInDetail {
   const steps = store
-    .eventsOf(task.id, ["task.intervened", "task.retried", "task.cancelled"])
+    .eventsOf(task.id, STEP_IN_TYPES)
     .filter(({ payload }) => !byRuntime(fieldsOf(payload)))
     .slice(-STEPS_MOST)
     .map(stepInView);

@@ -16,6 +16,7 @@ import { syncedTarget } from "../../../deliver/state.js";
 import type { EventOf, PreparedRepo } from "../../../exec/events.js";
 import { factoryPaths, taskWorkspacePath } from "../../../exec/home.js";
 import { ownChangeBase } from "../../../exec/task-base.js";
+import { workEvents } from "../../../exec/rounds.js";
 import { workspaceRecord } from "../../../exec/workspace-record.js";
 import { type DiffHunk, parseDiff } from "../../../improve/diff.js";
 import { git } from "../../../registry/git.js";
@@ -351,7 +352,7 @@ async function fileChange(
 ): Promise<TaskFileChangeResponse> {
   const { entry, store, task } = findTask(ctx, taskId);
   const missing = new HttpError(404, "the task changed no such file");
-  const events = store.eventsOf(task.id, EVENT_TYPES);
+  const events = workEvents(store, task.id, EVENT_TYPES);
   // The names are only compared: what reaches git is the log's own and git's own.
   const repo = workspaceRecord(events)?.repos.find(
     ({ repository }) => repository === asked.repository,

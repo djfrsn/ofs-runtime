@@ -8,7 +8,7 @@ import { taskLabels } from "../deliver/state.js";
 import type { Actor } from "../exec/actor.js";
 import type { IntervenedBy } from "../exec/events.js";
 import type { TaskCause } from "../exec/events/task.js";
-import { landedOf } from "../exec/landed.js";
+import { everLanded } from "../exec/landed.js";
 import { writeQa } from "../exec/qa-write.js";
 import type { QaAsk } from "../exec/qa-ask.js";
 import {
@@ -51,7 +51,7 @@ export function assertCause(store: Store, task: TaskRecord): void {
     throw new LookupError(
       `task ${task.id} has not finished (it is ${task.status}), so it cannot be the cause of another task`,
     );
-  if (landedOf(store, task) === undefined)
+  if (everLanded(store, task) === undefined)
     throw new LookupError(
       `task ${task.id} landed nothing as far as its log says, so it cannot be the cause of another; ${howToRecord(task.id)}`,
     );
@@ -76,7 +76,7 @@ export function causeOf(
       `task ${task.id} is of factory ${found.entry.name}, and the new task starts in ${entry.name}: a task is caused by one of its own factory. Start it with --factory ${found.entry.name}`,
     );
   assertCause(store, task);
-  const commit = landedOf(store, task)?.commits[0];
+  const commit = everLanded(store, task)?.commits[0];
   const record: TaskCause = { task: task.id };
   if (commit !== undefined) record.commit = commit;
   return {

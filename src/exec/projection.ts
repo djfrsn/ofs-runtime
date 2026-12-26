@@ -2,6 +2,7 @@ import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import type { EventOf, OfsEvent, TaskTrigger } from "./events.js";
 import type { FactorySourceRecord } from "./factory-source-types.js";
 import { resolutionOf } from "./resolution.js";
+import { withoutOutputs } from "./rounds.js";
 
 /**
  * The cache tables of the state store, updated from one event at a time inside the store's
@@ -74,23 +75,16 @@ export function projectEvent(
       checkEnd(db, event);
       break;
     // A retry gives the task a step to run again, so the end a person resolved is no longer its
-    // end and the resolution goes with it (`resolution.ts`, 335).
+    // end and the resolution goes with it (`resolution.ts`, 335). So does opening it again.
     case "task.retried":
-      setTask(
-        db,
-        event.taskId,
-        {
-          status: "queued",
-          failure_reason: null,
-          retry_due_at: null,
-          resolved: null,
-          position: JSON.stringify(event.payload.position),
-        },
-        at,
-      );
-      db.prepare("DELETE FROM ends_to_check WHERE task_id = ?").run(
-        event.taskId,
-      );
+      leaveEnd(db, event, at);
+      break;
+    case "task.reopened":
+      leaveEnd(db, event, at, { result: null });
+      for (const stage of withoutOutputs(event.payload))
+        db.prepare(
+          "DELETE FROM stage_outputs WHERE task_id = ? AND stage = ?",
+        ).run(event.taskId, stage);
       break;
     // A person finished the task by hand: the record only, nothing else of the task changes.
     case "task.resolved":
@@ -117,6 +111,29 @@ export function projectEvent(
     default:
       projectStageEvent(db, event, at);
   }
+}
+
+/** The task goes on from the position the event gives it, and is at no end any more. */
+function leaveEnd(
+  db: DatabaseSync,
+  { taskId, payload }: EventOf<"task.retried" | "task.reopened">,
+  at: number,
+  also: Record<string, SQLInputValue> = {},
+): void {
+  setTask(
+    db,
+    taskId,
+    {
+      status: "queued",
+      failure_reason: null,
+      retry_due_at: null,
+      resolved: null,
+      position: JSON.stringify(payload.position),
+      ...also,
+    },
+    at,
+  );
+  db.prepare("DELETE FROM ends_to_check WHERE task_id = ?").run(taskId);
 }
 
 /** The visit counts, outputs and gates of a stage. */

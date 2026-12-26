@@ -607,7 +607,7 @@ policy:
 - deny a destructive command (`rm`, `mv`, `dd`, `chmod`, `git clean`, a redirect to a file and
   similar) for a file or folder it changes outside the workspace, or one whose place the line does not
   tell ([below](#what-a-command-changes));
-- deny the other commands that no agent of a task may run (decision 240): `ofs cancel`, `ofs retry`, `ofs accept`
+- deny the other commands that no agent of a task may run (decision 240): `ofs cancel`, `ofs retry`, `ofs reopen`, `ofs accept`
   (decision 257), `ofs say`,
   `ofs improve`, `ofs improve dismiss` and `ofs improve compare` (`dismiss` and `compare`
   whatever follows them), `ofs complaints dismiss`, `ofs complaints take-out` and `ofs complaints fix`; `ofs improve --report`,
@@ -618,7 +618,7 @@ policy:
   `npx [--yes] ofs cancel`, `npx ofs-runtime[@version] cancel`, `npm exec ofs -- cancel`,
   `./node_modules/.bin/ofs cancel`, `node …/cli/main.js cancel`, `node src/cli/main.ts cancel`,
   quotes around either word (`"ofs" "cancel"`, `ofs 'cancel'`), and the same inside
-  `bash -c "…"` or after `&&`; also tools named like `ofs*cancel`, `ofs*retry`, `ofs*accept` or
+  `bash -c "…"` or after `&&`; also tools named like `ofs*cancel`, `ofs*retry`, `ofs*reopen`, `ofs*accept` or
   `ofs_say`. It also refuses a commit message that starts with `ofs retry`, which is not a
   command; a search for the words is allowed ([below](#text-in-a-command-line));
 - deny a request that names a path inside the runtime's state folder (`$OFS_HOME` as the

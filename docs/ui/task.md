@@ -289,7 +289,7 @@ id>`). A person may give all of them. **A delegate's control room** may do what 
 may with `--as` in a terminal: continue a held task where `delegates.<name>.accept` in the machine
 config names the factory, and retry, cancel, resolve and write [a message](#a-message-to-a-worker)
 where a rule of `delegates.<name>.commands` gives it that command there
-([`cli.md`](../cli.md#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
+([`cli.md`](../cli.md#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate)).
 The two answers to a task that looks finished go with `resolve`. The log names the delegate. A
 session that may not give a command has the button in its place: it opens the command to copy, with
 the server's reason over it, which for a delegate names the rule that is missing, and the form that marks a
@@ -1052,7 +1052,18 @@ sent it, to which worker, when, and when it was delivered; and `reply`, whom a m
 would go to or why the task takes none, by the rule the command is held to (`recipientOf`,
 `src/exec/message-rule.ts`).
 
-The same answer holds:
+`/api/task/<id>/reopen` says what opening an ended task again would do, by the rule `ofs reopen` is held to
+([`cli.md`](../cli.md)): with `?worker=` for the worker a message is for, or `?from=` for a stage. It
+answers `{ "reopen": … }` (`ReopenView`, `src/ui/server/api/thread-types.ts`: the stage and its worker, the
+visit and the limit as the new round counts them, the stages and gates that run again, and what is kept) or
+`{ "refused": "…" }`. It asks no forge. Where the log holds a pull request and no merge, `kept.unlessMerged` is
+true: opening the task asks the forge, and when the pull request is merged the round begins on a new branch
+and makes a new one. While the forge does not say, the act is refused. A message for a task that ended is refused, except with `reopen: true`, with
+which `POST /api/act/task/say` opens the task at that worker's stage with the words as the reason; a page
+sends it only after it has said what runs again. `POST /api/act/task/reopen` takes a `reason`, and `from`
+and `check` as the command does. No page asks for any of these yet.
+
+The answer of `/api/task/<id>/messages` holds too:
 
 - `way` of a message whose sender chose one, and `state` of each: `waiting`, `delivered`, or
   `never-delivered` because the task ended first.

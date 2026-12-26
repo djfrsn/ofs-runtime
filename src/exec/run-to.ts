@@ -1,12 +1,13 @@
 /**
  * How far a task runs, read from its log (docs/execution.md, "Running to a checkpoint"). Nothing
  * else keeps it: the target is the last `gate.answered` that names one (`to`), until the task
- * stopped there and the stop was answered. Read by the executor and by every reader of a task.
+ * stopped there and the stop was answered, or until the task was opened again. Read by the executor and by every reader of a task.
  */
 import { noteActor, type Actor } from "./actor.js";
 import { answererText, approvalText, DELEGATE_BY } from "./answerer.js";
 import type { EventOf, EventType, OfsEvent, PayloadMap } from "./events.js";
 import type { Approval } from "./run-to-types.js";
+import { roundEvents } from "./rounds.js";
 import type { GateRecord, Store } from "./store.js";
 
 /** The target that is the end of the next stage. */
@@ -27,6 +28,7 @@ export const RUN_TO_EVENTS = [
   "gate.opened",
   "gate.answered",
   "gate.reopened",
+  "task.reopened",
 ] as const satisfies readonly EventType[];
 
 /** How far a task runs, and the answer that said so. */
@@ -112,7 +114,7 @@ export function standingRunTo(
   let now: StandingRunTo | undefined;
   /** What stood before each answer, for an answer the runtime took back (`gate.reopened`). */
   const before = new Map<string, StandingRunTo | undefined>();
-  for (const event of events) {
+  for (const event of roundEvents(events)) {
     if (event.type === "gate.answered") {
       before.set(event.payload.gateId, now);
       now =

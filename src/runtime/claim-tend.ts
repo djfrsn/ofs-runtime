@@ -15,6 +15,7 @@ import { POLL_ACTOR } from "../exec/actor.js";
 import type { CommandResult } from "../exec/commands.js";
 import { cancelTask } from "../exec/interventions.js";
 import type { PollClaims } from "../exec/poll-types.js";
+import { workLog } from "../exec/rounds.js";
 import {
   type StartedTask,
   type Store,
@@ -91,7 +92,7 @@ async function tendOne(
         taskId,
         status,
         reason: task.failureReason ?? cancelled?.payload.reason ?? "",
-        pullRequest: taskDelivery(events)?.url ?? "",
+        pullRequest: taskDelivery(workLog(events))?.url ?? "",
       }),
     ),
     tending.timeoutMs,

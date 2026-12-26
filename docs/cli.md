@@ -32,7 +32,7 @@ current directory decides:
    error that lists the candidates.
 
 Task and gate ids (`t-k3m9qa`, `g-x7cw2p`) are looked up across every registered factory, so
-`show`, `log`, `answer`, `cancel`, `retry`, `resolve <task>`, `accept` and `resume` need no
+`show`, `log`, `answer`, `cancel`, `retry`, `reopen`, `resolve <task>`, `accept` and `resume` need no
 `--factory`.
 
 ## Older names
@@ -94,7 +94,7 @@ Records that **a person finished this task's work themselves**: the factory stop
 visit limit, say — and someone took the branch, finished it and merged it. Only for a task that
 is `failed` or `cancelled`; any other status is a usage error that says which one. A person's
 command, or with `--as` that of a delegate they gave it to
-([below](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
+([below](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate)).
 
 It appends one event, `task.resolved` ([`events.md`](events.md)), and does nothing else:
 **nothing is merged, pushed, deleted or run**. The task's status does not change — it stays
@@ -123,7 +123,7 @@ Resolving the same task again appends another event, and the **last one** is wha
 `ofs retry` works on a resolved task exactly as it does on any failed one — and from then on the
 task is **not** shown as resolved: the resolution was of the end the task had reached, and a retry
 gives it a step to run again, so that end is no longer its end. In the log that is the rule
-"the last `task.resolved` with no `task.retried` after it"; both events stay in the log either way.
+"the last `task.resolved` with no `task.retried` or `task.reopened` after it"; both events stay in the log either way.
 
 `ofs tasks` shows such a task as `failed (resolved)` or `cancelled (resolved)`; `ofs show` adds a
 `resolved:` line with the commit, the note, who and when. `--json` of both, the MCP task record
@@ -264,7 +264,7 @@ The record holds at most 20 files, 20 lines of a file on each side and 100 lines
 - **No** (`--refuse`) records that this commit is not the task's work. The task stays failed, and the
   same commit is **never offered for it again**, whichever runner looks and also after a retry. A
   commit that comes later is offered only when it holds a larger share of the task's lines than every
-  one offered since the task's last retry.
+  one offered since the task's last retry or reopening.
 
 Either answer names the commit, in full or abbreviated, and is refused when that is not the one that
 waits: the runner may have found a better one meanwhile. Who may answer is who may run
@@ -1730,7 +1730,7 @@ fixed rule.)
 | `checks` | The checks of a stage, and the command of a command stage |
 | `machine wait` | Waiting for the machine: for the work pool ([work-pool.md](work-pool.md)), also inside a tool call or a check, for a run slot or a runner, for a usage limit to end |
 | `forge wait` | A command stage that asks again later (`x-ofs.run.retry`), as one that waits for the forge does: its runs that ended in `retry` and the time to the next one, with a runner or without. The runtime does not know what such a command waits for, so a landing that waits its turn is here too |
-| `approval` | A gate of the task is open, or the task had ended and was then taken up again with `ofs retry` |
+| `approval` | A gate of the task is open, or the task had ended and was then taken up again with `ofs retry` or `ofs reopen` |
 | `setup` | The rest: the setup, the `x-ofs.finally` steps and the runtime's own work (commits, the delivery, the log) |
 
 The kinds add up to `wall`, and the rows under the task add up to the task, to the millisecond.
@@ -2049,7 +2049,7 @@ opened again, and the task waits there until a person answers it with `ofs answe
 Cancels a task that has not finished, a task waiting to run a command again included: no later
 run happens. Its worktree and branch are kept until `ofs clean`. A person's command, or with
 `--as` that of a delegate they gave it to
-([below](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
+([below](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate)).
 
 The command returns at once. When the runner (`ofs start`), or an `ofs run` in another
 terminal, is working on the task, that process notices the cancel at its next poll (half a
@@ -2103,7 +2103,7 @@ The page of a task has the same command behind the pencil beside its name, and t
 Makes a failed or cancelled task runnable again from the step it ended at, then continues it here unless
 `--no-run` or a runner is alive. A person's command, or with `--as` that of a delegate they gave
 it to
-([below](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
+([below](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate)).
 
 A task that failed because its command stage reached the limit of
 [`x-ofs.run.retry`](execution.md#running-a-command-again-later) runs that command again at once
@@ -2130,6 +2130,37 @@ task's branch, for a failed task and a cancelled one.
 
 A task that had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
 again; each run is logged with the end it belongs to.
+
+### `ofs reopen <task> --reason "..." [--from <stage> | --to <worker>] [--check <name> [--link <url>]] [--as <delegate>] [--no-run] [--json]`
+
+Opens a **completed or failed** task again as the same task: its next *round* begins at one stage, and
+everything from that stage on runs again, its gates included. Then it continues here unless
+`--no-run` or a runner is alive. A person's command, or with `--as` that of a delegate they gave it to
+([below](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate)).
+
+```console
+$ ofs reopen t-k3m9qa --reason "The menu is empty on Windows" --from implement --no-run
+task t-k3m9qa in web-factory is open again: round 2 begins at implement on the new branch ofs/t-k3m9qa-r2; these run again: implement, review, deliver
+```
+
+- `--reason` is why, and its worker is given it with what the round before did.
+- `--from <stage>` is the stage to begin at. Without it, that is the stage of the worker who made the
+  change. `--to <worker>` names the stage that worker had last instead.
+- `--check <name>` says that a check failed and is the reason, and `--link <url>` where to read of it.
+
+A task whose change **was merged** gets a new branch from the newest commit of the branch it landed on,
+and its delivery opens a new pull request. Any other goes on with its branch and its pull request.
+Where the log holds a pull request and no merge, the forge is asked once, with `gh pr view`. While it does
+not say, the command is refused: try again when it answers, or record the merge with
+`ofs note <task> "<text>" --kind merge` and reopen the task then.
+What a round is and what counts for it: [`execution.md`](execution.md#rounds).
+
+Refused, with exit 2 and the reason, and nothing changes: a task that has not ended; a cancelled one,
+which keeps [`ofs retry`](#ofs-retry-task---note----as-delegate---no-run---json); one that a process
+holds, because the steps of its end still run or `ofs clean` removes its workspace; a stage that the task's
+blueprint or the factory's present files do not have; and a task that fixes a group of complaints while
+another fix of that group has not ended. The task goes on under the factory files it had;
+`ofs accept` moves it to the present ones.
 
 ### `ofs accept <task> [--as D] [--no-run] [--json]`, `ofs accept --all [--factory F] [--json]`
 
@@ -2183,7 +2214,9 @@ unfinished runs the steps it still owes, except one that started and never ended
 Removes the git worktrees of a completed, failed or cancelled task (`--finished`: of every such
 task of every factory), with `git worktree remove`. The task branches stay in your checkouts,
 and the task's state and log stay (`ofs show`, `ofs log`). A queued, running or waiting task is
-never touched (naming one is exit 2). A worktree with uncommitted changes is kept unless
+never touched (naming one is exit 2), and neither is one whose end steps still run. While the folders
+of a task are removed it cannot be opened again. With `--finished`, a task that a live process holds is
+listed as held (`held` with `--json`), and nothing of it is removed. A worktree with uncommitted changes is kept unless
 `--force`.
 
 The task's scratch folder ([`execution.md`](execution.md#the-scratch-folder-of-a-task)) goes with its
@@ -2824,8 +2857,8 @@ A gate is answered by **a person**, or by **a delegate of a person**: an agent t
 them under a name they declared. The two are different paths of `ofs answer` and different records
 in the log. A delegate may also accept a changed factory for a task, when you declare that
 ([below](#a-delegate-that-accepts-a-changed-factory-ofs-accept-task---as-delegate)), and `retry`,
-`cancel`, `resolve <task>` and `say` a task, each when you give it that command
-([below](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
+`reopen`, `cancel`, `resolve <task>` and `say` a task, each when you give it that command
+([below](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate)).
 `accept --all`, `improve` (without `--report`), `improve dismiss`, `improve compare`,
 `complaints dismiss`, `complaints take-out`, `complaints fix`, `bench <suite>`, `bench now`, `bench cancel`, `bench accept`
 and `bench leave-out` have no delegate:
@@ -2833,7 +2866,7 @@ they stay a person's.
 
 ### A person: `ofs answer <gate> <choice>`
 
-`ofs answer`, `accept`, `cancel`, `retry`, `resolve <task>` and `say` without `--as`, and `improve`,
+`ofs answer`, `accept`, `cancel`, `retry`, `reopen`, `resolve <task>` and `say` without `--as`, and `improve`,
 `improve dismiss`, `improve compare`, `complaints dismiss`, `complaints take-out`, `complaints fix`, `bench <suite>`,
 `bench now`, `bench cancel`, `bench accept` and `bench leave-out`, refuse (exit 2):
 
@@ -2847,7 +2880,7 @@ they stay a person's.
   (for your own scripts).
 
 The message says to run the command in your own terminal. Inside a coding agent's shell, that of
-`cancel`, `retry`, `resolve <task>` and `say` also says that a delegate can be given the command. The answer is logged with
+`cancel`, `retry`, `reopen`, `resolve <task>` and `say` also says that a delegate can be given the command. The answer is logged with
 `by: "human"`, which only this path writes.
 
 ### A delegate: `ofs answer <gate> <choice> --as <delegate>`
@@ -2931,9 +2964,9 @@ is refused with the words a person's command is refused with inside a coding age
 is missing. `factory.accepted` records `by: "delegate"`, `delegate: <name>` and `rule` (the entry
 that allowed it, as declared), and `ofs log` prints `accepted by <name> (delegate) via cli`.
 
-### A delegate that is given a command: `ofs retry | cancel | resolve | say <task> --as <delegate>`
+### A delegate that is given a command: `ofs retry | reopen | cancel | resolve | say <task> --as <delegate>`
 
-A delegate runs one of these four commands for a task when a rule of its `commands` list names both
+A delegate runs one of these five commands for a task when a rule of its `commands` list names both
 the task's factory and the command:
 
 ```yaml
@@ -2941,7 +2974,7 @@ delegates:
   foreman-bot:
     commands:
       - factory: web-factory        # one factory, by its id or its name
-        commands: [retry, say]      # any of retry, cancel, resolve, say, mark
+        commands: [retry, say]      # any of retry, reopen, cancel, resolve, say, mark
 ```
 
 `mark` is for the marks a factory keeps for a person (`personMarks`): with it `ofs mark --as
@@ -2959,14 +2992,14 @@ and from a terminal nobody sits at. It is refused (exit 2), and nothing is logge
   command; the message names the rule that would allow it;
 - inside an agent session the runtime itself started, whatever is declared.
 
-A control room that acts as the delegate follows the same rule for the same four commands
+A control room that acts as the delegate follows the same rule for the same five commands
 ([`ui.md`](ui.md#acting-from-the-page)).
 
 The command's event records `by: "delegate"`, `delegate: <name>`, `for` (the person: `actor.name` of
 the machine config, else the operating system's user name; not `OFS_ACTOR`, which in an agent's
 shell can name the agent) and `rule` (the rule that allowed it, as declared). `ofs show` and
-`ofs log` say `<name> (delegate) for <person>`; `ofs show --json` lists a delegate's retries and
-cancels as `delegated`. An agent that gets a delegate's message is told that a delegate wrote it. In
+`ofs log` say `<name> (delegate) for <person>`; `ofs show --json` lists a delegate's retries,
+reopenings and cancels as `delegated`. An agent that gets a delegate's message is told that a delegate wrote it. In
 the numbers a delegate's command counts as a person's does.
 
 ### Saying you are looking at a gate: `ofs gate note`
@@ -2991,14 +3024,14 @@ process that runs as your OS user can remove the variables, fake a terminal, cla
 name, or write the state store. A gate row written that way does not let a task continue (the
 executor checks it against the log, decision 254); a `gate.answered` event appended to the log
 itself does, and `ofs verify` cannot tell it from a real one. What else holds: the runtime's MCP
-interface offers no tool to answer, cancel, retry, resolve or accept (it is built on
+interface offers no tool to answer, cancel, retry, reopen, resolve or accept (it is built on
 `src/runtime/api.ts`, which cannot reach these functions, nor the delegate path); the default
 permission policy denies agents the runtime starts from running `ofs ... answer` and reading or
 writing `config.yaml`,
 where the delegates are declared ([`harness.md`](harness.md)); and the log shows how each answer
 arrived.
 
-Every answer, cancel, retry, resolution and accept is in the event log with `by`, `channel`
+Every answer, cancel, retry, reopening, resolution and accept is in the event log with `by`, `channel`
 (`cli`) and `interactive` (whether it came from an interactive terminal).
 
 ## The policy of a gate: `ofs autonomy`
@@ -3054,9 +3087,9 @@ ofs say t-x7cw2p --after-turn "When this is done, add a line to the changelog."
 Without `--as` only a person sends one, by the rules of [`ofs answer`](#a-person-ofs-answer-gate-choice): the
 command is refused inside an agent session and inside a coding agent, and without an interactive
 terminal unless `OFS_HUMAN_NON_INTERACTIVE=1`. With `--as` a delegate that was given `say` sends it
-([above](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)). The
+([above](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate)). The
 MCP server has no tool for it.
-It is also refused for a task that has ended, for blank words and for a worker the factory does not
+It is also refused for a task that has ended (`ofs reopen` opens one again), for blank words and for a worker the factory does not
 have. Every refusal exits with 2 and logs nothing.
 
 `ofs show <task>` prints the thread of each conversation a person or a delegate wrote into: the
@@ -3353,7 +3386,9 @@ queued task t-q7w2zc "Check: Save button" in web-factory: it checks task t-k3m9q
 `<task>` is what `ofs qa` takes: a task id, a ticket key, the merged commit or the pull request.
 `--commit <sha>` names the commit to check, for a task whose log says that it landed and not with which
 commit. The commit must be in this machine's checkout: the runtime does not fetch it. `--json` prints
-`task` (the new task), `checks` (the finished one), `commit` and `before`.
+`task` (the new task), `checks` (the finished one), `commit` and `before`. When the task was opened again and
+the log records no landing of its present round, the commit of the last round that landed is checked; the
+output says which round that is, and `--json` has it as `round`.
 
 It is refused, and nothing starts, when the task has not finished, landed nothing or is itself a check,
 while another check of it has not ended, and in a factory without a stage that has
@@ -3406,7 +3441,7 @@ over as `unknown`; for the list, the entries themselves.
 
 A mark under `marks` may be given by anyone: a person, with or without a terminal, or an agent. One
 under `personMarks` is a person's, at a terminal, or a delegate's with the command
-[`mark`](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate).
+[`mark`](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate).
 A refusal exits with 2 and records nothing.
 
 ## Correcting the model of past turns

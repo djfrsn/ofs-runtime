@@ -1,6 +1,7 @@
 import type { Json } from "../model/types.js";
 import { noteActor } from "./actor.js";
 import type {
+  EventOf,
   GateMode,
   OfsEvent,
   TaskStatusValue,
@@ -10,6 +11,7 @@ import type { FactorySourceRecord } from "./factory-source-types.js";
 import type { GateNote } from "./gate-note-types.js";
 import type { Position } from "./position.js";
 import { resolutionOf, type TaskResolution } from "./resolution.js";
+import { withoutOutputs } from "./rounds.js";
 
 export interface GateState {
   id: string;
@@ -101,6 +103,18 @@ function applyRetryDue(state: TaskState, event: OfsEvent): void {
   else if (event.type === "command.started") delete state.retryDueAt;
 }
 
+/** The task goes on from the position the event gives it, and is at no end any more. */
+function leaveEnd(
+  state: TaskState,
+  { payload }: EventOf<"task.retried" | "task.reopened">,
+): void {
+  state.status = "queued";
+  delete state.failureReason;
+  delete state.retryDueAt;
+  delete state.resolved;
+  state.position = payload.position;
+}
+
 /** One event of the task's log applied to its state; `gates` holds the gates by id. */
 function applyEvent(
   state: TaskState,
@@ -130,11 +144,13 @@ function applyEvent(
     // The end a person resolved is no longer the task's end, so the resolution goes with the
     // retry (`resolution.ts`, 335).
     case "task.retried":
-      state.status = "queued";
-      delete state.failureReason;
-      delete state.retryDueAt;
-      delete state.resolved;
-      state.position = event.payload.position;
+      leaveEnd(state, event);
+      break;
+    case "task.reopened":
+      leaveEnd(state, event);
+      delete state.result;
+      for (const stage of withoutOutputs(event.payload))
+        delete state.outputs[stage];
       break;
     case "task.resolved":
       state.resolved = resolutionOf(event);

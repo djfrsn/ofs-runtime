@@ -431,13 +431,13 @@ export class PollRunner {
   private async startCheck(
     store: Store,
     { trigger, at }: Polled,
-    { key }: PollItem,
+    { key, task: landed = key }: PollItem,
   ): Promise<string> {
     const { startCheck } = await import("./qa-check.js");
     const started: TaskTrigger = { automation: trigger.automation, key };
     if (trigger.loop !== undefined) started.loop = trigger.loop;
     if (trigger.urgent) started.urgent = true;
-    const { task } = await startCheck(this.runtime, key, {
+    const { task } = await startCheck(this.runtime, landed, {
       who: { by: "runtime", channel: "poll", actor: POLL_ACTOR },
       at,
       trigger: started,

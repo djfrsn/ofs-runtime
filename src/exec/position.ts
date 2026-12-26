@@ -83,6 +83,11 @@ export type Phase =
        */
       path?: string[];
       /**
+       * For a task opened again at a stage inside nested scopes: what the stages of each scope on
+       * that way gave that do not run again, by the scope's name.
+       */
+      given?: Record<string, Frame["results"]>;
+      /**
        * Set by `retryTask` after a visit-limit failure, and by `iterate` at the gate `run-to`:
        * enter once more without the limit.
        */
@@ -180,6 +185,26 @@ export function phaseStage(phase: Phase): string | undefined {
     default:
       return phase.stage;
   }
+}
+
+/** What a scope begins with: the results its frame has already, and the first phase in it. */
+interface ScopeStart extends Pick<Frame, "results"> {
+  phase: Phase;
+}
+
+/** How `scope` begins when this phase enters it. */
+export function insideScope(
+  { path = [], given = {} }: Extract<Phase, { kind: "enter" }>,
+  scope: string,
+): ScopeStart {
+  const [stage, ...rest] = path;
+  return {
+    results: given[scope] ?? {},
+    phase:
+      stage === undefined
+        ? { kind: "edges", attempt: 1 }
+        : { kind: "enter", stage, path: rest, given },
+  };
 }
 
 /** A position in one line: the scopes on the stack, the phase, and the stage it concerns. */

@@ -12,6 +12,7 @@ import { syncedTarget } from "../deliver/state.js";
 import type { OfsEvent, ScoredCode } from "../exec/events.js";
 import { taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
 import { ownChangeBase } from "../exec/task-base.js";
+import { workLog } from "../exec/rounds.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import { describeError } from "../harness/errors.js";
 import { git, refId } from "../registry/git.js";
@@ -109,7 +110,9 @@ async function located(
 
 /** The task's repositories with their commits; throws `NoCode` when one of them is not to be had. */
 async function taskRepos(input: CodeInput): Promise<TaskRepo[]> {
-  const { events, checkouts } = input;
+  const { checkouts } = input;
+  // A task that was opened again after a landing: its newest change is the one there is to read.
+  const events = workLog(input.events);
   const record = workspaceRecord(events);
   const workspace = taskWorkspacePath(input.paths, input.taskId);
   const synced = syncedTarget(events);

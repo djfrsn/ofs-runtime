@@ -1,6 +1,20 @@
 /** The words of the events of a task's lifecycle and of what was done to it from outside. */
 import { expect, test } from "vitest";
-import { said } from "./event-said.ts";
+import { event, said } from "./event-said.ts";
+import { rowOf } from "./event-words.ts";
+
+test("a task opened again says which round began, where, who opened it and why", () => {
+  const given = { round: 2, by: "human", channel: "cli" };
+  expect(said("task.reopened", { ...given, from: "implement" })).toBe(
+    "Round 2 began: task opened again at stage implement · human via cli",
+  );
+  const check = { name: "browser", url: "https://ci.example.test/1" };
+  const payload = { ...given, check, reason: "Main is red." };
+  expect(said("task.reopened", payload)).toBe(
+    "Round 2 began: task opened again · human via cli · browser",
+  );
+  expect(rowOf(event("task.reopened", payload))?.quote).toBe("Main is red.");
+});
 
 test("a near match says how much of the work the commit holds, and a no who gave it", () => {
   const commit = "0123456789abcdef0123456789abcdef01234567";

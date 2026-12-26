@@ -7,7 +7,7 @@ import { deniedRequestClass, reasonAlone } from "../model/commands.js";
 import { CORRECTION_TYPE, correctionOf } from "./corrections.js";
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
 import {
-  isTerminalStatus,
+  terminalAt,
   TASK_STATUSES,
   type NumbersEvent,
   type TaskStatusName,
@@ -29,6 +29,7 @@ export const REPORT_EVENT_TYPES: readonly string[] = [
   "step.committed",
   "task.cancelled",
   "task.retried",
+  "task.reopened",
   "task.resolved",
   "task.intervened",
   "message.sent",
@@ -68,6 +69,8 @@ export interface TaskNumbers {
   status?: TaskStatusName;
   /** Time of the event that set the current status; for a finished task, its last terminal event. */
   statusSince?: string;
+  /** How long the task stood finished before it was opened again, over its rounds, in ms; absent when never. */
+  awayMs?: number;
   /** Cost over every agent turn of the task (judge turns included). */
   cost: CostSum;
   /** Highest visit number per stage. */
@@ -109,7 +112,7 @@ export interface TaskNumbers {
   /** Pushes (edits of the worktree included) and merges: how many were told, and noticed. */
   toldAndNoticed: Record<string, { told: number; noticed: number }>;
   /**
-   * The task was resolved and not retried since: by a person (`ofs resolve`, 335) or by the
+   * The task was resolved and not retried or opened again since: by a person (`ofs resolve`, 335) or by the
    * runtime (701). It stays counted as failed: the factory did not finish it.
    */
   resolved: boolean;
@@ -338,6 +341,13 @@ function foldCriteriaChange(t: TaskNumbers, payload: PayloadFields): void {
   counts.inForce = criteria.length;
 }
 
+/** The task leaves its end: one a person resolved is no longer its end either (`exec/resolution.ts`). */
+function beginAgain(t: TaskNumbers, event: NumbersEvent, by: HandKind): void {
+  addHand(t, by);
+  t.resolved = false;
+  setStatus(t, "queued", event.time);
+}
+
 /** The fold of each event type the numbers read; any other type changes nothing. */
 const FOLDS = new Map<string, Fold>([
   [
@@ -372,10 +382,15 @@ const FOLDS = new Map<string, Fold>([
     "task.retried",
     (t, event) => {
       t.retries += 1;
-      addHand(t, "retried");
-      // The end a person resolved is no longer the task's end (`exec/resolution.ts`).
-      t.resolved = false;
-      setStatus(t, "queued", event.time);
+      beginAgain(t, event, "retried");
+    },
+  ],
+  [
+    "task.reopened",
+    (t, event) => {
+      const away = Date.parse(event.time) - (terminalAt(t) ?? Number.NaN);
+      if (away > 0) t.awayMs = (t.awayMs ?? 0) + away;
+      beginAgain(t, event, "reopened");
     },
   ],
   [
@@ -474,24 +489,4 @@ export function taskNumbers(
   const t = emptyTaskNumbers(taskId);
   for (const event of events) foldTaskNumbers(t, event, options);
   return t;
-}
-
-/**
- * How many of `tasks` have finished, whatever the range: the number an empty range reports, so a
- * reader knows whether to widen it or to run something.
- */
-export function finishedCount(tasks: Iterable<TaskNumbers>): number {
-  let n = 0;
-  for (const t of tasks) if (terminalAt(t) !== undefined) n += 1;
-  return n;
-}
-
-/** When the task finished, in ms, or undefined when it has not: the time of its last terminal event. */
-export function terminalAt(
-  t: Pick<TaskNumbers, "status" | "statusSince">,
-): number | undefined {
-  if (!isTerminalStatus(t.status) || t.statusSince === undefined)
-    return undefined;
-  const ms = Date.parse(t.statusSince);
-  return Number.isNaN(ms) ? undefined : ms;
 }

@@ -13,6 +13,7 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { PreparedRepo } from "../exec/event-payloads.js";
+import { workEvents } from "../exec/rounds.js";
 import type { Store } from "../exec/store.js";
 import { taskBranchName, taskCreatedBranch } from "../exec/task-branch.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
@@ -70,7 +71,10 @@ export function loggedWorktrees(
   store: Store,
   taskId: string,
 ): TaskWorktreeSource {
-  const events = store.eventsOf(taskId, ["task.created", "workspace.prepared"]);
+  const events = workEvents(store, taskId, [
+    "task.created",
+    "workspace.prepared",
+  ]);
   // The name its creation recorded, else the one every task had before that was recorded: the
   // same name `prepareWorkspace` would use, so no reader shows a branch a run would not make.
   const out: TaskWorktreeSource = {

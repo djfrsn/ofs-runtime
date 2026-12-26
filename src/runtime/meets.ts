@@ -20,6 +20,7 @@ import {
   type TaskRecord,
   TERMINAL_STATUSES,
 } from "../exec/store.js";
+import { workEvents } from "../exec/rounds.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import { commonDirOf, gitSync } from "../registry/git.js";
@@ -148,7 +149,7 @@ function openPlaces(store: Store): OpenPlaces {
   const tasks: MeetsTask[] = [];
   const places: Place[] = [];
   for (const task of store.listTasks().filter(isOpen)) {
-    const events = store.eventsOf(task.id, [
+    const events = workEvents(store, task.id, [
       ...LABEL_LOG_TYPES,
       "branch.chosen",
       "workspace.prepared",

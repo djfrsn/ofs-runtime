@@ -16,12 +16,13 @@ export function byRuntime(payload: PayloadFields): boolean {
 
 /**
  * What a hand was: a kind of `task.intervened` other than a note, an answer at a `limit`, or a
- * task that was `retried` or `resolved`.
+ * task that was `retried`, `reopened` or `resolved`.
  */
 export type HandKind =
   | Exclude<InterventionKind, "note">
   | "limit"
   | "retried"
+  | "reopened"
   | "resolved";
 
 /** What a change of mind was: work sent back at a gate, a cancel, or a message to a worker. */

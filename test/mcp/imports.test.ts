@@ -33,6 +33,9 @@ const FORBIDDEN = [
   // Cancelling, retrying and writing to a task, for a person and for a delegate given the command.
   "runtime/task-commands.ts",
   "runtime/delegate-commands.ts",
+  // Opening a finished task again (`ofs reopen`); planning it (`exec/reopen-plan.ts`) only reads.
+  "runtime/reopen.ts",
+  "exec/reopen.ts",
   // Marking a failed task as finished by hand (`ofs resolve <task>`, 335).
   "runtime/resolve.ts",
   "exec/resolve-task.ts",

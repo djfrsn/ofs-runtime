@@ -50,7 +50,10 @@ interface Place {
   dir: string;
 }
 
-/** The repositories of the task's log, each with the folder to ask git in. */
+/**
+ * The repositories of the task's log, each with the folder to ask git in. They are the task's in
+ * whichever round it is, also before the round has a workspace.
+ */
 function placesOf(
   runtime: Runtime,
   store: Store,

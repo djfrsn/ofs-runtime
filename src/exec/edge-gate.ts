@@ -30,6 +30,7 @@ export const GATE_CHOICE_EVENTS = [
   "stage.started",
   "gate.opened",
   "gate.answered",
+  "task.reopened",
 ] as const satisfies readonly EventType[];
 
 /** The choice of the last answer to each gate, by stage and then by gate name. */
@@ -43,7 +44,7 @@ interface OpenedGate {
 
 /**
  * The choice of the last answer to each gate of each stage, counting only the answers given
- * since that stage last started. An answer without a choice (a gate that takes free text) holds
+ * since that stage last started, and none of a stage a new round of the task runs again. An answer without a choice (a gate that takes free text) holds
  * no value and is not recorded.
  */
 export function lastGateChoices(events: readonly OfsEvent[]): GateChoices {
@@ -53,6 +54,8 @@ export function lastGateChoices(events: readonly OfsEvent[]): GateChoices {
     if (event.type === "stage.started") {
       // A new visit of the stage: its gates have not been answered in it yet.
       if (event.stage !== undefined) choices.delete(event.stage);
+    } else if (event.type === "task.reopened") {
+      for (const stage of event.payload.again) choices.delete(stage);
     } else if (event.type === "gate.opened") {
       if (event.stage !== undefined)
         opened.set(event.payload.gateId, {
@@ -188,6 +191,7 @@ export const GATE_WORDS_EVENTS = [
   "gate.opened",
   "gate.answered",
   "gate.reopened",
+  "task.reopened",
 ] as const satisfies readonly EventType[];
 
 const STOP: VisitLimitAnswer = "stop";
@@ -271,7 +275,7 @@ export function askedAnswers(events: readonly OfsEvent[]): AskedAnswer[] {
 
 /**
  * The answers with a text given since the last stage without nested stages started: those that
- * sent the task to the stage it enters now, or, with `entry`, to that visit of a stage. A gate
+ * sent the task to the stage it enters now (none, when a new round began there), or, with `entry`, to that visit of a stage. A gate
  * that opened again counts with its newest answer only.
  */
 export function wordsBefore(
@@ -285,6 +289,8 @@ export function wordsBefore(
       const { kind, visit } = event.payload;
       if (event.stage === entry?.stage && visit === entry?.visit) break;
       if (kind === "leaf") words.clear();
+    } else if (event.type === "task.reopened") {
+      words.clear();
     } else if (event.type === "gate.opened") {
       opened.set(event.payload.gateId, event);
       words.delete(`${event.stage}/${event.payload.gate}`);

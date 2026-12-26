@@ -28,7 +28,7 @@ describe("a loop that is refused", () => {
     ["{ loop: healing }", /"healing"; allowed: self-improvement, qa$/],
     [
       "{ poll: { watch: { problems: slow } } }",
-      /"slow"; allowed: any, kickback, retried, cancelled, check-failed, /,
+      /"slow"; allowed: any, kickback, retried, reopened, cancelled, check-failed, /,
     ],
     [
       "{ poll: { watch: { problems: check-failed, at: ghost } } }",

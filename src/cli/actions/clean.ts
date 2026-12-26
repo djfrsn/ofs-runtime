@@ -23,6 +23,24 @@ function scratchLine({ scratch }: CleanedTask): string {
     : `  kept scratch folder ${scratch.path}: ${scratch.reason ?? ""}\n`;
 }
 
+/** What became of the task's worktrees. */
+function worktreeLines({ worktrees, held }: CleanedTask): string[] {
+  if (held === true)
+    return [
+      "  held by a live process (the steps of its end may still run): nothing was removed\n",
+    ];
+  if (worktrees.length === 0) return ["  no worktrees\n"];
+  return worktrees.map((w) => {
+    const what =
+      w.result === "removed"
+        ? `removed worktree ${w.path}; branch ${w.branch} kept`
+        : w.result === "absent"
+          ? `worktree already removed; branch ${w.branch} kept`
+          : `kept worktree ${w.path}: ${w.reason ?? ""}`;
+    return `  ${w.repository}: ${what}\n`;
+  });
+}
+
 export function cleanAction(
   context: CliContext,
   taskId: string | undefined,
@@ -46,20 +64,11 @@ export function cleanAction(
     }
     if (cleaned.length === 0) io.stdout("nothing to clean\n");
     for (const one of cleaned) {
-      const { task, worktrees } = one;
+      const { task } = one;
       io.stdout(
         `${taskName(task.id, task.ticket)} in ${task.factory.name} (${task.status})\n`,
       );
-      if (worktrees.length === 0) io.stdout("  no worktrees\n");
-      for (const w of worktrees) {
-        const what =
-          w.result === "removed"
-            ? `removed worktree ${w.path}; branch ${w.branch} kept`
-            : w.result === "absent"
-              ? `worktree already removed; branch ${w.branch} kept`
-              : `kept worktree ${w.path}: ${w.reason ?? ""}`;
-        io.stdout(`  ${w.repository}: ${what}\n`);
-      }
+      for (const line of worktreeLines(one)) io.stdout(line);
       io.stdout(scratchLine(one));
     }
     if (cleaned.length > 0)

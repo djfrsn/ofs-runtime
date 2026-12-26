@@ -5,6 +5,7 @@
 import { taskOnto, TARGET_LOG_TYPES, taskTarget } from "../deliver/state.js";
 import type { EventOf, OfsEvent } from "./events.js";
 import type { BranchChoice } from "./events/task.js";
+import { workEvents } from "./rounds.js";
 import type { Store } from "./store.js";
 import { taskCreatedBranch } from "./task-branch.js";
 import type { WorkspaceRequest } from "./workspace.js";
@@ -47,7 +48,7 @@ export function startsFrom(
   store: Store,
   taskId: string,
 ): Pick<WorkspaceRequest, "onto" | "branch" | "startAt" | "targetBranch"> {
-  const events = store.eventsOf(taskId, TARGET_LOG_TYPES);
+  const events = workEvents(store, taskId, TARGET_LOG_TYPES);
   const created = events.find(
     (event): event is EventOf<"task.created"> => event.type === "task.created",
   );

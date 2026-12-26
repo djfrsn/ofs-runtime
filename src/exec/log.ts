@@ -135,6 +135,15 @@ const STOPPED_FOR = {
   quit: "the runner was told to quit",
 };
 
+/** A round of the task that began after its end. */
+function describeRound(e: OfsEvent): string | undefined {
+  if (e.type !== "task.reopened") return undefined;
+  const p = e.payload;
+  const check = p.check === undefined ? "" : `, check ${p.check.name} failed`;
+  const branch = p.branch === undefined ? "" : ` on branch ${p.branch}`;
+  return `round ${p.round} began: task reopened from stage ${p.from}${branch} by ${doneByText(p)} via ${p.channel}${check}: ${quote(p.reason)}`;
+}
+
 /** A task's own events, its runners and errors. */
 function describeTaskEvent(
   e: OfsEvent,
@@ -395,6 +404,7 @@ function describeResolvedEvent(e: OfsEvent): string | undefined {
 /** The describers of the event families, tried in turn. */
 const DESCRIBERS = [
   describeTaskEvent,
+  describeRound,
   describeRenameEvent,
   describeBranchEvent,
   describeResolvedEvent,

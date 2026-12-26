@@ -200,7 +200,13 @@ import { BlueprintIndex } from "./graph.js";
 import { rootRunId, visitSessionKey, workerSessionKey } from "./ids.js";
 import { pendingMessages } from "./message-log.js";
 import { TurnMessages } from "./message-steer.js";
-import type { Frame, GateAnswer, Phase, Position } from "./position.js";
+import {
+  type Frame,
+  type GateAnswer,
+  insideScope,
+  type Phase,
+  type Position,
+} from "./position.js";
 import {
   afterGatePrompt,
   edgePrompt,
@@ -240,6 +246,8 @@ import {
   type WorkspaceRequest,
 } from "./workspace.js";
 import type { LockAsk, LockTimes } from "../registry/git-lock-types.js";
+import { withRound } from "./round-brief.js";
+import { workEvents } from "./rounds.js";
 import { openScratch, readingGitEnv, withScratchNote } from "./scratch.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
@@ -1029,7 +1037,7 @@ export class Executor {
     await this.noticePush(taskId, runner, workspace);
     if (!(await this.setup(taskId, runner, at, signals))) return;
     while (!stopping()) {
-      const task = this.taskRecord(taskId);
+      const task = withRound(this.store, this.taskRecord(taskId));
       if (TERMINAL_STATUSES.includes(task.status)) return;
       const pos = this.store.getPosition(taskId);
       at.during = pos.phase.kind;
@@ -1428,7 +1436,7 @@ export class Executor {
    * is already in the log (the same transaction appended it), so it counts itself.
    */
   private cutsInARow(taskId: string, stage: string, visit: number): number {
-    const events = this.store.events(taskId);
+    const events = workEvents(this.store, taskId);
     let count = 0;
     for (let i = events.length - 1; i >= 0; i -= 1) {
       const event = events[i];
@@ -1807,7 +1815,7 @@ export class Executor {
       return { target: asked, mark: {} };
     const plan = stageToPlanAgain(
       this.factory,
-      this.store.events(rs.task.id),
+      workEvents(this.store, rs.task.id),
       this.graph.siblingsOf(asked),
       asked,
     );
@@ -2245,19 +2253,16 @@ export class Executor {
     ];
     const next = clone(pos);
     if (stage.kind === "scope") {
+      const inside = insideScope(phase, stage.name);
       next.stack.push({
         scope: stage.name,
         worker: stage.scope.worker,
         runId: ctx.runId,
         wrapperVisit: count,
-        results: {},
+        results: inside.results,
         gateAnswers: {},
       });
-      const [first, ...rest] = phase.path ?? [];
-      next.phase =
-        first !== undefined
-          ? { kind: "enter", stage: first, path: rest }
-          : { kind: "edges", attempt: 1 };
+      next.phase = inside.phase;
       events.push(
         newEvent(
           "scope.entered",
@@ -2278,7 +2283,7 @@ export class Executor {
       spec: settings.deliver,
       repair: phase.repair,
       told: words.length > 0,
-      events: this.store.events(taskId),
+      events: workEvents(this.store, taskId),
       head: started.headCommit,
       earlier: this.store.outputs(taskId)[stage.name]?.outputs,
     });
@@ -2306,7 +2311,7 @@ export class Executor {
    */
   private startRefusal(taskId: string, stage: Stage): string | undefined {
     return (
-      evidenceStartRefusal(stage, () => this.store.events(taskId)) ??
+      evidenceStartRefusal(stage, () => workEvents(this.store, taskId)) ??
       this.check?.checkStartRefusal(this.store, taskId, stage)
     );
   }
@@ -2460,7 +2465,9 @@ export class Executor {
           criteria: storedCriteriaSection(this.store, rs.task.id),
           decisions: this.decisionsPrompt(rs.task.id, settings),
         }) +
-        proofPrompt(this.factory, stage, () => this.store.events(rs.task.id)) +
+        proofPrompt(this.factory, stage, () =>
+          workEvents(this.store, rs.task.id),
+        ) +
         this.proposalBrief(rs.task.id, stage, phase.visit) +
         deliverPrompt(settings.deliver !== undefined) +
         complaintsPrompt(complaintsAsked(this.factory.ext), settings);
@@ -2879,7 +2886,7 @@ export class Executor {
     if (end.reason !== undefined)
       return this.fail(pos, pos, `stage ${stage.name}: ${end.reason}`, events);
     const merged = mergedOutside(
-      this.store.events(rs.task.id),
+      workEvents(this.store, rs.task.id),
       stage.name,
       landingStages(this.graph.allStages()),
       end.outputs,
@@ -2907,7 +2914,7 @@ export class Executor {
     spec: RunSpec,
     ctx: EventContext,
   ): CommandStart | { failed: string; events?: NewEvent[] } {
-    const log = this.store.events(rs.task.id);
+    const log = workEvents(this.store, rs.task.id);
     // A command its factory declares safe to run again (`x-ofs.run.rerun`) is: the log then
     // holds two starts and one end for that run, which says what happened (831).
     const crashed =
@@ -3276,7 +3283,7 @@ export class Executor {
     rs: RunState,
     phase: ChecksPhase,
   ): Promise<string | undefined> {
-    const expected = deliveryHead(this.store.events(rs.task.id), phase);
+    const expected = deliveryHead(workEvents(this.store, rs.task.id), phase);
     if (expected === undefined) return undefined;
     const { provider, workspace } = this.turnGuard(rs);
     const trees = await provider.snapshot?.(workspace);
@@ -3311,7 +3318,7 @@ export class Executor {
     const settings = this.settings(stage);
     const spec = settings.deliver;
     if (spec?.rework === undefined) return { events: [] };
-    const events = this.store.events(rs.task.id);
+    const events = workEvents(this.store, rs.task.id);
     const result = await syncTarget({
       paths: this.store.paths,
       taskId: rs.task.id,
@@ -3319,7 +3326,7 @@ export class Executor {
       attempt: phase.attempt,
       spec,
       events,
-      logOf: (taskId) => this.store.events(taskId),
+      logOf: (taskId) => workEvents(this.store, taskId),
       head: sync.head,
       recheck: sync.recheck,
       base: sync.base,
@@ -3363,7 +3370,7 @@ export class Executor {
     pos: Position,
     phase: ChecksPhase,
   ): Promise<Commit | undefined> {
-    const events = this.store.events(rs.task.id);
+    const events = workEvents(this.store, rs.task.id);
     const merge = newestMerge(events, phase);
     const stage = this.leaf(phase.stage);
     const settings = this.settings(stage);
@@ -3451,7 +3458,7 @@ export class Executor {
     const blocked = await this.advanceSync(rs, pos, phase);
     if (blocked) return blocked;
     const candidate = await this.deliveryCandidate(rs, phase);
-    const events = this.store.events(rs.task.id);
+    const events = workEvents(this.store, rs.task.id);
     if (candidate && syncDue(settings.deliver, phase, events)) {
       const sync = { phase, head: candidate, before: [], recheck: false };
       const synced = await this.syncStep(rs, pos, sync);
@@ -3629,7 +3636,7 @@ export class Executor {
       return undefined;
     const { name, run: command } = check;
     const at = { stage, visit, name, command };
-    const ran = passedBefore(this.store.events(rs.task.id), at);
+    const ran = passedBefore(workEvents(this.store, rs.task.id), at);
     if (ran === undefined || ran.payload.checkedCommit !== head)
       return undefined;
     const before = ran.payload.passedBefore ?? ran.id;
@@ -3834,7 +3841,10 @@ export class Executor {
   ): ReturnType<typeof stageEvidence> {
     const { task, workspace } = rs;
     const reason = this.isHeldToLimits(task.id, stage)
-      ? await this.options.changeLimits?.(this.store.events(task.id), workspace)
+      ? await this.options.changeLimits?.(
+          workEvents(this.store, task.id),
+          workspace,
+        )
       : undefined;
     if (reason !== undefined)
       return { events: [], failed: { reason, details: "" } };
@@ -4101,7 +4111,7 @@ export class Executor {
       prompt: this.withOpenDecisions(
         rs.task.id,
         planGatePrompt(this.factory, stage, gate, phase.visit, () =>
-          this.store.events(rs.task.id),
+          workEvents(this.store, rs.task.id),
         ) ??
           this.proposal?.proposalGatePrompt(
             this.store,
@@ -4169,7 +4179,7 @@ export class Executor {
         stage,
         { ...gate, mode: phase.mode },
         phase.visit,
-        () => this.store.events(rs.task.id),
+        () => workEvents(this.store, rs.task.id),
         this.stageContext(rs.task.id, pos, stage, phase.visit),
       ),
     ];
@@ -4623,7 +4633,7 @@ export class Executor {
         attempt: at.attempt,
         spec,
         outputs: at.outputs,
-        events: this.store.events(rs.task.id),
+        events: workEvents(this.store, rs.task.id),
         pending: at.pending,
         pinned: at.pinned,
         beforePush: at.beforePush,
@@ -4632,7 +4642,7 @@ export class Executor {
         commands: this.commands,
         identities: this.identities,
         // The log of a parent task, for the stack of a task started on top of another one.
-        logOf: (taskId) => this.store.events(taskId),
+        logOf: (taskId) => workEvents(this.store, taskId),
         // On its own, before anything is pushed: a start with no end says the runtime died
         // mid-delivery, and the next process delivers again (docs/delivery.md).
         start: (payload) =>
@@ -4667,7 +4677,7 @@ export class Executor {
         visit: at.visit,
         spec,
         outputs: at.outputs,
-        events: this.store.events(rs.task.id),
+        events: workEvents(this.store, rs.task.id),
         commands: this.commands,
         identities: this.identities,
       },
@@ -4701,7 +4711,7 @@ export class Executor {
    * target the task last synced with, if it did (decision 409).
    */
   private taskBase(rs: RunState, dir: string): Promise<string | undefined> {
-    const synced = syncedTarget(this.store.events(rs.task.id));
+    const synced = syncedTarget(workEvents(this.store, rs.task.id));
     return commandTaskBase(rs.workspace, dir, synced);
   }
 
@@ -4779,7 +4789,7 @@ export class Executor {
     return acceptReviewOutputs({
       rules: settings.review?.rules,
       outputs,
-      events: () => this.store.events(rs.task.id),
+      events: () => workEvents(this.store, rs.task.id),
       request: rs.task.request,
       workspace: rs.workspace,
     });

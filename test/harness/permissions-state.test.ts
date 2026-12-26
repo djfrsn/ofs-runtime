@@ -117,6 +117,7 @@ describe("the human-only commands", () => {
     const commands = [
       "ofs cancel t-abc123",
       "ofs retry t-abc123",
+      "ofs reopen t-abc123 --reason x",
       "npx ofs cancel t-abc123",
       "npx --yes ofs retry t-abc123",
       "npx ofs-runtime cancel t-abc123",

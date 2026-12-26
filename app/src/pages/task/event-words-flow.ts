@@ -71,6 +71,18 @@ export const SAYS_FLOW = {
     plain("cross", "Task cancelled", ...quiet(who(p), str(p["reason"]))),
   "task.retried": (p) =>
     plain("play", "Task retried", ...quiet(who(p), str(p["note"]))),
+  "task.reopened": (p) => ({
+    ...plain(
+      "play",
+      { strong: `Round ${num(p["round"]) ?? 2}` },
+      " began: task opened again",
+      ...(str(p["from"]) === undefined
+        ? []
+        : [" at stage ", { stage: str(p["from"]) ?? "" }]),
+      ...quiet(who(p), str(obj(p["check"])["name"])),
+    ),
+    quote: str(p["reason"]),
+  }),
   "task.resolved": (p) =>
     plain("check", "Task marked resolved", ...quiet(who(p), str(p["note"]))),
   // A check that found a problem speaks of the change, not of this task's run: the row stays plain.

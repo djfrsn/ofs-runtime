@@ -21,7 +21,7 @@ and never decides where a task goes.
 | `src/complaints/read.ts` | The read functions, for `ofs complaints` and the control room |
 | `src/complaints/request.ts` | The request of the task that fixes a group |
 | `src/runtime/complaints.ts` | Dismissing a group, taking a complaint out of one and starting a fix |
-| `src/exec/complaint-fixes.ts` | Whether another fix of the same group is running, for a retry |
+| `src/exec/complaint-fixes.ts` | Whether another fix of the same group is running, for a retry and a reopening |
 
 ## What an agent is asked
 
@@ -193,9 +193,9 @@ neither, and two people who ask at once start one task.
 | a fix is completed | the task completed and its log does not say that the change landed |
 | the last fix failed, or was cancelled | the task ended that way |
 
-After a fix that ended, a person may ask for another. While that one has not ended, `ofs retry` of the
-earlier one is refused and names it, so two fixes of a group never run at once. The list shows the fix
-that was started or retried last. A fix that landed does not take the group off
+After a fix that ended, a person may ask for another. While that one has not ended, `ofs retry` or
+`ofs reopen` of the earlier one is refused and names it, so two fixes of a group never run at once. The list shows the fix
+that was started, retried or opened again last. A fix that landed does not take the group off
 the list: a person dismisses it, and a new complaint then brings it back.
 
 Dismissing, taking out and fixing are a person's, as `ofs improve` is: see

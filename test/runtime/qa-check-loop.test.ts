@@ -4,9 +4,10 @@
  * of the others, each once, one at a time. The clock is moved by hand.
  */
 import { createHash } from "node:crypto";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { JsonObject } from "../../src/model/types.js";
-import { taskIdFrom, useTemp } from "./helpers.js";
+import { gateIdFrom, gitIn, taskIdFrom, useTemp } from "./helpers.js";
 import { checker, qaCheckHome, REQUEST, returns } from "./qa-check-kit.js";
 
 const temp = useTemp();
@@ -123,5 +124,67 @@ describe("the loop that checks what landed (AC7)", () => {
     await h.look();
     await h.look();
     expect(h.asked().map(({ task }) => task)).toEqual([landed]);
+  });
+
+  it("checks what the next round of a task landed, once, though the first was checked", async () => {
+    const h = await watched(true, "{ oneIn: 1 }");
+    const id = await h.finished();
+    await h.look();
+    await h.look();
+    expect(h.asked()).toHaveLength(1);
+    // The remote the new round starts from, with the change on it.
+    const origin = join(temp("origin"), "app.git");
+    gitIn(h.repo, "clone", "-q", "--bare", h.repo, origin);
+    gitIn(h.repo, "push", "-q", origin, `ofs/${id}:main`);
+    gitIn(h.repo, "remote", "set-url", "origin", origin);
+    const again = await h.ok(
+      "reopen",
+      id,
+      "--reason",
+      "It breaks on Windows.",
+      "--from",
+      "land",
+    );
+    // While the round goes on nothing is checked.
+    await h.look();
+    expect(h.asked()).toHaveLength(1);
+    await h.ok("answer", gateIdFrom(again), "approve");
+    await h.look();
+    await h.look();
+    expect(h.asked().map(({ task }) => task)).toEqual([id, id]);
+    const keys = h.read((store) => store.startedBy("qa-after-merge"));
+    expect(keys.map(({ trigger }) => trigger.key).toSorted()).toEqual([
+      id,
+      `${id}#2`,
+    ]);
+  });
+
+  it("does not check the commit of an earlier round for one that landed without a commit", async () => {
+    const h = await watched(true, "{ oneIn: 1 }");
+    const id = await h.finished();
+    await h.look();
+    expect(h.asked()).toHaveLength(1);
+    const why = ["--reason", "It breaks on Windows.", "--from", "land"];
+    await h.ok("reopen", id, ...why, "--no-run");
+    await h.ok("cancel", id, "--reason", "done by hand");
+    await h.ok("note", id, "merged it by hand", "--kind", "merge");
+    await h.look();
+    await h.look();
+    expect(h.asked()).toHaveLength(1);
+    const refused = await h.run("qa", "check", id);
+    expect(refused.code).not.toBe(0);
+    expect(refused.err).toContain("--commit <sha>");
+  });
+
+  it("says which round's change is checked while the log has no landing of the present one", async () => {
+    const h = await watched(true, "{ oneIn: 1 }");
+    const id = await h.finished();
+    await h.look();
+    const why = ["--reason", "It breaks on Windows.", "--from", "land"];
+    await h.ok("reopen", id, ...why, "--no-run");
+    await h.ok("cancel", id, "--reason", "done by hand");
+    expect(await h.ok("qa", "check", id)).toContain("round 1 landed it");
+    const [first, second] = h.asked();
+    expect(second?.commit).toBe(first?.commit);
   });
 });

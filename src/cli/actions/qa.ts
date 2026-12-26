@@ -215,13 +215,18 @@ export function qaCheckAction(
       within: await factoryFor(runtime, named),
       commit: flags.commit,
     });
-    const { task, checks, commit, before } = started;
+    const { task, checks, commit, before, round } = started;
     if (flags.json === true) {
-      json(io, { task: task.id, checks: checks.id, commit, before });
+      json(io, { task: task.id, checks: checks.id, commit, before, round });
       return EXIT.ok;
     }
     const lines = [
       `queued ${taskName(task.id, task.ticket, task.name)} in ${task.factory.name}: it checks ${taskName(checks.id, checks.ticket, checks.name)} at commit ${commit.slice(0, 12)}`,
+      ...(round === undefined
+        ? []
+        : [
+            `  round ${round} landed it, and the log records no landing since; to check another: --commit <sha>`,
+          ]),
       ...runnerLines(runtime, task.id),
       `  the checked task is unchanged (${checks.status}); what is found is listed by: ofs qa ${checks.id}`,
     ];

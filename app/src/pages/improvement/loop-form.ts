@@ -54,6 +54,7 @@ export const PROBLEMS = {
   "visit-limit": "Visit limits reached",
   "task-failed": "Failed tasks",
   retried: "Retried tasks",
+  reopened: "Tasks opened again",
   cancelled: "Cancelled tasks",
   error: "Errors",
   "judge-failed": "Failed judges",

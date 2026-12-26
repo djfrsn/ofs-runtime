@@ -61,6 +61,7 @@ export interface TaskActing {
 const DONE = {
   cancel: "cancelled",
   retry: "retried",
+  reopen: "opened again",
   resolve: "marked resolved",
   confirm: "marked finished",
   refuse: "answered",

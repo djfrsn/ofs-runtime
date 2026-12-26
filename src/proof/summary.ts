@@ -175,6 +175,7 @@ function readTaskEvent(summary: ProofSummary, e: LooseEvent): void {
       summary.status = "cancelled";
       break;
     case "task.retried":
+    case "task.reopened":
       summary.status = "queued";
       break;
     case "workspace.committed": {

@@ -8,18 +8,18 @@ import type { NearMatchRow } from "./near-match-types.js";
 
 /**
  * One thing done to a task from outside the factory: a `task.intervened` of any kind, or a
- * `task.retried` or `task.cancelled` the runtime did not write itself. What was not recorded is
+ * `task.retried`, `task.reopened` or `task.cancelled` the runtime did not write itself. What was not recorded is
  * absent: nothing here is worked out.
  */
 export interface StepInView {
-  /** The kind of the intervention; `retry` and `cancel` for the two commands. */
-  kind: InterventionKind | "retry" | "cancel";
+  /** The kind of the intervention; `retry`, `reopen` and `cancel` for the commands. */
+  kind: InterventionKind | "retry" | "reopen" | "cancel";
   at: string;
   /** `human`, `agent`, or `delegate`. */
   by: string;
   /** The delegate, when `by` is `delegate`. */
   delegate?: string;
-  /** The person the delegate acted for; only a retry and a cancel record it. */
+  /** The person the delegate acted for; only a retry, a reopening and a cancel record it. */
   for?: string;
   actor?: ActorView;
   /** The words left with it, as plain text: at most 2,000 characters of them. */

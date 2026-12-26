@@ -413,7 +413,8 @@ export function startedWithoutEnd(
 ): boolean {
   let dangling = false;
   for (const event of events) {
-    if (event.type === "task.retried") dangling = false;
+    if (event.type === "task.retried" || event.type === "task.reopened")
+      dangling = false;
     else if (event.stage !== stage) continue;
     else if (event.type === "command.started" && event.payload.visit === visit)
       dangling = true;

@@ -8,6 +8,7 @@ import type { LogSignalKind } from "./signals.js";
 export const KIND_WORDS = {
   kickback: "a person or a delegate sent the work back",
   retried: "a person or a delegate retried the task",
+  reopened: "a person or a delegate opened a finished task again",
   cancelled: "a person or a delegate cancelled the task",
   "check-failed": "check failed",
   "output-rejected": "output refused",

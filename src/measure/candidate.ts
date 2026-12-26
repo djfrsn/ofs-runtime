@@ -1,6 +1,7 @@
 import type { OfsEvent } from "../exec/events.js";
 import { withoutGrades } from "../exec/given-grades.js";
 import { landedOf } from "../exec/landed.js";
+import { workEvents } from "../exec/rounds.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import { ownChangeBase } from "../exec/task-base.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
@@ -285,7 +286,7 @@ const requestOf = ({ request }: TaskRecord): string =>
 /** The candidate; throws `MeasureError` when the task's record or git does not hold what it needs. */
 export async function candidateOf(input: CandidateInput): Promise<Candidate> {
   const { store, task, factory } = input;
-  const events = store.events(task.id);
+  const events = workEvents(store, task.id);
   const { named, checkout, base } = repositoryOf(input, events);
   const commits = await commitsOf(input, events, { checkout, base });
   const { testFiles } = riskConfig(factory);

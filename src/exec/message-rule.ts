@@ -63,7 +63,7 @@ export function recipientOf(
 ): Conversation | { refused: string } {
   if (TERMINAL_STATUSES.includes(task.status))
     return {
-      refused: `task ${task.id} is already ${task.status}: only a task that has not ended takes a message`,
+      refused: `task ${task.id} is already ${task.status}: only a task that has not ended takes a message; ${task.status === "cancelled" ? `it goes on with: ofs retry ${task.id}` : `open it again with: ofs reopen ${task.id} --reason "<why>"`}`,
     };
   const last = lastConversation(store, task.id, to);
   if (last !== undefined) return last;

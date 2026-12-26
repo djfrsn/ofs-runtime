@@ -2,12 +2,12 @@
  * `ofs qa`: what was found in a task's change after it was merged. A person or an agent records
  * it, or a delegate this machine declares, as `ofs note` is recorded
  * (`intervene.ts`), and a factory's own QA agent calls the same function. The task that was
- * checked does not change and never runs again: a fix is a task of its own (`cause.ts`).
+ * checked does not change: the fix that `--fix` starts is a task of its own (`cause.ts`).
  */
 import type { IntervenedBy } from "../exec/events.js";
 import type { QaFinding } from "../exec/events/qa.js";
 import { InterventionError } from "../exec/interventions.js";
-import { landedOf } from "../exec/landed.js";
+import { everLanded } from "../exec/landed.js";
 import { qaChecks, type QaCheck } from "../exec/qa.js";
 import { type QaAsk, qaAsk, QaError } from "../exec/qa-ask.js";
 import { assertCheckable, writeQa } from "../exec/qa-write.js";
@@ -45,7 +45,7 @@ export function readQa(
   return {
     task: taskSummary(entry, task, store),
     checks: qaChecks(store, task.id),
-    landed: landedOf(store, task) !== undefined,
+    landed: everLanded(store, task) !== undefined,
   };
 }
 
@@ -61,7 +61,7 @@ async function fullCommit(
   named: string,
 ): Promise<string> {
   const commit = named.toLowerCase();
-  const landed = landedOf(store, task)?.commits.find((one) =>
+  const landed = everLanded(store, task)?.commits.find((one) =>
     one.startsWith(commit),
   );
   if (landed !== undefined) return landed;
@@ -99,7 +99,7 @@ async function withCommits(
     );
   const commit =
     ask.commit === undefined
-      ? landedOf(found.store, found.task)?.commits[0]
+      ? everLanded(found.store, found.task)?.commits[0]
       : await fullCommit(runtime, found, ask.commit);
   const out: QaAsk = { ...ask, findings };
   if (commit !== undefined) out.commit = commit;
@@ -170,7 +170,7 @@ export async function recordQa(
   if (fix) assertCause(store, task);
   else assertCheckable(store, task);
   const ask = await withCommits(runtime, found, asked);
-  const landed = landedOf(store, task) !== undefined;
+  const landed = everLanded(store, task) !== undefined;
   const summary = () =>
     taskSummary(entry, store.getTask(task.id) ?? task, store);
   if (!fix) {

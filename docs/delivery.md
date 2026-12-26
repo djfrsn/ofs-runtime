@@ -278,7 +278,7 @@ remote the push used.
 3. If one: `gh pr edit <number> --base <base> --title <title> --body-file <file>`.
 
 So a stage visited again, a retried task and a process restarted after a crash never open a second
-pull request. An update does not change the draft state of a pull request that exists:
+pull request. A merged task that is opened again does: its [round](execution.md#rounds) is on a new branch. An update does not change the draft state of a pull request that exists:
 `x-ofs.deliver.draft` says only how one is opened — with one exception, `x-ofs.deliver.ready`
 ([below](#a-draft-that-the-review-approved)). It does set the **target branch**, because the
 base of a task on top of another one changes when that task's pull request is merged or closed: the
@@ -740,7 +740,7 @@ A task that was created before the branch was recorded goes on as it was.
 
 What reads it:
 
-- **The workspace** starts from the branch's newest commit on the remote, fetched when the workspace
+- **The workspace** (also of a [round](execution.md#rounds) after a merge) starts from the branch's newest commit on the remote, fetched when the workspace
   is first prepared; the fetch moves the remote-tracking branch and no other ref. When it fails, the
   run stops with the reason and no older commit is taken (decision D-start-branch-3). In a checkout
   without a remote the local branch is taken.

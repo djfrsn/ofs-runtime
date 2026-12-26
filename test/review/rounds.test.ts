@@ -131,7 +131,7 @@ describe("standingSection", () => {
       earlier: [],
     }).join("\n");
     expect(moved).toContain(
-      "this is entry 5. The limit counts 3 of them: the others were in rounds the target branch caused.",
+      "this is entry 5. The limit counts 3 of them: the others were in rounds the target branch caused, or before the task was opened again.",
     );
     expect(moved).not.toContain("the last review");
     const retried = standingSection({

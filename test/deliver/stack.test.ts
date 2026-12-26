@@ -215,6 +215,18 @@ describe("planStack", () => {
     expect(gh.calls).toEqual([]);
   });
 
+  it("stops at a parent that was opened again and delivers from another branch now", async () => {
+    const gh = fakeRun({});
+    const planned = await plan(
+      [created("t-child", { task: "t-a", branch: "ofs/t-a-before" })],
+      gh,
+    );
+    expect("plan" in planned && planned.plan?.reason).toBe(
+      "task t-a was opened again and is on the branch ofs/t-a now",
+    );
+    expect(gh.calls).toEqual([]);
+  });
+
   it("fails the attempt when gh cannot say whether the parent is open", async () => {
     const gh = fakeRun({ "pr view": { code: 1, stderr: "could not resolve" } });
     const planned = await plan([created("t-child", onA)], gh);

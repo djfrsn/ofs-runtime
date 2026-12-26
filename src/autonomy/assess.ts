@@ -10,6 +10,7 @@ import {
   type NewEvent,
   type PayloadMap,
 } from "../exec/events.js";
+import { workEvents } from "../exec/rounds.js";
 import type { Store } from "../exec/store.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
@@ -52,7 +53,7 @@ export async function assessGate(
   const { factory, store, gate, task, visit, context } = ask;
   const policy = gatePolicy(factory, gate);
   if (policy === undefined) return undefined;
-  const events = store.events(task.id);
+  const events = workEvents(store, task.id);
   const look = await stepsBeforeJudge(policy, events, () =>
     taskDiff(
       ask.workspace,

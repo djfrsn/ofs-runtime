@@ -18,6 +18,7 @@ import {
 import { taskWorkspacePath } from "./home.js";
 import { rootRunId } from "./ids.js";
 import { openScratch, taskScratchPath } from "./scratch.js";
+import { lastReopened, workEvents } from "./rounds.js";
 import type { Store } from "./store.js";
 import { isSmallTurn } from "./title-log.js";
 import type {
@@ -29,7 +30,10 @@ import type {
 /** The task's workspace and its logged bases disagree, or cannot be told apart from a file. */
 class WorkspaceRecordError extends Error {}
 
-/** The first `workspace.prepared` of a task's log, or undefined when it has none. */
+/**
+ * The first `workspace.prepared` of a task's log, or undefined when it has none. A reader passes the
+ * log of the work on the task's branch (`workEvents`): a round on a new branch has one of its own.
+ */
 export function workspaceRecord(
   events: readonly OfsEvent[],
 ): WorkspacePreparedPayload | undefined {
@@ -68,7 +72,7 @@ async function preparedAsLogged(
 ): Promise<PreparedWorkspace> {
   const { taskId } = request;
   const taskDir = taskWorkspacePath(request.paths, taskId);
-  const events = store.events(taskId);
+  const events = workEvents(store, taskId);
   const logged = workspaceRecord(events);
   if (logged !== undefined) {
     const prepared = await provider.prepare({
@@ -78,7 +82,11 @@ async function preparedAsLogged(
     agree(taskDir, logged, prepared);
     return { ...prepared, baseCommit: logged.baseCommit };
   }
-  const prepared = await provider.prepare(request);
+  // A round on a new branch: the worktree the round before left is put on it.
+  const again = lastReopened(store, taskId)?.payload.branch !== undefined;
+  const prepared = await provider.prepare(
+    again ? { ...request, newRound: true } : request,
+  );
   const started = events.find((e) => e.type === "stage.started");
   const agentRan = events.some(
     (e) =>
@@ -87,7 +95,8 @@ async function preparedAsLogged(
       (e.type === "turn.completed" && !isSmallTurn(e.payload.kind)),
   );
   let record: WorkspacePreparedPayload;
-  if (started?.type === "stage.started")
+  if (again) record = asPrepared(prepared);
+  else if (started?.type === "stage.started")
     record = fromStageStarted(taskDir, started.payload.baseCommit, prepared);
   else if (agentRan) record = withoutBase(taskDir, prepared);
   else record = asPrepared(prepared);

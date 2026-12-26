@@ -43,6 +43,7 @@ import {
 import { taskIdOf } from "../task-ref.js";
 import { criteriaLines, reviewerLine, reviewLines } from "./show-criteria.js";
 import { originLines } from "./show-origin.js";
+import { roundsLines } from "./show-rounds.js";
 import { renderTaskTimes, type TimesTextOptions } from "./show-times.js";
 
 export interface ShowFlags {
@@ -298,10 +299,16 @@ function interventionLines(t: TaskDetail): string {
     : `  done from outside the factory:\n${lines.join("")}`;
 }
 
-/** The retries and cancels a delegate gave, oldest first: when, by whom, for whom and why. */
+const DELEGATED_WORDS = {
+  retry: "retried",
+  reopen: "reopened",
+  cancel: "cancelled",
+} as const;
+
+/** The retries, reopenings and cancels a delegate gave, oldest first: when, by whom, for whom and why. */
 function delegatedLines(t: TaskDetail): string {
   const lines = (t.delegated ?? []).map((act) => {
-    const what = act.command === "retry" ? "retried" : "cancelled";
+    const what = DELEGATED_WORDS[act.command];
     const text =
       act.text === undefined
         ? ""
@@ -415,6 +422,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(
     `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}${unchangedText(t)}\n`,
   );
+  io.stdout(roundsLines(t));
   // A person finished this task's work by hand: the status is unchanged (335).
   if (t.resolved !== undefined) io.stdout(`  ${resolutionLine(t.resolved)}\n`);
   io.stdout(statesText(t.states));

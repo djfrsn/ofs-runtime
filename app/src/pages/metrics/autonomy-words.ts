@@ -70,6 +70,13 @@ export const NEEDED_KINDS: readonly Kind[] = [
     rare: true,
   },
   {
+    id: "reopened",
+    name: "Opened a finished task again",
+    short: "opened again",
+    of: ["reopened"],
+    rare: true,
+  },
+  {
     id: "rerun",
     name: "Ran a check again",
     short: "checked again",

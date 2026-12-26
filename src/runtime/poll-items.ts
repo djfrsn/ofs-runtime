@@ -19,6 +19,8 @@ export interface PollItem {
   title?: string;
   ticket?: string | undefined;
   criteria?: string[];
+  /** Of an item of `landed`: the task whose change is to be checked. */
+  task?: string;
   /** The events of the log a `watch` found the item in; a command's item has none. */
   evidence?: string[];
   /** Of an item of a `watch`: the group of signals it is, and from when they were counted. */

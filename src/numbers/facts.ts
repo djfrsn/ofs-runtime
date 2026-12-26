@@ -53,6 +53,17 @@ export function isTerminalStatus(
   return TERMINAL_STATUSES.some((terminal) => terminal === status);
 }
 
+/** When the task finished, in ms, or undefined when it has not: the time of its last terminal event. */
+export function terminalAt(t: {
+  status?: TaskStatusName;
+  statusSince?: string;
+}): number | undefined {
+  if (!isTerminalStatus(t.status) || t.statusSince === undefined)
+    return undefined;
+  const ms = Date.parse(t.statusSince);
+  return Number.isNaN(ms) ? undefined : ms;
+}
+
 /** Event types that change a number of `TaskFacts`. Readers may fetch only these. */
 export const FACT_EVENT_TYPES: readonly string[] = [
   "task.created",
@@ -60,6 +71,7 @@ export const FACT_EVENT_TYPES: readonly string[] = [
   "step.committed",
   "task.cancelled",
   "task.retried",
+  "task.reopened",
   "stage.started",
   ...SEND_BACK_EVENT_TYPES,
   "turn.started",
@@ -253,6 +265,7 @@ export function foldTaskFacts(
       setStatus(facts, "cancelled", event.time);
       break;
     case "task.retried":
+    case "task.reopened":
       setStatus(facts, "queued", event.time);
       break;
     case "stage.started":

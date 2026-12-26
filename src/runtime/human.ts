@@ -1,5 +1,5 @@
 /**
- * Acts for the human: answer a gate, cancel a task, retry a failed or cancelled task, write to a
+ * Acts for the human: answer a gate, cancel a task, retry a failed or cancelled task, open an ended one again, write to a
  * worker of a running task (`ofs say`), accept a change of a factory's files for a task, start or dismiss a
  * factory proposal (`ofs improve`, which spends the allowance), dismiss a group of complaints, take
  * one out of it or start its fix (`ofs complaints`). Marking a failed task as finished
@@ -26,6 +26,7 @@ import {
 } from "../exec/gates.js";
 import type { Who } from "../exec/interventions.js";
 import type { Message } from "../exec/message-send.js";
+import type { Reopening } from "../exec/reopen-plan.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -66,6 +67,7 @@ import {
   type GateSummary,
   type TaskSummary,
 } from "./records.js";
+import { reopenLocated, type ReopenedTask } from "./reopen.js";
 import type { Runtime } from "./runtime.js";
 import {
   cancelLocated,
@@ -85,7 +87,7 @@ export class HumanOnlyError extends Error {
   /** `delegable`: the command, when the message is to say that a delegate can be given it. */
   constructor(action: string, why: string, delegable?: DelegableCommand) {
     super(
-      `refusing to ${action}: ${why}. Without --as, only a person answers gates, cancels, retries or resolves tasks, writes to a running task, gives a mark a factory keeps for a person, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, dismisses or regroups complaints or starts their fix, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.${delegable === undefined ? "" : delegateHint(delegable)}`,
+      `refusing to ${action}: ${why}. Without --as, only a person answers gates, cancels, retries, reopens or resolves tasks, writes to a running task, gives a mark a factory keeps for a person, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, dismisses or regroups complaints or starts their fix, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.${delegable === undefined ? "" : delegateHint(delegable)}`,
     );
   }
 }
@@ -235,6 +237,18 @@ export function retryTask(
   assertHuman(runtime, "retry a task");
   const found = locateTask(runtime, named);
   return retryLocated(found, options, whoOf(runtime, options));
+}
+
+/** Opens a completed or failed task again: everything from a stage on runs again (`ofs reopen`). */
+export async function reopenTask(
+  runtime: Runtime,
+  named: string,
+  reopening: Reopening,
+  who: HumanActor = {},
+): Promise<ReopenedTask> {
+  assertHuman(runtime, "reopen a task", "reopen");
+  const found = locateTask(runtime, named);
+  return reopenLocated(runtime, found, reopening, whoOf(runtime, who));
 }
 
 /** Sends a person's words to a worker of a running task (`ofs say`), as `sendLocated` says. */

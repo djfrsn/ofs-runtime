@@ -155,7 +155,7 @@ export function standingSection(standing: ReviewStanding): string[] {
   const left =
     counted === visit
       ? ""
-      : ` The limit counts ${counted} of them: the others were in rounds the target branch caused.`;
+      : ` The limit counts ${counted} of them: the others were in rounds the target branch caused, or before the task was opened again.`;
   // An entry past the limit is one a person allowed, at the visit-limit gate or with a retry
   // (docs/execution.md). It is again the last the stage may count on: the limit itself never
   // changes (342).

@@ -56,9 +56,10 @@ export function foldNearMatch(
     if (answers(payload, waiting)) all.delete(taskId);
     return false;
   }
-  if (type !== "task.resolved" && type !== "task.retried") return false;
+  const left = type === "task.retried" || type === "task.reopened";
+  if (type !== "task.resolved" && !left) return false;
   all.delete(taskId);
-  if (type === "task.retried" || waiting === undefined) return false;
+  if (left || waiting === undefined) return false;
   if (!answers(payload, waiting)) return false;
   all.set(taskId, { confirmed: waiting });
   return true;

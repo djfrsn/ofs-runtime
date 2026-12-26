@@ -85,7 +85,7 @@ describe("a stage that does not", BESIDE, () => {
       "deliver 2*",
     ]);
     expect(failure(events)).toBe(
-      "stage implement would be entered a 3rd time (maxVisits 1, which counts 2: the others were rounds the target caused)",
+      "stage implement would be entered a 3rd time (maxVisits 1, which counts 2: the others were rounds the target caused or came before the task was opened again)",
     );
   });
 

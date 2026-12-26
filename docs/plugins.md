@@ -179,8 +179,8 @@ shows how a plugin keeps a state, though its process ends after a delivery and r
   without how long. It stops at 50, done ones included, and then says which `--limit` shows them all,
   the longest wait among them.
 
-It notifies nobody: the host runs no command for a plugin. Two gaps show in its records: a retry is
-not published, so a retried task stays `wait.failed` until its next gate or end; and it does not read
+It notifies nobody: the host runs no command for a plugin. Two gaps show in its records: a retry and a
+reopening are not published, so such a task stays as its last end left it until its next gate or end; and it does not read
 its own records, which it could, so a task that completes without ever having waited gets a
 `wait.done` too. Its [README](../examples/plugins/notifier/README.md) lists what the host would have
 to add.

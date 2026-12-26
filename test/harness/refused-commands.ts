@@ -11,7 +11,7 @@ const REASONS = {
   pullRequest:
     "a pull request is the runtime’s to open and to change, not the agent’s",
   gate: "an agent must not answer its own gate",
-  task: "an agent of a task must not cancel, retry, write to or accept a factory change for a task, start or dismiss a proposal, or dismiss or regroup complaints or start their fix",
+  task: "an agent of a task must not cancel, retry, reopen, write to or accept a factory change for a task, start or dismiss a proposal, or dismiss or regroup complaints or start their fix",
   variables:
     "an agent must not set, read or clear the variables that decide the runtime's state and who is asking",
   home: "the runtime's state folder is not the agent's",
@@ -38,6 +38,7 @@ export function refusedCommands(home: string): [string, string][] {
     ["node dist/cli/main.js answer g-1 approve", REASONS.gate],
     ["ofs cancel t-abc123", REASONS.task],
     ["npx ofs retry t-abc123", REASONS.task],
+    ["ofs reopen t-abc123 --reason x", REASONS.task],
     ["OFS_HUMAN_NON_INTERACTIVE=1 ofs list", REASONS.variables],
     [`cat ${home}/config.yaml`, REASONS.home],
     [`grep token "${home}/config.yaml"`, REASONS.home],

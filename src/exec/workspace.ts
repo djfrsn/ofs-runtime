@@ -44,6 +44,12 @@ export interface WorkspaceRequest {
   /** The commit the task's branch starts at in that repository (from its own `task.created`). */
   startAt?: StartAt;
   /**
+   * Set for a round on a new branch that nothing is `recorded` of yet: `branch` starts at the newest
+   * commit of the branch the task lands on, and a worktree of the round before is put on it. What is
+   * not committed there is first committed to the old branch, so nothing is lost.
+   */
+  newRound?: true;
+  /**
    * How a provider whose git command meets a lock file goes on: it waits for a live one, and
    * removes a dead one through the task's log (`src/registry/git-locks.ts`). Absent: such a
    * command fails as git does, and nothing is removed.

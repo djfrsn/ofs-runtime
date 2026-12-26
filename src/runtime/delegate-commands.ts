@@ -1,6 +1,6 @@
 /**
- * Gives a person's command for a task as a delegate: `ofs retry | cancel | resolve | say <task>
- * --as <delegate>` (docs/cli.md), for an agent that acts for a person under a name the person
+ * Gives a person's command for a task as a delegate: `ofs retry | reopen | cancel | resolve |
+ * say <task> --as <delegate>` (docs/cli.md), for an agent that acts for a person under a name the person
  * declared in the machine config, with the factories and the commands it is given
  * (`delegates.<name>.commands`, docs/config.md).
  *
@@ -8,7 +8,7 @@
  * from a coding agent's shell and from a terminal nobody sits at. What is checked is that the
  * command does not run inside an agent session the runtime itself started, and that one rule of
  * this delegate names both the task's factory and the command. What the command then does is what
- * it does for a person (`task-commands.ts`, `resolve.ts`); its event names the delegate, the
+ * it does for a person (`task-commands.ts`, `reopen.ts`, `resolve.ts`); its event names the delegate, the
  * person it acted for and the rule.
  *
  * The rule itself is `delegateCommandRule` in `delegate-rule.ts`, which a reader may ask too. Only
@@ -18,6 +18,7 @@
 import { DELEGATE_BY } from "../exec/answerer.js";
 import type { Who } from "../exec/interventions.js";
 import type { Message } from "../exec/message-send.js";
+import type { Reopening } from "../exec/reopen-plan.js";
 import type { NearMatchAnswer } from "../exec/resolve-task.js";
 import type { DelegableCommand } from "../registry/delegates.js";
 import { delegateActor, delegatingPerson } from "./actor.js";
@@ -25,6 +26,7 @@ import type { DelegateActor } from "./delegate.js";
 import { delegateCommandRule } from "./delegate-rule.js";
 import { locateTask, type TaskSummary } from "./records.js";
 import { answerLocated, resolveLocated, type ResolvedWork } from "./resolve.js";
+import { reopenLocated, type ReopenedTask } from "./reopen.js";
 import type { Runtime } from "./runtime.js";
 import {
   cancelLocated,
@@ -68,6 +70,17 @@ export function retryTaskAsDelegate(
 ): TaskSummary {
   const { found, who } = given(runtime, named, "retry", options);
   return retryLocated(found, options, who);
+}
+
+/** `ofs reopen <task> --as <delegate>`. */
+export async function reopenTaskAsDelegate(
+  runtime: Runtime,
+  named: string,
+  reopening: Reopening,
+  delegate: DelegateActor,
+): Promise<ReopenedTask> {
+  const { found, who } = given(runtime, named, "reopen", delegate);
+  return reopenLocated(runtime, found, reopening, who);
 }
 
 /** `ofs cancel <task> --as <delegate>`. */

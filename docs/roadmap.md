@@ -157,7 +157,7 @@ other items are taken from the document named. "The first record" is the record 
 ### Factory work
 
 - **D2. A task that failed with good work on its branch** goes on from the step that failed (`ofs
-  retry`) or is merged by a person; it cannot be told what to do as a follow-up (0.2.11 below). And
+  retry`) or is merged by a person; `ofs reopen` tells it what to do as a follow-up, and no page does yet (0.2.11 below). And
   findings listed with an approval reach nobody when the change skips the gate (this factory's `ship`
   gate does not open for a change to the documents or the control room only). Sources: the first
   record; the factory's files.
@@ -225,22 +225,13 @@ proposal for messages between agents ([the history](history/agent-messaging.md))
 
 ### 0.2.11: a follow-up to a run that has ended
 
-- **Changes.** A message to a completed or failed task reopens it (`task.reopened`): a new visit
-  of the stage that conversation belongs to, in the same worktree and on the same branch, with
-  the person's words as the prompt. The stage then goes through its checks and the stages after
-  it as on any visit, so a follow-up cannot go around the review or a gate. The conversation is
-  loaded again, or opened new with the earlier turns replayed, as after a restart
-  ([`harness.md`](harness.md)). When 0.2.4 has opened a pull request for the task, the reopened
-  task updates that pull request. A task whose worktree was removed (`ofs clean`) or whose branch
-  is gone is refused with the reason.
-- **What it closes.** D2: a task that failed with good work on its branch can be told what to do,
-  instead of being retried from the failed step.
-- **Eval.** Tests: a follow-up to a completed task runs the checks and the review again; one to a
-  failed task continues from the stage named; a cleaned task is refused. Real runs, because none
-  was ever made: loading an ended conversation on Codex and on OpenCode (loading is verified for
-  Claude Code only).
-- **Size.** Medium to large.
-- **Depends on.** 0.2.10; O12.
+- **Built.** `ofs reopen`, the control room's act and its read, and the same for a delegate
+  ([`cli.md`](cli.md), [`execution.md`](execution.md#rounds)): everything from the chosen stage on runs
+  again as the next round of the task, on a new branch when the change had landed.
+- **Left.** The page: a message to an ended task, with what will run again before it is sent, and the rounds
+  of a task. Opening a task by itself when a check of the default branch fails.
+- **Never run.** Loading an ended conversation on Codex and on OpenCode (loading is verified for Claude
+  Code only).
 
 ### What it does not do, said plainly
 
@@ -252,8 +243,8 @@ proposal for messages between agents ([the history](history/agent-messaging.md))
 
 - **O11. The `blocked` result:** whether a worker may use it, and how often in one visit.
   Proposed: yes, once per visit; a second one fails the stage as an unusable answer does today.
-- **O12. What a reopened task must pass again.** Proposed: everything from that stage on, checks,
-  review and gates included.
+- **O12. What a reopened task must pass again.** Decided (2026-12-25): everything from that stage on,
+  checks, review and gates included.
 
 ## Proposed 0.2.12 and 0.2.13: a policy that says when no person is needed
 

@@ -78,11 +78,11 @@ field:
 | --- | --- |
 | `tasks.request`, `entry_stage`, `ticket`, `started_by` (the `trigger`), `factory_source` | `task.created` |
 | `tasks.name`, `stand_in` (the name was derived from the request) | `task.created`, or the last `task.renamed` |
-| `tasks.status` | the status of the last `step.committed` (and `task.cancelled`, `task.retried`) |
+| `tasks.status` | the status of the last `step.committed` (and `task.cancelled`, `task.retried`, `task.reopened`) |
 | `tasks.position` | the position of the last `step.committed` |
 | `tasks.failure_reason`, `result` | `task.failed`, `task.completed` |
-| `tasks.retry_due_at` | the last `command.retry_scheduled`, cleared by a `command.started`, a `task.retried` and every end |
-| `tasks.resolved` | the last `task.resolved`, cleared by a `task.retried` after it (a person finished the task by hand, or the runtime found its work in its target branch; [`cli.md`](cli.md#resolved-by-the-runtime), decision 335) |
+| `tasks.retry_due_at` | the last `command.retry_scheduled`, cleared by a `command.started`, a `task.retried`, a `task.reopened` and every end |
+| `tasks.resolved` | the last `task.resolved`, cleared by a `task.retried` or a `task.reopened` after it (a person finished the task by hand, or the runtime found its work in its target branch; [`cli.md`](cli.md#resolved-by-the-runtime), decision 335) |
 | `visits.count` | the last `visit.counted` per stage |
 | `stage_outputs` | the last `output.accepted` per stage |
 | `gates` (which gates, their stage, name and mode) | `gate.opened` |
@@ -1313,7 +1313,7 @@ the end made them. `ofs show <task>` and the control room's API report the steps
 that did not succeed, so a failed cleanup is not silent (decision 280).
 
 **Each end gets its own run.** A task that ends, is retried with `ofs retry` and
-ends again runs the steps again; every run is logged with the sequence number of
+ends again runs the steps again, and so does one opened again with `ofs reopen`; every run is logged with the sequence number of
 the end event it belongs to. A task cancelled with `ofs cancel` while no runtime
 process holds it runs the steps in the `ofs cancel` process, which holds the task while they run: a
 task retried in that time goes on after them.
@@ -1344,7 +1344,7 @@ the ticket, the name and the trigger, which `ofs verify` then reports.
 
 ### Steps that run once before the first stage (`x-ofs.setup`)
 
-The blueprint can carry a second list of steps, which the runtime runs **once per task**,
+The blueprint can carry a second list of steps, which the runtime runs **once per task** (once per [round](#rounds) of one that was opened again),
 after it prepared the task's workspace and before the first stage starts — the place for what
 every agent of the factory would otherwise do itself in its first minute, such as installing
 dependencies:
@@ -1533,7 +1533,7 @@ A question a stage asked in the middle of its work is answered in that stage's o
 `visit.counted` increments a counter per (task, stage) when a stage is entered.
 Entering beyond `x-ofs.maxVisits` (default 5, factory default
 `x-ofs.defaults.maxVisits`) fails the task. Counters are per task, across scope
-runs, so they bound review loops even when a nested scope is entered again.
+runs, and the limit counts anew in each [round](#rounds) of a task that was opened again, so they bound review loops even when a nested scope is entered again.
 
 **What counts toward the limit.** Every entry does, with one exception: a round that only the
 **target branch** caused (1106). Such a round starts when
@@ -1761,6 +1761,56 @@ The target is kept nowhere but in the log (`run-to.ts`): it is what the last `ga
 `to` says, until the task stopped there and went on. `ofs show` and the MCP tool `get_task` show it.
 The numbers count the approval as one gate answer and leave out the answers it gave on the way:
 nobody acted at those gates.
+
+### Rounds
+
+A task that ended can be opened again (`ofs reopen`, [`cli.md`](cli.md)): it stays the same task, and its
+next **round** begins at one stage. That stage and every stage that can follow it without going back run
+again, with their gates. What the stages before it gave stands, also inside a stage with stages of its own.
+
+A stage whose only way on leads back, as `fix` in a loop `deliver → review → fix → deliver`, is followed
+there, so a round that begins at `fix` runs `deliver` and `review` again. A stage that may go on or back, as a
+review does, counts for the way on. Its way back may still be taken, as in any round: the stage it leads to
+then runs again too, though it was not listed.
+
+A stage that runs again and also leads to the one the round begins at, as `review` leads to `fix` in that
+loop, has given what that stage works with. Its outputs, and the proof plan it had approved, stand until it
+runs again; its gates ask again. So after a merge a `fix` that proves an approved plan begins with that plan,
+and a red/green test the plan names must fail on the commit the round starts from. When the plan does not fit
+what is wrong now, begin at the stage that plans.
+
+One event, `task.reopened` ([`events.md`](events.md)), begins the round and holds all it needs, so a
+process that stops around it leaves the task in one round or the other. Everything after it belongs to
+the round, until the next one. The end of the round before stays in the log as it was.
+
+**What the round is given.** Its agents read, after the request, a section with the reason and what the
+round before did, in short: how it ended, its pull request, what the stage that changed the work said, the
+findings of its last review and its commits. The request itself does not change.
+
+**The branch.** When the log says that the change landed (a stage's outputs with `result: merged`, a merge
+that was recorded or noticed, or a resolution with a commit), the branch is spent. The round then has a new
+one, `<branch>-r<round>`, from the newest commit of the branch the change landed on, and its delivery makes
+a new pull request. What was not committed in the worktree is first committed to the old branch. The
+worktree is made again where `ofs clean` removed it. A round after a change that did not land goes on with
+the branch and the pull request the task has. What the log says of a spent branch (its deliveries, reviews
+and commits) is no longer read as the task's work. What it landed stays the task's: `ofs qa`, `ofs qa check`
+and `--caused-by` take it, whatever became of the round after it. They take the commit of the last round
+that landed: when the log names none for that one, there is none, and never that of an earlier round.
+
+**What counts for the round, and what for the task:**
+
+| | Counted |
+| --- | --- |
+| The limits of visits, of rounds the target caused, and of a command's runs | From the start of the round |
+| The number of a visit | On over the whole task, so that no two visits have one number; `towardLimit` says what counts |
+| `x-ofs.setup` | Runs again in each round, before its first stage |
+| `x-ofs.finally` | Runs at the end of each round |
+| How far the task runs (`ofs answer --to`) | Ends with the round it was said in |
+| Cost and time | For each round and for the whole task; the time between two rounds is in neither. `ofs show --times` goes from the first event to the last, and has that time as `approval` |
+| Finished tasks | Once, by its last end; while a round goes on it is no finished task |
+
+`ofs show` lists the rounds with the end, time, cost and pull request of each (`rounds` with `--json`),
+and `ofs log` says where each began.
 
 ### States of a task
 
@@ -2473,6 +2523,8 @@ message, and the fetch of target branches is tried again at its interval.
   task (`x-ofs.cancel`): `gate.reopened` takes that back. It is refused when its
   change already landed: it is resolved with a commit, a merge is recorded for
   it since its last retry, or a stage's latest outputs say `result: merged`.
+- `reopenTask(store, graph, task, { reason, from, check }, who)`: a completed or a failed task. It
+  begins the task's next [round](#rounds) at a stage.
 - `task.override` is a reserved event type; no function writes it yet.
 
 ### A cancel while a runner works

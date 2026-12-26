@@ -38,6 +38,7 @@ import {
 } from "./events.js";
 import { taskWorkspacePath } from "./home.js";
 import { rootRunId } from "./ids.js";
+import { roundEvents, workEvents, workLog } from "./rounds.js";
 import { shellArgv } from "./shells.js";
 import type { Store } from "./store.js";
 import { workspaceRecord } from "./workspace-record.js";
@@ -75,7 +76,9 @@ export interface FinallyRunOptions {
 
 /** The task's branch as its log records it, or the empty string when it has none. */
 function branchOf(options: { store: Store; taskId: string }): string {
-  const record = workspaceRecord(options.store.events(options.taskId));
+  const record = workspaceRecord(
+    workEvents(options.store, options.taskId, ["workspace.prepared"]),
+  );
   return record?.repos[0]?.branch ?? "";
 }
 
@@ -88,7 +91,7 @@ function folderOf(
   step: FinallyStep,
 ): string {
   const workspace = taskWorkspacePath(store.paths, taskId);
-  const log = store.eventsOf(taskId, ["workspace.prepared"]);
+  const log = workEvents(store, taskId, ["workspace.prepared"]);
   const repo = workspaceRecord(log)?.stepsIn;
   const there = repo !== undefined && existsSync(join(workspace, repo));
   return stepFolder(workspace, there ? repo : undefined, step.cwd);
@@ -115,7 +118,7 @@ export async function runFinallySteps(
   const context: FinallyContext = {
     taskId,
     branch: branchOf(options),
-    target: taskTarget(events) ?? "",
+    target: taskTarget(workLog(events)) ?? "",
     end: end.end,
     reason: end.reason,
     outputs: store.outputs(taskId),
@@ -306,22 +309,28 @@ function stepReason(
 const REASON_TAIL_CHARS = 2000;
 
 /** The event types `setupOwed` reads. */
-const SETUP_LOG_TYPES = ["stage.started", "setup.ran"] as const;
+const SETUP_LOG_TYPES = [
+  "stage.started",
+  "setup.ran",
+  "task.reopened",
+] as const;
 
 /**
  * The steps the task still owes, in order, with their position in the list. None when the factory
  * declares none, and none once a stage started: the setup comes before the first stage, and a task
  * that started one is past it. A step that did not succeed starts the count again, so the run
- * after `ofs retry` begins at the first step.
+ * after `ofs retry` begins at the first step. A new round of the task owes them all again: its
+ * worktree may be a new one, and what they made may be old.
  */
 function setupOwed(
   events: readonly OfsEvent[],
   steps: readonly FinallyStep[],
 ): { step: FinallyStep; index: number }[] {
   if (steps.length === 0) return [];
-  if (events.some((e) => e.type === "stage.started")) return [];
+  const round = roundEvents(events);
+  if (round.some((e) => e.type === "stage.started")) return [];
   const passed = new Set<string>();
-  for (const event of events) {
+  for (const event of round) {
     if (event.type !== "setup.ran") continue;
     if (event.payload.result === "success") passed.add(event.payload.step);
     else passed.clear();
@@ -366,7 +375,7 @@ export async function runSetupSteps(
   const context: FinallyContext = {
     taskId,
     branch: branchOf(options),
-    target: taskTarget(store.eventsOf(taskId, TARGET_LOG_TYPES)) ?? "",
+    target: taskTarget(workEvents(store, taskId, TARGET_LOG_TYPES)) ?? "",
     end: "running",
     reason: "",
     outputs: store.outputs(taskId),

@@ -27,6 +27,7 @@ import { documentCommand } from "./document.js";
 import { eventsCommand, logCommand } from "./log.js";
 import { cancelCommand } from "./cancel.js";
 import { renameCommand } from "./rename.js";
+import { reopenCommand } from "./reopen.js";
 import { retryCommand } from "./retry.js";
 import { acceptCommand } from "./accept.js";
 import { resumeCommand } from "./resume.js";
@@ -76,6 +77,7 @@ export const commands: readonly CliCommand[] = [
   verifyCommand,
   cancelCommand,
   retryCommand,
+  reopenCommand,
   acceptCommand,
   resumeCommand,
   cleanCommand,

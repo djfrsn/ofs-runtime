@@ -35,6 +35,8 @@ export type LogSignalKind =
   | "kickback"
   /** `task.retried`: a person or a delegate retried a failed or cancelled task. */
   | "retried"
+  /** `task.reopened`: a person or a delegate opened a finished task again. */
+  | "reopened"
   /** `task.cancelled`: a person or a delegate cancelled a task. */
   | "cancelled"
   /** `check.ran` with `passed: false`. */
@@ -76,6 +78,7 @@ export const SIGNAL_EVENT_TYPES: readonly string[] = [
   "output.accepted",
   "edge.chosen",
   "task.retried",
+  "task.reopened",
   "task.cancelled",
   "check.ran",
   "output.rejected",

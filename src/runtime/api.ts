@@ -15,6 +15,7 @@ import type { TaskDescription } from "../exec/events/task.js";
 import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { waitFields } from "../exec/retry.js";
+import { workEvents } from "../exec/rounds.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import {
@@ -222,7 +223,7 @@ function ontoFor(
     ask.status = located.task.status;
     if (located.entry.id === prepared.entry.id) {
       ask.repos = workspaceRecord(
-        prepared.store.eventsOf(located.task.id, ["workspace.prepared"]),
+        workEvents(prepared.store, located.task.id, ["workspace.prepared"]),
       )?.repos;
     }
   }

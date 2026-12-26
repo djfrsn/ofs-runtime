@@ -21,9 +21,12 @@ export function isTaskWork(event: OfsEvent): boolean {
   return true;
 }
 
-/** Once a task has ended its time goes on only for its runner, which ends the run, and for a retry. */
+/** What takes up a task that has ended: a retry, or the next round of it (`ofs reopen`). */
+export const TAKEN_UP = /^task\.(?:retried|reopened)$/;
+
+/** Once a task has ended its time goes on only for its runner, which ends the run, and to be taken up. */
 export const AFTER_THE_END =
-  /^(?:(?:runner|finally|turn|session|work|command|step)\..+|error|slot\.waited|task\.retried)$/;
+  /^(?:(?:runner|finally|turn|session|work|command|step)\..+|error|slot\.waited|task\.(?:retried|reopened))$/;
 
 export const THE_END = /^task\.(?:completed|failed|cancelled)$/;
 

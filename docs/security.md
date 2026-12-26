@@ -43,7 +43,7 @@ and stops an agent's ordinary work is a defect (see [Rules for a change](#rules-
 
 | What | Why it matters | Held by |
 | --- | --- | --- |
-| The person's say | A factory is only safe to leave alone if nothing passes a gate without the person | A gate leaves only on an answer in the log; an agent of a task cannot answer, cancel, retry or write to a task ([`cli.md`](cli.md#who-can-answer-a-gate)) |
+| The person's say | A factory is only safe to leave alone if nothing passes a gate without the person | A gate leaves only on an answer in the log; an agent of a task cannot answer, cancel, retry, reopen or write to a task ([`cli.md`](cli.md#who-can-answer-a-gate)) |
 | The record | The log is what the person, a review and the numbers trust | Events are appended, never changed; `ofs verify` rebuilds a task from them and reports what they do not lead to |
 | The target branch | What lands on main is what was checked | Pushing, merging and changing a pull request are the runtime's, denied to agents |
 | Credentials | An agent's sign-in, a forge token, a plugin's key | No credential value reaches an agent, a check or a proof command; the tokens the runtime handles are held in memory and scrubbed from every text that could reach an event or a log |

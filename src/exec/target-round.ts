@@ -9,6 +9,7 @@ import type { Edge, Stage } from "../model/types.js";
 import { ConfigError, xofs } from "./config.js";
 import { isBehind } from "./edge-gate.js";
 import type { EventType, OfsEvent } from "./events.js";
+import { roundEvents } from "./rounds.js";
 
 /**
  * `x-ofs.maxTargetRounds` when a stage does not say. One conflict is ordinary where several tasks
@@ -40,18 +41,25 @@ export const TARGET_ROUND_EVENTS = [
   "edge.chosen",
   "output.rejected",
   "stage.started",
+  "task.reopened",
   "visit.counted",
 ] as const satisfies readonly EventType[];
 
-/** How many of a stage's `visits` entries the limit counts, from its newest `visit.counted`. */
+/**
+ * How many of a stage's `visits` entries the limit counts, from its newest `visit.counted`: none
+ * from before the task was opened again.
+ */
 export function countedEntries(
   events: readonly OfsEvent[],
   stage: string,
   visits: number,
 ): number {
   const last = events.findLast(
-    (e) => e.type === "visit.counted" && e.stage === stage,
+    (e) =>
+      e.type === "task.reopened" ||
+      (e.type === "visit.counted" && e.stage === stage),
   );
+  if (last?.type === "task.reopened") return 0;
   return last?.type === "visit.counted"
     ? (last.payload.towardLimit ?? visits)
     : visits;
@@ -66,12 +74,13 @@ function startsAt(event: OfsEvent): string | undefined {
   return rework?.targetMoved ? rework.to : undefined;
 }
 
-/** How many rounds the target caused have started at `stage` in this task. */
+/** How many rounds the target caused have started at `stage` since the task began or was reopened. */
 export function targetRounds(
   events: readonly OfsEvent[],
   stage: string,
 ): number {
-  return events.filter((event) => startsAt(event) === stage).length;
+  return roundEvents(events).filter((event) => startsAt(event) === stage)
+    .length;
 }
 
 /** A round that is not over: the stage that sent the task back, and the stages entered since. */
@@ -104,7 +113,8 @@ export function inTargetRound(
   let rounds: TargetRound[] = [];
   const started: { stage?: string }[] = [];
   for (const event of events) {
-    if (event.type === "stage.started") {
+    if (event.type === "task.reopened") rounds = [];
+    else if (event.type === "stage.started") {
       started.push(event);
       for (const round of rounds) round.entered.add(event.stage ?? "");
       rounds = rounds.filter((round) => round.until !== event.stage);

@@ -4,7 +4,12 @@
  * nothing of the task.
  */
 import { FactoryCopyError, taskFactory } from "../exec/factory-copy.js";
-import { factoryDigest } from "../exec/factory-digest.js";
+import {
+  factoryDigest,
+  factorySource,
+  factoryState,
+} from "../exec/factory-digest.js";
+import { BlueprintIndex } from "../exec/graph.js";
 import { TERMINAL_STATUSES } from "../exec/store.js";
 import type { EffectiveFactory } from "../model/types.js";
 import {
@@ -12,7 +17,7 @@ import {
   type RegisteredFactory,
 } from "../registry/config.js";
 import type { BuildOptions } from "../resolve/effective.js";
-import { locateTask, type StoreSource } from "./records.js";
+import { type Located, locateTask, type StoreSource } from "./records.js";
 import type { TaskDetail } from "./task-detail.js";
 
 type Source = StoreSource & { env: NodeJS.ProcessEnv };
@@ -51,6 +56,49 @@ async function haveDigest(
   }
 }
 
+function buildOptions(source: Source): BuildOptions {
+  const config = source.config();
+  return {
+    defaultHarnessType: config.defaultHarness,
+    ...componentSourceOptions(config, source.env),
+    offline: true,
+  };
+}
+
+/** The factory in the registered folder; undefined when it does not validate. */
+async function presentFiles(
+  entry: RegisteredFactory,
+  options: BuildOptions,
+): Promise<EffectiveFactory | undefined> {
+  const { validateFactory } = await import("../load/index.js");
+  return (await validateFactory(entry.path, options)).effective;
+}
+
+/**
+ * Why a task cannot begin at `stage` again: the files in the registered folder have it no more,
+ * though the copy the task runs under does. Undefined when they have it, while they cannot be read
+ * or do not validate, and for a task of a factory read from a branch, which stays on its commit.
+ */
+export async function stageGone(
+  source: Source,
+  { entry, store, task }: Located & { task: { id: string } },
+  stage: string,
+): Promise<string | undefined> {
+  if (factorySource(store, task.id)?.source === "branch") return undefined;
+  const options = buildOptions(source);
+  const { digest } = factoryState(store, task.id);
+  // The files the task runs on have the stage, and looking whether they changed loads much less.
+  if (
+    digest !== undefined &&
+    (await haveDigest(entry, digest, options).catch(() => false))
+  )
+    return undefined;
+  const now = await presentFiles(entry, options).catch(() => undefined);
+  if (now?.blueprint === undefined || BlueprintIndex.of(now).hasStage(stage))
+    return undefined;
+  return `the blueprint of factory ${entry.name} no longer has the stage ${stage}, so task ${task.id} cannot begin at it; name another with --from <stage>`;
+}
+
 /**
  * The digest of the files in the registered folder; undefined while they cannot be read or do not
  * validate. With `expected`, files that have that digest are not validated, which loads much less.
@@ -61,16 +109,10 @@ export async function presentDigest(
   expected?: string,
 ): Promise<string | undefined> {
   try {
-    const config = source.config();
-    const options = {
-      defaultHarnessType: config.defaultHarness,
-      ...componentSourceOptions(config, source.env),
-      offline: true,
-    };
+    const options = buildOptions(source);
     if (expected !== undefined && (await haveDigest(entry, expected, options)))
       return expected;
-    const { validateFactory } = await import("../load/index.js");
-    const { effective } = await validateFactory(entry.path, options);
+    const effective = await presentFiles(entry, options);
     return effective && (await digestOf(entry, effective));
   } catch {
     return undefined;

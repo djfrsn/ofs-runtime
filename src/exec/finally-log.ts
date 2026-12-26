@@ -21,12 +21,13 @@ export interface EndRecord {
 
 /**
  * The end the task is at now, or undefined when it is not at one: the last end event of the log,
- * unless a `task.retried` came after it (the task left that end and may reach another).
+ * unless a `task.retried` or a `task.reopened` came after it (the task left that end and may reach another).
  */
 export function lastEnd(events: readonly OfsEvent[]): EndRecord | undefined {
   let record: EndRecord | undefined;
   for (const event of events) {
-    if (event.type === "task.retried") record = undefined;
+    if (event.type === "task.retried" || event.type === "task.reopened")
+      record = undefined;
     else if (event.type === "task.completed")
       record = { end: "completed", seq: event.seq, reason: "" };
     else if (event.type === "task.failed")
@@ -50,6 +51,7 @@ export const FINALLY_LOG_TYPES: readonly EventType[] = [
   "task.completed",
   "task.failed",
   "task.cancelled",
+  "task.reopened",
   "task.retried",
   "finally.started",
   "finally.ended",

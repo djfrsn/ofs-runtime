@@ -18,10 +18,11 @@ export const START_PATH = "/api/act/start";
 export const TASK_RIGHTS_PATH = "/api/session/task";
 /** Where a person's commands for a task are sent: this, a slash and one of `TASK_ACTS`. */
 export const TASK_ACT_PATH = "/api/act/task";
-/** What `ofs cancel`, `ofs retry`, `ofs resolve` with its two answers, `ofs accept`, `ofs say` and `ofs rename` do. */
+/** What `ofs cancel`, `ofs retry`, `ofs reopen`, `ofs resolve` with its two answers, `ofs accept`, `ofs say` and `ofs rename` do. */
 export const TASK_ACTS = [
   "cancel",
   "retry",
+  "reopen",
   "resolve",
   "confirm",
   "refuse",
@@ -199,6 +200,7 @@ export const rightsWith = (
 ): TaskRights => ({
   cancel: right("cancel"),
   retry: right("retry"),
+  reopen: right("reopen"),
   resolve: right("resolve"),
   confirm: right("confirm"),
   refuse: right("refuse"),
@@ -228,6 +230,18 @@ export const TaskAct = z.discriminatedUnion("act", [
     note: z.string().trim().min(1).max(100_000).optional(),
   }),
   z.strictObject({
+    act: z.literal("reopen"),
+    task,
+    /** Why: the worker is given it. */
+    reason: z.string().trim().min(1).max(100_000),
+    /** The stage to begin at; without it, the one of the worker who made the change. */
+    from: line(200).optional(),
+    /** The check that failed, when that is the reason: its name, and where to read of it. */
+    check: z
+      .strictObject({ name: line(200), url: line(2000).optional() })
+      .optional(),
+  }),
+  z.strictObject({
     act: z.literal("resolve"),
     task,
     note: z.string().trim().min(1).max(100_000),
@@ -250,6 +264,11 @@ export const TaskAct = z.discriminatedUnion("act", [
     text: z.string().max(100_000),
     /** Into the running turn, or held until it ends; without it, as `into-turn`. */
     way: z.enum(["into-turn", "after-turn"]).optional(),
+    /**
+     * The person was told what runs again: the task ended, and the words open it at that worker's
+     * stage, as `reopen` does with them as the reason.
+     */
+    reopen: z.literal(true).optional(),
   }),
   z.strictObject({
     act: z.literal("rename"),

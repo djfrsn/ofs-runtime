@@ -26,6 +26,9 @@ const SCRUB = [
   "GIT_PREFIX",
 ];
 
+/** Never run the user's hooks when adding a worktree, moving one to a branch or committing. */
+export const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
+
 /** git's messages untranslated, whatever the user's language: for a caller that reads them. */
 export const UNTRANSLATED = { LANGUAGE: "C" };
 

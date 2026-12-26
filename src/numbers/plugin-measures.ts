@@ -20,7 +20,8 @@ import {
 import { NOT_RECORDED, splitKeyOf, type SplitKind } from "./report.js";
 import { startOfWeek } from "./spend-report.js";
 import { median } from "./stats.js";
-import { terminalAt, type TaskNumbers } from "./task-numbers.js";
+import { terminalAt } from "./facts.js";
+import type { TaskNumbers } from "./task-numbers.js";
 
 /** How the values of tasks become one number. The value of a share is 1 or 0. */
 export type Aggregate = "sum" | "median" | "share";

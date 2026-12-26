@@ -3,14 +3,12 @@
  * person (`human.ts`) or a delegate given it (`delegate-commands.ts`). Nothing else imports this
  * module, and nothing here checks who acts. `ofs resolve <task>` has its own (`resolve.ts`).
  */
-import { randomUUID } from "node:crypto";
 import type { FinallyStep } from "../exec/finally-steps.js";
 import {
   cancelTask as writeCancel,
   retryTask as writeRetry,
   type Who,
 } from "../exec/interventions.js";
-import type { Store } from "../exec/store.js";
 import { lastConversation } from "../exec/message-rule.js";
 import {
   writeMessage,
@@ -19,6 +17,7 @@ import {
 } from "../exec/message-send.js";
 import { taskFactory } from "../exec/factory-copy.js";
 import { runFinallyForTask } from "./finally.js";
+import { holding } from "./holding.js";
 import {
   LookupError,
   taskSummary,
@@ -34,35 +33,6 @@ export interface CancelOptions {
   reason?: string;
   /** Called before each `x-ofs.finally` step this process runs. */
   onFinallyStep?: (step: FinallyStep) => void;
-}
-
-/** How long the lease of a command that runs an end's steps lasts when its process dies. */
-const LEASE_MS = 60_000;
-
-/**
- * Runs `work` while this process holds the task, so that no runner takes a task up again that was
- * retried while the steps of its end still run. Does nothing when a live runner holds it.
- */
-async function holding(
-  store: Store,
-  taskId: string,
-  work: () => Promise<void>,
-): Promise<void> {
-  const owner = randomUUID();
-  if (!store.acquireLease(taskId, owner, LEASE_MS).ok) return;
-  const renewing = setInterval(() => {
-    try {
-      store.renewLease(taskId, owner, LEASE_MS);
-    } catch {
-      // The store may be busy; the lease lasts for two more of these.
-    }
-  }, LEASE_MS / 3);
-  try {
-    await work();
-  } finally {
-    clearInterval(renewing);
-    store.releaseLease(taskId, owner);
-  }
 }
 
 /**

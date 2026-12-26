@@ -131,11 +131,12 @@ export function waitingFor(
  * The events that set or clear the due time of a waiting command stage: what `projection.ts`
  * writes into `tasks.retry_due_at`, what `rebuildTaskState` derives from the log alone, and what
  * `ofs verify` compares. A `command.started` ends the wait it was for; an end of the task and a
- * `task.retried` leave nothing due.
+ * `task.retried` or `task.reopened` leave nothing due.
  */
 export const RETRY_DUE_EVENTS: ReadonlySet<string> = new Set([
   "command.retry_scheduled",
   "command.started",
+  "task.reopened",
   "task.retried",
   "task.completed",
   "task.failed",

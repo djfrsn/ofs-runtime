@@ -50,7 +50,7 @@ export interface ReportView extends Omit<Complaint, "kind"> {
   worker?: string;
 }
 
-/** The task that fixes a group: of several, the one started or retried last. */
+/** The task that fixes a group: of several, the one that began last, a retry and a reopening included. */
 export interface FixView {
   taskId: string;
   at: string;
@@ -176,11 +176,16 @@ function groupView(store: Store, group: EventGroup): GroupView {
   if (group.weight !== undefined) view.weight = group.weight;
   if (group.reason !== undefined) view.reason = group.reason;
   if (dismissed !== undefined) view.dismissed = dismissed;
-  // One fix runs at a time, and an older one may be retried after a newer one ended: the one
-  // started or retried last says how the group stands.
+  // One fix runs at a time, and an older one may be retried or opened again after a newer one ended:
+  // the one that began last says how the group stands.
   const started = ({ taskId }: { taskId: string }) =>
-    store.eventsOf(taskId, ["complaint.fix_started", "task.retried"]).at(-1)
-      ?.seq ?? 0;
+    store
+      .eventsOf(taskId, [
+        "complaint.fix_started",
+        "task.retried",
+        "task.reopened",
+      ])
+      .at(-1)?.seq ?? 0;
   const fixed = fixes
     .toSorted((a, b) => started(a) - started(b))
     .flatMap((fix) => fixView(store, fix) ?? [])

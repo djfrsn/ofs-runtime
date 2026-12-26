@@ -20,6 +20,7 @@ import {
   type EventType,
   type OfsEvent,
 } from "./events.js";
+import { roundEvents } from "./rounds.js";
 import type { Store } from "./store.js";
 
 /** The event types `sameWorkSince` reads; `store.eventsOf` is given this list. */
@@ -27,6 +28,7 @@ const WORK_EVENTS = [
   "output.accepted",
   "stage.ended",
   "edge.chosen",
+  "task.reopened",
 ] as const satisfies readonly EventType[];
 
 /** One visit of a stage: the value it ended with, as JSON text, and the commit it ended at. */
@@ -42,7 +44,7 @@ interface Ended {
  * not left with that value before, when the commit is another, and when the log holds no commit (a
  * task without a repository, or with several): what is not known to be unchanged counts as
  * changed. A visit that ended with no edge taken from it does not count: no other stage had a turn
- * after it.
+ * after it. Only visits of the round the task is in count.
  */
 export function sameWorkSince(
   events: readonly OfsEvent[],
@@ -52,7 +54,7 @@ export function sameWorkSince(
   const left = new Map<string, Ended>();
   let value: string | undefined;
   let now: Ended | undefined;
-  for (const event of events) {
+  for (const event of roundEvents(events)) {
     if (event.stage !== stage) continue;
     if (event.type === "output.accepted") {
       const { outputs } = event.payload;

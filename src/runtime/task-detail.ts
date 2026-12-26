@@ -42,6 +42,7 @@ import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import { type QaCheck, taskQa } from "../exec/qa.js";
 import { taskRefusals, type TaskRefusals } from "../exec/refusals.js";
 import { gateApproval, taskRunTo, type RunTo } from "../exec/run-to.js";
+import { taskRounds, type TaskRound, workEvents } from "../exec/rounds.js";
 import {
   TERMINAL_STATUSES,
   type Store,
@@ -108,6 +109,8 @@ export interface TaskDetail extends TaskSummary {
    * no answer says, and for a completed or cancelled task.
    */
   runTo?: RunTo;
+  /** The rounds of a task that was opened again (`ofs reopen`), the first one first; absent for any other. */
+  rounds?: TaskRound[];
   result?: Json;
   /**
    * That the task's last delivery had nothing to deliver, and the commit of the base that holds
@@ -318,7 +321,7 @@ function nothingDelivered(
   { id, delivery }: TaskSummary,
 ): Pick<TaskDetail, "nothingDelivered"> {
   if (delivery !== undefined) return {};
-  const nothing = taskNothing(store.eventsOf(id, ["deliver.nothing"]));
+  const nothing = taskNothing(workEvents(store, id, ["deliver.nothing"]));
   return nothing === undefined ? {} : { nothingDelivered: nothing };
 }
 
@@ -331,11 +334,27 @@ const noStates = (
     ? { states: { states: [] } }
     : {};
 
+/** The rounds of a task that was opened again, as the field of its detail. */
+function roundsOf(
+  store: Store,
+  taskId: string,
+  now: number,
+): Pick<TaskDetail, "rounds"> {
+  const rounds = taskRounds(store, taskId, now);
+  return rounds.length === 0 ? {} : { rounds };
+}
+
 /** The event that ends a task, whichever end it reaches. */
 const END_EVENTS = ["task.completed", "task.failed", "task.cancelled"] as const;
 
-/** From the creation of the task to the end it is at, or to `now` while it is at none. */
+/**
+ * From the creation of the task to the end it is at, or to `now` while it is at none; without the
+ * time between two rounds, in which it was over.
+ */
 function taskDuration(store: Store, task: TaskRecord, now: number): number {
+  const rounds = taskRounds(store, task.id, now);
+  if (rounds.length > 0)
+    return rounds.reduce((sum, { durationMs }) => sum + durationMs, 0);
   const ended = TERMINAL_STATUSES.includes(task.status)
     ? store.eventsOf(task.id, END_EVENTS).at(-1)?.time
     : undefined;
@@ -431,6 +450,7 @@ export function taskDetail(
     ...taskFindings(store, task.id),
     ...nothingDelivered(store, summary),
     ...noStates(store, summary),
+    ...roundsOf(store, task.id, now),
   };
   if (task.result !== undefined) detail.result = task.result;
   const runTo = taskRunTo(store, task.id);

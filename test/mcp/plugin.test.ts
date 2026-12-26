@@ -116,7 +116,7 @@ describe("plugin manifest, MCP config, skill and marketplace", () => {
       expect(description).toContain(phrase);
     for (const phrase of [
       "cwd",
-      "Never run `ofs answer`, `ofs cancel`, `ofs retry` or `ofs accept`",
+      "Never run `ofs answer`, `ofs cancel`, `ofs retry`, `ofs reopen` or `ofs accept`",
       "$OFS_HOME",
       "Do not poll in a loop",
       "ofs register",

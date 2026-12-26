@@ -40,6 +40,7 @@ import {
   nearMatchText,
 } from "../exec/resolution.js";
 import { recordNearMatch, resolveFoundTask } from "../exec/resolve-task.js";
+import { workLog } from "../exec/rounds.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
@@ -108,14 +109,21 @@ const messageOf = (error: unknown) =>
 
 /**
  * The time after which a commit that names the task speaks of its work as it is now. A task that
- * was never retried needs no such time. After a retry it is the task's last end: an earlier commit
+ * was never retried or opened again needs no such time. After that it is the task's last end: an earlier commit
  * says nothing of what the retry added.
  */
 function namedAfter(events: readonly OfsEvent[]): number {
-  if (!events.some(({ type }) => type === "task.retried"))
+  if (
+    !events.some(
+      ({ type }) => type === "task.retried" || type === "task.reopened",
+    )
+  )
     return Number.NEGATIVE_INFINITY;
   const end = events.findLast(
-    ({ type }) => type === "task.failed" || type === "task.cancelled",
+    ({ type }) =>
+      type === "task.completed" ||
+      type === "task.failed" ||
+      type === "task.cancelled",
   );
   // Without its end in the log no commit counts as later than it.
   return end === undefined ? Number.POSITIVE_INFINITY : Date.parse(end.time);
@@ -132,11 +140,14 @@ function workOf(
     "workspace.prepared",
     "deliver.pull_request",
     "deliver.synced",
+    "task.completed",
     "task.failed",
     "task.cancelled",
     "task.retried",
+    "task.reopened",
   ]);
-  const repos = workspaceRecord(events)?.repos ?? [];
+  const work = workLog(events);
+  const repos = workspaceRecord(work)?.repos ?? [];
   // A task without a repository has no work to find, so its files are not read.
   const files = repos.length === 0 ? undefined : filesOf(store, task.id);
   return {
@@ -144,8 +155,8 @@ function workOf(
     namedAfter: namedAfter(events),
     tag: taskTagSetting(xofs(files?.ext ?? {}, "factory")["taskTag"]),
     repos,
-    base: namedBase(files, events),
-    synced: syncedTarget(events),
+    base: namedBase(files, work),
+    synced: syncedTarget(work),
     seen: new Map(),
     tested,
   };

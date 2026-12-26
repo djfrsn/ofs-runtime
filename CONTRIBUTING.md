@@ -157,14 +157,14 @@ fail when a page is registered by a line in a shared file.
 - **Follow the spec.** The pinned version is in `schemas/ofs-0.2.0/SOURCE.md`. Where the spec
   leaves a choice open, take the simplest one and record it as a decision, in a file of your change under `docs/decisions/` (the head of `docs/decisions.md` says how).
 - **Enforce in code.** If the spec says a runtime must reject what it cannot enforce, reject it.
-- **Gates are for people.** Nothing an agent can call may answer a gate, cancel or retry a task.
+- **Gates are for people.** Nothing an agent can call may answer a gate, cancel, retry or reopen a task.
   A gate may also be answered by a delegate a person declared (`ofs answer --as`,
   [`docs/cli.md`](docs/cli.md#who-can-answer-a-gate)), and such a delegate may accept a changed
-  factory for a task, and retry, cancel, resolve or write to one, where the person's machine
+  factory for a task, and retry, reopen, cancel, resolve or write to one, where the person's machine
   config gives it that, through the CLI and nothing else.
   `src/mcp` must not import `src/runtime/human.ts`, `src/runtime/delegate.ts`,
-  `src/runtime/delegate-accept.ts`, `src/runtime/delegate-commands.ts` or
-  `src/runtime/task-commands.ts` (a test checks this).
+  `src/runtime/delegate-accept.ts`, `src/runtime/delegate-commands.ts`,
+  `src/runtime/reopen.ts` or `src/runtime/task-commands.ts` (a test checks this).
 - **No credentials.** The runtime never stores or logs a credential value, and reads one only where a
   person said so, to hand it on: the token of a named GitHub identity to `gh`
   ([`docs/delivery.md`](docs/delivery.md)), and a plugin's credential to that plugin

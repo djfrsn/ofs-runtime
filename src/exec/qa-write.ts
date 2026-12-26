@@ -5,7 +5,7 @@
 import { newEvent, type IntervenedBy, type PayloadMap } from "./events.js";
 import type { QaChecker, QaReviewed } from "./events/qa.js";
 import { rootRunId } from "./ids.js";
-import { landedOf } from "./landed.js";
+import { everLanded } from "./landed.js";
 import { qaChecks, type QaCheck } from "./qa.js";
 import { type QaAsk, QaError, standing } from "./qa-ask.js";
 import { TERMINAL_STATUSES, type Store, type TaskRecord } from "./store.js";
@@ -17,7 +17,7 @@ export function assertCheckable(store: Store, task: TaskRecord): void {
     throw new QaError(
       `task ${id} has not ended (it is ${status}): a check is of a merged change, so record it when the task has ended`,
     );
-  if (status !== "completed" && landedOf(store, task) === undefined)
+  if (status !== "completed" && everLanded(store, task) === undefined)
     throw new QaError(
       `task ${id} is ${status} and its log records no landing, so there is no merged change to check`,
     );

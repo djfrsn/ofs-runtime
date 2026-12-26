@@ -27,6 +27,19 @@ function timesOf(log: TimesLog, options?: TimesOptions) {
 
 const now = (second: number) => BEGAN + second * 1000;
 
+/** The next round of the task (`ofs reopen`). */
+const reopened = (log: TimesLog): TimesLog =>
+  log.write("task.reopened", {
+    round: 2,
+    from: "implement",
+    reason: "main is red",
+    ended: "completed",
+    again: ["implement"],
+    by: "human",
+    channel: "cli",
+    position: { stack: [], phase: { kind: "done" } },
+  });
+
 describe("the stretches of a finished task", () => {
   it("are in order for each attempt and add up to it, its visit and the task", () => {
     const log = new TimesLog();
@@ -222,6 +235,20 @@ describe("a task that goes on", () => {
     expect(times).toEqual(timesOf(log));
     expect(times.task.wallMs).toBe(21_000);
   });
+
+  it("goes on when the task is opened again, and what lies between was a wait for a person", () => {
+    const log = checking().at(20).write("task.completed", { result: null });
+    log.at(21).stopped().at(100);
+    reopened(log).at(105).runner().enter("implement", 2).at(106).turn();
+    log.at(116).returned(10, []).step();
+    const times = timesOf(log);
+    expect(times.task.wallMs).toBe(116_000);
+    expect(times.task.kinds.approval).toBe(79_000);
+    expect(shownByAttempt(times)["implement #2/1"]).toEqual([
+      "setup 105 1",
+      "thinking 106 10",
+    ]);
+  });
 });
 
 describe("a record that does not say more", () => {
@@ -290,6 +317,7 @@ const WRITES = {
       previousFailure: "",
       position: { stack: [], phase: { kind: "done" } },
     }),
+  reopened,
 } satisfies Record<
   string,
   (log: TimesLog, second: number, took: number) => TimesLog

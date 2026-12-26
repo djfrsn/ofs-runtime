@@ -46,6 +46,7 @@ export const TRACE_LOG_TYPES = [
   "stage.started",
   "edge.chosen",
   "mark.given",
+  "task.reopened",
 ] as const;
 
 export const newTrace = (): StageTrace => ({
@@ -88,6 +89,12 @@ export function edgeChosen(trace: StageTrace, from: string, to: string): void {
   trace.next = to;
 }
 
+/** `task.reopened`: `stage` and all that came after it is to be done again. */
+export function reopenedAt(trace: StageTrace, stage: string): void {
+  goBack(trace, stage);
+  trace.next = stage;
+}
+
 /** `mark.given`. */
 export function markGiven(trace: StageTrace, given: TaskMark): void {
   const { mark, result, commit, link, reason } = given;
@@ -109,6 +116,8 @@ export function traceOf(events: readonly OfsEvent[]): StageTrace {
     } else if (event.type === "edge.chosen")
       edgeChosen(trace, event.payload.from, event.payload.to);
     else if (event.type === "mark.given") markGiven(trace, event.payload);
+    else if (event.type === "task.reopened")
+      reopenedAt(trace, event.payload.from);
   return trace;
 }
 

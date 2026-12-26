@@ -45,6 +45,7 @@ const NO_RESOLVE = noRuleFor("resolve", "resolve a task");
 export const NO_RULE: TaskRights = {
   cancel: noRuleFor("cancel", "cancel a task"),
   retry: noRuleFor("retry", "retry a task"),
+  reopen: noRuleFor("reopen", "reopen a task"),
   resolve: NO_RESOLVE,
   confirm: NO_RESOLVE,
   refuse: NO_RESOLVE,
@@ -58,7 +59,7 @@ export const NO_RULE: TaskRights = {
 };
 /** A delegate the machine config lets accept a change of this factory, and nothing else. */
 export const ACCEPT_ONLY: TaskRights = { ...NO_RULE, accept: { may: true } };
-/** A delegate the machine config gives the four commands for this factory, and no accepting. */
+/** A delegate the machine config gives the commands for this factory, and no accepting. */
 const COMMANDS_ONLY: TaskRights = { ...ALL, accept: NO_RULE.accept };
 
 type View = typeof FAILED;

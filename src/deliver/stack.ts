@@ -183,6 +183,10 @@ export async function planStack(input: {
       reason = `task ${at.task} has no pull request in this factory's log: it has not been delivered yet`;
       break;
     }
+    if (delivered.head !== at.branch) {
+      reason = `task ${at.task} was opened again and is on the branch ${delivered.head} now`;
+      break;
+    }
     const state = await pullRequestState({
       gh: input.gh,
       target: input.target,

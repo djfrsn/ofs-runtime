@@ -52,7 +52,7 @@ describe("a conflict with the target at the visit limit", BESIDE, () => {
         .calls()
         .findLast((c) => c.meta.stage === "review");
       expect(review?.prompt).toContain(
-        "this is entry 2. The limit counts 1 of them: the others were in rounds the target branch caused.",
+        "this is entry 2. The limit counts 1 of them: the others were in rounds the target branch caused, or before the task was opened again.",
       );
       expect((await cli(["verify", id], s.opts)).code).toBe(0);
     },

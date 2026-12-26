@@ -109,6 +109,7 @@ Module: [`task.ts`](../src/exec/events/task.ts).
 | `task.failed` | `reason`, `step` (phase that failed) | attempts, visits or decision re-asks exhausted; configuration error; a git lock the runtime could not tell to be dead ([execution.md](execution.md#git-locks)) |
 | `task.cancelled` | `reason`, `by`, `channel`, `interactive?`, and for a delegate (`by: "delegate"`) `delegate?` (its name), `for?` (the person it acted for) and `rule?` (the rule of its `commands` list that allowed it, as declared: `{ factory, commands }`) | `ofs cancel`, by a person or with `--as` by a delegate; or the runtime, after an answer the gate lists in `x-ofs.cancel` ([execution.md](execution.md#gates)): `by`, `channel`, `interactive?` and `actor?` are then the answer's, the `reason` names the gate, the answer and who gave it, and none of the three fields of a delegate's command is there |
 | `task.retried` | `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`), `previousFailure` (why the task had failed, or the reason of its cancel), `note?`, `position` (where it continues) | `ofs retry` of a failed or cancelled task, by a person or with `--as` by a delegate. Where the task goes back to waiting at its gate, a `step.committed` with step `task.retried` and status `waiting_gate` follows it, and before that a `gate.reopened` when the gate's answer was what cancelled the task |
+| `task.reopened` | `round` (the number of the round it begins, 2 for the first of them), `from` (the stage it begins at), `reason`, `check?` (`name`, `url?`: the check that failed), `ended` (`completed` or `failed`) and `previousFailure?` of the round before, `again` (the stages that run again, as [execution.md](execution.md#rounds) says), `stands?` (those of them that lead to `from`: what they gave stands until they run again), `branch?` (the new branch, when the change before had landed) and `target?` (the branch it landed on, when the log names it), `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`), `position` (where it continues) | `ofs reopen` of a completed or failed task, by a person or with `--as` by a delegate. It alone begins the round ([execution.md](execution.md#rounds)); the `task.completed` or `task.failed` before it stays as it was |
 | `task.resolved` | `note`, `commit?` (full id), `repo?` (the repository the commit was found in, as `workspace.prepared` names it), `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`) | `ofs resolve <task>`, by a person or with `--as` by a delegate: a person finished a failed or cancelled task's work by hand ([cli.md](cli.md), decision 335). The runner (`ofs start`): it found the work in its target branch; then `by`, `channel` and `actor.kind` are `runtime`, `commit` is the target's commit and `note` names the branch ([cli.md](cli.md#resolved-by-the-runtime), 699) |
 | `task.near_match` | `kind`. For `found`: `repo` (as `workspace.prepared` names it), `branch?` (the target branch the commit is on; absent in a log from before 861), `commit` (full id), `title`, `committedAt`, `matching` and `total` (of the lines the task changed, how many the commit changes too), `files` (at most 20: `path`, `repo?` when it is not the commit's, `only?` (`task` or `target`) when only that side changed the file, `taskLines` and `targetLines`, how many lines only one side has, and `onlyTask` and `onlyTarget`, the first of them with their `+` or `-`) and `filesTotal`. For `refused`: `repo`, `commit`, `note?`, `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`) | `found`: the runner found a commit of the target that holds most of a failed or cancelled task's work ([cli.md](cli.md#a-near-match), 916); no model writes any of it. `refused`: `ofs resolve <task> --refuse`, by a person or with `--as` by a delegate; that commit is never offered for the task again. The other answer, `--confirm`, is a `task.resolved` |
 | `task.renamed` | `name?` (the new name; absent when the name was taken away), `by` (`human`, `agent` or `runtime`), `channel` (`cli`, `mcp`, `control-room` or `runtime`), `interactive?` (whether a terminal was attached; absent over MCP and for the runtime), `actor?`, `writtenBy?` (`{ adapter, model }`: the model that wrote the name and the adapter it ran on; only with `by: runtime`) | `ofs rename`, `rename_task` or the task's page, for a task in any state; or the runtime, for the title a model wrote for a task nobody had named ([cli.md](cli.md#a-title-written-by-a-model)). The newest one says the name of the task, in place of `task.created`'s, given or derived: the event itself says that the name was changed later; the ticket and the branch stay. A person's or an agent's is not written when the task already has the name (1016); the runtime's is, also when the model wrote the name the task had, so that the log says who wrote it |
@@ -120,7 +121,7 @@ Module: [`task.ts`](../src/exec/events/task.ts).
 | Type | Whose [`actor`](#who-caused-an-event) |
 | --- | --- |
 | `task.created` | who started the task: `ofs run`, `start_task`, a poll trigger, a schedule (`runtime`), who asked for an automation to run now, `ofs bench`. An effort (`--effort`) is given only here |
-| `task.cancelled`, `task.retried`, `task.resolved` | who ran the command: a person, or the delegate of `--as`; who gave the answer, for a task an answer at a gate cancelled; the runtime for a task whose work it found in its target branch; in a benchmark, the runtime that cancels at a gate its script has no answer for |
+| `task.cancelled`, `task.retried`, `task.reopened`, `task.resolved` | who ran the command: a person, or the delegate of `--as`; who gave the answer, for a task an answer at a gate cancelled; the runtime for a task whose work it found in its target branch; in a benchmark, the runtime that cancels at a gate its script has no answer for |
 | `task.near_match` | who said no (`refused`): a person, or the delegate of `--as`; none on `found`, which only the runner writes |
 | `task.renamed` | who gave the name: a person or an agent, with `via` as the `channel`; the runtime for a title a model wrote |
 | `task.override` | reserved, like the event |
@@ -128,15 +129,15 @@ Module: [`task.ts`](../src/exec/events/task.ts).
 `task.resolved` **changes nothing about the task**: the status stays `failed` or `cancelled`, the
 failure reason and the position stay as the end left them, and nothing earlier is rewritten. The
 one row it writes is `tasks.resolved`, the JSON of the resolution, which `ofs verify` compares
-with the log. Which resolution stands is "the last `task.resolved` with no `task.retried` after
-it": a retry gives the task a step to run again, so the end that was resolved is no longer its
+with the log. Which resolution stands is "the last `task.resolved` with no `task.retried` or
+`task.reopened` after it": either gives the task a step to run again, so the end that was resolved is no longer its
 end, and the row is cleared with it. Resolving a task again appends another event and the last one
 is what every reader shows; every earlier one stays in the log. The runtime appends one only to a
 task that is not resolved.
 
 `task.near_match` changes nothing about the task either, and no cache table. The one that waits for an
-answer is the last `found` with no `refused` of its commit, no `task.resolved` and no `task.retried`
-after it.
+answer is the last `found` with no `refused` of its commit, no `task.resolved`, no `task.retried`
+and no `task.reopened` after it.
 
 ### The factory a task runs under
 
@@ -891,7 +892,7 @@ Every human action is an event with who, where and the exact words. By area:
 
 - Gates: `gate.opened` (what was asked and shown), `gate.answered`, `gate.answer_rejected`.
 
-- The task: `task.cancelled`, `task.retried`, `task.resolved`, `task.near_match` of the kind
+- The task: `task.cancelled`, `task.retried`, `task.reopened`, `task.resolved`, `task.near_match` of the kind
   `refused`. `task.override` is reserved for manual overrides.
 
 - Its factory: `factory.accepted`.

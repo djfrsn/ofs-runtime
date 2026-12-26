@@ -1,6 +1,6 @@
 // @module-tag protection
 /**
- * A delegate gives a person's command for a task (`ofs retry | cancel | resolve | say <task> --as
+ * A delegate gives a person's command for a task (`ofs retry | reopen | cancel | resolve | say <task> --as
  * <delegate>`, docs/cli.md): what a rule allows, each refusal, what is recorded and what `ofs show`
  * says. Also which gates of the runtime's own and of a turn a delegate's `gates` rule reaches.
  *
@@ -358,7 +358,7 @@ describe("`commands` in the machine config", BESIDE, () => {
       /must name one factory by id or name, not \*/,
     );
     expect(() => read("{ factory: web, commands: [stop] }")).toThrow(
-      /must be a command a delegate can be given: retry, cancel, resolve, say/,
+      /must be a command a delegate can be given: retry, reopen, cancel, resolve, say/,
     );
     expect(() => read("{ factory: web, commands: [] }")).toThrow(/commands/);
   });

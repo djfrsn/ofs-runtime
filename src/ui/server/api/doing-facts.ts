@@ -18,6 +18,7 @@ export const DOING_EVENT_TYPES: readonly string[] = [
   "step.committed",
   "task.cancelled",
   "task.retried",
+  "task.reopened",
   "turn.completed",
   "check.ran",
   "output.rejected",
@@ -226,7 +227,13 @@ export function foldDoing(
   if (!DOING_EVENT_TYPES.includes(event.type)) return;
   const facts = all.get(taskId) ?? emptyDoing();
   all.set(taskId, facts);
-  if (event.type === "task.retried") {
+  if (event.type === "task.reopened") {
+    // Every stage from there on is entered anew: nothing of the earlier round sent it back.
+    all.set(taskId, {
+      ...emptyDoing(),
+      ...(facts.worked !== undefined && { worked: facts.worked }),
+    });
+  } else if (event.type === "task.retried") {
     // It goes on from the step it stopped at, with new attempts.
     delete facts.step;
     delete facts.failed;

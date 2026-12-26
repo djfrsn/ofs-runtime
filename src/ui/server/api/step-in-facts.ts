@@ -9,14 +9,15 @@ import { fieldsOf } from "../../../numbers/payload.js";
 export const STEP_IN_EVENT_TYPES: readonly string[] = [
   "task.intervened",
   "task.retried",
+  "task.reopened",
   "task.cancelled",
   "task.resolved",
 ];
 
 export interface StepInFacts {
-  /** Interventions that are no notes, and the retries, cancels and resolutions of anyone but the runtime. */
+  /** Interventions that are no notes, and the retries, reopenings, cancels and resolutions of anyone but the runtime. */
   count: number;
-  /** When the last merge was recorded; a retry after it starts the work again. */
+  /** When the last merge was recorded; a retry or a reopening after it starts the work again. */
   mergedAt?: string;
 }
 
@@ -37,6 +38,7 @@ export function foldStepIn(
   const facts = all.get(taskId) ?? { count: 0 };
   facts.count += 1;
   if (payload["kind"] === "merge") facts.mergedAt = event.time;
-  if (event.type === "task.retried") delete facts.mergedAt;
+  if (event.type === "task.retried" || event.type === "task.reopened")
+    delete facts.mergedAt;
   all.set(taskId, facts);
 }

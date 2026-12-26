@@ -158,6 +158,7 @@ export function refuseInsideAgentSession(
 /** What each command does, for a refusal. */
 const ACTIONS = {
   retry: "retry a task",
+  reopen: "reopen a task",
   cancel: "cancel a task",
   resolve: "resolve a task",
   say: "write to a task",

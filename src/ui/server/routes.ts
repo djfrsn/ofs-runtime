@@ -25,6 +25,7 @@ import { routes as closedGateRoutes } from "./api/closed-gates.js";
 import { routes as blockedRoutes } from "./api/blocked.js";
 import { routes as runUntilRoutes } from "./api/run-until.js";
 import { routes as messageRoutes } from "./api/messages.js";
+import { routes as reopenRoutes } from "./api/reopen.js";
 import { routes as benchEstimateRoutes } from "./api/bench-estimate.js";
 import { routes as benchRunRoutes } from "./api/bench-runs.js";
 import { routes as benchSourceRoutes } from "./api/bench-source.js";
@@ -98,6 +99,7 @@ const ROUTES: readonly Route[] = [
   ...closedGateRoutes,
   ...blockedRoutes,
   ...messageRoutes,
+  ...reopenRoutes,
   ...benchEstimateRoutes,
   ...benchRunRoutes,
   ...benchSourceRoutes,

@@ -1,4 +1,5 @@
-/** Payloads of the events of a task's lifecycle: created, ended, retried, resolved (`docs/events.md`). */
+/** Payloads of the events of a task's lifecycle: created, ended, retried,
+ * reopened, resolved (`docs/events.md`). */
 import type { TaskOnto } from "../../deliver/stack-types.js";
 import type { Json } from "../../model/types.js";
 import type { Actor } from "../actor.js";
@@ -93,6 +94,37 @@ export interface TaskPayloadMap {
     interactive?: boolean;
     previousFailure: string;
     note?: string;
+    position: Position;
+    actor?: Actor;
+  };
+  /** `ofs reopen`: a new round of an ended task (`rounds.ts`); everything from `from` on runs again. */
+  "task.reopened": DelegatedFields & {
+    /** 2 for the first time a task is opened again. */
+    round: number;
+    from: string;
+    reason: string;
+    /** The check that failed and is the reason, by its name, with where to read of it. */
+    check?: { name: string; url?: string };
+    /** How the round before ended; its reason too when it failed. */
+    ended: "completed" | "failed";
+    previousFailure?: string;
+    /** The stages that run again, `from` among them: what they gave before no longer stands. */
+    again: string[];
+    /**
+     * Those of `again` that lead to `from`, which only a way back comes to: what they gave stands
+     * until they run again, and their gates ask again. Absent when there are none.
+     */
+    stands?: string[];
+    /**
+     * The change had landed, so its branch is spent: the round works on this new one, from the
+     * newest commit of the branch the task lands on. Absent: it goes on with the branch it has.
+     */
+    branch?: string;
+    /** With `branch`: the branch the change landed on, when the log names it; else the default one. */
+    target?: string;
+    by: string;
+    channel: string;
+    interactive?: boolean;
     position: Position;
     actor?: Actor;
   };

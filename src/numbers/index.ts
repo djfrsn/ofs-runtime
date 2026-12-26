@@ -34,6 +34,7 @@ export * from "./places.js";
 export * from "./plugin-measures.js";
 export * from "./range.js";
 export * from "./report.js";
+export { finishedCount } from "./task-count.js";
 export * from "./task-numbers.js";
 export * from "./stages.js";
 export * from "./stats.js";

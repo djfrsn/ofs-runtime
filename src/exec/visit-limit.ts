@@ -15,6 +15,7 @@ import type { EdgeChoice } from "./event-payloads.js";
 import type { EventType, OfsEvent, PayloadMap, TextRef } from "./events.js";
 import type { BlueprintIndex } from "./graph.js";
 import type { Phase } from "./position.js";
+import { roundEvents } from "./rounds.js";
 import {
   VISIT_LIMIT_ANSWERS,
   VISIT_LIMIT_GATE,
@@ -107,7 +108,7 @@ export function visitLimitReason(
   const counted =
     towardLimit === undefined
       ? ""
-      : `, which counts ${towardLimit}: the others were rounds the target caused`;
+      : `, which counts ${towardLimit}: the others were rounds the target caused or came before the task was opened again`;
   const limit =
     reached.maxTargetRounds === undefined
       ? `maxVisits ${maxVisits}${counted}`
@@ -156,7 +157,7 @@ function limitText(pending: PendingLimitEdge): string {
   const counted =
     towardLimit === undefined
       ? ""
-      : ` The limit counts ${towardLimit} of them: the others were in rounds the target caused.`;
+      : ` The limit counts ${towardLimit} of them: the others were in rounds the target caused, or before the task was opened again.`;
   return `Stage ${to} has reached its visit limit: the task may enter it ${maxVisits} time(s), and ${nth}.${counted}`;
 }
 
@@ -344,6 +345,7 @@ export const ROUND_EVENTS = [
   "gate.opened",
   "gate.resumed",
   "stage.started",
+  "task.reopened",
   "task.retried",
   "visit.limit",
 ] as const satisfies readonly EventType[];
@@ -404,7 +406,7 @@ function openRound(
 ): Round | undefined {
   let round: Round | undefined;
   let failedAt: string | undefined;
-  for (const event of events) {
+  for (const event of roundEvents(events)) {
     if (event.type === "visit.limit") failedAt = event.stage;
     else if (event.type === "stage.started") failedAt = undefined;
     const allowed = roundFrom(event, failedAt);

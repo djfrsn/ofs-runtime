@@ -54,6 +54,7 @@ export interface TaskResolution {
  */
 export const RESOLVED_EVENTS: ReadonlySet<string> = new Set([
   "task.resolved",
+  "task.reopened",
   "task.retried",
 ]);
 
@@ -102,6 +103,7 @@ type Share = Pick<NearMatchFound, "commit" | "matching" | "total">;
 /** The events a near match is read from. */
 export const NEAR_MATCH_EVENTS = [
   "task.near_match",
+  "task.reopened",
   "task.retried",
   "task.resolved",
 ] as const;
@@ -111,7 +113,7 @@ export interface NearMatchState {
   waiting?: NearMatch;
   /** The commits somebody said are not the task's work. */
   refused: ReadonlySet<string>;
-  /** What was offered since the last retry, which gives the task other work. */
+  /** What was offered since the last retry or the last new round, which gives the task other work. */
   offered: readonly Share[];
 }
 
@@ -121,9 +123,10 @@ export function nearMatchState(events: readonly OfsEvent[]): NearMatchState {
   let offered: Share[] = [];
   let waiting: NearMatch | undefined;
   for (const event of events) {
-    if (event.type === "task.retried") offered = [];
+    if (event.type === "task.retried" || event.type === "task.reopened")
+      offered = [];
     if (event.type !== "task.near_match") {
-      // A resolution and a retry both end it.
+      // A resolution, a retry and a new round all end it.
       waiting = undefined;
       continue;
     }

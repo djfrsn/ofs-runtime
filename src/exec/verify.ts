@@ -213,7 +213,7 @@ function compareTask(
         "task-resolved",
         "the resolution a person recorded for the task",
         index.resolved,
-        "a resolution says a person finished this task's work by hand (docs/cli.md); it is the last task.resolved of the log, and a task.retried after it ends it",
+        "a resolution says a person finished this task's work by hand (docs/cli.md); it is the last task.resolved of the log, and a task.retried or a task.reopened after it ends it",
       ),
       objectText(table.resolved),
       objectText(log.resolved),

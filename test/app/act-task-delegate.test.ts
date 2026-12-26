@@ -25,7 +25,7 @@ import { scratchTask, type Scratch } from "./act-task-helpers.js";
 type DelegableCommand = Exclude<AnyDelegable, "mark">;
 
 const BOT = "foreman-bot";
-const COMMANDS = ["say", "cancel", "retry", "resolve"] as const;
+const COMMANDS = ["say", "cancel", "retry", "reopen", "resolve"] as const;
 
 interface Given {
   /** The state of the task that takes the command. */
@@ -55,6 +55,12 @@ const GIVEN = {
     body: { note: "the network was down" },
     args: ["--note", "the network was down", "--no-run"],
   },
+  reopen: {
+    how: "failed",
+    event: "task.reopened",
+    body: { reason: "main is red since the merge" },
+    args: ["--reason", "main is red since the merge", "--no-run"],
+  },
   resolve: {
     how: "failed",
     event: "task.resolved",
@@ -79,7 +85,7 @@ const CASES: {
     missing: () => `this machine declares no delegate "${BOT}"`,
   },
   {
-    config: "gives it the three other commands",
+    config: "gives it the other commands",
     delegates: (command, factory) => ({
       [BOT]: {
         commands: [

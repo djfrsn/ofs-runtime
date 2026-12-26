@@ -5,7 +5,11 @@
  */
 import { taskDelivery } from "../deliver/state.js";
 import { TASK_ID_PATTERN } from "../exec/ids.js";
-import { type Landed, landedOf } from "../exec/landed.js";
+import {
+  earlierLandings,
+  type EarlierLandings,
+  landedOf,
+} from "../exec/landed.js";
 import type { TaskRecord } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import {
@@ -21,10 +25,8 @@ import {
 
 type Found = Located & { task: TaskRecord };
 
-/** What a task's log says it landed: the commits, and the pull request it delivered. */
-interface Landing extends Landed {
-  pull?: { number: number; url: string };
-}
+/** What a task's log says it landed: the commits, and the pull requests it delivered. */
+type Landing = Omit<EarlierLandings, "round">;
 
 /** `411` or `#411`: a pull request by its number. */
 const PULL_NUMBER = /^#?(\d{1,9})$/;
@@ -46,13 +48,13 @@ function meanings(named: string): Named[] {
   if (address !== undefined)
     out.push({
       text: `pull request ${address}`,
-      is: ({ pull }) => pull?.url.toLowerCase() === address,
+      is: ({ pulls }) => pulls.some(({ url }) => url.toLowerCase() === address),
     });
   const number = PULL_NUMBER.exec(named)?.[1];
   if (number !== undefined)
     out.push({
       text: `pull request #${number}`,
-      is: ({ pull }) => pull?.number === Number(number),
+      is: ({ pulls }) => pulls.some((pull) => pull.number === Number(number)),
     });
   if (COMMIT.test(named))
     out.push({
@@ -81,13 +83,22 @@ function landedBy(
       const pull = taskDelivery(
         store.eventsOf(task.id, ["deliver.pull_request"]),
       );
-      const landing: Landing = { commits: landed?.commits ?? [] };
-      if (pull !== undefined) landing.pull = pull;
-      return [{ entry, store, task, landed: landed !== undefined, landing }];
+      const landing: Landing = {
+        commits: landed?.commits ?? [],
+        pulls: pull === undefined ? [] : [pull],
+      };
+      const place = { entry, store, task };
+      const now = { ...place, landed: landed !== undefined, landing };
+      const earlier = earlierLandings(store, task.id);
+      return earlier === undefined
+        ? [now]
+        : [now, { ...place, landed: true, landing: earlier }];
     }),
   );
   for (const { is } of means) {
-    const found = tasks.filter((one) => one.landed && is(one.landing));
+    const hits = tasks.filter((one) => one.landed && is(one.landing));
+    // A pull request that two rounds of one task went on with is still of one task.
+    const found = [...new Map(hits.map((one) => [one.task.id, one])).values()];
     const [hit, ...others] = found;
     if (others.length > 0)
       throw new LookupError(

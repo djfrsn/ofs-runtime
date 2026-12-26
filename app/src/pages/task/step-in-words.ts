@@ -20,6 +20,7 @@ const KINDS = new Map<string, StepInSays>([
   ["worktree", { title: "Changed files in its worktree", icon: "file" }],
   ["note", { title: "Note", icon: "edit" }],
   ["retry", { title: "Retried the task", icon: "play" }],
+  ["reopen", { title: "Opened the task again", icon: "again" }],
   ["cancel", { title: "Cancelled the task", icon: "cross" }],
 ]);
 

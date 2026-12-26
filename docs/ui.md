@@ -309,7 +309,7 @@ computes a number of its own.
 
 | Number | Definition |
 | --- | --- |
-| Tasks by status | The status in the task's latest `step.committed` (or `queued` after `task.created` and `task.retried`, `cancelled` after `task.cancelled`). |
+| Tasks by status | The status in the task's latest `step.committed` (or `queued` after `task.created`, `task.retried` and `task.reopened`, `cancelled` after `task.cancelled`). |
 | Time in current state | Now minus the time of the event that set the current status. An event that repeats the same status does not reset it. |
 | Finished (task list) | The time of the task's terminal event: the event that set `completed`, `failed` or `cancelled`. A task that has not finished has none, and sorting by it puts those last. |
 | Duration (task page) | Wall time from `task.created` to the terminal event — to now while the task has not finished — waiting at a gate included. |
@@ -337,7 +337,7 @@ factory or for all of them (`src/numbers/report.ts`). The Metrics page shows mos
 
 - **Range**: today, 7 days, 30 days, 90 days, all.
   *A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.*
-  A task that failed and was retried counts by whatever finished it in the end; a task still
+  A task that was retried or opened again counts once, by whatever finished it in the end; a task still
   running counts in no range. **All** has no start of its own.
 - **Scope**: *One registered factory, or every registered factory together.*
   One whose state cannot be read has no numbers and says why, in the words of the read layer.
@@ -354,7 +354,7 @@ sends them with the numbers:
 | …what they cost | What the worker’s own turns in the range reported (usage.costUsd), and that sum divided by the tasks it took them in. A turn whose adapter reported no cost is never counted as zero, so the cost is a lower bound where there is one; a cost the runtime estimated is kept beside the sum and never added to it. A turn that was recorded with the whole total of its session counts with its own share. |
 | Completed | Tasks whose last terminal event in the range set the status completed. |
 | Failed | Tasks whose last terminal event in the range set the status failed. |
-| …resolved | Failed tasks in the range that are resolved and were not retried since: a person marked them as finished by hand (ofs resolve), or the runtime found their work in its target branch. They are counted as failed as well: the factory did not finish them. |
+| …resolved | Failed tasks in the range that are resolved and were not retried or opened again since: a person marked them as finished by hand (ofs resolve), or the runtime found their work in its target branch. They are counted as failed as well: the factory did not finish them. |
 | Cancelled | Tasks whose last terminal event in the range set the status cancelled. |
 | Cost, sum | The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero, and a cost the runtime estimated is counted under “Estimated” instead, never here. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves. |
 | Cost, median per task | The middle per-task cost of the completed tasks that reported one, the mean of the two middle ones when their number is even. |
@@ -375,8 +375,8 @@ sends them with the numbers:
 | Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to be done again, to a stage the task entered no later than the gate's own or after an answer its gate declares as a rework. An answer that takes the next step once more is not one. |
 | Retries | task.retried events: a person made a failed or cancelled task runnable again. |
 | Cancels | task.cancelled events: a person stopped a task. |
-| No intervention but a required gate answer | Of every task that ended in the range (completed, failed or cancelled; a task that checks the merged change of another one, ofs qa check, is not among them), the share that completed without needing a person: no act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it. |
-| Time to completion, median | The middle time from task.created to the completing event, over the completed tasks in the range. |
+| No intervention but a required gate answer | Of every task that ended in the range (completed, failed or cancelled; a task that checks the merged change of another one, ofs qa check, is not among them), the share that completed without needing a person: no act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a finished task opened again, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it. |
+| Time to completion, median | The middle time from task.created to the completing event, less any time between the end of a round and the task being opened again, over the completed tasks in the range. |
 | Time to completion, 90th percentile | The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times. |
 | Rework | Rework is how often a task was sent back: the times it entered a stage it had been in before and had first entered earlier than the stage it left, or entered the stage it had just left once more. From review back to implement and on to review again is one. A retry, a rejected output, a failed check and another run of a waiting command are not counted by themselves: only entering a stage is. |
 | Stage visits above one | Visits of each stage above one, summed over the tasks in the range: a stage a task entered three times adds 2. |
@@ -393,8 +393,8 @@ and calls them "Needed you" and "You steered"; their definitions come with the a
 
 | Number | Definition |
 | --- | --- |
-| Needed you | Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. A push, a merge or an edit of the worktree that was told counts once with the push or merge the runtime noticed. The mean is that count divided by the tasks in the range. |
-| What it needed you for | The times it needed a person in the range by what each was, most first: limit (an answer at a limit), retried (task.retried), resolved (task.resolved), and the kinds of task.intervened (take, push, merge, rerun, config, worktree). They add up to that number. A kind there was none of is left out. |
+| Needed you | Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.reopened, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. A push, a merge or an edit of the worktree that was told counts once with the push or merge the runtime noticed. The mean is that count divided by the tasks in the range. |
+| What it needed you for | The times it needed a person in the range by what each was, most first: limit (an answer at a limit), retried (task.retried), reopened (task.reopened), resolved (task.resolved), and the kinds of task.intervened (take, push, merge, rerun, config, worktree). They add up to that number. A kind there was none of is left out. |
 | You steered | Acts a person can do at any time for any reason, which the record cannot tell from a correction, on the tasks in the range: a message to a worker (message.sent), an answer at a gate the blueprint declares that sent the work back (edge.chosen marked kickback after such a gate), and a task.cancelled by anyone but the runtime. They are never counted as times it needed a person and never lower the share done autonomously. The mean is that count divided by the tasks in the range. |
 | How you steered | The times a person steered in the range by what each was, most first: rework (sent back at a gate), cancelled (task.cancelled) and message (message.sent). They add up to that number. A kind there was none of is left out. |
 | Notes | task.intervened events of the kind note, on the tasks in the range: something written down about a task. A note is not a time it needed a person. The mean is that count divided by the tasks in the range. |
@@ -819,7 +819,7 @@ checks as a ring and a count (`app/src/kit/pull-mark.tsx`).
 ### Acting from the page
 
 The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, gives a person's commands for one task
-(cancel, retry, resolve and accept), records what was found in a task's merged change, dismisses an older proposal of the improve loop, labels a sample of a
+(cancel, retry, reopen, resolve and accept), records what was found in a task's merged change, dismisses an older proposal of the improve loop, labels a sample of a
 scorer, publishes the draft of a scorer, asks for an automation to run now, switches one on or off, makes a new self-improvement loop, registers a factory or a checkout, and starts and stops
 the runner of the machine. Those are the
 things it changes, with three settings of the machine (how many tasks run at once, where a factory
@@ -871,10 +871,10 @@ proposed that wait at this gate, else those in force) and the answers that may c
 is asked of the rule the answer itself is held to (`criteriaRefusalAt` in
 `src/exec/rework-criteria.ts`), so the form and the route cannot disagree. `GET
 /api/session/task/<task id>` says what this session may do with one task: for each act
-(`cancel`, `retry`, `resolve`, `confirm`, `refuse`, `accept`, `say`, `rename`) whether it may, with the reason
+(`cancel`, `retry`, `reopen`, `resolve`, `confirm`, `refuse`, `accept`, `say`, `rename`) whether it may, with the reason
 when not. A person may do all of them. A delegate may accept where `delegates.<name>.accept` in the
 machine config names the task's factory (the check of `ofs accept --as`, made by the same function,
-`acceptEntryOf`), and may cancel, retry, resolve and write where a rule of
+`acceptEntryOf`), and may cancel, retry, reopen, resolve and write where a rule of
 `delegates.<name>.commands` gives it that command there (the check of `ofs <command> --as`, made by
 the same function, `delegateCommandRule`); `confirm` and `refuse` go with `resolve`. `rename` goes by none
 of these: whoever may start a task from this control room may rename one. Whether

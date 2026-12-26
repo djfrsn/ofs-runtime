@@ -188,6 +188,16 @@ function foldRetried(w: Walk, { p, base }: At): void {
   );
 }
 
+function foldReopened(w: Walk, { p, base }: At): void {
+  const check = textOf(fieldsOf(p["check"])["name"]);
+  w.out.push(
+    base("reopened", {
+      detail: check,
+      excerpt: clip(textOf(p["reason"])),
+    }),
+  );
+}
+
 function foldCheckRan(w: Walk, { e, p, stage, base }: At): void {
   if (p["passed"] !== false) return;
   w.failedCheck.add(
@@ -352,6 +362,7 @@ const SIGNAL_FOLDS = new Map<string, SignalFold>([
   ["gate.answered", foldGateAnswered],
   ["edge.chosen", foldEdgeChosen],
   ["task.retried", foldRetried],
+  ["task.reopened", foldReopened],
   [
     "task.cancelled",
     (w, { p, base }) => {

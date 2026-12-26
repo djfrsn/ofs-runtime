@@ -1,13 +1,15 @@
 /**
  * NOT SERVED YET. The shape `GET /api/task/<id>/thread` will have once the runtime keeps a
  * task's thread: messages a person sent to a worker and where each stands (roadmap 0.2.10), a
- * worker that reported it cannot go on (0.2.10), and what reopening a task that ended would run
- * again (0.2.11). No handler answers this path. The page's parts for it are drawn in the
+ * worker that reported it cannot go on (0.2.10). No handler answers this path. The page's parts for it are drawn in the
  * workbench only, from made-up answers of this shape (`app/src/pages/task/seed-thread.ts`).
  *
  * What the runtime does keep, the messages of `ofs say` and whether each was delivered, is served
  * by `messages.ts` and is on the Task page. That a worker asked for a decision, and what it asks, is
  * the gate it asked for: `blocked.ts` says which one that is.
+ *
+ * What reopening a task that ended would run again is served on a path of its own (`reopen.ts`),
+ * since it depends on the worker that is written to: its answer is `ReopenView`.
  *
  * What the runtime must record for it is in `docs/decisions/gates-and-autonomy.md`.
  */
@@ -70,11 +72,14 @@ export interface BlockedView {
 export interface ReopenStepView {
   name: string;
   kind: "stage" | "gate";
-  /** For the stage the message goes to: the visit it starts. */
+  /** For the stage the message goes to: the visit it starts, counted in the new round. */
   visit?: number;
 }
 
-/** What reopening a task that ended would do, before a person confirms it. */
+/**
+ * What reopening a task that ended would do, before a person confirms it. Its visits are counted
+ * for the new round, as the limit counts them.
+ */
 export interface ReopenView {
   /** The stage whose worker gets the message, the visit that starts, and the limit of visits. */
   stage: string;
@@ -83,11 +88,20 @@ export interface ReopenView {
   maxVisits: number;
   /** From that stage on, in the order of the blueprint. */
   runsAgain: ReopenStepView[];
-  /** What is kept. The worktree is named by its folder under the home, never by a path of the machine. */
+  /**
+   * What the round goes on with. After a merge it has a new branch and makes a new pull request,
+   * so neither is named. The worktree is named by its folder under the home, never by a path of
+   * the machine.
+   */
   kept: {
     worktree?: string;
     branch?: string;
     pullRequest?: number;
+    /**
+     * The log knows of no merge of the pull request, and this read asks no forge. Opening the task
+     * asks it: if it is merged there, the round begins on a new branch and makes a new one.
+     */
+    unlessMerged?: true;
   };
 }
 

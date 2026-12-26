@@ -32,6 +32,7 @@ import {
   git,
   gitOk,
   hasIdentity,
+  NO_HOOKS,
   realPath,
   refId,
   UNTRANSLATED,
@@ -57,9 +58,6 @@ import {
   treeChanges,
   type GuardedWorktree,
 } from "./turn-guard-git.js";
-
-/** Never run the user's hooks when adding a worktree or committing. */
-const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
 
 /** Identity of the runtime's commits when the checkout has none configured. */
 export const FALLBACK_IDENTITY = {
@@ -193,6 +191,8 @@ interface NewWorktree {
   targetBranch: string | undefined;
   /** The commit a task's branch starts at, in the repository it names (`request.startAt`). */
   startAt: StartAt | undefined;
+  /** The branch is that of a new round (`request.newRound`): the worktree there is put on it. */
+  newRound: boolean;
   locks: LockAsk | undefined;
 }
 
@@ -203,6 +203,28 @@ async function firstBase(made: NewWorktree): Promise<string> {
   return (await hasBranch(checkout, branch))
     ? branchBase(checkout, branch, made)
     : startPoint(checkout, made);
+}
+
+/** Where the task's branch starts when nothing is recorded of it, `there` with its worktree in place. */
+async function unrecordedBase(
+  made: NewWorktree,
+  there: boolean,
+): Promise<string> {
+  if (!made.newRound) return there ? headOf(made.path) : firstBase(made);
+  const { roundBase } = await import("./round-worktree.js");
+  const { defaultBranch } = await import("./new-branch.js");
+  // The landing is not in the checkout by itself, so the branch is fetched also when it is the
+  // default one, which is what naming it does.
+  const targetBranch =
+    made.targetBranch ?? (await defaultBranch(made.checkout));
+  return roundBase(made, await firstBase({ ...made, targetBranch }));
+}
+
+/** Puts the worktree the round before left on the branch of a new one. */
+async function toItsRound(made: NewWorktree, base: string): Promise<void> {
+  if (!made.newRound) return;
+  const { moveToBranch } = await import("./round-worktree.js");
+  await moveToBranch(made, base, commitAll);
 }
 
 const hasBranch = async (checkout: string, branch: string): Promise<boolean> =>
@@ -311,6 +333,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         manifest,
         targetBranch: request.targetBranch,
         startAt: request.startAt,
+        newRound: request.newRound === true,
         locks: request.locks,
       };
       if (recorded !== undefined) made.recorded = recorded;
@@ -424,8 +447,9 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
   }
 
   private async worktree(made: NewWorktree): Promise<ManifestEntry> {
-    const { checkout, path, branch, label, dir, manifest, recorded } = made;
-    const { locks } = made;
+    const { checkout, path, branch, label, dir, manifest, locks } = made;
+    // What the manifest holds when a new round begins is of the round before.
+    const recorded = made.newRound ? undefined : made.recorded;
     const folder = path.slice(dir.length + 1);
     const { mendWorktree, restartAdd } = await import("./half-worktree.js");
     const again =
@@ -437,8 +461,10 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       (await workTreeRoot(path)) === realPath(path)
     ) {
       if (locks !== undefined) await mendWorktree(path, locks);
-      const baseCommit = recorded?.baseCommit ?? (await headOf(path));
+      const baseCommit =
+        recorded?.baseCommit ?? (await unrecordedBase(made, true));
       const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
+      await toItsRound(made, baseCommit);
       if (!recorded || recorded.checkout === undefined)
         this.record(dir, manifest, entry);
       return entry;
@@ -448,7 +474,8 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         `${path} exists but is not a git worktree; remove it to let the task continue`,
       );
 
-    const baseCommit = recorded?.baseCommit ?? (await firstBase(made));
+    const baseCommit =
+      recorded?.baseCommit ?? (await unrecordedBase(made, false));
     const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
     // Record the base before creating anything, so a crash in between keeps the same base.
     this.record(dir, manifest, entry);

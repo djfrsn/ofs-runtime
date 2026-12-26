@@ -23,6 +23,7 @@ import {
   AFTER_THE_END,
   callsByTurn,
   isTaskWork,
+  TAKEN_UP,
   THE_END,
 } from "./times-events.js";
 import {
@@ -106,7 +107,7 @@ export class TimesFold {
 
   /** Ids of the gates that are open. */
   private readonly gates = new Set<string>();
-  /** The task is at an end: a gate it left open waits for no answer, until a retry. */
+  /** The task is at an end: a gate it left open waits for no answer, until it is taken up. */
   private ended = false;
   private running = false;
   /** A command stage waits to be run again. */
@@ -147,16 +148,16 @@ export class TimesFold {
     }
     // A clock that was set back takes no time away again.
     const at = Math.max(this.last, time);
-    this.elapse(at, event.type === "task.retried");
+    this.elapse(at, TAKEN_UP.test(event.type));
     this.last = this.lastEvent = at;
     this.readTimes(event, at);
     this.readState(event, at);
   }
 
   /** What the time up to `at` was by what the log said before it, but for what ran meanwhile. */
-  private elapse(at: number, retried = false): void {
+  private elapse(at: number, takenUp = false): void {
     // One that has ended waits for whoever takes it up again.
-    if (this.ended ? retried : this.gates.size > 0)
+    if (this.ended ? takenUp : this.gates.size > 0)
       this.mark("gate", this.last, at);
     else if (this.asksAgain) this.mark("forge", this.last, at);
     else if (!this.running) this.mark("off", this.last, at);
@@ -371,15 +372,15 @@ export class TimesFold {
 
   /**
    * Whether the task waits for an answer after the event. One that ended at an open gate
-   * (cancelled there) waits for none, until a retry makes it wait again.
+   * (cancelled there) waits for none, until it is taken up again.
    */
   private readWaiting(event: OfsEvent): void {
     const { type, payload } = event;
     if (type === "gate.opened" || type === "gate.reopened")
       this.gates.add(payload.gateId);
     else if (type === "gate.answered") this.gates.delete(payload.gateId);
-    else if (type === "task.retried" || THE_END.test(type)) {
-      this.ended = type !== "task.retried";
+    else if (TAKEN_UP.test(type) || THE_END.test(type)) {
+      this.ended = THE_END.test(type);
       this.asksAgain = false;
     }
   }

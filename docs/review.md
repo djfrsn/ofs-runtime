@@ -977,8 +977,11 @@ landed within so many days: every one of high risk, and one in `oneIn` of the ot
 decides which, so the same task is always in or out. The risk is what the task's last review was made
 at, or the tier it was declared with when it had none. `maxOpen: 1` makes it one check at a time; the
 others wait their turn, also past `days`. A task an agent was ever asked to check, whoever asked, is not
-listed again, and neither is a check itself or a task that landed nothing. A check that cannot start,
-for example because the landed commit was not fetched to this machine, is tried again at each poll while
+listed again, and neither is a check itself or a task that landed nothing. A task that was opened again and
+landed once more is: its new [round](execution.md#rounds) is an item of its own, with the key
+`<task>#<round>`. Of each task only the last round that landed is listed, so the change of an earlier one that
+still waited for its check then gets none from the loop. A check that cannot start,
+for example because the landed commit was not fetched to this machine or the log names none, is tried again at each poll while
 the landing is within `days`, and not after that: `ofs qa check` still starts it. A poll with `landed` in a factory without the stage is an error (`automations/landed-without-stage`).
 
 ## Measuring reviewers: `ofs bench reviewers`

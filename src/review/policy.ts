@@ -18,6 +18,7 @@ import type {
 import { newEvent } from "../exec/events.js";
 import type { AttendedRule } from "../exec/attended.js";
 import { askedAnswers } from "../exec/edge-gate.js";
+import { workEvents } from "../exec/rounds.js";
 import type { Store } from "../exec/store.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
@@ -300,7 +301,7 @@ export class ReviewPolicy {
   /** Computes the risk and, unless it is low, chooses the reviewer and builds the review prompt. */
   async plan(input: ReviewPlanInput): Promise<ReviewPlan> {
     const { factory, store, taskId, stage, visit, settings } = input;
-    const events = store.events(taskId);
+    const events = workEvents(store, taskId);
     const created = events.find((e) => e.type === "task.created");
     const declared =
       created?.type === "task.created" ? created.payload.risk : undefined;
@@ -417,7 +418,7 @@ export class ReviewPolicy {
     const ask = this.askFor({ ...input, settings }, checked, "high");
     return assignReviewer({
       ...ask,
-      events: store.events(taskId),
+      events: workEvents(store, taskId),
       check: {
         reviewers: reviews,
         mappings: reviews.map(({ role }) => this.roles[role]),
@@ -433,7 +434,7 @@ export class ReviewPolicy {
     const { store, taskId, stage, visit } = input;
     const current = this.assigned(store, taskId, stage.name, visit);
     if (current === undefined) return undefined;
-    const events = store.events(taskId);
+    const events = workEvents(store, taskId);
     const risk = events.findLast(
       (e) => e.type === "risk.computed" && e.stage === stage.name,
     );
@@ -448,7 +449,7 @@ export class ReviewPolicy {
     stage: string,
     visit: number,
   ): ReviewAssignment | undefined {
-    const events = store.events(taskId);
+    const events = workEvents(store, taskId);
     for (const e of events.toReversed()) {
       if (
         e.type === "review.assigned" &&

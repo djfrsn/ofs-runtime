@@ -10,7 +10,7 @@ import { type IntervenedBy, newEvent } from "../exec/events.js";
 import type { StartAt } from "../exec/events/task.js";
 import { rootRunId } from "../exec/ids.js";
 import { InterventionError } from "../exec/interventions.js";
-import { landedOf } from "../exec/landed.js";
+import { everLanded } from "../exec/landed.js";
 import { QaError } from "../exec/qa-ask.js";
 import { checkRequest } from "../exec/qa-prompts.js";
 import { assertCheckable } from "../exec/qa-write.js";
@@ -49,6 +49,8 @@ export interface StartedCheck {
   checks: TaskSummary;
   commit: string;
   before: string;
+  /** The round that landed the commit, when it is not the task's present one. */
+  round?: number | undefined;
 }
 
 /** Whether the task is one that checks another. */
@@ -67,18 +69,18 @@ function refuseSecond(store: Store, task: string): void {
   }
 }
 
-/** The commit to check: the one named, else the newest the log says the task landed. */
+/** The commit to check: the one named, else the newest of the task's last landing in the log. */
 function landedCommit(
   store: Store,
   task: TaskRecord,
   named: string | undefined,
-): string {
+): Pick<StartedCheck, "commit" | "round"> {
   if (isQaTask(store, task.id))
     throw new QaError(
       `task ${task.id} is itself a check of a merged change, so there is no change of it to check`,
     );
   assertCheckable(store, task);
-  const landed = landedOf(store, task);
+  const landed = everLanded(store, task);
   if (landed === undefined)
     throw new QaError(
       `task ${task.id} landed nothing as far as its log says, so there is nothing to check; ${howToRecord(task.id)}`,
@@ -88,7 +90,7 @@ function landedCommit(
     throw new QaError(
       `the log of task ${task.id} says that its change was merged, and not with which commit: name it with ofs qa check ${task.id} --commit <sha>`,
     );
-  return commit;
+  return named === undefined ? { commit, round: landed.round } : { commit };
 }
 
 /** Where the check starts, and the commit before it: the first parent of the landed one. */
@@ -96,8 +98,8 @@ async function commitsOf(
   runtime: Runtime,
   { store, task }: { store: Store; task: TaskRecord },
   named: string | undefined,
-): Promise<{ startAt: StartAt; before: string }> {
-  const landed = landedCommit(store, task, named);
+): Promise<{ startAt: StartAt } & Pick<StartedCheck, "before" | "round">> {
+  const { commit: landed, round } = landedCommit(store, task, named);
   const { commit, repo, dir } = await commitOf(
     runtime,
     store,
@@ -122,7 +124,7 @@ async function commitsOf(
     throw new QaError(
       `commit ${commit} has no commit before it in ${dir}, so nothing can be compared with it`,
     );
-  return { startAt: { repository: repo, commit }, before };
+  return { startAt: { repository: repo, commit }, before, round };
 }
 
 /**
@@ -136,7 +138,11 @@ export async function startCheck(
   { who, within, commit, trigger, onCreated, at }: CheckAsk,
 ): Promise<StartedCheck> {
   const { entry, store, task } = checkedTask(runtime, named, within);
-  const { startAt, before } = await commitsOf(runtime, { store, task }, commit);
+  const { startAt, before, round } = await commitsOf(
+    runtime,
+    { store, task },
+    commit,
+  );
   refuseSecond(store, task.id);
   const events = store.events(task.id);
   const context = readReviewContext(events, task.request);
@@ -170,5 +176,6 @@ export async function startCheck(
     checks: taskSummary(entry, task, store),
     commit: startAt.commit,
     before,
+    round,
   };
 }

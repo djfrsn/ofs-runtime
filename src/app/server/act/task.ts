@@ -1,6 +1,6 @@
 /**
  * A person's commands for a task, given from the page: `POST /api/act/task/<cancel | retry |
- * resolve | confirm | refuse | accept | say | rename>` does what `ofs cancel`, `ofs retry`, `ofs resolve`
+ * reopen | resolve | confirm | refuse | accept | say | rename>` does what `ofs cancel`, `ofs retry`, `ofs reopen`, `ofs resolve`
  * (with `--confirm` and `--refuse` for the two answers to a near match), `ofs accept`, `ofs say` and
  * `ofs rename` do, each through the function its command calls, so the log holds one kind of each. For a page
  * that acts as a delegate that is the function of the command with `--as`, which holds the delegate
@@ -15,12 +15,14 @@
 import type { Acted, Acts, TaskAct } from "../../act.js";
 import { UnknownTaskError } from "../../../exec/errors.js";
 import { InterventionError } from "../../../exec/interventions.js";
+import type { Reopening } from "../../../exec/reopen-plan.js";
 import { renameProblem, tooLongTitle } from "../../../exec/task-name.js";
 import { DelegateError } from "../../../runtime/delegate.js";
 import { acceptFactoryChangeAsDelegate } from "../../../runtime/delegate-accept.js";
 import {
   answerNearMatchAsDelegate,
   cancelTaskAsDelegate,
+  reopenTaskAsDelegate,
   resolveTaskAsDelegate,
   retryTaskAsDelegate,
   sendMessageAsDelegate,
@@ -29,6 +31,7 @@ import {
   acceptFactoryChange,
   cancelTask,
   HumanOnlyError,
+  reopenTask,
   retryTask,
   sendMessage,
 } from "../../../runtime/human.js";
@@ -54,6 +57,42 @@ function wordsOfSay({ to, way, text }: Say): string[] {
   return [...words, text];
 }
 
+type Reopen = Extract<TaskAct, { act: "reopen" }>;
+
+/** What opens the task again: `reopen`, or words for an ended task from somebody told what follows. */
+function reopeningOf(act: Reopen | Say): Reopening {
+  if (act.act === "say")
+    return {
+      reason: act.text,
+      ...(act.to !== undefined && { worker: act.to }),
+    };
+  const { reason, from, check } = act;
+  const { name, url } = check ?? {};
+  return {
+    reason,
+    ...(from !== undefined && { from }),
+    ...(name !== undefined && {
+      check: { name, ...(url !== undefined && { url }) },
+    }),
+  };
+}
+
+/** What `ofs reopen` takes after the task. */
+function wordsOfReopen({ reason, from, worker, check }: Reopening): string[] {
+  const words = ["--reason", reason];
+  if (from !== undefined) words.push("--from", from);
+  if (worker !== undefined) words.push("--to", worker);
+  if (check !== undefined) words.push("--check", check.name);
+  if (check?.url !== undefined) words.push("--link", check.url);
+  return words;
+}
+
+/** For an act that opens the task again: what does. */
+const whyOpened = (act: TaskAct): Reopening | undefined =>
+  act.act === "reopen" || (act.act === "say" && act.reopen === true)
+    ? reopeningOf(act)
+    : undefined;
+
 /** The command that does the same from a terminal, given `--as` a delegate where one is named. */
 function commandOf(act: TaskAct, delegate?: string): string {
   // Before what the command takes: after the `--` of a message nothing is read as an option.
@@ -62,6 +101,9 @@ function commandOf(act: TaskAct, delegate?: string): string {
     const answer = [`--${act.act}`, act.commit];
     return shell(["ofs", "resolve", act.task, ...as, ...answer]);
   }
+  const why = whyOpened(act);
+  if (why !== undefined)
+    return shell(["ofs", "reopen", act.task, ...as, ...wordsOfReopen(why)]);
   const words = ["ofs", act.act, act.task, ...as];
   if (act.act === "cancel" && act.reason !== undefined)
     words.push("--reason", act.reason);
@@ -111,6 +153,8 @@ async function asPerson(
         ...who,
         ...(act.note !== undefined && { note: act.note }),
       });
+    case "reopen":
+      return (await reopenTask(runtime, act.task, reopeningOf(act), who)).task;
     case "resolve":
       return resolveTask(runtime, act.task, {
         ...who,
@@ -129,6 +173,9 @@ async function asPerson(
     case "accept":
       return (await acceptFactoryChange(runtime, act.task, who)).task;
     case "say": {
+      if (act.reopen === true)
+        return (await reopenTask(runtime, act.task, reopeningOf(act), who))
+          .task;
       const message = messageOf(act);
       return (await sendMessage(runtime, act.task, message, who)).task;
     }
@@ -153,6 +200,10 @@ async function asDelegate(
         ...who,
         ...(act.note !== undefined && { note: act.note }),
       });
+    case "reopen":
+      return (
+        await reopenTaskAsDelegate(runtime, act.task, reopeningOf(act), who)
+      ).task;
     case "resolve":
       return resolveTaskAsDelegate(runtime, act.task, {
         ...who,
@@ -171,6 +222,10 @@ async function asDelegate(
     case "accept":
       return (await acceptFactoryChangeAsDelegate(runtime, act.task, who)).task;
     case "say": {
+      if (act.reopen === true)
+        return (
+          await reopenTaskAsDelegate(runtime, act.task, reopeningOf(act), who)
+        ).task;
       const message = messageOf(act);
       return (await sendMessageAsDelegate(runtime, act.task, message, who))
         .task;

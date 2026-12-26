@@ -140,7 +140,7 @@ export function describeLimitedEvent(e: OfsEvent): string | undefined {
 }
 
 /**
- * Whether a person had the task tried again (`ofs retry`) after the limit was met at `since`, and it
+ * Whether a person had the task tried again (`ofs retry`, `ofs reopen`) after the limit was met at `since`, and it
  * has asked no agent yet: its next turn then asks at once. A retry from before the limit was about
  * something else. A turn of the small model is none of the task's own.
  */
@@ -150,9 +150,17 @@ export function askedForByPerson(
   since: number,
 ): boolean {
   const last = store
-    .eventsOf(taskId, ["task.retried", "turn.limited", "turn.completed"])
+    .eventsOf(taskId, [
+      "task.retried",
+      "task.reopened",
+      "turn.limited",
+      "turn.completed",
+    ])
     .findLast(
       (e) => e.type !== "turn.completed" || !isSmallTurn(e.payload.kind),
     );
-  return last?.type === "task.retried" && Date.parse(last.time) > since;
+  return (
+    (last?.type === "task.retried" || last?.type === "task.reopened") &&
+    Date.parse(last.time) > since
+  );
 }
