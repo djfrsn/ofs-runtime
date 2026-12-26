@@ -1,5 +1,6 @@
 /** How a task was started, as every page says it: by a person, by an agent, or by an automation. */
 import { z } from "zod";
+import { KIND_WORD, type ShownStart } from "../kit/start-mark.tsx";
 
 const By = z
   .object({ kind: z.string(), name: z.string(), via: z.string() })
@@ -37,7 +38,7 @@ const VIA = new Map([
   ["runtime", "by the runtime"],
 ]);
 
-export const viaWords = (via: string) => VIA.get(via) ?? `through ${via}`;
+const viaWords = (via: string) => VIA.get(via) ?? `through ${via}`;
 
 const AGENTS = new Set(["agent", "delegate"]);
 
@@ -72,16 +73,49 @@ function triggerWords(
   return item === undefined ? from : `${from} for ${item}`;
 }
 
-/** In a word, with who it was and where for its title; nothing where the server does not say. */
-export function startWord(
-  start: Start,
-): { readonly text: string; readonly detail: string } | undefined {
+/** The ways in that are worth a word: a page of the control room is where the reader is anyway. */
+const WAYS = new Map([
+  ["cli", "CLI"],
+  ["mcp", "MCP"],
+]);
+
+const COMMIT = /^[0-9a-f]{12,40}$/;
+
+/** What an automation started it for, in a word: `Schedule`, `Run now`, `#412`. */
+function forWhat({
+  key,
+  cause,
+}: Extract<NonNullable<Start>, { kind: "trigger" }>): string | undefined {
+  if (cause === "schedule") return "Schedule";
+  if (cause === "asked") return "Run now";
+  const number = /^\d+$/.exec(key)?.[0] ?? /#(\d+)$/.exec(key)?.[1];
+  if (number !== undefined) return `#${number}`;
+  return COMMIT.test(key) ? key.slice(0, 7) : itemWord(key);
+}
+
+/** Names that say the kind and nobody: an older log has them. */
+const NOBODY = new Set(["", "agent", "delegate", "human", "person"]);
+
+/** Who or what started it, and by which way; nothing where the server does not say. */
+export function startWord(start: Start): ShownStart | undefined {
   if (start === undefined) return undefined;
   if (start.kind === "trigger")
-    return { text: start.automation, detail: triggerWords(start) };
+    return {
+      kind: "automation",
+      name: start.automation,
+      more: forWhat(start),
+      detail: triggerWords(start),
+    };
   const { by } = start;
+  const kind = startKey(start) === "agent" ? "agent" : "person";
+  if (by === undefined)
+    return { kind, name: KIND_WORD[kind], detail: "Started by hand" };
+  const named = !NOBODY.has(by.name);
   return {
-    text: startKey(start) === "agent" ? "Agent" : "Manual",
-    detail: by === undefined ? "Started by hand" : `Started by ${whoWords(by)}`,
+    kind,
+    name: named ? by.name : KIND_WORD[kind],
+    // The name of an agent says enough; a person is at one of several places.
+    more: named && kind === "agent" ? undefined : WAYS.get(by.via),
+    detail: `Started by ${whoWords(by)}`,
   };
 }

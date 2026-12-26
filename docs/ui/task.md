@@ -34,7 +34,8 @@ On the left, from top to bottom:
   "Request from the automation", or "Request from the loop" where it is one, and the bubble names it
   and what it asked about; of what a loop found in the log it says "found in the log".
 - **What happened, stage by stage**, of the stage the task is in ([the window](#the-window-of-the-timeline)): for each visit of a stage a line "Worked for 4m 2s", the stage
-  with what became of it ("Completed in 4m 2s", "Running for 8m", "Failed after 22m", "Visit 2 · …"),
+  with what became of it ("Completed in 4m 2s", "Failed after 22m", "Visit 2 · …"; while it is at work the
+  state of the task and what happens in it, in the words of [its card in the list](tasks.md#the-card-of-a-row)),
   and under it the worker that ran it with what the worker said it did (the summary of its accepted
   output; what it ran on, its turns, its checks and its cost are the line's title, and the line
   itself where there is no summary). A stage is named as a person reads it: `unit-tests` and
@@ -73,7 +74,7 @@ A queued task whose machine has no runner alive has a strip over the page that s
 **Start runner**: it starts one for a session that acts as a person, and shows `ofs start` to
 any other ([Starting and stopping the runner](dashboard.md#starting-and-stopping-the-runner)).
 
-On the right: a card of **facts** (status, who started it, the stage under its scopes, the attempt
+On the right: a card of **facts** (status, who started it with [the mark of its kind](tasks.md#who-started-a-task), the stage under its scopes, the attempt
 under way or the attempts of the last visit, and the visits, with their limits, the gates that were
 answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, the branch, the pull request, the digest
 of the factory's files with "changed since" when they changed, the cost, the **agent time**, when it started and ended),
@@ -788,7 +789,8 @@ did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. 
 - **A command that ran once** says no more than its time when it succeeded, and that only from a second
   on: the check mark of its row says the rest. One that failed says its exit code and what the stage
   makes of it.
-- **A command that waits** (`waiting_retry`) is the wait card: its note as the headline ("landing:
+- **A command that waits** (`waiting_retry`) is the wait card: the state of the task
+  in the words of [its card in the list](tasks.md#the-card-of-a-row), its note as the headline ("landing:
   in the merge queue"), when it is started again (counted down each second, in place), when it
   times out, how often it ran, the last of its runs. Landing is on no board; it is drawn in the
   grammar of the board `RunWaitStage`. When a landing failed and the ship gate is open again, a note

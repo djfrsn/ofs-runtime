@@ -163,11 +163,11 @@ test("the newest tasks that agents started are listed, each leading to its page"
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual([
-    "checkout-limitsStarted by an agent through an agent's session · 24m ago",
-    "search-indexStarted by release-desk-bot in a terminal · 1h ago",
-    "Do the work of gift-messageStarted by an agent through an agent's session · 5h ago",
-    "tax-roundingStarted by an agent through an agent's session · yesterday",
-    "empty-cartStarted by an agent in a terminal · 2d ago",
+    "checkout-limitsAgent · MCP · 24m ago",
+    "search-indexAgent: release-desk-bot · 1h ago",
+    "Do the work of gift-messageAgent · MCP · 5h ago",
+    "tax-roundingAgent · MCP · yesterday",
+    "empty-cartAgent · CLI · 2d ago",
   ]);
   expect(
     within(list)

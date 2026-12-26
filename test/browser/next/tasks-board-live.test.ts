@@ -157,6 +157,6 @@ it("a card says more of its task when it is pointed at, over itself", async () =
     const tip = page.locator("[role=tooltip]");
     await page.locator('.ofs-board-card[href$="/t-run"]').hover();
     await tip.waitFor();
-    expect(await tip.innerText()).toMatch(/Running\s+for 9m[^]*Implement/);
+    expect(await tip.innerText()).toMatch(/Running\s+9m\s+Implement/);
   });
 });

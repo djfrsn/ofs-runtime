@@ -3,7 +3,6 @@ import { personsGate, writesNothing } from "../load/xofs-read-only.js";
 import {
   DEFAULT_TURN_SETTINGS,
   MIN_TURN_SECONDS,
-  type EffectiveFactory,
   type Gate,
   type Json,
   type JsonObject,
@@ -168,7 +167,7 @@ function turnSettings(
     : { stallSeconds, maxSeconds };
 }
 
-export function factoryDefaults(factory: EffectiveFactory): Defaults {
+export function factoryDefaults(factory: { ext: JsonObject }): Defaults {
   const x = xofs(factory.ext, "factory");
   const defaults = mapping(x["defaults"] ?? {});
   if (!defaults)

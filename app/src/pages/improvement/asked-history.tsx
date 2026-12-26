@@ -1,6 +1,8 @@
 /** What happened to a proposal that is a task, newest first, as its log says it. */
 import { Section, Words } from "../../kit/card.tsx";
 import { type Step, StepList } from "../../kit/steps.tsx";
+import { startWord } from "../../data/start.ts";
+import { StartName } from "../../kit/start-mark.tsx";
 import { ago, parts } from "./history.tsx";
 import type { AskedData } from "./reads.ts";
 
@@ -29,16 +31,14 @@ function answered(data: AskedData): At[] {
 }
 
 function stepsOf(data: AskedData, now: string): Step[] {
+  const start = startWord(data.startedBy);
   const steps: At[] = [
     {
       id: "started",
       at: data.proposal.createdAt,
       icon: "play",
       title: "Started",
-      note:
-        data.automation === undefined
-          ? parts(data.by, data.channel)
-          : `the loop ${data.automation}`,
+      lead: start && <StartName start={start} />,
     },
     ...data.versions.map(
       ({ at, kind, title }, index): At => ({

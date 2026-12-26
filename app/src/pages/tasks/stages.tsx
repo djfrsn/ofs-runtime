@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Board } from "../../kit/board.tsx";
 import { Content } from "../../kit/data-state.tsx";
+import type { SaysOfRow } from "../../kit/row-tip.tsx";
 import type { Place } from "../../kit/place.ts";
 import { useServices } from "../../shell/services.ts";
 import { blueprintQuery } from "../task/reads.ts";
@@ -21,12 +22,13 @@ export function StageBoard(props: {
   readonly factory: string;
   readonly data: TasksData;
   readonly cards: readonly Placed[];
+  readonly says: SaysOfRow;
   readonly finished: boolean;
   readonly list: Place;
   /** Whether the list has the finished tasks and no others. */
   readonly listsFinished: boolean;
 }) {
-  const { factory, data, cards, ...rest } = props;
+  const { factory, data, cards, says, ...rest } = props;
   const { data: blueprint, isPending } = useBlueprint(factory, true);
   if (isPending)
     return (
@@ -50,6 +52,7 @@ export function StageBoard(props: {
         about={ABOUT}
         columns={columnsOf(cards, { stages, ...rest })}
         now={data.now}
+        says={says}
       />
     </>
   );

@@ -4,6 +4,7 @@
  * change once a person approved it, and beside those the answer and the history.
  */
 import { useQuery } from "@tanstack/react-query";
+import { startWord } from "../../data/start.ts";
 import { titledOf } from "../../data/title.ts";
 import { ButtonLink } from "../../kit/button.tsx";
 import { Section, Words } from "../../kit/card.tsx";
@@ -17,6 +18,7 @@ import { PairList, type PairRow } from "../../kit/meter-list.tsx";
 import { FactLine, PageHead } from "../../kit/page-head.tsx";
 import { CountPill } from "../../kit/pill.tsx";
 import { stageName } from "../../kit/stage-words.ts";
+import { type ShownStart, StartName } from "../../kit/start-mark.tsx";
 import { Text } from "../../kit/text.tsx";
 import { WithAside } from "../../kit/with-aside.tsx";
 import { pageAddress, taskAddress } from "../../shell/address.ts";
@@ -196,8 +198,15 @@ function factsOf({ proposal, task, versions }: AskedData): PairRow[] {
   ];
 }
 
+const StartedFact = (props: { readonly start: ShownStart }) => (
+  <>
+    started by <StartName start={props.start} />
+  </>
+);
+
 function Standing(props: { readonly data: AskedData; readonly now: string }) {
-  const { proposal, by, channel, automation } = props.data;
+  const { proposal, startedBy } = props.data;
+  const start = startWord(startedBy);
   const { evidence } = proposal;
   return (
     <>
@@ -211,9 +220,7 @@ function Standing(props: { readonly data: AskedData; readonly now: string }) {
           </>
         }
         facts={[
-          automation === undefined
-            ? `started by ${by} (${channel})`
-            : `started by the loop ${automation}`,
+          start && <StartedFact key="by" start={start} />,
           <Ago key="at" at={proposal.createdAt} now={props.now} />,
         ]}
       />

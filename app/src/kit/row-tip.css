@@ -7,96 +7,10 @@
   pointer-events: none;
 }
 
+/* The card in it draws itself: its line, its fill and its room. */
 .kit-popup.ofs-row-tip {
-  display: flex;
-  box-sizing: border-box;
-  flex-direction: column;
-  padding: var(--ofs-pad-row-tip);
+  border: 0;
   border-radius: var(--ofs-radius-lg);
-  font: var(--ofs-text-note);
-  font-variant-numeric: var(--ofs-numeric-in-place);
-  gap: var(--ofs-size-row-tip-gap);
-}
-
-.ofs-row-tip-name {
-  color: var(--ofs-ink-900);
-}
-
-.ofs-row-tip-state {
-  display: flex;
-  align-items: center;
-  gap: var(--ofs-space-2);
-}
-
-.ofs-row-tip-state > b {
-  /* The state is a word or two on one line; what stands after it gives way. */
-  flex: none;
-  white-space: nowrap;
-  color: var(--ofs-ink-700);
-  font-weight: var(--ofs-text-card-title-weight);
-}
-
-.ofs-row-tip-state[data-mark="running"] > b {
-  color: var(--ofs-status-run-ink);
-}
-
-.ofs-row-tip-state[data-mark="waiting"] > b {
-  color: var(--ofs-status-warn-ink);
-}
-
-.ofs-row-tip-state[data-mark="held"] > b {
-  color: var(--ofs-status-held-ink);
-}
-
-.ofs-row-tip-state:is([data-mark="done"], [data-mark="hand"]) > b {
-  color: var(--ofs-status-ok-ink);
-}
-
-.ofs-row-tip-state[data-mark="failed"] > b {
-  color: var(--ofs-status-fail);
-}
-
-.ofs-row-tip-state > span:last-child,
-.ofs-row-tip-of,
-.ofs-row-tip-key {
-  color: var(--ofs-ink-quiet);
-}
-
-.ofs-row-tip-why,
-.ofs-row-tip-fact > :last-child {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--ofs-lines-row-tip);
-}
-
-.ofs-row-tip-fact > :last-child {
-  -webkit-line-clamp: var(--ofs-lines-row-tip-fact);
-}
-
-/* Why it failed is one line; the whole of it is on the task's page. */
-.ofs-row-tip-why[data-line] {
-  display: block;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ofs-row-tip-facts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ofs-size-row-tip-facts-gap);
-}
-
-.ofs-row-tip-fact {
-  display: flex;
-  gap: var(--ofs-space-2);
-}
-
-.ofs-row-tip-fact > .ofs-row-tip-of {
-  width: var(--ofs-size-row-tip-name);
-  flex: none;
-}
-
-.ofs-row-tip-key {
-  font: var(--ofs-text-micro);
+  background: transparent;
+  box-shadow: none;
 }

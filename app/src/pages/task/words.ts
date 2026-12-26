@@ -1,5 +1,4 @@
 /** How the page of a task says a duration, a time ago, a cost and who did something. */
-import { viaWords } from "../../data/start.ts";
 import { titledOf } from "../../data/title.ts";
 import { agoText, moneyText } from "../../kit/format.ts";
 import type { CostData, DocumentData, TaskData } from "./reads.ts";
@@ -51,17 +50,6 @@ export function costNote({ notReported, estimated }: CostData): string {
   return silent === 1
     ? "one turn did not report cost"
     : `${silent} turns did not report cost`;
-}
-
-/** Who started the task, in words; nothing where its log does not say. */
-export function startedByWords({
-  createdBy,
-  startedBy,
-}: TaskData): string | undefined {
-  if (startedBy?.kind === "trigger")
-    return `the ${startedBy.loop === undefined ? "automation" : "loop"} ${startedBy.automation}`;
-  if (createdBy === undefined) return undefined;
-  return `${createdBy.name} ${viaWords(createdBy.via)}`;
 }
 
 /** The task by its title, or by what stands in for one. */

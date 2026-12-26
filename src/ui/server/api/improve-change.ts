@@ -16,6 +16,7 @@ import type { RegisteredFactory } from "../../../registry/config.js";
 import type { CostView, ImproveProposalRowView } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError } from "../http.js";
+import { startOf } from "./overview.js";
 import type {
   ImproveAnswerView,
   ImproveCaseView,
@@ -137,7 +138,10 @@ export function improveChange(
     cases: casesOf(ctx, entry, shown),
     hiddenSignals: shown.hiddenSignals,
   };
-  const { trigger } = ctx.index(entry).task(id);
+  const facts = ctx.index(entry).task(id);
+  const { trigger } = facts;
+  const startedBy = startOf(facts);
+  if (startedBy !== undefined) response.startedBy = startedBy;
   if (trigger !== undefined) response.automation = trigger.automation;
   if (gateId !== undefined) response.gateId = gateId;
   if (approved !== undefined)

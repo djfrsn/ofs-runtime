@@ -5,6 +5,8 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import { Doing } from "../../data/doing-facts.ts";
+import { NamedPull } from "../../data/pulls.ts";
 import { StartedBy } from "../../data/start.ts";
 import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
@@ -197,6 +199,9 @@ const Task = z.object({
   /** Of a task that waits to run again: what its command says it waits for. */
   waiting: z.string().optional(),
   finishedAt: z.string().optional(),
+  /** What happens in it now, where the runtime records it. */
+  doing: Doing,
+  pull: NamedPull,
   cost: Cost,
   holds: z.array(Hold).optional(),
   factoryDigest: z.string().optional(),
@@ -233,7 +238,6 @@ const Task = z.object({
   nearMatch: NearMatch.optional().catch(undefined),
   confirmed: Match.optional().catch(undefined),
   nearMatchSteps: z.array(NearMatchStep).optional().catch(undefined),
-  createdBy: Actor.optional(),
   startedBy: StartedBy,
   request: z.string(),
   failureReason: z.string().optional(),

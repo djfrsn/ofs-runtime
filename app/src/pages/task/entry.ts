@@ -50,6 +50,8 @@ export type Entry =
       readonly n?: number;
       readonly name: string;
       readonly words: string;
+      /** The task is at work in it: it says what happens now in place of its words, after `before`. */
+      readonly live?: { readonly before: string };
       readonly end: StageEnd;
       /** How risky the change is, on the row of a review nobody had to make. */
       readonly risk?: ShownRisk;

@@ -27,14 +27,9 @@ import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { EndPills, short } from "./state.tsx";
 import type { ShownStages } from "./shown-stages.ts";
 import type { SmallSteps } from "./small-steps.ts";
+import { startedBy } from "./started.tsx";
 import { settledFacts, steppedInFacts } from "./stepped-in.tsx";
-import {
-  ago,
-  costNote,
-  costText,
-  durationText,
-  startedByWords,
-} from "./words.ts";
+import { ago, costNote, costText, durationText } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
 /** How often the stage was tried: of the turn under way, or else of its last visit. */
@@ -292,7 +287,7 @@ function factsOf(
     Record<"course" | "checkpoints" | "answers", readonly FactRow[]>
   >,
 ): FactRow[] {
-  const who = startedByWords(task);
+  const who = startedBy(task);
   return [
     {
       label: "Status",

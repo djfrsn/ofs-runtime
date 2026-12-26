@@ -190,7 +190,12 @@ test("a row is a link named by its text and its state, with its facts in one ord
           back: 1200,
           pill: { state: "fail", word: "Failed at check", detail: "why" },
           place: { text: "Check", detail: "check" },
-          start: { text: "Manual", detail: "Started by hand" },
+          start: {
+            kind: "automation",
+            name: "nightly",
+            more: "Schedule",
+            detail: "Started by the schedule of nightly",
+          },
         }),
         row("2", {
           pill: { state: "none", word: "Queued", detail: "It waits" },
@@ -204,7 +209,7 @@ test("a row is a link named by its text and its state, with its facts in one ord
   ).getAllByRole("link");
   expect(first?.getAttribute("href")).toBe("/shop/tasks/1");
   expect(first?.textContent).toBe(
-    "task 1, Running sent back 1,200× Failed at check: why Check Manual $1.00 12m",
+    "task 1, Running sent back 1,200× Failed at check: why Check Automation: nightly · Schedule $1.00 12m",
   );
   // What it says when it is pointed at is the kit's, not a title of the browser's.
   expect(first?.querySelector(".ofs-long-text")?.hasAttribute("title")).toBe(
@@ -234,32 +239,30 @@ test.each([
   },
 );
 
-const pointed = row("1", {
-  standIn: true,
-  tip: () => ({
-    state: "Running",
-    when: "for 12m",
-    why: "Waits for a check",
-    facts: [{ name: "Cost so far", text: "~ $1.00", detail: "Estimated" }],
-  }),
-});
+const says = (id: string) => `The words of ${id}`;
 
 test("a row that has the focus says more of itself, by the one tooltip of the list, until Escape", async () => {
-  render(<LongRows label="Tasks" now={NOW} rows={[pointed, row("2")]} />);
+  const rows = [row("1"), row("2")];
+  const { rerender } = render(
+    <LongRows label="Tasks" now={NOW} rows={rows} says={says} />,
+  );
   const [first, second] = screen.getAllByRole("link");
   expect(screen.queryByRole("tooltip")).toBeNull();
   act(() => first?.focus());
   const tip = await screen.findByRole("tooltip");
-  expect(tip.textContent).toBe(
-    "Running for 12m Waits for a check Cost so far ~ $1.00 Estimated No title yet: this is from its request",
-  );
+  expect(tip.textContent).toBe("The words of 1");
   expect(first?.getAttribute("aria-describedby")).toBe(tip.id);
   expect(second?.hasAttribute("aria-describedby")).toBe(false);
-  // One that has nothing to add says its state.
+  // Its words change in their place: it is the same card.
+  rerender(
+    <LongRows label="Tasks" now={NOW} rows={rows} says={(id) => `Now ${id}`} />,
+  );
+  expect(screen.getByRole("tooltip")).toBe(tip);
+  expect(tip.textContent).toBe("Now 1");
   act(() => second?.focus());
   await expect
-    .poll(() => screen.getByRole("tooltip").textContent?.trim())
-    .toBe("Running");
+    .poll(() => screen.getByRole("tooltip").textContent)
+    .toBe("Now 2");
   expect(first?.hasAttribute("aria-describedby")).toBe(false);
   expect(second?.getAttribute("aria-describedby")).toBe(tip.id);
   fireEvent.keyDown(document.body, { key: "Escape" });

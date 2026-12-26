@@ -1,0 +1,7 @@
+/* Layer 3, for one part: what `kit/start-mark.css` alone uses. */
+:root {
+  --ofs-size-start-mark: 15px;
+  --ofs-size-start-mark-chip: 13px;
+  --ofs-space-start-mark: 5px;
+  --ofs-drop-start-mark: -3px;
+}

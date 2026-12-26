@@ -1,53 +1,21 @@
 /**
- * What a row of a long list says of itself while the pointer or the keyboard's focus is on it: its
- * state in the state's colour and since when, why, and a few facts. There is one of it for the whole
+ * What a row of a long list says of itself while the pointer or the keyboard's focus is on it: a
+ * card that the page draws (`now.tsx`). There is one of it for the whole
  * list, and it is made only while it is shown. It stands over the row, never on it, and lets the
  * pointer through. A finger does not open it: all it says is on the page the row leads to.
  */
 import { Tooltip as Base } from "@base-ui/react/tooltip";
-import {
-  type ReactNode,
-  type RefObject,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { type RowMark, RowStateMark } from "./row-mark.tsx";
+import { type ReactNode, useId, useRef, useState } from "react";
+import type { RowMark } from "./row-mark.tsx";
 import "./row-tip.css";
-import { isCut, STANDS_IN } from "./title.tsx";
 import "./tooltip.css";
 
-/** The words of it, as the page that lists the things knows them. */
-export interface RowTipWords {
-  /** The state in words. */
-  readonly state: string;
-  /** Since when, or when it ended: `for 18m`. */
-  readonly when?: string | undefined;
-  /** What it waits for, why it failed or how it ended. */
-  readonly why?: string | undefined;
-  readonly facts: readonly {
-    readonly name: string;
-    readonly text: string;
-    /** More of it, said quietly after it. */
-    readonly detail?: string | undefined;
-  }[];
-}
-
-/** What a row hands over when it is pointed at. */
-interface Pointed {
-  readonly mark: RowMark;
-  /** The whole name, shown where the row has no room for it. */
-  readonly text: string;
-  /** The name is none yet: the start of the request stands in for it. */
-  readonly standIn: boolean | undefined;
-  readonly words: () => RowTipWords;
-  readonly name: RefObject<HTMLElement | null>;
-}
+/** What a row says of itself, by the row's id; nothing where there is no more to say. */
+export type SaysOfRow = (id: string) => ReactNode;
 
 /** Of one list: what ties its rows to the tooltip, and the id of what is shown. */
 export function useRowTip() {
-  const [handle] = useState(() => Base.createHandle<Pointed>());
+  const [handle] = useState(() => Base.createHandle<string>());
   return { handle, id: useId() };
 }
 
@@ -56,54 +24,14 @@ export type RowTipOf = ReturnType<typeof useRowTip>;
 /** How long the pointer rests on a row before it says more, in thousandths of a second. */
 const REST = 350;
 
-function Words({ of }: { readonly of: Pointed }) {
-  const { mark, text, standIn, words, name } = of;
-  const { state, when, why, facts } = words();
-  const [cut, setCut] = useState(false);
-  useLayoutEffect(() => {
-    const drawn = name.current;
-    setCut(drawn !== null && isCut(drawn));
-  }, [name, text]);
-  return (
-    <>
-      {cut && <span className="ofs-row-tip-name">{text}</span>}
-      <span className="ofs-row-tip-state" data-mark={mark}>
-        <RowStateMark mark={mark} />
-        <b>{state}</b> {when !== undefined && <span>{when}</span>}
-      </span>{" "}
-      {why !== undefined && (
-        <span
-          className="ofs-row-tip-why"
-          data-line={mark === "failed" || undefined}
-        >
-          {why}
-        </span>
-      )}{" "}
-      <span className="ofs-row-tip-facts">
-        {facts.map((fact) => (
-          <span key={fact.name} className="ofs-row-tip-fact">
-            <span className="ofs-row-tip-of">{fact.name}</span>{" "}
-            <span>
-              {fact.text}
-              {fact.detail !== undefined && (
-                <span className="ofs-row-tip-of"> {fact.detail}</span>
-              )}
-            </span>{" "}
-          </span>
-        ))}
-      </span>
-      {standIn === true && <span className="ofs-row-tip-key">{STANDS_IN}</span>}
-    </>
-  );
-}
-
 /** The one tooltip of the list, beside it in the document. */
 export function RowTip(props: {
   readonly of: RowTipOf;
+  readonly says: SaysOfRow;
   /** The row whose words stay shown, for the workbench. */
   readonly open: string | undefined;
 }) {
-  const { of, open } = props;
+  const { of, says, open } = props;
   const place = useRef<HTMLSpanElement>(null);
   return (
     <Base.Root
@@ -126,7 +54,7 @@ export function RowTip(props: {
                 role="tooltip"
                 className="kit-popup ofs-row-tip"
               >
-                {payload !== undefined && <Words of={payload} />}
+                {payload !== undefined && says(payload)}
               </Base.Popup>
             </Base.Positioner>
           </Base.Portal>
@@ -140,24 +68,27 @@ export function RowTip(props: {
 export function RowTipLink(props: {
   readonly of: RowTipOf;
   readonly id: string;
-  readonly pointed: Pointed;
+  /** It has more to say when it is pointed at. */
+  readonly says: boolean;
+  readonly mark: RowMark;
   readonly href: string | undefined;
   readonly className: string;
   readonly children: ReactNode;
 }) {
-  const { of, id, pointed, href, className, children } = props;
+  const { of, id, says, mark, href, className, children } = props;
   return (
     <Base.Trigger
       handle={of.handle}
       id={`${of.id}-${id}`}
-      payload={pointed}
+      payload={id}
+      disabled={!says}
       delay={REST}
       render={(given, { open }) => (
         <a
           {...given}
           href={href}
           className={className}
-          data-mark={pointed.mark}
+          data-mark={mark}
           aria-describedby={open ? of.id : undefined}
         >
           {children}

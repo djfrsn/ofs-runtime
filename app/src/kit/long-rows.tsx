@@ -4,18 +4,12 @@
  * in view are in the document, so thousands of them scroll as a dozen do.
  */
 import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-  type ReactNode,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { agoText } from "./format.ts";
 import { GuaranteePill } from "./guarantees.tsx";
 import { Icon } from "./icon.tsx";
 import "./long-rows.css";
-import { Badge, Chip, StatusPill } from "./pill.tsx";
+import { Badge, StatusPill } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { PlainPill } from "./record.tsx";
 import { PullNamed, type ShownPull } from "./pull-mark.tsx";
@@ -25,9 +19,10 @@ import {
   RowTip,
   RowTipLink,
   type RowTipOf,
-  type RowTipWords,
+  type SaysOfRow,
   useRowTip,
 } from "./row-tip.tsx";
+import { type ShownStart, StartChip } from "./start-mark.tsx";
 import type { State } from "./state-mark.tsx";
 import { type Titled, TitleWords } from "./title.tsx";
 import { tokenPx } from "./token.ts";
@@ -60,10 +55,8 @@ export interface LongRow extends Titled {
   readonly place?:
     | { readonly text: string; readonly detail?: string | undefined }
     | undefined;
-  /** How it came to be, in a word, and more of that as the word's title. */
-  readonly start?:
-    | { readonly text: string; readonly detail: string }
-    | undefined;
+  /** Who or what started it. */
+  readonly start?: ShownStart | undefined;
   /** What something outside the runtime says of it, in a word or two: a plugin's chips. */
   readonly added?: ReactNode;
   /** Its pull request, which stands at the end of the row and leads to the forge. */
@@ -72,8 +65,6 @@ export interface LongRow extends Titled {
   readonly cost: string;
   /** Since when; null where nobody recorded it. */
   readonly at: string | null;
-  /** What it says of itself while it is pointed at or has the focus; asked for only then. */
-  readonly tip?: (() => RowTipWords) | undefined;
 }
 
 /** How long ago it began, at the end of what is said of it. */
@@ -130,32 +121,22 @@ function RowLink(props: {
   readonly row: LongRow;
   readonly now: string;
   readonly tip: RowTipOf;
+  readonly says: boolean;
 }) {
-  const { id, to, text, mark, state, back, pill, place, start } = props.row;
-  const { cost, at, added, stepIns, standIn, tip, guarantees } = props.row;
-  const name = useRef<HTMLSpanElement>(null);
-  const pointed = useMemo(
-    () => ({
-      mark,
-      text,
-      standIn,
-      words: tip ?? (() => ({ state, facts: [] })),
-      name,
-    }),
-    [mark, text, standIn, tip, state],
-  );
+  const { id, to, mark, state, back, pill, place, start } = props.row;
+  const { cost, at, added, stepIns, guarantees } = props.row;
   return (
     <RowTipLink
       of={props.tip}
       id={id}
-      pointed={pointed}
+      says={props.says}
+      mark={mark}
       className="ofs-long-link"
       href={addressOf(to)}
     >
       <RowStateMark mark={mark} />
       <span className="ofs-long-text">
         <TitleWords
-          ref={name}
           of={props.row}
           spoken={<span className="kit-spoken">, {state}</span>}
         />
@@ -178,9 +159,7 @@ function RowLink(props: {
         )}
         {pill !== undefined && <RowPill pill={pill} />}{" "}
         {place !== undefined && <Badge mono {...place} />}{" "}
-        {start !== undefined && (
-          <Chip text={start.text} detail={start.detail} />
-        )}{" "}
+        {start !== undefined && <StartChip start={start} />}{" "}
         {added !== undefined && (
           <span className="ofs-long-added">{added} </span>
         )}
@@ -217,10 +196,12 @@ export function LongRows(props: {
   readonly rows: readonly LongRow[];
   /** The moment the rows are of: how long ago is counted from it. */
   readonly now: string;
+  /** What a row says of itself while it is pointed at or has the focus; drawn only then. */
+  readonly says?: SaysOfRow | undefined;
   /** The row that says more of itself without being pointed at, for the workbench. */
   readonly open?: string | undefined;
 }) {
-  const { label, rows, now } = props;
+  const { label, rows, now, says } = props;
   const tip = useRowTip();
   const list = useRef<HTMLUListElement>(null);
   const [scroller, setScroller] = useState<Element | null>(null);
@@ -282,7 +263,12 @@ export function LongRows(props: {
                 aria-posinset={index + 1}
                 style={{ transform: `translateY(${start - margin}px)` }}
               >
-                <RowLink row={row} now={now} tip={tip} />
+                <RowLink
+                  row={row}
+                  now={now}
+                  tip={tip}
+                  says={says !== undefined}
+                />
                 {/* Beside the link and not in it: a link holds no link. */}
                 {row.pull !== undefined && (
                   <span className="ofs-long-pull">
@@ -294,7 +280,7 @@ export function LongRows(props: {
           );
         })}
       </ul>
-      <RowTip of={tip} open={props.open} />
+      {says !== undefined && <RowTip of={tip} says={says} open={props.open} />}
     </>
   );
 }

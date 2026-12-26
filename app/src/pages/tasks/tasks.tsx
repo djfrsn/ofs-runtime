@@ -23,6 +23,7 @@ import { pageAddress, readAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import { Bar } from "./bar.tsx";
+import { cardsOf } from "./card.tsx";
 import {
   cardsFor,
   inPlace,
@@ -187,6 +188,7 @@ function Listing(
   const { factory, every, data, shown } = props;
   const { filters, search, set } = useFilters({ factory, every });
   const list = useMemo(() => listOf(data, every), [data, every]);
+  const says = useMemo(() => cardsOf(data), [data]);
   const counts = useMemo(
     () => ({ tabs: countsOf(list), finishers: finishersOf(list) }),
     [list],
@@ -307,6 +309,7 @@ function Listing(
                 factory={factory}
                 data={data}
                 cards={still.rows}
+                says={says}
                 finished={finished}
                 listsFinished={listsFinished(filters)}
                 list={{
@@ -317,7 +320,7 @@ function Listing(
                 }}
               />
             ) : (
-              <LongRows label="Tasks" rows={rows} now={data.now} />
+              <LongRows label="Tasks" rows={rows} now={data.now} says={says} />
             )}
           </div>
         )}

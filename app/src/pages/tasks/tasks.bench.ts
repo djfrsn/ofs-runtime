@@ -22,6 +22,7 @@ import {
   STANDING,
   STANDING_BLOCKED,
 } from "./seed-board.ts";
+import { EVERY_MOMENT } from "./seed-doing.ts";
 import { WITH_GUARANTEES } from "./seed-guarantees.ts";
 
 export const BENCH: PageBench = new Map([
@@ -179,6 +180,10 @@ export const BENCH: PageBench = new Map([
       at: "tasks?view=board",
       answers: LONG_BOARD,
     },
+  ],
+  [
+    "every-moment",
+    { name: "A task in each state its card tells", answers: EVERY_MOMENT },
   ],
   ["loading", { name: "Loading", server: "not yet" }],
   ["unavailable", { name: "Unavailable", server: "no" }],

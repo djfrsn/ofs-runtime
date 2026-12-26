@@ -25,7 +25,12 @@ const row = (id: string, more: Partial<AnswerRow>): AnswerRow => ({
 const ROWS: readonly AnswerRow[] = [
   row("t-1", {
     sent: "on",
-    start: { text: "Agent session", detail: "An agent started the task" },
+    start: {
+      kind: "agent",
+      name: "Agent",
+      more: "MCP",
+      detail: "Started by an agent through an agent's session",
+    },
   }),
   row("t-2", {
     text: "tax-rounding",
@@ -36,7 +41,12 @@ const ROWS: readonly AnswerRow[] = [
       how: "a delegate, not a person",
     },
     note: "The issue has the label ready-to-build.",
-    start: { text: "nightly", detail: "Started by the poll trigger nightly" },
+    start: {
+      kind: "automation",
+      name: "nightly",
+      more: "Schedule",
+      detail: "Started by the schedule of nightly",
+    },
     at: hoursAgo(3),
   }),
   row("t-3", {

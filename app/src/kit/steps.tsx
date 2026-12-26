@@ -2,6 +2,7 @@
  * Rows with a small mark: what happened to a thing in turn (its history), or what was checked of
  * it. A row that the control room cannot fill yet is drawn off and says "Not built yet".
  */
+import type { ReactNode } from "react";
 import "./steps.css";
 import { Icon, type IconName } from "./icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -14,12 +15,14 @@ export interface Step {
   readonly title: string;
   /** Under the title: who, where, when; or what the check means. */
   readonly note?: string | undefined;
+  /** Before the note, with a mark of its own: who did it. */
+  readonly lead?: ReactNode;
   /** Drawn and not built yet. */
   readonly off?: boolean;
 }
 
 function Row({ step }: { readonly step: Step }) {
-  const { icon, tone, title, note, off = false } = step;
+  const { icon, tone, title, lead, note, off = false } = step;
   return (
     <li className="kit-step" data-tone={tone} aria-disabled={off || undefined}>
       <span className="kit-step-mark">
@@ -37,7 +40,10 @@ function Row({ step }: { readonly step: Step }) {
           <div className="kit-step-title">{title}</div>
         )}
         {note !== undefined && note !== "" && (
-          <div className="kit-step-note">{note}</div>
+          <div className="kit-step-note">
+            {lead !== undefined && <>{lead} · </>}
+            {note}
+          </div>
         )}
       </div>
     </li>

@@ -40,6 +40,7 @@ export const SECTIONS: DrawnSection[] = [
       "The board, no blueprint to read",
       "The board, 240 tasks at one stage",
       "The board, long names",
+      "A task in each state its card tells",
       "Loading",
       "Unavailable",
     ],
@@ -86,8 +87,6 @@ export const SECTIONS: DrawnSection[] = [
       "Pointed at, running",
       "Pointed at, complete",
       "Pointed at, failed",
-      "Pointed at, its name cut",
-      "Pointed at, no title yet",
       "Pull requests",
       "Two thousand rows",
     ],
@@ -104,6 +103,21 @@ export const SECTIONS: DrawnSection[] = [
       "long text",
       "pull requests",
     ],
+  },
+  {
+    id: "now",
+    surfaces: PAPER,
+    states: [
+      "each state, as a card",
+      "each state, on a line",
+      "long text, as a card",
+      "long text, on a line",
+    ],
+  },
+  {
+    id: "start-mark",
+    surfaces: PAPER,
+    states: ["chips", "in a line of text", "long text"],
   },
   {
     id: "first-use",

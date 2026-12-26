@@ -146,10 +146,11 @@ it("names the loop that started it, and no automation for one a person asked for
   });
   await t.look(1);
   const { taskId } = present(t.started()[0], "the proposing task");
-  expect((await (await reads(t.home)).one(taskId)).automation).toBe(
-    "repeated-problems",
-  );
+  const byLoop = await (await reads(t.home)).one(taskId);
+  expect(byLoop.startedBy).toMatchObject({ kind: "trigger" });
+  expect(byLoop.automation).toBe("repeated-problems");
   const asked = await waiting();
   const one = await (await reads(asked.t.home)).one(asked.id);
   expect(one).not.toHaveProperty("automation");
+  expect(one.startedBy).toMatchObject({ kind: "manual" });
 });

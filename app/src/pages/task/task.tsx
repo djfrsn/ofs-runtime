@@ -67,7 +67,7 @@ import { useShownStages } from "./shown-stages.ts";
 import { Side } from "./side.tsx";
 import { foldSmall, type SmallSteps, smallStepsOf } from "./small-steps.ts";
 import { SummarySlot, taskViews } from "./slots.tsx";
-import { StartedChip, startedWords } from "./started.tsx";
+import { StartedChip, startedLine } from "./started.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { EndPills } from "./state.tsx";
 import { LooksFinishedFirst } from "./looks-finished.tsx";
@@ -238,7 +238,7 @@ function Whole(props: {
             )}
           </>
         }
-        facts={startedWords(task, now)}
+        facts={startedLine(task, now)}
         act={<HeadCancel task={task} />}
       />
       <SummarySlot views={views} />

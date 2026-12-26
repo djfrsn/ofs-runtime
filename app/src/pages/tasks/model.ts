@@ -15,7 +15,6 @@ import { guaranteesOf } from "./guarantees.ts";
 import { looksFinishedOf } from "./looks-finished.ts";
 import type { CostData, TaskData, TasksData } from "./reads.ts";
 import { searchFor } from "./search.ts";
-import { type Told, tipOf } from "./tip.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
 /** A tab of one state. Every task is under one of them at most, so the counts add up. */
@@ -56,12 +55,17 @@ export function tabOf(task: TaskData): StateTabId | undefined {
     : OWN_TAB.get(task.status);
 }
 
+interface ShownCost {
+  readonly text: string;
+  readonly detail: string;
+}
+
 /**
  * A cost as it is read: a sum that misses turns is a lower bound ("≥"), one the runtime estimated is
  * marked ("~"), and one nobody reported is a dash, never $0.00. An agent says what a turn cost when
  * it ends, so a task that is `working` in its first turn has no cost yet.
  */
-export function costOf(cost: CostData, working = false): Told["cost"] {
+export function costOf(cost: CostData, working = false): ShownCost {
   const { usd, estimatedUsd, reported, estimated, notReported } = cost;
   const missing =
     notReported === 1
@@ -283,7 +287,6 @@ function listed(task: TaskData, data: TasksData, every: boolean): Listed {
     ...(stepIns !== undefined && { stepIns }),
     ...(rework > 0 && { back: rework }),
     ...guaranteesOf(task),
-    tip: () => tipOf(task, { row: said, cost, now: data.now }),
   };
   const words = [
     id,

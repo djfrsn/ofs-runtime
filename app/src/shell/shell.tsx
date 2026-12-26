@@ -5,6 +5,7 @@
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -21,6 +22,7 @@ import { listedName } from "../data/listed-tasks.ts";
 import { markReading } from "../data/reading.ts";
 import { queryClient } from "../data/reads.ts";
 import { staleMarks } from "../data/stale.ts";
+import { Reader } from "../kit/start-mark.tsx";
 import { ToastProvider } from "../kit/toast.tsx";
 import { BUILT_PAGES, type PageEntry } from "../pages/registry.ts";
 import { pageAddress, readAddress } from "./address.ts";
@@ -95,6 +97,12 @@ function useLinks(): void {
     return () => document.removeEventListener("click", follow);
   }, [addresses]);
 }
+
+/** Tells the page who reads it, so that it calls them "You". */
+const ReadBy = (props: {
+  readonly frame: ReturnType<typeof useKnown>["frame"];
+  readonly children: ReactNode;
+}) => <Reader value={props.frame?.actor.name}>{props.children}</Reader>;
 
 function Frame(props: {
   readonly pages: readonly PageEntry[];
@@ -176,28 +184,30 @@ function Frame(props: {
         live={live}
         own={own}
       />
-      <main
-        id="page"
-        ref={area}
-        tabIndex={-1}
-        className="shell-page"
-        data-skipped={skipped ? "" : undefined}
-        onBlur={(event) => {
-          if (event.target === event.currentTarget) setSkipped(false);
-        }}
-      >
-        <LiveProvider value={live}>
-          <PageCrash at={address}>
-            <PageArea
-              shown={shown}
-              title={title}
-              pages={pages}
-              onCrumbs={setCrumbs}
-              onTop={setTop}
-            />
-          </PageCrash>
-        </LiveProvider>
-      </main>
+      <ReadBy frame={frame}>
+        <main
+          id="page"
+          ref={area}
+          tabIndex={-1}
+          className="shell-page"
+          data-skipped={skipped ? "" : undefined}
+          onBlur={(event) => {
+            if (event.target === event.currentTarget) setSkipped(false);
+          }}
+        >
+          <LiveProvider value={live}>
+            <PageCrash at={address}>
+              <PageArea
+                shown={shown}
+                title={title}
+                pages={pages}
+                onCrumbs={setCrumbs}
+                onTop={setTop}
+              />
+            </PageCrash>
+          </LiveProvider>
+        </main>
+      </ReadBy>
       <ShortcutList open={listed} onOpen={setListed} />
     </div>
   );

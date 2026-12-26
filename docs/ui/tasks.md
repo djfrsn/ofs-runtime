@@ -21,7 +21,7 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   question is answered. The arrow keys go from tab to tab.
 - **The bar**: a search that narrows the list as it is typed (it looks through the name, the ticket
   key, the first line of the request, the id, the stage by its name and its identifier, and the state), **Stage**, **Trigger**
-  (**Manual** for a person, **Agent** for an agent, or the automation whose poll trigger started the
+  (**Person**, **Agent** for an agent, or the automation whose poll trigger started the
   task), and at the far end **Sort**:
   **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**, **Slowest**
   (from when it was created to when it finished; those that have not finished come last) and **Stage**
@@ -33,25 +33,23 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   request stands in its place, lighter and in the regular weight. At the end of the row stand, where they
   apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, **Waiting to run
   again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **No runner** for a task that
-  was running when the runner stopped), its stage, the chip that says how it was started, its cost and
+  was running when the runner stopped), its stage, the chip that says who or what started it
+  ([its mark and a short name](#who-started-a-task)), its cost and
   how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
   before a cost says that some turns reported none, "~" that the runtime estimated it, and a dash that
   nobody reported one; it is never shown as $0.00.
 - **The pull request of a task**, at the end of its row (on a phone under it, on the board at the foot
   of the card), beside the row's link and no part of it: its mark with the number, which leads to the
   forge, and its checks ([Pull requests in a list](../ui.md#pull-requests-in-a-list)).
-- **More of a row, while it is pointed at**: after a third of a second, or at once with the focus of the
-  keyboard, a tooltip over the row says its state in the state's colour and since when; what it waits
-  for, why it failed (in one line) or how it ended; its stage, how often it was sent back and people
-  stepped in, and its cost so far. The whole title is in it where the row cuts it, and that there is no title yet where the request stands in.
-  There is one for the list, the pointer goes through it, Escape closes it, and a finger does not open
-  it. It says only what `/api/tasks` has: not since when a task is at its stage (the time is that of
-  its state), not which visit of the stage this is (the count is of the whole task), not which gate is
-  open or what it asks, and not since when a task is held.
+- **What happens in a task now, while its row is pointed at**: after a third of a second, or at once
+  with the focus of the keyboard, a card over the row says it in at most three lines: the state with its
+  icon and how long it has lasted, what happens in it, and who does it
+  ([below](#the-card-of-a-row)).
 - **Finished by hand**: a failed or cancelled task a person or a delegate resolved (`ofs resolve`), and a
   completed one with a merge by hand in its log, has a hand as its mark and the green pill **Finished
   by hand**, with the first seven characters of the commit where one is recorded. It is under
-  **Complete**; how the factory itself ended it, who finished it and the note are in the row's tooltip.
+  **Complete**; who finished it and the first line of the note are in the row's card, and how the
+  factory itself ended it is on the task's page.
 - **The resolved mark**: a failed or cancelled task whose work the runner found in its target branch
   keeps its mark and its tab, and says **Resolved** in green, with the commit where its stage would
   stand.
@@ -108,8 +106,8 @@ browser blocks storage, the choice is kept in the address instead.
   free slot** under **Not started**. One with no task folds to a narrow strip.
 - **A card** is a link to its task and says what the row says: the mark, the title and the ticket, the state in words
   (**Running** and **Complete** too), how it was started, how often it was sent back and how long ago
-  it was created. One under **Waiting on you** is yellow. A name has four lines at most. What the row
-  says while it is pointed at, the card says too; there are the cost and the whole name.
+  it was created. One under **Waiting on you** is yellow. A name has four lines at most. The card has
+  the row's card over it while it is pointed at; the cost is on the list and on the task's page.
 - **Show finished tasks**, a switch in the bar that the list does not have, adds a last column,
   **Finished**: twenty cards at most, then a link to the list with the same filters: **All** with
   their number **in the list** under a tab of finished tasks, and **More in the list** elsewhere, as
@@ -150,6 +148,58 @@ is 32 high, 12 under the tabs, with a search 300 wide. The rows begin 14 under t
 past the content at each side; a row is 48 high, or 58 with a ticket, with a line of 1 under it.
 The picture of a factory with no task is 320 wide between its edges, 80 under the tabs.
 
+## The card of a row
+
+The card is 320 wide and 83 high whatever it says, and nothing in it wraps but a question, which has
+two lines. There is one for the list and one for the board; the pointer goes through it, Escape closes
+it, a finger does not open it, and a screen reader reads it as the description of the row. Only the
+card of a task that waits on you is filled.
+
+| The first line | The second | When |
+| --- | --- | --- |
+| **Agent working**, how long its turn has lasted | Its newest action and how long ago that was; one that still runs before a newer one that ended | An agent has a turn |
+| **Agent quiet**, since its last action | The last action | It did nothing for five minutes, and no action of it still runs |
+| **Fixing a failed check** | The check, and which attempt this is of how many | The turn answers a check that did not pass, of its own stage or of the delivery that sent the work back |
+| **In review** | Which review of the change this is | A review stage has the turn |
+| **Sent back by review** | How many findings the review named, where it named any | The turn answers a review that asked for changes |
+| **Sent back** | The stage it came from | The turn follows another way back: a conflict at the delivery, a landing or another command, an answer at a gate that leads to an earlier stage |
+| **Check running**, **Checks running** | The check that runs, and how many of the stage's are done | The checks of a stage run |
+| **Waiting for local machine** | What runs next | A check or a command waits for its share of the machine |
+| **GitHub checks**, **GitHub check rerunning** | How many have ended, where all of them were read; the one that runs again | The task waits for the checks of its pull request |
+| **Waiting to land** | The task whose change lands first, or what the landing says | Its landing has to wait |
+| **Landing**, **Landed** | That the change is checked on the newest base; where it was pushed to | |
+| **Command running**, **Waiting to run again** | The stage; what the command says it waits for | Any other command of the blueprint |
+| **Usage limit** | When it goes on, or when it tries again | An agent is at the limit the third line names |
+| **Waiting on you** | The question of the open gate, or that the pull request is to be merged | |
+| **Held** | What holds it | |
+| **Queued**, and **Stopped** for one that was under way | **Runner offline**, where no runner is there | |
+| **Failed**, **Cancelled**, **Completed**, **Finished by hand**, how long ago | The check that failed it and after how many attempts, or the reason; the reason; the branch it was merged into; the note | It ended |
+
+The third line is who does it: the worker and its model with the mark of its agent, or who cancelled
+or finished the task. A thing the runtime does not record is left out: how many tasks are ahead of a
+queued one, since when a runner is gone or a task is held, that an `ofs run` in a terminal waits to go on
+with a task (without `ofs start` it reads **Stopped** meanwhile), and the number of checks where not all of
+them were read. What a landing or an early check waits for is taken from its own words
+([`delivery.md`](../delivery.md)); words that are not known stand there as they are.
+
+The words are made in one place, `nowWords` of `app/src/data/doing.ts`, for the card and for
+[the stage that is at work on the task's page](task.md). While a card is open, the page asks
+`GET /api/task/<id>/now` for that one task when the log says something new of it and every ten
+seconds, since the actions of a turn are in no log before it ends; the card changes in its place. A
+task nobody points at is asked for nothing, nor is one that ended. The whole title of a row that cuts
+it, its cost and how often it was sent back are not on the card.
+
+## Who started a task
+
+Every place that says who or what started a task has the mark of its kind and a short name: a person
+(their name, **You** for whoever this control room acts as, **Person** where the log has no name), an
+agent (its name, or **Agent**), or an automation (its name). After it stands the way, **CLI** or
+**MCP**, or what the automation started it for: **Schedule**, **Run now**, the number of an issue. The
+whole of it is the title. The page of the task, the lists, the Dashboard, the Inbox, a proposal that is a task and the settings
+take it from `startWord` of `app/src/data/start.ts`.
+
+## What is not built yet
+
 What the design has there and the control room cannot do yet is drawn where it belongs, switched off,
 with the tooltip "Not built yet":
 
@@ -161,8 +211,8 @@ with the tooltip "Not built yet":
 | **Worker** | The bar | Narrow the list by the machine that ran the task. One runner on one machine runs them all |
 | **Take the blueprint tour** | A factory with no task | A walk through the Blueprint, which is not built |
 
-For the row the answer of `/api/tasks` says three things more, each optional, so that an older server's
-answer is still read: `startedBy` of a task (`{ kind: "manual", by }` or
+For the row the answer of `/api/tasks` says four things more, each optional, so that an older server's
+answer is still read: `doing`, what happens in the task ([the card](#the-card-of-a-row)); `startedBy` of a task (`{ kind: "manual", by }` or
 `{ kind: "trigger", automation, key }`), `failureReason` of a failed one, and `pull`, its pull
 request. Where `startedBy` is absent the chip is left out.
 
@@ -174,10 +224,8 @@ These things of the design are not there, or not as the design has them:
 - The words **Waiting on CI**, **Review round 2** and **Merge conflict** beside a task. The list's
   answer says the task's status and stage, not what a stage waits for. A pull request is named by its
   mark ([Pull requests in a list](../ui.md#pull-requests-in-a-list)), not in words.
-- The chips **Git hook**, **Automation** and **Agent session · Claude Code**. The runtime records
-  whether a poll trigger started a task and which, and else who did and from where, not which agent's
-  session: an agent's (or a delegate's) `ofs run` or `start_task` is **Agent**, a person's is
-  **Manual** whether typed or clicked, and the chip's title says which.
+- The chips **Git hook** and **Agent session · Claude Code**. The runtime records whether a poll
+  trigger started a task and which, and else who did and from where, not which agent's session.
 - The order of the design's rows, which follows no one rule. The list is ordered by what **Sort** says.
 - The card over the list that says "1 requires human review". It belongs to the frame, which names a
   gate that opens in a toast.

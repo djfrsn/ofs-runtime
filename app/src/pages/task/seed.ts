@@ -77,7 +77,10 @@ export const task = (
   rework: 0,
   factoryDigest: "4be19c07aa31",
   createdBy: { kind: "person", name: "sam", via: "cli" },
-  startedBy: { kind: "manual" },
+  startedBy: {
+    kind: "manual",
+    by: { kind: "person", name: "sam", via: "cli" },
+  },
   request:
     "Build the search index at night instead of on every save, and keep the old index until the new one is whole.",
   position: { scopes: [], phase: "stage", stage: "plan" },
@@ -198,6 +201,18 @@ export const RUNNING = task("t-run1", {
     visit("implement", 8, undefined, { visit: 2, turns: 1 }),
   ],
   answeredGates: [planGate],
+  doing: {
+    kind: "agent",
+    since: minutesAgo(8),
+    worker: "implement-worker",
+    adapter: "claude-code",
+    model: "claude-opus-5-6",
+    call: {
+      kind: "execute",
+      what: "npm test -- test/index",
+      at: minutesAgo(0.2),
+    },
+  },
   turnInProgress: {
     kind: "stage",
     sessionKey: "implement-worker",

@@ -37,6 +37,11 @@ import {
   type LoggedPulls,
   PULL_EVENT_TYPES,
 } from "./api/pull-log.js";
+import {
+  DOING_EVENT_TYPES,
+  type DoingFacts,
+  foldDoing,
+} from "./api/doing-facts.js";
 import { readEventBody } from "./event-body.js";
 
 /** What the index reads of a `turn.completed` payload: the usage, whatever its shape. */
@@ -44,8 +49,8 @@ const turnPayload = z.object({ usage: z.unknown().optional() }).catch({});
 
 /**
  * Every event type the index folds: the numbers of each task and stage, who answered each gate,
- * what was done to a task from outside the factory, what became of its guarantees, and its pull
- * requests.
+ * what was done to a task from outside the factory, what became of its guarantees, its pull
+ * requests, and the step it is at.
  */
 const INDEX_EVENT_TYPES: readonly string[] = [
   ...new Set([
@@ -56,6 +61,7 @@ const INDEX_EVENT_TYPES: readonly string[] = [
     ...FINDINGS_EVENT_TYPES,
     ...NEAR_MATCH_EVENTS,
     ...PULL_EVENT_TYPES,
+    ...DOING_EVENT_TYPES,
   ]),
 ];
 
@@ -76,6 +82,9 @@ export class FactoryIndex {
 
   /** What a task's log says of its pull requests, by task id; no entry where it delivered nothing. */
   readonly pulls = new Map<string, LoggedPulls>();
+
+  /** What the log says of the step a task is at (`api/doing-facts.ts`), by task id. */
+  readonly doing = new Map<string, DoingFacts>();
 
   private readonly store: Store;
 
@@ -114,6 +123,7 @@ export class FactoryIndex {
       foldStepIn(this.stepIns, taskId, event);
     foldFindings(this.guarantees, taskId, event);
     this.foldPull(type, taskId, event);
+    foldDoing(this.doing, taskId, event);
     let facts = this.facts.get(taskId);
     if (!facts) {
       facts = emptyFacts(taskId);

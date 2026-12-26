@@ -22,7 +22,7 @@ The Dashboard's Inbox is wider on purpose: everything that waits on a person, ov
   The arrow keys go from one to the other.
 - **Four filters** at the far end of the tabs' line: **Gate** (the name of every gate that was
   answered in the factory), **Answered by** (**A person**, **A delegate**, **A script**, **Not
-  recorded**), **Started by** (**By hand**, or the automation whose poll trigger started the task)
+  recorded**), **Started by** (**Person**, **Agent**, or the automation whose poll trigger started the task)
   and **Range** (**Last 7 days**, **Last 30 days**, **Last 90 days**, **All time**; 90 days without
   a choice).
 - **Open**: a yellow card for each gate that waits, newest first: a yellow square, the gate's
@@ -38,9 +38,9 @@ The Dashboard's Inbox is wider on purpose: everything that waits on a person, ov
   **Answered** after the task's name
   ([Pull requests in a list](../ui.md#pull-requests-in-a-list)).
 - **Answered**: one card, newest answer first. A row has the mark of a gate, the gate's name, the
-  task's title as a link to the task with the ticket under it, and a chip where the task was not started by a person by hand:
-  **Agent session** where the log says an agent created it (with the agent's name after a point
-  where the log has more than the word `agent`), or the automation whose poll trigger started it.
+  task's title as a link to the task with the ticket under it, and a chip with the
+  mark and the short name of who or what started the task
+  ([Who started a task](tasks.md#who-started-a-task)).
   Under them stand the answer (the choice that was taken, with a capital first letter, or
   **Answered** where the log has none; the stage and the gate's question are its title), who gave
   it, and under that the words of the answer
@@ -160,8 +160,7 @@ workbench: `ButtonLink` with `back` (an arrow, 13.5 pixels) or `icon`, `StateTab
 wide) and `ListPage` with `head` (a head of the page's own, 16 over the tabs and the list).
 
 The page asks for the gates once the server has named the factory of the address: an address that
-names no factory shows "Not found" and asks for nothing. **Started by: By hand** lists every task no
-poll trigger started, those an agent started among them, which carry the chip **Agent session**.
+names no factory shows "Not found" and asks for nothing.
 
 Nothing of the design's page is drawn switched off: **Review gate** leads to the task, where a gate
 is answered.
@@ -173,7 +172,7 @@ These things of the design are not there, or not as the design has them:
   second time beside the title.
 - The answer is the gate's own word for the choice (**Approve**, **Reject**); the design's "Send
   back to spec" is a sentence the log does not hold. Its colour is the design's.
-- The chip says **Agent session** and names the agent only where the log does: the runtime records
+- The chip says **Agent** and names the agent only where the log does: the runtime records
   `agent` for a client that gives no role, not the name of the client's product.
 - "in this app" is **in the control room**, and a delegate is "a delegate, not a person": the log
   does not say that a delegate is a script.

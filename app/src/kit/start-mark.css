@@ -1,0 +1,37 @@
+@import "./kit.css";
+@import "./icon.css";
+@import "./pill.css";
+@import "../styles/tokens/parts/start-mark.css";
+
+.ofs-start-mark {
+  width: var(--ofs-size-start-mark);
+  height: var(--ofs-size-start-mark);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-start-chip {
+  min-width: 0;
+  gap: var(--ofs-space-start-mark);
+}
+
+.ofs-start-chip > .ofs-start-mark {
+  width: var(--ofs-size-start-mark-chip);
+  height: var(--ofs-size-start-mark-chip);
+}
+
+.ofs-start-chip > .ofs-start-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In a line of text it breaks as the text does; its mark stands on the line. */
+.ofs-start > .ofs-start-mark {
+  margin-inline-end: var(--ofs-space-start-mark);
+  vertical-align: var(--ofs-drop-start-mark);
+}
+
+.ofs-start > .ofs-start-name {
+  overflow-wrap: anywhere;
+}

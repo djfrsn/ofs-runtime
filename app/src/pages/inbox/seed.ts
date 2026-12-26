@@ -100,7 +100,7 @@ export const answered = (
     interactive: true,
     actor: person(),
     who: person(),
-    startedBy: { kind: "manual" },
+    startedBy: { kind: "manual", by: person() },
     direction: "on",
     createdBy: person(),
     ...other,
@@ -143,6 +143,10 @@ const EACH: HistoryGateView[] = [
     pull: MERGED,
     interactive: false,
     who: { kind: "script", name: "alex", via: "cli" },
+    startedBy: {
+      kind: "manual",
+      by: { kind: "agent", name: "agent", via: "mcp" },
+    },
     createdBy: { kind: "agent", name: "agent", via: "mcp" },
   }),
   answered("stock-alerts", 5 * HOUR, {

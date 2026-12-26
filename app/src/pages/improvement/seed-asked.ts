@@ -67,6 +67,10 @@ function asked(
     by: "sam",
     channel: "cli",
     interactive: true,
+    startedBy: {
+      kind: "manual",
+      by: { kind: "person", name: "sam", via: "cli" },
+    },
     task: {
       id,
       title: "Propose: check failed: tests",
@@ -149,6 +153,12 @@ const PROPOSING = asked("t-pr0p0s", "proposing", {
   channel: "poll",
   interactive: false,
   automation: "repeated-problems",
+  startedBy: {
+    kind: "trigger",
+    automation: "repeated-problems",
+    key: "p-1a2b3c4d-0123456789ab",
+    loop: "repeated-problems",
+  },
 });
 const SENT_BACK = asked("t-s3ntb4", "sent-back", {
   answers: [answer("send-back", 2, NOTE)],

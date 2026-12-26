@@ -155,11 +155,17 @@ test("a row is named by the task's name, links to the task and says how it was s
     state: "Waiting on you",
     pill: { state: "warn", word: "Waiting on you" },
     place: { text: "Scoping", detail: "scoping" },
-    start: { text: "Manual", detail: "Started by hand" },
+    start: {
+      kind: "person",
+      name: "sam",
+      detail: "Started by sam in the control room",
+    },
     cost: "≥ $0.38",
   });
   expect(rowOf("t-run").start).toEqual({
-    text: "issues",
+    kind: "automation",
+    name: "issues",
+    more: "#412",
     detail: "Started by the poll trigger issues for 412",
   });
   expect(rowOf("t-run").pill).toBeUndefined();

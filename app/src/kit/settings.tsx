@@ -146,7 +146,7 @@ export const SettingCode = (props: { readonly text: string }) => (
 
 /** What a setting is set to, as words. A state has its mark before the word, never its colour alone. */
 export const SettingValue = (props: {
-  readonly text: string;
+  readonly text: ReactNode;
   /** The text with the identifiers of what it names, as its title. */
   readonly known?: string;
   /** `mono` an identifier, `strong` what is so now, `quiet` what is not known. */

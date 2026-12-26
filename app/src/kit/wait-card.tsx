@@ -14,8 +14,8 @@ export const WaitCard = (props: {
   readonly name: string;
   /** What kind of stage it is: `runtime · wait`. */
   readonly chip: string;
-  /** How long it has waited, after the word. */
-  readonly since: ReactNode;
+  /** Its state and since when, at the end of its head. */
+  readonly state: ReactNode;
   readonly children: ReactNode;
 }) => (
   <li className="ofs-wait">
@@ -31,7 +31,7 @@ export const WaitCard = (props: {
         <span className="ofs-wait-kind">{props.chip}</span>
         <span className="ofs-wait-state">
           <span className="ofs-wait-dot kit-live" data-state="run" />
-          Waiting <span className="ofs-wait-since">{props.since}</span>
+          {props.state}
         </span>
       </div>
       <div className="ofs-wait-body">{props.children}</div>

@@ -35,6 +35,7 @@ import { bodyEnd } from "./course-delivery.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { CommandData } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
+import { StageNow, StageSays } from "./stage-now.tsx";
 import { between, durationText } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
@@ -107,6 +108,7 @@ const waited = (ms: number) =>
 const DRAWN = 30;
 
 interface WaitingProps {
+  readonly task: TaskData;
   readonly visit: CoursePart;
   readonly command: CommandData;
   readonly wait: WaitData;
@@ -203,15 +205,15 @@ function Last(props: { readonly run: RunData; readonly at: number }) {
 }
 
 function Waiting(props: WaitingProps) {
-  const { visit, command, wait } = props;
+  const { visit, command, wait, task } = props;
   const at = useClock(props.now);
-  const { ended, since } = waitTimes(command, wait);
+  const { ended } = waitTimes(command, wait);
   const last = ended.at(-1);
   return (
     <WaitCard
       name={visit.stage}
       chip="runtime · wait"
-      since={waited(Math.max(0, at - since))}
+      state={<StageNow task={task} now={props.now} before="" />}
     >
       <WaitLead note={wait.note}>
         The runtime starts <code>{command.command}</code> again after{" "}
@@ -326,6 +328,16 @@ function Times({ visit, command }: CommandProps) {
   );
 }
 
+const endedWords = (visit: CoursePart, command: CommandData) =>
+  joined(
+    commandWords(
+      command,
+      visit.row?.words ?? "",
+      visit.reopened !== undefined,
+    ) || undefined,
+    visit.followedBy,
+  );
+
 /** A command that ended: its row, the times it was started, its log, and why it ended so. */
 function Ended(props: CommandProps) {
   const { visit, command, task } = props;
@@ -338,10 +350,15 @@ function Ended(props: CommandProps) {
       <RuntimeRow
         name={visit.stage}
         tile={runs.length > 1 ? "wait" : "command"}
-        words={joined(
-          commandWords(command, visit.row?.words ?? "", reopened) || undefined,
-          visit.followedBy,
-        )}
+        words={
+          <StageSays
+            live={last?.endedAt === undefined ? visit.row?.live : undefined}
+            task={task}
+            now={props.now}
+          >
+            {endedWords(visit, command)}
+          </StageSays>
+        }
         onClose={props.onClose}
         end={bad ? "fail" : reopened ? "stopped" : bodyEnd(visit.row?.end)}
       />
@@ -363,10 +380,16 @@ function Ended(props: CommandProps) {
 }
 
 export function CommandBody(props: CommandProps) {
-  const { visit, command, now } = props;
+  const { visit, command, task, now } = props;
   return command.wait === undefined ? (
     <Ended {...props} />
   ) : (
-    <Waiting visit={visit} command={command} wait={command.wait} now={now} />
+    <Waiting
+      task={task}
+      visit={visit}
+      command={command}
+      wait={command.wait}
+      now={now}
+    />
   );
 }

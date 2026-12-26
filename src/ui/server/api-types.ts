@@ -18,6 +18,7 @@ import type {
   NearMatchDetail,
   NearMatchView,
 } from "./api/near-match-types.js";
+import type { TaskDoingView } from "./api/doing-types.js";
 import type { WithPull } from "./api/named-pulls-types.js";
 import type { ListedCounts } from "./api/overview-counts-types.js";
 import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
@@ -408,6 +409,8 @@ export interface TaskRowView extends StepInRow, WithPull {
   guarantees?: GuaranteeCountsView;
   /** Its worker stopped to ask for a decision, and nobody has answered yet; absent for any other. */
   blocked?: true;
+  /** What happens in it at this moment, or ended it; absent where the runtime records nothing of it. */
+  doing?: TaskDoingView;
 }
 
 /** How many guarantees one run found kept and broken, and how many it could not judge. */

@@ -19,6 +19,7 @@ import type { TaskRowView, TasksResponse } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
+import { doingOf, momentOf } from "./doing.js";
 import { blockedInRow } from "./blocked-gates.js";
 import { pullOf } from "./named-pulls.js";
 import { startOf } from "./overview.js";
@@ -29,6 +30,8 @@ export function taskRow(
   entry: RegisteredFactory,
   task: TaskRecord,
   index = ctx.index(entry),
+  /** What a list reads once for all of its rows. */
+  moment = momentOf(ctx),
 ): TaskRowView {
   const facts = index.task(task.id);
   const store = ctx.home.store(entry);
@@ -54,7 +57,7 @@ export function taskRow(
   if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
   const due = goesOnAt(store, task);
   if (due !== undefined) row.retryDueAt = new Date(due).toISOString();
-  const waiting = taskWaiting(store, task);
+  const waiting = taskWaiting(store, task, moment.pool);
   if (waiting !== undefined) row.waiting = waiting;
   // A finished task's terminal event is the one that set its current status.
   if (isTerminalStatus(task.status) && facts.statusSince !== undefined)
@@ -68,6 +71,8 @@ export function taskRow(
   const holds = taskHolds(store, task);
   if (holds.length > 0) row.holds = holds;
   if (digest !== undefined) row.factoryDigest = digest;
+  const doing = doingOf({ store, task, index, moment, now: ctx.now() });
+  if (doing !== undefined) row.doing = doing;
   return row;
 }
 
@@ -86,6 +91,7 @@ function tasks(ctx: UiContext, url: URL): TasksResponse {
     throw new HttpError(404, "no such factory");
   const rows: TaskRowView[] = [];
   const stages = new Set<string>();
+  const moment = momentOf(ctx);
   for (const entry of entries) {
     if (factoryId !== null && entry.id !== factoryId) continue;
     const store = ctx.home.store(entry);
@@ -97,7 +103,7 @@ function tasks(ctx: UiContext, url: URL): TasksResponse {
     // Refresh the index once for this factory's list, after reading its tasks.
     const index = ctx.index(entry);
     for (const task of records) {
-      const row = taskRow(ctx, entry, task, index);
+      const row = taskRow(ctx, entry, task, index, moment);
       if (row.stage !== undefined) stages.add(row.stage);
       rows.push(row);
     }
@@ -111,7 +117,7 @@ function tasks(ctx: UiContext, url: URL): TasksResponse {
     tasks: rows,
     factories: entries.map((e) => ({ id: e.id, name: e.name })),
     stages: [...stages].toSorted(),
-    runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
+    runtimeAlive: moment.runner(),
     definitions: { rework: NUMBER_DEFINITIONS.rework },
   };
 }

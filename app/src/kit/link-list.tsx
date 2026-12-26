@@ -6,9 +6,10 @@ import type { ReactElement } from "react";
 import { NotBuiltYet } from "./button.tsx";
 import { agoText, timeText } from "./format.ts";
 import "./link-list.css";
-import { Badge, Chip, StatusPill } from "./pill.tsx";
+import { Badge, StatusPill } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { PullNamed, type ShownPull } from "./pull-mark.tsx";
+import { type ShownStart, StartChip } from "./start-mark.tsx";
 import { type State, StateMark } from "./state-mark.tsx";
 import { type Titled, TitleLink } from "./title.tsx";
 
@@ -24,10 +25,8 @@ export interface LinkRow extends Titled {
   readonly place?:
     | { readonly text: string; readonly detail?: string | undefined }
     | undefined;
-  /** How it came to be, in a word, and more of that as the word's title. */
-  readonly start?:
-    | { readonly text: string; readonly detail: string }
-    | undefined;
+  /** Who or what started it. */
+  readonly start?: ShownStart | undefined;
   /** Its pull request, which leads to the forge. */
   readonly pull?: ShownPull | undefined;
   /** What it belongs to; without it where every row belongs to the same. */
@@ -62,7 +61,7 @@ const RowLink = (props: { readonly row: LinkRow; readonly now: string }) => {
             {place !== undefined && <Badge mono {...place} />}{" "}
             {start !== undefined && (
               <>
-                <Chip text={start.text} detail={start.detail} />{" "}
+                <StartChip start={start} />{" "}
               </>
             )}
             <span className="ofs-rows-where">

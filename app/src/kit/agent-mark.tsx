@@ -36,6 +36,11 @@ const AGENT_NAMES = new Map([
   ["claude-code", "Claude Code"],
   ["codex", "Codex"],
 ]);
+
+/** What an agent is called in a line of text. */
+export const agentName = (adapter: string) =>
+  AGENT_NAMES.get(adapter) ?? adapter;
+
 /** Who makes the models of an agent that runs those of one maker only. */
 const MAKERS = new Map<string, MarkName>([
   ["claude-code", "anthropic"],
@@ -133,7 +138,7 @@ export function RanOn(props: {
   readonly model: string;
 }) {
   const { adapter, model } = props;
-  const agent = AGENT_NAMES.get(adapter) ?? adapter;
+  const agent = agentName(adapter);
   return (
     <span className="kit-ran-on">
       <Tooltip text={agent} stays>

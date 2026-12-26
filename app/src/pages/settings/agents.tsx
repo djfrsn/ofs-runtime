@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { startKey, startWord } from "../../data/start.ts";
 import { titledOf } from "../../data/title.ts";
 import { AgentBox } from "../../kit/agent-mark.tsx";
+import { StartName } from "../../kit/start-mark.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Link } from "../../kit/link.tsx";
 import {
@@ -23,7 +24,7 @@ import { Hint } from "../../kit/text.tsx";
 import { placeOf } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
 import type { GroupPart, Shown } from "./parts.ts";
-import { type RoleData, startsQuery } from "./reads.ts";
+import { type RoleData, startsQuery, type TasksData } from "./reads.ts";
 import {
   agentState,
   agentWords,
@@ -177,6 +178,19 @@ const Messages = () => (
 /** How many of the tasks that agent sessions started are listed, the newest. */
 const MOST_STARTED = 5;
 
+function StartedSince(props: {
+  readonly task: TasksData["tasks"][number];
+  readonly now: string;
+}) {
+  const { task, now } = props;
+  const start = startWord(task.startedBy);
+  return (
+    <>
+      {start && <StartName start={start} />} · {sinceWords(task.createdAt, now)}
+    </>
+  );
+}
+
 /** The newest tasks an agent session, or an agent that is a delegate, started. */
 function StartedByAgents({ factory }: Pick<Shown, "factory">) {
   const { ask } = useServices();
@@ -203,7 +217,7 @@ function StartedByAgents({ factory }: Pick<Shown, "factory">) {
           end: (
             <SettingValue
               look="quiet"
-              text={`${startWord(task.startedBy)?.detail ?? ""} · ${sinceWords(task.createdAt, data.now)}`}
+              text={<StartedSince task={task} now={data.now} />}
             />
           ),
         }))}

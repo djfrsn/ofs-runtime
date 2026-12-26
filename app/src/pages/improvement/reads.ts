@@ -8,6 +8,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { StartedBy } from "../../data/start.ts";
 import { CALLED } from "../../data/title.ts";
 
 const Factory = z.object({ id: z.string(), name: z.string() });
@@ -150,9 +151,7 @@ const Asked = z.object({
   factory: Factory,
   proposal: Row,
   problem: z.string(),
-  by: z.string(),
-  channel: z.string(),
-  automation: z.string().optional(),
+  startedBy: StartedBy,
   task: Task,
   versions: z.array(
     z.object({

@@ -17,6 +17,7 @@ import { PullLive, useIsLatest } from "./pull-live.tsx";
 import { useLivePull } from "./pull-reads.ts";
 import { useShownPull } from "./pull-shown.ts";
 import type { TaskData } from "./reads.ts";
+import { StageNow } from "./stage-now.tsx";
 import { durationText } from "./words.ts";
 import { StageName } from "../../kit/stage-name.tsx";
 import { stageName } from "../../kit/stage-words.ts";
@@ -249,11 +250,13 @@ interface BodyProps {
   readonly visit: CoursePart;
   readonly delivery: DeliveryData;
   readonly task: TaskData;
+  readonly now: string;
   readonly onClose?: (() => void) | undefined;
 }
 
 /** The delivery's own row: a look at the target that stopped it is not its failure. */
-function Row({ visit, delivery, onClose }: BodyProps) {
+function Row({ visit, delivery, task, now, onClose }: BodyProps) {
+  const live = visit.row?.live;
   const stopped = stoppedAt(delivery);
   const failed = delivery.failed !== undefined;
   const halted = stopped !== undefined && !failed;
@@ -270,6 +273,8 @@ function Row({ visit, delivery, onClose }: BodyProps) {
             {stopped.outcome}
             {visit.followedBy !== undefined && ` · ${visit.followedBy}`}
           </>
+        ) : live !== undefined ? (
+          <StageNow task={task} now={now} before={live.before} />
         ) : (
           [deliveryWords(delivery, visit.row?.words ?? ""), visit.followedBy]
             .filter(Boolean)

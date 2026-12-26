@@ -4,7 +4,11 @@
  * change.
  */
 import type { ChangeKind } from "../../../exec/events/improvement.js";
-import type { ImproveProposalRowView, TaskCalledView } from "../api-types.js";
+import type {
+  ImproveProposalRowView,
+  TaskCalledView,
+  TaskStartView,
+} from "../api-types.js";
 
 interface ImproveVersionView {
   at: string;
@@ -54,6 +58,8 @@ export interface ImproveChangeResponse {
   interactive: boolean;
   /** The automation that started it by itself, where one did: a loop. */
   automation?: string;
+  /** How the task that proposes was started, as the lists of tasks have it. */
+  startedBy?: TaskStartView;
   /** The task that proposes. */
   task: ImproveTaskView;
   /** Oldest first. */

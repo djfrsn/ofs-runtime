@@ -110,6 +110,7 @@ test.each([
   ["board-no-blueprint", "The blueprint cannot be read."],
   ["board-crowded", "Implement242"],
   ["board-long-names", "sent back 2,000×"],
+  ["every-moment", "Weekly sales by mail"],
   ["loading", "Loading the tasks"],
   ["unavailable", "The control room's server does not answer"],
 ])("the state %s says %j, and React reports nothing", async (state, words) => {
@@ -122,7 +123,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(27);
+  expect(BENCH.size).toBe(28);
 });
 
 test("the page is named Tasks, says whose tasks it lists, and has what a person can do beside its title", async () => {
@@ -159,14 +160,14 @@ test("every task is listed newest first, each a link to its own address", async 
   const row = screen.getByRole("link", { name: /checkout-limits/ });
   expect(row.getAttribute("href")).toBe(`/${FACTORY}/tasks/t-gate`);
   expect(row.textContent).toBe(
-    "checkout-limits, Waiting on you X-checkout  Waiting on you: A gate of this task is open Scoping Manual ≥ $0.38 12m",
+    "checkout-limits, Waiting on you X-checkout  Waiting on you: A gate of this task is open Scoping Person: sam ≥ $0.38 12m",
   );
   expect(within(row).getByText("≥ $0.38").title).toBe("");
   const resolved = screen.getByRole("link", { name: /coupon-codes/ });
   expect(resolved.textContent).toContain(
     "coupon-codes, Finished by hand  3× people stepped in Finished by hand ·4f1c2d9: Failed at Implement. Finished by release-desk",
   );
-  expect(resolved.textContent).toMatch(/ Manual \$4\.12 3d$/);
+  expect(resolved.textContent).toMatch(/ Person: sam \$4\.12 3d$/);
   expect(resolved.getAttribute("aria-setsize")).toBeNull();
   expect(resolved.parentElement?.getAttribute("aria-setsize")).toBe("11");
 });
@@ -215,7 +216,7 @@ test("a task whose worker asked for a decision is under Blocked, and not among t
   expect(tab(/^Blocked/).getAttribute("aria-selected")).toBe("true");
   expect(names()).toEqual(["nightly-index"]);
   expect(screen.getByRole("link", { name: /nightly-index/ }).textContent).toBe(
-    "nightly-index, Blocked  Needs a decision: Its worker asked for one before it goes on Implement issues $0.71 26m",
+    "nightly-index, Blocked  Needs a decision: Its worker asked for one before it goes on Implement Automation: issues · #412 $0.71 26m",
   );
   expect(tab(/^Waiting on you/).textContent).toBe("Waiting on you1");
   fireEvent.click(tab(/^Waiting on you/));
@@ -333,7 +334,7 @@ test("the stage, the trigger and the order are chosen from menus and kept in the
   expect(services.addresses.current()).toBe(
     `/${FACTORY}/tasks?stage=implement&trigger=by%3Aissues&sort=cost`,
   );
-  await choose(/^Trigger/, "Manual");
+  await choose(/^Trigger/, "Person");
   expect(names()).toEqual(["coupon-codes"]);
   await choose(/^Stage/, "All");
   await choose(/^Trigger/, "All");

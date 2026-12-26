@@ -46,6 +46,8 @@ const ENDED = new Set(["completed", "failed", "cancelled"]);
 interface VisitEnd {
   readonly end: StageEnd;
   readonly words: string;
+  /** The task is at work in it. */
+  readonly live?: true;
 }
 
 /** A visit the log has no end for, of the stage the task is at: the task's own state says which. */
@@ -56,9 +58,9 @@ function openEnd(task: TaskData, took: string): VisitEnd | undefined {
     case "waiting_gate":
       return { end: "wait", words: `Waiting on you · ${took}` };
     case "waiting_retry":
-      return { end: "run", words: "Waiting to run again" };
+      return { end: "run", words: "Waiting to run again", live: true };
     case "running":
-      return { end: "run", words: `Running for ${took}` };
+      return { end: "run", words: `Running for ${took}`, live: true };
     default:
       return undefined;
   }
@@ -200,7 +202,12 @@ function workerText(visit: VisitData): string {
 export const visitRows: Source = (task, now) =>
   task.stageVisits.map((visit, at, all) => {
     const id = `${visit.stage}/${visit.visit}`;
-    const { end, words } = visitEnd(task, visit, at === all.length - 1, now);
+    const { end, words, live } = visitEnd(
+      task,
+      visit,
+      at === all.length - 1,
+      now,
+    );
     const again = visit.visit > 1 ? `Visit ${visit.visit} · ` : "";
     const entries: Entry[] = [];
     // A visit the log has no end for ended when the task did.
@@ -218,6 +225,7 @@ export const visitRows: Source = (task, now) =>
       n: at + 1,
       name: visit.stage,
       words: again + words,
+      ...(live && { live: { before: again } }),
       end,
     });
     if (visit.worker !== undefined) {

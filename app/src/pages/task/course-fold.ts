@@ -16,7 +16,11 @@ export type CoursePart = CourseVisitData & {
   /** `round`: the line over a review, and not the visit's body. */
   readonly part?: "round";
   /** What the visit's own row said, which the body draws in its place. */
-  readonly row?: { readonly end: StageEnd; readonly words: string };
+  readonly row?: {
+    readonly end: StageEnd;
+    readonly words: string;
+    readonly live?: { readonly before: string };
+  };
   /** The small steps after it that have no row of their own: `then Label` (`small-steps.ts`). */
   readonly followedBy?: string;
   /** When the visit began, in words, for the line over a review. */
@@ -102,7 +106,8 @@ function withCourse(
       : entry;
   if (entry.kind === "workers") return runtime ? undefined : entry;
   if (runtime) {
-    keep({ end: entry.end, words: entry.words });
+    const { end, words, live } = entry;
+    keep({ end, words, ...(live && { live }) });
     return undefined;
   }
   const said =

@@ -16,7 +16,12 @@ const card = (
   text,
   mark: "running",
   state: "Running",
-  start: { text: "issues", detail: "Started by the poll trigger issues" },
+  start: {
+    kind: "automation",
+    name: "issues",
+    more: "#7",
+    detail: "Started by the poll trigger issues for 7",
+  },
   cost: "$0.71",
   at: "2026-01-15T10:24:00.000Z",
   ...other,
@@ -98,7 +103,7 @@ const BOARD_STATES: readonly BenchState[] = [
       cards: [
         card("1", LONG, {
           back: 12_345,
-          start: { text: LONG, detail: LONG },
+          start: { kind: "automation", name: LONG, more: LONG, detail: LONG },
         }),
         card("2", UNBROKEN, {
           pill: { state: "fail", word: UNBROKEN, detail: LONG },

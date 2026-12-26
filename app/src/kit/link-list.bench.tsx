@@ -16,7 +16,12 @@ const ROWS: readonly LinkRow[] = [
     word: "Waiting on you",
     detail: "Gate ship: Ship this change?",
     place: { text: "review" },
-    start: { text: "issues", detail: "Started by the poll trigger issues" },
+    start: {
+      kind: "automation",
+      name: "issues",
+      more: "#7",
+      detail: "Started by the poll trigger issues for 7",
+    },
     of: "storefront",
     at: "2026-01-15T10:30:00.000Z",
     action: "Review gate",
@@ -30,7 +35,12 @@ const ROWS: readonly LinkRow[] = [
     word: "Held",
     detail: "the factory's files changed since it started",
     place: { text: "spec" },
-    start: { text: "Manual", detail: "Started by hand" },
+    start: {
+      kind: "person",
+      name: "sam",
+      more: "CLI",
+      detail: "Started by sam in a terminal",
+    },
     of: "storefront",
     at: "2026-01-14T07:42:00.000Z",
     action: "Review change",
@@ -64,14 +74,16 @@ const many = Array.from({ length: 5 }, (_, at) =>
   ROWS.map((row) => ({ ...row, id: `${at}-${row.id}` })),
 ).flat();
 
-const long = ROWS.map((row) => ({
-  ...row,
-  text: UNBROKEN,
-  word: LONG,
-  place: { text: UNBROKEN },
-  start: { text: UNBROKEN, detail: LONG },
-  of: UNBROKEN,
-}));
+const long = ROWS.map(
+  (row): LinkRow => ({
+    ...row,
+    text: UNBROKEN,
+    word: LONG,
+    place: { text: UNBROKEN },
+    start: { kind: "automation", name: UNBROKEN, more: LONG, detail: LONG },
+    of: UNBROKEN,
+  }),
+);
 
 const titles = TITLES.flatMap((title, at) =>
   ROWS.slice(2).map((row) => ({ ...row, ...title, id: `title-${at}` })),

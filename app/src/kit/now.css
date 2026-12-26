@@ -1,0 +1,197 @@
+@import "./kit.css";
+@import "./icon.css";
+@import "../styles/tokens/parts/now.css";
+
+/* One size whatever it says, so nothing about it moves when the thing goes on. */
+.ofs-now-card {
+  display: block;
+  box-sizing: border-box;
+  width: var(--ofs-size-now-card);
+  max-width: 100%;
+  height: var(--ofs-size-now-card-high);
+  padding: var(--ofs-pad-now-card);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-now-card);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-now);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-now-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+:is(.ofs-now-head, .ofs-now-line) > b {
+  flex: none;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+  white-space: nowrap;
+}
+
+.ofs-now-time {
+  flex: none;
+  color: var(--ofs-ink-500);
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.ofs-now-icon {
+  width: var(--ofs-size-now-icon);
+  height: var(--ofs-size-now-icon);
+  color: var(--ofs-ink-400);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+[data-tone="run"] > .ofs-now-icon,
+[data-tone="run"] > .ofs-now-head > .ofs-now-icon {
+  color: var(--ofs-accent);
+}
+
+[data-tone="ok"] > .ofs-now-icon,
+[data-tone="ok"] > .ofs-now-head > .ofs-now-icon {
+  color: var(--ofs-status-ok-ink);
+}
+
+[data-tone="fail"] > .ofs-now-icon,
+[data-tone="fail"] > .ofs-now-head > .ofs-now-icon {
+  color: var(--ofs-status-fail);
+}
+
+[data-tone="held"] > .ofs-now-icon,
+[data-tone="held"] > .ofs-now-head > .ofs-now-icon {
+  color: var(--ofs-status-held-ink);
+}
+
+[data-tone="warn"] > .ofs-now-icon,
+[data-tone="warn"] > .ofs-now-head > .ofs-now-icon {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-now-dashes {
+  stroke-dasharray: var(--ofs-dash-now-queued);
+}
+
+/* A filled square with a dark question in it: the one mark that is filled. */
+.ofs-now-icon[data-now="you"] {
+  color: var(--ofs-ink-now-you);
+  stroke-width: var(--ofs-size-now-you-line);
+}
+
+.ofs-now-icon[data-now="you"] > rect {
+  fill: var(--ofs-status-warn);
+  stroke: none;
+}
+
+.ofs-now-what,
+.ofs-now-who {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding-inline-start: var(--ofs-size-now-in);
+}
+
+.ofs-now-what {
+  color: var(--ofs-ink-800);
+  gap: var(--ofs-space-2);
+  margin-block-start: var(--ofs-size-now-next);
+}
+
+.ofs-now-text {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-now-who {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-now-who);
+}
+
+.ofs-now-who > span:last-child {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-now-who > :first-child {
+  flex: none;
+}
+
+.ofs-now-who > .ofs-start-mark {
+  margin-inline-end: var(--ofs-space-1);
+}
+
+.ofs-now-card[data-tone="you"] {
+  border-color: var(--ofs-status-warn);
+  background: var(--ofs-status-warn-bg);
+}
+
+.ofs-now-card[data-tone="you"] > .ofs-now-head > :is(b, .ofs-now-time) {
+  color: var(--ofs-status-warn-ink);
+}
+
+/* The question has the room of the two lines under the state, and is not cut at the first. */
+.ofs-now-card[data-tone="you"] > .ofs-now-what > .ofs-now-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--ofs-lines-now-asks);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-now-asks);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.ofs-now-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ofs-size-now-ring-gap);
+}
+
+.ofs-now-count > svg {
+  width: var(--ofs-size-now-ring);
+  height: var(--ofs-size-now-ring);
+  flex: none;
+  fill: none;
+  stroke-width: var(--ofs-size-now-ring-line);
+}
+
+.ofs-now-count [data-part="done"] {
+  stroke: var(--ofs-status-ok);
+}
+
+.ofs-now-count [data-part="now"] {
+  stroke: var(--ofs-accent);
+}
+
+.ofs-now-count [data-part="next"] {
+  stroke: var(--ofs-line-wire);
+}
+
+/* In a row, which has its own font: the words give way first, and then the row's name. */
+.ofs-now-line {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  color: var(--ofs-ink-700);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-now-before {
+  flex: none;
+  color: var(--ofs-ink-500);
+  white-space: nowrap;
+}
+
+.ofs-now-line > .ofs-now-icon {
+  width: var(--ofs-size-now-line-icon);
+  height: var(--ofs-size-now-line-icon);
+}

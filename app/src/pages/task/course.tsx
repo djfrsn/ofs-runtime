@@ -50,6 +50,7 @@ export function CourseBody(props: {
         visit={visit}
         delivery={visit.delivery}
         task={task}
+        now={now}
         onClose={onClose}
       />
     );

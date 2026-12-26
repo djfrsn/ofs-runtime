@@ -1,12 +1,19 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { type LongRow, LongRows } from "./long-rows.tsx";
 import { EACH_PULL, LONG_PULL } from "./pull-samples.ts";
+import { NowCard, type NowWords } from "./now.tsx";
 import { LONG, TASKS, TITLES, UNBROKEN } from "./samples.ts";
+import type { ShownStart } from "./start-mark.tsx";
 
 const NOW = "2026-01-15T10:42:00.000Z";
 
 const COST = "$0.71";
-const MANUAL = { text: "Manual", detail: "Started by hand" };
+const MANUAL: ShownStart = {
+  kind: "person",
+  name: "sam",
+  more: "CLI",
+  detail: "Started by sam in a terminal",
+};
 
 const ROWS: readonly LongRow[] = [
   {
@@ -14,19 +21,6 @@ const ROWS: readonly LongRow[] = [
     to: TASKS,
     text: "checkout-limits",
     ticket: "X-checkout",
-    tip: () => ({
-      state: "Waiting on you",
-      when: "for 12m",
-      why: "For an answer to its open gate",
-      facts: [
-        { name: "Stage", text: "scoping" },
-        {
-          name: "Cost so far",
-          text: "≥ $0.38",
-          detail: "A lower bound: 2 turns reported no cost",
-        },
-      ],
-    }),
     mark: "waiting",
     state: "Waiting on you",
     pill: { state: "warn", word: "Waiting on you", detail: "A gate is open" },
@@ -51,21 +45,17 @@ const ROWS: readonly LongRow[] = [
     id: "3",
     to: TASKS,
     text: "search-index",
-    tip: () => ({
-      state: "Running",
-      when: "for 18m",
-      facts: [
-        { name: "Stage", text: "implement" },
-        { name: "Sent back", text: "2 times" },
-        { name: "Cost so far", text: "$0.71" },
-      ],
-    }),
     mark: "running",
     state: "Running",
     back: 2,
     guarantees: { end: "broken", text: "Guarantee broke" },
     place: { text: "implement" },
-    start: { text: "issues", detail: "Started by the poll trigger issues" },
+    start: {
+      kind: "automation",
+      name: "issues",
+      more: "#7",
+      detail: "Started by the poll trigger issues for 7",
+    },
     cost: COST,
     at: "2026-01-15T08:42:00.000Z",
   },
@@ -84,12 +74,6 @@ const ROWS: readonly LongRow[] = [
     id: "5",
     to: TASKS,
     text: "invoice-footer",
-    tip: () => ({
-      state: "Complete",
-      when: "yesterday",
-      why: "The factory finished it",
-      facts: [{ name: "Cost", text: "$0.71" }],
-    }),
     mark: "done",
     state: "Complete",
     guarantees: { end: "kept", text: "6 kept" },
@@ -100,12 +84,6 @@ const ROWS: readonly LongRow[] = [
     id: "6",
     to: TASKS,
     text: "image-resize",
-    tip: () => ({
-      state: "Failed",
-      when: "5d ago",
-      why: "the check unit-tests failed 3 times: 2 tests of the resizer are red",
-      facts: [{ name: "Cost", text: "$0.71" }],
-    }),
     mark: "failed",
     state: "Failed",
     pill: {
@@ -140,32 +118,85 @@ const ROWS: readonly LongRow[] = [
   },
 ];
 
+/** What the rows that are shown pointed at say. */
+const SAID: ReadonlyMap<string, NowWords> = new Map<string, NowWords>([
+  [
+    "1",
+    {
+      tone: "you",
+      icon: "you",
+      state: "Waiting on you",
+      time: "12m",
+      now: "Is this the right scope for the change?",
+    },
+  ],
+  [
+    "3",
+    {
+      tone: "run",
+      icon: "agent",
+      state: "Agent working",
+      time: "18m",
+      now: "Running tests · 8s ago",
+      who: { text: "Implementer · Opus 5.6", adapter: "claude-code" },
+    },
+  ],
+  [
+    "5",
+    {
+      tone: "ok",
+      icon: "done",
+      state: "Completed",
+      time: "yesterday",
+      now: "Merged into main",
+    },
+  ],
+  [
+    "6",
+    {
+      tone: "fail",
+      icon: "failed",
+      state: "Failed",
+      time: "5d ago",
+      now: "unit-tests · 3/3 attempts",
+    },
+  ],
+]);
+
+const says = (id: string) => {
+  const words = SAID.get(id);
+  return words && <NowCard words={words} />;
+};
+
 const listOf =
   (rows: readonly LongRow[], open?: string) => (surface: string) => (
     <LongRows
       label={`Tasks on the ${surface}`}
       rows={rows}
       now={NOW}
+      says={says}
       open={open}
     />
   );
 
 /** The row alone, under room for what it says of itself. */
-const pointedAt = (id: string, rows: readonly LongRow[] = ROWS) => {
+const pointedAt = (id: string) => {
   const list = listOf(
-    rows.filter((row) => row.id === id),
+    ROWS.filter((row) => row.id === id),
     id,
   );
   return (surface: string) => <div className="bench-room">{list(surface)}</div>;
 };
 
-const long = ROWS.map((row) => ({
-  ...row,
-  text: LONG,
-  place: { text: UNBROKEN },
-  start: { text: UNBROKEN, detail: LONG },
-  cost: "≥ $12,345.67",
-}));
+const long = ROWS.map(
+  (row): LongRow => ({
+    ...row,
+    text: LONG,
+    place: { text: UNBROKEN },
+    start: { kind: "automation", name: UNBROKEN, more: LONG, detail: LONG },
+    cost: "≥ $12,345.67",
+  }),
+);
 
 const titles = TITLES.flatMap((title, at) =>
   ROWS.slice(1, 2).map((row) => ({ ...row, ...title, id: `title-${at}` })),
@@ -196,8 +227,6 @@ const LONG_ROWS_STATES: readonly BenchState[] = [
   { name: "Pointed at, running", draw: pointedAt("3") },
   { name: "Pointed at, complete", draw: pointedAt("5") },
   { name: "Pointed at, failed", draw: pointedAt("6") },
-  { name: "Pointed at, its name cut", draw: pointedAt("1", long) },
-  { name: "Pointed at, no title yet", draw: pointedAt("title-3", titles) },
   { name: "Pull requests", draw: listOf(pulls) },
   { name: "Two thousand rows", only: "window", draw: listOf(many) },
 ];

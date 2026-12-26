@@ -6,9 +6,9 @@ import { type ReactNode, useState } from "react";
 import "./answer-list.css";
 import { agoText, timeText } from "./format.ts";
 import { Icon } from "./icon.tsx";
-import { Chip } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { PullNamed, type ShownPull } from "./pull-mark.tsx";
+import { type ShownStart, StartChip } from "./start-mark.tsx";
 import { type Titled, TitleLink } from "./title.tsx";
 
 /** The name of a gate, an identifier, beside the task it is of. */
@@ -44,10 +44,8 @@ export interface AnswerRow extends Titled {
   readonly who: Answerer;
   /** The words of the answer, as they were written. */
   readonly note?: string | undefined;
-  /** How the task came to be, in a word, and more of that as the word's title. */
-  readonly start?:
-    | { readonly text: string; readonly detail: string }
-    | undefined;
+  /** Who or what started the task. */
+  readonly start?: ShownStart | undefined;
   /** The pull request of the task, which leads to the forge. */
   readonly pull?: ShownPull | undefined;
   /** When it was answered; null where nobody recorded it. */
@@ -182,9 +180,7 @@ function Row(props: { readonly row: AnswerRow; readonly now: string }) {
               className="ofs-answers-name"
               href={addressOf(row.to)}
             />
-            {start !== undefined && (
-              <Chip text={start.text} detail={start.detail} />
-            )}
+            {start !== undefined && <StartChip start={start} />}
             {row.pull !== undefined && <PullNamed pull={row.pull} />}
           </span>
         </div>

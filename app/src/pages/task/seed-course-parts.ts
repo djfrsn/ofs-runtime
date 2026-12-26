@@ -380,6 +380,12 @@ export const LIMITED = base("t-limit1", {
   status: "waiting_retry",
   stage: "implement",
   statusSince: minutesAgo(26),
+  doing: {
+    kind: "limit",
+    since: minutesAgo(26),
+    adapter: "claude-code",
+    what: "weekly limit",
+  },
   waiting:
     "claude-code has reached its weekly limit until Thu, Dec 24, 11:00 PST; goes on by itself then",
   retryDueAt: new Date(Date.parse(minutesAgo(0)) + 8 * 3_600_000).toISOString(),
@@ -393,6 +399,11 @@ export const LANDING = base("t-land1", {
   position: { scopes: [], phase: "stage", stage: "land" },
   statusSince: minutesAgo(26),
   waiting: "landing: in the merge queue",
+  doing: {
+    kind: "land-wait",
+    since: minutesAgo(26),
+    note: "in the merge queue",
+  },
   retryDueAt: new Date(Date.parse(minutesAgo(0)) + 72_000).toISOString(),
   visits: {
     implement: 1,

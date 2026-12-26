@@ -63,7 +63,12 @@ test("a row of a list leads to its thing, with the full words and the full time 
     word: "Failed at review",
     detail: "no reason",
     place: { text: "Review", detail: "review" },
-    start: { text: "Manual", detail: "Started by hand" },
+    start: {
+      kind: "person",
+      name: "sam",
+      more: "CLI",
+      detail: "Started by sam in a terminal",
+    },
     of: "storefront",
     at,
     action: "Retry",
@@ -74,10 +79,10 @@ test("a row of a list leads to its thing, with the full words and the full time 
   const [first, second] = screen.getAllByRole("link");
   expect(first?.getAttribute("href")).toBe(addressOf(TASKS));
   expect(first?.textContent).toBe(
-    "name X-1 Failed at review: no reason Review Manual storefront·12m",
+    "name X-1 Failed at review: no reason Review Person: sam · CLI storefront·12m",
   );
   expect(first?.querySelector(".kit-chip")?.getAttribute("title")).toBe(
-    "Started by hand",
+    "Started by sam in a terminal",
   );
   // Its button is beside the link and not in it, and is off.
   const [button] = screen.getAllByRole("button");

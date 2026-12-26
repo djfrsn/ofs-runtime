@@ -1,12 +1,5 @@
 /* Layer 3, for one part: what `kit/row-tip.css` alone uses. */
 :root {
-  --ofs-pad-row-tip: 10px 12px;
-  --ofs-size-row-tip-gap: 6px;
-  --ofs-size-row-tip-facts-gap: 2px;
-  --ofs-size-row-tip-name: 88px;
-  /* The most lines of what a task waits for, and of one fact. */
-  --ofs-lines-row-tip: 4;
-  --ofs-lines-row-tip-fact: 2;
   /* Level with the name of its row: past the edge of the row's fill, the mark and the gap after it. */
   --ofs-size-row-tip-in: 42px;
 }

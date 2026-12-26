@@ -1324,6 +1324,31 @@ export class Store {
     return new Map(rows.map((r) => [str(r["task_id"]), num(r["at"])]));
   }
 
+  /**
+   * The newest tool calls of every turn a runner has under way at this moment, by task, newest
+   * first and four at most: a list says what each agent does without a read of whole turns.
+   */
+  newestCalls(): Map<string, ToolCallRecord[]> {
+    if (!this.hasLiveTurns()) return new Map();
+    const rows = this.db
+      .prepare(
+        `SELECT live.task_id,
+            json_extract(tool_calls, '$[#-1]', '$[#-2]', '$[#-3]', '$[#-4]') AS calls
+           FROM live_turns AS live JOIN leases ON leases.task_id = live.task_id
+            AND leases.owner = live.runner AND leases.expires_at > ?
+          ORDER BY live.started_at, live.session_key`,
+      )
+      .all(this.now());
+    return new Map(
+      rows.map((r) => [
+        str(r["task_id"]),
+        parse<(ToolCallRecord | null)[]>(r["calls"]).filter(
+          (call) => call !== null,
+        ),
+      ]),
+    );
+  }
+
   private hasLiveTurns(): boolean {
     return (
       this.db

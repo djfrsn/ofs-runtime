@@ -105,7 +105,7 @@ function Narrowing(props: {
     label: value,
   }));
   const starts = [
-    { value: "manual", label: "Manual" },
+    { value: "manual", label: "Person" },
     { value: "agent", label: "Agent" },
     ...(first?.answeredStarts ?? []).map((name) => ({
       value: `by:${name}`,

@@ -1,4 +1,5 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
+import { NowLine } from "./now.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { StageList } from "./stage-list.tsx";
 import {
@@ -29,12 +30,18 @@ const foot = (
   </WaitFoot>
 );
 
+const waits = (time: string) => (
+  <NowLine
+    words={{ tone: "wait", icon: "land", state: "Waiting to land", time }}
+  />
+);
+
 const WAIT_CARD_STATES: readonly BenchState[] = [
   {
     name: "waiting, with a note",
     draw: (surface) => (
       <StageList label={`A wait, on ${surface}`}>
-        <WaitCard name="land" chip="runtime · wait" since="26m">
+        <WaitCard name="land" chip="runtime · wait" state={waits("26m")}>
           <WaitLead note="landing: in the merge queue">
             Runs <code>node land.mjs</code> every 2m until it succeeds.
           </WaitLead>
@@ -89,7 +96,11 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
     name: "waiting, with no limit and no run yet",
     draw: (surface) => (
       <StageList label={`A wait with no limit, on ${surface}`}>
-        <WaitCard name="wait-for-build" chip="runtime · wait" since="9s">
+        <WaitCard
+          name="wait-for-build"
+          chip="runtime · wait"
+          state={waits("9s")}
+        >
           <WaitLead>
             Runs <code>build-ready</code> every 30s until it succeeds.
           </WaitLead>
@@ -114,7 +125,7 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
     name: "long text",
     draw: (surface) => (
       <StageList label={`A wait with long text, on ${surface}`}>
-        <WaitCard name={UNBROKEN} chip="runtime · wait" since="1h 34m">
+        <WaitCard name={UNBROKEN} chip="runtime · wait" state={waits("1h 34m")}>
           <WaitLead note={LONG}>
             Runs <code>{UNBROKEN}</code> every 2m until it succeeds.
           </WaitLead>

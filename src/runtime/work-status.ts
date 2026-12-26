@@ -214,19 +214,26 @@ export function readWorkPool(
   }
 }
 
+/** The pool as it is now; undefined when it cannot be read this time, because it is busy. */
+export function poolNow(home: string): PoolStatus | undefined {
+  try {
+    return readWorkPool({ OFS_HOME: home });
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * What each task that waits for the pool says in its `waiting` field, by task id:
  * `for 10 work units to run check checkpoint (30 of 30 in use)`. Empty when none waits, and
  * when the pool cannot be read this time.
  */
-export function poolWaits(home: string): Map<string, string> {
+export function poolWaits(
+  home: string,
+  status = poolNow(home),
+): Map<string, string> {
   const waits = new Map<string, string>();
-  let status: PoolStatus;
-  try {
-    status = readWorkPool({ OFS_HOME: home });
-  } catch {
-    return waits; // busy: the field is left out this time
-  }
+  if (status === undefined) return waits; // the field is left out this time
   for (const waiter of status.waiters) {
     if (waiter.taskId === undefined || waits.has(waiter.taskId)) continue;
     const units = `${waiter.units} work unit${waiter.units === 1 ? "" : "s"}`;
@@ -241,13 +248,15 @@ export function poolWaits(home: string): Map<string, string> {
 /**
  * What a task waits for, in words, for its `waiting` field: the usage limit of its agent, or what
  * the command that is run again later said (`waitingText`), and a task whose check or command
- * waits for the machine's work pool says for how many units.
+ * waits for the machine's work pool says for how many units. `pool`: the pool, which a list reads
+ * once for all of its tasks.
  */
 export function taskWaiting(
   store: Store,
   task: TaskRecord,
+  pool: () => PoolStatus | undefined = () => poolNow(store.paths.home),
 ): string | undefined {
   if (task.status === "running")
-    return poolWaits(store.paths.home).get(task.id);
+    return poolWaits(store.paths.home, pool()).get(task.id);
   return waitingText(store, task);
 }

@@ -337,9 +337,8 @@ test("an answer is drawn by where it sent the task, and a task an agent started 
   for (const row of back) expect(row.textContent).toContain("Answer: Reject");
   expect(rows.some((row) => sent(row) === "on")).toBe(true);
   const agent = rows.find((row) => row.textContent?.includes("order-export"));
-  expect(agent?.textContent).toContain("Agent session");
-  // The log has only the word `agent` for it: no name is made up.
-  expect(agent?.textContent).not.toContain("Agent session ·");
+  expect(agent?.textContent).toContain("Agent · MCP");
+  expect(agent?.querySelector("[data-start=agent]")).not.toBeNull();
 });
 
 test("an answer of which the server says nothing more is on a neutral ground, with no chip", async () => {
@@ -348,7 +347,7 @@ test("an answer of which the server says nothing more is on a neutral ground, wi
   expect(pills.map((pill) => pill?.getAttribute("data-sent"))).toEqual(
     pills.map(() => null),
   );
-  expect(main().textContent).not.toContain("Agent session");
+  expect(main().querySelector("[data-start]")).toBeNull();
 });
 
 test("the top bar says the page stands under Tasks, the sidebar marks Tasks, and the way back leads there", async () => {

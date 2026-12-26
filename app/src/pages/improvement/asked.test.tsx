@@ -117,16 +117,23 @@ test("a proposal that waits says what it found, what it asks for and which tasks
   ).toBe(`/${FACTORY.id}/tasks/t-w4it1n`);
   expect(history()).toEqual([
     "ProposedHave the implementer run the tests before it finishes · 9m ago",
-    "Startedsam · cli · 12m ago",
+    "StartedPerson: sam · CLI · 12m ago",
   ]);
 });
 
 test("a proposal a loop started names the loop (AC9)", async () => {
   await open("asked-proposing");
-  expect(screen.getByRole("main").textContent).toContain(
-    "started by the loop repeated-problems",
+  const page = screen.getByRole("main");
+  expect(page.textContent).toContain(
+    "started by Automation: repeated-problems",
   );
-  expect(history()).toEqual(["Startedthe loop repeated-problems · 12m ago"]);
+  expect(history()).toEqual(["StartedAutomation: repeated-problems · 12m ago"]);
+  const named = within(page).getAllByTitle(
+    "Started by the loop repeated-problems",
+  );
+  expect(
+    named.map((one) => one.querySelectorAll("[data-start=automation]").length),
+  ).toEqual([1, 1]);
 });
 
 test("a task without a title says that it has none yet at the focus, and one with a title says nothing twice", async () => {
@@ -241,7 +248,7 @@ test("the history of a rejected proposal has its versions, the note and the reas
     "Proposed againName the test command",
     "Sent backsam",
     "ProposedHave the implementer run the tests before it finishes",
-    "Startedsam",
+    "StartedPerson: sam",
   ]);
   expect(history()[0]).toContain("The check already does this");
 });

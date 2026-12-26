@@ -94,7 +94,7 @@ const StageTile = (props: { readonly look?: StageLook | undefined }) => (
 /** A stage: its tile, its name, and in words what became of it. */
 export const StageRow = (props: {
   readonly name: string;
-  readonly words: string;
+  readonly words: ReactNode;
   readonly end: StageEnd;
   /** Without it the stage has the cube of any stage on a neutral tile. */
   readonly look?: StageLook | undefined;

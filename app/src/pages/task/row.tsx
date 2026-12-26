@@ -18,6 +18,7 @@ import { GuaranteesEntry } from "./guarantees.tsx";
 import { NearMatchRow } from "./looks-finished.tsx";
 import type { TaskData } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
+import { StageSays } from "./stage-now.tsx";
 import { Worked, Workers } from "./stage-open.tsx";
 import { SettledRow, StepIn } from "./stepped-in.tsx";
 
@@ -102,7 +103,11 @@ export function Row(props: {
       return (
         <StageRow
           name={entry.name}
-          words={entry.words}
+          words={
+            <StageSays live={entry.live} task={task} now={now}>
+              {entry.words}
+            </StageSays>
+          }
           end={entry.end}
           look={stageLook(entry.name)}
           risk={entry.risk}

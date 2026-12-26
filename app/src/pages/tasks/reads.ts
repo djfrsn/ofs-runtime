@@ -6,6 +6,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { StartedBy } from "../../data/start.ts";
 import { NamedPull } from "../../data/pulls.ts";
+import { Doing } from "../../data/doing-facts.ts";
 import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
 import { CALLED } from "../../data/title.ts";
@@ -65,6 +66,8 @@ const Task = z.object({
   pull: NamedPull,
   /** Its worker stopped to ask for a decision that nobody has given yet. */
   blocked: z.literal(true).optional().catch(undefined),
+  /** What happens in it now, where the runtime records it. */
+  doing: Doing,
   /** What the last run of its application's guarantees found. */
   guarantees: z
     .object({ kept: z.number(), broken: z.number(), error: z.number() })

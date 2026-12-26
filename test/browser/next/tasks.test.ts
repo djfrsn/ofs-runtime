@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { inEachScheme, settled } from "./support.js";
+import { colour, inEachScheme, settled, style } from "./support.js";
 import { type Box, boxesOf, endOf, rightOf } from "./tasks-support.js";
 
 const AXE = readFileSync(
@@ -49,6 +49,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["board-no-blueprint", /The blueprint cannot be read\./],
   ["board-crowded", /task-240/],
   ["board-long-names", /sent back 2,000×/],
+  ["every-moment", /Weekly sales by mail/],
   ["loading", /Loading the tasks/],
   ["unavailable", /The control room's server does not answer/],
 ];
@@ -359,7 +360,7 @@ describe("a row says more of its task when it is pointed at", () => {
       const tip = page.locator(TIP);
       await page.locator(NAME).hover({ position: { x: 20, y: 10 } });
       await tip.waitFor();
-      expect(await tip.innerText()).toMatch(/Running\s+for 9m[^]*Implement/);
+      expect(await tip.innerText()).toMatch(/Running\s+9m\s+Implement/);
       const [over] = await boxesOf(page, TIP);
       const [row] = await boxesOf(page, LINK);
       const [name] = await boxesOf(page, NAME);
@@ -382,24 +383,46 @@ describe("a row says more of its task when it is pointed at", () => {
     });
   });
 
-  it("its state is on one line, beside the longest words that can stand after it", async () => {
-    await on("/workbench/shell?state=tasks/one-of-each", async (page) => {
-      await page.locator(NAME).hover({ position: { x: 20, y: 10 } });
-      await page.locator(TIP).waitFor();
-      const lines = await page.evaluate<number[]>(
-        `(() => {
-          const state = document.querySelector('.ofs-row-tip-state > b');
-          const lines = () => new Set([...state.childNodes].flatMap((node) => {
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            return [...range.getClientRects()].map(({ y }) => y);
-          })).size;
-          const drawn = lines();
-          state.nextElementSibling.textContent = "for 9m ".repeat(30);
-          return [drawn, lines()];
-        })()`,
-      );
-      expect(lines).toEqual([1, 1]);
+  it("in one size and at one place over its row, whatever it says, and filled only where it waits on the reader", async () => {
+    await on("/workbench/shell?state=tasks/every-moment", async (page) => {
+      await page.setViewportSize({ width: 1280, height: 1800 });
+      await expect.poll(() => page.locator(".ofs-long-link").count()).toBe(22);
+      const rows = await page.locator(".ofs-long-link").all();
+      const plain = await colour(page, "surface-card");
+      const sizes = new Set<string>();
+      const filled: string[] = [];
+      for (const row of rows) {
+        const id = await row.getAttribute("id");
+        await row.locator(".ofs-long-text").hover({ position: { x: 9, y: 9 } });
+        await page
+          .locator(`.ofs-long-link[id="${id}"][aria-describedby]`)
+          .waitFor();
+        await settled(page);
+        const [card] = await boxesOf(page, `${TIP} .ofs-now-card`);
+        const [name] = await boxesOf(page, `[id="${id}"] .ofs-long-text`);
+        if (!card || !name) throw new Error("it is drawn");
+        sizes.add(`${card.width} × ${card.height}, ${card.x - name.x}`);
+        const ground = await style(
+          page.locator(`${TIP} .ofs-now-card`),
+          "background-color",
+        );
+        if (ground !== plain)
+          filled.push(await page.locator(`${TIP} b`).innerText());
+      }
+      expect([...sizes]).toEqual(["320 × 83, 0"]);
+      expect(filled).toEqual(["Waiting on you", "Waiting on you"]);
+      for (const id of ["agent", "question"]) {
+        const text = page.locator(`[href$="/t-${id}"] .ofs-long-text`);
+        await inEachScheme(page, async (scheme) => {
+          await page.mouse.move(2, 2);
+          await text.hover({ position: { x: 9, y: 9 } });
+          await page.locator(TIP).waitFor();
+          await settled(page);
+          await page.screenshot({
+            path: join(SHOTS, `next-tasks-card-${id}-${scheme}.png`),
+          });
+        });
+      }
     });
   });
 
@@ -420,15 +443,6 @@ describe("a row says more of its task when it is pointed at", () => {
       await page.locator(NAME).click({ position: { x: 20, y: 10 } });
       await page.locator(LINK).waitFor({ state: "detached" });
       await expect.poll(() => page.locator(TIP).count()).toBe(0);
-    });
-  });
-
-  it("the whole name where it is cut, and only there", async () => {
-    await on("/workbench/shell?state=tasks/long-names", async (page) => {
-      await page.locator(NAME).hover({ position: { x: 20, y: 10 } });
-      await page.locator(TIP).waitFor();
-      const whole = await page.locator(`${TIP} .ofs-row-tip-name`).innerText();
-      expect((await names(page)).includes(whole)).toBe(true);
     });
   });
 });

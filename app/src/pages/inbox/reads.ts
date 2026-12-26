@@ -46,11 +46,6 @@ const Answered = Gate.extend({
   who: Who.optional(),
   /** Where the answer sent the task; a word this page does not know is read as none. */
   direction: z.enum(["on", "back"]).optional().catch(undefined),
-  /** Who started the task, where its log records them. */
-  createdBy: z
-    .object({ kind: z.string(), name: z.string() })
-    .optional()
-    .catch(undefined),
 });
 
 const Inbox = z.object({

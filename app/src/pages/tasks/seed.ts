@@ -35,7 +35,10 @@ export const task = (
   statusSince: other.finishedAt ?? minutesAgo(minutes / 2),
   cost: madeUpCost(0.71),
   rework: 0,
-  startedBy: { kind: "manual" },
+  startedBy: {
+    kind: "manual",
+    by: { kind: "person", name: "sam", via: "control-room" },
+  },
   ...other,
 });
 

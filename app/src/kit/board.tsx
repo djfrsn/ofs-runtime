@@ -3,10 +3,8 @@
  * column with nothing in it folds to a strip. It scrolls sideways by itself, and never the page. A
  * card says what the row of the same thing says (`LongRow`), with the same marks and words.
  */
-import { useMemo, useRef } from "react";
 import "./board.css";
 import { type LongRow, RowPill, RowSince, SentBack } from "./long-rows.tsx";
-import { Chip } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { PullNamed } from "./pull-mark.tsx";
 import { RowStateMark } from "./row-mark.tsx";
@@ -14,9 +12,10 @@ import {
   RowTip,
   RowTipLink,
   type RowTipOf,
-  type RowTipWords,
+  type SaysOfRow,
   useRowTip,
 } from "./row-tip.tsx";
+import { StartChip } from "./start-mark.tsx";
 import { TitleWords } from "./title.tsx";
 
 export interface BoardColumn {
@@ -37,25 +36,15 @@ function Card(props: {
   readonly card: LongRow;
   readonly now: string;
   readonly tip: RowTipOf;
+  readonly says: boolean;
 }) {
-  const { id, to, text, mark, state, pill, back, start, at, standIn, tip } =
-    props.card;
-  const name = useRef<HTMLSpanElement>(null);
-  const pointed = useMemo(
-    () => ({
-      mark,
-      text,
-      standIn,
-      words: tip ?? ((): RowTipWords => ({ state, facts: [] })),
-      name,
-    }),
-    [mark, text, standIn, tip, state],
-  );
+  const { id, to, mark, state, pill, back, start, at } = props.card;
   return (
     <RowTipLink
       of={props.tip}
       id={id}
-      pointed={pointed}
+      says={props.says}
+      mark={mark}
       className="ofs-board-card"
       href={addressOf(to)}
     >
@@ -63,7 +52,6 @@ function Card(props: {
         <RowStateMark mark={mark} />
         <span className="ofs-board-card-name">
           <TitleWords
-            ref={name}
             of={props.card}
             spoken={
               pill !== undefined &&
@@ -81,9 +69,7 @@ function Card(props: {
         ) : (
           <RowPill pill={pill} />
         )}{" "}
-        {start !== undefined && (
-          <Chip text={start.text} detail={start.detail} />
-        )}{" "}
+        {start !== undefined && <StartChip start={start} />}{" "}
         {back !== undefined && <SentBack times={back} />}{" "}
         <RowSince at={at} now={props.now} />
       </span>
@@ -108,8 +94,9 @@ function Column(props: {
   readonly column: BoardColumn;
   readonly now: string;
   readonly tip: RowTipOf;
+  readonly says: boolean;
 }) {
-  const { column, now, tip } = props;
+  const { column, now, tip, says } = props;
   const { name, detail = name, note, cards, more } = column;
   return (
     <div role="group" aria-label={name} className="ofs-board-column">
@@ -127,7 +114,7 @@ function Column(props: {
       <ul className="ofs-board-cards" aria-label={name}>
         {cards.map((card) => (
           <li key={card.id} data-pull={card.pull !== undefined || undefined}>
-            <Card card={card} now={now} tip={tip} />
+            <Card card={card} now={now} tip={tip} says={says} />
             {card.pull !== undefined && (
               <span className="ofs-board-pull">
                 <PullNamed pull={card.pull} />
@@ -153,8 +140,10 @@ export function Board(props: {
   readonly columns: readonly BoardColumn[];
   /** The moment the cards are of: how long ago is counted from it. */
   readonly now: string;
+  /** What a card says of itself while it is pointed at or has the focus; drawn only then. */
+  readonly says?: SaysOfRow | undefined;
 }) {
-  const { label, about, columns, now } = props;
+  const { label, about, columns, now, says } = props;
   const tip = useRowTip();
   return (
     <>
@@ -165,11 +154,17 @@ export function Board(props: {
           column.cards.length === 0 ? (
             <Strip key={column.id} {...column} />
           ) : (
-            <Column key={column.id} column={column} now={now} tip={tip} />
+            <Column
+              key={column.id}
+              column={column}
+              now={now}
+              tip={tip}
+              says={says !== undefined}
+            />
           ),
         )}
       </section>
-      <RowTip of={tip} open={undefined} />
+      {says !== undefined && <RowTip of={tip} says={says} open={undefined} />}
     </>
   );
 }

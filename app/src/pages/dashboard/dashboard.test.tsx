@@ -114,7 +114,7 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
       facts: [
         "Held: no agent is named that may do its next turn",
         "Spec",
-        "Manual",
+        "Person",
         "release-train·5m",
       ],
       button: "Review change: Let a customer add a gift message",
@@ -125,7 +125,7 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
       mark: "fail",
       facts: [
         "Failed at Security check: the check unit-tests failed 3 times · stage security-check",
-        "Manual",
+        "Person",
         "docs-site·31m",
       ],
       button: "Retry: search-index",
@@ -137,7 +137,7 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
       facts: [
         "Waiting on you: Gate ship: Ship this change?",
         "Implement",
-        "issues",
+        "Automation: issues · #60",
         "storefront·1h",
       ],
       button: "Review gate: checkout-limits",
@@ -145,10 +145,10 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
   ]);
   // The state's mark stands at the start of the row, and not a second time in its words.
   expect(needs().querySelector(".kit-pill .kit-mark")).toBeNull();
-  expect(within(needs()).getByText("issues").parentElement?.title).toBe(
+  expect(within(needs()).getByText("issues · #60").parentElement?.title).toBe(
     "Started by the poll trigger issues for #60",
   );
-  expect(within(needs()).getAllByText("Manual")[0]?.parentElement?.title).toBe(
+  expect(within(needs()).getAllByText("Person")[0]?.parentElement?.title).toBe(
     "Started by hand",
   );
   // The two that are not built are off; the retry works.

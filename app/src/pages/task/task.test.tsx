@@ -8,6 +8,9 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { nowWords } from "../../data/doing.ts";
+import { Doing } from "../../data/doing-facts.ts";
+import { minutesAgo } from "../../data/made-up.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { resolveCommand, shellWord } from "./commands.ts";
@@ -52,7 +55,7 @@ function taskOf(state: keyof typeof STATES) {
 test.each([
   ["waiting", "Ship this change?Waiting 12m"],
   ["waiting", "ContextThe review found nothing that blocks."],
-  ["running", "ImplementVisit 2 · Running for 8m"],
+  ["running", "ImplementVisit 2 · Agent working Running tests · 12s ago  8m"],
   ["queued", "Queued"],
   ["held", "Unit testsHeld before visit 1"],
   ["held", "4be19c · older than the present files (a07d33)"],
@@ -69,7 +72,7 @@ test.each([
     "Finished by hand · 2m agosam finished the work in example-org/storefront as c41a9b2. It counts as finished, with help.",
   ],
   ["starting", "Starting at Plan, the first stage of the storefront blueprint"],
-  ["resumed", "ImplementRunning for 1m"],
+  ["resumed", "ImplementRunning   12m"],
   [
     "queued",
     "The local runner is offline. Queued tasks start as soon as it is back.",
@@ -196,7 +199,7 @@ test("a failed task that is resolved has no way to resolve it again", async () =
   cleanup();
   await open("resolved");
   expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
-  expect(main()).toContain("Finished by hand ·c41a9b2Manual");
+  expect(main()).toContain("Finished by hand ·c41a9b2Person: sam · CLI");
 });
 
 test("what happened takes rows from more than one source, each at its own time", () => {
@@ -274,4 +277,56 @@ test("a task goes by its title, else by the first line of its request, and is kn
     `${request} · X-gift · ${task.id}`,
   ]);
   expect(words({})).toEqual([request, `${request} · ${task.id}`]);
+});
+
+test("the stage a task is in says what happens now, in the words of its card in the list", async () => {
+  const server = seededServer("task/running");
+  if (server === undefined) throw new Error("no such state");
+  const { ask } = server.services;
+  const now = {
+    now: minutesAgo(0),
+    status: "running",
+    doing: {
+      kind: "checks",
+      since: minutesAgo(2),
+      name: "browser",
+      done: 2,
+      of: 3,
+    },
+  };
+  const services = {
+    ...server.services,
+    ask: async (path: string) =>
+      path === "/api/task/t-run1/now"
+        ? new Response(JSON.stringify(now))
+        : ask(path),
+  };
+  render(<Shell services={services} />);
+  await act(() => import("./task.tsx"));
+  await pass();
+  const task = { status: "running", stage: "implement" } as const;
+  const words = nowWords(
+    { ...task, doing: Doing.parse(now.doing) },
+    minutesAgo(0),
+  );
+  expect(words.state).toBe("Checks running");
+  expect(main()).toContain(
+    `ImplementVisit 2 · ${words.state} ${words.now} 2/32 of 3 done ${words.time}`,
+  );
+});
+
+test("the page says who started the task with the mark of its kind, wherever it says so", async () => {
+  await open("running");
+  const marks = screen
+    .getByRole("main")
+    .querySelectorAll("[data-start=person]");
+  // After its state, in the line under its name, and among its facts.
+  expect(marks).toHaveLength(3);
+  expect(main()).toContain("Started by Person: sam · CLI · 1h ago");
+  cleanup();
+  await open("queued");
+  expect(
+    screen.getByRole("main").querySelectorAll("[data-start=automation]"),
+  ).toHaveLength(3);
+  expect(main()).toContain("Automation: nightly-issues · issue 214");
 });

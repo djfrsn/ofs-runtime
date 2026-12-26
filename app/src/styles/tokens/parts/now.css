@@ -1,0 +1,26 @@
+/* Layer 3, for one part: what `kit/now.css` alone uses. */
+:root {
+  --ofs-size-now-card: 320px;
+  --ofs-pad-now-card: 10px 12px;
+  /* The state, two lines of a question, which is the most a card says, and the room around them. */
+  --ofs-size-now-card-high: 83px;
+  --ofs-shadow-now-card: 0 6px 20px rgba(0, 0, 0, 0.12);
+  --ofs-text-now:
+    400 var(--ofs-text-label-size) / 18px var(--ofs-font-sans); /* 13px */
+  --ofs-text-now-who: 400 0.78125rem / 18px var(--ofs-font-sans); /* 12.5px */
+  --ofs-text-now-asks: 600 0.90625rem / 20px var(--ofs-font-sans); /* 14.5px */
+  --ofs-lines-now-asks: 2;
+  --ofs-size-now-icon: 15px;
+  --ofs-size-now-line-icon: 16px;
+  /* Level with the state: past the icon and the gap after it. */
+  --ofs-size-now-in: 23px;
+  --ofs-size-now-next: 3px;
+  /* The circle of what waits in the queue, in dashes on the icon's own grid. */
+  --ofs-dash-now-queued: 3.4 2.9;
+  /* On the yellow of the mark, which is the same in light and dark. */
+  --ofs-ink-now-you: var(--ofs-yellow-950);
+  --ofs-size-now-you-line: 2px;
+  --ofs-size-now-ring: 14px;
+  --ofs-size-now-ring-line: 2.2px;
+  --ofs-size-now-ring-gap: 5px;
+}

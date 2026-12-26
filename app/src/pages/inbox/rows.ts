@@ -113,23 +113,6 @@ export function waitedText(
   return parts.filter((part) => !part.startsWith("0")).join(" ");
 }
 
-/**
- * The chip beside the task: that an agent started it, with the agent's name where the log has
- * more than the word, or the automation whose poll trigger did. A task a person started by hand has
- * none.
- */
-function chipOf(gate: AnsweredGateData): AnswerRow["start"] {
-  const { createdBy, startedBy } = gate;
-  if (createdBy?.kind === "agent") {
-    const named = createdBy.name !== "" && createdBy.name !== "agent";
-    return {
-      text: named ? `Agent session · ${createdBy.name}` : "Agent session",
-      detail: "An agent started the task",
-    };
-  }
-  return startedBy?.kind === "trigger" ? startWord(startedBy) : undefined;
-}
-
 function answerRow(gate: AnsweredGateData, now: string): AnswerRow {
   const { choice, text = "", answeredAt } = gate;
   const [question = ""] = gate.question.trim().split("\n");
@@ -144,7 +127,7 @@ function answerRow(gate: AnsweredGateData, now: string): AnswerRow {
     // An answer that is one of the gate's own words is said once.
     note: text.trim() === (choice ?? "") ? undefined : text.trim(),
     sent: gate.direction,
-    start: chipOf(gate),
+    start: startWord(gate.startedBy),
     at: answeredAt ?? null,
     waited:
       answeredAt === undefined

@@ -59,7 +59,7 @@ export function RecordHead(props: {
   /** The pencil beside the name, that changes it in its place. */
   readonly rename?: Rename;
   readonly marks?: ReactNode;
-  readonly facts?: string;
+  readonly facts?: ReactNode;
   /** A quiet act on the whole record, at the end of the line of its state. */
   readonly act?: ReactNode;
 }) {

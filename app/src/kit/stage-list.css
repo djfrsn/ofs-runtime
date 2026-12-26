@@ -205,6 +205,13 @@
   white-space: nowrap;
 }
 
+/* The state of what is at work can be long: it gives way before the stage's name does. */
+.ofs-stage-words:has(> .ofs-now-line) {
+  display: flex;
+  min-width: 0;
+  flex: 0 1000 auto;
+}
+
 [data-end="fail"] > .ofs-stage-words {
   color: var(--ofs-status-fail-ink);
 }

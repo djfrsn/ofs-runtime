@@ -69,8 +69,9 @@ On a phone the facts of a row stand under its name, each with the name of its co
 server's answer cannot be read, the card says so, and the rest of the page stands. The list is a part of the kit
 (`LoopList`, `app/src/kit/loop-list.tsx`).
 
-A task that a loop started names the loop on its own page: "the loop <name>" as who started it, and "Started by the
-loop <name>", with the item where a command listed one. So does the page of a proposal that a loop started.
+A task that a loop started names the loop on its own page and in the lists, as
+[who started it](tasks.md#who-started-a-task): the mark of an automation and the name of the loop, with "Started by the
+loop <name>" and the item, where a command listed one, as the title. So does the page of a proposal.
 
 ### A proposal
 

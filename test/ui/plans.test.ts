@@ -1,3 +1,4 @@
+// @module-tag ordinary
 /**
  * The plans kept as files on a branch (`GET /api/factory/<id>/plans`), read from a real repository
  * and a real store (`plans-home.ts`).
