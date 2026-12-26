@@ -204,6 +204,11 @@ groups:
     after:
     - X-trace-totals
     - X-trace-page
+  - key: X-runtime-page
+    title: 'Telemetry page: the runtime, all factories, with memory'
+    after:
+    - X-trace-memory
+    - X-performance-page
 - group: core-pages
   title: Every core page
   tasks:
