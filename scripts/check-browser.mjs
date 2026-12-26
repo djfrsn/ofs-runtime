@@ -2,7 +2,7 @@
 // what `ofs doctor` runs to say whether a machine can run them (docs/cli.md, "What the browser line means").
 //
 // Prints one line. The browser, with exit 0; or, with exit 1, why none could be started and, after
-// `; run: `, the command that mends it. It installs nothing.
+// `; run: `, the command that mends it where there is one. It installs nothing.
 //
 // Environment: OFS_UI_BROWSER, as for the browser tests (test/browser/helpers.ts).
 
@@ -24,9 +24,23 @@ function fail(why) {
   process.exitCode = 1;
 }
 
-/** The first line of an error, without the name of the call it came from. */
-const reason = (error) =>
-  error.message.split("\n")[0].replace(/^browserType\.launch: /, "");
+/**
+ * The first line of an error, without the name of the call it came from. When the browser was
+ * started and died, that line only says that it is closed, and the cause is what the browser wrote,
+ * further down in Playwright's log: so its first two lines too, or how it ended when it wrote less.
+ */
+function reason(error) {
+  const [first, ...log] = error.message.split("\n").map((l) => l.trim());
+  const found = (pattern) => log.flatMap((l) => pattern.exec(l)?.[1] ?? []);
+  // The log is in the message twice, so a line is kept once.
+  const cause = new Set([
+    ...found(/\[pid=\d+\]\[(?:err|out)\] (.+)$/),
+    ...found(/<(process did exit: .+)>$/),
+  ]);
+  return [first.replace(/^browserType\.launch: /, ""), ...cause]
+    .slice(0, 3)
+    .join("; ");
+}
 
 /** The command that installs the browser. On Linux Playwright's own build needs system libraries too. */
 function install() {

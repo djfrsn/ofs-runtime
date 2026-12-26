@@ -538,7 +538,23 @@ A repository says that it has browser tests with a script `check:browser` in its
 environment of a check ([`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why)) and
 for 30 seconds at most. The script starts the browser the tests would use, closes it and prints one
 line: the browser, with exit 0, or, with any other exit, why there is none, ending in
-`; run: <the command that mends it>`.
+`; run: <the command that mends it>` when there is such a command. A wrong value of a variable and a
+script that did not answer in time have none.
+
+The script uses the packages installed in the checkout, and each task installs its own by the lock
+file. So before it runs the script, `ofs doctor` compares the browser driver in `node_modules`
+(`playwright`, `playwright-core`, `@playwright/test`, `puppeteer` or `puppeteer-core`) with
+`package-lock.json`. It reads files only and installs nothing:
+
+| What is installed | The line |
+| --- | --- |
+| no packages, or not the driver the lock file has | `fail`: the packages are not installed, and `run: npm ci`. The script is not run |
+| another version of the driver than the lock file has | `warn`: both versions, that tasks use the lock file's, and `run: npm ci`. The script is not run |
+| the lock file's version | what the script does decides, as below |
+| not compared: the repository has the lock file of another package manager or an `npm-shrinkwrap.json`, or `package-lock.json` cannot be read or has the older form of npm 6 | what the script does decides, and the line says `not checked` of the packages |
+
+Without a lock file, or with none of these drivers in it, no version is compared and what the script
+does decides.
 
 | What the script does | The line |
 | --- | --- |
@@ -546,10 +562,11 @@ line: the browser, with exit 0, or, with any other exit, why there is none, endi
 | exits with anything else | `fail`: `no browser could be started for the browser tests`, the checkout, and what the script printed |
 | takes longer than 30 seconds | it is ended, and the line is a `fail` that says so |
 
-A repository without the script has no such line, whatever its tests are. The packages of the
-checkout have to be installed, since the script of this repository
-([`scripts/check-browser.mjs`](../scripts/check-browser.mjs)) uses its Playwright; it says so when
-they are not. What a machine needs is in
+A repository without the script has no such line, whatever its tests are. The script of this
+repository is [`scripts/check-browser.mjs`](../scripts/check-browser.mjs). When the browser dies at
+its start, it gives Playwright's error and the first two lines the browser wrote, or how it ended
+when it wrote fewer.
+What a machine needs is in
 [`another-machine.md`](another-machine.md#a-browser-for-the-browser-checks).
 
 ### `ofs models <adapter> [--model <id>] [--json]`

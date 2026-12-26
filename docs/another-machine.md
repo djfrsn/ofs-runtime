@@ -57,5 +57,7 @@ commands:
 ```
 
 Then run `ofs doctor`. For a repository with the script `check:browser` it starts the browser once,
-with the variables a check gets, and names it, or says why it cannot be started and what mends it
+with the variables a check gets, and names it, or says why it cannot be started. When the packages of
+the checkout are not installed, or its Playwright is not the version in `package-lock.json`, which is
+the one tasks install, it starts none and gives the command `npm ci`
 ([`cli.md`](cli.md#what-the-browser-line-means)).
