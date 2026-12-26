@@ -152,6 +152,7 @@ groups:
     - X-plan-data
   - key: X-plan-data
     title: The app can read the plan and say how far each task is
+    note: Tasks running on the PC show as not started until they land
 releases:
 - needs:
   - task-page
