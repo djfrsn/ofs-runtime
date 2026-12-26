@@ -200,6 +200,7 @@ groups:
     title: A runner that a deploy starts is not marked as the deploying task
     after:
     - X-deploys
+    done: true
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:
