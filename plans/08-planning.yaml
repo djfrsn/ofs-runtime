@@ -16,6 +16,9 @@ groups:
     note: Includes the spending limit, off by default
   - key: X-plan-templates
     title: Templates and artifacts
+  - key: X-queue-store
+    title: 'The queue in the runtime: tasks with details, lanes, drafts, Backlog, command line'
+    note: 'Owner 12-26: reorder planning, runner first; brief queue-prompt.md'
 releases:
 - needs:
   - planning
