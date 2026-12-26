@@ -242,6 +242,9 @@ groups:
     title: 'Blueprint page matches its drawing: lines, the covering control, phone width, colours'
     after:
     - X-blueprint-groups
+  - key: X-gate-toasts
+    title: Gate toasts go away by themselves and when the gate is answered
+    note: Owner 12-26, split out of page-polish
 releases:
 - needs:
   - task-page
