@@ -1,23 +1,11 @@
 /**
  * What checking a change costs (`factory/checking/cost.mjs`; docs/quality.md, "What checking costs"):
  * the measurement from a made-up forge, when it starts a task, and why it starts none. The clock and
- * both programs are given; the last tests run the command itself, with a fake `gh` and `ofs`.
+ * both programs are given; `checking-cost-command.test.ts` runs the command itself.
  */
-import { execFile } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { look, optionsOf, read, TICKET } from "../../factory/checking/cost.mjs";
-import { loadFactory } from "../../src/load/index.js";
-import { type GhReply, fakeGh } from "../helpers/fake-gh.js";
+import { look, TICKET } from "../../factory/checking/cost.mjs";
 import { expectOutcomes } from "../quality/outcomes.ts";
-import { useTemp } from "../runtime/helpers.js";
-
-const temp = useTemp();
-const FACTORY = fileURLToPath(new URL("../../factory", import.meta.url));
-const SCRIPT = join(FACTORY, "checking", "cost.mjs");
-const AUTOMATION = join(FACTORY, "automations/checking-cost/automation.md");
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -32,6 +20,9 @@ interface Cost {
   wait: number;
 }
 const USUAL: Cost = { linux: 10, windows: 20, wait: 8 };
+
+/** A commit the forge does not have. */
+const UNPUSHED = "0dd0dd";
 
 interface World {
   /** What a run that is created at a time costs. */
@@ -174,6 +165,10 @@ function programs(world: World) {
       ]);
     const landed = tasks.find(({ id }) => path.endsWith(`/commits/${id}`));
     if (landed?.landed !== undefined) return `${iso(landed.landed)}\n`;
+    if (path.endsWith(`/commits/${UNPUSHED}`))
+      throw Object.assign(new Error("Command failed: gh"), {
+        stderr: `gh: No commit found for SHA: ${UNPUSHED} (HTTP 422)\n`,
+      });
     throw new Error(`the made-up forge has no answer to ${path}`);
   };
   const ofs = async (args: readonly string[]): Promise<object> => {
@@ -372,6 +367,17 @@ describe("what the last task was worth", () => {
         },
       }),
     ],
+    [
+      "found merged by the runtime",
+      (commit) => ({
+        outputs: {},
+        interventions: [
+          { kind: "merge", noticed: { in: "delivery", commit } },
+          { kind: "merge", text: "I merged it" },
+          { kind: "push", noticed: { in: "remote", commit: UNPUSHED } },
+        ],
+      }),
+    ],
   ])(
     "AC6: measures what a task saved that was %s, and goes on",
     async (_, record = () => ({})) => {
@@ -388,6 +394,19 @@ describe("what the last task was worth", () => {
       expect(item).toBeDefined();
     },
   );
+
+  it("counts a task that was resolved with a commit nobody pushed as saving nothing, and still measures", async () => {
+    const record = () => ({ outputs: {}, resolved: { commit: UNPUSHED } });
+    const { short, item } = await looked({
+      cost: from(7, { windows: 60 }),
+      tasks: [task(undefined, { record })],
+    });
+    expect(item).toBeUndefined();
+    expect(row(short, "Machine minutes for each landed change")?.[0]).toBe(
+      "140",
+    );
+    expect(short).toContain("Its record names no commit on main");
+  });
 
   it("AC7: says that what a task saved will never be known when a week beside its landing had too few runs, and what to do", async () => {
     // The runs go back 60 days, so the week before this landing has almost none.
@@ -427,69 +446,5 @@ describe("what the last task was worth", () => {
     const tasks = [task(20)];
     expect((await looked({ cost, tasks })).item).toBeUndefined();
     expect((await looked({ cost, tasks }, ago(15))).item).toBeDefined();
-  });
-});
-
-describe("the automation's file", () => {
-  it("is a loop that is off, runs once a week and has one task open at most, with the number in its command", async () => {
-    const { loaded } = await loadFactory(FACTORY);
-    expect(loaded?.automations["checking-cost"]?.data).toMatchObject({
-      enabled: false,
-      triggers: [{ schedule: { cron: "0 7 * * 1" } }],
-      "x-ofs": {
-        loop: "self-improvement",
-        poll: { maxItems: 1, maxOpen: 1 },
-      },
-    });
-    const own = optionsOf(readFileSync(AUTOMATION, "utf8"));
-    expect(own).toContain("--loop");
-    expect(read(own)).toEqual({ over: 25, since: Date.parse("2026-12-25") });
-  });
-});
-
-/** Runs the command as a poll does. */
-async function command(replies: readonly GhReply[], ...args: string[]) {
-  const dir = temp("checking");
-  const gh = fakeGh(dir, replies);
-  writeFileSync(join(dir, "ofs"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
-  writeFileSync(join(dir, "ofs.cmd"), "@echo []\r\n");
-  const path = `${dir}${delimiter}${gh.env["PATH"] ?? ""}`;
-  const env = { ...process.env, ...gh.env, PATH: path, Path: path };
-  return new Promise<{ code: unknown; out: string; err: string }>((done) => {
-    const child = execFile(
-      process.execPath,
-      [SCRIPT, ...args],
-      { env },
-      (_, out, err) => done({ code: child.exitCode, out, err }),
-    );
-  });
-}
-
-describe("the command", () => {
-  const NO_RUNS: GhReply[] = [
-    { match: ["api", "graphql"], stdout: "0\n" },
-    { match: ["api"], stdout: "" },
-  ];
-  const TOO_FEW = "Nothing starts: this week has too few runs";
-
-  it("AC7: as the loop lists nothing and says why on standard error; for a person it prints the measurement", async () => {
-    const own = optionsOf(readFileSync(AUTOMATION, "utf8"));
-    const loop = await command(NO_RUNS, ...own);
-    expect(loop).toMatchObject({ code: 0, out: "" });
-    expect(loop.err).toContain(TOO_FEW);
-    const person = await command(NO_RUNS);
-    expect(person).toMatchObject({ code: 0, err: "" });
-    expect(person.out).toContain(TOO_FEW);
-  });
-
-  it("fails with what the forge said when it does not answer", async () => {
-    const { code, out, err } = await command([
-      { match: ["api"], stderr: "HTTP 503\n", exitCode: 1 },
-    ]);
-    expect({ code, out, err }).toEqual({
-      code: 1,
-      out: "",
-      err: "checking-cost: HTTP 503\n",
-    });
   });
 });

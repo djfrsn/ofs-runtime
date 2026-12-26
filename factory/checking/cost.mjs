@@ -64,11 +64,13 @@ function measuresOf({ trigger }) {
 /**
  * The commit a task's change is on main with, or undefined: the one it was resolved with, by a
  * person or by the runtime that found its work there, or that of a stage that ended with
- * `result: merged` (`land`, or `merge` when a person merged the pull request).
+ * `result: merged` (`land`, or `merge` when a person merged the pull request), or that of the
+ * newest merge the runtime only noticed.
  */
-function commitOf({ resolved, outputs }) {
+function commitOf({ resolved, outputs, interventions = [] }) {
   const merged = Object.values(outputs ?? {}).find((stage) => stage?.outputs?.result === "merged");
-  return resolved?.commit || merged?.outputs.commit || undefined;
+  const noticed = interventions.findLast(({ kind, noticed }) => kind === "merge" && noticed?.commit);
+  return resolved?.commit || merged?.outputs.commit || noticed?.noticed.commit || undefined;
 }
 
 /**

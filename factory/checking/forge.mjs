@@ -171,10 +171,18 @@ export function forge(gh) {
       ]);
       return { from, to, runs, landed, ...files };
     },
-    /** When a commit was made, which is minutes before it is on main. */
+    /**
+     * When a commit was made, which is minutes before it is on main; undefined for one the forge
+     * does not have, such as one a task was resolved with and nobody pushed.
+     */
     async madeAt(commit) {
       const path = `repos/${REPOSITORY}/commits/${commit}`;
-      return Date.parse((await gh(["api", path, "--jq", ".commit.committer.date"])).trim());
+      try {
+        return Date.parse((await gh(["api", path, "--jq", ".commit.committer.date"])).trim());
+      } catch (error) {
+        if (/No commit found for SHA/.test(error.stderr)) return undefined;
+        throw error;
+      }
     },
   };
 }

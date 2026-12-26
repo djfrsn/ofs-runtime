@@ -853,7 +853,8 @@ of an earlier version has none and reads as before.
 - **Correctness**: the share of its trials whose checks passed. A trial that ran out of time, or
   stopped at a gate nobody answered, counts as 0. One that never started, broke off with an error or
   has no check is left out, and the report says how many count ("178 of 180") and why the others do
-  not. Each configuration says how many of its trials ran out of time. The code pass rate in the tables leaves out a trial that stopped at a gate, so it can be
+  not: with more than four reasons, the three most frequent and how many trials the others hold.
+  Each configuration says how many of its trials ran out of time. The code pass rate in the tables leaves out a trial that stopped at a gate, so it can be
   higher.
 - **Quality**: the mean grade of a scorer, only when the scorer is validated and graded trials of
   every configuration. No run has one yet: the built-in judge is never validated.
@@ -873,8 +874,8 @@ configuration and the difference of two. The seed is fixed, so a report gives th
   points lower, for 46% of the cost". Without one, the cheapest of those the run cannot tell apart, and
   no sentence says which of them is best.
 - **Lowest cost option**: the cheapest with at least half of its trials right, or none.
-- The cost of a configuration is what a trial of it cost on average, with the attempts that were cut
-  before it. A cost that a trial or such an attempt did not report makes it a lower bound. Where the
+- The cost of a configuration is what a trial of it cost on average, with the attempts that were cut,
+  run again or not. A cost that a trial or such an attempt did not report makes it a lower bound. Where the
   true cost could change which one is cheapest, none is named and the report says why.
 
 **A task that failed in every configuration** is marked "Check this task": the fault may be in the

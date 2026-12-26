@@ -490,8 +490,9 @@ the seven days from the landing of the last task with the ticket `X-cheaper-chec
 
 - a task with that ticket is open;
 - the last improvement is less than a week old, or one of the weeks it needs has too few runs;
-- **the last task saved under 10%**, or its record names no commit on main: neither one it was resolved
-  with (`ofs resolve`, or the runtime that found its work there) nor one of a stage that merged it. Each measurement says what the
+- **the last task saved under 10%**, or its record names no commit on main: none it was resolved
+  with (`ofs resolve`, or the runtime that found its work there), none of a stage that merged it and none
+  of a merge the runtime noticed. A commit the forge does not have is none. Each measurement says what the
   last task cost, and what it saved: the week before it landed against the week after, in the numbers
   it was started for. Whether another one is worth its price is then for a person to say: start one with
   `ofs run --ticket X-cheaper-checks`, which the loop measures like its own, or write a later day after

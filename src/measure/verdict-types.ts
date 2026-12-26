@@ -31,7 +31,7 @@ export interface VerdictCost {
   known: boolean;
   /** `$5.20`, `≥ $0.48` or `Not known`. */
   text: string;
-  /** What the number is of: `A trial`, or for how many trials or earlier attempts it is not whole. */
+  /** What the number is of: `A trial`, or for how many trials or cut attempts it is not whole. */
   note: string;
 }
 

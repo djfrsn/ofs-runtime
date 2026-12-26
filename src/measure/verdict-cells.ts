@@ -17,8 +17,8 @@ export interface Measured {
   tasks: TaskTrials[];
   /** The trials of it that ran, whether or not they count. */
   ran: TrialRecord[];
-  /** The attempts that were cut before those: no trial counts them, and they were paid for. */
-  earlier: TrialRecord[];
+  /** The attempts that were cut, run again or not: no trial counts them, and they were paid for. */
+  cut: TrialRecord[];
   /** Trials of it that ran out of time; each counts as failed. */
   outOfTime: number;
 }
@@ -42,6 +42,8 @@ export interface MeasuredRun {
 }
 
 const LONGEST_REASON = 160;
+/** With more reasons than this and one, the most frequent are named and the others are summed up. */
+const MOST_REASONS = 3;
 
 function short(text: string): string {
   const line = text.replace(/\s+/g, " ").trim();
@@ -78,6 +80,20 @@ function resultOf(trial: TrialRecord | undefined, tally: Tally): 0 | 1 | null {
   return 0;
 }
 
+const said = ([why, trials]: [string, number]) => `${trials} ${why}`;
+
+/** Why trials were left out. A reason can hold a path or an output line, and so differ for each trial. */
+function reasonsOf(leftOut: Tally["leftOut"]): string[] {
+  if (leftOut.size <= MOST_REASONS + 1) return [...leftOut].map(said);
+  const ranked = [...leftOut].toSorted(([, a], [, b]) => b - a);
+  const others = ranked.slice(MOST_REASONS);
+  const trials = others.reduce((sum, [, of]) => sum + of, 0);
+  return [
+    ...ranked.slice(0, MOST_REASONS).map(said),
+    `${trials} left out for ${others.length} other reasons`,
+  ];
+}
+
 const notesOf = ({ outOfTime, atGate, leftOut }: Tally): string[] => [
   ...(outOfTime > 0
     ? [
@@ -89,7 +105,7 @@ const notesOf = ({ outOfTime, atGate, leftOut }: Tally): string[] => [
         `${atGate} stopped at a gate without an answer and ${atGate === 1 ? "scores" : "score"} 0`,
       ]
     : []),
-  ...[...leftOut].map(([why, trials]) => `${trials} ${why}`),
+  ...reasonsOf(leftOut),
 ];
 
 /** The trials of the plan, each by its last attempt: a trial that was cut and run again is one. */
@@ -99,7 +115,9 @@ export function measuredRun(report: BenchReport): MeasuredRun {
     const at = cellKey(trial);
     if (trial.cut !== true || !last.has(at)) last.set(at, trial);
   }
-  const cut = report.trials.filter((one) => last.get(cellKey(one)) !== one);
+  const cut = report.trials.filter(
+    (one) => one.cut === true || last.get(cellKey(one)) !== one,
+  );
   const tally: Tally = {
     outOfTime: 0,
     atGate: 0,
@@ -137,7 +155,7 @@ export function measuredRun(report: BenchReport): MeasuredRun {
         name,
         tasks: sums,
         ran,
-        earlier: cut.filter(({ configuration }) => configuration === name),
+        cut: cut.filter(({ configuration }) => configuration === name),
         outOfTime: tally.outOfTime - before,
       };
     });

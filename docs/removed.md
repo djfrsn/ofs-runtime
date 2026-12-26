@@ -24,8 +24,8 @@ spelling of a command works for one version and says what to write.
 | `gateNotes.staleMinutes`: a note on a gate is stale after 30 minutes | 2026-12-25 | `5d4ce62599f3b6565424b3c59feb68e15055c867` | `git revert` the commit. For another value alone: `NOTE_STALE_MINUTES` in `src/exec/gate-note-types.ts` |
 | `x-ofs.autonomy.mode`: its one value was `shadow` | 2026-12-25 | `4b846a96050f8be8f2df7ae584097b666fca52d6` | `git revert` the commit, when there is a second mode |
 | `ofs doctor --no-sessions`: write `ofs doctor --offline` | 2026-12-25 | `1ca9089cab2db7c3fcb2f94d06192222ef574c8d` | `git revert` the commit |
-| `ofs score --ignore-sampling`: a task a person names is always scored | 2026-12-25 | `b021dfd902611a201061726d6fac59a512f90f6b` | `git revert` the commit. `ofs score <task>` then leaves out what `samplingRate` leaves out |
-| `ofs score --task <task>`: write `ofs score <task>`, with the task's id where its key is a subcommand | 2026-12-25 | `cbdc3b4c436b835e625250fa9ed1f8cab255c02a` | `git revert` the commit |
+| `ofs score --ignore-sampling`: a task a person names is always scored | 2026-12-25 | `b021dfd902611a201061726d6fac59a512f90f6b` | `git revert` the commit, and write `[--ignore-sampling]` in the heading of `ofs score` in `docs/cli.md`. `ofs score <task>` then leaves out what `samplingRate` leaves out |
+| `ofs score --task <task>`: write `ofs score <task>`, with the task's id where its key is a subcommand | 2026-12-25 | `cbdc3b4c436b835e625250fa9ed1f8cab255c02a` | `git revert` the commit, and write `[task] [--task <task>]` for `<task>` in the heading of `ofs score` in `docs/cli.md` |
 | `ofs take`: write `ofs note <task> --kind take --branch <name>` | 2026-12-25 | `3308a1a2b266f77e2d98b455c15e7e5f9b649e94` | `git revert` the commit |
 | `ofs correct-models`: run `node scripts/correct-models.mjs <file>` in a checkout | 2026-12-25 | `91ab149d9b7d536b87b8f1094184d0f403cb2c4a` | `git revert` the commit |
 

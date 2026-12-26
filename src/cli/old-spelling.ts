@@ -4,8 +4,14 @@
  */
 import type { CliIO } from "./context.js";
 
-export function oldSpelling(io: CliIO, old: string, now: string): void {
+/** `where`: what to know to run it, where that is not everywhere `ofs` runs. */
+export function oldSpelling(
+  io: CliIO,
+  old: string,
+  now: string,
+  where?: string,
+): void {
   io.stderr(
-    `note: \`${old}\` is an old spelling, gone in the next version; write \`${now}\`\n`,
+    `note: \`${old}\` is an old spelling, gone in the next version; write \`${now}\`${where === undefined ? "" : ` ${where}`}\n`,
   );
 }
