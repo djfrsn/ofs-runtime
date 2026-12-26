@@ -41,7 +41,9 @@ const REPORTS = {
 const GATES = ["test", "test-windows"] as const;
 /** The job that warns of the jobs close to their ceiling, once the required checks have ended. */
 const TIMES = "job-times";
-const ON_MAIN = "always() && github.ref == 'refs/heads/main'";
+const MAIN =
+  "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'";
+const ON_MAIN = `always() && ${MAIN}`;
 /** A script of the page's package, as CI runs it. */
 const PAGE = "npm --prefix app run ";
 /** An expression of the workflow, as it writes them. */
@@ -49,13 +51,16 @@ const expression = (text: string) => ["$", `{{ ${text} }}`].join("");
 /** A shard's number and how many there are, as the workflow writes them. */
 const SHARD = ["$", "{{ matrix.shard }}"].join("");
 const SHARDS = ["$", "{{ strategy.job-total }}"].join("");
-/** Not for the pull request of a task of the factory: a branch `ofs/...` of this repository. */
+/**
+ * Not for the pull request of a task of the factory, a branch `ofs/...` of this repository, and not
+ * for one that is merged into main already.
+ */
 const NO_TASK =
-  "github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')";
+  "(github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main')";
 /** What a job of the gate that needs no other one has as its condition. */
 const FIRST = expression(NO_TASK);
 /** The condition of one that runs whatever became of the ones it needs. */
-const ALWAYS = `always() && (${NO_TASK})`;
+const ALWAYS = `always() && ${NO_TASK}`;
 
 function read(path: string): string {
   return readFileSync(
@@ -146,7 +151,7 @@ describe("when a commit is tested", () => {
   it("AC9: is one at a time on main, the newest next, and a second attempt waits for nobody", () => {
     // The forge keeps one run of a group going and the newest one waiting.
     expect(ci.concurrency).toEqual({
-      group: `ci-${expression("github.ref == 'refs/heads/main' && github.run_attempt == 1 && 'main' || github.run_id")}`,
+      group: `ci-${expression(`${MAIN} && github.run_attempt == 1 && 'main' || github.run_id`)}`,
       "cancel-in-progress": false,
     });
   });
@@ -156,7 +161,7 @@ describe("when a commit is tested", () => {
     expect(Object.keys(ci.jobs).toSorted()).toEqual(
       [...GATES, ...GATES.flatMap(needsOf), ...suite, TIMES].toSorted(),
     );
-    expect(ci.jobs[TESTS.browser]?.if).toBe("github.ref == 'refs/heads/main'");
+    expect(ci.jobs[TESTS.browser]?.if).toBe(MAIN);
     expect(ci.jobs[REPORTS.browser]?.if).toBe(ON_MAIN);
   });
 
@@ -355,8 +360,8 @@ describe("the required checks", () => {
     );
     expect(started).toEqual(["ci.yml"]);
     for (const [name, job] of Object.entries(ci.jobs))
-      expect([FIRST, ALWAYS, ON_MAIN, "github.ref == 'refs/heads/main'"], name)
-        // Each keeps a task's pull request out: that one is on no branch `main`.
+      expect([FIRST, ALWAYS, ON_MAIN, MAIN], name)
+        // Each keeps a task's pull request out.
         .toContain(job.if);
   });
 });

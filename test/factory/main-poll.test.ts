@@ -188,6 +188,18 @@ describe("factory/poll/main.mjs", BESIDE, () => {
     expect(silent.err).toMatch(/^main: .*HTTP 502/);
   });
 
+  it("AC3: starts nothing for a run that was cancelled before it began", async () => {
+    const r = await poll(
+      forge({
+        main: [
+          { id: 8, sha: sha(8), dropped: true },
+          { id: 7, sha: sha(7) },
+        ],
+      }),
+    );
+    expect(r).toEqual({ code: 0, err: "", items: [] });
+  });
+
   it("lists nothing and says why on a machine without the forge's program", async () => {
     const r = await poll([], false);
     expect(r.code).toBe(0);

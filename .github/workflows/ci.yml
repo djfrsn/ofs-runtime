@@ -12,12 +12,17 @@ on:
   # By hand, for a branch whose Linux and Windows result is wanted before it lands.
   workflow_dispatch:
 
-# On main one run goes on and the newest commit waits: a landing during a run takes the place of the
-# one that waited, whose run is cancelled before it began. So a run covers every landing since the
-# last, and no commit is tested twice. A second attempt, which the factory asks for when something
-# failed, waits for nobody. Any other run is a group of its own.
+# On main one run goes on and the newest commit waits: the forge lets one run of a group wait, and
+# whichever comes next takes its place, and the one that waited is cancelled before it began. So a run
+# covers every landing since the last, and no commit is tested twice. A second attempt, which the
+# factory asks for when something failed, waits for nobody. Any other run is a group of its own.
+#
+# So is that of a pull request, also of a merged one. The landing moves the pull request's branch and
+# pushes main, and the forge then starts a run for each; once the pull request counts as merged, the
+# `github.ref` of its run is `refs/heads/main` too. In the group of main it would take the place of
+# the push that waits, and the newest commit would get no run (docs/delivery.md, "After the merge").
 concurrency:
-  group: ci-${{ github.ref == 'refs/heads/main' && github.run_attempt == 1 && 'main' || github.run_id }}
+  group: ci-${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && 'main' || github.run_id }}
   cancel-in-progress: false
 
 # Every job has a ceiling (timeout-minutes), and so has the step that runs its tests. The numbers
@@ -26,7 +31,8 @@ concurrency:
 #
 # Every job is skipped for a pull request from a branch `ofs/...` of this repository, a task's of the
 # factory: the landing runs the whole gate, and main the rest. A fork cannot skip them by the name
-# of its branch.
+# of its branch. So is every job for a pull request that is merged into main already, whoever's it is:
+# the push of main tests that.
 jobs:
   # The gate on Linux (docs/quality.md) in parts that run side by side: everything of
   # `npm run check` but the tests here and in `linux-app`, the root tests on three runners in
@@ -34,7 +40,7 @@ jobs:
   # in `linux-app-tests`. `test` gathers them all. They run on a push to main as well: the watch on
   # main reads their result there.
   linux-checks:
-    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
+    if: ${{ (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -62,7 +68,7 @@ jobs:
   # those of `linux-tests` are (app/vitest.config.ts, test/weights/app-linux.json). `linux-app` holds
   # the two together to the floor.
   linux-app-tests:
-    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
+    if: ${{ (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main') }}
     strategy:
       fail-fast: false
       matrix:
@@ -101,7 +107,7 @@ jobs:
   # after them, so that one runner does both.
   linux-app:
     needs: [linux-app-tests]
-    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -147,7 +153,7 @@ jobs:
   # CI (test/helpers/shards-by-time.ts, test/weights/linux.json). A runner alone covers part of
   # the source, so it is held to no floor here; `linux-report` holds the three together to it.
   linux-tests:
-    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
+    if: ${{ (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main') }}
     strategy:
       fail-fast: false
       matrix:
@@ -185,7 +191,7 @@ jobs:
   # of the whole run. It runs whatever became of the shards.
   linux-report:
     needs: [linux-tests]
-    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -235,7 +241,7 @@ jobs:
   # at its ceiling or did not run.
   test:
     needs: [linux-checks, linux-app-tests, linux-app, linux-tests, linux-report]
-    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 11
     steps:
@@ -252,7 +258,7 @@ jobs:
   # tests. Here everything but the root tests, each part as its own step so that one failure
   # does not hide the next.
   windows-checks:
-    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
+    if: ${{ (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main') }}
     runs-on: windows-latest
     timeout-minutes: 7
     steps:
@@ -283,7 +289,7 @@ jobs:
   # The page's tests on two runners, as on Linux (test/weights/app-windows.json). In bash, as every
   # step here that passes flags through npm: PowerShell may take the `--` before them for its own.
   windows-app-tests:
-    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
+    if: ${{ (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main') }}
     strategy:
       fail-fast: false
       matrix:
@@ -324,7 +330,7 @@ jobs:
   # of a Windows runner is read on Windows.
   windows-app:
     needs: [windows-app-tests]
-    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main')
     runs-on: windows-latest
     timeout-minutes: 7
     permissions:
@@ -374,7 +380,7 @@ jobs:
   # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` makes one
   # report of the six.
   windows-tests:
-    if: ${{ github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/') }}
+    if: ${{ (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main') }}
     strategy:
       fail-fast: false
       matrix:
@@ -425,7 +431,7 @@ jobs:
   # of the whole run. It runs whatever became of the shards.
   windows-report:
     needs: [windows-tests]
-    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -464,7 +470,7 @@ jobs:
   # at its ceiling or did not run.
   test-windows:
     needs: [windows-checks, windows-app-tests, windows-app, windows-tests, windows-report]
-    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/'))
+    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
@@ -481,7 +487,7 @@ jobs:
   # waited behind it. Its files are spread over four runners; each runs its files one at a time.
   # `test-browser` below gathers the four.
   browser-tests:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -521,7 +527,7 @@ jobs:
   # The browser suite as one: the time of its files, the report of the whole run, and one result.
   test-browser:
     needs: browser-tests
-    if: always() && github.ref == 'refs/heads/main'
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -567,7 +573,7 @@ jobs:
   # and it is not to fail the run: a step that fails does not fail the job, nor the job the run.
   job-times:
     needs: [test, test-windows, test-browser]
-    if: always() && github.ref == 'refs/heads/main'
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 2

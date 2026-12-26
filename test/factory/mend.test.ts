@@ -242,6 +242,27 @@ describe("mend.mjs when main or the repair moved on", BESIDE, () => {
     expect((await m.run(sha)).result).toBe("green");
   });
 
+  it("AC3: takes a run that was cancelled before it began neither for a green main nor for a test of the repair", async ({
+    m,
+  }) => {
+    const sha = m.land("Greet louder", { "greet.txt": "HI\n" });
+    const red = twiceRed(m, sha, [onWindows(PLAIN)]);
+    const over = () => ({ id: RUN + 1, sha: m.at.tip(), dropped: true });
+    m.land("Mend it", { "greet.txt": "Hi\n" });
+    m.gh.script(forge({ main: [over(), ...red] }));
+    expect((await m.run(sha)).result).toBe("fix");
+
+    git(m.tree, "fetch", "-q", "origin", "main");
+    git(m.tree, "reset", "-q", "--hard", "FETCH_HEAD");
+    commitAgain(m.tree, { "try.txt": "x\n" }, "Repair");
+    const landed = await m.run(sha, ["land"]);
+    expect(landed.result, landed.err).toBe("merged");
+    m.gh.script(forge({ main: [over(), ...red] }));
+    const ran = await m.run(sha);
+    expect(ran.code, ran.err).toBe(75);
+    expect(ran.waiting).toContain("not been tested");
+  });
+
   it("asks its gate after two repairs that landed and did not help, and ends when one did", async ({
     m,
   }) => {

@@ -1314,6 +1314,21 @@ a fork and the merge queue are checked as ever.
 and the newest commit waits: a landing meanwhile takes the place of the one that waited. So one run
 covers several landings and no commit is tested twice, unless something failed in it.
 
+- **What the forge does.** The first attempts on main are one concurrency group. While a run of a group
+  goes on, the forge lets one more wait. The next to come takes its place, whichever commit it is of,
+  and the one that waited ends as `cancelled` with no job started. `cancel-in-progress: false` protects
+  only the run that goes on.
+- **A commit passed over** is not tested by itself. Its cancelled run says neither green nor red: the
+  commit is not recorded as tested, and no repair starts for it.
+- **The pull request's own run stays out of the group.** A landing moves the pull request's branch and
+  pushes main, so the forge starts two runs. When the pull request counts as merged by then, its run is
+  on `refs/heads/main` as well. Until 2026-12-26 it was in the group, came about a second after the
+  push and took its place: main's newest commit was passed over with nothing newer to follow. Now it
+  is a group of its own, and every job of it is skipped.
+- **A run started by hand** on main (`gh workflow run ci.yml`) is in the group and can take the place of
+  the push that waits. It tests the newest commit, but the factory reads only the runs of a push: the
+  commit is not recorded as tested before the next landing's run.
+
 **The newest tested commit** is the newest one whose run is green on all three. The forge's own list
 of runs is the record, so there is no second one that could differ. For whoever installs a version:
 

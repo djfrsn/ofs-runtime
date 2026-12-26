@@ -79,13 +79,15 @@ else console.log(tasks.find((task) => task.id === id).log.map((e) => JSON.string
 
 describe("scripts/tested-commit.mjs", () => {
   const main: MadeRun[] = [
+    // Passed over by the forge: cancelled before it began.
+    { id: 10, sha: sha("f"), dropped: true },
     { id: 9, sha: sha("e"), going: true },
     { id: 8, sha: sha("d"), red: [onWindows("test/cli/greet.test.ts")] },
     { id: 7, sha: sha("c") },
     { id: 6, sha: sha("b") },
   ];
 
-  it("AC10: prints the newest commit that passed on Linux, Windows and in the browser", () => {
+  it("AC3, AC10: prints the newest commit that passed on Linux, Windows and in the browser", () => {
     // Green, but from before the browser suite was a part of the run.
     const early = {
       match: ["api", jobsPath(REPOSITORY, 7, 1)],
@@ -110,7 +112,7 @@ describe("scripts/tested-commit.mjs", () => {
     const ran = run(
       "scripts/tested-commit.mjs",
       [],
-      forge({ main: main.slice(0, 2) }),
+      forge({ main: main.slice(0, 3) }),
     );
     expect(ran).toMatchObject({ code: 1, out: "" });
     expect(ran.err).toContain("none of main's newest 100 runs is green");
