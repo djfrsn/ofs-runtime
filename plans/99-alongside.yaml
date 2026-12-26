@@ -33,6 +33,10 @@ groups:
     title: 'Runtime telemetry 4: pages, after the drawing'
     after:
     - X-trace-totals
+  - key: X-trace-profile
+    title: 'Runtime telemetry 5: a profile on request'
+    after:
+    - X-trace-totals
 - group: reviewers
   title: Choosing reviewers
   tasks:
