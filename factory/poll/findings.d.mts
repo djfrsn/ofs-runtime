@@ -19,11 +19,17 @@ export function leftBy(log: readonly Event[]): {
   lines: string[];
 };
 
+/** What `read` finds in the log of a task, or what is known of it already. */
+export type Found = <T>(
+  task: { id: string; updatedAt: string },
+  read: () => T,
+) => T;
+
 /** The next batch as an item, or why there is none. */
 export function batchOf(
   tasks: readonly Task[],
   logOf: (id: string) => readonly Event[],
-  at: { now: number; since: number },
+  at: { now: number; since: number; found?: Found },
 ): {
   why?: string;
   item?: {

@@ -1348,7 +1348,10 @@ commit, stay in the log of their task. The automation
 [`small-findings`](../factory/automations/small-findings/automation.md) hands them on every hour, in one
 task at a time: when ten have come together or the oldest has waited a day, and about twenty at most.
 The next batch begins after the last task that a batch covered, so nothing is handed on twice. A batch
-whose task fails or is cancelled is not listed again: `ofs retry` goes on with it.
+whose task fails or is cancelled is not listed again: `ofs retry` goes on with it. A look reads only the
+logs that changed since the look before. What it found is kept in
+`$OFS_HOME/small-findings/ofs-runtime.json`, which can be deleted without harm: the next look then reads
+the logs once more.
 
 ### The trial
 

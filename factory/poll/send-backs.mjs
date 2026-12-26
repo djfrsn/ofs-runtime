@@ -10,20 +10,24 @@
 //   node factory/poll/send-backs.mjs --list [--days <n>] [--json]
 //                                                     what was found in the last n days (7), by cause
 //
-// All it says is read from the logs of the tasks; nothing is kept here. What was handed on stands in
-// the requests of the tasks that this automation started, one line for each item, so an item is never in
-// two of them, and a look that is stopped has lost nothing.
+// All it says is read from the logs of the tasks. What was handed on stands in the requests of the
+// tasks that this automation started, one line for each item, so an item is never in two of them, and a
+// look that is stopped has lost nothing. What a look read is kept, so that the next one reads only the
+// logs that changed; that file can be deleted without harm (`keptFor` in findings.mjs). A batch waits
+// until it holds enough, or until its oldest item has waited a day.
 import { realpathSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { plain } from "../land/queue.mjs";
-import { ENDED, FACTORY, logOf, ofs } from "./findings.mjs";
+import { DAY_MS, ENDED, FACTORY, keptFor, logOf, ofs } from "./findings.mjs";
 
 const AUTOMATION = "send-backs";
 const JUDGES = "send_backs";
 const RECORDS = "send_backs_record";
 const REPAIRS = "self-healing";
 const HOUR_MS = 3_600_000;
+/** So many are enough to start at once. */
+const ENOUGH = 3;
 /** Most items of one batch; the next look goes on with the rest. */
 const MOST = 10;
 const OUTPUT = 1000;
@@ -217,9 +221,9 @@ export const itemsOf = (request) =>
 
 /**
  * The next batch as an item, or why there is none. `tasks` are the factory's and `logOf` reads the
- * events of one.
+ * events of one; `found` may know already what is in it (`keptFor` in findings.mjs).
  */
-export function batchOf(tasks, readLog, { since }) {
+export function batchOf(tasks, readLog, { now, since, found = (_, read) => read() }) {
   const mine = tasks.filter(({ trigger }) => trigger?.automation === AUTOMATION);
   const open = mine.find(({ status }) => !ENDED.has(status));
   if (open !== undefined) return { why: `${open.id} is still at the last batch` };
@@ -228,25 +232,28 @@ export function batchOf(tasks, readLog, { since }) {
   // A batch takes the oldest first, so what is left is newer, but for what happened during the look
   // that made it: an hour is far more than a look may take.
   const from = Math.max(since, ...before.map(({ at }) => Date.parse(at) - HOUR_MS));
-  const found = tasks
+  const read = (task) => {
+    const log = readLog(task.id);
+    return SOURCES.flatMap((source) => source(task, log, { tasks, readLog }));
+  };
+  const batch = tasks
     .filter(({ updatedAt }) => Date.parse(updatedAt) >= from)
-    .flatMap((task) => {
-      const log = readLog(task.id);
-      return SOURCES.flatMap((source) => source(task, log, { tasks, readLog }));
-    })
+    .flatMap((task) => found(task, () => read(task)))
     .filter(({ id, at }) => !known.has(id) && Date.parse(at) >= since)
     .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))
     .slice(0, MOST);
-  if (found.length === 0) return { why: "nothing was sent back" };
-  const last = found.at(-1);
+  if (batch.length === 0) return { why: "nothing was sent back" };
+  if (batch.length < ENOUGH && now - Date.parse(batch[0].at) < DAY_MS)
+    return { why: `${batch.length} sent back, which wait for more, for a day at most` };
+  const last = batch.at(-1);
   return {
     item: {
       key: `${last.at} ${last.id}`,
       ticket: "X-sent-back",
       title: "What could have been caught before the landing",
       request: [
-        `${found.length} ${found.length === 1 ? "failure" : "failures"} that came after the implementer's turn, one on each line:`,
-        found.map((one) => JSON.stringify(one)).join("\n"),
+        `${batch.length} ${batch.length === 1 ? "failure" : "failures"} that came after the implementer's turn, one on each line:`,
+        batch.map((one) => JSON.stringify(one)).join("\n"),
       ].join("\n\n"),
       criteria: [
         "Given each failure of the request, when the task has ended, then one finding is recorded for it, with its cause and what would have caught it earlier.",
@@ -372,7 +379,9 @@ function list({ days: said, json }) {
 function poll(day) {
   const since = Date.parse(day ?? "");
   if (Number.isNaN(since)) throw new Error("--since takes a day, such as 2026-01-31");
-  const { item, why } = batchOf(tasksNow(), logOf, { since });
+  const kept = keptFor(AUTOMATION, import.meta.url);
+  const { item, why } = batchOf(tasksNow(), logOf, { now: Date.now(), since, found: kept.found });
+  kept.save();
   if (item === undefined) process.stderr.write(`send-backs: ${why}\n`);
   else process.stdout.write(`${JSON.stringify(item)}\n`);
 }

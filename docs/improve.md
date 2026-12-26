@@ -543,9 +543,10 @@ the logs of this factory's tasks for
 What QA or a person's own testing finds after the merge is to be a third source. Its place is named in the
 script (`SOURCES`), and it is not built.
 
-At most ten make a batch, the oldest first, and a batch is one task; the next one starts when that task has
-ended. What was handed on is read from the requests of the tasks the loop started, so nothing is handed on
-twice. A batch whose task fails or is cancelled is not listed again: `ofs retry` goes on with it.
+A batch starts when three have come together or the oldest has waited a day. At most ten make one, the oldest
+first, and a batch is one task; the next one starts at the earliest when that task has ended. What was handed on
+is read from the requests of the tasks the loop started, so nothing is handed on twice. A batch whose task fails
+or is cancelled is not listed again: `ofs retry` goes on with it.
 
 **What a finding holds.** The script copies from the logs: the task, its ticket, the commit, where it was caught
 (`landing` or `main`), what failed with the output the landing or the repair kept of it, the test commands of the implementer's last turn before
@@ -579,12 +580,16 @@ node factory/poll/send-backs.mjs --list --days 14 --json
 Without `--days` it is seven. For a change that was not delivered again when its finding was recorded, the list
 reads the minutes and the cost from the log of its task; the recorded outputs, which `ofs show` gives, stay without.
 
-**What it costs.** The poll holds no run slot and asks no model. Tried by hand on 2026-12-25, a first look at the
-tasks of two days took 33 seconds; later ones read only the tasks that changed since an hour before the last thing
-handed on. A batch holds one run slot for about a minute, by estimate: the install that every task begins with (20
+**What it costs.** The poll holds no run slot and asks no model. A look reads only the logs of the tasks that
+changed since the look before. Measured on 2026-12-26 on this factory's own home, on a busy machine (a load of
+about 60): the first look read 143 logs in 43 seconds, and one with nothing new read none and took 0.6 seconds.
+What a look found in each log is kept in `$OFS_HOME/send-backs/ofs-runtime.json`. That file can be deleted
+without harm: the next look reads the logs once more and finds the same.
+
+A batch holds one run slot for about a minute, by estimate: the install that every task begins with (20
 seconds in the middle, 51 or less in nine of ten) and one short turn. The other turns of that worker took 12 seconds
 and half a cent in the middle, and 23 seconds and 2 cents or less in nine of ten. The turn of a batch has not been
-measured; one to three cents is the estimate. An hour in which nothing was sent back starts no task.
+measured; one to three cents is the estimate. While nothing that was sent back waits, no task starts.
 
 ### Making a loop
 

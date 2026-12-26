@@ -23,7 +23,8 @@ import { expectOutcomes } from "../quality/outcomes.ts";
 
 const DAY = Date.parse("2026-03-30T00:00:00Z");
 const at = (minute: number) => new Date(DAY + minute * 60_000).toISOString();
-const SINCE = { since: DAY };
+/** A look long after all that happens here, so nothing waits for more. */
+const SINCE = { now: Date.parse(at(5 * 24 * 60)), since: DAY };
 const HEAD = "a".repeat(40);
 const LANDED = "b".repeat(40);
 const RED = "c".repeat(40);
@@ -261,8 +262,30 @@ describe("the next batch", () => {
       why: "nothing was sent back",
     });
     const { tasks, readLog } = world({ "t-change": SENT_BACK });
-    const later = { since: Date.parse(at(30)) };
+    const later = { ...SINCE, since: Date.parse(at(30)) };
     expect(batchOf(tasks, readLog, later).item).toBeUndefined();
+  });
+
+  it("X-loop-quiet AC2: waits until there are three, or until the oldest has waited a day", () => {
+    const { tasks, readLog } = world(
+      Object.fromEntries(
+        [0, 10, 20].map((minute) => [
+          `t-heal${minute}`,
+          [event(minute, "task.created"), event(minute, "task.failed")],
+        ]),
+      ),
+    );
+    const look = (count: number, minute: number) => {
+      const now = Date.parse(at(minute));
+      const said = batchOf(tasks.slice(0, count), readLog, { now, since: DAY });
+      return said.why ?? itemsOf(said.item?.request ?? "").length;
+    };
+    const wait = "sent back, which wait for more, for a day at most";
+    expect(look(1, 30)).toBe(`1 ${wait}`);
+    expect(look(2, 24 * 60 - 1)).toBe(`2 ${wait}`);
+    expect(look(3, 30)).toBe(3);
+    expect(look(1, 24 * 60)).toBe(1);
+    expect(look(2, 24 * 60)).toBe(2);
   });
 
   it("AC4: never holds what was handed on, whatever became of that task", () => {

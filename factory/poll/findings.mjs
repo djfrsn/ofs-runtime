@@ -5,21 +5,25 @@
 //
 //   node poll/findings.mjs --since <day>
 //
-// Both stay in the log of the task they were found in, and nothing is kept here. The key of a batch
-// is the time at which the last task in it ended, and the next batch begins after the newest key that
-// started a task: nothing is handed on twice, and a look that is stopped has lost nothing. `--since`
-// is where the first batch begins. A batch waits until it holds enough, or until its oldest finding
-// has waited a day.
+// Both stay in the log of the task they were found in. What a look read there is kept, so that the
+// next one reads only the logs that changed (`keptFor`). The key of a batch is the time at which the
+// last task in it ended, and the next batch begins after the newest key that started a task: nothing
+// is handed on twice, and a look that is stopped has lost nothing. `--since` is where the first batch
+// begins. A batch waits until it holds enough, or until its oldest finding has waited a day.
 import { spawnSync } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { plain } from "../land/queue.mjs";
 
 export const FACTORY = "ofs-runtime";
 const AUTOMATION = "small-findings";
 export const ENDED = new Set(["completed", "failed", "cancelled"]);
-const DAY_MS = 24 * 3600_000;
+/** The longest that what was found waits for more. */
+export const DAY_MS = 24 * 3600_000;
 /** So many are enough to start at once, and past so many the rest waits for the next batch. */
 const ENOUGH = 10;
 const MOST = 20;
@@ -46,18 +50,66 @@ export function leftBy(log) {
   return { at, lines: [...new Set([...flaky, ...notes])] };
 }
 
+/** The tasks in the file; none when it is not there, is damaged or was written by other code. */
+function readKept(file, code) {
+  try {
+    const kept = JSON.parse(readFileSync(file, "utf8"));
+    return kept.code === code ? kept.tasks : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * What the looks of an automation found in the log of each task, so that a log is read again only
+ * when it changed: a task's `updatedAt` moves with every step and end written to its log. `script` is
+ * the `import.meta.url` of the script that looks: when its code changes, every log is read again.
+ *
+ * It is the file `$OFS_HOME/<automation>/<factory>.json` and only saves time: what was handed on is
+ * not in it. When it is deleted, the next look reads the logs once more and finds the same.
+ */
+export function keptFor(automation, script) {
+  const folder = join(process.env.OFS_HOME || join(homedir(), ".ofs"), automation);
+  const file = join(folder, `${FACTORY}.json`);
+  const hash = createHash("sha256");
+  for (const url of [import.meta.url, script]) hash.update(readFileSync(fileURLToPath(url)));
+  const code = hash.digest("hex");
+  const before = readKept(file, code);
+  const tasks = {};
+  let changed = false;
+  return {
+    /** What `read` finds in the log of the task; from the file while the task is as it was. */
+    found({ id, updatedAt }, read) {
+      if (before[id]?.updatedAt === updatedAt) tasks[id] = before[id];
+      else {
+        tasks[id] = { updatedAt, found: read() };
+        changed = true;
+      }
+      return tasks[id].found;
+    },
+    /** Writes the file whole or not at all, when a log was read. Tasks not asked about are dropped. */
+    save() {
+      if (!changed) return;
+      mkdirSync(folder, { recursive: true });
+      const next = `${file}.${process.pid}`;
+      writeFileSync(next, JSON.stringify({ code, tasks }));
+      renameSync(next, file);
+    },
+  };
+}
+
 /**
  * The next batch as an item, or why there is none. `tasks` are the factory's and `logOf` reads the
- * events of one.
+ * events of one; `found` may know already what is in it (`keptFor`).
  */
-export function batchOf(tasks, logOf, { now, since }) {
+export function batchOf(tasks, logOf, { now, since, found = (_, read) => read() }) {
   const mine = tasks.filter(({ trigger }) => trigger?.automation === AUTOMATION);
   const open = mine.find(({ status }) => !ENDED.has(status));
   if (open !== undefined) return { why: `${open.id} is still at the last batch` };
   const covered = Math.max(since, ...mine.map(({ trigger }) => Date.parse(trigger.key)));
   const left = tasks
     .filter(({ status, updatedAt }) => status === "completed" && Date.parse(updatedAt) > covered)
-    .map(({ id }) => ({ id, ...leftBy(logOf(id)) }))
+    .map((task) => ({ id: task.id, ...found(task, () => leftBy(logOf(task.id))) }))
     .filter(({ at, lines }) => Date.parse(at) > covered && lines.length > 0)
     .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const batch = [];
@@ -116,7 +168,9 @@ if (script && import.meta.url === pathToFileURL(realpathSync(script)).href) {
     const since = Date.parse(values.since ?? "");
     if (Number.isNaN(since)) throw new Error("--since takes a day, such as 2026-01-31");
     const tasks = JSON.parse(ofs(`tasks --factory ${FACTORY}`));
-    const { item, why } = batchOf(tasks, logOf, { now: Date.now(), since });
+    const kept = keptFor(AUTOMATION, import.meta.url);
+    const { item, why } = batchOf(tasks, logOf, { now: Date.now(), since, found: kept.found });
+    kept.save();
     if (item === undefined) process.stderr.write(`findings: ${why}\n`);
     else process.stdout.write(`${JSON.stringify(item)}\n`);
   } catch (error) {

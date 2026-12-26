@@ -73,6 +73,15 @@ function copy(): string {
   const run = present(doc.blueprint.stages["land"]?.["x-ofs"]?.run, "land");
   run["command"] = `node "${landing.replaceAll("\\", "/")}"`;
   writeFileSync(file, stringify(doc));
+  // The poll reads the machine's clock: what happens on the days of this test has waited long.
+  const automation = join(root, "automations/send-backs/automation.md");
+  writeFileSync(
+    automation,
+    readFileSync(automation, "utf8").replace(
+      /--since \S+/,
+      "--since 2026-01-01",
+    ),
+  );
   return root;
 }
 
@@ -154,7 +163,7 @@ it("AC1, AC3, AC4, AC6: records one finding for a change the landing sent back, 
     createsPr(PR_URL),
     editsPr(PR_URL),
   ]);
-  let now = Date.parse("2027-01-04T10:00:00Z");
+  let now = Date.parse("2026-01-05T10:00:00Z");
   const env = withOfs(gh.env);
   const opts = {
     home,

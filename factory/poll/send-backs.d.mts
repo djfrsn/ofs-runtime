@@ -1,3 +1,5 @@
+import type { Found } from "./findings.mjs";
+
 /** An event of a task's log, as far as this reads it. */
 export interface LogEvent {
   id?: string;
@@ -79,7 +81,7 @@ export function itemsOf(request: string): Item[];
 export function batchOf(
   tasks: readonly Task[],
   readLog: ReadLog,
-  at: { since: number },
+  at: { now: number; since: number; found?: Found },
 ): {
   why?: string;
   item?: {

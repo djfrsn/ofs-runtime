@@ -7,8 +7,9 @@ displayName: What the landing sent back
 # is on again it takes up what happened meanwhile.
 enabled: true
 triggers:
-  # Every hour, read in UTC. Only `ofs start` polls. A look reads this runtime's own logs, asks no
-  # model and holds no run slot.
+  # Every hour, read in UTC. Only `ofs start` polls. A look reads those of this
+  # runtime's own logs that changed since the look before, asks no model and holds no run slot. A task
+  # starts when three have come together or the oldest has waited a day.
   - provider: schedule
     event: cron_fired
     schedule:
