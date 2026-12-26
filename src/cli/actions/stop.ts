@@ -39,7 +39,7 @@ function sentence(result: StopResult): string {
     case "gone":
       return `the runner (pid ${result.pid}) is gone, and only its old heartbeat was left`;
     case "stalled":
-      return `process ${result.pid}, recorded as the runner, still runs, but its heartbeat stopped, so nothing was asked of it; when the machine was asleep try again in a minute, end the process by hand if it hangs, and if it is another program by now, ofs start takes over`;
+      return `the runner (pid ${result.pid}) does not answer: its process is there, but it has stopped reporting, so nothing was asked of it; if it hangs, end that process by hand`;
     case "deaf":
       return `the runner (pid ${result.pid}) runs a version that does not know ofs stop; stop it this once with Ctrl-C in its terminal`;
     case "silent":
@@ -69,6 +69,10 @@ async function stop(
           `stopping the runner (pid ${pid}): waiting for ${stepCount(steps)} to end\n`,
         );
     },
+    onSilent: (pid, ms) =>
+      io.stdout(
+        `the runner (pid ${pid}) has not reported for a while, but its process is there: waiting up to ${duration(ms)} for it to report\n`,
+      ),
   });
   const stopped = !["stalled", "deaf", "silent"].includes(result.kind);
   if (stopped) io.stdout(`${sentence(result)}\n`);

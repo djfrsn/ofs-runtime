@@ -85,7 +85,10 @@ export class RunnerHolds {
       if (text !== undefined)
         now[key] = until === undefined ? { text } : { text, until };
     }
-    const holds = JSON.stringify(now);
+    this.write(JSON.stringify(now));
+  }
+
+  private write(holds: string): void {
     if (holds === this.told) return;
     try {
       this.tell(holds);
@@ -95,10 +98,13 @@ export class RunnerHolds {
     }
   }
 
-  /** The runner starts nothing any more, so it holds nothing back. */
+  /**
+   * The runner starts nothing any more, so other processes read no hold. It keeps its holds: it may
+   * be the runner again (`take-back.ts`), whose row then says nothing until the next `publish`.
+   */
   end(): void {
-    this.all.clear();
-    this.publish();
+    this.write("{}");
+    this.told = "{}";
   }
 }
 

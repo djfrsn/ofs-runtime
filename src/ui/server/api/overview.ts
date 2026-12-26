@@ -256,13 +256,14 @@ function machineView({
   slots,
   limit,
   runtimeProcess,
-  handingOver: old,
+  handingOver,
 }: MachineStatus & { limit: number }): MachineView {
   const view: MachineView = {
     slotsUsed: slots.length,
     limit,
     runtimeAlive: runtimeProcess?.alive ?? false,
   };
+  const old = handingOver.filter(({ silent }) => !silent);
   if (old.length > 0)
     view.handingOver = old.reduce((n, { steps }) => n + steps, 0);
   return view;

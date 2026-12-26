@@ -184,7 +184,9 @@ export const SAYS_FLOW = {
   "runner.handover": (p) =>
     plain(
       "power",
-      "Another runner took over",
+      p["died"] === undefined
+        ? "Another runner took over"
+        : "The runner that took over died; the one before it goes on",
       ...quiet(
         `version ${str(obj(p["from"])["version"])} to ${str(obj(p["to"])["version"])}`,
       ),

@@ -1,36 +1,13 @@
 /**
- * The work pool's tables in `$OFS_HOME/runtime.db` and the rows read from them
- * (1191). `work-pool.ts` holds the rule of use; this file only reads and writes rows.
+ * The rows of the work pool in `$OFS_HOME/runtime.db` (1191; its tables: `runtime-tables.ts`).
+ * `work-pool.ts` holds the rule of use; this file only reads and writes rows.
  */
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import type { Weight, WorkWait } from "../exec/work.js";
-import { QUEUE_TABLES } from "./slots.js";
 import type { Passed } from "./work-backfill.js";
 import type { PoolRow } from "./work-core.js";
 import { KEEP_KEYS, KEEP_MS, KEEP_RUNS } from "./work-history.js";
-
-export const WORK_TABLES = `
-  CREATE TABLE IF NOT EXISTS work_entries (
-    seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, pid INTEGER NOT NULL,
-    party TEXT NOT NULL, kind TEXT NOT NULL, label TEXT NOT NULL, key TEXT NOT NULL,
-    factory_id TEXT, task_id TEXT, weight INTEGER, granted INTEGER, size INTEGER, others INTEGER,
-    enqueued_at INTEGER NOT NULL, granted_at INTEGER, heartbeat_at INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS work_runs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, kind TEXT NOT NULL,
-    label TEXT NOT NULL, factory_id TEXT, task_id TEXT, units INTEGER NOT NULL,
-    size INTEGER NOT NULL, others REAL NOT NULL, enqueued_at INTEGER NOT NULL,
-    granted_at INTEGER NOT NULL, ended_at INTEGER NOT NULL, wall_ms INTEGER NOT NULL,
-    cpu_ms INTEGER, exit_code INTEGER);
-  CREATE INDEX IF NOT EXISTS work_runs_key ON work_runs (key, id);
-  CREATE TABLE IF NOT EXISTS work_waits (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL, kind TEXT NOT NULL,
-    label TEXT NOT NULL, units INTEGER NOT NULL, size INTEGER NOT NULL,
-    started_at INTEGER NOT NULL, waited_ms INTEGER NOT NULL, behind TEXT NOT NULL);
-  CREATE INDEX IF NOT EXISTS work_waits_task ON work_waits (task_id, id);
-  CREATE TABLE IF NOT EXISTS work_state (name TEXT PRIMARY KEY, value TEXT NOT NULL);
-  ${QUEUE_TABLES}
-`;
 
 const nullable = <T extends z.ZodType>(type: T) =>
   type.nullable().transform((v) => v ?? undefined);

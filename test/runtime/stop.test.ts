@@ -182,15 +182,33 @@ describe("a runtime process that cannot be asked", () => {
 
   it("one that still runs after its heartbeat stopped is not called gone, and ofs restart starts nothing", async () => {
     const home = temp("home");
-    lockOf(home, process.pid, 0);
+    // This process ran by then, so the id is not another program's.
+    lockOf(home, process.pid, Date.now() - 100);
+    const timing = { staleMs: 50, heartbeatMs: 20 };
     for (const args of [["stop"], ["stop", "--now"], ["restart", "--drain"]]) {
-      const run = await cli(args, { home });
+      const run = await cli(args, { home, runtime: { timing } });
       expect(run.code, args.join(" ")).toBe(1);
       expect(run.err).toContain(
-        `process ${process.pid}, recorded as the runner, still runs, but its heartbeat stopped`,
+        `the runner (pid ${process.pid}) does not answer: its process is there, but it has stopped reporting, so nothing was asked of it`,
       );
-      expect(run.out).toBe("");
+      expect(run.out).toMatch(/^the runner \(pid \d+\) has not reported for a/);
     }
+  });
+
+  it("one whose process id another program got since is gone: a start needs no word for it", async () => {
+    const home = temp("home");
+    // Its last heartbeat is from before this process, which has its id now.
+    lockOf(home, process.pid, 0);
+    const stop = await cli(["stop"], { home });
+    expect(stop).toEqual({
+      code: 0,
+      out: "no runner is running on this OFS_HOME\n",
+      err: "",
+    });
+    lockOf(home, process.pid, 0);
+    const start = await cli(["start", "--drain"], { home });
+    expect(start.code, start.err).toBe(0);
+    expect(start.out).toMatch(/^runner started/);
   });
 });
 

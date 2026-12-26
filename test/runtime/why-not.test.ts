@@ -16,6 +16,7 @@ import { readConfig, updateConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { MachineState } from "../../src/runtime/machine.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
+import { RunnerHolds, taskKey } from "../../src/runtime/runner-holds.js";
 import { SlotAsker } from "../../src/runtime/slots.js";
 import { runStartLoop } from "../../src/runtime/start.js";
 import {
@@ -259,7 +260,7 @@ describe("a runner that handed over (AC4)", () => {
   it("is not quoted any more, though it still ends its steps", async () => {
     const s = await setup();
     const id = await s.queue();
-    const build = { version: "1", store: 1, events: 1 };
+    const build = { version: "1", store: 1, events: 1, beside: 1 };
     const old = machineOf(s).acquireRuntimeLock({ build }).held;
     present(old, "the lock").tellHolds(told(s));
     expect(await s.waiting(id)).toBe("it is set aside");
@@ -272,6 +273,34 @@ describe("a runner that handed over (AC4)", () => {
     present(old, "the lock").tellHolds(told(s));
     expect(await s.waiting(id)).toBeUndefined();
     present(held, "the lock").tellHolds(told(s));
+    expect(await s.waiting(id)).toBe("it is set aside");
+  });
+
+  it("still holds back what it did once it is the runner again, and says so with its next look", async () => {
+    const s = await setup();
+    const id = await s.queue();
+    const build = { version: "1", store: 1, events: 1, beside: 1 };
+    const machine = machineOf(s);
+    const lock = present(machine.acquireRuntimeLock({ build }).held, "a lock");
+    const holds = new RunnerHolds(lock.tellHolds);
+    holds.set(
+      taskKey(s.entry.id, id),
+      Number.POSITIVE_INFINITY,
+      "it is set aside",
+    );
+    holds.publish();
+    expect(await s.waiting(id)).toBe("it is set aside");
+    const takeOver = { actor: RUNTIME_ACTOR };
+    expect(
+      machineOf(s).acquireRuntimeLock({ build, takeOver }).held,
+    ).toBeDefined();
+    holds.end();
+    tamper(s.db, [
+      `UPDATE processes SET pid = ${deadPid()}, heartbeat_at = 1 WHERE name = 'start'`,
+    ]);
+    expect(lock.takeBack(undefined).kind).toBe("again");
+    expect(await s.waiting(id)).toBeUndefined();
+    holds.publish();
     expect(await s.waiting(id)).toBe("it is set aside");
   });
 });

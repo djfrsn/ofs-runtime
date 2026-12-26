@@ -23,12 +23,14 @@ export interface RunnerPayloadMap {
   /**
    * Another runner took over (`ofs start --take-over`) while this task was at work: the build that
    * finishes the steps it had, `steps` of them on the machine, and the one that takes every later
-   * step. `version` is the package's.
+   * step. `version` is the package's. `died`: `from` had taken over from `to` itself and died, so `to`
+   * starts steps again; `steps` are then those that `from` ran.
    */
   "runner.handover": {
     from: { pid: number; version: string };
     to: { pid: number; version: string };
     steps: number;
+    died?: true;
   };
   /**
    * `actor`: who asked for the stop (`ofs stop`, `ofs start --take-over`), when one ended this run before its task did.

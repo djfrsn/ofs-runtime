@@ -27,7 +27,10 @@ import { ActRefused, pathless } from "./refused.js";
 export interface RunnerStart {
   /** This package's CLI entry. Default: `dist/cli/main.js` of this build. */
   entry?: string;
-  /** How long a started process may take to hold the home's lock. Default 20 s. */
+  /**
+   * How long a started process may take to hold the home's lock. Default 20 s, and beside a runner
+   * that is silent also the time that process gives it to report.
+   */
   waitMs?: number;
 }
 
@@ -69,6 +72,10 @@ function saidSince(file: string, from: number): string {
 
 type Runtime = ReturnType<typeof openRuntime>;
 
+/** A started process gives a runner that is silent time to report before it says how it went. */
+const lockWaitMs = (machine: Runtime["machine"]): number =>
+  20_000 + (machine.runtimeProcess()?.silent === true ? machine.answerMs : 0);
+
 /** Starts `ofs start` and answers once the lock says who the runner is. */
 async function start(runtime: Runtime, how: RunnerStart): Promise<RunnerActed> {
   const { home, env, machine } = runtime;
@@ -79,6 +86,7 @@ async function start(runtime: Runtime, how: RunnerStart): Promise<RunnerActed> {
   } catch {
     // No log yet.
   }
+  const waitMs = how.waitMs ?? lockWaitMs(machine);
   const out = openSync(file, "a");
   let exit: number | null | undefined;
   let pid: number | undefined;
@@ -111,7 +119,7 @@ async function start(runtime: Runtime, how: RunnerStart): Promise<RunnerActed> {
   } finally {
     closeSync(out);
   }
-  const until = Date.now() + (how.waitMs ?? 20_000);
+  const until = Date.now() + waitMs;
   while (Date.now() < until) {
     const holder = machine.runtimeProcess();
     if (holder?.alive === true) {
@@ -170,6 +178,7 @@ function ask(
   act: "drain" | "stop",
   name: string,
 ): RunnerActed {
+  runtime.machine.forgetReplaced();
   const asked = runtime.machine.askToStop(
     act === "stop" ? "now" : "after-steps",
     { kind: "person", name, via: "control-room" },
@@ -183,7 +192,7 @@ function ask(
     case "stalled":
       throw new ActRefused(
         409,
-        `process ${asked.pid}, recorded as the runner, still runs, but its heartbeat stopped, so nothing was asked of it; when the machine was asleep try again in a minute, and end the process by hand if it hangs`,
+        `the runner (pid ${asked.pid}) does not answer: its process is there, but it has stopped reporting, so nothing was asked of it; when the machine was asleep try again in a minute, and end that process by hand if it hangs`,
         COMMANDS[act],
       );
     case "deaf":

@@ -82,7 +82,7 @@ import {
   setupSteps,
   type FinallyStep,
 } from "./finally-steps.js";
-import { stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
+import { LEASE, stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import { checkDetails, findingsEvents, findingsLimit } from "./findings.js";
 import {
@@ -287,8 +287,6 @@ import type * as ChangeHooks from "./improvement.js";
 import type * as ProposalHooks from "./proposal.js";
 import type * as CheckHooks from "./qa-stage.js";
 import { workerRole } from "../review/roles.js";
-
-const DEFAULT_LEASE_TTL_MS = 60_000;
 
 /** Cut turns in a row allowed in one stage visit before the task fails (docs/execution.md). */
 export const MAX_TURN_CUTS = 3;
@@ -789,7 +787,7 @@ export class Executor {
     this.graph = BlueprintIndex.of(options.factory);
     this.checkpoints = checkpointsOf(options.factory);
     this.targets = runTargets(this.checkpoints, this.graph.allStages());
-    this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
+    this.leaseTtlMs = options.leaseTtlMs ?? LEASE.ttlMs;
     this.cancelPollMs = options.cancelPollMs;
     this.lockTimes = options.lockTimes;
     this.liveTurnMs = options.liveTurnMs;

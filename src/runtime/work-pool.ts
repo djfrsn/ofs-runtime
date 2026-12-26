@@ -20,7 +20,8 @@ import type {
   WorkHolder,
   WorkWait,
 } from "../exec/work.js";
-import { pidAlive } from "./machine.js";
+import { HEARTBEAT, pidAlive } from "./presence.js";
+import { WORK_TABLES } from "./runtime-tables.js";
 import { urgentTasks } from "./slots.js";
 import { chargedWeight, lookAt, reap, type PoolRule } from "./work-core.js";
 import {
@@ -34,7 +35,6 @@ import {
   rowsToLookAt,
   runsAfter,
   runsOfKey,
-  WORK_TABLES,
   writeState,
   type EntryRow,
   type RunRow,
@@ -112,7 +112,7 @@ export class WorkPool {
 
   private constructor(db: DatabaseSync, timing: WorkTiming) {
     this.db = db;
-    this.staleMs = timing.staleMs ?? 60_000;
+    this.staleMs = timing.staleMs ?? HEARTBEAT.staleMs;
     this.pollMs = timing.pollMs ?? 250;
     this.passMs = timing.passMs ?? PASS_MS;
     this.now = timing.now ?? Date.now;
@@ -353,7 +353,7 @@ export class WorkPool {
           // busy or closed: the next beat tries again
         }
       },
-      Math.max(10, Math.floor(this.staleMs / 4)),
+      Math.max(10, Math.floor(this.staleMs / HEARTBEAT.beats)),
     );
     beat.unref();
     let done = false;

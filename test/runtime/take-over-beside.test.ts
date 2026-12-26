@@ -6,11 +6,15 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { expect, it, vi } from "vitest";
 import { RUNTIME_ACTOR } from "../../src/exec/actor.js";
 import { registerFactory } from "../../src/registry/registry.js";
+import { MachineState } from "../../src/runtime/machine.js";
 import { openRuntime, type Runtime } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
+import { thisBuild } from "../../src/runtime/taking-over.js";
+import { DEAD_PID } from "../helpers/dead-pid.js";
 import { benchHome } from "./bench-kit.js";
 import {
   cli,
@@ -66,7 +70,8 @@ while (!existsSync(here("go"))) await new Promise((r) => setTimeout(r, 5));
 console.log(JSON.stringify({ key: "one", request: "the listed item" }));
 `;
 
-it("a poll that the old runner still runs is not started a second time, and tasks go on meanwhile", async () => {
+/** A home whose one automation polls with `LIST`, and runners of this process over it. */
+async function pollHome() {
   const home = temp("home");
   const env = personEnv({ OFS_HOME: home });
   const dir = writeFactory(temp("factory"), {
@@ -108,6 +113,11 @@ it("a poll that the old runner still runs is not started a second time, and task
   const asked = await cli(["triggers", "run", "inbox"], { home, cwd: dir });
   expect(asked.code, asked.err).toBe(0);
   await soon(() => expect(polls()).toBe("x"));
+  return { home, env, dir, entry, polls, runner, old };
+}
+
+it("a poll that the old runner still runs is not started a second time, and tasks go on meanwhile", async () => {
+  const { home, dir, entry, polls, runner, old } = await pollHome();
 
   const next = runner(true);
   await soon(() =>
@@ -136,4 +146,40 @@ it("a poll that the old runner still runs is not started a second time, and task
   expect(polls()).toBe("x");
   expect(store.recentPolls("inbox", 5).polls).toHaveLength(1);
   expect(old.lines.join("\n")).not.toContain("running poll-factory");
+});
+
+it("a poll that began before the takeover is not started again by the same runner when it starts steps again", async () => {
+  const { home, env, dir, entry, polls, old } = await pollHome();
+  // Another runner takes over, and is gone: its process, and its heartbeat for long.
+  const other = MachineState.open(env);
+  const took = other.acquireRuntimeLock({
+    build: thisBuild(),
+    takeOver: { actor: RUNTIME_ACTOR },
+  });
+  expect(took.held).toBeDefined();
+  await soon(() =>
+    expect(old.lines.join("\n")).toContain("no new step starts here"),
+  );
+  other.close();
+  const db = new DatabaseSync(join(home, "runtime.db"));
+  db.prepare(
+    "UPDATE processes SET pid = ?, heartbeat_at = 0 WHERE name = 'start'",
+  ).run(DEAD_PID);
+  db.close();
+  await soon(() =>
+    expect(old.lines.join("\n")).toContain("this one starts steps again"),
+  );
+  // It takes a task to its gate: it looked at the request of the poll many times by then.
+  const queued = await cli(["run", "a task", "--detach"], { home, cwd: dir });
+  const store = old.runtime.store(entry);
+  const taskId = taskIdFrom(queued.out);
+  await soon(() => expect(store.getTask(taskId)?.status).toBe("waiting_gate"));
+  expect(polls()).toBe("x");
+  writeFileSync(join(dir, "go"), "");
+  await soon(() =>
+    expect(store.startedBy("inbox").map(({ status }) => status)).toEqual([
+      "waiting_gate",
+    ]),
+  );
+  expect(polls()).toBe("x");
 });

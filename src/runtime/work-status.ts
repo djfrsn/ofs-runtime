@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { ofsHome } from "../exec/home.js";
 import { waitingText } from "../exec/retry.js";
 import type { Store, TaskRecord } from "../exec/store.js";
-import { pidAlive } from "./machine.js";
+import { HEARTBEAT, pidAlive } from "./presence.js";
 import { urgentTasks } from "./slots.js";
 import { turnsBehind } from "./work-core.js";
 import {
@@ -163,7 +163,7 @@ export function readWorkPool(
   try {
     if (!hasWorkTables(db)) return empty;
     const now = options.now ?? Date.now();
-    const staleMs = options.staleMs ?? 60_000;
+    const staleMs = options.staleMs ?? HEARTBEAT.staleMs;
     const force = inForce(db);
     const stale = (pid: number, heartbeatAt: number) =>
       !pidAlive(pid) || heartbeatAt < now - staleMs;

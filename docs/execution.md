@@ -2386,16 +2386,31 @@ running steps. It keeps a row of its own beside the lock, with its heartbeat, un
   (`limits.parallelRuns` and a factory's share) and the work pool are rows of `runtime.db` that every
   process of the home counts.
 - **When the old runner dies**, the leases of its tasks run out and the new one takes them over, as
-  after any runner that died. **When the new one dies**, the old one still ends its steps and exits.
-  The tasks then wait for the next `ofs start`, which needs no `--take-over` and may begin while the
-  old one still ends its steps.
+  after any runner that died. **When the new one dies** while the old one still has steps, the old one
+  takes the lock back and starts steps again: once the new one's process is gone and its last
+  heartbeat is a minute old. If its own last step ends before that minute is over, it waits for it.
+  What it still does beside its tasks from before is not begun a second time. A new runner that ends
+  with an error counts as one that died, without that minute; one that ended as it should gave the lock back, and the old
+  one then ends its steps and exits. Nor does the old one start again when somebody asked it or the
+  new one to stop: with `ofs stop`, or with Ctrl-C. An `ofs start` in that minute needs no
+  `--take-over`, and becomes the runner in place of the one that died.
+- **When a runner is silent**, its process being there with a heartbeat over a minute old, it is not
+  taken for gone: after a sleep it goes on where it was. A start waits for its next heartbeat, for
+  the time of two (half a minute). Then it is a live runner like any other; if none comes, the start
+  is refused. So two runners never both start steps. Only when the process with its id began after
+  its last heartbeat (another program has the id by now) is the runner gone. A runner that is
+  silent while it hands over is still asked by `ofs stop`, and the new one does not wait for what it
+  does beside its tasks.
 - **It is refused**, before anything is written, when the two builds have different formats of the
-  state store or of the events: the new build would change the store under the old runner. Each
-  runner writes its formats down when it starts; one that did not is of an older build and is refused
-  too. A plain `ofs start` beside a runner that still hands over is held to the same.
+  state store or of the events: the new build would change the store under the old runner. So it is
+  when their `BESIDE_FORMAT` differs ([`runtime-tables.ts`](../src/runtime/runtime-tables.ts)): one
+  number for the tables of `runtime.db` both use (slots, waiters, the work pool, the lock) and for how
+  long a heartbeat and a lease hold. Each runner writes all three down when it starts; one that did
+  not is of an older build and is refused too. A plain `ofs start` beside a runner that still hands over is held to the same.
 - **The record.** `runner.handover` ([events.md](events.md#runners)) goes into the log of each task
   that the old runner worked on or that was `running`, with both versions. When no task was at work,
-  no log has it. The version is the package's, so two builds of one version read the same.
+  no log has it. The version is the package's, so two builds of one version read the same. An old
+  runner that starts steps again writes one more, with `died`, from the runner that died to itself.
 
 ### An agent at its usage limit
 

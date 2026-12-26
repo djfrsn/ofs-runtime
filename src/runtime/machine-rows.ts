@@ -1,7 +1,26 @@
-/** The rows of `runtime.db` that `machine.ts` writes, as it and `machine-status.ts` read them. */
-import type { DatabaseSync } from "node:sqlite";
+/** The rows of the run slots and of the runners in `runtime.db`, as `machine.ts` and its reader take them. */
 import { z } from "zod";
-import type { SlotHolder } from "./machine.js";
+import type { PresenceOf } from "./presence.js";
+
+export interface SlotHolder {
+  owner: string;
+  pid: number;
+  factoryId: string;
+  taskId: string;
+  acquiredAt: number;
+  heartbeatAt: number;
+}
+
+export interface RuntimeProcessInfo {
+  pid: number;
+  startedAt: number;
+  heartbeatAt: number;
+  alive: boolean;
+  /** Not alive, but not gone either: its process is there and has not reported for a while. */
+  silent: boolean;
+  /** What it holds back, as it wrote it (`runner-holds.ts`). */
+  holds?: string | undefined;
+}
 
 /** A row of `slots` (every column NOT NULL), read as a `SlotHolder`. */
 const slotRowSchema = z
@@ -26,21 +45,30 @@ const slotRowSchema = z
 
 export const slotRowsSchema = z.array(slotRowSchema);
 
-/** The `start` row of `processes`, when there is one: every column but `holds` is NOT NULL. */
-export const processRowSchema = z
-  .object({
-    owner: z.coerce.string(),
-    pid: z.coerce.number(),
-    started_at: z.coerce.number(),
-    heartbeat_at: z.coerce.number(),
-    holds: z.string().nullish(),
-  })
-  .optional();
+/** A row of `processes` : every column but `holds` is NOT NULL. */
+const processRow = z.object({
+  owner: z.coerce.string(),
+  pid: z.coerce.number(),
+  started_at: z.coerce.number(),
+  heartbeat_at: z.coerce.number(),
+  holds: z.string().nullish(),
+});
+export const processRowsSchema = z.array(processRow);
 
-/** Whether `processes` was made by a version whose runner told nobody what it holds back. */
-export const lacksHolds = (db: DatabaseSync): boolean =>
-  db
-    .prepare(
-      "SELECT 1 FROM pragma_table_info('processes') WHERE name = 'holds'",
-    )
-    .get() === undefined;
+/** The `start` row of `processes`, when there is one. */
+export const processRowSchema = processRow.optional();
+
+export function processInfo(
+  row: z.output<typeof processRow>,
+  presenceOf: PresenceOf,
+): RuntimeProcessInfo {
+  const at = presenceOf(row.pid, row.heartbeat_at);
+  return {
+    pid: row.pid,
+    startedAt: row.started_at,
+    heartbeatAt: row.heartbeat_at,
+    alive: at === "alive",
+    silent: at === "silent",
+    holds: row.holds ?? undefined,
+  };
+}

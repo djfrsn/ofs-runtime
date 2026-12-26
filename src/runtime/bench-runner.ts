@@ -163,6 +163,8 @@ export class BenchRunner {
 
   /** Waits until every trial and report that is under way has ended. */
   async settle(): Promise<void> {
+    // It asks for no slot any more: a runner that starts steps again asks anew, with another one.
+    this.waits = new Set();
     await Promise.all(this.live.map((run) => run.settle()));
   }
 

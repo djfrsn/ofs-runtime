@@ -1068,8 +1068,18 @@ waits for the longest step of another one. [`execution.md`](execution.md#a-runne
 says how the two share the limits, and what happens when either dies.
 
 - **It is refused** (exit code 2), and nothing is changed, when the two builds have other formats of
-  the state store or of the event log, or when the old runner is of a build from before this option.
+  the state store or of the event log, when they share the run slots, the work pool and the tasks by
+  other rules, or when the old runner is of a build that wrote these down not at all or not in full.
   The way is then `ofs stop`, then `ofs start`, or `ofs restart`.
+- **When this process dies**, or fails, while the old runner still has steps, the old one starts steps
+  again: about a minute after the last sign of this one, or at once when this one failed. It says so in its output, and
+  `ofs status` says it too. It does not when somebody asked for a stop meanwhile, with `ofs stop` or
+  with Ctrl-C in one of the two.
+- **When the old runner is silent**, its process being there without a heartbeat for over a minute (the
+  machine slept, or it hangs), this waits up to half a minute for it to report and then takes over
+  as usual. If it does not report, the command says that it does not answer, changes nothing and
+  exits with code 2. A plain `ofs start` waits the same way, and is refused in either case. A process
+  that got the old one's id since is no runner, and nothing waits for it.
 - Without a runner it just starts. With `--drain` it ends only once the old runner has ended too.
 - While both are alive, [`ofs status`](#ofs-status---json) and the control room's top bar say that one
   hands over and how many steps it still has. `ofs stop` and `ofs stop --now` ask both and wait for
@@ -1095,8 +1105,21 @@ runner online (pid 41980, version 0.3.0, since 2026-03-01T10:00:00.000Z): 4 task
 handing over, 1 step left: the runner before it (pid 41234, version 0.2.9) ends them, starts no other, and exits
 ```
 
+When the runner that took over died and the one before it starts steps again, a line says so:
+
+```console
+$ ofs status
+runner online (pid 41234, version 0.2.9, since 2026-03-01T08:00:00.000Z): 4 tasks running
+it starts steps again since 2026-03-01T10:01:10.000Z: the runner that took over from it (pid 41980, version 0.3.0) died
+```
+
+A runner whose process is there but has not reported for over a minute is not called gone: the first
+line says since when.
+
 With `--json`: `alive`, `pid`, `version`, `startedAt`, `running`, `stopping` (`after-steps` or `now`;
-absent when nothing was asked), and `handingOver`, a list of `pid`, `version` and `steps`.
+absent when nothing was asked), `silent` (`pid` and `since`; only for such a runner), `tookBack`
+(`pid` and `version` of the runner that died, and `at`; only after that), and `handingOver`, a list of
+`pid`, `version`, `steps` and, for one that has not reported for over a minute, `silent`.
 
 ### `ofs stop [--now]`
 
@@ -1129,10 +1152,10 @@ It also works while an `ofs stop` without it is waiting; that one then says that
 
 With no runner, or when a dead one only left its heartbeat behind, it says so and exits 0
 at once. It exits 1, with the reason, when the process cannot be asked (it runs a version from
-before this command: stop that one with Ctrl-C), when a process with the recorded id still runs but
-its heartbeat stopped (nothing is asked of it: it hangs, the machine was asleep a moment ago, or
-the id belongs to another program by now), and when it was asked but no longer answers and does not
-exit. The request is written to `runtime.db`, where the process looks for it, and is no
+before this command: stop that one with Ctrl-C), when its process is there but does not answer, and
+when it was asked but no longer answers and does not exit. A process that has not reported for over a
+minute, as after the machine slept, is given up to half a minute to report, and is then asked as any
+other; when it does not report, nothing is asked of it. The request is written to `runtime.db`, where the process looks for it, and is no
 signal, so it works the same on Windows. A foreground `ofs run` or `ofs resume` is not the runner
 and is not stopped.
 

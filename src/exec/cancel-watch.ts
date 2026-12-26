@@ -70,13 +70,20 @@ export interface RunWatch {
 }
 
 /**
+ * How a runner holds a task: for how long without a sign, unless a caller says otherwise, and how
+ * often it renews the lease in that time. Two runners of one home hold to the same: a change raises
+ * `BESIDE_FORMAT` (`src/runtime/runtime-tables.ts`).
+ */
+export const LEASE = { ttlMs: 60_000, renewals: 3 };
+
+/**
  * One timer per run: it renews the lease every third of its time to live, as before, and reads
  * the task's status every `pollMs` (or at every renewal, when that comes sooner).
  */
 export function watchRun(ask: RunWatchAsk): RunWatch {
   const { store, taskId, owner, leaseTtlMs } = ask;
   const controller = new AbortController();
-  const renewEvery = Math.max(10, Math.floor(leaseTtlMs / 3));
+  const renewEvery = Math.max(10, Math.floor(leaseTtlMs / LEASE.renewals));
   const every = Math.min(
     renewEvery,
     Math.max(10, ask.pollMs ?? DEFAULT_CANCEL_POLL_MS),

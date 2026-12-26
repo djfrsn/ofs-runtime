@@ -1,175 +1,31 @@
 // @module-tag data
-/**
- * `ofs start --take-over` with two real runners over one scratch home, whose agent is the mock ACP
- * agent held in its turn by a file (`@until`). Each runner says which build it is, so one is another
- * build than the other. Nothing waits for a time: each test waits for a line a process prints, for
- * a file the agent writes, for what the log says, or for a process to exit.
- */
-import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+/** `ofs start --take-over` with two real runners over one scratch home (`take-over-kit.ts`). */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { pathToFileURL } from "node:url";
-import { beforeEach, expect, it } from "vitest";
-import { stringify } from "yaml";
-import { EVENT_SCHEMA_VERSION, type OfsEvent } from "../../src/exec/events.js";
+import { expect, it } from "vitest";
 import { SCHEMA_VERSION } from "../../src/exec/store.js";
-import { readMachineStatus } from "../../src/runtime/machine-status.js";
-import { openRuntime } from "../../src/runtime/runtime.js";
-import { Terminal } from "../app/act-runner-helpers.js";
 import { fileWritten } from "../harness/fixtures/mock-until.js";
-import { mockAdapterSetting } from "../harness/helpers.js";
-import { useBuiltCli } from "../helpers/built-cli.js";
+import { cli } from "./helpers.js";
 import {
-  cli,
-  personEnv,
-  present,
-  taskIdFrom,
-  useTemp,
-  writeFactory,
-} from "./helpers.js";
+  atGate,
+  count,
+  entryOf,
+  eventsOf,
+  home,
+  homeWith,
+  newBuild,
+  oldBuild,
+  queue,
+  ranOnce,
+  runner,
+  status,
+  temp,
+  until,
+  useHome,
+} from "./take-over-kit.js";
 
-const built = useBuiltCli("quick");
-const temp = useTemp();
-const FACTORY = "handed-factory";
-
-/** How long a killed runner's task is held for it. */
-const LEASE_MS = 1000;
-
-/** An entry of the built CLI that says it is this build. */
-function entryOf(version: string, store = SCHEMA_VERSION): string {
-  const file = join(temp("entry"), "main.mjs");
-  const program = pathToFileURL(join(dirname(built.entry()), "cli.mjs")).href;
-  const options = {
-    build: { version, store, events: EVENT_SCHEMA_VERSION },
-    runtime: { pollMs: 20, leaseTtlMs: LEASE_MS },
-  };
-  writeFileSync(
-    file,
-    `const { runCli } = await import(${JSON.stringify(program)});
-process.exitCode = await runCli(process.argv.slice(2), undefined, ${JSON.stringify(options)});
-`,
-  );
-  return file;
-}
-
-let home: string;
-let oldBuild: string;
-let newBuild: string;
-
-/** A check that waits for the file that `change.txt` names, unless it says `none`. */
-const CHECK = `import { existsSync, readFileSync, writeFileSync } from "node:fs";
-const go = readFileSync("change.txt", "utf8").trim();
-if (go !== "none") {
-  writeFileSync(go + ".checks", "");
-  while (!existsSync(go)) await new Promise((r) => setTimeout(r, 5));
-}
-`;
-
-interface Limits {
-  parallelRuns: number;
-  work?: { units: number };
-}
-
-/** A home whose factory's agent writes `change.txt` and is held where the request says so. */
-async function homeWith(limits: Limits): Promise<void> {
-  home = temp("home");
-  oldBuild = entryOf("1.0.0");
-  newBuild = entryOf("2.0.0");
-  writeFileSync(
-    join(home, "config.yaml"),
-    stringify({
-      adapters: { mock: mockAdapterSetting(temp("mock-state")) },
-      roles: { worker: { adapter: "mock", model: "mock-small" } },
-      limits,
-    }),
-  );
-  const dir = writeFactory(temp("factory"), {
-    name: FACTORY,
-    repositories: [],
-    implementerExtra: "x-role: worker\n",
-  });
-  const check = join(temp("check"), "check.mjs");
-  writeFileSync(check, CHECK);
-  const yaml = join(dir, "factory.yaml");
-  const result = { status: "done", outputs: { summary: "wrote change.txt" } };
-  writeFileSync(
-    yaml,
-    readFileSync(yaml, "utf8")
-      .replace(
-        "prompt: Make the change and write change.txt.",
-        () =>
-          `prompt: ${JSON.stringify(`Make the change.\n@result ${JSON.stringify(result)}\n`)}`,
-      )
-      .replace(
-        "run: test -f change.txt",
-        () => `run: ${JSON.stringify(`node ${JSON.stringify(check)}`)}`,
-      ),
-  );
-  const registered = await cli(["register", dir], { home });
-  expect(registered.code, registered.err).toBe(0);
-}
-
-beforeEach(() => homeWith({ parallelRuns: 4 }));
-
-interface Task {
-  id: string;
-  /** Lets its turn end. */
-  go: () => void;
-  /** Its turn is under way. */
-  asked: Promise<void>;
-}
-
-/** Queues a task whose turn is held until `go`; `check`: the file its check waits for. */
-async function queue(name: string, check = "none"): Promise<Task> {
-  const hold = join(temp("hold"), "go");
-  const request = `${name}\n@write change.txt ${check}\n@until ${hold}`;
-  const queued = await cli(
-    ["run", request, "--name", name, "--detach", "--factory", FACTORY],
-    { home },
-  );
-  expect(queued.code, queued.err).toBe(0);
-  return {
-    id: taskIdFrom(queued.out),
-    go: () => writeFileSync(hold, ""),
-    asked: fileWritten(`${hold}.asked`),
-  };
-}
-
-/** The task's events, read by a process that runs nothing. */
-async function eventsOf({ id }: Task): Promise<OfsEvent[]> {
-  const runtime = openRuntime({ env: personEnv({ OFS_HOME: home }) });
-  try {
-    const entry = present(runtime.factories()[0], "the factory");
-    return runtime.store(entry).events(id);
-  } finally {
-    await runtime.close();
-  }
-}
-
-const count = (events: readonly OfsEvent[], type: OfsEvent["type"]) =>
-  events.filter((e) => e.type === type).length;
-
-const runner = (entry: string, ...args: string[]) =>
-  new Terminal(entry, home, ["start", ...args]);
-const status = () => readMachineStatus({ OFS_HOME: home });
-
-/** Reads until `found` gives something. */
-async function until<T>(found: () => T | undefined): Promise<T> {
-  for (;;) {
-    const value = found();
-    if (value !== undefined) return value;
-    await new Promise((r) => setTimeout(r, 5));
-  }
-}
-
-const atGate = ({ id }: Task) => new RegExp(`${id} waiting_gate`);
-
-/** Every step of the task ran once. */
-function ranOnce(events: readonly OfsEvent[]): void {
-  expect(count(events, "turn.started")).toBe(1);
-  expect(count(events, "turn.completed")).toBe(1);
-  expect(count(events, "check.ran")).toBe(1);
-}
+useHome({ parallelRuns: 4 });
 
 it("a task whose step ends in the old runner goes on at once in the new one, while the long step goes on in the old one", async () => {
   const long = await queue("long");
@@ -373,7 +229,10 @@ it("a build with another format of the store is refused, and the old runner goes
   await task.asked;
   const before = await eventsOf(task);
 
-  const newer = runner(entryOf("3.0.0", SCHEMA_VERSION + 1), "--take-over");
+  const newer = runner(
+    entryOf("3.0.0", { build: { store: SCHEMA_VERSION + 1 } }),
+    "--take-over",
+  );
   expect(await newer.exited).toBe(2);
   expect(newer.out).toBe(
     `error: this build (version 3.0.0) cannot run beside the runner (pid ${old.pid}, version 1.0.0): it has format ${SCHEMA_VERSION + 1} of the state store, and that runner reads and writes format ${SCHEMA_VERSION}. Nothing was changed. Use ofs stop, then ofs start\n`,
@@ -415,9 +274,10 @@ it("goes without --serve, and an agent of a running task is refused it", async (
   expect(agent.err).toContain("cannot take over from the runner that runs it");
 });
 
+const run = () => cli(["start", "--take-over", "--drain"], { home });
+
 it("a runner that wrote down no build cannot be taken over from, and without a runner it starts one", async () => {
   const db = new DatabaseSync(join(home, "runtime.db"));
-  const run = () => cli(["start", "--take-over", "--drain"], { home });
   const first = await run();
   expect(first.code, first.err).toBe(0);
   db.prepare(

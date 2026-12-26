@@ -13,7 +13,8 @@ import { registerFactory } from "../../src/registry/registry.js";
 import { listTasks } from "../../src/runtime/api.js";
 import { MachineState } from "../../src/runtime/machine.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
-import { runStartLoop, RuntimeBusyError } from "../../src/runtime/start.js";
+import { RuntimeBusyError } from "../../src/runtime/become-runner.js";
+import { runStartLoop } from "../../src/runtime/start.js";
 import {
   cli,
   fakeDrivers,
@@ -180,7 +181,7 @@ describe("eval (e): ofs start --drain", () => {
 });
 
 describe("the ofs start lock", () => {
-  it("lets one runtime process hold a home; a stale holder is taken over", async () => {
+  it("lets one runtime process hold a home; one that is silent keeps it", async () => {
     const home = temp("home");
     const env = { ...process.env, OFS_HOME: home };
     const first = openRuntime({ env });
@@ -206,7 +207,7 @@ describe("the ofs start lock", () => {
       await second.close();
     }
 
-    // A lock whose heartbeat stopped is taken over.
+    // A process that is there and whose heartbeat stopped is not taken for gone.
     let now = 5_000_000;
     const stale = MachineState.open(
       { OFS_HOME: home },
@@ -216,8 +217,13 @@ describe("the ofs start lock", () => {
       expect(stale.acquireRuntimeLock().held).toBeDefined();
       expect(stale.acquireRuntimeLock().holder?.pid).toBe(process.pid);
       now += 5000;
-      expect(stale.runtimeProcess()?.alive).toBe(false);
-      expect(stale.acquireRuntimeLock().held).toBeDefined();
+      expect(stale.runtimeProcess()).toMatchObject({
+        alive: false,
+        silent: true,
+      });
+      expect(stale.acquireRuntimeLock()).toMatchObject({
+        holder: { pid: process.pid, silent: true },
+      });
     } finally {
       stale.close();
     }

@@ -110,7 +110,7 @@ it("the overview counts the steps of a runner that hands over, while it is alive
   const entry = ui.home.registered().find((e) => e.name === "storefront");
   if (entry === undefined) throw new Error("the fixture has no storefront");
   const machine = MachineState.open(fixture.env, { now: () => FIXTURE_NOW });
-  const build = { version: "1.0.0", store: 1, events: 1 };
+  const build = { version: "1.0.0", store: 1, events: 1, beside: 1 };
   const old = machine.acquireRuntimeLock({ build });
   const slot = machine.tryAcquireSlot({
     factoryId: entry.id,

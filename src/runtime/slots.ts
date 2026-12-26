@@ -20,17 +20,6 @@ import { limitWaitOf } from "../exec/limit-wait.js";
 import type { Store } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 
-/** Tables of their own, so a `runtime.db` an older version made needs no change. */
-export const QUEUE_TABLES = `
-  CREATE TABLE IF NOT EXISTS urgent_waiters (
-    asker TEXT NOT NULL, factory_id TEXT NOT NULL, task_id TEXT NOT NULL, pid INTEGER NOT NULL,
-    share INTEGER, heartbeat_at INTEGER NOT NULL, PRIMARY KEY (asker, factory_id, task_id));
-  CREATE TABLE IF NOT EXISTS waiters (
-    asker TEXT NOT NULL, factory_id TEXT NOT NULL, task_id TEXT NOT NULL, pid INTEGER NOT NULL,
-    share INTEGER, heartbeat_at INTEGER NOT NULL, PRIMARY KEY (asker, factory_id, task_id));
-  CREATE TABLE IF NOT EXISTS urgent_slots (owner TEXT PRIMARY KEY, task_id TEXT NOT NULL);
-`;
-
 /** A request for a run slot: the task, the machine's limit and the factory's share of it. */
 export interface SlotRequest {
   factoryId: string;

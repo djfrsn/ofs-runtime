@@ -64,6 +64,10 @@ test("a runner that took over says from which version to which", () => {
   expect(said("runner.handover", { from, to, steps: 1 })).toBe(
     "Another runner took over · version 1.0.0 to 2.0.0",
   );
+  const back = { from: to, to: from, steps: 0, died: true };
+  expect(said("runner.handover", back)).toBe(
+    "The runner that took over died; the one before it goes on · version 2.0.0 to 1.0.0",
+  );
 });
 
 test("the choice of a branch says which, what it was cut from and why, or what was wrong", () => {

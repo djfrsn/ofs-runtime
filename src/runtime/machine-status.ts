@@ -3,14 +3,29 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { ofsHome } from "../exec/home.js";
-import { buildOf, type LeavingRunner, leavingRunners } from "./handover.js";
 import {
-  type MachineTiming,
-  pidAlive,
+  buildOf,
+  type LeavingRunner,
+  leavingRunners,
+  type Outlived,
+  outlivedBy,
+} from "./handover.js";
+import type { MachineTiming } from "./machine.js";
+import {
+  processInfo,
+  processRowSchema,
   type RuntimeProcessInfo,
   type SlotHolder,
-} from "./machine.js";
-import { processRowSchema, slotRowsSchema } from "./machine-rows.js";
+  slotRowsSchema,
+} from "./machine-rows.js";
+import { HEARTBEAT, presenceAt } from "./presence.js";
+
+/** The runner, with its build's version when it wrote one down. */
+interface ShownRunner extends RuntimeProcessInfo {
+  version?: string;
+  /** The runner that took over from it and died, so that this one starts steps again. */
+  outlived?: Outlived;
+}
 
 /** What `readMachineStatus` reports: live run slots and whether an `ofs start` process is alive. */
 export interface MachineStatus {
@@ -18,9 +33,8 @@ export interface MachineStatus {
   present: boolean;
   /** Live slot holders (stale ones left out). */
   slots: SlotHolder[];
-  /** The runner, with its build's version when it wrote one down. */
-  runtimeProcess?: RuntimeProcessInfo & { version?: string };
-  /** The live runners that hand over, the oldest first. */
+  runtimeProcess?: ShownRunner;
+  /** The runners that hand over, the oldest first, also those that are silent. */
   handingOver: LeavingRunner[];
 }
 
@@ -34,10 +48,8 @@ export function readMachineStatus(
 ): MachineStatus {
   const file = join(ofsHome(env), "runtime.db");
   if (!existsSync(file)) return { present: false, slots: [], handingOver: [] };
-  const staleMs = timing.staleMs ?? 60_000;
-  const now = (timing.now ?? Date.now)();
-  const stale = (pid: number, heartbeatAt: number) =>
-    !pidAlive(pid) || heartbeatAt < now - staleMs;
+  const staleMs = timing.staleMs ?? HEARTBEAT.staleMs;
+  const presenceOf = presenceAt((timing.now ?? Date.now)(), staleMs);
   const db = new DatabaseSync(file, { readOnly: true, timeout: 2000 });
   try {
     const has = (name: string) =>
@@ -49,9 +61,9 @@ export function readMachineStatus(
     const slots: SlotHolder[] = has("slots")
       ? slotRowsSchema
           .parse(db.prepare("SELECT * FROM slots ORDER BY acquired_at").all())
-          .filter((s) => !stale(s.pid, s.heartbeatAt))
+          .filter((s) => presenceOf(s.pid, s.heartbeatAt) === "alive")
       : [];
-    const handingOver = leavingRunners(db, stale);
+    const handingOver = leavingRunners(db, presenceOf);
     const out: MachineStatus = { present: true, slots, handingOver };
     const r = has("processes")
       ? processRowSchema.parse(
@@ -59,14 +71,12 @@ export function readMachineStatus(
         )
       : undefined;
     if (r) {
-      out.runtimeProcess = {
-        pid: r.pid,
-        startedAt: r.started_at,
-        heartbeatAt: r.heartbeat_at,
-        alive: !stale(r.pid, r.heartbeat_at),
-      };
+      const shown: ShownRunner = processInfo(r, presenceOf);
       const build = buildOf(db, r.owner);
-      if (build !== undefined) out.runtimeProcess.version = build.version;
+      if (build !== undefined) shown.version = build.version;
+      const outlived = outlivedBy(db, r.owner);
+      if (outlived !== undefined) shown.outlived = outlived;
+      out.runtimeProcess = shown;
     }
     return out;
   } finally {

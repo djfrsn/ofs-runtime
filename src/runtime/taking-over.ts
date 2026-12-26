@@ -4,11 +4,17 @@
  * this: its lease and the run slots hold across processes. What a runner does beside the tasks has
  * no lease, so the new one begins none of it before the old one said what of it still runs there.
  */
-import { EVENT_SCHEMA_VERSION, newEvent } from "../exec/events.js";
+import {
+  EVENT_SCHEMA_VERSION,
+  newEvent,
+  type OfsEvent,
+} from "../exec/events.js";
 import { rootRunId } from "../exec/ids.js";
 import { SCHEMA_VERSION, type Store } from "../exec/store.js";
-import type { LeavingRunner, RunnerBuild } from "./handover.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import type { LeavingRunner, Outlived, RunnerBuild } from "./handover.js";
 import type { Runtime } from "./runtime.js";
+import { BESIDE_FORMAT } from "./runtime-tables.js";
 import { stepCount } from "./stop.js";
 import { packageVersion } from "./version.js";
 
@@ -17,21 +23,32 @@ export const thisBuild = (): RunnerBuild => ({
   version: packageVersion(),
   store: SCHEMA_VERSION,
   events: EVENT_SCHEMA_VERSION,
+  beside: BESIDE_FORMAT,
 });
 
-/** The runners that hand over to this one, as last looked at. */
+/**
+ * The runners that hand over to this one, as last looked at. One that is silent is not waited for: it
+ * begins nothing any more, and may hang for good.
+ */
 export class OldRunners {
   private readonly runtime: Runtime;
+  /** What this process itself still does from before it handed over and took the lock back. */
+  private readonly here: () => readonly string[];
   private leaving: readonly LeavingRunner[];
 
-  constructor(runtime: Runtime) {
+  constructor(runtime: Runtime, here: () => readonly string[] = () => []) {
     this.runtime = runtime;
-    this.leaving = runtime.machine.leaving();
+    this.here = here;
+    this.leaving = this.read();
+  }
+
+  private read(): LeavingRunner[] {
+    return this.runtime.machine.leaving().filter(({ silent }) => !silent);
   }
 
   /** Reads them again. Once none is left there is none again: only a later runner takes over from this one. */
   look(): void {
-    if (this.any) this.leaving = this.runtime.machine.leaving();
+    if (this.any) this.leaving = this.read();
   }
 
   get any(): boolean {
@@ -40,17 +57,18 @@ export class OldRunners {
 
   /** Whether one of them does this, or may still begin it. */
   does(key: string): boolean {
-    return this.leaving.some(
-      ({ busy }) => busy === undefined || busy.includes(key),
+    return (
+      this.here().includes(key) ||
+      this.leaving.some(({ busy }) => busy === undefined || busy.includes(key))
     );
   }
 }
 
-/** The unfinished tasks a handover concerns: those the old runner works on, and those that run. */
+/** The unfinished tasks a handover concerns: those the runner `pid` works on, and those that run. */
 function tasksOf(
   store: Store,
   factoryId: string,
-  { pid }: LeavingRunner,
+  pid: number,
   runtime: Runtime,
 ): Set<string> {
   const held = runtime.machine
@@ -63,17 +81,20 @@ function tasksOf(
   return new Set([...held, ...running]);
 }
 
-/** Writes one handover into the logs of a factory's tasks, once for each. */
+type Handover = Extract<OfsEvent, { type: "runner.handover" }>["payload"];
+
+/** Writes one handover into the logs of a factory's tasks, once for each. `pid`: the old runner. */
 function noteIn(
   runtime: Runtime,
-  store: Store,
-  factoryId: string,
-  old: LeavingRunner,
+  entry: RegisteredFactory,
+  pid: number,
+  handover: Handover,
 ): void {
-  const { steps, ...to } = old.handedTo;
-  const from = { pid: old.pid, version: old.version };
+  const { from, to } = handover;
+  const { id: factoryId } = entry;
+  const store = runtime.store(entry);
   store.transaction(() => {
-    for (const taskId of tasksOf(store, factoryId, old, runtime)) {
+    for (const taskId of tasksOf(store, factoryId, pid, runtime)) {
       const said = store
         .eventsOf(taskId, ["runner.handover"])
         .some(
@@ -83,11 +104,28 @@ function noteIn(
             e.payload.to.pid === to.pid,
         );
       if (said) continue;
-      store.append(taskId, [newEvent("runner.handover", { from, to, steps })], {
+      store.append(taskId, [newEvent("runner.handover", handover)], {
         runId: rootRunId(taskId),
       });
     }
   });
+}
+
+/** Writes one handover into the logs of every factory. */
+function noteInAll(
+  runtime: Runtime,
+  pid: number,
+  handover: Handover,
+  log: (line: string) => void,
+): void {
+  for (const entry of runtime.config().factories) {
+    try {
+      noteIn(runtime, entry, pid, handover);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      log(`the handover is not in the logs of ${entry.name}: ${why}`);
+    }
+  }
 }
 
 /**
@@ -104,14 +142,24 @@ export function noteHandovers(
         `took over from the runner (pid ${old.pid}, version ${old.version}): it ends ${stepCount(old.steps)} and starts no other`,
       );
     if (old.noted) continue;
-    for (const entry of runtime.config().factories) {
-      try {
-        noteIn(runtime, runtime.store(entry), entry.id, old);
-      } catch (error) {
-        const why = error instanceof Error ? error.message : String(error);
-        log(`the handover is not in the logs of ${entry.name}: ${why}`);
-      }
-    }
+    const { pid, version, steps } = old.handedTo;
+    const from = { pid: old.pid, version: old.version };
+    noteInAll(runtime, old.pid, { from, to: { pid, version }, steps }, log);
     runtime.machine.handoverNoted(old.owner);
   }
+}
+
+/** Says that the runner which took over from this one died, and that this one starts steps again. */
+export function noteTakenBack(
+  runtime: Runtime,
+  { pid, version, steps }: Outlived,
+  own: string,
+  log: (line: string) => void,
+): void {
+  log(
+    `the runner that took over (pid ${pid}, version ${version}) is gone: this one starts steps again`,
+  );
+  const to = { pid: process.pid, version: own };
+  const from = { pid, version };
+  noteInAll(runtime, process.pid, { from, to, steps, died: true }, log);
 }

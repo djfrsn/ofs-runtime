@@ -21,6 +21,8 @@ function statusOf(
   env: NodeJS.ProcessEnv,
 ) {
   const alive = runtimeProcess?.alive === true ? runtimeProcess : undefined;
+  const silent = runtimeProcess?.silent === true ? runtimeProcess : undefined;
+  const outlived = alive?.outlived;
   return {
     alive: alive !== undefined,
     pid: alive?.pid,
@@ -28,10 +30,20 @@ function statusOf(
     startedAt: alive && new Date(alive.startedAt).toISOString(),
     running: slots.filter(({ pid }) => pid === alive?.pid).length,
     stopping: alive && readStopAsked(env),
-    handingOver: handingOver.map(({ pid, version, steps }) => ({
-      pid,
-      version,
-      steps,
+    silent: silent && {
+      pid: silent.pid,
+      since: new Date(silent.heartbeatAt).toISOString(),
+    },
+    tookBack: outlived && {
+      pid: outlived.pid,
+      version: outlived.version,
+      at: new Date(outlived.at).toISOString(),
+    },
+    handingOver: handingOver.map((old) => ({
+      pid: old.pid,
+      version: old.version,
+      steps: old.steps,
+      silent: old.silent ? true : undefined,
     })),
   };
 }
@@ -42,14 +54,23 @@ function statusText(status: ReturnType<typeof statusOf>): string {
     stopping === undefined
       ? ""
       : `; it was asked to stop ${stopping === "now" ? "at once" : "after its running steps"}`;
+  const { silent, tookBack } = status;
+  const none =
+    silent === undefined
+      ? "no runner is running on this OFS_HOME; start one with: ofs start\n"
+      : `the runner (pid ${silent.pid}) has not reported since ${silent.since}, but its process is there: the machine slept, or it hangs; no other starts beside it\n`;
   const runner = alive
     ? `runner online (pid ${pid}${versionText(version)}, since ${startedAt}): ${running} task${running === 1 ? "" : "s"} running${asked}\n`
-    : "no runner is running on this OFS_HOME; start one with: ofs start\n";
+    : none;
+  const back =
+    tookBack === undefined
+      ? ""
+      : `it starts steps again since ${tookBack.at}: the runner that took over from it (pid ${tookBack.pid}${versionText(tookBack.version)}) died\n`;
   const old = status.handingOver.map(
     (one) =>
-      `handing over, ${one.steps} step${one.steps === 1 ? "" : "s"} left: the runner before it (pid ${one.pid}${versionText(one.version)}) ends them, starts no other, and exits\n`,
+      `handing over, ${one.steps} step${one.steps === 1 ? "" : "s"} left: the runner before it (pid ${one.pid}${versionText(one.version)}) ends them, starts no other, and exits${one.silent === true ? "; it has not reported for a while" : ""}\n`,
   );
-  return [runner, ...old].join("");
+  return [runner, back, ...old].join("");
 }
 
 export function statusAction(context: CliContext, opts: StatusFlags): void {
