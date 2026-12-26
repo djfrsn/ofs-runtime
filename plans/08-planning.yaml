@@ -23,6 +23,7 @@ groups:
     title: 'Queue page: a task''s details in place, editable; drafts shown'
     after:
     - X-queue-store
+    dropped: true
   - key: X-queue-order
     title: 'Queue page: order, connections, lanes and Backlog by drag and menu'
     after:
