@@ -94,6 +94,9 @@ export type ConversationEntry = EntryBase &
     | { type: "todo"; list: Kept }
   );
 
+/** What the calls of a running turn that have not ended wrote last, by their place among its calls, from 1. */
+export type NewestOutput = ReadonlyMap<number, string>;
+
 /** Where a driver puts the contents of a turn while it runs. */
 export interface ResultSink {
   /** Undefined when it could not be written. Never throws. */

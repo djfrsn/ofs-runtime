@@ -344,6 +344,17 @@ const many = (id: string): [string, object][] => [
   ],
 ];
 
+/** The visit with its conversation open, ended or under way, with these answers over its own. */
+export const talkState = (
+  name: string,
+  live: boolean,
+  answers: [string, object][],
+): PageState =>
+  state(name, live ? RUNNING : MANY, "?stage=4&conversation=open", [
+    ...(live ? running("t-depth2") : many("t-depth3")),
+    ...answers,
+  ]);
+
 /** Each state with its id in the address of the workbench. */
 export const VISIT_STATES: readonly (readonly [string, PageState])[] = [
   [
@@ -469,22 +480,9 @@ export const VISIT_STATES: readonly (readonly [string, PageState])[] = [
       ...activityOf("t-depth5", 4, longEvents),
     ]),
   ],
-  [
-    "visit-talk",
-    state(
-      "A visit with its conversation open",
-      MANY,
-      "?stage=4&conversation=open",
-      many("t-depth3"),
-    ),
-  ],
+  ["visit-talk", talkState("A visit with its conversation open", false, [])],
   [
     "visit-talk-running",
-    state(
-      "A running visit with its conversation open",
-      RUNNING,
-      "?stage=4&conversation=open",
-      running("t-depth2"),
-    ),
+    talkState("A running visit with its conversation open", true, []),
   ],
 ];

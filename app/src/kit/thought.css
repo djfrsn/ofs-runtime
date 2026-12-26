@@ -1,0 +1,40 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/thought.css";
+
+.ofs-thought {
+  display: flex;
+  align-items: flex-start;
+  padding: var(--ofs-pad-thought);
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-thought-mark {
+  display: inline-flex;
+  width: var(--ofs-size-thought-mark);
+  height: var(--ofs-size-thought-mark);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-thought-mark > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+}
+
+.ofs-thought-words {
+  min-width: 0;
+  max-width: var(--ofs-size-thought-most);
+  flex: 1;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+}
+
+.ofs-thought-time {
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  margin-inline-start: auto;
+}

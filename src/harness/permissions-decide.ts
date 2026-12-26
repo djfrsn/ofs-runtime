@@ -133,13 +133,20 @@ export function evaluatePermission(
       if (refused === undefined) continue;
       reason = namingTarget(reason, refused);
     } else if (!matched) continue;
-    if (rule.action === "deny") return { action: "deny", reason, rule: index };
-    allow ??= { action: "allow", reason, rule: index };
+    const decision: PermissionDecision = {
+      action: rule.action,
+      reason,
+      rule: index,
+    };
+    if (rule.from !== undefined) decision.from = rule.from;
+    if (rule.action === "deny") return decision;
+    allow ??= decision;
   }
-  return (
-    allow ?? {
-      action: policy.default,
-      reason: `no rule matched; default is ${policy.default}`,
-    }
-  );
+  if (allow !== undefined) return allow;
+  const byDefault: PermissionDecision = {
+    action: policy.default,
+    reason: `no rule matched; default is ${policy.default}`,
+  };
+  if (policy.defaultFrom !== undefined) byDefault.from = policy.defaultFrom;
+  return byDefault;
 }

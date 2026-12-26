@@ -17,6 +17,7 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `tool-call.ts` | What a tool call says of itself: its command, the tool's name, the paths it names. |
 | `conversation.ts` | Collects what came back in a turn: each call's input and result, the thinking and the to-do list ([below](#what-came-back)). |
 | `result-content.ts` | What an agent's report of a finished call says came back, and of what kind it is. |
+| `live-tail.ts` | What a command that still runs wrote last ([below](#while-a-command-runs)). |
 | `cut-text.ts` | Cuts a large text, and keeps its errors. |
 | `secret-text.ts` | Takes secrets out of a text, and says which files are secret. |
 | `secret-values.ts` | Takes out the values that stand behind a name such as `password`. |
@@ -614,6 +615,19 @@ sent only `two`, in two turns of two, and nothing says that a part is missing. W
 first line came. A command that is still running when its turn ends is recorded with what it wrote until
 then, and no exit code.
 
+#### While a command runs
+
+What a command writes is also held while it runs, so that the control room can show the newest of
+it (`live-tail.ts`). It comes only from an agent that sends the `_meta` fields above before the
+call ends: of the adapters here that is Codex. Of any other the page says that the call runs and for how long.
+
+- The last 8 whole lines are given, each cut at 400 characters. A line that is not ended yet is not
+  given, since a secret in it could not be found.
+- Secrets are replaced as in a result. Nothing is given of a call that names a secret file, nor once a
+  private key began in what it wrote.
+- It is written with the running turn ([events.md](events.md#the-turn-a-runner-is-running-now)) and
+  goes with it. The result is kept from the whole of what was written, not from this.
+
 **Asking for the thinking.** Codex, OpenCode and Antigravity send what they give unasked. Claude Code
 sends its thinking without the text, so the preset `claude-code` sets
 `CLAUDE_CODE_THINKING_DISPLAY: summarized` for its adapter, which asks for the text and leaves the choice of when to think
@@ -777,7 +791,9 @@ machine config's override and reports invalid shapes or regexes as diagnostics. 
 answers with a one-time option only (`allow_once`, `reject_once`): an "always" answer would
 make the agent skip later requests. Every answer is recorded in `ToolCallRecord.permission`
 and reported as a `permission` event, with its reason (`permissionReason`) and what decided
-(`permissionRule`): `policy:<n>`, the n-th rule of the policy in force counted from 1 (the default
+(`permissionRule`). The record of the call also keeps whose that rule or default is
+(`permissionFrom`): `factory` for the factory's `x-ofs.permissions`, `machine` for the machine's
+`config.yaml`, and `runtime` for the default policy and the rules of the turn; the event does not have it. What decided is `policy:<n>`, the n-th rule of the policy in force counted from 1 (the default
 policy's rules come first unless an override replaced them); `turn`, a rule of
 [the kind of the turn](#the-kind-of-the-turn); or `saved-output`
 ([below](#output-the-harness-saved)). There is none when the policy's default decided, or when a

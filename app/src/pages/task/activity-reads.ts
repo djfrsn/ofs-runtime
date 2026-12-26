@@ -16,7 +16,7 @@ import {
   under,
 } from "./depth-reads.ts";
 
-const Call = z.object({
+export const Call = z.object({
   turn: z.number(),
   n: z.number(),
   kind: z.string(),
@@ -24,6 +24,8 @@ const Call = z.object({
   command: text,
   decision: z.enum(["allowed", "denied"]).optional().catch(undefined),
   reason: text,
+  from: z.enum(["runtime", "machine", "factory"]).optional().catch(undefined),
+  output: text,
   status: text,
   at: text,
   endedAt: text,
@@ -31,7 +33,7 @@ const Call = z.object({
 });
 export type CallData = z.infer<typeof Call>;
 
-const Turn = z.object({
+export const Turn = z.object({
   seq: z.number(),
   n: z.number(),
   events: z.array(z.string()),

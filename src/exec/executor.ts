@@ -4400,7 +4400,7 @@ export class Executor {
     // test's, and recording a turn must move nothing in the task's log.
     const live = this.liveTurn(rs, sessionKey, appended);
     live.start(messages.map((m) => m.id));
-    request.onToolCalls = (calls) => live.update(calls);
+    request.onToolCalls = (calls, newest) => live.update(calls, newest);
     // A session the turn opens is recorded as it opens, with what its agent reported for it, so a
     // turn that fails after that still leaves the level (405).
     request.onSession = (opened, configured) => {

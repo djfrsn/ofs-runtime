@@ -3,6 +3,7 @@ import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
 } from "@agentclientprotocol/sdk";
+import type { PolicyOwner } from "../model/permission-record.js";
 import { decidingRule, type PermissionDecision } from "./permissions.js";
 
 /** What is recorded of an answered request. */
@@ -11,6 +12,8 @@ export interface RecordedAnswer {
   reason: string;
   /** The rule that decided (`decidingRule`); absent when none did. */
   rule?: string;
+  /** Whose rule or default decided. */
+  from?: PolicyOwner;
 }
 
 interface PermissionAnswer extends RecordedAnswer {
@@ -48,6 +51,7 @@ function answer(
   const answered: PermissionAnswer = {
     decision: recorded,
     reason: decision.reason,
+    from: decision.from ?? "runtime",
     response: {
       outcome:
         optionId === undefined

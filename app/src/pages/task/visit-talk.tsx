@@ -1,13 +1,13 @@
 /**
  * The conversation of a visit, opened in place on its page: turn by turn what the agent was sent,
- * each thing it did and what it said at the end, as the log has them. The address says whether it
- * is open. What was sent and said is in the log once a turn has ended; until then its calls are.
+ * each thing it did with what came back (`talk-entry.tsx`), what it thought and what it said at the
+ * end. The address says whether it is open. All of that is recorded once a turn has ended; until
+ * then its calls are, and what a running one wrote last.
  */
-import { useQueries } from "@tanstack/react-query";
-import { createElement, Fragment, type ReactNode, useState } from "react";
-import type { Word } from "../../kit/activity.tsx";
+import { useQuery } from "@tanstack/react-query";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { stageName } from "../../kit/stage-words.ts";
 import {
-  AgentDid,
   AgentSaid,
   SaidToAgent,
   TalkCard,
@@ -15,17 +15,15 @@ import {
   TalkNote,
 } from "../../kit/talk.tsx";
 import { Markdown } from "../../markdown.tsx";
-import { useClockTime } from "../../shell/clock.ts";
 import { useServices } from "../../shell/services.ts";
-import { type CallData, callsQuery } from "./activity-reads.ts";
-import { callWords } from "./call-words.ts";
 import { plural } from "./event-parts.ts";
 import { useConversation } from "./place.ts";
 import type { TaskData } from "./reads.ts";
-import { useVisitUnits } from "./visit-data.ts";
+import { newChoices, TalkChoices } from "./talk-choices.ts";
+import { RowEntry } from "./talk-entry.tsx";
+import { conversationQuery, type TalkTurnData } from "./talk-reads.ts";
+import { newestFailed, type Row, rowsOf } from "./talk-rows.ts";
 import { useEventText } from "./visit-reads.ts";
-import { stageName } from "../../kit/stage-words.ts";
-import { between, durationText } from "./words.ts";
 
 interface Entry {
   readonly id: string;
@@ -71,127 +69,46 @@ function TurnText(props: {
   );
 }
 
-const wordOf = (word: Word): ReactNode =>
-  "code" in word ? <code>{word.code}</code> : Object.values(word).join("");
-
-function Call({ call }: { readonly call: CallData }) {
-  const { icon, words, denied, what, took } = callWords(call);
-  if (denied)
-    return (
-      <AgentDid icon="lock" tone="denied" title={what}>
-        Not allowed: <code>{what}</code>
-        {call.reason !== undefined && ` · ${call.reason}`}
-      </AgentDid>
-    );
-  return (
-    <AgentDid icon={icon} title={what} end={took}>
-      {createElement(Fragment, undefined, ...words.map(wordOf))}
-    </AgentDid>
-  );
-}
-
-/** The call that is under way, and for how long it has been. */
-function CallNow({
-  call,
-  now,
-}: {
-  readonly call: CallData;
-  readonly now: string;
-}) {
-  const clock = useClockTime(now);
-  const { icon, what } = callWords(call);
-  return (
-    <AgentDid
-      icon={icon}
-      tone="now"
-      title={what}
-      end={
-        call.at === undefined
-          ? undefined
-          : durationText(between(call.at, clock))
-      }
-    >
-      Running <code>{what}</code>
-    </AgentDid>
-  );
-}
-
-/** The turns of the visit with the calls of each, or why there are none. */
-function useTalk(task: TaskData, n: number) {
-  const { ask } = useServices();
-  const { units, failed, read } = useVisitUnits(task, n, "turns", true);
-  const turns = units.flatMap((unit) => ("turn" in unit ? [unit.turn] : []));
-  const calls = useQueries({
-    queries: turns.map((turn) => ({
-      ...callsQuery(ask, { factory: task.factory.id, task: task.id }, n, {
-        turn: turn.seq,
-        from: 0,
-        to: turn.calls,
-      }),
-      enabled: turn.calls > 0,
-      // The calls that are listed stay while more of the same turn are read.
-      placeholderData: (
-        before: { calls: CallData[]; of: number } | null | undefined,
-      ) => (before?.calls[0]?.turn === turn.seq ? before : undefined),
-    })),
-  });
-  return {
-    turns: turns.map((turn, at) => ({ turn, read: calls[at] })),
-    note: failed
-      ? "The conversation cannot be read."
-      : read === undefined
-        ? "Loading the conversation…"
-        : undefined,
-  };
-}
-
-type OneTurn = ReturnType<typeof useTalk>["turns"][number];
-
-/** What is said in the place of calls that are not listed. */
-function aboutCalls({ turn, read }: OneTurn): string | undefined {
-  if (turn.calls === 0) return undefined;
-  const [first] = read?.data?.calls ?? [];
-  if (first !== undefined)
-    return first.n === 1
-      ? undefined
-      : `${plural(first.n - 1, "tool call")} before these are not listed.`;
-  return read?.isError === true || read?.data === null
-    ? `${plural(turn.calls, "tool call")}, which cannot be read.`
-    : "Loading the tool calls…";
-}
-
 /** The entries of one turn, oldest first. */
 function entriesOf(
-  task: TaskData,
-  { turn, read }: OneTurn,
-  now: string,
-  live: boolean,
+  one: TalkTurnData,
+  rows: readonly Row[],
+  how: {
+    readonly task: string;
+    readonly newest: string | undefined;
+    readonly now: string;
+  },
 ): Entry[] {
+  const { turn } = one;
+  const { task, newest, now } = how;
   const id = `turn-${turn.seq}`;
   const text = (event: string, part: "prompt" | "reply"): Entry => ({
     id: `${id}/${part}`,
-    drawn: <TurnText task={task.id} event={event} part={part} />,
+    drawn: <TurnText task={task} event={event} part={part} />,
   });
-  // The texts of a turn are in the event that ends it.
+  // The texts of a turn are in the event that ends it, and so is what came back in it.
   const ended = turn.endedAt === undefined ? undefined : turn.events.at(-1);
-  const calls = read?.data?.calls ?? [];
-  const said = aboutCalls({ turn, read });
-  // The call that is under way is the last of a turn that is.
-  const newest = live && turn.running ? calls.at(-1) : undefined;
-  const underWay = newest?.endedAt === undefined ? newest : undefined;
+  const waits =
+    turn.running &&
+    rows.some(
+      (row) =>
+        row.row === "run" || (row.row === "call" && row.stand === "done"),
+    );
   return [
     ...(ended === undefined ? [] : [text(ended, "prompt")]),
-    ...(said === undefined
-      ? []
-      : [{ id: `${id}/note`, drawn: <TalkNote text={said} /> }]),
-    ...calls.map((call) => ({
-      id: `${id}/${call.n}`,
-      drawn:
-        call === underWay ? (
-          <CallNow call={call} now={now} />
-        ) : (
-          <Call call={call} />
-        ),
+    ...(waits
+      ? [
+          {
+            id: `${id}/note`,
+            drawn: (
+              <TalkNote text="What came back is shown once this turn has ended." />
+            ),
+          },
+        ]
+      : []),
+    ...rows.map((row) => ({
+      id: row.id,
+      drawn: <RowEntry row={row} newest={newest} now={now} />,
     })),
     ...(ended === undefined ? [] : [text(ended, "reply")]),
   ];
@@ -205,21 +122,44 @@ function Entries(props: {
   readonly now: string;
 }) {
   const { task, n, now } = props;
-  const { turns, note } = useTalk(task, n);
+  const { ask } = useServices();
+  const read = useQuery(
+    conversationQuery(ask, { factory: task.factory.id, task: task.id }, n),
+  );
   // As it was opened: a stage that ends while its end is read does not go back to its start.
   const [follows] = useState(props.live);
-  const entries = turns.flatMap((one) => entriesOf(task, one, now, props.live));
+  const [choices] = useState(newChoices);
+  const turns = useMemo(
+    () =>
+      (read.data?.turns ?? []).map((one) => ({
+        one,
+        rows: rowsOf(task.id, one, props.live),
+      })),
+    [read.data, task.id, props.live],
+  );
+  const newest = newestFailed(turns.flatMap(({ rows }) => rows));
+  const entries = turns.flatMap(({ one, rows }) =>
+    entriesOf(one, rows, { task: task.id, newest, now }),
+  );
+  const note =
+    read.isError || read.data === null
+      ? "The conversation cannot be read."
+      : read.data === undefined
+        ? "Loading the conversation…"
+        : undefined;
   return (
-    <TalkEntries
-      label={props.label}
-      follows={follows}
-      ids={entries.map(({ id }) => id)}
-    >
-      {note !== undefined && <TalkNote text={note} />}
-      {entries.map(({ id, drawn }) => (
-        <Fragment key={id}>{drawn}</Fragment>
-      ))}
-    </TalkEntries>
+    <TalkChoices value={choices}>
+      <TalkEntries
+        label={props.label}
+        follows={follows}
+        ids={entries.map(({ id }) => id)}
+      >
+        {note !== undefined && <TalkNote text={note} />}
+        {entries.map(({ id, drawn }) => (
+          <Fragment key={id}>{drawn}</Fragment>
+        ))}
+      </TalkEntries>
+    </TalkChoices>
   );
 }
 

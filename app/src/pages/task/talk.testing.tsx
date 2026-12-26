@@ -1,0 +1,188 @@
+/**
+ * A conversation over the made-up server, for the tests of its entries: opened, read by the words of
+ * its rows, and changed while it is open. It is for tests with fake timers.
+ */
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { vi } from "vitest";
+import type { ConversationTurnView } from "../../../../src/ui/server/api/conversation-types.ts";
+import { seededServer } from "../../shell/seed.ts";
+import { Shell } from "../../shell/shell.tsx";
+
+/** Everything is in sight at once: the page's tests have no layout. */
+export class InSight
+  implements Pick<IntersectionObserver, "observe" | "disconnect">
+{
+  private readonly tell: IntersectionObserverCallback;
+  constructor(tell: IntersectionObserverCallback) {
+    this.tell = tell;
+  }
+  observe(target: Element) {
+    const area = target.getBoundingClientRect();
+    const entry: IntersectionObserverEntry = {
+      target,
+      isIntersecting: true,
+      intersectionRatio: 1,
+      boundingClientRect: area,
+      intersectionRect: area,
+      rootBounds: null,
+      time: 0,
+    };
+    this.tell([entry], new IntersectionObserver(this.tell));
+  }
+  disconnect() {}
+}
+
+/** The streams of the page that is open. */
+let streams: EventTarget[] = [];
+
+export const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+/** Opens a made-up state and gives the paths it asked for. `first` stands before its own answers. */
+export async function open(
+  state: string,
+  first: ReadonlyMap<string, () => Response> = new Map(),
+) {
+  const server = seededServer(`task/${state}`);
+  if (server === undefined) throw new Error(`no state ${state}`);
+  const { services } = server;
+  const asked: string[] = [];
+  streams = [];
+  const ask = (path: string) => {
+    asked.push(path);
+    const mine = first.get(path);
+    return mine === undefined ? services.ask(path) : Promise.resolve(mine());
+  };
+  const openStream = () => {
+    const stream = services.openStream();
+    streams.push(stream);
+    return stream;
+  };
+  render(<Shell services={{ ...services, ask, openStream }} />);
+  await act(() => import("./task.tsx"));
+  await act(() => import("./visit.tsx"));
+  await pass();
+  await pass();
+  await pass();
+  return asked;
+}
+
+/** Opens a conversation that `now` gives; `tell` says that it changed, as the server does. */
+export async function openLive(now: () => ConversationTurnView) {
+  await open("visit-talk-kinds", new Map([[PATH, () => replyOf(now())()]]));
+  const [, factoryId = "", , taskId = ""] =
+    seededServer("task/visit-talk-kinds")
+      ?.services.addresses.current()
+      .split(/[/?]/) ?? [];
+  const data = JSON.stringify({ factoryId, taskId });
+  const tell = async () => {
+    for (const stream of streams)
+      stream.dispatchEvent(new MessageEvent("turn", { data }));
+    await pass();
+    await pass();
+  };
+  return { tell };
+}
+
+export const talk = () =>
+  within(screen.getByRole("region", { name: /^Conversation of/ }));
+
+/** The row that says this, with everything that is in it. */
+export function row(words: string): HTMLElement {
+  const said = talk()
+    .getAllByRole("listitem")
+    .filter((item) =>
+      item.querySelector(".ofs-entry-words")?.textContent.includes(words),
+    );
+  const [first] = said;
+  if (first === undefined) throw new Error(`no row says ${words}`);
+  return first;
+}
+export const line = (words: string) =>
+  row(words).querySelector(".ofs-entry-line")?.textContent;
+export const body = (words: string) =>
+  [...row(words).children].find((one) => one.className === "ofs-entry-body");
+export const opener = (words: string) => row(words).querySelector("button");
+
+export async function press(words: string): Promise<Element> {
+  const button = opener(words);
+  if (button === null) throw new Error(`${words} does not open`);
+  fireEvent.click(button);
+  await pass();
+  await pass();
+  const shown = body(words);
+  if (shown === undefined) throw new Error(`${words} did not open`);
+  return shown;
+}
+
+export async function json(words: string): Promise<string> {
+  const [button] = within(row(words)).getAllByRole("button", {
+    name: /^View JSON/,
+  });
+  if (button === undefined) throw new Error("no JSON is offered");
+  fireEvent.click(button);
+  await pass();
+  await pass();
+  return body(words)?.textContent ?? "";
+}
+
+export const PATH = "/api/task/t-depth3/visit/4/conversation";
+type Entries = ConversationTurnView["entries"];
+
+/** The answer of the server with one turn, which has ended unless it says otherwise. */
+export const turnOf = (
+  entries: Entries,
+  running = false,
+): ConversationTurnView => ({
+  turn: {
+    seq: 5,
+    n: 1,
+    events: running ? ["e-one"] : ["e-one", "e-two"],
+    kind: "stage",
+    attempt: 1,
+    startedAt: "2026-01-15T10:00:00.000Z",
+    ...(!running && { endedAt: "2026-01-15T10:05:00.000Z" }),
+    running,
+    calls: entries.length,
+  },
+  ...(!running && { event: "e-two" }),
+  entries,
+});
+
+export const replyOf = (turn: ConversationTurnView) => () =>
+  new Response(JSON.stringify({ turns: [turn] }));
+
+export const contentAt = (id: number) =>
+  `/api/task/t-depth3/conversation/e-two/${id}?limit=1000000`;
+
+/** A call that has ended; with `kind` what came back is content 10 times its number. */
+export const callOf = (
+  n: number,
+  how: { kind: string; title: string; came?: "matches" | "list" | "output" },
+): Entries[number] => ({
+  type: "call",
+  n,
+  call: {
+    turn: 5,
+    n,
+    kind: how.kind,
+    title: how.title,
+    status: "completed",
+    at: `2026-01-15T10:00:0${n}.000Z`,
+    endedAt: `2026-01-15T10:00:0${n}.500Z`,
+  },
+  ...(how.came !== undefined && {
+    result: { kind: how.came, parts: [{ id: n * 10, size: 9 }] },
+  }),
+});
+
+export const thought = (id: number, of?: number): Entries[number] => ({
+  type: "thinking",
+  text: { id, size: 5 },
+  ...(of !== undefined && { of }),
+});
+
+/** Whether the row that says this shows JSON. */
+export const showsJson = (words: string) =>
+  row(words)
+    .querySelector('[aria-label^="View JSON"]')
+    ?.getAttribute("aria-pressed");

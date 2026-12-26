@@ -204,6 +204,7 @@ export class FakeAgent implements AgentDriver {
       title: query.title,
       permission: decision.action === "allow" ? "allowed" : "denied",
       permissionReason: decision.reason,
+      permissionFrom: decision.from ?? "runtime",
     };
     const rule = decidingRule(decision);
     if (rule !== undefined) call.permissionRule = rule;

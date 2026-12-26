@@ -1,0 +1,14 @@
+/* Layer 3, for one part: what `kit/entry-row.css` alone uses, a line of an agent's conversation. */
+:root {
+  --ofs-size-entry-line: 36px;
+  --ofs-pad-entry-line: 4px 8px;
+  --ofs-size-entry-tile: 24px;
+  --ofs-size-entry-act: 28px;
+  --ofs-pad-entry-acts: 6px;
+  /* What opened stands under the words of its line: after the mark. */
+  --ofs-pad-entry-body: 2px 8px 12px 42px;
+  --ofs-pad-entry-body-phone: 2px 0 10px 8px;
+  /* On a phone the words keep more than half of the line. */
+  --ofs-size-entry-end-phone: 45%;
+  --ofs-pad-entry-list: 4px 14px;
+}

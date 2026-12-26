@@ -8,6 +8,8 @@
  * Layers import these types and nothing else from each other where possible. This file imports
  * types only (`test/improve/imports.test.ts`), so its few values, the turn limits below, are pure.
  */
+import type { ToolCallRecord, ToolCallsListener } from "./tool-call.js";
+export type { ToolCallRecord } from "./tool-call.js";
 import type { Steer, Steered } from "./steer.js";
 import type { ConversationEntry, ResultSink } from "./conversation.js";
 
@@ -347,37 +349,15 @@ export interface TurnRequest {
   limits?: TurnLimits;
   signal?: AbortSignal;
   /**
-   * Called when a call of the running turn is first reported or ends, with every call so far. The
-   * executor records them for `ofs show <task> --times` (394); omitted, only the turn's end is.
+   * Called when a call of the running turn is first reported, writes or ends, with every call so far, for
+   * `ofs show <task> --times` (394) and the task page; omitted, only the turn's end is recorded.
    */
-  onToolCalls?: (calls: readonly ToolCallRecord[]) => void;
+  onToolCalls?: ToolCallsListener;
   /** The driver opened or loaded the turn's session, before the prompt; `configured` false: its settings failed (405). */
   onSession?: (opened: OpenedSession, configured: boolean) => void;
   results?: ResultSink; // where the driver puts what came back in the turn; omitted, none is kept
   /** Called once, when the prompt is with an agent that takes a message during a turn (docs/harness.md). */
   onSteerable?: (steer: Steer) => void;
-}
-
-export interface ToolCallRecord {
-  /** ACP tool kind when known: read, edit, delete, move, search, execute, think, fetch, other. */
-  kind: string;
-  title: string;
-  /** For `execute`: the command line, when the adapter reports it. */
-  command?: string;
-  /** What the runtime's permission policy answered, when the agent asked. */
-  permission?: "allowed" | "denied";
-  /** Why, and what decided (`decidingRule` in `src/harness/permissions.ts`) unless a default did. */
-  permissionReason?: string;
-  permissionRule?: string;
-  status?: string;
-  /** When the driver first heard of the call, ISO 8601; absent in turns stored before times were recorded (docs/harness.md). */
-  startedAt?: string;
-  /** When its agent said that a call it had announced as `pending` runs; absent when it never told the two apart. */
-  begunAt?: string;
-  /** When the call first reached a final status (`completed` or `failed`); absent when it never did. */
-  endedAt?: string;
-  /** When the permission policy answered the agent's request for this call. */
-  permissionAt?: string;
 }
 
 /**

@@ -1,13 +1,14 @@
 /**
  * The conversation with an agent on the page of a stage: one row that opens it in place and closes
  * it again, and under the row an area of its own height that scrolls. What was said to the agent is
- * a bubble, what it said is text, and each thing it did is one line.
+ * a bubble and what it said is text; what it did is in `entry-row.tsx`, what it thought in
+ * `thought.tsx`.
  */
 import { type ReactNode, useId } from "react";
 import { AgentText } from "./agent-text.tsx";
 import { FollowWindow, ScrollWindow } from "./follow-window.tsx";
 import { MessageBubble } from "./message.tsx";
-import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { RecordIcon } from "./record-icon.tsx";
 import "./talk.css";
 
 export function TalkCard(props: {
@@ -89,29 +90,6 @@ export const AgentSaid = (props: { readonly children: ReactNode }) => (
   <li className="ofs-talk-answer">
     <span className="kit-spoken">The agent said: </span>
     <AgentText>{props.children}</AgentText>
-  </li>
-);
-
-/** One thing the agent did: read a file, ran a command. */
-export const AgentDid = (props: {
-  readonly icon: RecordIconName;
-  /** `now` is under way, `denied` was not allowed. */
-  readonly tone?: "plain" | "now" | "denied" | undefined;
-  /** The whole of it, for a line that is cut. */
-  readonly title: string;
-  readonly end?: string | undefined;
-  readonly children: ReactNode;
-}) => (
-  <li className="ofs-talk-did" data-tone={props.tone}>
-    <span className="ofs-talk-tile">
-      <RecordIcon name={props.icon} />
-    </span>
-    <span className="ofs-talk-words" title={props.title}>
-      {props.children}
-    </span>
-    {props.end !== undefined && (
-      <span className="ofs-talk-end">{props.end}</span>
-    )}
   </li>
 );
 

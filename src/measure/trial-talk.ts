@@ -67,9 +67,9 @@ export class TrialTalk implements AgentDriver {
     try {
       const result = await this.driver.runTurn({
         ...request,
-        onToolCalls: (calls) => {
+        onToolCalls: (calls, newest) => {
           turn.toolCalls = [...calls];
-          request.onToolCalls?.(calls);
+          request.onToolCalls?.(calls, newest);
         },
       });
       turn.reply = result.text;

@@ -1,10 +1,10 @@
 /** What happened in a visit, as the page lists it (`GET /api/task/<id>/visit/<n>/activity`). */
 import { get } from "node:http";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { Store } from "../../src/exec/store.js";
-import type { ToolCallRecord } from "../../src/model/types.js";
+import { type LiveToolCall, Store } from "../../src/exec/store.js";
 import { FIXTURE_NOW } from "../../src/ui/fixture/make-fixture-home.js";
 import type { TaskCourseResponse } from "../../src/ui/server/api/course-types.js";
+import type { ConversationResponse } from "../../src/ui/server/api/conversation-types.js";
 import type {
   ActivityUnit,
   TaskVisitResponse,
@@ -62,7 +62,7 @@ function said(unit: ActivityUnit): string {
 }
 
 /** Another runner takes the turn the log holds open, and records these calls of it. */
-function running(toolCalls: ToolCallRecord[]): void {
+function running(toolCalls: LiveToolCall[]): void {
   store((s) => {
     const turn = s.events(task).findLast((e) => e.type === "turn.started");
     expect(s.acquireLease(task, RUNNER, HOUR).ok).toBe(true);
@@ -79,7 +79,7 @@ function running(toolCalls: ToolCallRecord[]): void {
   });
 }
 
-const call = (at: number, more: Partial<ToolCallRecord> = {}) => ({
+const call = (at: number, more: Partial<LiveToolCall> = {}) => ({
   kind: "execute",
   title: `step ${at}`,
   command: `step ${at}`,
@@ -123,9 +123,15 @@ it("gives the start and the newest calls of a running turn, and the middle when 
     call(39, {
       permission: "denied",
       permissionReason: "no new packages without a person",
+      permissionFrom: "factory",
       status: "failed",
     }),
-    { kind: "read", title: "Read a.ts", startedAt: "2026-12-01T10:00:06.000Z" },
+    {
+      kind: "read",
+      title: "Read a.ts",
+      startedAt: "2026-12-01T10:00:06.000Z",
+      output: "12 of 40",
+    },
   ]);
   const answer = await read();
   expect(answer.live).toBe(true);
@@ -166,7 +172,20 @@ it("gives the start and the newest calls of a running turn, and the middle when 
   expect(open.end).toEqual(answer.end);
   // A denied call says why, and one that was allowed carries no reason.
   expect(answer.end[4]).toMatchObject({
-    call: { n: 39, reason: "no new packages without a person" },
+    call: {
+      n: 39,
+      reason: "no new packages without a person",
+      from: "factory",
+    },
+  });
+  // The call that runs has what it wrote last, here and in the conversation.
+  expect(answer.end[5]).toMatchObject({ call: { n: 40, output: "12 of 40" } });
+  const { turns } = await json<ConversationResponse>(
+    ui.server.port,
+    under(`${visit}/conversation`),
+  );
+  expect(turns.at(-1)?.entries.at(-1)).toMatchObject({
+    call: { n: 40, output: "12 of 40" },
   });
   expect(answer.end[3]).not.toHaveProperty("call.reason");
   // The card over the list counts the running turn's requests too, and lists the denied one.
@@ -243,6 +262,8 @@ it("keeps the calls a killed runner recorded, as no running turn", async () => {
   const answer = await read();
   expect(answer.live).toBe(false);
   expect(answer.start.map(said)[1]).toBe("turn 1, 40 calls");
+  // Nothing runs any more, so nothing is the newest output.
+  expect(answer.end.at(-1)).not.toHaveProperty("call.output");
 });
 
 it("lists each call once when the turn has ended, each that was asked for with its event", async () => {

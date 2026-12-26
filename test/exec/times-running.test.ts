@@ -360,6 +360,35 @@ describe("LiveTurnWriter", () => {
     expect(store.cleared).toEqual(["t-1/t-1:builder/runner-a.1"]);
   });
 
+  it("keeps what a running command wrote last, as it is at each write, until the call ends", () => {
+    const store = sink();
+    const timers = flushes();
+    const clock = { at: NOW };
+    const writer = new LiveTurnWriter(store, id, {
+      now: () => clock.at,
+      everyMs: 2000,
+      schedule: timers.schedule,
+    });
+    writer.start();
+    let newest = new Map([[1, "1 of 40"]]);
+    clock.at += 2000;
+    writer.update([running("npm test")], () => newest);
+    expect(store.writes.at(-1)?.toolCalls).toMatchObject([
+      { command: "npm test", output: "1 of 40" },
+    ]);
+    // More comes inside the interval: it is written at its end, as it is then.
+    writer.update([running("npm test")], () => newest);
+    newest = new Map([[1, "9 of 40"]]);
+    clock.at += 2000;
+    timers.runDue();
+    expect(store.writes.at(-1)?.toolCalls).toMatchObject([
+      { output: "9 of 40" },
+    ]);
+    clock.at += 2000;
+    writer.update([call("npm test", 0, 30)], () => new Map());
+    expect(store.writes.at(-1)?.toolCalls[0]).not.toHaveProperty("output");
+  });
+
   it("tries again when a write did not happen, by itself and at the next tool call", () => {
     const store = sink();
     const timers = flushes();

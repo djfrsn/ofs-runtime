@@ -9,8 +9,4 @@
   --ofs-size-talk-most-phone: 70vh;
   --ofs-pad-talk-area: 14px 18px 10px;
   --ofs-pad-talk-area-phone: 10px 12px;
-  /* A line for each thing the agent did, with its tile. */
-  --ofs-size-talk-did: 36px;
-  --ofs-pad-talk-did: 6px;
-  --ofs-size-talk-tile: 24px;
 }

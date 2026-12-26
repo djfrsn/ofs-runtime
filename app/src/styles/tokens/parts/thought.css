@@ -1,0 +1,7 @@
+/* Layer 3, for one part: what `kit/thought.css` alone uses. */
+:root {
+  --ofs-pad-thought: 6px 8px;
+  --ofs-size-thought-mark: 24px;
+  /* As wide as is easy to read. */
+  --ofs-size-thought-most: 70ch;
+}

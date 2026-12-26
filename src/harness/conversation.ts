@@ -10,11 +10,13 @@ import type {
   CallResult,
   ConversationEntry,
   Kept,
+  NewestOutput,
   NotKept,
   ResultSink,
 } from "../model/conversation.js";
 import { isObject, isString } from "../load/json.js";
 import { cutText } from "./cut-text.js";
+import { LiveTail } from "./live-tail.js";
 import {
   cameBack,
   type CamePart,
@@ -70,6 +72,8 @@ interface Call {
   shown?: Reported["content"];
   /** What its command's terminal said, piece by piece, and is not written yet. */
   terminal?: { wrote: string[]; exitCode?: number };
+  /** The end of that, while the call runs. */
+  tail?: LiveTail;
 }
 
 /** Where and of whom an update is. */
@@ -170,8 +174,8 @@ export class TurnConversation {
     });
   }
 
-  /** One report of a call. */
-  call(id: string, tool: ToolInfo, at: string): void {
+  /** One report of a call; whether it has something new for `newest`. */
+  call(id: string, tool: ToolInfo, at: string): boolean {
     this.endThought();
     const moment = { at, parent: parentCallId(tool) };
     const call = this.calls.get(id) ?? this.begin(id, moment);
@@ -184,6 +188,20 @@ export class TurnConversation {
     this.noteFiles(call, tool);
     this.hearResult(call, tool);
     if (call.ended) this.write(call);
+    return !call.ended && terminalReport(tool)?.wrote !== undefined;
+  }
+
+  /** What the calls that have not ended wrote last. */
+  newest(): NewestOutput {
+    const newest = new Map<number, string>();
+    for (const { entry, ended, secret, tail } of this.calls.values()) {
+      if (ended || secret) continue;
+      const text = tail?.newest((one) =>
+        withoutSecretMatches(this.options.hide(one)),
+      );
+      if (text !== undefined) newest.set(entry.n, text);
+    }
+    return newest;
   }
 
   /**
@@ -218,7 +236,11 @@ export class TurnConversation {
     )
       return;
     call.terminal ??= { wrote: [] };
-    if (said.wrote !== undefined) call.terminal.wrote.push(said.wrote);
+    if (said.wrote !== undefined) {
+      call.terminal.wrote.push(said.wrote);
+      call.tail ??= new LiveTail();
+      call.tail.add(said.wrote);
+    }
     if (said.exitCode !== undefined) call.terminal.exitCode = said.exitCode;
   }
 
@@ -301,6 +323,7 @@ export class TurnConversation {
     delete call.input;
     delete call.came;
     delete call.terminal;
+    delete call.tail;
     const given = input == null ? "{}" : this.json(input);
     if (given !== "{}") {
       if (entry.input?.place !== undefined)

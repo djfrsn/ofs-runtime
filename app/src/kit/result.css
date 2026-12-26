@@ -1,0 +1,317 @@
+@import "./kit.css";
+@import "./syntax.css";
+@import "../styles/tokens/parts/result.css";
+
+.ofs-result {
+  overflow: hidden;
+  min-width: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+}
+
+.ofs-result-label,
+.ofs-result-note {
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+}
+
+.ofs-result-text {
+  overflow: auto;
+  max-height: var(--ofs-size-result-most);
+  padding: var(--ofs-pad-result-box);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-result-text[data-mono="true"],
+.ofs-result-code,
+.ofs-result-output {
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-result);
+  font-variant-ligatures: none;
+}
+
+.ofs-result-code {
+  overflow: auto;
+  max-height: var(--ofs-size-result-most);
+  padding: var(--ofs-pad-result-lines);
+}
+
+.ofs-result .kit-change-lines {
+  overflow: auto;
+  max-height: var(--ofs-size-result-most);
+}
+
+.ofs-result-code > div:not(.ofs-result-found),
+.ofs-result-found > div {
+  display: flex;
+  width: fit-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding-inline-end: var(--ofs-pad-result-number);
+  white-space: pre;
+}
+
+.ofs-result-number {
+  box-sizing: border-box;
+  min-width: var(--ofs-size-result-number);
+  flex: none;
+  padding-inline-end: var(--ofs-pad-result-number);
+  color: var(--ofs-code-line-number);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  text-align: end;
+  user-select: none;
+}
+
+.ofs-result-file {
+  margin: 0;
+  padding: var(--ofs-pad-result-file);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  overflow-wrap: anywhere;
+}
+
+.ofs-result-code mark {
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+/* What is shown of it is all in sight: only what a press opened between scrolls by itself. */
+.ofs-result-output {
+  overflow-x: auto;
+}
+
+.ofs-result-stretch {
+  width: fit-content;
+  min-width: 100%;
+}
+
+.ofs-result-stretch,
+.ofs-result-output > pre {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--ofs-pad-result-lines);
+  font: inherit;
+}
+
+.ofs-result-output > pre {
+  overflow: auto;
+  max-height: var(--ofs-size-result-most);
+}
+
+.ofs-result-stretch > div,
+.ofs-result-output > pre {
+  padding-inline: var(--ofs-pad-result-number);
+  white-space: pre;
+}
+
+.ofs-result-stretch > [data-wrong="true"] {
+  color: var(--ofs-status-fail);
+}
+
+.ofs-result-cut {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  text-decoration: underline;
+}
+
+.ofs-result-cut:hover {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-result-more {
+  display: flex;
+  width: 100%;
+  min-height: var(--ofs-size-result-more);
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-result-more);
+  border: 0;
+  border-block: var(--ofs-border-width) solid var(--ofs-line-row);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-2);
+  text-align: start;
+}
+
+/* It stays in sight while the lines beside it are moved to the side. */
+.ofs-result-output > .ofs-result-more {
+  position: sticky;
+  inset-inline-start: 0;
+}
+
+.ofs-result-more:last-child {
+  border-block-end: 0;
+}
+
+.ofs-result-more:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-result-more:is(:focus-visible, [data-force="focus"] *),
+.ofs-result-cut:focus-visible,
+:is(
+  .ofs-result-text,
+  .ofs-result-code,
+  .ofs-result-output,
+  .ofs-result-wide,
+  .ofs-result .kit-change-lines
+):focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-result-more > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+  flex: none;
+}
+
+.ofs-result-pairs {
+  display: grid;
+  margin: 0;
+  padding: var(--ofs-pad-result-box);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-gap-result-pairs);
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+}
+
+.ofs-result-pairs > div {
+  display: contents;
+}
+
+.ofs-result-pairs dt {
+  color: var(--ofs-ink-500);
+  overflow-wrap: anywhere;
+}
+
+.ofs-result-pairs dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-result-pairs dd[data-mono="true"] {
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-result-wide {
+  overflow: auto;
+  max-height: var(--ofs-size-result-most);
+}
+
+.ofs-result-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-result-table :is(th, td) {
+  max-width: var(--ofs-size-result-cell-most);
+  padding: var(--ofs-pad-result-cell);
+  border-block-end: var(--ofs-border-width) solid var(--ofs-line-row);
+  color: var(--ofs-ink-900);
+  overflow-wrap: break-word;
+  text-align: start;
+  vertical-align: baseline;
+}
+
+.ofs-result-table th {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-result-table tbody > tr:last-child > td {
+  border-block-end: 0;
+}
+
+.ofs-result-picture {
+  overflow: hidden;
+  width: fit-content;
+  max-width: min(100%, var(--ofs-size-result-picture));
+  padding: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  cursor: zoom-in;
+}
+
+.ofs-result-picture[data-large="true"] {
+  max-width: 100%;
+  cursor: zoom-out;
+}
+
+.ofs-result-picture:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-result-picture > img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--ofs-size-result-picture-high);
+}
+
+.ofs-result-picture[data-large="true"] > img {
+  max-height: none;
+}
+
+.ofs-result-todos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-result-todos > li {
+  display: flex;
+  min-height: var(--ofs-size-result-todo);
+  align-items: center;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-result-todos > li[data-stand="done"] {
+  color: var(--ofs-ink-500);
+}
+
+.ofs-result-todos .kit-icon {
+  width: var(--ofs-size-result-todo-mark);
+  height: var(--ofs-size-result-todo-mark);
+  flex: none;
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-result-todo-mark {
+  box-sizing: border-box;
+  width: var(--ofs-size-result-todo-mark);
+  height: var(--ofs-size-result-todo-mark);
+  flex: none;
+  border: var(--ofs-border-width) solid var(--ofs-ink-400);
+  border-radius: var(--ofs-radius-pill);
+}
+
+[data-stand="now"] > .ofs-result-todo-mark {
+  border-color: var(--ofs-accent);
+  background: var(--ofs-accent-wash);
+}

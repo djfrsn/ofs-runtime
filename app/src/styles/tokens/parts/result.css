@@ -1,0 +1,21 @@
+/* Layer 3, for one part: what `kit/result.css` alone uses, what came back from a call of an agent. */
+:root {
+  --ofs-text-result: 400 12.5px / 20px var(--ofs-font-mono);
+  --ofs-size-result-number: 42px;
+  --ofs-pad-result-number: 12px;
+  --ofs-pad-result-lines: 7px 0;
+  --ofs-pad-result-line: 0 12px;
+  --ofs-pad-result-box: 11px 14px;
+  --ofs-pad-result-cell: 7px 10px;
+  --ofs-pad-result-file: 8px 12px 2px;
+  --ofs-size-result-more: 30px;
+  --ofs-pad-result-more: 5px 12px;
+  --ofs-size-result-cell-most: 420px;
+  --ofs-size-result-picture: 440px;
+  --ofs-size-result-picture-high: 280px;
+  --ofs-gap-result-pairs: 3px 16px;
+  /* What is open is not higher than this, and scrolls in its box. */
+  --ofs-size-result-most: 480px;
+  --ofs-size-result-todo: 26px;
+  --ofs-size-result-todo-mark: 13px;
+}

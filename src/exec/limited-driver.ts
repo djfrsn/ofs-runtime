@@ -100,9 +100,9 @@ export class LimitedDriver implements AgentDriver {
       const result = await this.inner.runTurn({
         ...request,
         // A tool call is an answer of the model: the others need not wait for the turn's end.
-        onToolCalls: (calls) => {
+        onToolCalls: (calls, newest) => {
           taken();
-          onToolCalls?.(calls);
+          onToolCalls?.(calls, newest);
         },
       });
       taken();

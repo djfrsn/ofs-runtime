@@ -157,6 +157,11 @@ export interface TurnRecord {
 
 export type NewTurn = Omit<TurnRecord, "id" | "createdAt">;
 
+export interface LiveToolCall extends ToolCallRecord {
+  /** What a call that has not ended wrote last. */
+  output?: string;
+}
+
 /**
  * The turn a runner is running at this moment, as that runner's process records it: one row per
  * task and conversation, written when the turn starts and whenever one of its tool calls starts
@@ -182,7 +187,7 @@ export interface LiveTurnRecord {
    */
   startedAt: number;
   updatedAt: number;
-  toolCalls: ToolCallRecord[];
+  toolCalls: LiveToolCall[];
   /**
    * The ids of the `message.sent` the agent has in this turn: those its prompt carried and those it
    * took since. `message.delivered` says so only once the turn is committed. Absent for none.
@@ -1355,7 +1360,7 @@ export class Store {
         runner: str(r["runner"]),
         startedAt: num(r["started_at"]),
         updatedAt: num(r["updated_at"]),
-        toolCalls: parse<ToolCallRecord[]>(r["tool_calls"]),
+        toolCalls: parse<LiveToolCall[]>(r["tool_calls"]),
       };
       // A store an earlier runtime wrote, opened read-only, has no such column.
       const messages = r["messages"] ?? null;

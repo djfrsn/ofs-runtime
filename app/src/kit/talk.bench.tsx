@@ -1,14 +1,15 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import { useHeld } from "../workbench/bench.tsx";
+import { EntryRow } from "./entry-row.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import {
-  AgentDid,
   AgentSaid,
   SaidToAgent,
   TalkCard,
   TalkEntries,
   TalkNote,
 } from "./talk.tsx";
+import { Thought } from "./thought.tsx";
 
 function Card(props: {
   readonly title: string;
@@ -37,31 +38,25 @@ function Card(props: {
           <SaidToAgent key={`${turn}-said`} text={long ? UNBROKEN : "Add it."}>
             <p>{long ? UNBROKEN : "Add the toggle for push notifications."}</p>
           </SaidToAgent>,
-          <AgentDid
+          <EntryRow
             key={`${turn}-read`}
             icon="file"
             title="src/settings/Notifications.tsx"
           >
             Read{" "}
             <code>{long ? UNBROKEN : "src/settings/Notifications.tsx"}</code>
-          </AgentDid>,
-          <AgentDid
-            key={`${turn}-denied`}
-            icon="lock"
-            tone="denied"
-            title="npm install"
-            end="Denied"
-          >
-            <code>npm install @example/push</code>
-          </AgentDid>,
+          </EntryRow>,
+          <Thought key={`${turn}-thought`} time="6s">
+            <p>{long ? LONG : "The toggle stays behind its flag."}</p>
+          </Thought>,
           <AgentSaid key={`${turn}-answer`}>
             <p>{long ? LONG : `The toggle is there, and off. (${turn + 1})`}</p>
           </AgentSaid>,
         ])}
         {props.follows === true && (
-          <AgentDid icon="terminal" tone="now" title="npm test" end="12s">
+          <EntryRow icon="terminal" tone="now" title="npm test" end="12s">
             Running <code>npm test</code>
-          </AgentDid>
+          </EntryRow>
         )}
       </TalkEntries>
     </TalkCard>

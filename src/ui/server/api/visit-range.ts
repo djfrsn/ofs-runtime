@@ -3,9 +3,8 @@
  * address names, its events as a range of sequence numbers, the kinds that are asked for, and
  * the turn that is running.
  */
-import type { RawEventRow, Store } from "../../../exec/store.js";
+import type { LiveToolCall, RawEventRow, Store } from "../../../exec/store.js";
 import { runningTurnOf } from "../../../exec/times-running.js";
-import type { ToolCallRecord } from "../../../model/types.js";
 import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import { HttpError } from "../http.js";
@@ -91,7 +90,7 @@ export function kindsOf(url: URL): ReadonlySet<VisitEventKind> {
 /** A turn as its runner recorded it: where it began in the log, and the calls it had so far. */
 export interface RecordedTurn {
   seq: number;
-  calls: readonly ToolCallRecord[];
+  calls: readonly LiveToolCall[];
   /** Its runner still has the task. A runner that was killed leaves its record behind. */
   running: boolean;
 }

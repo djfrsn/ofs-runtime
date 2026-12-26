@@ -58,12 +58,14 @@ export function factoryPermissionPolicy(input: {
     defaultPermissionPolicy(input.env),
     input.machine,
     "config.yaml permissions",
+    "machine",
   );
   const xofs = xofsPermissionsSchema.safeParse(input.factory.ext["x-ofs"]);
   const factoryPolicy = applyPolicyOverride(
     machinePolicy.policy,
     xofs.success ? xofs.data.permissions : undefined,
     "x-ofs.permissions",
+    "factory",
   );
   return {
     policy: factoryPolicy.policy,

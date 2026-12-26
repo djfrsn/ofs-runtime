@@ -9,7 +9,7 @@
  * they come from its runner's record. Both are the same list, so a row keeps its place and its
  * number when the turn ends, and nothing is listed twice.
  */
-import type { RawEventRow, Store } from "../../../exec/store.js";
+import type { LiveToolCall, RawEventRow, Store } from "../../../exec/store.js";
 import type { ToolCallRecord } from "../../../model/types.js";
 import { fieldsOf, finiteOf, textOf } from "../../../numbers/payload.js";
 import type { UiContext } from "../context.js";
@@ -48,7 +48,7 @@ const MAX_CALLS = 1000;
 interface Turn {
   view: TurnView;
   sessionKey: string;
-  calls: readonly ToolCallRecord[];
+  calls: readonly LiveToolCall[];
   /** The `permission.decided` of its calls, in the calls' order. */
   decided: RawEventRow[];
 }
@@ -93,11 +93,15 @@ function callView(turn: Turn, at: number): TurnCallView | undefined {
   if (call.command !== undefined && call.command !== call.title)
     view.command = cut(call.command);
   setIf(view, "decision", call.permission);
-  if (call.permission === "denied")
+  if (call.permission === "denied") {
     setIf(view, "reason", call.permissionReason);
+    setIf(view, "from", call.permissionFrom);
+  }
   setIf(view, "status", call.status);
   setIf(view, "at", call.permissionAt ?? call.startedAt);
   setIf(view, "endedAt", call.endedAt);
+  if (turn.view.running && call.endedAt === undefined)
+    setIf(view, "output", call.output);
   if (call.permission === undefined) return view;
   const place = turn.calls
     .slice(0, at)

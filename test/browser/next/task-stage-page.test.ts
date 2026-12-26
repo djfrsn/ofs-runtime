@@ -134,7 +134,7 @@ describe("the conversation on the page of a stage", () => {
 
   it("of a stage at work begins at the newest entry, and stays where the reader scrolled to", async () => {
     await at("visit-talk-running", WIDE, async (page) => {
-      await page.locator(".ofs-talk-did[data-tone=now]").waitFor();
+      await page.locator(".ofs-entry[data-tone=now]").waitFor();
       await settled(page);
       await expect.poll(async () => atEnd(await windowOf(page))).toBe(true);
       expect((await windowOf(page)).top).toBeGreaterThan(500);

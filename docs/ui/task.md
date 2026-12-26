@@ -1006,11 +1006,10 @@ stays as it is.
   begins at its start. That of a stage at work begins at the newest entry and follows it until the
   reader scrolls up. `conversation=open` in the address, beside `stage` or on the address of an
   event, says that it is open: a link can open it, and opening or closing it changes the address
-  without an entry of the history. Its entries are what the log has: the prompt and the reply of
-  each turn that has ended, and between them each call of a tool, with those that were not allowed.
+  without an entry of the history. It holds the prompt and the reply of each turn that has ended, and between them
+  [what the agent did and thought](#the-entries-of-a-conversation).
   A prompt or a reply that the log does not have is said to be missing.
-  It lists the last 1,000 calls of a turn. What came back from a
-  call and what the agent thought are recorded with the turn ([`events.md`](../events.md#what-came-back-in-a-turn)), and not shown here.
+  It lists every call of a turn.
 - **The activity** is the runtime's log and not the conversation. It lists what happened in the visit, or in the whole task, by kind, with "Runtime
   steps" off at first: `GET /api/task/<id>/visit/<n>/activity?kind=&middle=`, with `all` for `<n>`.
   A row is an event, an agent turn (its two events as one row, with what the agent said it did, its
@@ -1060,6 +1059,71 @@ gives an answered gate) and `startedBy` (as in the overview). Each visit of a st
 `attempts`: for each its number, when it began and ended, how it ended (`accepted`, `check-failed`,
 `rejected`, `cut`), and what the log says of that end (the check and its exit code, the reason, the
 limit and the last activity, the summary of the accepted output).
+
+### The entries of a conversation
+
+The list is one read, `GET /api/task/<id>/visit/<n>/conversation`; every content is read by itself
+([ui.md](../ui.md#what-came-back-in-a-turn)). The code is `talk-*.ts(x)` and `result-*.ts` in
+`app/src/pages/task/`, and `entry-row`, `thought` and `result` in the kit.
+
+**What an entry is.** What the agent writes is text, and a message to it a blue bubble. A thought is text
+in the flow, in its place, with its time. A call is a row of one line: what it did and to what, and at
+the end what came of it and how long it took. On a phone the words wrap.
+
+- **Closed**, but for two: the newest call that failed, and a command that runs and whose
+  newest output is known. A row that somebody opened or closed stays so
+  while the conversation is open and the row has something to show. When an opened row goes into a row of
+  several or that of a helper agent, that one is open too, unless somebody closed it. Thoughts are listed only once
+  the turn has ended and may then part a row of several: its parts stay open, and a call that is left
+  alone is a row of its own.
+- **Failed** is a call its agent says failed, or one with another exit code than 0. The row says why
+  ("1 of 214 failed"), read from the end of what came back: the sum of a test runner, else the first
+  line that reports an error, else the last line.
+- **Running** is blue, says for how long, and shows the last lines the command wrote. Only
+  some agents report those before the end ([harness.md](../harness.md#while-a-command-runs)). What came back
+  from the calls that have ended is shown once the turn has ended, and a line says so.
+- **Not allowed** says the rule on the row, and opens to the rule and where it is set: `factory.yaml`,
+  `config.yaml of this machine` or the runtime itself. A turn from before that was recorded has the
+  rule alone.
+- **Several of one kind** in a row are one row: "Read 6 files". Calls of a tool that is none of read,
+  change, command and search are one only with the same title. A call that failed, was refused or runs, a
+  picture and a helper agent stand alone. Of to-do lists in a row the newest is shown.
+- **A helper agent** is one row with its number of calls and its time, and its conversation opens inside.
+  Its cost is not recorded and so not shown.
+- **Not kept.** A row says "Result not kept", and why as its tooltip, for a turn from before results
+  were recorded and for one whose days are over.
+
+**What a row opens to** is chosen by the kind of what came back, never by the tool's name:
+
+| What came back | Shown as |
+| --- | --- |
+| A change to a file | The changed lines with their numbers; the lines put in and taken away on the row |
+| A file's text | The text with its line numbers, coloured by the file's name; under it, what the agent said of a file it did not give whole |
+| A picture | The picture; a click makes it larger |
+| What a command wrote | The text, with the exit code and the time on the row |
+| Matches of a search | The lines under their files, the match marked |
+| A list of records | A table |
+| One record | Labels and values |
+| Any other text | The text in a box |
+| Nothing | The row alone, which does not open |
+
+**A long output** shows its first and last lines, and "18 more lines" for what lies between, which a press
+opens. Lines that report an error stay in sight with those around them; of more than 100 such lines the first and
+the last 50 do, and the others are in what a press opens. What reports an error is told by its words.
+
+**View JSON**, beside the icon that opens a row while the pointer or the focus is on it, shows the call, what
+it was given and what came back as recorded.
+
+**It is text.** Nothing in a result is read as HTML: a page or a script in it is shown as its characters.
+A thought and the words of an agent are Markdown ([ui.md](../ui.md)), in which HTML is text too.
+
+**What is read when.** The short words at the end of a row are read when the row comes in sight, and only
+of a result up to 64 KB; a larger one is read when the row is opened, and says its size where the count of lines, matches,
+records or changes would stand. Matches are counted without the lines around them and what the search says of
+itself ("Found 3 files"); where a line names neither its file nor its number, the row has no count. For the reason of
+a failure the last 16 KB are read. Of a long file, change, table, record, text or line of an output a part is drawn, and a press draws more.
+A line of a change over 2,000 characters says how many more it has, and a table has at most 200 columns and says how many are
+left out: View JSON has them.
 
 ## The path through the blueprint
 

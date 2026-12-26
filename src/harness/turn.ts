@@ -15,6 +15,7 @@ import type {
   TurnRequest,
   TurnResult,
 } from "../model/types.js";
+import type { ToolCallsListener } from "../model/tool-call.js";
 import type { AcpAgentProcess, SessionHandlers } from "./acp-client.js";
 import type { ConversationEntry } from "../model/conversation.js";
 import type { AdapterConfig } from "./adapters.js";
@@ -289,14 +290,12 @@ export class TurnCollector {
   private readonly sessionKey: string;
   private readonly emit: HarnessEventListener | undefined;
   private readonly now: () => number;
-  private readonly onCalls:
-    | ((calls: readonly ToolCallRecord[]) => void)
-    | undefined;
+  private readonly onCalls: ToolCallsListener | undefined;
   private readonly conversation: TurnConversation | undefined;
 
   /**
    * `now` is the clock the times of tool calls are read from, in milliseconds (tests inject one).
-   * `onCalls` is told the calls so far each time one starts or ends, so that the turn can be
+   * `onCalls` is told the calls so far each time one starts, writes or ends, so that the turn can be
    * reported while it runs (`TurnRequest.onToolCalls`). `conversation` is given what the calls'
    * records leave out.
    */
@@ -304,7 +303,7 @@ export class TurnCollector {
     sessionKey: string,
     emit?: HarnessEventListener,
     now: () => number = Date.now,
-    onCalls?: (calls: readonly ToolCallRecord[]) => void,
+    onCalls?: ToolCallsListener,
     conversation?: TurnConversation,
   ) {
     this.sessionKey = sessionKey;
@@ -327,7 +326,10 @@ export class TurnCollector {
   private report(): void {
     if (this.onCalls === undefined) return;
     try {
-      this.onCalls([...this.calls.values()].map((r) => ({ ...r })));
+      this.onCalls(
+        [...this.calls.values()].map((r) => ({ ...r })),
+        () => this.conversation?.newest() ?? new Map(),
+      );
     } catch {
       // Recording where the time goes must not fail the turn.
     }
@@ -356,7 +358,8 @@ export class TurnCollector {
 
   /**
    * The call as this report leaves it, and whether anything a reader of the turn while it runs
-   * needs changed: the call is new, it has left `pending`, it has just ended, or its command is another one than before —
+   * needs changed: the call is new, it wrote something, it has left `pending`, it has just ended,
+   * or its command is another one than before —
    * an adapter may report the call under its tool's name and the command it runs only in a later
    * update, and the report of a turn in flight is about that command.
    */
@@ -375,8 +378,9 @@ export class TurnCollector {
     if (waitedBefore && record.status === "in_progress")
       record.begunAt ??= this.time();
     this.calls.set(id, record);
-    this.conversation?.call(id, tool, this.time());
+    const wrote = this.conversation?.call(id, tool, this.time()) === true;
     const news =
+      wrote ||
       known === undefined ||
       (endedBefore === undefined && record.endedAt !== undefined) ||
       commandBefore !== record.command ||
@@ -387,8 +391,8 @@ export class TurnCollector {
 
   private upsert(id: string, tool: ToolInfo): ToolCallRecord {
     const { record, news } = this.touch(id, tool);
-    // A call that has just started, one that has just ended and one whose command is known at
-    // last move what a reader of the running turn sees; no other update does.
+    // One that has just started, wrote or ended and one whose command is known at last move what a
+    // reader of the running turn sees; no other update does.
     if (news) this.report();
     return record;
   }
@@ -456,6 +460,7 @@ export class TurnCollector {
     record.permissionReason = answer.reason;
     delete record.permissionRule;
     if (answer.rule !== undefined) record.permissionRule = answer.rule;
+    if (answer.from !== undefined) record.permissionFrom = answer.from;
     record.permissionAt = this.time();
     if (answer.decision === "denied")
       this.refused.push({

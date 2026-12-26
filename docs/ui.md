@@ -753,7 +753,8 @@ complete, recorded nothing, or its results were removed.
 ended with that `turn.completed`: 64 KB at a time unless more is asked for, at most 1 MB, with
 `X-Next-Offset`. It is data: always `text/plain`, except a PNG, JPEG, GIF or WebP picture, which is
 sent whole as itself. One that is not kept is answered with the words that say so and
-`X-Not-Kept`. No page shows them yet.
+`X-Not-Kept`. The conversation on a stage's page shows them
+([ui/task.md](ui/task.md#the-entries-of-a-conversation)).
 
 ### Where a task's time went
 

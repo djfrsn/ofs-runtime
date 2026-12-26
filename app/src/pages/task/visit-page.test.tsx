@@ -216,7 +216,7 @@ test("the row of the conversation opens it under itself and closes it, keeps the
   // In the order it went: what was sent, what was done, what was said, turn by turn.
   const order = [
     "Implement the spec in docs/specs/push-opt-in.md.",
-    "Read src/settings/Notifications.tsx",
+    "Read 2 files",
     "Added the toggle behind the flag.",
     "Not allowed: npm install @example/push-notifications",
     "Kept the flag off by default.",

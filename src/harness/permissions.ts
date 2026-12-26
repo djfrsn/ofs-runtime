@@ -11,6 +11,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { ofsHome } from "../exec/home.js";
+import type { PolicyOwner } from "../model/permission-record.js";
 import type { Diagnostic } from "../model/types.js";
 import type { PathLocation } from "./permissions-paths.js";
 import { runtimeStateRules } from "./permissions-state.js";
@@ -56,11 +57,18 @@ export interface PermissionRule {
   targets?: boolean | undefined;
   /** Shown in transcripts and returned with the decision. */
   reason?: string | undefined;
+  /** Whose override it is of; absent for a rule of the runtime. */
+  from?: OverrideOf;
 }
+
+/** Who may override the policy: the machine's config, or the factory. */
+type OverrideOf = Exclude<PolicyOwner, "runtime">;
 
 export interface PermissionPolicy {
   /** Applies when no rule matches. */
   default: PermissionAction;
+  /** Whose override set the default; absent for the runtime's. */
+  defaultFrom?: OverrideOf;
   rules: PermissionRule[];
 }
 
@@ -90,6 +98,8 @@ export interface PermissionDecision {
   rule?: number;
   /** What decided when it was no rule of the policy (`permissions-turn.ts`). */
   by?: "turn" | "saved-output";
+  /** Whose the deciding rule or default is; absent for the runtime's. */
+  from?: OverrideOf;
 }
 
 /**
@@ -301,12 +311,13 @@ interface PolicyOverrideResult {
 /**
  * Applies a policy override (the shape of `x-ofs.permissions` and of the machine config's
  * `permissions`) to a base policy. Invalid overrides and invalid regular expressions are
- * reported as diagnostics and leave the base policy unchanged.
+ * reported as diagnostics and leave the base policy unchanged. `from` marks what is the override's.
  */
 export function applyPolicyOverride(
   base: PermissionPolicy,
   override: unknown,
   source = "permissions",
+  from?: OverrideOf,
 ): PolicyOverrideResult {
   if (override === undefined || override === null)
     return { policy: base, diagnostics: [] };
@@ -346,10 +357,22 @@ export function applyPolicyOverride(
     }
   }
   if (diagnostics.length > 0) return { policy: base, diagnostics };
+  return { policy: overridden(base, parsed.data, rules, from), diagnostics };
+}
+
+function overridden(
+  base: PermissionPolicy,
+  given: { mode?: string | undefined; default?: PermissionAction | undefined },
+  rules: PermissionRule[],
+  from: OverrideOf | undefined,
+): PermissionPolicy {
+  const own = from === undefined ? rules : rules.map((r) => ({ ...r, from }));
   const policy: PermissionPolicy = {
-    default: parsed.data.default ?? base.default,
-    rules:
-      parsed.data.mode === "replace" ? [...rules] : [...base.rules, ...rules],
+    ...base,
+    rules: given.mode === "replace" ? own : [...base.rules, ...own],
   };
-  return { policy, diagnostics };
+  if (given.default === undefined) return policy;
+  policy.default = given.default;
+  if (from !== undefined) policy.defaultFrom = from;
+  return policy;
 }

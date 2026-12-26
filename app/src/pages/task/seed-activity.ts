@@ -4,6 +4,8 @@
  * calls are rows of their own, and what lies between how it began and what is newest is counted.
  */
 import { z } from "zod";
+import { NOT_KEPT } from "../../../../src/model/conversation.ts";
+import type { ConversationTurnView } from "../../../../src/ui/server/api/conversation-types.ts";
 import type {
   ActivityMiddle,
   ActivityUnit,
@@ -369,6 +371,25 @@ function callsAnswers(
   });
 }
 
+/** The conversation of a visit whose turns ran before what comes back was recorded: its calls. */
+export const talkOf = (pieces: readonly Piece[]): ConversationTurnView[] =>
+  pieces.flatMap((piece) => {
+    if (!("callsOf" in piece)) return [];
+    const { view, calls } = piece.callsOf;
+    const talk: ConversationTurnView = {
+      turn: view,
+      entries: calls.map((call) => ({ type: "call", n: call.n, call })),
+    };
+    const end = view.endedAt === undefined ? undefined : view.events.at(-1);
+    if (end !== undefined) talk.event = end;
+    if (!view.running)
+      talk.notKept = {
+        why: "not-recorded",
+        text: NOT_KEPT["not-recorded"],
+      };
+    return [talk];
+  });
+
 /**
  * Every answer the page can ask for under `base` (`/api/task/<id>/visit/<n>`, or `.../visit/all`):
  * the activity by kind, without and with its middle, and the calls of the turns in it.
@@ -389,14 +410,6 @@ export function activityAnswers(
       ))
         answers.set(path, calls);
     }
-  // The conversation asks for all the calls of each turn.
-  for (const piece of pieces)
-    if ("callsOf" in piece && piece.callsOf.calls.length > 0) {
-      const { view, calls } = piece.callsOf;
-      answers.set(`${base}/calls/${view.seq}?from=0&to=${calls.length}`, {
-        calls,
-        of: calls.length,
-      });
-    }
+  answers.set(`${base}/conversation`, { turns: talkOf(pieces) });
   return [...answers];
 }

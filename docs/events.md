@@ -372,7 +372,8 @@ The runner records the turn and the tool calls it has reported so far in a row o
 store's `live_turns` table — the task, the conversation, the **id of that `turn.started`**, the
 runner (the owner of the task's lease), when the turn started and when the row was last written
 (both from the machine's clock, as a turn's `durationMs` is), the calls with their times
-(394), and the ids of the messages of people the agent has in this turn. The row is written when the
+(394) and, of a command that still runs, the last lines it wrote where its agent reports them
+([harness.md](harness.md#while-a-command-runs)), and the ids of the messages of people the agent has in this turn. The row is written when the
 turn starts, when the agent takes a message, and at most once every two seconds
 while the calls change (`LIVE_TURN_WRITE_MS`): the runner's process writes it synchronously, so
 the agent's messages must not wait for the store's writer on every tool call. The write never

@@ -4,6 +4,7 @@
  * 1 (`course-types.ts`). Its events are those from its `stage.started` up to the next
  * `stage.started` of the task, so every event after the first stage began is of exactly one visit.
  */
+import type { PolicyOwner } from "../../../model/permission-record.js";
 import type { EventView } from "../api-types.js";
 
 /** One run of a check in the visit. */
@@ -156,6 +157,10 @@ export interface TurnCallView {
   decision?: "allowed" | "denied";
   /** Why it was denied, where the turn's record says. */
   reason?: string;
+  /** Whose rule or default denied it: the runtime's own, the machine's `config.yaml` or the factory's `factory.yaml`. */
+  from?: PolicyOwner;
+  /** What it wrote last, while it runs, when its agent says so. */
+  output?: string;
   status?: string;
   /** When the policy decided, else when the call began. */
   at?: string;

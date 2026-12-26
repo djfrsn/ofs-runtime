@@ -14,7 +14,10 @@
  * the end of one that has stopped. A run that was stopped writes nothing more.
  */
 import type { ToolCallRecord } from "../model/types.js";
+import type { NewestOutput } from "../model/conversation.js";
 import type { LiveTurnRecord } from "./store.js";
+
+const NOTHING = (): NewestOutput => new Map();
 
 /** How long the writer leaves between two writes of one turn's record. */
 const LIVE_TURN_WRITE_MS = 2000;
@@ -66,6 +69,7 @@ export class LiveTurnWriter {
   private readonly schedule: LiveTurnSchedule;
   private readonly startedAt: number;
   private calls: readonly ToolCallRecord[] = [];
+  private newest: () => NewestOutput = NOTHING;
   /** The ids of the messages the agent has in this turn. */
   private readonly messages: string[] = [];
   private writtenAt = 0;
@@ -104,11 +108,16 @@ export class LiveTurnWriter {
 
   /**
    * The calls the collector has so far. Written now when the interval has passed or when the
-   * store still holds nothing of what is known, else at the end of the interval.
+   * store still holds nothing of what is known, else at the end of the interval. `newest` gives what
+   * those that run wrote last; it is asked at each write.
    */
-  update(calls: readonly ToolCallRecord[]): void {
+  update(
+    calls: readonly ToolCallRecord[],
+    newest: () => NewestOutput = NOTHING,
+  ): void {
     if (this.done) return;
     this.calls = calls;
+    this.newest = newest;
     if (this.unwritten || this.now() - this.writtenAt >= this.everyMs) {
       this.write();
       return;
@@ -167,11 +176,15 @@ export class LiveTurnWriter {
     this.writtenAt = this.now();
     let written = false;
     try {
+      const newest = this.newest();
       written = this.sink.putLiveTurn({
         ...this.id,
         startedAt: this.startedAt,
         updatedAt: this.writtenAt,
-        toolCalls: [...this.calls],
+        toolCalls: this.calls.map((call, at) => {
+          const output = newest.get(at + 1);
+          return output === undefined ? call : { ...call, output };
+        }),
         ...(this.messages.length > 0 && { messages: [...this.messages] }),
       });
     } catch {
