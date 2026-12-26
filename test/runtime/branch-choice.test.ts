@@ -268,6 +268,11 @@ it("a queued task says that the choice is still to come, and a choice beside --o
   );
   expect(both.code).toBe(2);
   expect(both.err).toContain("cannot be given together");
+  // Cancelled before it began: nobody chooses any more.
+  await at.ofs("cancel", taskIdFrom(queued.out));
+  const cancelled = await at.show(taskIdFrom(queued.out));
+  expect(cancelled).toContain("branch chosen: none; the task was cancelled");
+  expect(cancelled).not.toContain("not yet");
 }, 60_000);
 
 describe("a run that was cut off while the branch was made", () => {

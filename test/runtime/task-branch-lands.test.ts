@@ -121,3 +121,30 @@ it("a round after the landing starts from the branch the change landed on", asyn
   const now = workLog(at.events(task));
   expect([taskStart(now), taskTarget(now)]).toEqual(["develop", "develop"]);
 });
+
+const FOUND = ["returned", "--found", "the file is empty", "--fix"];
+
+it("a fix of a change that landed on a branch starts from and lands on that branch", async () => {
+  const at = await branchSetup(temp);
+  const ran = await at.run("Add file one", "--branch", "epic");
+  await at.ofs("answer", gateIdFrom(ran.out), "ship");
+  const fixed = await at.ofs("qa", taskIdFrom(ran.out), ...FOUND);
+  expect(fixed.code, fixed.out + fixed.err).toBe(0);
+  const fix = /queued task (\S+)/.exec(fixed.out)?.[1] ?? "";
+  expect(payloadOf(at.events(fix), "task.created")).toMatchObject({
+    targetBranch: "epic",
+  });
+}, 60_000);
+
+it("a fix starts from the usual branch when the one its cause landed on is gone", async () => {
+  const at = await branchSetup(temp);
+  const ran = await at.run("Add file one", "--branch", "epic");
+  await at.ofs("answer", gateIdFrom(ran.out), "ship");
+  git(at.remote, "branch", "-D", "epic");
+  const fixed = await at.ofs("qa", taskIdFrom(ran.out), ...FOUND);
+  expect(fixed.code, fixed.out + fixed.err).toBe(0);
+  const fix = /queued task (\S+)/.exec(fixed.out)?.[1] ?? "";
+  expect(payloadOf(at.events(fix), "task.created")).not.toHaveProperty(
+    "targetBranch",
+  );
+}, 60_000);

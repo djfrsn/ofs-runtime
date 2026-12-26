@@ -79,11 +79,16 @@ export function startsFrom(
   };
 }
 
-/** What was chosen, and why, in one line. */
-export function branchChoiceText(choice: BranchChoiceView): string {
+/** What was chosen, and why, in one line; `cancelled` is of the task, which then begins no more. */
+export function branchChoiceText(
+  choice: BranchChoiceView,
+  cancelled = false,
+): string {
   switch (choice.use) {
     case "pending":
-      return "not yet; a model chooses it when the task begins";
+      return cancelled
+        ? "none; the task was cancelled before a model chose it"
+        : "not yet; a model chooses it when the task begins";
     case "existing":
       return `${choice.branch}, which was there: ${choice.why}`;
     case "new": {

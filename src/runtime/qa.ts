@@ -19,6 +19,7 @@ import { checkedTask } from "./landed-task.js";
 import { type Located, taskSummary, type TaskSummary } from "./records.js";
 import { commitOf } from "./resolve.js";
 import type { Runtime } from "./runtime.js";
+import { targetOfLanded } from "./task-target.js";
 
 /** What was recorded. */
 export interface RecordedQa {
@@ -133,10 +134,11 @@ function fixRequest(taskId: string, { commit, findings, note }: QaAsk): string {
 /** Queues the task for what was found, which writes the check with it, and returns the task. */
 async function startFix(
   runtime: Runtime,
-  { entry, task }: Located & { task: { id: string } },
+  found: Located & { task: { id: string } },
   ask: QaAsk,
   who: IntervenedBy,
 ): Promise<TaskSummary> {
+  const { entry, task } = found;
   const request = fixRequest(task.id, ask);
   const title = ask.findings[0]?.what ?? request;
   const started = await startTask(runtime, {
@@ -144,6 +146,7 @@ async function startFix(
     // Its name comes from the problem, not from the sentence every such request begins with.
     item: { request: title },
     chosen: { entry },
+    targetBranch: await targetOfLanded(runtime, found),
     detach: true,
     ...(who.actor !== undefined && { actor: who.actor }),
     causedBy: { task: task.id, check: { ask, who } },

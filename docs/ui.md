@@ -70,7 +70,7 @@ opens that tab. The list follows the tasks while it is open. Under the head is t
 are read from ("Viewing main"; "Viewing its folder"
 outside git) and its pages: New task, Tasks, Blueprint, Workers, Automations,
 while [experimental features](#experimental-features) are on Scorers, Self-improvement with the number of proposals to answer (of the factory you are in) and Benchmarks,
-Metrics, the views of plugins (each with a plug at its end), and Factory settings. One group is open
+Metrics, the views of plugins (each with a plug at its end), Factory definition and Factory settings. One group is open
 at a time: the factory you are in. A click on another head opens that group and closes the open one,
 and a click on the open head closes it. On the Dashboard, which is of no one factory, the group that
 was open last stays open, which the browser keeps until its tab is closed; at first it is the

@@ -757,7 +757,9 @@ What reads it:
 - **The delivery** opens the pull request against the branch the task lands on, and `x-ofs.deliver.sync` takes in that branch.
 - **A landing stage** lands on the pull request's own base, or reads the branch as `{{task.target}}`
   in its `env` ([`execution.md`](execution.md), decision D-start-branch-5). That is empty for a task
-  that has none recorded. A landing command whose `env` names one fixed branch lands there, whatever
+  that has none recorded. A task on top of another has its parent's there, also while its pull
+  request is still against the parent's branch: land the parent first, or a landing on `{{task.target}}`
+  puts the parent's changes there with the child's. A landing command whose `env` names one fixed branch lands there, whatever
   the task says.
   [`examples/branch-factory`](../examples/branch-factory) lands so with git alone, and
   [`examples/pick-factory`](../examples/pick-factory) takes changes from such a branch into a pull request.
@@ -805,7 +807,7 @@ ofs run "Next step of the checkout epic: keep the cart when the session ends" --
   have the first model (as for a title).
 - **The record.** `branch.chosen` holds the answer and why ([`events.md`](events.md)), and `ofs show`
   prints it: `branch chosen: epic/gifts, made from main at 1a2b3c4d5e6f: <why>`. Until then it says
-  `not yet`. `--json` and the MCP records have it as `branchChoice`.
+  `not yet`, and `none` for a task that was cancelled before. `--json` and the MCP records have it as `branchChoice`.
 - **Which model, and what it is given.** The one that [writes titles](cli.md#a-title-written-by-a-model),
   in an empty folder and without tools: the request, up to 6000 characters, and at most 200 names of
   branches, those the request speaks of first. Both are data it is told to take no instruction from.

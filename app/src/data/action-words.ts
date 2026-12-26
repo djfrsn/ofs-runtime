@@ -80,7 +80,9 @@ function startedBy(words: readonly string[]): string {
     const word = words[at] ?? "";
     // The test runner that Node.js has itself.
     if (word === "--test") return "test";
-    if (WITH_VALUE.test(word)) at += 1;
+    // `-r` names a module to `node`; to `pnpm` it says "in every package".
+    if (WITH_VALUE.test(word) || (word === "-r" && words[0] === "node"))
+      at += 1;
     else if (!/^[-+]/.test(word) && !STARTERS.test(word) && !BETWEEN.test(word))
       break;
   }

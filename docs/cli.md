@@ -3607,7 +3607,9 @@ place of, readers show it instead, and the log keeps both. Nothing is edited or 
 **`--fix` starts one new task**; the checked one is never opened again. The new task's request is the
 findings, it says what caused it, and the check names it: the same link as
 [`ofs run --caused-by`](#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---lands-in-b---caused-by-t---attach-file---detach---json) leaves.
-The task and the check are written together or not at all. It is queued, not run here, and the log
+The task and the check are written together or not at all. It starts from and lands on the
+[branch](delivery.md#the-branch-of-a-task) the checked task's log names, and on the factory's usual one
+when the log names none or that branch is gone by now. It is queued, not run here, and the log
 must record that the checked task landed. `ofs qa <task> --replaces <cycle> --fix`, with nothing
 else, starts it for a check that was recorded before; a check that has a task already gets no
 second one. With `--fix` a finding may lack its severity and category, which then read as "not
