@@ -27,6 +27,10 @@ groups:
     title: 'Queue page: order, connections, lanes and Backlog by drag and menu'
     after:
     - X-queue-details
+  - key: X-queue-runner
+    title: The runtime starts tasks from the queue, slots per factory and lane
+    after:
+    - X-queue-store
 releases:
 - needs:
   - planning
