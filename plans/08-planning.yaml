@@ -59,6 +59,7 @@ groups:
     title: 'Queue: hold starts at a usage limit or fast failures, put-back, unattended, slots'
     after:
     - X-queue-runner
+    done: true
 releases:
 - needs:
   - planning
