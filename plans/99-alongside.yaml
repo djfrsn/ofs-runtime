@@ -21,6 +21,10 @@ groups:
   - key: X-trace-task
     title: 'Runtime telemetry 1: a trace for each task (recorder, store, ofs trace)'
     note: Design by the architect, artifact 3eZeJ841mUECys5CdbYAZF; owner's decisions relayed 12-26; no priority given yet, not started
+  - key: X-trace-memory
+    title: 'Runtime telemetry 2: memory for each process'
+    after:
+    - X-trace-task
 - group: reviewers
   title: Choosing reviewers
   tasks:
