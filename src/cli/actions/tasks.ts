@@ -57,6 +57,15 @@ async function addPoolWaits(
   }
 }
 
+/** The status, and beside it what it does not say: that the task is paused, or was finished by hand. */
+function statusText(t: TaskSummary): string {
+  const pause = t.holds?.find((hold) => hold.pause !== undefined)?.pause;
+  if (pause !== undefined)
+    return `${t.status} (${pause.pausing === true ? "pausing" : "paused"})`;
+  // A task a person finished by hand stays failed or cancelled and says so (335).
+  return t.resolved === undefined ? t.status : `${t.status} (resolved)`;
+}
+
 export function tasksAction(
   context: CliContext,
   opts: TasksFlags,
@@ -89,11 +98,8 @@ export function tasksAction(
     }
     for (const t of tasks) {
       const request = t.request.replace(/\s+/g, " ").trim();
-      // A task a person finished by hand stays failed or cancelled and says so (335).
-      const status =
-        t.resolved === undefined ? t.status : `${t.status} (resolved)`;
       context.io.stdout(
-        `${t.id}  ${labelColumn(t)}  ${status.padEnd(12)}  ${t.factory.name}  ${t.createdAt}  ${request.length > 60 ? `${request.slice(0, 59)}…` : request}\n`,
+        `${t.id}  ${labelColumn(t)}  ${statusText(t).padEnd(12)}  ${t.factory.name}  ${t.createdAt}  ${request.length > 60 ? `${request.slice(0, 59)}…` : request}\n`,
       );
       context.io.stdout(underLines(t));
     }

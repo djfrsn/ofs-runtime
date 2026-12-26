@@ -219,9 +219,8 @@ function complaintGroups(
 
 /** How the sortings went, from the same events as the groups. */
 function sortingView(events: readonly ComplaintEvent[]): SortingView {
-  const turns = endedSortings(events).filter(
-    ({ payload }) => payload.reply !== undefined,
-  );
+  // One whose turn broke off counts too: what it cost is not known.
+  const turns = endedSortings(events);
   const view: SortingView = {
     waiting: groupComplaints(events).reduce(
       (sum, { unsorted }) => sum + unsorted.size,

@@ -41,6 +41,7 @@ import { type Queue, QueueError, RESERVED } from "../../queue/model.js";
 import { forPerson, pause, putBack } from "../../queue/pause.js";
 import { previewOf } from "../../queue/preview.js";
 import { readFacts } from "../../queue/read-facts.js";
+import { lookedAt } from "../../queue/rests.js";
 import { giveLaneSlots, giveSlots } from "../../queue/slot-acts.js";
 import { queueView } from "../../queue/view.js";
 import {
@@ -170,13 +171,19 @@ const WRITES = {
     add(asked, asked.args[0] ?? "", whereIn(asked.flags)),
   ),
   set: change("set", (asked) => {
-    const given = contentIn(asked.cwd, asked.flags);
-    if (Object.keys(given).length === 0)
-      throw new QueueError(
-        "say what to change: --title, --request, --criteria, …",
-      );
-    return (queue, writer) =>
-      setTask(queue, writer, asked.args[0] ?? "", given);
+    const { args, cwd, flags } = asked;
+    const [key = ""] = args;
+    const given = contentIn(cwd, flags);
+    const isLookedAt = flags.lookedAt === true;
+    if (Object.keys(given).length > 0)
+      return (queue, writer) => ({
+        ...setTask(queue, writer, key, given),
+        ...(isLookedAt && { saved: key }),
+      });
+    if (isLookedAt) return (queue) => lookedAt(queue, key);
+    throw new QueueError(
+      "say what to change: --title, --request, --criteria, …, or --looked-at",
+    );
   }),
   attach: change("set", ({ args: [key = "", ...files], cwd, writing }) => {
     const given = readAttachments(cwd, files);
@@ -400,7 +407,7 @@ export function queueAction(
       const view = async () =>
         queueView(
           store,
-          await readFacts({ entry, store, limits }, notice),
+          await readFacts({ entry, store, limits }, notice, { moved: true }),
           machineOf(home.machine(), entry, store, limits),
         );
       const { text, value } = await READS[call]({
@@ -432,6 +439,7 @@ export function queueAction(
       facts: await readFacts(
         { entry, store, limits: runLimits(config, storeOf) },
         notice,
+        { branch: flags.branch?.trim() },
       ),
     };
     const written = await WRITES[call]({

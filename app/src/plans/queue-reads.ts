@@ -68,6 +68,10 @@ const Task = Content.extend({
     }),
   ),
   needsDetails: z.boolean(),
+  /** Its own ticket is on its branch already, which keeps it from starting. */
+  ticketLanded: z.boolean().optional(),
+  /** What its details rest on has changed since they were saved: each change in a line. */
+  checkAgain: z.array(z.string()).optional(),
   news: z.enum(["new", "changed", "removed"]).optional(),
   removed: z.boolean().optional(),
   /** What each changed field said before. */

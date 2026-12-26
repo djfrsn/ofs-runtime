@@ -42,6 +42,7 @@ import {
   makeOutputsFile,
   readOutputsFile,
   startedWithoutEnd,
+  whatStopped,
   lastWords,
   visitStartedAt,
   waitingNote,
@@ -82,7 +83,14 @@ import {
   setupSteps,
   type FinallyStep,
 } from "./finally-steps.js";
-import { LEASE, stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
+import {
+  isStopped,
+  LEASE,
+  stoppedFor,
+  watchRun,
+  workStopped,
+} from "./cancel-watch.js";
+import { TaskStoppedError } from "./task-stopped.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import { checkVerdict } from "./check-failure.js";
 import { checkDetails, findingsEvents, findingsLimit } from "./findings.js";
@@ -411,8 +419,10 @@ export interface RunOutcome {
   taskId: string;
   status: TaskStatus;
   failureReason?: string;
-  /** The phase whose work `RunSignals.quit` stopped, when it stopped some. */
+  /** The phase whose work `RunSignals.quit` or a stop of the task stopped, when it stopped some. */
   cut?: Phase["kind"];
+  /** The task is paused (`ofs pause`, `ofs stop <task>`): no run goes on with it until it is resumed. */
+  paused?: true;
   /** Set while no agent is named that may do the task's next turn: what a person adds (`attended.ts`). */
   held?: string;
   /** Open gates of the task (when `status` is `waiting_gate`). */
@@ -917,7 +927,8 @@ export class Executor {
    * The task must be one of this executor's factory: a run under other files than the task's own
    * throws, and a finished task then owes nothing here.
    *
-   * `signals.stop` ends the run after the step that runs now; the task stays at that commit.
+   * `signals.stop` ends the run after the step that runs now; the task stays at that commit. So does
+   * a pause of the task (`pause.ts`), and a stop of it cuts that step.
    */
   async run(taskId: string, signals: RunSignals = {}): Promise<RunOutcome> {
     await this.loadProposal();
@@ -963,7 +974,10 @@ export class Executor {
     const at: RunAt = { during: "prepare workspace" };
     const stopping = () => {
       signals.look?.();
-      return signals.stop?.aborted === true;
+      return (
+        signals.stop?.aborted === true ||
+        this.store.pauses.of(taskId) !== undefined
+      );
     };
     try {
       // A task that only owes its `finally` steps prepares no workspace: the steps run in the
@@ -1062,8 +1076,9 @@ export class Executor {
           }
         });
       } catch (error) {
-        // The work in flight was stopped for a cancel or a quit: that is no failure.
-        const reason = stoppedFor(signal);
+        // The work in flight was stopped for a cancel, a stop or a quit: that is no failure.
+        const reason =
+          error instanceof TaskStoppedError ? "stopped" : stoppedFor(signal);
         if (reason === undefined || isSimulatedCrash(error)) throw error;
         this.recordStopped(
           taskId,
@@ -1071,7 +1086,7 @@ export class Executor {
           pos,
           workStopped(at.during, reason, error),
         );
-        if (reason === "quit") at.cut = pos.phase.kind;
+        if (reason !== "cancelled") at.cut = pos.phase.kind;
         return;
       }
       if (!commit) return; // waiting for a gate answer or for the next run of a command
@@ -1259,6 +1274,7 @@ export class Executor {
     if (task.failureReason !== undefined)
       outcome.failureReason = task.failureReason;
     if (TERMINAL_STATUSES.includes(task.status)) return outcome;
+    if (this.store.pauses.of(taskId) !== undefined) outcome.paused = true;
     const [hold] = attendedHolds(this.store, taskId);
     if (hold !== undefined) outcome.held = hold.message;
     return outcome;
@@ -2954,7 +2970,7 @@ export class Executor {
       spec.rerun !== true && startedWithoutEnd(log, stage.name, phase.visit);
     if (crashed) {
       return {
-        failed: `stage ${stage.name} was running its command when the runtime stopped. The command may have had effects, so the runtime does not run it again by itself: \`ofs retry\` runs it again.`,
+        failed: `stage ${stage.name} was running its command when ${whatStopped(log)}. The command may have had effects, so the runtime does not run it again by itself: \`ofs retry\` runs it again.`,
       };
     }
     const file = makeOutputsFile(
@@ -2989,7 +3005,13 @@ export class Executor {
     });
     // Written on its own before the command starts: a log with no `command.ended` after it says
     // the runtime died while the command ran (docs/execution.md).
-    this.store.append(rs.task.id, [newEvent("command.started", started)], ctx);
+    this.store.transaction(() => {
+      // A stop that came before it was told of no command to lose: none begins.
+      if (isStopped(this.store, rs.task.id))
+        throw new TaskStoppedError(rs.task.id);
+      const events = [newEvent("command.started", started)];
+      this.store.append(rs.task.id, events, ctx);
+    });
     return { file, env: env.env, run, began: this.store.now() };
   }
 

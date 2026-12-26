@@ -250,6 +250,8 @@ describe("a model that cannot be used or answers badly", () => {
       state: "failed",
       reason: "not signed in",
     });
+    // What it cost is not known, and the totals say so.
+    expect(sorting.cost).toMatchObject({ turns: 1, notReported: 1 });
     // Nothing new: it is not asked about the same again.
     s.pass(5 * HOUR);
     await s.drain();
@@ -272,6 +274,21 @@ describe("a model that cannot be used or answers badly", () => {
       state: "sorted",
       model: "test-model",
     });
+  });
+
+  it("says in the log how many of the complaints it was given were placed", async () => {
+    const s = await setup((turn) =>
+      problems({
+        title: TITLE,
+        slows: "low",
+        reason: "Rare",
+        complaints: numbersOf(turn, LOG.what),
+      }),
+    );
+    s.complain(GREP);
+    s.complain(LOG);
+    await s.drain();
+    expect(s.lines).toContainEqual(expect.stringMatching(/: 1 of 2 sorted$/));
   });
 
   const one = { title: "A", slows: "low", reason: "B", complaints: [1] };

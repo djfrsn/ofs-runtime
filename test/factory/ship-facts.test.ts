@@ -3,7 +3,8 @@
  * The facts by which a change lands without a person's answer (`factory/ship/facts.mjs`;
  * docs/delivery.md, "What lands without an answer"): each on a made-up log, what a change does to the
  * guards and the tests in a small repository, and the list. A task of the factory from its request to
- * its landing is in `test/runtime/own-factory-ship.test.ts`.
+ * its landing is in `test/runtime/own-factory-ship.test.ts`, and who planned a task that the queue
+ * started in `ship-planned.test.ts`.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -225,7 +226,6 @@ describe("the facts of a change, by its log", () => {
     const marked = (type: string) => why({ before: [event(type)] });
     expect(marked("complaint.fix_started")).toContain("complaints");
     expect(marked("task.from_proposal")).toContain("a proposal");
-    expect(marked("queue.started")).toBe("the queue started it");
   });
 
   it("ask above forty files", () => {

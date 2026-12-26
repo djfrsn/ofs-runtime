@@ -256,7 +256,7 @@ for a whole file:
 
 - **A new test file without a group is refused** by `npm run checkpoint`. It looks at the test files
   the branch adds, since `OFS_TASK_BASE` or, when that is not set, since the branch left
-  `origin/main`. A file that was moved with `git mv` is not a new one, unless most of
+  `origin/main`. A file that came with a merge of `origin/main` is not the branch's. A file that was moved with `git mv` is not a new one, unless most of
   it was rewritten too.
 - **An older file without the line is ordinary.** Give it the line when it turns out to be one of the
   other two.

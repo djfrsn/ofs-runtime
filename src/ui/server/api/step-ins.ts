@@ -82,6 +82,8 @@ const STEP_IN_TYPES = [
   "task.retried",
   "task.reopened",
   "task.cancelled",
+  "task.paused",
+  "task.resumed",
 ] as const;
 
 type StepInEvent = Extract<OfsEvent, { type: (typeof STEP_IN_TYPES)[number] }>;
@@ -109,6 +111,12 @@ function stepInView(event: StepInEvent): StepInView {
   } else if (event.type === "task.reopened") {
     view.kind = "reopen";
     noteText(view, event.payload.reason);
+  } else if (event.type === "task.paused") {
+    view.kind = event.payload.how;
+    noteText(view, event.payload.note);
+  } else if (event.type === "task.resumed") {
+    view.kind = "resume";
+    noteText(view, event.payload.note);
   } else if (event.payload.reason !== NO_REASON)
     noteText(view, event.payload.reason);
   return view;

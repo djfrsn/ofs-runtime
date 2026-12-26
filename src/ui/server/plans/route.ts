@@ -21,26 +21,17 @@ import {
 import type { UiContext } from "../context.js";
 import { HttpError, refuseOtherSites } from "../http.js";
 import type { Route } from "../routes.js";
+import { AtCommit } from "./at-commit.js";
 import { type Landed, NOTHING_LANDED, readLanded } from "./landed.js";
-import { type PlanFiles, readPlans, readTips, type Tips } from "./read.js";
+import {
+  gaveAll,
+  type PlanFiles,
+  readPlans,
+  readTips,
+  type Tips,
+} from "./read.js";
 import type { OpenState, PlansResponse } from "./types.js";
 import { machinesOf, planViews, queueOf, type TaskHere } from "./view.js";
-
-/** What was read at a commit, kept until another commit is asked for. */
-class AtCommit<T> {
-  private last: { commit: string; value: Promise<T> } | undefined;
-
-  get(commit: string, read: () => Promise<T>): Promise<T> {
-    if (this.last?.commit === commit) return this.last.value;
-    const last = { commit, value: read() };
-    this.last = last;
-    // One that failed is read again when it is asked for next.
-    last.value.catch(() => {
-      if (this.last === last) this.last = undefined;
-    });
-    return last.value;
-  }
-}
 
 interface Kept {
   files: AtCommit<PlanFiles>;
@@ -64,7 +55,8 @@ function keptOf(ctx: UiContext, factoryId: string): Kept {
 /** How a task that has not ended stands, as its row and its card on the Tasks page say it. */
 function standingOf(asked: Asked): OpenState {
   const { store, task } = asked;
-  if (withoutRunner(asked)) return "paused";
+  if (withoutRunner(asked) || store.pauses.of(task.id) !== undefined)
+    return "paused";
   const waits =
     task.status === "waiting_gate" ||
     taskHolds(store, task).length > 0 ||
@@ -137,8 +129,10 @@ async function filesOf(
   if (queued !== undefined) return queued;
   const commit = tips.plans;
   if (folder === undefined || commit === undefined) return undefined;
-  return keptOf(ctx, entry.id).files.get(commit, () =>
-    readPlans(folder, commit),
+  return keptOf(ctx, entry.id).files.get(
+    commit,
+    () => readPlans(folder, commit),
+    gaveAll,
   );
 }
 

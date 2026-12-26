@@ -30,6 +30,8 @@ export const PUBLISHED_FROM = {
   "gate.answered": ["gate.answered"],
   // Also what tells the projection the answers a gate declares.
   "gate.opened": ["gate.opened"],
+  "task.paused": ["task.paused"],
+  "task.resumed": ["task.resumed"],
 } as const satisfies Record<PublishedType, readonly EventType[]>;
 
 /** Every private type the projection reads: the sources above, and one it only learns from. */
@@ -222,6 +224,12 @@ function publish(event: OfsEvent, soFar: SoFar): PublishedEvent | undefined {
       return undefined;
     case "gate.opened":
       return opened(event, soFar);
+    case "task.paused": {
+      const { how } = event.payload;
+      return { ...envelope("task.paused", event, soFar), how };
+    }
+    case "task.resumed":
+      return envelope("task.resumed", event, soFar);
     default:
       return undefined;
   }

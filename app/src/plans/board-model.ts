@@ -288,6 +288,8 @@ export function saysOf(task: QueuedTask, mark: MarkId): string {
   if (mark === "person") return "Needs you";
   if (mark === "away") return `On ${task.on ?? "another machine"}`;
   if (mark === "paused") return "Paused";
+  if (task.ticketLanded === true)
+    return "Not started: its ticket is already on the branch it lands on";
   const left = task.waitsFor.filter(
     ({ landed, dropped }) => !landed && dropped !== true,
   );

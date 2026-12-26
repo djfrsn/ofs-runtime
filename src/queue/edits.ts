@@ -6,6 +6,7 @@ import {
   BACKLOG,
   CONTENT,
   type Content,
+  DETAILS,
   type Draft,
   isWaiting,
   type Lane,
@@ -42,6 +43,8 @@ export interface Done {
   /** The draft that was written, and the task in it. */
   draft?: Draft;
   task?: string;
+  /** The task whose details were saved, or read again and left as they are (`rests.ts`). */
+  saved?: string;
   /** What a person should know and that stopped nothing. */
   notes?: string[];
   /** The waiting tasks of the lane that was written, in their order. */
@@ -138,7 +141,7 @@ export const hasEnded = ({ state }: QueueTask): boolean =>
   state === "failed" || state === "cancelled";
 
 /** Refuses a task whose text no start will use: one that ended can be changed once it is paused. */
-function assertCanChange(key: string, task: QueueTask): void {
+export function assertCanChange(key: string, task: QueueTask): void {
   if (!hasEnded(task) || !task.paused) assertWaiting(key, task);
 }
 
@@ -259,6 +262,7 @@ export function setTask(
     task: key,
   };
   if (draft !== undefined) done.draft = draft;
+  if (DETAILS.some((field) => given[field] !== undefined)) done.saved = key;
   return done;
 }
 

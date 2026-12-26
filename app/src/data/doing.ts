@@ -12,6 +12,7 @@ import { stageName } from "../kit/stage-words.ts";
 import { actionWords } from "./action-words.ts";
 import { againAt } from "./clock-words.ts";
 import type { DoingData, DoingOf, StandingTask } from "./doing-facts.ts";
+import { heldWord, holdText } from "./held-words.ts";
 import type { NamedPullData } from "./pulls.ts";
 import { doerOf, type Who } from "./who.ts";
 
@@ -444,8 +445,8 @@ export function nowWords(task: StandingTask, now: string): NowWords {
     return {
       tone: "held",
       icon: "held",
-      state: "Held",
-      now: firstLine(hold.message),
+      state: heldWord(task),
+      now: firstLine(holdText(hold)),
     };
   const open = doing && openWords(doing, task, now);
   if (open !== undefined) return open;

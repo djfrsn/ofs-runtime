@@ -1,6 +1,6 @@
 /**
- * Gives a person's command for a task as a delegate: `ofs retry | reopen | cancel | resolve |
- * say <task> --as <delegate>` and `ofs done <version> --as <delegate>` (docs/cli.md), for an agent that acts for a person under a name the person
+ * Gives a person's command for a task as a delegate: `ofs retry | reopen | cancel | pause | stop |
+ * resume | resolve | say <task> --as <delegate>` and `ofs done <version> --as <delegate>` (docs/cli.md), for an agent that acts for a person under a name the person
  * declared in the machine config, with the factories and the commands it is given
  * (`delegates.<name>.commands`, docs/config.md).
  *
@@ -32,10 +32,14 @@ import { reopenLocated, type ReopenedTask } from "./reopen.js";
 import type { Runtime } from "./runtime.js";
 import {
   cancelLocated,
+  pauseLocated,
+  resumeLocated,
   retryLocated,
   sendLocated,
   type CancelOptions,
   type FoundTask,
+  type PausedTask,
+  type PauseOptions,
   type SentMessage,
 } from "./task-commands.js";
 import {
@@ -108,6 +112,26 @@ export async function cancelTaskAsDelegate(
 ): Promise<TaskSummary> {
   const { found, who } = given(runtime, named, "cancel", options);
   return cancelLocated(runtime, found, options, who);
+}
+
+/** `ofs pause <task> --as <delegate>` and `ofs stop <task> --as <delegate>`: each needs its own rule. */
+export function pauseTaskAsDelegate(
+  runtime: Runtime,
+  named: string,
+  options: DelegateActor & PauseOptions,
+): PausedTask {
+  const { found, who } = given(runtime, named, options.how, options);
+  return pauseLocated(found, options, who);
+}
+
+/** `ofs resume <task> --as <delegate>`, of a paused task. */
+export function resumeTaskAsDelegate(
+  runtime: Runtime,
+  named: string,
+  options: DelegateActor & { note?: string },
+): TaskSummary {
+  const { found, who } = given(runtime, named, "resume", options);
+  return resumeLocated(found, options, who);
 }
 
 /** `ofs resolve <task> --as <delegate>`. */

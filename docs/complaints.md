@@ -136,8 +136,10 @@ hold: it cannot delete, change, dismiss or start anything, and every complaint k
   dropped as a whole. A complaint the answer leaves out stays where the rule put it. The worst a
   complaint can bring about is a wrong group, title or weight, and one that is put in a dismissed group brings that back
   to the list, so nothing can be hidden that way.
-- **What a person decided stays.** The complaints of a group that was dismissed or has a fix are not
-  moved any more, and the group keeps its id. New ones may join it.
+- **What a person decided stays.** The complaints that were in a group when it was dismissed or its fix was started are not
+  moved any more, and the group keeps its id. New ones may join it. A new one brings a
+  dismissed group back to the list. The next sorting may still move it to another group, and the dismissed
+  one is then off the list again.
 - **When it goes wrong.** The list stays as it was, with the kinds and the counts, and says why the model
   gave no answer that could be used. When none could be asked at all, the log of `ofs start` says so. The same complaints are asked about again with the next new one. While the agent is at its usage limit it is
   not asked. When the runner is stopped in the middle, the sorting is made again an hour after it began.
@@ -145,7 +147,7 @@ hold: it cannot delete, change, dismiss or start anything, and every complaint k
 Each sorting is recorded in the log of the task whose complaint was the newest: `complaint.sort_started`,
 then `complaint.sorted` or `complaint.sort_failed`, with the prompt, the answer and the cost
 ([`events.md`](events.md#complaints)). It counts in no task's cost or time and not in the spending of the
-Metrics page: the list shows what all sortings cost.
+Metrics page: the list shows what all sortings cost, and of how many no cost is known, such as one whose turn broke off.
 
 ## Taking a complaint out
 

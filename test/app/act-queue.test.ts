@@ -4,6 +4,8 @@
  * /api/act/queue/<act>` leaves the change `ofs queue` leaves but for where it came from, and what the
  * page asks before it acts (`GET …/queue/commit`, `…/steps`) is what then happens.
  */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { QueueView } from "../../src/queue/view.js";
 import { useTemp } from "../runtime/helpers.js";
@@ -121,6 +123,24 @@ describe("a draft from the control room", () => {
       news: { removed: 1 },
       editing: true,
     });
+  });
+
+  it("AC5: is said to be looked at, which takes the mark from it", async () => {
+    const q = await drafted();
+    const criteria = join(temp("criteria"), "c.md");
+    writeFileSync(criteria, "- It is there");
+    await q.person("set", "X-1", "--request", "Do it", "--criteria", criteria);
+    q.lands("Do it\n\nTicket: X-1");
+    const task = async () =>
+      (await q.read()).tasks.find(({ key }) => key === "X-1");
+    expect(await task()).toMatchObject({
+      state: "queued",
+      canStart: false,
+      checkAgain: [expect.stringContaining("its ticket is already on")],
+    });
+    await q.acted("looked-at", { key: "X-1" });
+    expect(await task()).toMatchObject({ state: "queued", canStart: true });
+    expect((await task())?.checkAgain).toBeUndefined();
   });
 
   it("AC5: takes no text of a task, and no act of another name", async () => {

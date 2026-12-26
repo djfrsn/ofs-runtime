@@ -44,7 +44,7 @@ describe("ofs mcp (built binary, stdio)", () => {
     try {
       expect(client.getServerVersion()).toMatchObject({ name: "ofs" });
       expect(client.getInstructions()).toContain(
-        "Never run ofs answer, ofs cancel, ofs retry, ofs reopen or ofs accept yourself",
+        "Never run ofs answer, ofs cancel, ofs pause, ofs stop, ofs resume, ofs retry, ofs reopen or ofs accept yourself",
       );
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name).toSorted()).toEqual([

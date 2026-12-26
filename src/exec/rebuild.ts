@@ -9,6 +9,7 @@ import type {
 } from "./events.js";
 import type { FactorySourceRecord } from "./factory-source-types.js";
 import type { GateNote } from "./gate-note-types.js";
+import { PAUSE_EVENTS, pauseOf, type TaskPause } from "./pause-record.js";
 import type { Position } from "./position.js";
 import { resolutionOf, type TaskResolution } from "./resolution.js";
 import { withoutOutputs } from "./rounds.js";
@@ -54,6 +55,8 @@ export interface TaskState {
   retryDueAt?: number;
   /** The resolution that stands: the last `task.resolved` with no `task.retried` after it. */
   resolved?: TaskResolution;
+  /** The pause that stands: the last `task.paused` with no `task.resumed` and no end after it. */
+  paused?: TaskPause;
   position: Position;
   /** Visit counter per stage. */
   visits: Record<string, number>;
@@ -115,6 +118,11 @@ function leaveEnd(
   state.position = payload.position;
 }
 
+function applyPause(state: TaskState, event: OfsEvent): void {
+  if (PAUSE_EVENTS.has(event.type)) delete state.paused;
+  if (event.type === "task.paused") state.paused = pauseOf(event);
+}
+
 /** One event of the task's log applied to its state; `gates` holds the gates by id. */
 function applyEvent(
   state: TaskState,
@@ -122,6 +130,7 @@ function applyEvent(
   event: OfsEvent,
 ): void {
   applyRetryDue(state, event);
+  applyPause(state, event);
   switch (event.type) {
     case "step.committed":
       state.status = event.payload.status;

@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `factory/land/queue.mjs` with a pull request that is a draft: a factory can deliver one
  * (`x-ofs.deliver.draft`), and the forge merges none. The landing takes it out of draft right

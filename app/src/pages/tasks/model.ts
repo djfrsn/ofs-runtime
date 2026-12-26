@@ -10,6 +10,7 @@ import {
   STARTING,
   YOURS,
 } from "../../data/doing.ts";
+import { heldWord, holdText } from "../../data/held-words.ts";
 import { isPaused, waitOf, waitsForMachine } from "../../data/under-way.ts";
 import { shownPull } from "../../data/pulls.ts";
 import { startKey, startWord } from "../../data/start.ts";
@@ -238,11 +239,11 @@ function saidOf(task: TaskData, now: string): Said {
     case "held":
       return {
         mark: "held",
-        state: "Held",
+        state: heldWord(task),
         pill: {
           state: "held",
-          word: "Held",
-          detail: (task.holds ?? []).map(({ message }) => message).join(" · "),
+          word: heldWord(task),
+          detail: (task.holds ?? []).map(holdText).join(" · "),
         },
         place,
       };

@@ -18,6 +18,7 @@ test.each([
   ["npm ci --no-audit --no-fund", "Running an install"],
   ["pip install requests", "Running an install"],
   ["pnpm -r test", "Running tests"],
+  ["node -r ts-node/register node_modules/.bin/mocha", "Running tests"],
   ["npx playwright test", "Running tests"],
   ["npm --prefix test run build:app", "Running the build"],
   ["node scripts/build.mjs --watch", "Running the build"],

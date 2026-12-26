@@ -31,6 +31,7 @@ import {
 } from "../../../queue/lanes.js";
 import { readFacts } from "../../../queue/read-facts.js";
 import { pause } from "../../../queue/pause.js";
+import { lookedAt } from "../../../queue/rests.js";
 import { giveLaneSlots, giveSlots } from "../../../queue/slot-acts.js";
 import {
   changeQueue,
@@ -107,6 +108,8 @@ function wordsOf(body: QueueAct): string[] {
     case "drop":
     case "restore":
       return [body.act, body.key];
+    case "looked-at":
+      return ["set", body.key, "--looked-at"];
     case "undo":
       return ["undo", String(body.change)];
     case "pause":
@@ -171,6 +174,8 @@ function done(
       return changeQueue(writing, "restore", (queue) =>
         restoreTask(queue, body.key),
       );
+    case "looked-at":
+      return changeQueue(writing, "set", (queue) => lookedAt(queue, body.key));
     case "undo":
       return undoChange(writing, body.change);
     case "pause":

@@ -111,6 +111,8 @@ function reportFailure(
 
 /** How a run ended, for its line in the log. */
 function outcomeText(outcome: RunOutcome): string {
+  if (outcome.paused === true)
+    return `is paused${outcome.cut === undefined ? "" : `: its ${outcome.cut} was stopped`}; it goes on with: ofs resume ${outcome.taskId}`;
   if (outcome.cut === "command")
     return "stopped in its command, which may have had effects: the next start fails the task, and ofs retry runs the command again";
   if (outcome.cut !== undefined)
@@ -167,7 +169,8 @@ async function runTask(
     if (TERMINAL_STATUSES.includes(task.status))
       block(key, undefined, Number.POSITIVE_INFINITY);
     // It waits for an edit of the machine config: looked at again after the delay.
-    if (outcome.held !== undefined) block(key, outcome.held);
+    if (outcome.held !== undefined && outcome.paused !== true)
+      block(key, outcome.held);
     log(`${describeTask(entry, task)} ${outcomeText(outcome)}`);
   } catch (error) {
     reportFailure(ctx, { entry, task, key }, error);

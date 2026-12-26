@@ -86,6 +86,20 @@ published.
 | `gate` | The gate's name |
 | `stage` | The stage the gate is on |
 
+## `task.paused`, version 0 (experimental)
+
+Somebody paused the task ([`ofs pause`](cli.md)) or stopped it (`ofs stop <task>`). It goes on after a
+`task.resumed`; an end of the task ends the pause too. A task whose running turn was let end and then
+stopped after all has two of these.
+
+| Field | Meaning |
+| --- | --- |
+| `how` | `pause`: the step that ran ends and is kept. `stop`: it was ended at once and is not |
+
+## `task.resumed`, version 0 (experimental)
+
+A paused or stopped task was resumed. It has no field of its own.
+
 ## Stability
 
 | Type | Version | Stability |
@@ -95,6 +109,8 @@ published.
 | `task.ended` | 1 | stable |
 | `gate.answered` | 1 | stable |
 | `gate.opened` | 0 | experimental |
+| `task.paused` | 0 | experimental |
+| `task.resumed` | 0 | experimental |
 
 - **Stable**: the version is 1 or more, and the type changes only as [Compatibility](#compatibility)
   says.
@@ -111,7 +127,7 @@ published.
 ## What is left out
 
 Deliberately: the text of the request and its acceptance criteria, prompts, what a model wrote, the
-text of an answer, the reason of a failure or a cancel, the note of a resolution, costs and tokens,
+text of an answer, the reason of a failure or a cancel, the note of a resolution, a pause or a resume, costs and tokens,
 and every path of the machine. Such text can hold anything, and what is once published is hard to
 take back.
 

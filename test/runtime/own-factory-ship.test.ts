@@ -88,13 +88,15 @@ const Recorded = z.looseObject({
 
 /**
  * Runs a task whose change is `files` and whose review has one finding of this severity. With
- * `rework` the gate is answered so, and the review of the next change has a low one.
+ * `rework` the gate is answered so, and the review of the next change has a low one. With `planned`
+ * the queue starts it, from an entry that was written with these variables set.
  */
 async function task(input: {
   files?: Record<string, string>;
   severity?: string;
   unasked?: string;
   rework?: boolean;
+  planned?: NodeJS.ProcessEnv;
 }) {
   const { files = CODE, severity = "low", unasked = "on" } = input;
   const home = temp("home");
@@ -153,13 +155,28 @@ async function task(input: {
   ]);
   const env = withOfs(gh.env);
   const criteria = ownCriteriaFile(temp("criteria"));
-  const run = await cli(["run", "Add greet().", "--criteria", criteria], {
-    home,
-    cwd: checkout,
-    driverFactory: drivers.factory,
-    env,
-  });
-  const id = taskIdFrom(run.out);
+  const given = ["--criteria", criteria];
+  if (input.planned !== undefined) {
+    const greet = ["X-greet", "--title", "Greet", "--request", "Add greet()."];
+    const added = await cli(
+      ["queue", "add", ...greet, ...given, "--from", "0"],
+      {
+        home,
+        cwd: checkout,
+        env: { ...env, ...input.planned },
+      },
+    );
+    expect(added.err).toBe("");
+  }
+  const run = await cli(
+    input.planned === undefined
+      ? ["run", "Add greet().", ...given]
+      : ["start", "--drain"],
+    { home, cwd: checkout, driverFactory: drivers.factory, env },
+  );
+  const id =
+    /(t-[a-z0-9]+) started for X-greet/.exec(run.out)?.[1] ??
+    taskIdFrom(run.out);
   if (input.rework === true) {
     const answer = ["answer", gateIdFrom(run.out), "rework"];
     const again = await cli(answer, {
@@ -232,6 +249,28 @@ describe.concurrent("the ship gate of factory/", () => {
     expect(t.asked, t.said).toEqual(["ship", "ship"]);
     expect(t.note.split("\n")[1]).toBe(
       "Not landed on its review alone: it was sent back at the ship gate before",
+    );
+  });
+
+  it.each([
+    ["a person", {}],
+    ["a coding agent's session", { CLAUDECODE: "1" }],
+  ])(
+    "stays closed for a task the queue started from an entry of %s",
+    async (_, planned) => {
+      const t = await task({ planned });
+      expect(t.facts, t.said).toMatchObject({ asks: false, why: null });
+      expect(t.asked).toEqual([]);
+      expect(t.completed, t.said).toBe(true);
+      expect(t.list().stdout).toContain("on its review");
+    },
+  );
+
+  it("opens for a task the queue started from an entry an agent of a task wrote, and says so", async () => {
+    const t = await task({ planned: { OFS_AGENT_SESSION: "1" } });
+    expect(t.asked, t.said).toEqual(["ship"]);
+    expect(t.note.split("\n")[1]).toBe(
+      "Not landed on its review alone: another task planned it: an agent of a task wrote or last changed its entry in the queue",
     );
   });
 

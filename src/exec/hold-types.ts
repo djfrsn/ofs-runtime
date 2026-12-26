@@ -85,14 +85,28 @@ export interface TaskHold {
    * cancelled the task, which was then retried (1020).
    * `no-agent`: nobody attends the task, and no agent is named that may do its next turn
    * (`attended.ts`).
+   * `paused`: a person paused or stopped it (`pause.ts`).
    */
-  kind: "gate-reopened" | "no-agent";
+  kind: "gate-reopened" | "no-agent" | "paused";
   /** What happened and what a person runs. */
   message: string;
   /** When it began to hold the task. */
   since: string;
   /** The gate, for `gate-reopened`. */
   gateId?: string;
+  /** Who paused it and how, for `paused`. */
+  pause?: HeldPause;
+}
+
+/** A pause that stands (`task.paused`), as a reader of the task is told it. */
+interface HeldPause {
+  how: "pause" | "stop";
+  /** The step that ran then has not ended yet. */
+  pausing?: true;
+  by: string;
+  delegate?: string;
+  note?: string;
+  actor?: Actor;
 }
 
 /**

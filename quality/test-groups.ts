@@ -46,9 +46,15 @@ export function branchedFrom(cwd: string): string | undefined {
   }
 }
 
+/** The test files that are there now and were not at `from`. */
+function addedSince(cwd: string, from: string): string[] {
+  const added = ["diff", "--name-only", "--diff-filter=A", "-M", "-z", from];
+  return testFiles(cwd, git(cwd, ...added, "--") + git(cwd, ...untracked));
+}
+
 /**
  * The test files added since `base` that name no group; undefined when there is no base to compare
- * with. A file that was moved is not a new one, once git knows of the move (`git mv`, or a commit)
+ * with. What a merge of a newer main brought is main's and not the branch's. A file that was moved is not a new one, once git knows of the move (`git mv`, or a commit)
  * and still finds most of the old text in it.
  */
 export function withoutGroup(
@@ -56,15 +62,15 @@ export function withoutGroup(
   base: string | undefined = branchedFrom(cwd),
 ): string[] | undefined {
   if (!base) return undefined;
-  const added = ["diff", "--name-only", "--diff-filter=A", "-M", "-z", base];
-  let printed: string;
+  let added: string[];
   try {
-    printed = git(cwd, ...added, "--") + git(cwd, ...untracked);
+    const own = new Set(addedSince(cwd, branchedFrom(cwd) ?? base));
+    added = addedSince(cwd, base).filter((file) => own.has(file));
   } catch {
     // A plain folder, or a history without that commit.
     return undefined;
   }
-  return testFiles(cwd, printed).filter(
+  return added.filter(
     (file) => groupNamed(readFileSync(join(cwd, file), "utf8")) === undefined,
   );
 }

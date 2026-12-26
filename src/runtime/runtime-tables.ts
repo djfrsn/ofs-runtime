@@ -69,14 +69,13 @@ export const isBusy = (error: unknown): boolean =>
   "errcode" in error &&
   [5, 6].includes(Number(error.errcode) & 0xff);
 
-/** Opens the file with every table `machine.ts` uses. */
-export function openMachineDb(file: string): DatabaseSync {
-  const db = new DatabaseSync(file, { timeout: LOCK_WAIT_MS });
+/** Adds what `machine.ts` uses and the file lacks. */
+function addMachineTables(db: DatabaseSync): void {
   db.exec(`
     PRAGMA journal_mode = WAL;
     ${MACHINE_TABLES}
   `);
-  if (!lacksHolds(db)) return db;
+  if (!lacksHolds(db)) return;
   db.exec("BEGIN IMMEDIATE");
   try {
     // Again, now that no other process can add it in between.
@@ -84,6 +83,18 @@ export function openMachineDb(file: string): DatabaseSync {
     db.exec("COMMIT");
   } catch (error) {
     if (db.isTransaction) db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+/** Opens the file with every table `machine.ts` uses; when it cannot, it leaves nothing open. */
+export function openMachineDb(file: string): DatabaseSync {
+  const db = new DatabaseSync(file, { timeout: LOCK_WAIT_MS });
+  try {
+    addMachineTables(db);
+  } catch (error) {
+    // Windows removes no folder while a file in it is open.
+    db.close();
     throw error;
   }
   return db;

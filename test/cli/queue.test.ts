@@ -7,7 +7,7 @@ import { parse } from "yaml";
 import { newEvent } from "../../src/exec/events.js";
 import type { QueueView } from "../../src/queue/view.js";
 import { updateConfig } from "../../src/registry/config.js";
-import { cli, useTemp } from "../runtime/helpers.js";
+import { cli, gitIn, useTemp } from "../runtime/helpers.js";
 import { commit, planned } from "../ui/plans-home.js";
 
 const temp = useTemp();
@@ -329,6 +329,48 @@ describe("ofs queue, asked wrongly", () => {
     ])
       expect((await q.run(args)).code, args.join(" ")).toBe(2);
     expect((await q.list()).version).toBe(1);
+  });
+});
+
+describe("ofs queue, a task to check again", () => {
+  it("AC1, AC2, AC5: is said by list and show with each reason, until it was looked at", async () => {
+    const q = await shop();
+    const add = (key: string, request: string, ...more: string[]) =>
+      q.ok(
+        "add",
+        key,
+        "--title",
+        key,
+        "--request",
+        request,
+        "--criteria",
+        q.file("c.md", "- It is there"),
+        ...more,
+      );
+    await add("X-first", "Do it");
+    await add("X-a", "Change README.md", "--after", "X-first");
+    expect(await q.ok("list")).not.toContain("check again");
+    await q.ok("drop", "X-first");
+    writeFileSync(join(q.remote, "README.md"), "# another shop\n");
+    commit(q.remote, "trunk", "Before it");
+    gitIn(q.remote, "commit", "-q", "-a", "-m", "Name the shop");
+    q.fetch();
+    const first = "X-first, which it comes after, was dropped";
+    const file = /README\.md changed in \w{9} \(Name the shop\)/;
+    for (const text of [await q.ok("list"), await q.ok("show", "X-a")]) {
+      expect(text).toContain(first);
+      expect(text).toMatch(file);
+    }
+    expect((await q.queued("X-a"))?.checkAgain).toHaveLength(2);
+
+    const { version } = await q.list();
+    const args = ["set", "X-a", "--looked-at", "--from", String(version)];
+    const looked = await q.run(args, AGENT);
+    expect(looked.code, looked.err).toBe(0);
+    expect(await q.ok("list")).not.toContain("check again");
+    expect(await q.ok("set", "X-a", "--looked-at")).toContain(
+      "nothing to change",
+    );
   });
 });
 

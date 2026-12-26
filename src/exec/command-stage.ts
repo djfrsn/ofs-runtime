@@ -423,3 +423,15 @@ export function startedWithoutEnd(
   }
   return dangling;
 }
+
+/** What stopped the command that began last and did not end: the task itself (`ofs stop <task>`), or the runtime. */
+export function whatStopped(
+  events: readonly OfsEvent[],
+): "the task was stopped" | "the runtime stopped" {
+  const last = events.findLast(
+    ({ type }) => type === "command.started" || type === "work.stopped",
+  );
+  return last?.type === "work.stopped" && last.payload.reason === "stopped"
+    ? "the task was stopped"
+    : "the runtime stopped";
+}

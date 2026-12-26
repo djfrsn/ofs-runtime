@@ -33,11 +33,13 @@ import {
   movePreview,
   stepsOf,
 } from "../../../queue/preview.js";
+import { MovedReader } from "../../../queue/moved.js";
 import { factsFrom } from "../../../queue/read-facts.js";
 import { readQueue, queueView } from "../../../queue/view.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { type RunLimits, runLimits } from "../../../runtime/factory-slots.js";
 import { nameOf } from "../api/documents.js";
+import type { UiContext } from "../context.js";
 import {
   askedByFrame,
   HttpError,
@@ -47,6 +49,17 @@ import {
 import { NOTHING_LANDED } from "../plans/landed.js";
 import { factoryNamed, landedOf } from "../plans/route.js";
 import type { Route } from "../routes.js";
+
+/** Of each server, by the id of the factory: what one read of git stands for the next page. */
+const readers = new WeakMap<UiContext, Map<string, MovedReader>>();
+
+function readerOf(ctx: UiContext, factoryId: string): MovedReader {
+  const all = readers.get(ctx) ?? new Map<string, MovedReader>();
+  readers.set(ctx, all);
+  const reader = all.get(factoryId) ?? new MovedReader();
+  all.set(factoryId, reader);
+  return reader;
+}
 
 interface Asked {
   home: Parameters<Route["handle"]>[0]["ctx"]["home"];
@@ -65,11 +78,15 @@ async function asked(
   // It starts git, so no page of another site may have a browser ask for it.
   refuseOtherSites(res.req);
   const entry = factoryNamed(ctx, params["id"] ?? "");
-  const { landed } = await landedOf(ctx, entry);
+  const { folder, tips, landed } = await landedOf(ctx, entry);
   const { home } = ctx;
   const store = home.storeOrNone(entry);
   const limits = runLimits(home.config(), (one) => home.tryStore(one));
-  const facts = factsFrom(landed, { entry, store, limits });
+  const at = { folder, tip: tips.landed, landed };
+  const facts: Facts = {
+    ...factsFrom(landed, { entry, store, limits }),
+    ...(await readerOf(ctx, entry.id).read(at, store)),
+  };
   try {
     return {
       now: ctx.nowIso(),

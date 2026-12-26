@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { fileWritten } from "../harness/fixtures/mock-until.js";
 import { cli, closeBeforeRemoval } from "./helpers.js";
 import {
@@ -129,9 +129,16 @@ it("a new build that has to add a table is refused by the same words", async () 
   // Makes the tables.
   await cli(["start", "--drain"], { home });
   lockedHome(Date.now(), "DROP TABLE stop_actors");
+  // It also keeps each connection from the garbage collector, which would close a forgotten one.
+  const exec = vi.spyOn(DatabaseSync.prototype, "exec");
+  onTestFinished(() => exec.mockRestore());
   const refused = await cli(["start", "--take-over"], options());
   expect(refused.code).toBe(2);
   expect(refused.err).toMatch(refusalOf(process.pid));
+  // Windows cannot remove the home while the refused start has the file open.
+  const used = exec.mock.contexts.filter((db) => db instanceof DatabaseSync);
+  expect(used).not.toEqual([]);
+  expect(used.filter((db) => db.isOpen)).toEqual([]);
 });
 
 /** A person must not be told to end that program. */

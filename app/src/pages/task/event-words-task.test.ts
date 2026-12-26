@@ -89,3 +89,19 @@ test("the choice of a branch says which, what it was cut from and why, or what w
     "Branch chosen: the factory's · No block.",
   );
 });
+
+test("a pause, a stop and a resume say who gave them and the note", () => {
+  const given = { by: "human", channel: "cli" };
+  expect(
+    said("task.paused", { ...given, how: "pause", note: "look first" }),
+  ).toBe("Task paused · human via cli · look first");
+  expect(said("task.paused", { ...given, how: "stop" })).toBe(
+    "Task stopped · human via cli",
+  );
+  expect(said("task.resumed", { ...given, note: "go on" })).toBe(
+    "Task resumed · human via cli · go on",
+  );
+  expect(said("work.stopped", { during: "turn", reason: "stopped" })).toContain(
+    "the task was stopped",
+  );
+});

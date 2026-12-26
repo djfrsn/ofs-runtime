@@ -5,6 +5,7 @@
  * plugin host gives any yet; the list is built to take them.
  */
 import { nowWords, PAUSED, YOURS } from "../../data/doing.ts";
+import { heldWord, pauseOf, standsStill } from "../../data/held-words.ts";
 import { isPaused, waitOf } from "../../data/under-way.ts";
 import type { LineFact } from "../../kit/line-facts.tsx";
 import { spentText } from "../../kit/format.ts";
@@ -66,10 +67,12 @@ function openEnd(
   now: string,
   counts: boolean,
 ): VisitEnd | undefined {
-  if ((task.holds?.length ?? 0) > 0)
+  if (standsStill(task)) {
+    const words = heldWord(task);
     return counts
-      ? { end: "held", words: "Held", counts }
-      : { end: "held", words: `Held for ${took}` };
+      ? { end: "held", words, counts }
+      : { end: "held", words: `${words} for ${took}` };
+  }
   if (waitOf(task) !== undefined)
     return { end: "run", words: nowWords(task, now).state, live: true };
   switch (task.status) {
@@ -343,10 +346,17 @@ export const observationRows =
       ],
     }));
 
-/** The stage a held task stopped before: the one it is at, when no visit of it is under way. */
+/**
+ * The stage a held task stopped before: the one it is at, when no visit of it is under way. A paused
+ * one goes on with the step after the last, which need not be a visit of that stage.
+ */
 function heldBefore(task: TaskData): string | undefined {
   const { stage } = task.position;
-  if (ENDED.has(task.status) || (task.holds?.length ?? 0) === 0)
+  if (
+    ENDED.has(task.status) ||
+    !standsStill(task) ||
+    pauseOf(task) !== undefined
+  )
     return undefined;
   const last = task.stageVisits.at(-1);
   return last?.stage === stage && last?.endedAt === undefined

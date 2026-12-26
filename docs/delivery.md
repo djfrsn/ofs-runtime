@@ -757,7 +757,9 @@ What reads it:
 - **The delivery** opens the pull request against the branch the task lands on, and `x-ofs.deliver.sync` takes in that branch.
 - **A landing stage** lands on the pull request's own base, or reads the branch as `{{task.target}}`
   in its `env` ([`execution.md`](execution.md), decision D-start-branch-5). That is empty for a task
-  that has none recorded. A landing command whose `env` names one fixed branch lands there, whatever
+  that has none recorded. A task on top of another has its parent's there, also while its pull
+  request is still against the parent's branch: land the parent first, or a landing on `{{task.target}}`
+  puts the parent's changes there with the child's. A landing command whose `env` names one fixed branch lands there, whatever
   the task says.
   [`examples/branch-factory`](../examples/branch-factory) lands so with git alone, and
   [`examples/pick-factory`](../examples/pick-factory) takes changes from such a branch into a pull request.
@@ -805,7 +807,7 @@ ofs run "Next step of the checkout epic: keep the cart when the session ends" --
   have the first model (as for a title).
 - **The record.** `branch.chosen` holds the answer and why ([`events.md`](events.md)), and `ofs show`
   prints it: `branch chosen: epic/gifts, made from main at 1a2b3c4d5e6f: <why>`. Until then it says
-  `not yet`. `--json` and the MCP records have it as `branchChoice`.
+  `not yet`, and `none` for a task that was cancelled before. `--json` and the MCP records have it as `branchChoice`.
 - **Which model, and what it is given.** The one that [writes titles](cli.md#a-title-written-by-a-model),
   in an empty folder and without tools: the request, up to 6000 characters, and at most 200 names of
   branches, those the request speaks of first. Both are data it is told to take no instruction from.
@@ -1336,11 +1338,19 @@ is a change that its review approved and that touches no guard, when **all** of 
 | `guards` | no changed file is a guard: the factory, the quality gate, the scripts, the workflows, packages, lock files and configurations of the checks, the documents of the rules, the code of permissions, secrets and answers, and a test file of the group `protection` or `data`, before or after the change. The list is at the top of [`facts.mjs`](../factory/ship/facts.mjs) |
 | `tests` | no test file is deleted or moved, and no test gets a `.skip`, `.only`, `.todo`, a retry or a higher time limit |
 | `returns` | the landing never sent the task back, nor did an answer `rework` at the `ship` gate, nobody accepted it at a visit limit, and no message to it waits for its answer |
-| `starter` | a person, a delegate, a coding agent's session outside any task, or the automation `small-findings` started the task; not another task, another automation, the [queue](queue.md), a proposal or complaints |
+| `starter` | a person, a delegate, a coding agent's session outside any task, or the automation `small-findings` started the task, or one of the first three planned it and the [queue](queue.md) started it; not another task, another automation, a proposal or complaints |
 | `size` | at most 40 files changed |
 
-No model is asked. The script [`factory/ship/facts.mjs`](../factory/ship/facts.mjs) reads the task's log
-and git, and what it cannot read does not hold.
+**A task the queue started** goes by the [history of its entry](queue.md#changes) up to the start
+(D-ship-queue-1). A person, a delegate or a coding agent's session outside any task must have written all
+that the task was given (title, request, criteria, documents, branch), and must have changed the entry last. Putting
+it into a lane, the Backlog or a draft counts as a change, and a new place in the list it stands in does not. Each document is
+the word of who attached it as it is, and one that is gone of who took it away. When an agent of a task did one of these, the gate says that another
+task planned it. A text that was brought back stays its writer's. When the history does not say who wrote the entry,
+the fact does not hold.
+
+No model is asked. The script [`factory/ship/facts.mjs`](../factory/ship/facts.mjs) reads the task's log,
+git and the queue's history, and what it cannot read does not hold.
 
 - **The stage `ship_facts`** runs it after the delivery and records the facts, the number of findings and
   the files as its outputs.

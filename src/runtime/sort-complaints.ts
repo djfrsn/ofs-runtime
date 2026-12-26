@@ -152,7 +152,8 @@ async function askModel(
     const groups = placeAnswer(answer.value, work, events);
     const payload = { groups, ...turn };
     append(sorting, newEvent("complaint.sorted", payload), context);
-    return `${work.complaints.length} sorted`;
+    const placed = groups.flatMap(({ complaints }) => complaints);
+    return `${placed.length} of ${work.complaints.length} sorted`;
   });
 }
 

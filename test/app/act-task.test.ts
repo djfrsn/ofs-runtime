@@ -1,6 +1,6 @@
 /**
  * A person's commands for a task, given from the control room (docs/ui.md, "Acting from the page"):
- * `POST /api/act/task/<cancel | retry | resolve | accept | rename>` writes what the command writes, as
+ * `POST /api/act/task/<cancel | pause | stop | resume | retry | resolve | accept | rename>` writes what the command writes, as
  * whoever started the server, and is refused where the command line would refuse the same process.
  */
 import { describe, expect, it } from "vitest";
@@ -51,6 +51,17 @@ const eventsOf = async (s: Scratch, type: string) =>
   (await logOf(s.home, s.taskId))
     .filter((event) => event.type === type)
     .map((event) => event.payload);
+
+const Shown = z.object({
+  task: z.object({
+    holds: z.array(z.unknown()),
+    steppedIn: z.array(z.unknown()),
+  }),
+});
+const Counted = z.object({
+  held: z.array(z.unknown()),
+  factories: z.array(z.object({ listed: z.object({ held: z.number() }) })),
+});
 
 const SAM = { kind: "person", name: "sam", via: "control-room" };
 const FROM_THE_PAGE = {
@@ -402,5 +413,56 @@ describe("a command from a page that may not give it", () => {
     expect((await r.get(`${TASK_RIGHTS_PATH}/t-nosuch1`)).status).toBe(404);
     const log = await logOf(g.home, g.taskId);
     expect(log.some((e) => e.type === "task.cancelled")).toBe(false);
+  });
+});
+
+describe("a pause, from the page", () => {
+  it("pause and stop hold a task with the note, resume lets it go on, and each is refused where the command is", async () => {
+    const s = await task("pause", "gate");
+    const r = await room(s.home);
+    const body = { task: s.taskId };
+    const early = await give(r, "resume", body);
+    expect(early.status).toBe(409);
+    expect(refusal(early)).toEqual({
+      error: `task ${s.taskId} is not paused (it is waiting_gate), so there is nothing to resume`,
+      command: `ofs resume ${s.taskId}`,
+    });
+    await taken(r, "pause", { ...body, note: "for the night" });
+    // A second one changes nothing, as the command does.
+    await taken(r, "stop", { ...body, note: "again" });
+    expect(await eventsOf(s, "task.paused")).toEqual([
+      expect.objectContaining({
+        ...FROM_THE_PAGE,
+        how: "pause",
+        note: "for the night",
+      }),
+    ]);
+    const shown = Shown.parse(
+      JSON.parse((await r.get(`/api/task/${s.taskId}`)).body),
+    ).task;
+    expect(shown.holds).toEqual([
+      expect.objectContaining({
+        kind: "paused",
+        pause: { how: "pause", by: "human", note: "for the night", actor: SAM },
+      }),
+    ]);
+    expect(shown.steppedIn).toEqual([
+      expect.objectContaining({ kind: "pause", text: "for the night" }),
+    ]);
+    // One count for its card and the list; nobody has to do anything about it.
+    const overview = Counted.parse(
+      JSON.parse((await r.get("/api/overview")).body),
+    );
+    expect(overview.held).toEqual([]);
+    expect(overview.factories.map(({ listed }) => listed.held)).toEqual([1]);
+    await taken(r, "resume", { ...body, note: "go on" });
+    expect(await eventsOf(s, "task.resumed")).toEqual([
+      expect.objectContaining({ ...FROM_THE_PAGE, note: "go on" }),
+    ]);
+    await taken(r, "stop", body);
+    await taken(r, "cancel", body);
+    const late = await give(r, "pause", body);
+    expect(late.status).toBe(409);
+    expect(refusal(late).error).toContain("is already cancelled");
   });
 });

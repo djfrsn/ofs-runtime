@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { isStep } from "../../../src/app/act-queue.ts";
 import type { MenuAction } from "../kit/action-menu.tsx";
+import { numberText } from "../kit/format.ts";
 import { Icon, type IconName } from "../kit/icon.tsx";
 import { useServices } from "../shell/services.ts";
 import { type BoardData, saysOf, standOf } from "./board-model.ts";
@@ -21,8 +22,8 @@ import { moveActions, type OpenMenu, type useMoves } from "./use-moves.tsx";
 
 type Told = ReadonlyMap<string, TaskData>;
 
-/** The words under a task's name. */
-function Words(props: { readonly task: QueuedTask; readonly told: Told }) {
+/** How it stands, where its mark is not enough. */
+function Stands(props: { readonly task: QueuedTask; readonly told: Told }) {
   const { task, told } = props;
   const mark = standOf(task, told);
   if (mark === "paused") return <span>Paused</span>;
@@ -33,11 +34,38 @@ function Words(props: { readonly task: QueuedTask; readonly told: Told }) {
       </span>
     );
   if (mark === "away") return <span>{saysOf(task, mark)}</span>;
-  return <span className="ofs-drafts-warn">Needs details</span>;
+  return task.needsDetails ? (
+    <span className="ofs-drafts-warn">Needs details</span>
+  ) : null;
 }
-/** Where its mark is not enough. */
+
+/** So many reasons stand in a row; its window has all. */
+const REASONS = 2;
+
+/** The words under a task's name. */
+function Words(props: { readonly task: QueuedTask; readonly told: Told }) {
+  const { checkAgain = [] } = props.task;
+  const more = checkAgain.length - REASONS;
+  return (
+    <>
+      <Stands {...props} />
+      {checkAgain.length > 0 && (
+        <>
+          <span className="ofs-queue-check">Check again</span>
+          {checkAgain.slice(0, REASONS).map((reason) => (
+            <span key={reason} className="ofs-queue-reason">
+              {reason}
+            </span>
+          ))}
+          {more > 0 && <span>{numberText(more)} more</span>}
+        </>
+      )}
+    </>
+  );
+}
 const hasWords = (task: QueuedTask, told: Told) =>
   task.needsDetails ||
+  (task.checkAgain ?? []).length > 0 ||
   ["paused", "person", "away"].includes(standOf(task, told));
 
 const Act = (props: {

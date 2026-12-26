@@ -368,6 +368,7 @@ export interface TaskHoldView {
    * `gate-reopened`: a gate's row held an answer the log does not (decision 254), or its answer
    * cancelled the task, which was then retried (1020).
    * `no-agent`: nobody attends the task, and no agent is named that may do its next turn.
+   * `paused`: somebody paused or stopped it (`ofs pause`, `ofs stop <task>`).
    */
   kind: string;
   /** What happened and what a person runs. */
@@ -375,6 +376,28 @@ export interface TaskHoldView {
   /** When it began to hold the task. */
   since: string;
   gateId?: string;
+  /** Of `paused`: who paused it, how, and the note. */
+  pause?: TaskPauseView;
+}
+
+export interface TaskPauseView {
+  how: "pause" | "stop";
+  /** The step that ran when it was paused has not ended yet. */
+  pausing?: true;
+  /** `human` or `delegate`. */
+  by: string;
+  delegate?: string;
+  actor?: ActorView;
+  note?: string;
+}
+
+/** The step a runner has in hand for the task: what a stop now would cut. */
+export interface RunningStepView {
+  /** Its phase: `turn`, `checks`, `command`, and so on. */
+  step: string;
+  stage?: string;
+  /** It is a command that has begun and that is not run again by itself. */
+  commandLost?: true;
 }
 
 export interface TaskRowView extends StepInRow, WithPull {
@@ -715,6 +738,8 @@ export interface TaskDetailView
     NearMatchDetail,
     TaskRounds,
     TaskTold {
+  /** What a stop of the task would cut now; absent while no runner has a step of it. */
+  cuts?: RunningStepView;
   /** How long the task's agent turns took together, judge turns included. */
   agentTime: AgentTime;
   /**
@@ -1933,7 +1958,7 @@ export interface RecentTaskView {
   changedAt: string;
   /** As in the list of tasks: absent for a task no person landed. */
   finishedByHand?: StepInRow["finishedByHand"];
-  /** It is `running` and nothing runs it now: its runner stopped. Absent for any other. */
+  /** It is `running` and nothing runs it now: its runner stopped, or somebody paused it. Absent for any other. */
   paused?: true;
   /**
    * It is under way and waits: for a person to merge its pull request, or to run a step again.

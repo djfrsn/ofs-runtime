@@ -1182,6 +1182,9 @@ absent when nothing was asked), `silent` (`pid` and `since`; only for such a run
 
 ### `ofs stop [--now]`
 
+`ofs stop` alone is about the runner, and so about every task. With a task, `ofs stop <task>` is about
+that task only, and the runner goes on ([`ofs pause` and `ofs stop <task>`](#pausing-one-task)).
+
 Asks the runner of this `$OFS_HOME` (`ofs start`, also one the MCP server or the control room's
 page started) to
 stop, and returns when that process has exited. The process starts no new step, lets each running
@@ -1601,7 +1604,9 @@ and one that goes first (`x-ofs.poll.urgent`, [`execution.md`](execution.md#poll
 factory names [states](execution.md#states-of-a-task) has a line with the last one it reached and how
 much of the next is green, `state: Tested; Merged 0 of 1 green` (field `states`). A task
 that a person or the runtime resolved reads `failed (resolved)` or `cancelled (resolved)` in the
-status column (`ofs resolve <task>`).
+status column (`ofs resolve <task>`). One that a person or a delegate paused or stopped has `(paused)`
+there, `running (paused)`, and `(pausing)` while its last step still runs; its `held:` line says since
+when, by whom and the note.
 
 **`--ticket <key>`** lists only the tasks that carry exactly that key. Several tasks may carry one,
 and all of them are listed.
@@ -1671,7 +1676,7 @@ processes for each task; each pair is merged twice, in both orders, inside one o
 
 ### Naming a task by its ticket key
 
-Wherever a command takes a task (`ofs show`, `ofs log`, `ofs cancel`, `ofs retry`, `ofs resume`,
+Wherever a command takes a task (`ofs show`, `ofs log`, `ofs cancel`, `ofs pause`, `ofs stop <task>`, `ofs retry`, `ofs resume`,
 `ofs accept`, `ofs verify`, `ofs document`, `ofs evidence`, `ofs clean <task>`,
 `ofs resolve <task>`, `ofs score`, `ofs improve --task`, `ofs run --onto`, and the task of an MCP
 tool), a **ticket key** is accepted in its place.
@@ -2257,6 +2262,55 @@ task t-k3m9qa in web-factory is cancelled
   finally note-the-end: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> "$OFS_HOME/ended.log"
 ```
 
+### `ofs pause <task> [--note "..."] [--as <delegate>]`, `ofs stop <task> [--note "..."] [--as <delegate>] [--cut-command]`
+
+#### Pausing one task
+
+Holds one task until [`ofs resume`](#ofs-resume-task---note----as-delegate---json); every other task,
+and the runner, go on. The two differ in what happens to the step that runs now:
+
+- **`ofs pause`** cuts nothing. The agent's turn, the check or the command that runs ends and is
+  committed, and nothing more starts.
+- **`ofs stop`** ends it now and commits nothing of it, as `ofs stop --now` does for every task.
+
+Both return at once. The process that works on the task sees the pause at its next poll (half a second
+by default). When its step has ended, the task's run slot is free for the next task. Until then the
+task reads "pausing", and after it "paused". A stop of a task that is still pausing cuts the step it
+waits for. Where nothing runs, both do the same: a queued task does not start, and a task that waits
+to run a step again does not. An open gate stays open and can be answered; the step its answer
+releases waits.
+
+```console
+$ ofs pause t-k3m9qa --note "look at the plan first"
+task t-k3m9qa in web-factory is pausing since 2026-03-08T10:00:00.000Z, by sam (person) via cli: "look at the plan first"; the agent's turn of stage implement runs to its end first
+```
+
+What `ofs resume` does with a step that `ofs stop <task>` cut:
+
+| Step that was cut | Once the task is resumed |
+| --- | --- |
+| an agent's turn | It is asked again in the same conversation (a new one where the agent no longer has it), and paid for again. |
+| a check, a gate's `openIf` command, a setup step (`x-ofs.setup`) | It runs again. |
+| a command stage (`x-ofs.run`) | It does **not** run again by itself: the task fails with a reason that says so, and `ofs retry` runs the command ([`execution.md`](execution.md#a-command-stage)). One declared with `x-ofs.run.rerun` runs again. |
+
+Because of the last row, `ofs stop <task>` first says so and stops nothing (exit 2) while such a command
+runs. `--cut-command` stops it all the same; `ofs pause` lets it end.
+
+A task that is paused already is left as it is, and the command says so (exit 0). A task that has ended
+is refused with the reason (exit 2), and so is `--now` with a task, and `--note`, `--as` or
+`--cut-command` without one. `ofs cancel` works on a paused task, and ends the pause. A pause outlives the
+runner: `ofs stop`, `ofs restart` and `ofs start --take-over` leave it in place.
+
+A runner of a build from before this command knows nothing of a pause: it cuts nothing and goes on with
+the next step, whatever the command says. After an update, let the new build take over first
+(`ofs restart` or `ofs start --take-over`).
+
+A person's commands, or with `--as` those of a delegate they gave them to
+([below](#a-delegate-that-is-given-a-command-ofs-retry--reopen--cancel--resolve--say-task---as-delegate)).
+An agent the runtime started may not pause or stop any task, nor resume a paused one. What the log and the runner do is in
+[`execution.md`](execution.md#a-paused-task). To hold work that has not been started, see
+[the queue](queue.md).
+
 ### `ofs rename <task> "<name>"`
 
 Changes a task's friendly name, whether `ofs run --name` gave it, it was derived from the request or a model wrote it. It works for a task in any
@@ -2382,9 +2436,13 @@ directory's) that runs under other files: after editing a prompt with ten tasks 
 one command moves all of them. It does not continue them; they continue on their next run. A task
 with no digest in its log (from before 0.2.3) is left alone. `--all` is human only.
 
-### `ofs resume <task> [--json]`
+### `ofs resume <task> [--note "..."] [--as <delegate>] [--json]`
 
-Continues a task here: a queued one, one whose gate was answered, or one left running by a
+Lets a [paused or stopped](#pausing-one-task) task go on from where it is, for a person or a delegate given
+`resume`; `--note` is kept in the log. While a runner is alive the runner goes on with it; without one
+this command does. `--note` and `--as` are for a paused task: for any other they are refused (exit 2).
+
+A task that is not paused it continues here: a queued one, one whose gate was answered, or one left running by a
 process that stopped (or by an agent error you have since fixed). A task at an open gate stays
 there (the command shows the gate).
 
@@ -3150,7 +3208,8 @@ that allowed it, as declared), and `ofs log` prints `accepted by <name> (delegat
 
 ### A delegate that is given a command: `ofs retry | reopen | cancel | resolve | say <task> --as <delegate>`
 
-A delegate runs one of these five commands for a task when a rule of its `commands` list names both
+A delegate runs one of these commands, or `ofs pause`, `ofs stop <task>` or `ofs resume` of a paused
+task, for a task when a rule of its `commands` list names both
 the task's factory and the command:
 
 ```yaml
@@ -3158,7 +3217,7 @@ delegates:
   foreman-bot:
     commands:
       - factory: web-factory        # one factory, by its id or its name
-        commands: [retry, say]      # any of retry, reopen, cancel, resolve, say, mark
+        commands: [retry, say]      # any of retry, reopen, cancel, pause, stop, resume, resolve, say, mark
 ```
 
 `mark` is for the marks a factory keeps for a person (`personMarks`): with it `ofs mark --as
@@ -3177,14 +3236,14 @@ and from a terminal nobody sits at. It is refused (exit 2), and nothing is logge
   command; the message names the rule that would allow it;
 - inside an agent session the runtime itself started, whatever is declared.
 
-A control room that acts as the delegate follows the same rule for the same five commands
+A control room that acts as the delegate follows the same rule for the same commands
 ([`ui.md`](ui.md#acting-from-the-page)).
 
 The command's event records `by: "delegate"`, `delegate: <name>`, `for` (the person: `actor.name` of
 the machine config, else the operating system's user name; not `OFS_ACTOR`, which in an agent's
 shell can name the agent) and `rule` (the rule that allowed it, as declared). `ofs show` and
 `ofs log` say `<name> (delegate) for <person>`; `ofs show --json` lists a delegate's retries,
-reopenings and cancels as `delegated`. An agent that gets a delegate's message is told that a delegate wrote it. In
+reopenings, cancels, pauses, stops and resumes as `delegated`. An agent that gets a delegate's message is told that a delegate wrote it. In
 the numbers a delegate's command counts as a person's does.
 
 ### Saying you are looking at a gate: `ofs gate note`
@@ -3548,7 +3607,9 @@ place of, readers show it instead, and the log keeps both. Nothing is edited or 
 **`--fix` starts one new task**; the checked one is never opened again. The new task's request is the
 findings, it says what caused it, and the check names it: the same link as
 [`ofs run --caused-by`](#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---branch-b---lands-in-b---caused-by-t---attach-file---detach---json) leaves.
-The task and the check are written together or not at all. It is queued, not run here, and the log
+The task and the check are written together or not at all. It starts from and lands on the
+[branch](delivery.md#the-branch-of-a-task) the checked task's log names, and on the factory's usual one
+when the log names none or that branch is gone by now. It is queued, not run here, and the log
 must record that the checked task landed. `ofs qa <task> --replaces <cycle> --fix`, with nothing
 else, starts it for a check that was recorded before; a check that has a task already gets no
 second one. With `--fix` a finding may lack its severity and category, which then read as "not
@@ -3773,10 +3834,10 @@ Backlog
 
 | Command | What it does |
 | --- | --- |
-| `list` | The lanes, the Backlog and the drafts; for each lane what runs, which task is next and why it has not started, and who gets the next free slot. `--json` has every task in full |
+| `list` | The lanes, the Backlog and the drafts; for each lane what runs, which task is next and why it has not started, and who gets the next free slot. Under a task that is to be [checked again](queue.md#check-again) stands each reason. `--json` has every task in full |
 | `show <key> [--document <name>]` | One task in full, or the text of one of its documents |
 | `add <key> --title <text>` | Adds a task to the end of `--lane <lane>`, to its `--front`, or to the `--backlog` |
-| `set <key>` | Changes what the options name, and nothing else |
+| `set <key>` | Changes what the options name, and nothing else. `--looked-at` says that its details were read again and still hold, which clears the mark [check again](queue.md#check-again); it can stand alone |
 | `attach <key> <file...>`, `detach <key> <name>` | Attaches documents, or takes one away. One of the same name is replaced |
 | `move <key...>` | Moves tasks together: `--top`, `--up`, `--down`, `--end`, `--before <key>`, `--lane <lane> [--front]`, `--queue [--front]` (the only lane, or the queue without lanes) or `--backlog`. The tasks of a whole feature pass the feature beside them with `--up` and `--down`. With `--dry-run` it says what would move and changes nothing |
 | `drop <key>` | Decides against a queued task, or removes one from its draft |

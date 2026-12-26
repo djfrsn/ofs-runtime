@@ -13,7 +13,7 @@ import {
   DELIVERY_RULE,
   type DeliveryRule,
 } from "../../src/plugins/extension-store.js";
-import { PUBLISHED_TYPES } from "../../src/published/events.js";
+import { PUBLISHED, PUBLISHED_TYPES } from "../../src/published/events.js";
 import { readPublished } from "../../src/published/read.js";
 import { readConfig } from "../../src/registry/config.js";
 import {
@@ -53,9 +53,9 @@ export async function builtExample(temp: Temp, name: string): Promise<string> {
 
 export const EVERY = PUBLISHED_TYPES.map(
   (type): Record<string, Json> =>
-    type === "gate.opened"
-      ? { type, version: 0, experimental: true }
-      : { type, version: 1 },
+    PUBLISHED[type].stability === "experimental"
+      ? { type, version: PUBLISHED[type].version, experimental: true }
+      : { type, version: PUBLISHED[type].version },
 );
 export const FIELDS = {
   permissions: ["tasks:delivery", "storage:own"],

@@ -68,6 +68,14 @@ export const SAYS_FLOW = {
     ),
   "task.cancelled": (p) =>
     plain("cross", "Task cancelled", ...quiet(who(p), str(p["reason"]))),
+  "task.paused": (p) =>
+    plain(
+      "hand",
+      str(p["how"]) === "stop" ? "Task stopped" : "Task paused",
+      ...quiet(who(p), str(p["note"])),
+    ),
+  "task.resumed": (p) =>
+    plain("play", "Task resumed", ...quiet(who(p), str(p["note"]))),
   "task.retried": (p) =>
     plain("play", "Task retried", ...quiet(who(p), str(p["note"]))),
   "task.reopened": (p) => ({
@@ -209,7 +217,9 @@ export const SAYS_FLOW = {
           ? "the task was cancelled"
           : str(p["reason"]) === "quit"
             ? "the runtime was told to quit"
-            : str(p["reason"]),
+            : str(p["reason"]) === "stopped"
+              ? "the task was stopped"
+              : str(p["reason"]),
       ),
     ),
   "scope.entered": (p) =>

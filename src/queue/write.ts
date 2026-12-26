@@ -19,6 +19,7 @@ import {
   queueOf,
 } from "./model.js";
 import { settle } from "./order.js";
+import { noteSaved } from "./rests.js";
 import { whyStop } from "./stop.js";
 import { undo } from "./undo.js";
 
@@ -185,6 +186,8 @@ function keep(
   const named = done.moved ?? [];
   forgetEnded(before, next, w.facts);
   if (kept.kind === "import" || kept.kind === "undo") observe(next, w.facts);
+  // What a change is taken back to rests on what it rested on then.
+  if (kept.kind !== "undo") noteSaved(store, before, next, w.facts, done.saved);
   const moved = [...new Set([...named, ...settle(next)])];
   const diffs = diffsOf(before, flat(next));
   const more = moved.filter((key) => !named.includes(key));

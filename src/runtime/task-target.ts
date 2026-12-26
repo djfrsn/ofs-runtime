@@ -13,7 +13,7 @@ import { noSuchBranch } from "../registry/remote-branch.js";
 import { findCheckout } from "../registry/registry.js";
 import { repoLabel } from "../registry/remote.js";
 import type { NewTask } from "./new-task.js";
-import { LookupError } from "./records.js";
+import { type Located, LookupError } from "./records.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 
 /** The branch of a task on top of `parent`: what the parent lands on, the child lands on after it. */
@@ -21,6 +21,26 @@ export const targetOfParent = (
   { store }: FactoryRuntime,
   parent: string,
 ): string | undefined => taskTarget(store.eventsOf(parent, TARGET_LOG_TYPES));
+
+/**
+ * The branch a landed task's log names, for a task that is to mend its change: that is where the
+ * fault is. Undefined, which is the factory's usual branch, when the log names none, and when a
+ * repository does not have the branch any more: it was removed, as a branch is once it was merged.
+ */
+export async function targetOfLanded(
+  runtime: Runtime,
+  { entry, store, task }: Located & { task: { id: string } },
+): Promise<string | undefined> {
+  const target = taskTarget(store.eventsOf(task.id, TARGET_LOG_TYPES));
+  if (target === undefined) return undefined;
+  const prepared = await runtime.prepare(entry);
+  for (const [label, checkout] of checkoutsOf(runtime, prepared, undefined)) {
+    const missing = await noSuchBranch(checkout, label, target);
+    // Not known to be gone when the remote did not answer: the start of the task then refuses it.
+    if (missing !== undefined && !missing.unasked) return undefined;
+  }
+  return target;
+}
 
 /** In place of a branch's name: have a model choose it. */
 const AUTO = "auto";

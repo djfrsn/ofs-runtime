@@ -248,6 +248,8 @@ const KEYS = {
   "task.ended": [...EVERY, "outcome", "resolved"],
   "gate.answered": [...EVERY, "answeredBy", "choice", "gate", "stage"],
   "gate.opened": [...EVERY, "gate", "stage"],
+  "task.paused": [...EVERY, "how"],
+  "task.resumed": EVERY,
 };
 
 const Line = z.strictObject({ cursor: z.string(), event: z.unknown() });
@@ -422,9 +424,10 @@ describe("the fixture home", () => {
         const events = read.flat().map((e) => e.event);
         for (const event of events)
           expect(publishedEventSchema.parse(event)).toEqual(event);
-        // It delivers nothing; the task above does.
+        // It delivers nothing; the task above does. Nobody paused a task of it (`project.test.ts`).
+        const absent = ["task.delivered", "task.paused", "task.resumed"];
         expect(new Set(events.map((e) => e.type))).toEqual(
-          new Set(PUBLISHED_TYPES.filter((type) => type !== "task.delivered")),
+          new Set(PUBLISHED_TYPES.filter((type) => !absent.includes(type))),
         );
         expect(
           new Set(

@@ -32,6 +32,7 @@ import type { AdapterConfig } from "./adapters.js";
 import type { AcpAgentDriverOptions } from "./driver-options.js";
 import { launchOf } from "./launch.js";
 import { readingGitEnv, scratchEnv } from "../exec/scratch.js";
+import { TaskStoppedError } from "../exec/task-stopped.js";
 import { buildAgentEnv, stripFor } from "./env.js";
 import { describeError, HarnessError } from "./errors.js";
 import type { HarnessEventListener } from "./events.js";
@@ -365,17 +366,17 @@ export class AcpAgentDriver implements AgentDriver {
   }
 
   /**
-   * Throws for a turn refused for a usage limit. Its session is recorded though no turn completed:
-   * the task goes on in this conversation after the limit.
+   * Throws for a turn refused for a usage limit. Its session is recorded though no turn completed,
+   * and so is that of a turn cut by a stop of its task: the task goes on in this conversation.
    */
   private throwLimit(
     limited: HarnessError | undefined,
-    sessionKey: string,
+    { sessionKey, signal }: TurnRequest,
     live: LiveSession,
   ): void {
-    if (limited === undefined) return;
-    this.record(sessionKey, live);
-    throw limited;
+    if (limited !== undefined || signal?.reason instanceof TaskStoppedError)
+      this.record(sessionKey, live);
+    if (limited !== undefined) throw limited;
   }
 
   private async turn(request: TurnRequest): Promise<TurnResult> {
@@ -443,7 +444,7 @@ export class AcpAgentDriver implements AgentDriver {
     } catch (error) {
       if (proc.exited) this.live.delete(request.sessionKey);
       const limited = limitError(error, adapter.limits, proc.limits);
-      this.throwLimit(limited, request.sessionKey, live);
+      this.throwLimit(limited, request, live);
       throw guard.found ?? error;
     } finally {
       await steering.end();
@@ -458,7 +459,7 @@ export class AcpAgentDriver implements AgentDriver {
     if (collected.toolCalls.length === 0 && isAuthText(collected.text))
       throw authError(name);
     const limited = repliedLimit(name, adapter.limits, collected.text);
-    this.throwLimit(limited, request.sessionKey, live);
+    this.throwLimit(limited, request, live);
 
     live.turns += 1;
     this.record(request.sessionKey, live);

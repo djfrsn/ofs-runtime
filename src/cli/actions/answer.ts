@@ -12,7 +12,7 @@ import { delegateActor } from "../../runtime/actor.js";
 import { runtimeProcessAlive } from "../../runtime/api.js";
 import { answerGateAsDelegate } from "../../runtime/delegate.js";
 import { giveAnswer, type HumanAnswer } from "../../runtime/human.js";
-import type { GateSummary } from "../../runtime/records.js";
+import { locateTask, type GateSummary } from "../../runtime/records.js";
 import type { Runtime } from "../../runtime/runtime.js";
 import type { CliContext, CliIO } from "../context.js";
 import { readCriteria } from "../criteria-file.js";
@@ -37,6 +37,11 @@ export async function continueAfter(
   how: { run: boolean; json: boolean; actor?: Actor | undefined },
 ): Promise<number> {
   const named = taskName(task.id, task.ticket);
+  const { store } = locateTask(runtime, task.id);
+  if (!how.json && store.pauses.of(task.id) !== undefined) {
+    io.stdout(`${named} is paused; it goes on after: ofs resume ${task.id}\n`);
+    return EXIT.ok;
+  }
   if (!how.run) {
     if (!how.json)
       io.stdout(

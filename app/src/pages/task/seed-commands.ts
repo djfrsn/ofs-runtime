@@ -44,6 +44,9 @@ const NO_RESOLVE = noRuleFor("resolve", "resolve a task");
 /** A delegate the machine config gives nothing for this factory's tasks: it may start and rename. */
 export const NO_RULE: TaskRights = {
   cancel: noRuleFor("cancel", "cancel a task"),
+  pause: noRuleFor("pause", "pause a task"),
+  stop: noRuleFor("stop", "stop a task"),
+  resume: noRuleFor("resume", "resume a task"),
   retry: noRuleFor("retry", "retry a task"),
   reopen: noRuleFor("reopen", "reopen a task"),
   resolve: NO_RESOLVE,

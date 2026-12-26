@@ -1,6 +1,6 @@
 /**
  * What was done to a task from outside the factory, read back from its log (`task.intervened`,
- * docs/events.md) and put into words, and the retries, reopenings and cancels delegates gave. Nothing here
+ * docs/events.md) and put into words, and the commands delegates gave for it. Nothing here
  * writes one: `intervene.ts`, `intervention-noticed.ts` and `interventions.ts` do.
  */
 import { actorText } from "./actor.js";
@@ -13,6 +13,7 @@ import type {
   TaskIntervenedPayload,
 } from "./events.js";
 import { quote } from "./finally-log.js";
+import { describePauseEvent } from "./pause.js";
 import { describeQaEvent } from "./qa.js";
 import type { Store } from "./store.js";
 
@@ -37,28 +38,38 @@ const COMMAND_OF = {
   "task.retried": "retry",
   "task.reopened": "reopen",
   "task.cancelled": "cancel",
+  "task.resumed": "resume",
 } as const;
 
 /**
- * The retries, reopenings and cancels delegates gave (`--as`, docs/cli.md), oldest first, as the field of the
- * task's detail; no field for a task without any.
+ * The retries, reopenings, cancels, pauses, stops and resumes delegates gave (`--as`, docs/cli.md),
+ * oldest first, as the field of the task's detail; no field for a task without any.
  */
 export function delegatedCommands(
   store: Store,
   taskId: string,
 ): { delegated?: DelegatedCommand[] } {
   const delegated = store
-    .eventsOf(taskId, ["task.retried", "task.reopened", "task.cancelled"])
+    .eventsOf(taskId, [
+      "task.retried",
+      "task.reopened",
+      "task.cancelled",
+      "task.paused",
+      "task.resumed",
+    ])
     .flatMap((event): DelegatedCommand[] => {
       const { by, delegate, for: person } = event.payload;
       if (delegate === undefined) return [];
       const text =
-        event.type === "task.retried"
-          ? event.payload.note
-          : event.payload.reason;
+        event.type === "task.reopened" || event.type === "task.cancelled"
+          ? event.payload.reason
+          : event.payload.note;
       const act: DelegatedCommand = {
         at: event.time,
-        command: COMMAND_OF[event.type],
+        command:
+          event.type === "task.paused"
+            ? event.payload.how
+            : COMMAND_OF[event.type],
         by,
         delegate,
       };
@@ -98,9 +109,10 @@ export const causedByText = ({
 }: PayloadMap["task.created"]): string =>
   causedBy === undefined ? "" : ` (caused by task ${causedBy.task})`;
 
-/** The line in the text log of an intervention or a check after the merge; else undefined. */
+/** The line in the text log of an intervention, a pause or a check after the merge; else undefined. */
 export function describeInterventionEvent(e: OfsEvent): string | undefined {
-  if (e.type !== "task.intervened") return describeQaEvent(e);
+  if (e.type !== "task.intervened")
+    return describePauseEvent(e) ?? describeQaEvent(e);
   const { by, delegate, channel, text } = e.payload;
   const who =
     by === "runtime"

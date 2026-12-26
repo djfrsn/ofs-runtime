@@ -1,6 +1,6 @@
 import type { StartFlags } from "../actions/start.js";
 import type { StatusFlags } from "../actions/status.js";
-import type { StopFlags } from "../actions/stop.js";
+import type { StopTaskFlags } from "../actions/pause.js";
 import type { TriggerRunFlags } from "../actions/trigger-run.js";
 import type { TriggersFlags } from "../actions/triggers.js";
 import type { CliCommand } from "../context.js";
@@ -49,19 +49,41 @@ export const startCommand: CliCommand = {
   },
 };
 
-/** `ofs stop [--now]`: asks the runner of this `$OFS_HOME` to stop, and waits for it. */
+/**
+ * `ofs stop [--now]`: asks the runner of this `$OFS_HOME` to stop, and waits for it.
+ * `ofs stop <task> [--note "..."] [--as <delegate>] [--cut-command]`: ends the running step of one
+ * task and pauses that task; the runner and every other task go on.
+ */
 export const stopCommand: CliCommand = {
   register(program, context) {
     program
       .command("stop")
       .description(
-        "Stop the runner (ofs start) after its running steps, and wait until it has exited",
+        "Stop the runner (ofs start) after its running steps, and wait until it has exited; with a task, end that task's running step now and pause only that task",
+      )
+      .argument(
+        "[task]",
+        "stop this one task, not the runner: a task id, or a ticket key only one task carries",
       )
       .option(
         "--now",
         "quit at once: the running steps are stopped and run again at the next start",
       )
-      .action(async (opts: StopFlags) => {
+      .option("--note <text>", "with a task: why (kept in the log)")
+      .option(
+        "--as <delegate>",
+        "with a task: stop it as a delegate the machine config gives this command for the task's factory (`delegates.<name>.commands`)",
+      )
+      .option(
+        "--cut-command",
+        "with a task: stop it also while the command of a stage runs, which is not run again by itself",
+      )
+      .action(async (task: string | undefined, opts: StopTaskFlags) => {
+        if (task !== undefined) {
+          const { pauseAction } = await import("../actions/pause.js");
+          await pauseAction(context, task, "stop", opts);
+          return;
+        }
         const { stopAction } = await import("../actions/stop.js");
         await stopAction(context, opts);
       });

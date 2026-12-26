@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import type { Json } from "../model/types.js";
 import type { OfsEvent } from "./events.js";
+import { PAUSE_EVENTS } from "./pause-record.js";
 import { RESOLVED_EVENTS } from "./resolution.js";
 import { RETRY_DUE_EVENTS } from "./retry.js";
 
@@ -25,6 +26,7 @@ export type DifferenceKind =
   | "task-result"
   | "task-retry-due"
   | "task-resolved"
+  | "task-paused"
   | "task-position"
   | "stage-visits"
   | "stage-outputs"
@@ -196,6 +198,8 @@ export interface LogIndex {
   retryDue: DifferenceEvent | undefined;
   /** The last event that set or ended the task's resolution (335). */
   resolved: DifferenceEvent | undefined;
+  /** The last event that set or ended a pause of the task. */
+  paused: DifferenceEvent | undefined;
   visit: Map<string, DifferenceEvent>;
   output: Map<string, DifferenceEvent>;
   gateOpened: Map<string, DifferenceEvent>;
@@ -218,18 +222,14 @@ export function indexLog(events: readonly OfsEvent[]): LogIndex {
     cancelled: undefined,
     retryDue: undefined,
     resolved: undefined,
+    paused: undefined,
     visit: new Map(),
     output: new Map(),
     gateOpened: new Map(),
     gateAnswered: new Map(),
   };
   for (const event of events) {
-    // The due time of a waiting command stage is set and cleared by several types, each the last
-    // word while it stands (`retry.ts`), so they are taken together rather than case by case.
-    if (RETRY_DUE_EVENTS.has(event.type)) index.retryDue = ref(event);
-    // The resolution a person recorded is set and ended by two types, each the last word while
-    // it stands (`resolution.ts`), so they are taken together as well.
-    if (RESOLVED_EVENTS.has(event.type)) index.resolved = ref(event);
+    indexStanding(index, event);
     switch (event.type) {
       case "task.created":
         index.created ??= ref(event);
@@ -262,6 +262,17 @@ export function indexLog(events: readonly OfsEvent[]): LogIndex {
     }
   }
   return index;
+}
+
+/** The events of what several types set and end, each the last word while it stands. */
+function indexStanding(index: LogIndex, event: OfsEvent): void {
+  // The due time of a waiting command stage is set and cleared by several types, each the last
+  // word while it stands (`retry.ts`), so they are taken together rather than case by case.
+  if (RETRY_DUE_EVENTS.has(event.type)) index.retryDue = ref(event);
+  // The resolution a person recorded is set and ended by two types, each the last word while
+  // it stands (`resolution.ts`), so they are taken together as well.
+  if (RESOLVED_EVENTS.has(event.type)) index.resolved = ref(event);
+  if (PAUSE_EVENTS.has(event.type)) index.paused = ref(event);
 }
 
 /** The gate events of the log: the last opening and the answer that stands for it. */

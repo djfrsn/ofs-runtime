@@ -34,6 +34,8 @@ function turnsIn(scope: Scope): { worker: string; reviews: boolean }[] {
 
 function waitingIn(store: Store): Waiting[] {
   return store.listTasks({ status: "waiting_retry" }).flatMap((task) => {
+    // A paused one goes on for no limit that is over: it waits for a person.
+    if (store.pauses.of(task.id) !== undefined) return [];
     const limited = limitWaitOf(store, task);
     if (limited === undefined) return [];
     const { worker } = store.eventsOf(task.id, ["turn.limited"]).at(-1) ?? {};
@@ -81,6 +83,7 @@ function isOnItsWay(store: Store, waits: readonly LimitWait[]): boolean {
     .some(
       ({ id, createdAt }) =>
         (due > store.now() || createdAt >= since) &&
+        store.pauses.of(id) === undefined &&
         store.lastSeqOf(id, "queue.started") > 0,
     );
 }

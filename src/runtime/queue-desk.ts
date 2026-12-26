@@ -9,6 +9,7 @@ import { nextTurn, owedSince, type Turn } from "../queue/choose.js";
 import { type Facts, observe, tasksIn } from "../queue/facts.js";
 import { isInUse, loadOf, type QueueLoad, waitsOf } from "../queue/load.js";
 import { type Fields, fieldsOf, type Queue, queueOf } from "../queue/model.js";
+import { MovedReader } from "../queue/moved.js";
 import { factsFrom, LandedReader } from "../queue/read-facts.js";
 import { noteFacts, stopQueue } from "../queue/write.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
@@ -40,7 +41,10 @@ interface Asked {
 
 export class QueueDesk {
   private readonly runtime: Runtime;
-  private readonly landed = new Map<string, LandedReader>();
+  private readonly git = new Map<
+    string,
+    { landed: LandedReader; moved: MovedReader }
+  >();
   private readonly fields = new Map<
     string,
     { version: number; fields: Fields }
@@ -67,15 +71,16 @@ export class QueueDesk {
     const fields = this.fieldsOf(entry, store);
     if (fields.size === 0) return undefined;
     if (!isInUse(queueOf(fields))) return undefined;
-    const reader = this.landed.get(entry.id) ?? new LandedReader();
-    this.landed.set(entry.id, reader);
+    const readers = this.git.get(entry.id) ?? {
+      landed: new LandedReader(),
+      moved: new MovedReader(),
+    };
+    this.git.set(entry.id, readers);
+    const at = await readers.landed.read(entry);
     const limits = runLimits(config, (one) => this.runtime.store(one));
     const facts: Facts = {
-      ...factsFrom(await reader.read(entry), {
-        entry,
-        store: undefined,
-        limits,
-      }),
+      ...factsFrom(at.landed, { entry, store: undefined, limits }),
+      ...(await readers.moved.read(at, store)),
       ...this.tasksOf(entry, store),
     };
     const queue = queueOf(fields, facts.slots);

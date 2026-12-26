@@ -1,6 +1,7 @@
 /**
- * A person's commands for a task, given from the page: `POST /api/act/task/<cancel | retry |
- * reopen | resolve | confirm | refuse | accept | say | rename>` does what `ofs cancel`, `ofs retry`, `ofs reopen`, `ofs resolve`
+ * A person's commands for a task, given from the page: `POST /api/act/task/<cancel | pause |
+ * stop | resume | retry | reopen | resolve | confirm | refuse | accept | say | rename>` does what
+ * `ofs cancel`, `ofs pause`, `ofs stop <task>`, `ofs resume` of a paused task, `ofs retry`, `ofs reopen`, `ofs resolve`
  * (with `--confirm` and `--refuse` for the two answers to a near match), `ofs accept`, `ofs say` and
  * `ofs rename` do, each through the function its command calls, so the log holds one kind of each. For a page
  * that acts as a delegate that is the function of the command with `--as`, which holds the delegate
@@ -22,8 +23,10 @@ import { acceptFactoryChangeAsDelegate } from "../../../runtime/delegate-accept.
 import {
   answerNearMatchAsDelegate,
   cancelTaskAsDelegate,
+  pauseTaskAsDelegate,
   reopenTaskAsDelegate,
   resolveTaskAsDelegate,
+  resumeTaskAsDelegate,
   retryTaskAsDelegate,
   sendMessageAsDelegate,
 } from "../../../runtime/delegate-commands.js";
@@ -31,7 +34,9 @@ import {
   acceptFactoryChange,
   cancelTask,
   HumanOnlyError,
+  pauseTask,
   reopenTask,
+  resumeTask,
   retryTask,
   sendMessage,
 } from "../../../runtime/human.js";
@@ -93,6 +98,17 @@ const whyOpened = (act: TaskAct): Reopening | undefined =>
     ? reopeningOf(act)
     : undefined;
 
+/** What pauses a task and lets it go on again. */
+type Holding = Extract<TaskAct, { act: "pause" | "stop" | "resume" }>;
+
+const isHolding = (act: TaskAct): act is Holding =>
+  act.act === "pause" || act.act === "stop" || act.act === "resume";
+
+const wordsOfHolding = (act: Holding): string[] => [
+  ...(act.note === undefined ? [] : ["--note", act.note]),
+  ...(act.act === "stop" && act.cutCommand === true ? ["--cut-command"] : []),
+];
+
 /** The command that does the same from a terminal, given `--as` a delegate where one is named. */
 function commandOf(act: TaskAct, delegate?: string): string {
   // Before what the command takes: after the `--` of a message nothing is read as an option.
@@ -105,6 +121,7 @@ function commandOf(act: TaskAct, delegate?: string): string {
   if (why !== undefined)
     return shell(["ofs", "reopen", act.task, ...as, ...wordsOfReopen(why)]);
   const words = ["ofs", act.act, act.task, ...as];
+  if (isHolding(act)) words.push(...wordsOfHolding(act));
   if (act.act === "cancel" && act.reason !== undefined)
     words.push("--note", act.reason);
   if (act.act === "retry" && act.note !== undefined)
@@ -133,6 +150,12 @@ const messageOf = ({ to, text, way }: Say) => ({
   ...(way !== undefined && { way }),
 });
 
+/** What `ofs pause`, `ofs stop <task>` and `ofs resume` take, only where the page gave it. */
+const holdingOf = (act: Holding) => ({
+  ...(act.note !== undefined && { note: act.note }),
+  ...(act.act === "stop" && act.cutCommand === true && { cutCommand: true }),
+});
+
 const FROM_THE_PAGE = { channel: "control-room", interactive: false } as const;
 
 /** The command of `act`, given as the person `name`. */
@@ -142,6 +165,14 @@ async function asPerson(
   name: string,
 ): Promise<Summary> {
   const who = { ...FROM_THE_PAGE, name };
+  if (isHolding(act))
+    return act.act === "resume"
+      ? resumeTask(runtime, act.task, { ...who, ...holdingOf(act) })
+      : pauseTask(runtime, act.task, {
+          ...who,
+          ...holdingOf(act),
+          how: act.act,
+        }).task;
   switch (act.act) {
     case "cancel":
       return cancelTask(runtime, act.task, {
@@ -189,6 +220,14 @@ async function asDelegate(
   delegate: string,
 ): Promise<Summary> {
   const who = { ...FROM_THE_PAGE, via: "control-room", delegate } as const;
+  if (isHolding(act))
+    return act.act === "resume"
+      ? resumeTaskAsDelegate(runtime, act.task, { ...who, ...holdingOf(act) })
+      : pauseTaskAsDelegate(runtime, act.task, {
+          ...who,
+          ...holdingOf(act),
+          how: act.act,
+        }).task;
   switch (act.act) {
     case "cancel":
       return cancelTaskAsDelegate(runtime, act.task, {

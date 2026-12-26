@@ -168,7 +168,9 @@ export function reportOutcome(io: CliIO, outcome: RunSummary): number {
       );
       return EXIT.ok;
     default:
-      io.stdout(`${task} is ${outcome.status}\n`);
+      // Of a paused one it was just said who paused it and how it goes on.
+      if (outcome.holds?.some(({ kind }) => kind === "paused") !== true)
+        io.stdout(`${task} is ${outcome.status}\n`);
       return EXIT.ok;
   }
 }

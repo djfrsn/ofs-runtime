@@ -1,6 +1,6 @@
 /**
- * What `ofs cancel`, `ofs retry` and `ofs say` do once it is settled who gives the command: a
- * person (`human.ts`) or a delegate given it (`delegate-commands.ts`). Nothing else imports this
+ * What `ofs cancel`, `ofs retry`, `ofs pause`, `ofs stop <task>`, the end of a pause by `ofs resume`
+ * and `ofs say` do once it is settled who gives the command: a person (`human.ts`) or a delegate given it (`delegate-commands.ts`). Nothing else imports this
  * module, and nothing here checks who acts. `ofs resolve <task>` has its own (`resolve.ts`).
  */
 import type { FinallyStep } from "../exec/finally-steps.js";
@@ -17,6 +17,11 @@ import {
   type WrittenMessage,
 } from "../exec/message-send.js";
 import { taskFactory } from "../exec/factory-copy.js";
+import {
+  pauseTask as writePause,
+  resumeTask as writeResume,
+  type Pausing,
+} from "../exec/pause-write.js";
 import { runFinallyForTask } from "./finally.js";
 import { holding } from "./holding.js";
 import {
@@ -67,6 +72,46 @@ export function retryLocated(
   who: Who,
 ): TaskSummary {
   writeRetry(store, task.id, note === undefined ? who : { ...who, note });
+  return taskSummary(entry, store.getTask(task.id) ?? task, store);
+}
+
+export type PauseOptions = Pick<Pausing, "how" | "note" | "cutCommand">;
+
+/** The task after `ofs pause` or `ofs stop <task>`. */
+export interface PausedTask {
+  task: TaskSummary;
+  /** False when it was paused already, and nothing was written. */
+  changed: boolean;
+}
+
+/**
+ * Pauses the task, or stops it (`src/exec/pause-write.ts`). Whichever process has its running step reads
+ * the pause from the store, so this one waits for nothing.
+ */
+export function pauseLocated(
+  { entry, store, task }: FoundTask,
+  { how, note, cutCommand }: PauseOptions,
+  who: Who,
+): PausedTask {
+  const { changed } = writePause(store, task.id, {
+    ...who,
+    how,
+    note,
+    cutCommand,
+  });
+  return {
+    task: taskSummary(entry, store.getTask(task.id) ?? task, store),
+    changed,
+  };
+}
+
+/** Lets a paused or stopped task go on from where it is. */
+export function resumeLocated(
+  { entry, store, task }: FoundTask,
+  { note }: { note?: string },
+  who: Who,
+): TaskSummary {
+  writeResume(store, task.id, { ...who, note });
   return taskSummary(entry, store.getTask(task.id) ?? task, store);
 }
 

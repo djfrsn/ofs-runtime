@@ -89,6 +89,9 @@ type Factory = ReturnType<FactoryStores["task"]>["entry"];
 /** The command each act is, by the name a rule of `delegates.<name>.commands` gives it. */
 const COMMANDS = {
   cancel: "cancel",
+  pause: "pause",
+  stop: "stop",
+  resume: "resume",
   retry: "retry",
   reopen: "reopen",
   resolve: "resolve",

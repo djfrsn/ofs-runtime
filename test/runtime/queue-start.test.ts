@@ -184,6 +184,49 @@ it("AC3: a task starts once the one it waits for has landed, which the runner fi
   ]);
 });
 
+it("AC3, AC4: a task to check again starts with what changed at the end of its request, and one whose ticket has landed is gone past", async () => {
+  const { lands, fetch } = await homeInRepo(2);
+  const criteria = join(temp("again"), "c.md");
+  writeFileSync(criteria, "- It is there");
+  const request = "Say it in README.md\n@write change.txt none";
+  for (const key of ["X-there", "X-next"])
+    await queue(
+      "add",
+      key,
+      "--title",
+      key,
+      "--request",
+      request,
+      "--criteria",
+      criteria,
+    );
+  lands("X-there", "# another shop\n");
+  fetch();
+  const runs = runner(oldBuild, "--drain");
+  expect(await runs.exited, runs.out).toBe(0);
+
+  const events = await eventsOf({ id: await idOf("X-next") });
+  const created = events.find((e) => e.type === "task.created");
+  if (created?.type !== "task.created") throw new Error("not created");
+  const [before, since] = created.payload.request.split(
+    "\n\n## Changed since this was written\n",
+  );
+  expect(before).toBe(request);
+  expect(since).toMatch(/- README\.md changed in \w{9} \(Do it\)/);
+  // What a person wrote is as it was.
+  expect((await taskOf("X-next")).request).toBe(request);
+
+  expect(await taskOf("X-there")).toMatchObject({
+    state: "queued",
+    taskId: null,
+  });
+  const { pool } = await list();
+  expect(pool?.next).toMatchObject({ key: "X-there", ready: false });
+  expect(await queue("list")).toMatch(
+    /next: X-there.*its ticket is already on the branch it lands on, in \w{9}/,
+  );
+});
+
 it("AC4: a paused lane, task or queue starts nothing new, what runs goes on, and it holds after a restart and a takeover", async () => {
   const { a, b, d, e } = await twoLanes();
   await queue("pause", "--lane", "Search");

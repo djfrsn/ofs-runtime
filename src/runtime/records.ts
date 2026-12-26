@@ -27,6 +27,7 @@ import type { TaskCause } from "../exec/events/task.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateHolds } from "../exec/gate-check.js";
 import { listedRequest } from "../exec/given-grades.js";
+import { pauseHolds } from "../exec/pause.js";
 import { waitFields } from "../exec/retry.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
@@ -299,7 +300,11 @@ function createdFields(events: readonly OfsEvent[]): CreatedFields {
 /** What keeps an unfinished task where it is until a person acts (none for a finished one). */
 export function taskHolds(store: Store, task: TaskRecord): TaskHold[] {
   if (TERMINAL_STATUSES.includes(task.status)) return [];
-  return [...gateHolds(store, task.id), ...attendedHolds(store, task.id)];
+  return [
+    ...pauseHolds(store, task.id),
+    ...gateHolds(store, task.id),
+    ...attendedHolds(store, task.id),
+  ];
 }
 
 /** The ticket key of a task; undefined when it carries none. */

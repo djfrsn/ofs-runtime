@@ -71,7 +71,7 @@ test("a running task says since when it runs, goes on by itself, and the line ha
     "Running for 1h 32m",
     "Person: sam",
     "X-search-index",
-    "Cancel task",
+    "PauseCancel task",
   ]);
   await pass(60_000);
   expect(state()).toBe("Running for 1h 33m");

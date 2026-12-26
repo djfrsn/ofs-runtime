@@ -48,12 +48,15 @@ export type Unstarted =
   | { is: "aside" }
   /** The task that did it failed or was cancelled, and a person has not put it back. */
   | { is: "ended"; as: "failed" | "cancelled"; taskId: string | null }
+  /** Also of a task that was started: a person paused or stopped it (`ofs pause`). */
   | { is: "paused"; what: "queue" | "lane" | "task"; stopped?: string }
   /** It has no request or no criterion. */
   | { is: "details" }
   | { is: "person" }
   /** Another machine does it. */
   | { is: "machine"; on: string; here: string }
+  /** This commit of the branch it lands on names its ticket. */
+  | { is: "ticket"; commit: string }
   /** These have not landed. */
   | { is: "after"; keys: string[] };
 
@@ -119,6 +122,14 @@ export function whyNot(
   if (store === undefined) return { is: "finished" };
   const task = store.getTask(taskId);
   if (!task) return { is: "finished" };
+  // Its runner still has the step that ran when it was paused; a gate of it stays open.
+  if (
+    !TERMINAL_STATUSES.includes(task.status) &&
+    store.pauses.of(taskId) !== undefined
+  )
+    return leaseHeld(store, taskId)
+      ? { is: "running" }
+      : { is: "paused", what: "task" };
   const own = ownReason(store, task, steps);
   if (own !== undefined) return own;
   if (leaseHeld(store, taskId)) return { is: "running" };

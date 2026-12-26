@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * A task that lands its own pull request (docs/delivery.md, "Landing"): after the `ship` answer
  * the command stage `land` waits for the pull request's checks, adds it to the merge queue and

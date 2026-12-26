@@ -93,6 +93,7 @@ export async function draftedIn(
       updateConfig({ OFS_HOME: home }, (config) => {
         config.limits.parallelRuns = count;
       }),
+    lands: made.lands,
     factory: made.factory.id,
     base,
     get,

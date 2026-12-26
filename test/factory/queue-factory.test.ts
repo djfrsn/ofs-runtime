@@ -1,3 +1,4 @@
+// @module-tag protection
 /**
  * `factory/land/queue.mjs` as the command stage of a scripted factory, as docs/delivery.md
  * ("Landing through a merge queue") declares it: an implement stage with the gate, the command

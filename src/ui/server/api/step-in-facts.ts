@@ -11,11 +11,13 @@ export const STEP_IN_EVENT_TYPES: readonly string[] = [
   "task.retried",
   "task.reopened",
   "task.cancelled",
+  "task.paused",
+  "task.resumed",
   "task.resolved",
 ];
 
 export interface StepInFacts {
-  /** Interventions that are no notes, and the retries, reopenings, cancels and resolutions of anyone but the runtime. */
+  /** Interventions that are no notes, and the retries, reopenings, cancels, pauses, stops, resumes and resolutions of anyone but the runtime. */
   count: number;
   /** When the last merge was recorded; a retry or a reopening after it starts the work again. */
   mergedAt?: string;

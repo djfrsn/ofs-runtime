@@ -93,6 +93,7 @@ x-ofs:
           - "quality/checkpoint.ts"
           - "quality/moved-tests.ts"
           - "quality/walking-tests.ts"
+          - "quality/test-groups.ts"
           - "quality/delivery-check.ts"
           - "quality/moved-check.ts"
           - "quality/pins.ts"

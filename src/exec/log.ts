@@ -135,6 +135,7 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
 const STOPPED_FOR = {
   cancelled: "the task was cancelled",
   quit: "the runner was told to quit",
+  stopped: "the task was stopped",
 };
 
 /** A round of the task that began after its end. */

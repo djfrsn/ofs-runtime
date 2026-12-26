@@ -2,6 +2,7 @@
  * The path of a task: the stages it went through, the one it is at, and those ahead of it when
  * nothing goes wrong. A stage of the blueprint that is none of these is not on it.
  */
+import { standsStill } from "../../data/held-words.ts";
 import type { PathState, PathStep } from "../../kit/path-list.tsx";
 import { stageName } from "../../kit/stage-words.ts";
 import { type StepsAheadData, NO_STEPS } from "./ahead-read.ts";
@@ -51,12 +52,7 @@ export const scopesOf = (
 
 /** How the stage the task is at is drawn, by the task's status. */
 function hereState(task: TaskData): PathState {
-  if (
-    task.holds !== undefined &&
-    task.holds.length > 0 &&
-    !ENDED.has(task.status)
-  )
-    return "wait";
+  if (standsStill(task) && !ENDED.has(task.status)) return "wait";
   switch (task.status) {
     case "failed":
       return "fail";

@@ -43,7 +43,7 @@ and stops an agent's ordinary work is a defect (see [Rules for a change](#rules-
 
 | What | Why it matters | Held by |
 | --- | --- | --- |
-| The person's say | A factory is only safe to leave alone if nothing passes a gate without the person | A gate leaves only on an answer in the log; an agent of a task cannot answer, cancel, retry, reopen or write to a task ([`cli.md`](cli.md#who-can-answer-a-gate)) |
+| The person's say | A factory is only safe to leave alone if nothing passes a gate without the person | A gate leaves only on an answer in the log; an agent of a task cannot answer, cancel, pause, stop, retry, reopen or write to a task ([`cli.md`](cli.md#who-can-answer-a-gate)) |
 | The record | The log is what the person, a review and the numbers trust | Events are appended, never changed; `ofs verify` rebuilds a task from them and reports what they do not lead to |
 | The target branch | What lands on main is what was checked | Pushing, merging and changing a pull request are the runtime's, denied to agents |
 | Credentials | An agent's sign-in, a forge token, a plugin's key | No credential value reaches an agent, a check or a proof command; the tokens the runtime handles are held in memory and scrubbed from every text that could reach an event or a log |
@@ -77,7 +77,7 @@ stops. "Open" means it is not defended, on purpose, and why.
 | Threat | Level | What there is |
 | --- | --- | --- |
 | A website, or anyone on the network, reads or acts through the control room | Defended | Loopback only; any other Host is refused; no CORS header; acting needs the session's token and the page's own origin ([`ui.md`](ui.md#security-model)) |
-| An agent answers its own gate, or cancels, retries or writes to a task | Guarded | The command refuses an agent, and the permission policy denies the command line. Text-based: a script or a variable gets past the policy ([`harness.md`](harness.md#what-the-rules-do-not-catch)) |
+| An agent answers its own gate, or cancels, pauses, stops, retries or writes to a task | Guarded | The command refuses an agent, and the permission policy denies the command line. Text-based: a script or a variable gets past the policy ([`harness.md`](harness.md#what-the-rules-do-not-catch)) |
 | A change lands that a person should have seen | Guarded, in this repository's own factory | Its `ship` gate stays closed for some changes ([`delivery.md`](delivery.md#what-lands-without-an-answer)). See [below](#what-lands-unasked-in-this-repository) |
 | What a task's command did counts as the person's | Guarded | It is recorded as the task's, by the `OFS_TASK_ID` the command is given, also on a page it starts with `ofs ui` ([`events.md`](events.md#who-caused-an-event)). A command that clears the variable, or that starts this repository's `keep.mjs`, which leaves it out ([`deploying.md`](deploying.md#setting-it-up)), is not told from the person |
 | An agent pushes, merges or changes a pull request | Guarded | Denied by the policy; the runtime does these itself |
@@ -121,8 +121,10 @@ is every other factory.
 - **Loosened: a mistake that the implementer and the reviewer both miss** in code that is no guard now
   reaches main without a person's look, and from there the next release ([`releasing.md`](releasing.md)).
   That is accepted because such a change is small, can be reverted, and
-  is on a list the person can read. The facts come from the log and from git, never from
+  is on a list the person can read. The facts come from the log, from git and from the queue's history, never from
   a model's rating of risk; the verdict and the severity of a finding are the reviewer's word.
+- **Loosened: a task the queue started** may land unasked too, since a queue entry is the person's word that
+  the task may start. Not when an agent of a task wrote or last changed the entry: no task plans one that lands unasked.
 - **Where it stops.** A process of the same user that writes events into the store by hand can make the
   facts hold, as it can already pass a gate (the row on the state store above). A task that a coding agent's
   session started outside any task counts as the person's: the log cannot tell which session it was.

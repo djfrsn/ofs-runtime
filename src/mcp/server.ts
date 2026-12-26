@@ -38,7 +38,7 @@ const INSTRUCTIONS =
   "Software factories registered with ofs-runtime run tasks through their blueprints. Use start_task to hand work to a " +
   "factory (pass cwd), and get_task, list_tasks, list_gates and get_task_log to read state. When a task waits at a gate, " +
   "show the human the question, what was presented, the allowed answers and the `ofs answer` command; only the human runs " +
-  "it, in their own terminal. Never run ofs answer, ofs cancel, ofs retry, ofs reopen or ofs accept yourself, never edit the " +
+  "it, in their own terminal. Never run ofs answer, ofs cancel, ofs pause, ofs stop, ofs resume, ofs retry, ofs reopen or ofs accept yourself, never edit the " +
   "files under $OFS_HOME, and do not poll in a tight loop.";
 
 /** The tools: name and description. Tests compare this list with what a client sees. */

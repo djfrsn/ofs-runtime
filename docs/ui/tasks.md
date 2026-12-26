@@ -36,7 +36,7 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 - **The list**: a row for each task, a link to the task. It begins with the mark of its state, then the
   task's title with its ticket under it (one line for a task that has no ticket). Until a title is written the start of the
   request stands in its place, lighter and in the regular weight. At the end of the row stand, where they
-  apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, what it
+  apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held** (**Paused** or **Pausing** where [somebody paused the task](task.md#a-paused-task)), what it
   waits for in the words of [its card](#the-card-of-a-row) with when it goes on ("Tries again 14:30"; no time while no runner is on, and none once that time has passed), **Queued**, **Failed at** with the stage, **Cancelled**, and **Paused** for a task that
   was running when the runner stopped, whose mark is then not that of one that runs), its stage, the chip that says who or what started it
   ([its mark and a short name](#who-started-a-task)), one small mark for each state its factory
@@ -339,6 +339,10 @@ needs a person. With the queue or the lane paused, what comes next has a dashed 
 failed or was cancelled and is paused has the mark and **Resume** too, which puts it back in the queue. A queue that
 [paused by itself](../queue.md#when-starting-does-not-help) says so under its name and names the tasks that failed.
 
+**Check again** stands under a task when [what its details rest on has changed](../queue.md#check-again) since they were
+written, with the first two reasons and how many more there are. It is in plain ink, never yellow: the task starts all the same. Only one whose
+ticket is on its branch already does not, and its mark says so.
+
 **Slots** stand over the lanes ([what they mean](../queue.md#pauses-and-slots)):
 
 - **The factory's number**, with a step down and up, is a person's to set. It is at least one more than what is reserved.
@@ -395,6 +399,9 @@ it is queued, and when it was edited. Once it was begun the window says **Starte
 **Cancelled**, and offers no change, also where its request was never written. **Fill the page** gives it the whole page; on a phone it has the whole screen. The arrows
 lead to the task before and after it in its draft or lane, a name under **After** or **Needed by** to that task. A
 document opens in the same window, with the way back over it.
+
+A task to [check again](../queue.md#check-again) has every reason over its request, and **Looked at**, which clears the
+mark, for whoever may change the queue.
 
 Where a text was changed, the old line stands in red over the new one in green, and **Restore old text**
 brings the old one back. **Restore task** brings back a removed one. A task an agent is writing cannot be removed.

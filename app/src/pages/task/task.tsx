@@ -7,7 +7,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import { PAUSED, queuedFor } from "../../data/doing.ts";
+import { standsStill } from "../../data/held-words.ts";
 import { isPaused } from "../../data/under-way.ts";
 import { Command } from "../../kit/command.tsx";
 import { listedName } from "../../data/listed-tasks.ts";
@@ -15,11 +15,10 @@ import { itemWord } from "../../data/start.ts";
 import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Link } from "../../kit/link.tsx";
-import { Record, Strip } from "../../kit/record.tsx";
+import { Record } from "../../kit/record.tsx";
 import { RequestLine } from "../../kit/request-line.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { pageAddress } from "../../shell/address.ts";
-import { StartRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
 import { useWithRunner } from "../../shell/standing.ts";
 import type { PageProps } from "../registry.ts";
@@ -53,6 +52,7 @@ import {
   messagesQuery,
   NO_MESSAGES,
 } from "./messages.ts";
+import { lacksRunner, NoRunner } from "./no-runner.tsx";
 import { Over } from "./over.tsx";
 import { stepsAheadQuery } from "./ahead-read.ts";
 import { isStarting, scopesOf } from "./path.ts";
@@ -74,6 +74,7 @@ import {
   type Source,
   visitRowsOf,
 } from "./rows.ts";
+import { PauseControls } from "./pause.tsx";
 import { RoundPill, Rounds } from "./rounds.tsx";
 import { currentVisitOf, useShownStages } from "./shown-stages.ts";
 import { Side } from "./side.tsx";
@@ -182,27 +183,6 @@ const hasEndToSay = (task: TaskData): boolean =>
   task.finishedByHand !== undefined ||
   (task.status === "completed" && task.nothingDelivered !== undefined);
 
-/** Nothing works on it, or will, until a runner is started. */
-const lacksRunner = (task: TaskData) =>
-  isPaused(task) || (task.status === "queued" && !task.runtimeAlive);
-
-const NoRunner = ({ task }: { readonly task: TaskData }) => (
-  <Strip
-    {...(isPaused(task)
-      ? {
-          label: "Runner stopped",
-          title: PAUSED.word,
-          text: PAUSED.detail,
-        }
-      : {
-          label: queuedFor(false),
-          title: "Queued",
-          text: queuedFor(false),
-        })}
-    action={<StartRunner look="primary" />}
-  />
-);
-
 function Whole(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
@@ -256,7 +236,7 @@ function Whole(props: {
       close={
         !isStarting(task) &&
         (task.status === "running" || task.status === "waiting_gate") &&
-        (task.holds?.length ?? 0) === 0
+        !standsStill(task)
       }
       side={
         <Side
@@ -288,6 +268,7 @@ function Whole(props: {
         }
         act={
           <>
+            <PauseControls task={task} />
             <HeadCancel task={task} />
             <ReportBug task={task} />
           </>

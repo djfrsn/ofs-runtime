@@ -155,14 +155,20 @@ export async function homeInRepo(parallelRuns: number) {
     },
   );
   return {
-    lands: (key: string) =>
+    /** `readme`: what the commit makes of the README. */
+    lands: (key: string, readme?: string) => {
+      if (readme !== undefined)
+        writeFileSync(join(remote, "README.md"), readme);
       gitIn(
         remote,
         "commit",
         "-q",
+        "-a",
         "--allow-empty",
         "-m",
         `Do it\n\nTicket: ${key}`,
-      ),
+      );
+    },
+    fetch: () => gitIn(checkout, "fetch", "-q", "origin"),
   };
 }

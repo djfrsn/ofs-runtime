@@ -28,6 +28,7 @@ import {
   type Reserved,
   taskSlots,
 } from "./model.js";
+import { checkAgain, timesOf } from "./rests.js";
 import { editingNow } from "./write.js";
 
 interface WaitView {
@@ -57,6 +58,10 @@ export type QueueTaskView = Omit<QueueTask, "removed" | "isNew" | "was"> & {
   canStart: boolean;
   /** Why the runner leaves it alone for a while, such as that it could not be started. */
   held?: string;
+  /** It does not start because its own ticket is on its branch already; it may wait for others too. */
+  ticketLanded?: true;
+  /** What its details rest on changed since they were saved: each reason in a line. */
+  checkAgain?: string[];
   /** Since its draft was last marked as seen, or since it was queued. */
   news?: "new" | "changed" | "removed";
   removed?: true;
@@ -212,23 +217,29 @@ function viewOf(
   const load = loadOf(queue, facts, store, machine);
   const editing = store === undefined ? [] : editingNow(store);
   const editedAt = new Map<string, number>();
-  for (const { thing, at } of store?.queue.fields() ?? [])
+  const rows = store?.queue.fields() ?? [];
+  const told = timesOf(rows);
+  for (const { thing, at } of rows)
     editedAt.set(thing, Math.max(at, editedAt.get(thing) ?? 0));
 
   const taskView = ([key, task]: [string, QueueTask]): QueueTaskView => {
     const { removed, isNew: _, was, ...rest } = task;
     const place = placeOf(queue, key);
     const waitsFor = waitsOf(queue, facts, task);
+    const why = whyNotStart(queue, facts, key).is;
     const view: QueueTaskView = {
       key,
       ...rest,
       waitsFor,
       needsDetails: needsDetails(task),
-      canStart: whyNotStart(queue, facts, key).is === "ready",
+      canStart: why === "ready",
     };
+    if (why === "ticket") view.ticketLanded = true;
     const held = view.canStart ? machine.held?.(key) : undefined;
     if (held?.is === "held" && held.text !== undefined) view.held = held.text;
     if (place !== undefined) view.place = spotOf(queue, place, key);
+    const again = checkAgain(queue, facts, told, key);
+    if (again.length > 0) view.checkAgain = again;
     const news = newsOf(task);
     if (news !== null) view.news = news;
     if (removed !== null) view.removed = true;

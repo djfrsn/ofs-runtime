@@ -3,7 +3,13 @@
  * The plans kept as files on a branch (`GET /api/factory/<id>/plans`), read from a real repository
  * and a real store (`plans-home.ts`).
  */
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlansResponse } from "../../src/ui/server/plans/types.js";
@@ -188,7 +194,9 @@ describe("files, releases and repositories", () => {
         "plan: p\ngoal: g\ngroups:\n- group: a\n  tasks:\n  - title: no key\n",
       "3-empty.yaml": "",
       "4-large.yaml": `plan: p\ngoal: ${"g".repeat(300_000)}\n`,
-      "5-good.yaml": SECOND,
+      // Two bytes a letter: under the limit in letters, over it in bytes.
+      "5-large.yaml": `plan: p\ngoal: ${"é".repeat(150_000)}\n`,
+      "6-good.yaml": SECOND,
     });
     const answer = await shop.read(await shop.open());
     expect(answer.plans?.map(({ plan }) => plan)).toEqual(["second"]);
@@ -200,6 +208,7 @@ describe("files, releases and repositories", () => {
       },
       { file: "3-empty.yaml", reason: "is empty; expected a mapping" },
       { file: "4-large.yaml", reason: "it is too large" },
+      { file: "5-large.yaml", reason: "it is too large" },
     ]);
   });
 
@@ -264,6 +273,38 @@ releases:
     expect(await shop.read(r)).toMatchObject({ plans: null, unread: [] });
     rmSync(join(shop.checkout, ".git"), { recursive: true, force: true });
     expect(await shop.read(r)).toMatchObject({ plans: null, unread: [] });
+    // With this set, git itself is asked, and says that there is no repository.
+    vi.stubEnv("GIT_CEILING_DIRECTORIES", join(shop.checkout, ".."));
+    expect(await shop.read(r)).toMatchObject({ plans: null, unread: [] });
+  });
+
+  it("does not pass a repository that git refuses to read for one without a plan", async () => {
+    const shop = await planned({ "a.yaml": FIRST });
+    const r = await shop.open();
+    const config = join(shop.checkout, ".git", "config");
+    // An extension has git asked, and git ends with 128 for the line it cannot read.
+    appendFileSync(config, "[extensions]\n[broken\n");
+    expect((await r.get(shop.path)).status).toBe(500);
+  });
+
+  it("reads a file again that git could not give the last time", async () => {
+    const shop = await planned({ "a.yaml": FIRST, "b.yaml": SECOND });
+    const id = gitIn(
+      shop.checkout,
+      "rev-parse",
+      "refs/remotes/origin/plans:plans/a.yaml",
+    ).trim();
+    const objects = join(shop.checkout, ".git", "objects", id.slice(0, 2));
+    const object = join(objects, id.slice(2));
+    const r = await shop.open();
+    renameSync(object, `${object}.away`);
+    expect((await shop.read(r)).unread).toEqual([
+      { file: "a.yaml", reason: "git could not read it" },
+    ]);
+    renameSync(`${object}.away`, object);
+    const { plans, unread } = await shop.read(r);
+    expect(plans).toHaveLength(2);
+    expect(unread).toEqual([]);
   });
 });
 

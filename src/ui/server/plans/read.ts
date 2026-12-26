@@ -4,7 +4,7 @@
  * the remote's branch. Nothing is fetched and nothing is checked out.
  */
 import { z } from "zod";
-import { git } from "../../../registry/git.js";
+import { git, UNTRANSLATED } from "../../../registry/git.js";
 import { readRef } from "../../../registry/git-files.js";
 import { setIf } from "../api/lenient-fields.js";
 import { list, mappingIn, text } from "./mapping.js";
@@ -47,9 +47,12 @@ function inFiles(folder: string): Map<string, string> | undefined {
 async function byGit(folder: string): Promise<Map<string, string>> {
   const format = "--format=%(refname) %(objectname)";
   const args = ["for-each-ref", format, PLANS_REF, ...DEFAULT_REFS];
-  const { code, stdout } = await git(folder, args, TIMEOUT_MS, OFFLINE);
-  // 128: the folder is in no repository.
-  if (code !== 0 && code !== 128)
+  const { code, stdout, stderr } = await git(folder, args, TIMEOUT_MS, {
+    ...OFFLINE,
+    ...UNTRANSLATED,
+  });
+  // A folder in no repository has no branches. Any other refusal is one to tell of.
+  if (code !== 0 && !stderr.includes("not a git repository"))
     throw new Error("git could not list the branches");
   const ids = new Map<string, string>();
   for (const line of stdout.split("\n")) {
@@ -131,6 +134,16 @@ function planIn(file: string, content: string): Found {
   return { reason: `${issue?.path.join(".")}: ${issue?.message}` };
 }
 
+/** Why a file is not read that is there: git may give it the next time. */
+const NOT_GIVEN = "git could not read it";
+
+/** Whether git gave every file, so that reading the same commit again would find no more. */
+export function gaveAll({ unread, order }: PlanFiles): boolean {
+  const problem =
+    order !== undefined && "problem" in order ? [order.problem] : [];
+  return [...unread, ...problem].every(({ reason }) => reason !== NOT_GIVEN);
+}
+
 /** One entry of `git ls-tree`: a file, or anything else that has such a name. */
 const ENTRY =
   /^(?<mode>\d+) \w+ (?<id>[0-9a-f]+)\t(?:plans\/(?<plan>.+\.yaml)|next\.yaml)$/s;
@@ -148,9 +161,7 @@ async function contentOf(
     TIMEOUT_MS,
     OFFLINE,
   ).catch(() => undefined);
-  return blob?.code === 0
-    ? { content: blob.stdout }
-    : { reason: "git could not read it" };
+  return blob?.code === 0 ? { content: blob.stdout } : { reason: NOT_GIVEN };
 }
 
 /** Every plan at a commit, in the order of the files' names, and the order of work. */

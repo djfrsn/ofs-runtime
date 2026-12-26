@@ -16,6 +16,7 @@ import type { TurnKind } from "../model/types.js";
 import type { StageSettings } from "./config.js";
 import { newEvent, type EventContext } from "./events.js";
 import type { Store } from "./store.js";
+import { isSmallTurn } from "./title-log.js";
 import type {
   TreeChange,
   TreeSnapshot,
@@ -102,10 +103,10 @@ async function recoverInterrupted(g: TurnGuardContext): Promise<void> {
   const taskId = g.workspace.taskId;
   const started = store.lastSeqOf(taskId, "turn.started");
   if (started === 0) return;
-  // A title is written beside the task's turns, so its turn says nothing about them.
+  // A small model's turn is none of the task's own, so it says nothing about them.
   const completed = store
     .eventsOf(taskId, ["turn.completed"])
-    .findLast(({ payload }) => payload.kind !== "title");
+    .findLast(({ payload }) => !isSmallTurn(payload.kind));
   if (completed !== undefined && completed.seq > started) return;
   const event = store.eventsOf(taskId, ["turn.started"]).at(-1);
   const before = event?.payload.trees;

@@ -119,10 +119,10 @@ const targetLine = (
     : `  target branch: ${targetBranch} (${startBranch === undefined ? what : `lands on it; starts from ${startBranch}`})\n`;
 
 /** What a model chose for the task's branch, and why; nothing when none was asked. */
-const choiceLine = ({ branchChoice }: TaskDetail): string =>
+const choiceLine = ({ branchChoice, status }: TaskDetail): string =>
   branchChoice === undefined
     ? ""
-    : `  branch chosen: ${branchChoiceText(branchChoice)}\n`;
+    : `  branch chosen: ${branchChoiceText(branchChoice, status === "cancelled")}\n`;
 
 /**
  * The pull request the runtime delivered and the stack it is in, or nothing when it delivered
@@ -315,9 +315,12 @@ const DELEGATED_WORDS = {
   retry: "retried",
   reopen: "reopened",
   cancel: "cancelled",
+  pause: "paused",
+  stop: "stopped",
+  resume: "resumed",
 } as const;
 
-/** The retries, reopenings and cancels a delegate gave, oldest first: when, by whom, for whom and why. */
+/** The commands a delegate gave for the task, oldest first: when, by whom, for whom and why. */
 function delegatedLines(t: TaskDetail): string {
   const lines = (t.delegated ?? []).map((act) => {
     const what = DELEGATED_WORDS[act.command];

@@ -22,6 +22,9 @@ const KINDS = new Map<string, StepInSays>([
   ["retry", { title: "Retried the task", icon: "play" }],
   ["reopen", { title: "Opened the task again", icon: "again" }],
   ["cancel", { title: "Cancelled the task", icon: "cross" }],
+  ["pause", { title: "Paused the task", icon: "hand" }],
+  ["stop", { title: "Stopped the task", icon: "hand" }],
+  ["resume", { title: "Resumed the task", icon: "play" }],
 ]);
 
 /** Nothing for a kind that is newer than the page. */

@@ -17,6 +17,7 @@ import { GUARANTEE_STATES } from "./seed-guarantees.ts";
 import { MATCH_STATES } from "./seed-match.ts";
 import { MESSAGE_STATES } from "./seed-messages.ts";
 import { OPENED_STATES } from "./seed-opened.ts";
+import { PAUSE_STATES } from "./seed-pause.ts";
 import { PATH_STATES } from "./seed-path.ts";
 import { PULL_STATES } from "./seed-pulls.ts";
 import { QUESTION_STATES } from "./seed-question.ts";
@@ -168,6 +169,21 @@ export const BENCH: PageBench = new Map([
       name: "Held, and on older files than the factory has now",
       ...STATES.held,
     },
+  ],
+  ["pausable", { name: "Running: may be paused", ...PAUSE_STATES.running }],
+  ["stoppable", { name: "Running: may be stopped", ...PAUSE_STATES.stopping }],
+  [
+    "stoppable-command",
+    { name: "Running a command that a stop loses", ...PAUSE_STATES.command },
+  ],
+  [
+    "pausing",
+    { name: "Pausing: its turn ends first", ...PAUSE_STATES.pausing },
+  ],
+  ["paused-by-hand", { name: "Paused by a person", ...PAUSE_STATES.paused }],
+  [
+    "paused-by-hand-delegate",
+    { name: "Paused: a delegate may not resume it", ...PAUSE_STATES.noRule },
   ],
   [
     "held-person",

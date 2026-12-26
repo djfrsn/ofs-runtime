@@ -14,6 +14,7 @@ import { freeOf, type Load, nextAfter, type Turn, usedOf } from "./choose.js";
 import type { Facts } from "./facts.js";
 import { type Machine, type QueueLane, whyNotStart } from "./load.js";
 import type { Lane, Queue, Reserved } from "./model.js";
+import { ticketWords } from "./rests.js";
 
 /** The machine as a reader finds it. */
 export interface MachineView extends Machine {
@@ -85,18 +86,22 @@ export interface LaneRuns {
 
 const listed = (keys: readonly string[]) => keys.join(", ");
 
+const pausedText = ({ what, stopped }: WhyNot & { is: "paused" }): string => {
+  if (stopped !== undefined) return `the queue stopped by itself: ${stopped}`;
+  return what === "task" ? "it is paused" : `the ${what} is paused`;
+};
+
 /** Why a queued task does not start, in words; undefined for one that could. */
 function whyNotText(why: WhyNot): string | undefined {
   if (why.is === "ended")
     return `${why.taskId ?? "its task"} ${why.as === "failed" ? "failed" : "was cancelled"}: retry it, or put it back`;
-  if (why.is === "paused" && why.stopped !== undefined)
-    return `the queue stopped by itself: ${why.stopped}`;
-  if (why.is === "paused")
-    return why.what === "task" ? "it is paused" : `the ${why.what} is paused`;
+  if (why.is === "paused") return pausedText(why);
   if (why.is === "details") return "it has no request or no criterion";
   if (why.is === "person") return "a person does it";
   if (why.is === "machine")
     return `it is for the machine ${why.on}, and this one is ${why.here}`;
+  if (why.is === "ticket")
+    return `${ticketWords(why.commit)}. Drop it, or say that it is to be done all the same with ofs queue set <key> --looked-at`;
   if (why.is === "after") return `it waits until ${listed(why.keys)} landed`;
   if (why.is === "held") return why.text ?? "the runner leaves it alone";
   return why.is === "ready" ? undefined : "it is not in a lane";
