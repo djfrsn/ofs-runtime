@@ -168,13 +168,14 @@ it("starts an implement visit with the reason when a landing is broken, and land
     "review",
     "pages_changed",
     "deliver",
-    "ship_note",
+    "full_checks",
     "ship",
     "land",
     "implement",
     "review",
     "pages_changed",
     "deliver",
+    "full_checks",
     "land",
   ]);
   expect(events.filter((e) => e.type === "gate.opened")).toHaveLength(1);

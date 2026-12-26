@@ -1,24 +1,23 @@
 /**
  * The setup of the tests of `factory/land/mend.mjs`: a bare origin whose `main` a test breaks, a
- * task's worktree cut before that, a fake check and a fake `gh`. The script is run as the program
- * the stage `mend` runs, in the task's worktree.
+ * task's worktree cut before that, a fake `gh` and a fake `ofs`. The scripts are copied, with a
+ * stand-in for the question which group a test is in, and run as the programs the stages run.
  */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import {
-  existsSync,
+  cpSync,
+  mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { z } from "zod";
-import { landingPaths } from "../../factory/land/direct.mjs";
 import { type FakeGh, fakeGh } from "../helpers/fake-gh.js";
 import {
   commitAgain,
@@ -26,78 +25,35 @@ import {
   refOf,
   worktreeAgain,
 } from "../helpers/repo-again.js";
-import { git, type Landing, makeLanding } from "./direct-repos.js";
-import { CHECK_NAME, commitAt, redAgain } from "./mend-forge.js";
+import { type Landing, makeLanding } from "./direct-repos.js";
 
-/** The folder of the scripts under test. */
-export const LAND = fileURLToPath(
-  new URL("../../factory/land/", import.meta.url),
-);
-export const SCRIPT = join(LAND, "mend.mjs");
+const LAND = fileURLToPath(new URL("../../factory/land", import.meta.url));
 export const TASK = "t-mend01";
-/** The strategies the factory ships, by what each answers. */
-export const STRATEGIES = {
-  ask: "strategy.mjs",
-  revert: "strategy.revert-first.mjs",
-  fix: "strategy.fix-first.mjs",
-};
-/** The environment that has the strategy answer `revert`. */
-export const REVERT = { MEND_STRATEGY: STRATEGIES.revert };
+/** The run of main every test here is about. */
+export const RUN = 50;
 
-const Commit = z.looseObject({ sha: z.string(), title: z.string() });
-const Facts = z.looseObject({
-  target: z.string(),
-  tip: z.string(),
-  red: z.string(),
-  check: z.string(),
-  jobs: z.array(z.string()),
-  rerun: z.string(),
-  suspects: z.array(Commit),
-  found: z.string(),
-  suspect: Commit.extend({
-    author: z.string(),
-    files: z.array(z.string()),
-    task: z.string().optional(),
-  }).nullable(),
-  revert: z.looseObject({
-    applies: z.boolean(),
-    passes: z.boolean().nullable(),
-    why: z.string().optional(),
-  }),
-  landedAfter: z.array(Commit),
-});
-const Part = z.object({ started: z.string(), ended: z.string() });
-const Times = z.looseObject({
-  failed: z.string().optional(),
-  rerun: z
-    .object({ asked: z.string().optional(), ended: z.string().optional() })
-    .optional(),
-  check: Part.optional(),
-  bisection: Part.optional(),
-  decided: z.string(),
-  seconds: z.record(z.string(), z.number()),
-});
 const Outputs = z.looseObject({
   result: z.string().optional(),
   reason: z.string().default(""),
   waiting: z.string().optional(),
-  landings: z.string().optional(),
   commit: z.string().optional(),
   start: z.string().optional(),
-  jobs: z.array(z.string()).optional(),
-  provenBy: z.string().optional(),
-  checked: z.string().optional(),
-  ran: z.string().optional(),
-  moved: z.string().optional(),
-  times: Times.optional(),
-  facts: Facts.optional(),
+  flaky: z.array(z.string()).default([]),
+  facts: z
+    .looseObject({
+      landing: z
+        .looseObject({ sha: z.string(), task: z.string().optional() })
+        .nullish(),
+      failures: z.array(
+        z.looseObject({ system: z.string(), name: z.string() }),
+      ),
+      suspects: z.array(z.string()).optional(),
+      found: z.string().optional(),
+    })
+    .optional(),
 });
 
-type Ran = z.infer<typeof Outputs> & {
-  code: number | null;
-  err: string;
-  out: string;
-};
+type Ran = z.infer<typeof Outputs> & { code: number | null; err: string };
 
 export interface Mending {
   dir: string;
@@ -105,119 +61,93 @@ export interface Mending {
   gh: FakeGh;
   /** The task's worktree. */
   tree: string;
-  /** The commit `main` started with. */
+  /** The commit `main` started with, which is tested. */
   green: string;
-  /** The fake check: it fails while `broken.txt` is there. */
-  command: string;
-  /** The file the fake check writes a line to for each run. */
-  checks: string;
-  /** A commit on the origin's `main`; a file whose text is null is removed. */
-  land: (message: string, files: Record<string, string | null>) => string;
-  /** The commit that breaks the check, on the origin's `main`. */
-  breaks: () => string;
-  /**
-   * `breaks`, with a forge that ran the check again and says that the commit before is green: the
-   * revert has that commit's tree, so it is proven.
-   */
-  broken: () => string;
-  /** `broken`, with another change on top: no commit has the tree of the revert. */
-  buried: () => { red: string; tip: string };
-  /** What the runtime gives the stage's command. */
-  given: (red: string, file: string) => NodeJS.ProcessEnv;
-  run: (red: string, env?: NodeJS.ProcessEnv, mode?: string[]) => Promise<Ran>;
-  checksRun: () => number;
-  /** The task's branch. */
-  head: () => string;
-  /** The scratch worktrees of the script that are left, on disk or in git's list. */
-  leftovers: () => string[];
-  cleanUp: () => void;
+  /** A commit on the origin's `main`. */
+  land: (message: string, files: Record<string, string>) => string;
+  /** One run of a mode of the script about the run `RUN` on `red`. */
+  run: (red: string, mode?: string[], env?: NodeJS.ProcessEnv) => Promise<Ran>;
+  /** What `ofs log` prints for the task. */
+  logged: (events: readonly object[]) => void;
+  /** The words of the calls that started something on the forge. */
+  asked: () => string[];
 }
 
-function makeMending(): Mending {
+/** The text of a test file of this group. In two parts: Vitest reads the tag anywhere in a file. */
+export const tagged = (group: string): string =>
+  `// @module${"-tag"} ${group}\n`;
+
+function makeMending(): Mending & { cleanUp: () => void } {
   const dir = mkdtempSync(join(tmpdir(), "ofs-test-mending-"));
   const at = makeLanding(dir);
   const gh = fakeGh(dir, []);
   const tree = join(dir, "task");
   worktreeAgain(at.work, tree, "task");
-  const green = at.tip();
-  const { trees } = landingPaths(at.work);
-  const checks = join(dir, "checks.log");
-  const body = `const fs = require("node:fs");
-fs.appendFileSync(${JSON.stringify(checks)}, "ran\\n");
-if (fs.existsSync("broken.txt")) { console.log("greeting.test: broken"); process.exit(1); }`;
-  const command = `node "${at.checkFile("check.cjs", body)}"`;
+  const land = join(dir, "scripts", "land");
+  cpSync(LAND, land, { recursive: true });
 
-  const land: Mending["land"] = (message, files) => {
-    const written: Record<string, string> = {};
-    const removed: string[] = [];
-    for (const [name, text] of Object.entries(files)) {
-      if (text === null) removed.push(name);
-      else written[name] = text;
-    }
-    if (removed.length === 0) commitAgain(at.work, written, message);
-    else {
-      git(at.work, "rm", "-q", ...removed);
-      for (const [name, text] of Object.entries(written))
-        writeFileSync(join(at.work, name), text);
-      git(at.work, "add", ".");
-      git(at.work, "commit", "-q", "-m", message);
-    }
-    return pushAgain(at.origin, at.work);
-  };
-  const breaks = () =>
-    land("Greet louder\n\nTask: t-abc123", { "broken.txt": "x\n" });
-  const given: Mending["given"] = (red, file) => ({
-    ...process.env,
-    ...gh.env,
-    OFS_TASK_ID: TASK,
-    OFS_OUTPUTS_FILE: file,
-    // Not the limit of a stage that runs this suite.
-    OFS_STAGE_TIMEOUT_SECONDS: "",
-    // Nor its way of landing.
-    LAND_BY: "",
-    MEND_KEY: `${red}:${CHECK_NAME}`,
-    LAND_CHECK: command,
+  const bin = join(dir, "ofs-bin");
+  mkdirSync(bin);
+  const log = join(bin, "log.jsonl");
+  writeFileSync(log, "");
+  const program = join(bin, "ofs.mjs");
+  writeFileSync(
+    program,
+    `process.stdout.write(require("node:fs").readFileSync(${JSON.stringify(log)}, "utf8"));`.replace(
+      /^/,
+      'import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);\n',
+    ),
+  );
+  const run = `"${process.execPath}" "${program}"`;
+  writeFileSync(join(bin, "ofs"), `#!/bin/sh\nexec ${run} "$@"\n`, {
+    mode: 0o755,
   });
+  writeFileSync(join(bin, "ofs.cmd"), `@${run} %*\r\n`);
+  const path = `${bin}${delimiter}${gh.env["PATH"] ?? ""}`;
 
   return {
     dir,
     at,
     gh,
     tree,
-    green,
-    command,
-    checks,
-    land,
-    breaks,
-    given,
-    broken: () => {
-      const red = breaks();
-      gh.script([...redAgain(red), commitAt(green, [{}])]);
-      return red;
+    green: at.tip(),
+    land: (message, files) => {
+      commitAgain(at.work, files, message);
+      return pushAgain(at.origin, at.work);
     },
-    buried: () => {
-      const red = breaks();
-      const tip = land("Add a file", { "other.txt": "o\n" });
-      gh.script([
-        ...redAgain(red),
-        commitAt(tip, [{ how: "FAILURE" }]),
-        commitAt(green, [{}]),
-      ]);
-      return { red, tip };
-    },
-    run: async (red, env = {}, mode = []) => {
+    logged: (events) =>
+      writeFileSync(
+        log,
+        events.map((event) => `${JSON.stringify(event)}\n`).join(""),
+      ),
+    asked: () =>
+      gh
+        .calls()
+        .map(({ args }) => args.slice(0, 3).join(" "))
+        .filter((words) => /^(?:run rerun|workflow run)/.test(words)),
+    run: async (red, mode = [], env = {}) => {
       const file = join(dir, "outputs.json");
       writeFileSync(file, "");
-      const child = spawn(process.execPath, [SCRIPT, ...mode], {
+      const child = spawn(process.execPath, [join(land, "mend.mjs"), ...mode], {
         cwd: tree,
-        env: { ...given(red, file), ...env },
-        stdio: ["ignore", "pipe", "pipe"],
+        env: {
+          ...process.env,
+          ...gh.env,
+          PATH: path,
+          Path: path,
+          OFS_HOME: join(dir, "home"),
+          OFS_TASK_ID: TASK,
+          OFS_OUTPUTS_FILE: file,
+          // Not the limit of a stage that runs this suite, nor its way of landing.
+          OFS_STAGE_TIMEOUT_SECONDS: "",
+          LAND_BY: "",
+          LAND_CHECK: "",
+          MEND_KEY: `${red}:${RUN}`,
+          ...env,
+        },
+        stdio: ["ignore", "ignore", "pipe"],
       });
-      let out = "";
       let err = "";
-      child.stdout.setEncoding("utf8").on("data", (text: string) => {
-        out += text;
-      });
       child.stderr.setEncoding("utf8").on("data", (text: string) => {
         err += text;
       });
@@ -226,29 +156,21 @@ if (fs.existsSync("broken.txt")) { console.log("greeting.test: broken"); process
         .rest(z.unknown())
         .parse(await once(child, "close"));
       const text = readFileSync(file, "utf8");
-      const outputs = Outputs.parse(text === "" ? {} : JSON.parse(text));
-      return { code, err, out, ...outputs };
+      return {
+        code,
+        err,
+        ...Outputs.parse(text === "" ? {} : JSON.parse(text)),
+      };
     },
-    checksRun: () =>
-      existsSync(checks)
-        ? readFileSync(checks, "utf8").trim().split("\n").length
-        : 0,
-    head: () => refOf(tree),
-    leftovers: () => [
-      ...git(at.work, "worktree", "list")
-        .split("\n")
-        .filter((line) => line.includes("ofs-mend-")),
-      // By this repository's own name: the other test files run beside this one.
-      ...readdirSync(dirname(trees)).filter((name) =>
-        name.startsWith(basename(trees).replace("ofs-land-", "ofs-mend-")),
-      ),
-    ],
     cleanUp: () => {
       at.cleanUp();
       rmSync(dir, { recursive: true, force: true });
     },
   };
 }
+
+/** The commit of the task's branch. */
+export const headOf = ({ tree }: Mending) => refOf(tree);
 
 /**
  * A test with a mending of its own, so that tests can run beside each other: each mostly waits for

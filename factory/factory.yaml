@@ -1,16 +1,14 @@
 schemaVersion: "0.2.0"
 name: ofs-runtime
 description: >-
-  The factory this repository uses for its own changes. An implementer makes the change, the
-  runtime checks the change and opens a draft pull request, and another model reviews the diff in
-  a new session while the forge's checks run. The runtime takes in main and runs a quick check
-  before it delivers the approved change to that pull request. A person
-  decides at the `ship` gate whether to merge it, and the runtime then checks it on
-  main's newest commit and pushes it: the task is completed when its change is on main. Changes that touch only the
-  control room and the documents skip the human question and are landed the same way
-  (see docs/dogfood.md). A task whose work is on main already is reviewed as it is and completed
-  without a pull request. After each landing the automation `after-landing` measures the budgets
-  of guarantees.yaml on main and starts a task for each one that is broken there.
+  The factory this repository uses for its own changes. It merges first and goes on testing after
+  (docs/delivery.md, "How this factory lands a change"). An implementer makes the change and runs the
+  tests it can affect, another model reviews it in a new session, and the runtime opens the pull
+  request. A person decides at the `ship` gate whether to merge it; changes that touch only the
+  control room and the documents skip the question. The runtime then runs the whole check once on
+  main's newest commit, with every change that waits, and pushes: the task is completed when its
+  change is on main. There Linux, Windows and the browser suite test the newest commit, and the
+  automation `self-healing` starts a repair for what fails.
 
 codeForges:
   - github
@@ -38,12 +36,47 @@ x-ofs:
     # the checks unseen: prompts, documents, scripts, pins and lists of exceptions are medium
     # (D-risk-rules-1). `ofs reviews` and the evidence sheet show what each change was rated.
     rules:
+      # What is saved on a user's disk, and how it is read back: a fault there loses or misreads what
+      # nobody can make again. These files own a format; the many that read through them do not.
+      - tier: high
+        paths:
+          - "src/exec/store.ts"
+          - "src/exec/projection.ts"
+          - "src/exec/rebuild.ts"
+          - "src/exec/events.ts"
+          - "src/exec/event-payloads.ts"
+          - "src/exec/events/**"
+          - "src/exec/automation-state.ts"
+          - "src/exec/agent-limits.ts"
+          - "src/exec/home.ts"
+          - "src/proof/blobs.ts"
+          - "src/documents/copies.ts"
+          - "src/registry/config-file.ts"
+          - "src/registry/config-edit.ts"
+          - "src/registry/manifest.ts"
+          - "src/runtime/work-db.ts"
+          - "src/runtime/machine.ts"
+          - "src/runtime/clean.ts"
+          - "src/plugins/extension-store.ts"
+          - "src/plugins/settings-store.ts"
+          - "src/plugins/store.ts"
+          - "src/plugins/job-table.ts"
+          - "src/plugins/own-records.ts"
+          - "src/improve/records.ts"
+          - "src/improve/record-write.ts"
+          - "src/measure/agreement.ts"
+          - "src/measure/label-write.ts"
+          - "src/measure/candidate-write.ts"
+          - "src/measure/report-files.ts"
+          - "src/measure/trial-keep.ts"
+          - "src/runtime/automation-file.ts"
+          - "src/app/server/act/setting-changes.ts"
       # Who is asked, and what an agent may do.
       - tier: high
         paths:
           - "src/runtime/human.ts"
           - "src/exec/gates.ts"
-          - "src/harness/permissions.ts"
+          - "src/harness/permissions*.ts"
           - "src/harness/env.ts"
           - "src/review/risk.ts"
           - "src/review/policy.ts"
@@ -53,9 +86,9 @@ x-ofs:
       - tier: high
         paths:
           - "factory/land/**"
-          - ".github/workflows/ci.yml"
+          - ".github/workflows/**"
           - "quality/checkpoint.ts"
-          - "quality/checkpoint-scope.ts"
+          - "quality/moved-tests.ts"
           - "quality/delivery-check.ts"
           - "quality/moved-check.ts"
           - "quality/pins.ts"
@@ -83,21 +116,23 @@ blueprint:
     # Once per task, after its worktree is made and before the first stage (docs/execution.md):
     # every implementer used to spend its first minute finding the dependencies missing and
     # installing them. Not repeated when a task changes a lock file; the delivery check still
-    # installs from clean.
-    # Every task's end gives back the landing slot, if it is a mend task that holds it: landings
-    # go on. It also takes the task's change out of the line of those that wait to land, so that
-    # nothing of a cancelled task lands with others (LAND_BATCH).
+    # installs from clean. The install builds. When main does not build, it is made without the build:
+    # the task that takes the broken landing back out has to start.
+    # Every task's end takes its change out of the line of those that wait to land, so that nothing of
+    # a cancelled task lands with others (LAND_BATCH).
     finally:
       - name: landings-go-on
         shell: sh
-        command: node factory/land/mend.mjs release
+        command: node factory/land/direct.mjs release
         timeoutSeconds: 60
     setup:
       - name: install
         shell: sh
         command: >-
           npm ci --no-audit --no-fund --prefix app &&
-          npm ci --no-audit --no-fund
+          { npm ci --no-audit --no-fund ||
+          { echo 'The install with the build failed: installing without the build.' &&
+          npm ci --no-audit --no-fund --ignore-scripts; }; }
         timeoutSeconds: 900
   start:
     to: implement
@@ -211,19 +246,16 @@ blueprint:
         atVisitLimit:
           accept: deliver
         checks:
-          # The quick scoped check first, then the whole gate on the implementer's own
-          # packages: a failure comes back in the same conversation, before a reviewer is
-          # asked (decision 389). The gate that counts is the clean one at the landing (LAND_CHECK).
+          # The types, the format, the pins, the tests the change can affect, and the browser tests of
+          # a page it changes (quality/checkpoint.ts). A failure comes back in the same conversation.
+          # The whole gate runs once, at the landing (LAND_CHECK).
           - name: checkpoint
-            run: npm run checkpoint && npm run check
+            run: npm run checkpoint
             timeoutSeconds: 1800
-            # Units of the machine's work pool (docs/work-pool.md), by the command's widest
-            # moment: ten test files at a time, each starting processes of its own. Three of
-            # these at once put 30 cores at load 80 to 100 (2026-12-23), about 30 busy processes
-            # each. The declared weight is only a floor (the pool charges more once it has
-            # measured more), so this is the smallest honest figure: 15 lets two run side by
-            # side on that machine, and three at once is what broke.
-            weight: 15
+            # Units of the machine's work pool (docs/work-pool.md): it runs four test files at a time,
+            # some with a process or two of their own. Only a floor: the pool charges more once it has
+            # measured more.
+            weight: 6
       gates:
         # The way out of a request that cannot be done as it was given (docs/review-loop.md, "An
         # implementer that cannot go on"). It opens only when the implementer asks for it, in the
@@ -245,17 +277,6 @@ blueprint:
             cancel: [stop]
             # Never by itself when the stage is done.
             openIf: requested
-      # The early checks (docs/delivery.md, "The forge's checks beside the review"): the forge's
-      # checks run while the review does. The last edge here is the setting, and the last edge of
-      # `mended` is the same one for the tasks that come through there:
-      #   stage: review         off, the default of the option: nothing is pushed before `deliver`,
-      #                         and the three stages `early_*` are never entered.
-      #   stage: early_checks   wait: the branch is pushed and a draft pull request opened before
-      #                         the review, and the task waits for the review and for the checks.
-      # The trade-off: each implement round that changes something starts one more run of the
-      # checks, which costs money on a forge that bills its runners, and one short turn of the
-      # reporter. In exchange a fault that shows on another system only comes back with the
-      # review, not after the ship gate. This repository's runners cost nothing, so: wait.
       to:
         # Only a task that came through `broken` has this output, and only the automation
         # `after-landing` starts one there: no other task is measured.
@@ -263,7 +284,8 @@ blueprint:
           when: The task is to mend a budget that is broken on main.
           x-ofs:
             when: { output: mend, of: broken, equals: true }
-        - stage: early_checks
+        # The review waits for no run of the forge.
+        - stage: review
           when: Any other task.
 
     # Where a task of the automation `after-landing` starts, and no other task comes
@@ -285,11 +307,7 @@ blueprint:
           weight: 0
           rerun: true
       gates:
-        # The runtime starts no task at a stage from which a delivery is reached with neither a
-        # review nor a gate in between (src/deliver/entry.ts), and `early_checks` delivers a draft
-        # before the review. This gate is what lets a task start here, as the one of `mend` does
-        # there. It opens only in the case it names, so most of these tasks pass it unasked: their
-        # draft is pushed before the review, as that of every task that starts at `implement`.
+        # It opens only in the case it names, so most of these tasks pass it unasked.
         gone:
           prompt: >-
             guarantees.yaml has no budget with the id this task is to mend any more, or cannot be
@@ -338,73 +356,10 @@ blueprint:
           when: The budget is still broken.
           x-ofs:
             when: { output: exit, equals: 1 }
-        - stage: early_checks
+        - stage: review
           when: It is mended, or it could not be measured or nothing was run.
           x-ofs:
             when: { output: exit, in: [0, 2] }
-
-    # The delivery as it is, only earlier and as a draft: it runs no check and waits for nothing.
-    # Its words stand until `deliver` writes the real ones.
-    early_checks:
-      description: >-
-        Opens a draft pull request before the review, so that the forge's checks run while the
-        change is reviewed.
-      worker: reporter
-      prompt: >-
-        This opens a draft pull request, so that the forge's checks run while the change is
-        reviewed. The description is written again when the change is delivered, so keep it short
-        and change no file. The title says what the change does. The summary is one or two
-        sentences. The approach is the one sentence "A draft: the review has not ended." The list
-        of key functions is empty.
-      outputs: The title, the summary, the approach and an empty list of key functions.
-      x-ofs:
-        deliver:
-          base: main
-          draft: true
-          # A round that changed nothing keeps the words and makes no turn.
-          reuse: true
-      to:
-        # The branch holds no commit main lacks (docs/delivery.md, "Nothing to deliver"): there is
-        # no pull request and no check to wait for. The review reads the criteria against the tree.
-        - stage: review
-          when: There was nothing to deliver, because main holds everything the branch does.
-          x-ofs:
-            when: { output: delivered, equals: nothing }
-        - stage: early_started
-          when: The draft pull request is open.
-
-    # What the edges of `review` read: this stage has outputs only when the early checks are on.
-    # The forge starts the required checks by itself. For a change of what the page is built from
-    # this stage also asks it for the browser suite on the task's branch (docs/delivery.md, "The
-    # browser suite beside the review"); to turn that off, leave only the `printf` line.
-    early_started:
-      description: >-
-        Notes that the forge's checks were started for this round, so that their result is
-        waited for after the review. Starts the browser suite too when the change touches the page.
-      worker: reporter
-      prompt: >-
-        The runtime notes that the forge's checks were started for this round, and has the forge
-        run the browser suite when the change touches what the page is built from.
-      outputs: >-
-        { "checks": "started", "browser": "started" | "none" | "failed", "reason": "..." }.
-      x-ofs:
-        run:
-          shell: sh
-          # A branch cut before the script was on main has none.
-          command: |
-            if [ -f factory/land/browser.mjs ]; then
-              node factory/land/browser.mjs start
-            else
-              printf '{"checks":"%s"}' "$CHECKS" > "$OFS_OUTPUTS_FILE"
-            fi
-          # More than its two calls to the forge and its git commands together, a minute each at most.
-          timeoutSeconds: 300
-          weight: 0
-          # A second run starts nothing when the forge lists a run of the commit.
-          rerun: true
-          env:
-            CHECKS: started
-      to: review
 
     review:
       worker: reviewer
@@ -414,16 +369,7 @@ blueprint:
         review: true
       to:
         # Every edge carries a condition, so the runtime follows the list itself: nothing but the
-        # review, and the forge's checks when they were started early, decides whether the change
-        # is delivered. With the early checks off the first two edges never hold.
-        - stage: nothing_to_land
-          when: There was nothing to deliver before this review.
-          x-ofs:
-            when: { output: delivered, of: early_checks, equals: nothing }
-        - stage: early_result
-          when: The forge's checks were started before this review.
-          x-ofs:
-            when: { output: checks, of: early_started, equals: started }
+        # verdict decides whether the change is delivered.
         - stage: implement
           when: The review requested changes (verdict changes_requested).
           x-ofs:
@@ -432,111 +378,6 @@ blueprint:
           when: The review approved the change (verdict approved).
           x-ofs:
             when: { output: verdict, equals: approved }
-
-    # No agent turn. A stage of its own because an edge reads one output, and what follows here takes
-    # two: that nothing was delivered, and the verdict. `early_started` cannot tell the first: an
-    # earlier round may have opened a pull request. It carries the review on, as `early_result` does.
-    nothing_to_land:
-      description: >-
-        Runs when the change was on main already. An approving review completes the task; any other
-        sends it back to the implementer.
-      worker: reporter
-      prompt: The runtime notes that the task had nothing to deliver, and what the review said.
-      outputs: >-
-        { "result": "nothing", "reason": "...", "review": { "verdict": "...", "findings": [...] } }.
-      x-ofs:
-        run:
-          shell: sh
-          command: >-
-            node -e "const e=process.env;require('node:fs').writeFileSync(e.OFS_OUTPUTS_FILE,
-            JSON.stringify({result:'nothing',reason:e.NOTHING,
-            review:{verdict:e.REVIEW_VERDICT,findings:JSON.parse(e.REVIEW_FINDINGS)}}))"
-          timeoutSeconds: 60
-          weight: 0
-          rerun: true
-          env:
-            NOTHING: "{{outputs.early_checks.nothingDelivered}}"
-            REVIEW_VERDICT: "{{outputs.review.verdict}}"
-            REVIEW_FINDINGS: "{{outputs.review.findings}}"
-      to:
-        - stage: implement
-          when: The review requested changes.
-          x-ofs:
-            when: { output: verdict, of: review, equals: changes_requested }
-        - stage: end
-          when: The review approved what main holds.
-          x-ofs:
-            when: { output: verdict, of: review, equals: approved }
-
-    # No agent turn: the runtime runs the command until the required checks of the reviewed commit
-    # have ended or its limit has passed. When the review approved, failed jobs run again once
-    # before they count. Failed checks send the task back whatever the review said, with the failed
-    # jobs and the end of their output beside the review's findings; in every other case the
-    # review's verdict decides. An approved change of the page waits for its browser run as well,
-    # and goes back for a browser test that fails on it and not on main.
-    early_result:
-      description: >-
-        Waits for the forge's checks of the reviewed commit. Failed jobs of an approved commit
-        run again once. Checks that stay red go back to the implementer together with the
-        review's findings, and so do browser tests that fail on a change of the page.
-      worker: reporter
-      prompt: >-
-        The runtime runs a command instead of an agent turn: it waits for the forge's checks of
-        the commit the review judged and says whether the task goes back to the implementer.
-      outputs: >-
-        { "result": "implement" | "deliver", "review": { "verdict": "...", "findings": [...] },
-        "checks": "green" | "red" | "unused", "commit": "...", "reason": "...",
-        "failedJobs": [...], "logs": [...], "rerun": [...], "browser": { "state": "green" | "red" |
-        "main" | "missing", "reason": "...", "run": "...", "tests": [...], "ran": false } }. `rerun` is there when
-        failed jobs ran again, and says how each ended before that. `browser` is there when the
-        change touches the page, and its `ran` is there when no run was ever started.
-      x-ofs:
-        run:
-          shell: sh
-          # The script is the one in the task's worktree. A branch cut before the script was on
-          # main has none: the review's verdict then decides, as it did before, and the outputs
-          # say so.
-          command: |
-            if [ -f factory/land/early.mjs ]; then
-              node factory/land/early.mjs
-            else
-              if [ "$REVIEW_VERDICT" = approved ]; then to=deliver; else to=implement; fi
-              printf '{"result":"%s","review":{"verdict":"%s","findings":%s},"checks":"unused","reason":"%s"}' \
-                "$to" "$REVIEW_VERDICT" "$REVIEW_FINDINGS" \
-                "the checks were not waited for: this branch has no factory/land/early.mjs" \
-                > "$OFS_OUTPUTS_FILE"
-            fi
-          # More than its calls to the forge together: each is given a minute at most.
-          timeoutSeconds: 2700
-          # Calls to the forge only: it does not wait for the work pool behind a suite run.
-          weight: 0
-          # Safe to run again after a stop: the one thing it asks for, a rerun of the failed jobs,
-          # is read back from the forge.
-          rerun: true
-          env:
-            PULL_REQUEST: "{{outputs.early_checks.pullRequest}}"
-            REVIEW_VERDICT: "{{outputs.review.verdict}}"
-            # Carried into this stage's outputs: the gate at the visit limit of `implement` shows
-            # the outputs of the stage before it, and that is this one.
-            REVIEW_FINDINGS: "{{outputs.review.findings}}"
-            LAND_BASE: main
-            # From the end of the review, and twice as long when failed jobs run again. After it the
-            # review's verdict decides alone, and the outputs say that the checks were not waited for.
-            EARLY_LIMIT_SECONDS: "1800"
-          exitCodes: { 0: success, 75: retry }
-          # The command ends the wait itself; the time here is only a bound above twice its limit.
-          retry:
-            intervalSeconds: 30
-            timeoutSeconds: 7200
-      to:
-        - stage: implement
-          when: The checks failed, or the review requested changes.
-          x-ofs:
-            when: { output: result, equals: implement }
-        - stage: pages_changed
-          when: The review approved the change and no failed check sends it back.
-          x-ofs:
-            when: { output: result, equals: deliver }
 
     # The walkthrough of a page (docs/delivery.md, "The walkthrough of a page"): a change of the
     # control room's pages gets a short recording of the page being used, attached to the task. No
@@ -613,45 +454,19 @@ blueprint:
         file: stages/deliver.md
       outputs: The title, the summary, the approach and the key functions of the change.
       x-ofs:
-        # A quick check, not the whole one: what mostly breaks when main is taken in, the types, the
-        # format, the pins and the tests of quality/repository-rules.ts (docs/delivery.md, "This
-        # factory's delivery check"). It goes together with `LAND_BY: direct` and its LAND_CHECK,
-        # which runs the whole check on what lands. A factory that lands in any other way ends this
-        # line with `npm run check`, at weight 15, or it loses its last whole check.
-        # One durable step. A restart before the push repeats preparation and the check.
+        # A quick check of the branch with main merged in, about a minute: the types, the format, the
+        # pins and the tests of quality/repository-rules.ts. It finds what two changes break in each
+        # other before a whole run is spent on them at the landing (LAND_CHECK), which counts. A
+        # delivery that syncs has to have a check (docs/delivery.md).
         # Installing app first prevents prepare from installing it a second time.
-        # The first command ends with 0 only for a revert of the stage `mend` whose files have
-        # been checked already, byte for byte (docs/delivery.md, "A tree is checked once"): the
-        # rest then does not run. For every other branch it ends with 1 and the check runs.
-        # It asks `mend.mjs` of the task's worktree, so it first compares every file of `factory/`
-        # there, untracked ones too, with main's at OFS_TASK_BASE, which comes from the runtime's
-        # log. With any difference the script is not run and the check is: a task cannot spare
-        # itself the check with a script of its own. The files are read and hashed here, not by
-        # `git diff`, which believes an index and a configuration that the task can write. A link
-        # is a difference too, wherever it leads: a script imports from beside its real file. The
-        # `ship` gate below has the same lines, because a shared script would be the task's too.
         checks:
           - name: check
             run: >-
-              node -e "const b=process.env.OFS_TASK_BASE,fs=require('node:fs'),p=require('node:path'),s=require('node:child_process').spawnSync;
-              const id=f=>{const t=Buffer.from(fs.readFileSync(f,'latin1').replace(/\r\n/g,'\n'),'latin1');
-              return require('node:crypto').createHash('sha1').update('blob '+t.length+'\0').update(t).digest('hex')};
-              const here=()=>fs.lstatSync('factory').isDirectory()&&fs.readdirSync('factory',{recursive:true,withFileTypes:true}).filter(f=>!f.isDirectory())
-              .map(f=>[f.isFile(),p.join(f.parentPath,f.name)]).map(([is,f])=>(is?id(f):'not a file')+' '+f.split(p.sep).join('/')).sort().join();
-              const there=()=>s('git',['--no-replace-objects','ls-tree','-r',b,'--','factory'],{encoding:'utf8'}).stdout
-              .trim().split('\n').map(l=>l.split(/\s/).slice(2).join(' ')).sort().join();
-              let ok=false;try{ok=Boolean(b)&&here()===there()&&s(process.execPath,['factory/land/mend.mjs','proven','main'],{stdio:'inherit'}).status===0}catch{}
-              process.exit(ok?0:1)" ||
-              ofs exec --weight 6 -- "npm ci --no-audit --no-fund --prefix app &&
+              npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund &&
-              npm run check:delivery"
-            # 900 for the check, which takes about a minute, and 2700 for its wait for units, which
-            # counts here because `ofs exec` waits inside this command.
-            timeoutSeconds: 3600
-            # The check takes its units itself, as in LAND_CHECK below, so a revert that needs none
-            # does not wait for them. Six: it runs four test files at a time, some with a process or
-            # two of their own, and fits beside two whole checks (15 each) in a pool of 36.
-            weight: 0
+              npm run check:delivery
+            timeoutSeconds: 900
+            weight: 6
         deliver:
           rework: implement
           # Before the check, main is merged into the task's branch, so the gate runs on what
@@ -659,41 +474,106 @@ blueprint:
           # `implement` like a failed check (docs/delivery.md, decision 412).
           sync: true
           base: main
-          # Not `reuse: true` (832) beside the early checks: the runtime asks whether the task
-          # delivered this commit, in any stage, and after a rework `early_checks` just did. The
-          # words kept would be this stage's own of the version before (674). The
-          # price is one turn when `land` sends the task here to take in main. With the early
-          # checks off, `true` saves that turn again.
-          reuse: false
+          # A commit that was delivered before keeps its words and makes no turn.
+          reuse: true
           # The recording of a changed page goes on the pull request, and no other document of the
           # task: whoever can read the pull request can read it (1188). To stop
           # publishing it, take these two lines out; the task keeps its recording either way.
           artifacts:
             documents: [walkthrough.html]
-          # How a pull request is opened when there is none. One the early checks opened stays a
-          # draft until the landing takes it out (factory/land/queue.mjs).
           draft: false
           # The description ends with what the reviews found and what was fixed.
           review: true
       to:
-        # A person answered `ship` for this change, and then the landing found the pull request in
-        # conflict with main and sent it here to take main in. It goes back to the landing and not
-        # to the gate, also after a conflict the implementer resolved and the review approved
-        # (833). The same holds for a landing that found the change broken: it was fixed and
-        # reviewed since, and nobody is asked again (828). A landing that failed goes
-        # through `ship_note` and `ship` again, which starts without an answer. The condition is the answer and
-        # not the landing's result: a change nobody was asked about, a proven revert for one, may
-        # be another one after its landing, so `ship` decides about it anew (884).
+        # The branch holds no commit main lacks: main has the work already, and the review approved it.
+        - stage: end
+          when: There was nothing to deliver, because main holds everything the branch does.
+          x-ofs:
+            when: { output: delivered, equals: nothing }
+        - stage: full_checks
+          when: The pull request is open.
+
+    # No agent turn. For the paths where a mistake is hard to take back, and for no other change: the
+    # forge's Linux and Windows checks, green before the landing (docs/delivery.md, "Full checks before
+    # the landing"). A fixed list decides, never a model.
+    full_checks:
+      description: >-
+        Lets most changes pass at once. A change to saved data, permissions, gates, the landing, the
+        workflows or the dependencies waits here for Linux and Windows on the forge.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it has the forge check a change to a path
+        of the list on Linux and Windows, and waits for the result.
+      outputs: >-
+        { "result": "go" | "red" | "behind", "checks": "none" | "green" | "main" | "red", "reason": "...",
+        "run": "...", "failures": [...], "flaky": [...] }.
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/land/full.mjs
+          timeoutSeconds: 900
+          # Calls to the forge only.
+          weight: 0
+          # A run is found by its commit, so nothing is asked for twice.
+          rerun: true
+          env:
+            # Git pathspecs. Each of them is rated high above, which
+            # test/runtime/own-factory-files.test.ts holds.
+            FULL_CHECK_PATHS: >-
+              src/exec/store.ts src/exec/projection.ts src/exec/rebuild.ts src/exec/events.ts
+              src/exec/event-payloads.ts src/exec/events src/exec/automation-state.ts
+              src/exec/agent-limits.ts src/exec/home.ts src/proof/blobs.ts src/documents/copies.ts
+              src/registry/config-file.ts src/registry/config-edit.ts src/registry/manifest.ts
+              src/runtime/work-db.ts src/runtime/machine.ts src/runtime/clean.ts
+              src/plugins/extension-store.ts src/plugins/settings-store.ts src/plugins/store.ts
+              src/plugins/job-table.ts src/plugins/own-records.ts
+              src/improve/records.ts src/improve/record-write.ts
+              src/measure/agreement.ts src/measure/label-write.ts src/measure/candidate-write.ts
+              src/measure/report-files.ts src/measure/trial-keep.ts
+              src/runtime/automation-file.ts src/app/server/act/setting-changes.ts
+              src/runtime/human.ts src/exec/gates.ts src/harness/permissions*.ts src/harness/env.ts
+              src/review/risk.ts src/review/policy.ts src/proof/collect.ts factory/factory.yaml
+              factory/land .github/workflows
+              *package.json *package-lock.json
+          exitCodes: { 0: success, 75: retry }
+          retry:
+            intervalSeconds: 30
+            # A run takes about 20 minutes, and what failed runs once more. While main fails the same,
+            # it waits for the repair of main, unless it is one.
+            timeoutSeconds: 28800
+      to:
+        - stage: implement
+          when: Linux or Windows failed twice on this change, and not on main.
+          x-ofs:
+            when: { output: result, equals: red }
+        # Main failed the same and is mended: the delivery takes main in, and the commit it makes is
+        # checked anew. Main caused it, so the round does not count toward a visit limit.
+        - stage: deliver
+          when: The checks failed only because of a main that is mended by now.
+          x-ofs:
+            when: { output: result, equals: behind }
+            targetMoved: true
+        # The next repair of main, after one that landed and did not help, is another change than the
+        # one a person accepted.
+        - stage: ship
+          when: An earlier repair of main landed, and this is the next one.
+          x-ofs:
+            when: { output: result, of: mend, in: [again, ask] }
+        # A person answered `ship` for this change, and then the landing sent it back, because it
+        # conflicts with main or broke the check. It was mended and reviewed since, and nobody is asked
+        # again. The condition is the answer and not the landing's result: a change nobody was asked
+        # about, a revert for one, may be another one after its landing, so `ship` decides anew.
         - stage: land
           when: The ship gate was answered 'ship' for this change and the landing sent it back.
           x-ofs:
             when: { gate: ship, of: ship, equals: ship }
-        - stage: ship_note
-          when: Any other delivery.
+        - stage: ship
+          when: Any other change.
 
-    ship_note:
+    ship:
       description: >-
-        Writes the note for the person who decides whether the change is merged.
+        Writes the note for the person who decides whether the change is merged, and asks them. Changes
+        to the control room and the documents alone pass without asking.
       worker: reporter
       prompt:
         file: stages/ship.md
@@ -727,55 +607,6 @@ blueprint:
             timeoutSeconds: 120
             # It only reads the log.
             weight: 0
-      to: ship
-
-    # The gate, on the note as the reporter wrote it. No agent turn: the command puts one sentence in
-    # front of it when the browser tests of a changed page gave no result, so that this does not hang
-    # on what the reporter writes. It reads what `early_started` and `early_result` said in their last
-    # visits from their outputs files, which the runtime keeps beside its own. It stops nothing: with
-    # nothing to read, the note stays as it is. It stands here and not in a script, which would be the
-    # task's own.
-    ship:
-      description: >-
-        Asks a person whether the change is merged. Changes to the control room and the documents
-        alone pass without asking.
-      worker: reporter
-      prompt: >-
-        The runtime runs a command instead of an agent turn: it takes the note and says first when
-        the browser tests of a changed page gave no result, and why.
-      outputs: The note for the person who decides whether this change is merged.
-      x-ofs:
-        outputSchema:
-          type: object
-          required: [note]
-          properties:
-            note: { type: string }
-        run:
-          shell: sh
-          command: >-
-            node -e '
-            const fs=require("node:fs"),path=require("node:path"),file=process.env.OFS_OUTPUTS_FILE,dir=path.dirname(file);
-            const last=stage=>{
-            const visits=fs.readdirSync(dir).filter(f=>f.startsWith(stage+"-")).map(f=>parseInt(f.slice(stage.length+1),10)).filter(n=>n>0);
-            try{return JSON.parse(fs.readFileSync(path.join(dir,stage+"-"+Math.max(...visits)+".json"),"utf8"))}catch{return {}}};
-            const asked=last("early-started"),seen=last("early-result").browser;
-            const never=seen?seen.ran===false:asked.browser==="failed";
-            const missing=seen?seen.state==="missing":never;
-            const why=()=>never&&asked.browser==="failed"?"they could not be started: "+asked.reason:
-            never&&asked.browser===undefined?"the stage early_started did not ask the forge for them":seen.reason;
-            const lines=process.env.NOTE.split("\n");
-            const said=!missing?[]:[(never?"The browser tests did not run on this change":"The browser tests of this change gave no result")
-            +", and the landing does not run them: "+why().replace(/\.$/,"")+"."];
-            const url=missing&&/^https?:\/\/\S+$/.test(lines[0].trim())?[lines.shift().trim()]:[];
-            const note=missing?[...url,...said,lines.join("\n").trim()].join("\n\n"):process.env.NOTE;
-            fs.writeFileSync(file,JSON.stringify({note}))'
-          timeoutSeconds: 60
-          # It only reads two small files.
-          weight: 0
-          # It writes nothing but its outputs: safe to run again after a stop.
-          rerun: true
-          env:
-            NOTE: "{{outputs.ship_note.note}}"
       gates:
         ship:
           prompt: >-
@@ -794,11 +625,12 @@ blueprint:
             # a ref the task moved in its worktree cannot change the answer; without it the gate
             # opens. One `node` call, so this machine's shell — `cmd.exe` on Windows — runs the
             # same line, and nothing of it is expanded by either shell (decision 351).
-            # `mend.mjs unasked` ends with 0 for one change only: a revert that an earlier commit
-            # of main proves, while MEND_PROVEN_REVERT of the stage `mend` is `land`. The gate
-            # then stays closed. It is asked only while every file of `factory/` is main's own
-            # (see the check of `deliver`), so no task closes its own gate. Any other answer, no
-            # script included, leaves it to the files the task changed, as below.
+            # `mend.mjs unasked` ends with 0 for one change only: exactly the revert that the stage
+            # `mend` decided on, as the runtime's log has it. The gate then stays closed. The script is
+            # the task's own, so it is asked only while every file of `factory/` there, untracked ones
+            # too, is main's at OFS_TASK_BASE: no task closes its own gate. The files are read and
+            # hashed here, not by `git diff`, which believes an index and a configuration that the task
+            # can write. A link is a difference too: a script imports from beside its real file.
             openIf:
               run: >-
                 node -e "const b=process.env.OFS_TASK_BASE,fs=require('node:fs'),p=require('node:path'),s=require('node:child_process').spawnSync;
@@ -855,8 +687,7 @@ blueprint:
           accept: merge
         run:
           shell: sh
-          # The direct landing, which also hands the slot that a mend task holds to that task's own
-          # landing.
+          # The direct landing. A repair of main goes first and alone.
           command: node factory/land/mend.mjs land
           # More than the check's bound and twice the recheck's: all three run inside this command.
           # And, when main moved after a check at its bound, room for the short check and for all
@@ -872,11 +703,11 @@ blueprint:
             # commit: the forge's checks and its queue have no part in it (docs/delivery.md,
             # "Landing on the factory's own check"). The rules of main must allow that push.
             # Windows is checked after it, by the run on main; `mend` below acts when it is red.
-            # One landing checks at a time. It takes the changes that wait along (LAND_BATCH below).
-            # Back to the merge queue: `LAND_BY: queue` here, in `mend` and in `mend_revert`, the
-            # command `node factory/land/queue.mjs`, `timeoutSeconds: 240`, and under `retry`
-            # `intervalSeconds: 30` with `backoff: { factor: 1.5, maxSeconds: 300 }`. And the check of
-            # `deliver` whole again: it is quick only because LAND_CHECK runs after it.
+            # One landing checks at a time, and starts at once when the slot is free. It takes the
+            # changes that wait along (LAND_BATCH below); what comes during its run is the next batch.
+            # Back to the merge queue: `LAND_BY: queue` here, the command
+            # `node factory/land/queue.mjs`, `timeoutSeconds: 240`, and under `retry`
+            # `intervalSeconds: 30` with `backoff: { factor: 1.5, maxSeconds: 300 }`.
             LAND_BY: direct
             # `ofs exec` takes the check's units of the work pool, as the delivery's check does;
             # the stage itself keeps `weight: 0`. `ofs` is the runtime's own CLI: the runtime puts
@@ -889,8 +720,7 @@ blueprint:
             # main without the change (docs/delivery.md, "When the landing check fails"). To turn
             # it off, leave these two out: every failed check then goes to the `ship` gate.
             LAND_RECHECK: ofs exec --weight 15 -- node factory/land/recheck.mjs
-            # Not above the check's bound, by which `mend` below tells a slot that was left. The
-            # check's and twice this one fit inside `timeoutSeconds` above, or nothing is checked.
+            # The check's bound and twice this one fit inside `timeoutSeconds` above, or nothing is checked.
             LAND_RECHECK_TIMEOUT_SECONDS: "2700"
             # When main moved while the check ran, this stands in for a second whole check: the
             # type checks and the tests that name a file either side changed. When it fails, the
@@ -907,16 +737,14 @@ blueprint:
               *tsconfig*.json *vite.config.* *vitest*.config.* *biome.json *knip.json *.oxlintrc*
               scripts/ quality/ tools/ test/helpers/ app/src/test-setup.ts
               test/harness/fixtures/mock-agent.ts factory/land/ factory/factory.yaml
-            # Up to four changes that wait are checked together and landed with one push, a commit
+            # Up to this many changes that wait are checked together and landed with one push, a commit
             # for each; when they fail together, fewer are tried (docs/delivery.md, "When several
             # changes wait"). `landings-go-on` above takes a task that ends out of the line. To land
             # one change at a time, leave it out.
-            LAND_BATCH: "4"
+            LAND_BATCH: "16"
           exitCodes: { 0: success, 75: retry }
           # A landing that waits its turn reads the slot and asks the forge nothing, so it looks
-          # every 20 seconds and the slot does not stand idle. Its line names the task that lands
-          # and changes with every landing, except while main is being mended: it stays the same
-          # for as long as the mend task is open, so eight hours without a change end a visit.
+          # every 20 seconds and the slot does not stand idle.
           retry: { intervalSeconds: 20, unchangedSeconds: 28800, timeoutSeconds: 28800 }
       to:
         # A conflict with main: the delivery takes main in, runs the gate again and pushes; a
@@ -935,10 +763,15 @@ blueprint:
             when: { output: result, equals: broken }
         # What no agent can mend: the rules of main refused the push, a check could not be started,
         # or the settings do not fit. A person decides, with the reason in the note.
-        - stage: ship_note
+        - stage: ship
           when: Main did not take the push, or the check could not be run.
           x-ofs:
             when: { output: result, equals: failed }
+        # Only a repair of main has this output: its task ends when main shows that it helped.
+        - stage: mend
+          when: The change is a repair of main, and it landed.
+          x-ofs:
+            when: { output: result, of: mend, in: [revert, fix, again, ask] }
         - stage: end
           when: The change is on main.
           x-ofs:
@@ -974,143 +807,70 @@ blueprint:
       to: end
 
     # Entered only by the task that the automation `self-healing` starts
-    # (automations/self-healing/automation.md) when a required check failed on main. No agent turn:
-    # the command runs the failed check again, finds the commit that broke it, gathers the facts
-    # and asks the strategy what to do (docs/delivery.md, "When the target branch is red").
+    # (automations/self-healing/automation.md) when a landing broke something on main, and again after
+    # each landing of its repair. No agent turn: the command runs what failed again, finds the landing,
+    # and decides by which test or step failed (docs/delivery.md, "When the target branch is red"). Other changes go
+    # on landing meanwhile.
     mend:
       description: >-
-        Runs when a required check fails on main. It finds the commit that broke main and
-        decides: put a revert in, have it fixed, or ask a person.
+        Runs when a check fails on main. It finds the landing that broke it and has it mended, or takes
+        it back out when main does not build, loses data or no longer protects. After the repair landed
+        it looks whether that helped.
       worker: reporter
       prompt: >-
-        The runtime runs a command instead of an agent turn: it runs the failed check of main
-        once more, finds the commit that broke it, tries the revert, and acts on the answer of
-        this factory's strategy.
+        The runtime runs a command instead of an agent turn: it runs what failed on main once more,
+        finds the landing that broke it, and decides what is done about it.
       outputs: >-
-        { "result": "revert" | "fix" | "ask" | "flaky" | "green", "reason": "...",
-        "facts": { ... }, "start": "what an implementer does first, if anything",
-        "provenBy": "the commit whose checks prove the revert, if one does",
-        "times": { "failed", "rerun", "check", "decided", ..., "seconds": { ... } } }.
+        { "result": "revert" | "fix" | "flaky" | "green" | "helped" | "again" | "ask",
+        "reason": "...", "facts": { ... }, "start": "what an implementer does first, if anything",
+        "flaky": ["what passed when it ran again"], "times": { ... } }.
       x-ofs:
         run:
           shell: sh
           command: node factory/land/mend.mjs
-          # More than the bisection's bound and one check together; the script refuses less.
-          timeoutSeconds: 10800
-          # Most runs only look at the forge; each check takes its own units (LAND_CHECK).
+          # Calls to the forge, and the reports of a red run.
+          timeoutSeconds: 900
           weight: 0
           # Decided from the forge and from git: safe to run again after a stop.
           rerun: true
           env:
             LAND_BASE: main
-            # The same value as `land` has above. `direct` makes new landings wait while a mend
-            # task is open; `queue` holds nothing.
-            LAND_BY: direct
-            LAND_CHECK: >-
-              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix app &&
-              npm ci --no-audit --no-fund && npm run check"
-            LAND_CHECK_TIMEOUT_SECONDS: "2700"
-            MEND_BISECT_CHECKS: "5"
-            MEND_BISECT_SECONDS: "7200"
-            # The file beside mend.mjs that chooses between revert, fix and ask. Main is made
-            # green first and the change is repaired later.
-            MEND_STRATEGY: strategy.revert-first.mjs
-            # `land`: nobody is asked at the `ship` gate about a revert whose files are those of an
-            # earlier commit of main with every required check passed, when its commit was the only
-            # suspect and the rerun failed again. `ask`, or without this line: the gate opens for
-            # it as for every other mend. The gate's condition reads this line from the file too:
-            # keep it on one line, and once in the file.
-            MEND_PROVEN_REVERT: land
           exitCodes: { 0: success, 75: retry }
-          # Often, because every landing waits for it: a look is a few calls to the forge.
           retry:
-            intervalSeconds: 20
-            unchangedSeconds: 7200
+            intervalSeconds: 30
             timeoutSeconds: 28800
       gates:
+        # Opens only when two repairs landed and did not help.
         mend:
           prompt: >-
-            Main is red. The facts above say which check failed, which commit broke it if that
-            was found, and whether its revert applies and passes. Answer 'revert' to undo the
-            commit (it is then delivered and landed; a revert that does not apply or does not
-            pass the check goes to 'fix'), 'fix' to have an implementer fix it forward, or
-            'stop' to end this task and leave main as it is.
-          outputs: "'revert', 'fix' or 'stop'."
+            Two repairs landed and the failure is still on main. The facts above say what fails, and
+            since which landing. Answer 'again' to have an implementer go on, with what to try as the
+            text, or 'stop' to end this task and leave main as it is.
+          outputs: "'again', or 'stop'."
           x-ofs:
-            answers: [revert, fix, stop]
+            answers: [again, stop]
             openIf:
               run: node factory/land/mend.mjs asks
       to:
-        - stage: mend_revert
-          when: A person answered 'revert'.
-          x-ofs:
-            when: { gate: mend, equals: revert }
         - stage: implement
-          when: A person answered 'fix'.
+          when: A person answered 'again'.
           x-ofs:
-            when: { gate: mend, equals: fix }
+            when: { gate: mend, equals: again }
         - stage: end
           when: A person answered 'stop'.
           x-ofs:
             when: { gate: mend, equals: stop }
-        # The revert is on the task's branch: it is delivered and lands as every change does,
-        # through the `ship` gate unless it is proven (MEND_PROVEN_REVERT above). The landing
-        # needs the pull request the delivery opens.
+        # The revert is on the task's branch: it is delivered and lands as every change does, and the
+        # `ship` gate stays closed for it.
         - stage: deliver
-          when: The strategy answered 'revert' and its tree is proven or passes the check.
+          when: The landing is taken back out.
           x-ofs:
             when: { output: result, equals: revert }
         - stage: implement
-          when: The strategy answered 'fix', or the revert could not be used.
+          when: The change stays and what failed is mended, or the last repair did not help.
           x-ofs:
-            when: { output: result, equals: fix }
+            when: { output: result, in: [fix, again] }
         - stage: end
-          when: The check passed when it was run again, or main is green already.
+          when: It passed when it ran again, main is green already, or the repair helped.
           x-ofs:
-            when: { output: result, in: [flaky, green] }
-
-    # Reached only from the gate of `mend`: puts the revert a person asked for on the branch.
-    mend_revert:
-      description: >-
-        Puts the revert of the commit that broke main on the task's branch. Runs only when a
-        person answers 'revert' at the gate of `mend`.
-      worker: reporter
-      prompt: >-
-        The runtime runs a command instead of an agent turn: it leaves the revert of the commit
-        on the task's branch, or says why it cannot be used.
-      outputs: >-
-        { "result": "revert" | "fix" | "green", "reason": "...", "facts": { ... },
-        "start": "what an implementer does first, if anything" }.
-      x-ofs:
-        run:
-          shell: sh
-          command: node factory/land/mend.mjs revert
-          timeoutSeconds: 10800
-          weight: 0
-          rerun: true
-          env:
-            MEND_FACTS: "{{outputs.mend.facts}}"
-            LAND_BASE: main
-            LAND_BY: direct
-            LAND_CHECK: >-
-              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix app &&
-              npm ci --no-audit --no-fund && npm run check"
-            LAND_CHECK_TIMEOUT_SECONDS: "2700"
-          exitCodes: { 0: success, 75: retry }
-          retry:
-            intervalSeconds: 60
-            unchangedSeconds: 7200
-            timeoutSeconds: 28800
-      to:
-        - stage: deliver
-          when: The revert is on the task's branch.
-          x-ofs:
-            when: { output: result, equals: revert }
-        - stage: implement
-          when: The revert does not apply, or the check still fails with it.
-          x-ofs:
-            when: { output: result, equals: fix }
-        - stage: end
-          when: Main has moved on since the question, and is green.
-          x-ofs:
-            when: { output: result, equals: green }
+            when: { output: result, in: [flaky, green, helped] }

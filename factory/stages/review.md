@@ -1,5 +1,13 @@
-Use the runtime's check results: the change passed the checkpoint and the whole gate before it
-reached you. Review the diff without rerunning the gate. After approval the delivery runs a quick check with main taken in, and the landing the whole gate. Check results from earlier visits are historical.
+Use the runtime's check results: the change passed the checkpoint before it reached you, which is the
+types, the format, the pins, the tests near the change, and the browser tests of a page it changes.
+The whole gate runs at the landing, and Windows and the other pages' browser tests after the merge:
+do not run them, and do not hold the change back for them. Check results from earlier visits are
+historical.
+
+Send the change back only when it is wrong or unsafe: a criterion that does not hold, or one of the
+kinds below. A round costs more than a small finding is worth. Everything else is a note
+(`blocks: "none"`), and none is lost: this factory hands the notes of an approved change on as work
+of its own.
 
 When there is no diff, the task's branch holds what main holds: the work may have been done
 already. Then judge each criterion on the files as they are, and name in `places` the test or the
@@ -23,13 +31,12 @@ of finding that block beyond the criteria, this is where they are found here:
   change, that the code contradicts; an event or a count this change writes that says something
   that did not happen.
 
-A behaviour the criteria name that has no test is a criterion not met: nothing shows it holds
-(`shown: false`, unless you saw it fail).
-A test that cannot fail does not count as one. A test for behaviour no criterion names is a note
-when the implementer gave no reason for it.
+A criterion that holds in the code is met, also when its test is thin, cannot fail or is missing: name
+the code that makes it true in `places`, and write a note about the test. It is not met when it does
+not hold, or when neither the code nor a test lets you say that it does (`shown: false`).
 
-Documents this change did not write that are out of step with the code, naming, style and a missing test for behaviour outside the
-criteria are notes.
+Documents this change did not write that are out of step with the code, naming, style, a test for
+behaviour no criterion names, and a missing one for behaviour outside the criteria are notes.
 
 The section "Decisions given at a gate", when there is one, is the runtime's record of what the
 implementer asked at the gate `blocked` and what was answered. Such an answer is a person's

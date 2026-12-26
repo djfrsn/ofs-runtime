@@ -162,10 +162,10 @@ describe.concurrent("the walkthrough stages of factory/", () => {
       "pages_changed",
       "walkthrough",
       "deliver",
-      "ship_note",
+      "full_checks",
       "ship",
     ]);
-    expect(t.turns).toEqual(["implement", "review", "deliver", "ship_note"]);
+    expect(t.turns).toEqual(["implement", "review", "deliver", "ship"]);
     expect(t.attached).toMatchObject([
       { name: "walkthrough.html", by: { kind: "stage", stage: "walkthrough" } },
     ]);
@@ -215,10 +215,10 @@ describe.concurrent("the walkthrough stages of factory/", () => {
       "review",
       "pages_changed",
       "deliver",
-      "ship_note",
+      "full_checks",
       "ship",
     ]);
-    expect(t.turns).toEqual(["implement", "review", "deliver", "ship_note"]);
+    expect(t.turns).toEqual(["implement", "review", "deliver", "ship"]);
     expect(kindsOf(t.events)).toEqual([]);
     const [at] = t.events.filter((e) => e.stage === "pages_changed");
     const next = t.events.find(

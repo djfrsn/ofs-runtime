@@ -635,18 +635,12 @@ function forgetOld() {
 /** The checks a landing ran, as one line: each with the tip it ran on and how it ended. */
 const listed = (ran) => tail(ran.join("; "), REASON_LIMIT);
 
-/**
- * What the comment on the pull request says of the checks of a landing. `vouched`: `checked` says
- * why none was needed.
- */
-function checksInWords(at, checked, vouched) {
+/** What the comment on the pull request says of the checks of a landing. */
+function checksInWords(at, checked) {
   const { ran, moved } = at.rounds;
   const times = moved === 1 ? "once" : `${moved} times`;
   const how = moved === 0 ? "did not move" : `moved ${times}`;
-  const strength = vouched
-    ? `What vouches for it: ${checked.replace(/^no check ran: /, "")}`
-    : `It landed on the strength of ${checked}`;
-  return `${strength}. Checks this landing ran: ${ran.length > 0 ? listed(ran) : "none"}. ${at.base} ${how} during the landing.`;
+  return `It landed on the strength of ${checked}. Checks this landing ran: ${ran.length > 0 ? listed(ran) : "none"}. ${at.base} ${how} during the landing.`;
 }
 
 /**
@@ -1465,7 +1459,7 @@ async function landedInBatch({ url, remote, paths }) {
  * `LEFT`. Each round reads the pull request, the branch and the base anew: a person may have merged
  * or closed the one while the other was checked.
  */
-async function round(env, landing, vouch) {
+async function round(env, landing) {
   const { url, remote, command, paths, slot, rounds, task } = landing;
   const read = readPull(url);
   if (read.unread) return GH_UNREAD;
@@ -1545,11 +1539,7 @@ async function round(env, landing, vouch) {
   const at = { ...landing, base, tip, head, started };
   let group = [own];
   let checked = `the delivery's check: the branch holds ${base} at ${tip}, so the commit is the tree it ran on`;
-  // Asked in every round, for the tree of that round: its answer never counts for another, and it
-  // is no pass of the full check, so no short check follows from it.
-  const vouched = command === "" ? undefined : vouch?.({ tree, command, base, tip });
-  if (vouched !== undefined) checked = vouched;
-  else if (command !== "") {
+  if (command !== "") {
     const found = await checkBatch({ ...at, chain: chainOf(landing, at, own) });
     if (found.outcome) return found.outcome;
     ({ group } = found);
@@ -1564,7 +1554,7 @@ async function round(env, landing, vouch) {
     if (there.length < others.length || (others.length > 0 && !unchanged(own))) return LEFT;
   }
 
-  const words = checksInWords(at, checked, vouched !== undefined);
+  const words = checksInWords(at, checked);
   // Also for a change that lands alone: a stop right after the push must not lose what was checked.
   const ran = listed(rounds.ran);
   const receipt = { base, checked, words, ran, moved: String(rounds.moved) };
@@ -1578,13 +1568,13 @@ async function round(env, landing, vouch) {
  * The rounds of a landing that holds the slot: it goes round again for as long as the base moves, or
  * a change of its batch goes away, and the stage's limit has room.
  */
-async function goRound(env, landing, vouch, said) {
+async function goRound(env, landing, said) {
   const { rounds, paths, slot } = landing;
   // Whatever a killed landing left: this process holds the slot, so nothing else uses them.
   removeTree(paths);
   forgetOld();
   forgetOlder(paths.dir, WEEK_SECONDS * 1000);
-  let outcome = await round(env, landing, vouch);
+  let outcome = await round(env, landing);
   while (outcome === MOVED || outcome === LEFT) {
     if (outcome === MOVED) rounds.moved += 1;
     rounds.again = outcome === MOVED ? movedAway(rounds.base).waiting : BATCH_LEFT;
@@ -1593,7 +1583,7 @@ async function goRound(env, landing, vouch, said) {
     // A landing that goes round is not one that hangs: the slot's age counts from here.
     writeSlot(paths, slot, { at: Date.now() });
     refuseDrivers();
-    outcome = await round(env, landing, vouch);
+    outcome = await round(env, landing);
   }
   said.push(...rounds.kept, ...rounds.notes);
   if (outcome.waiting !== undefined || rounds.ran.length + rounds.moved === 0) return outcome;
@@ -1602,12 +1592,10 @@ async function goRound(env, landing, vouch, said) {
 }
 
 /**
- * One landing attempt: the outcome, or `{ waiting }` to run again later. `vouch` is asked before
- * a check runs, with the tree that would land, the command, and the base with its tip: it gives
- * the sentence that says why the tree needs no run of the command, or nothing. A landing that waits
+ * One landing attempt: the outcome, or `{ waiting }` to run again later. A landing that waits
  * leaves a record where the slot is, when it can be part of a batch or `mend`s the base.
  */
-async function attempt(env, said, vouch, mend) {
+async function attempt(env, said, mend) {
   const began = Date.now();
   const url = env.PULL_REQUEST ?? "";
   if (url !== "" && !PULL_URL.test(url))
@@ -1649,7 +1637,7 @@ async function attempt(env, said, vouch, mend) {
   if (slot.left) said.push(slot.left);
   let outcome;
   try {
-    outcome = await goRound(env, { ...landing, slot }, vouch, said);
+    outcome = await goRound(env, { ...landing, slot }, said);
     return outcome;
   } finally {
     try {
@@ -1665,9 +1653,9 @@ async function attempt(env, said, vouch, mend) {
 }
 
 /** One landing attempt (`attempt`), with what it did on the way in the outcome's `note`. */
-export async function land(env, vouch, options = {}) {
+export async function land(env, options = {}) {
   const said = [];
-  const outcome = await attempt(env, said, vouch, options.mend === true);
+  const outcome = await attempt(env, said, options.mend === true);
   if (said.length === 0 || outcome.waiting !== undefined) return outcome;
   return { ...outcome, note: [outcome.note, ...said].filter(Boolean).join("; ") };
 }
@@ -1676,7 +1664,7 @@ export async function land(env, vouch, options = {}) {
  * Runs one attempt and writes its outcome where the runtime reads it. With `options.mend` the task
  * repairs the base: it lands alone, and before the landings that wait with it.
  */
-export async function main(env = process.env, vouch = undefined, options = {}) {
+export async function main(env = process.env, options = {}) {
   // A stop by signal ends the check and leaves through `finally`; a kill leaves the slot and the
   // worktree to the next landing, which removes both.
   for (const signal of ["SIGINT", "SIGTERM"])
@@ -1690,7 +1678,7 @@ export async function main(env = process.env, vouch = undefined, options = {}) {
       throw new Error(
         "OFS_OUTPUTS_FILE is not set; run this script as the command of a command stage",
       );
-    const outcome = await land(env, vouch, options);
+    const outcome = await land(env, options);
     writeFileSync(env.OFS_OUTPUTS_FILE, JSON.stringify(outcome));
     if (outcome.waiting !== undefined) {
       process.stdout.write(`${outcome.waiting}\n`);

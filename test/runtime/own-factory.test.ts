@@ -83,8 +83,9 @@ const StageOutputs = z.looseObject({
   note: z.string().optional(),
 });
 
-/** The stages of one approved round, up to its delivery. */
+/** The stages of one approved round, up to its delivery, and those after it that ask. */
 const ROUND = ["implement", "review", "pages_changed", "deliver"];
+const ASKS = ["full_checks", "ship"];
 
 /** The change of a task that touches code, and one that touches the documents only. */
 const CODE = (visit: number) => ({
@@ -249,7 +250,7 @@ function expectBaseCameFromTheLog(s: Setup, events: readonly OfsEvent[]): void {
 }
 
 describe.concurrent("a task of factory/", () => {
-  it("implements, reviews, delivers and waits at the ship gate, and a rework round updates the same pull request", async () => {
+  it("AC1: implements, reviews and delivers without a run of the forge, waits at the ship gate, and a rework round updates the same pull request", async () => {
     const s = await setup({
       files: CODE,
       gh: [...noPrThen(42, PR_URL), createsPr(PR_URL), editsPr(PR_URL)],
@@ -266,7 +267,7 @@ describe.concurrent("a task of factory/", () => {
 
     // implement, review, deliver, ship — and the gate is open, so the task is not finished.
     const first = logOf(s, taskId);
-    expect(stagesOf(first)).toEqual([...ROUND, "ship_note", "ship"]);
+    expect(stagesOf(first)).toEqual([...ROUND, ...ASKS]);
 
     expectBaseCameFromTheLog(s, first);
 
@@ -296,14 +297,7 @@ describe.concurrent("a task of factory/", () => {
     });
     expect(reworked.err).toBe("");
     const again = logOf(s, taskId);
-    expect(stagesOf(again)).toEqual([
-      ...ROUND,
-      "ship_note",
-      "ship",
-      ...ROUND,
-      "ship_note",
-      "ship",
-    ]);
+    expect(stagesOf(again)).toEqual([...ROUND, ...ASKS, ...ROUND, ...ASKS]);
     expect(prCalls(s.gh.calls())).toEqual([
       "pr list",
       "pr create",
@@ -379,7 +373,7 @@ describe.concurrent("factory verification", () => {
     });
     const run = await s.run("Fix it.");
     const events = logOf(s, taskIdFrom(run.out));
-    expect(stagesOf(events)).toEqual([...ROUND, ...ROUND, "ship_note", "ship"]);
+    expect(stagesOf(events)).toEqual([...ROUND, ...ROUND, ...ASKS]);
     expect(
       s.drivers
         .calls()
