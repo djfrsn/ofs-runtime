@@ -156,7 +156,7 @@ describe("the risk of a review", () => {
         await openEarlier(page);
         await inEachScheme(page, async (look) => {
           for (const [level, means] of [
-            ["Low", "The checks alone decide."],
+            ["Low", "No reviewer: the checks alone decide."],
             ["Medium", "One reviewer, on its usual model."],
             ["High", "It changes package.json, which this factory lists"],
           ] as const) {
