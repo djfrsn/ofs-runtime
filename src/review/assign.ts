@@ -73,6 +73,8 @@ export interface AssignAsk {
   author: string;
   authorModel: AuthorModel;
   declared: DeclaredLevel | undefined;
+  /** The digest of the rules the review is judged by; absent for the check of a merged change. */
+  rules?: string | undefined;
   limitInTheWay: LimitInTheWay | undefined;
   /** Set for the check of a merged change: who had reviewed it, and what their role maps to. */
   check?: Reviewed;
@@ -149,6 +151,7 @@ export function assignReviewer(ask: AssignAsk): NewEvent[] {
   };
   const level = reviewerLevel(ask, c);
   if (level !== undefined) assigned.reasoningLevel = level;
+  if (ask.rules !== undefined) assigned.rules = ask.rules;
   if (standing !== undefined) {
     const { lastReviewAt } = standing;
     const read = { lastReviewAt, limitOf };

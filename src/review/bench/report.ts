@@ -127,7 +127,7 @@ export function renderReviewerMarkdown(report: ReviewerBenchReport): string {
     "",
     "## Per review",
     "",
-    "The verdict is the one the runtime derives: changes_requested exactly when a criterion is not met or a finding blocks.",
+    "The verdict is the one the runtime derives: changes_requested exactly when a finding blocks.",
     "",
     "| case | config | run | verdict | blocking | notes | criteria |",
     "| --- | --- | --- | --- | --- | --- | --- |",

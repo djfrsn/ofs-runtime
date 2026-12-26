@@ -4675,7 +4675,7 @@ export class Executor {
     if (settings.decisions)
       return this.recorder.stampDecisions(outputs, this.decisions(rs.task.id));
     return acceptReviewOutputs({
-      review: settings.review !== undefined,
+      rules: settings.review?.rules,
       outputs,
       events: () => this.store.events(rs.task.id),
       request: rs.task.request,

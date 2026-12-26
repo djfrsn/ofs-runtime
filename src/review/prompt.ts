@@ -10,28 +10,26 @@ import { criteriaChangeText } from "../exec/answerer.js";
 import { quoted } from "../exec/prompts.js";
 import type { ReviewContext } from "./evidence.js";
 import {
-  REVIEW_BRIEF,
-  REVIEW_RESULT_LINES,
+  reviewBrief,
+  reviewResultLines,
   withCriterionIds,
-  type BlockKind,
-  type FindingCategory,
+  type ReviewRules,
 } from "./judge.js";
 import type { RenderedDiff } from "./diff.js";
 import type { CriterionProof } from "./places.js";
 import type { RepairDiff } from "./repair.js";
 import { standingSection, type ReviewStanding } from "./rounds.js";
-
-export { REVIEW_BRIEF } from "./judge.js";
+import { defaultReviewRules } from "./rules.js";
 
 interface ReviewFinding {
   file: string;
   line: number;
   severity: "high" | "medium" | "low";
   description: string;
-  /** What the finding blocks as; `none` is a note. */
-  blocks: BlockKind;
+  /** What the finding blocks as, a name of the review's rules; `none` is a note. */
+  blocks: string;
   /** What kind of problem it is; a note may have none. */
-  category?: FindingCategory;
+  category?: string;
 }
 
 export interface ReviewResult {
@@ -52,6 +50,8 @@ export interface ReviewPromptInput {
   title: string;
   context: ReviewContext;
   diff: RenderedDiff;
+  /** What the review is judged by. Default: the rules the runtime ships. */
+  rules?: ReviewRules;
   /** The factory's own stage prompt, appended after the brief. */
   instructions?: string;
   /** Which review of the change this is and what the earlier ones found; absent outside a task. */
@@ -214,11 +214,12 @@ function changeSection(input: ReviewPromptInput): string[] {
 
 export function reviewPrompt(input: ReviewPromptInput): string {
   const context = withCriterionIds(input.context);
+  const rules = input.rules ?? defaultReviewRules();
   const lines = [
     `# Review ${input.title}`,
     "",
     "## Your brief",
-    REVIEW_BRIEF,
+    reviewBrief(rules),
     "",
   ];
   if (input.instructions !== undefined && input.instructions.trim() !== "") {
@@ -235,6 +236,6 @@ export function reviewPrompt(input: ReviewPromptInput): string {
   lines.push(...answersSection(context));
   lines.push(...changeSection(input));
   lines.push(...evidenceSection(context));
-  lines.push("## Your result", ...REVIEW_RESULT_LINES, "", input.protocol);
+  lines.push("## Your result", ...reviewResultLines(rules), "", input.protocol);
   return lines.join("\n");
 }

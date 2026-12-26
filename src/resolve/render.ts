@@ -42,6 +42,8 @@ function stage(s: Stage, prompts: boolean): JsonObject {
   if (Object.keys(s.ext).length > 0) out["ext"] = s.ext;
   if (s.kind === "leaf") {
     if (prompts) out["prompt"] = s.prompt;
+    if (prompts && s.reviewRules !== undefined)
+      out["reviewRules"] = s.reviewRules;
   } else {
     out["scope"] = scope(s.scope, prompts);
   }

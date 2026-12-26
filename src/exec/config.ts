@@ -16,12 +16,12 @@ import {
   type DeliverSpec,
 } from "../deliver/settings.js";
 import { taskTagSetting } from "../deliver/tracker.js";
-import { REVIEW_RESULT_SCHEMA } from "../review/judge.js";
+import { reviewResultSchema } from "../review/judge.js";
 import {
   postReviewSettings,
   type PostReviewSpec,
 } from "../review/post-settings.js";
-import { reviewSettings, type ReviewSettings } from "../review/settings.js";
+import { stageReview, type RuledReviewSettings } from "../review/rules.js";
 
 /**
  * Typed, defensive readers for this runtime's `x-ofs` extension fields. The loader validates
@@ -52,7 +52,7 @@ export interface StageSettings {
   outputSchema?: JsonObject;
   session: "worker" | "fresh";
   /** `x-ofs.review`: a review stage (docs/review.md). Its session is always fresh and its outputs follow the review result schema. */
-  review?: ReviewSettings;
+  review?: RuledReviewSettings;
   /** `x-ofs.postReview`: the runtime posts this stage's review on the pull request (docs/review.md). */
   postReview?: PostReviewSpec;
   /** `x-ofs.deliver`: the runtime pushes and opens the pull request when the stage's work is committed (docs/delivery.md). */
@@ -272,11 +272,11 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     session: session.data,
   };
   if (outputSchema) settings.outputSchema = outputSchema;
-  const review = setting(() => reviewSettings(x["review"], where));
+  const review = setting(() => stageReview(stage, x["review"], where));
   if (review) {
     settings.review = review;
     settings.session = "fresh";
-    settings.outputSchema = REVIEW_RESULT_SCHEMA;
+    settings.outputSchema = reviewResultSchema(review.rules);
     // The posting is a step of a review stage, so it is read only for one (`ofs validate` refuses
     // it elsewhere); without it nothing is posted and no `gh` runs (docs/review.md).
     const post = setting(() => postReviewSettings(x["postReview"], where));

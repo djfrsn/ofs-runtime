@@ -84,6 +84,10 @@ means here: it marks a task a person finished by hand (next section, decision 33
 argument shaped like a task id (`t-k3m9qa`) is a task; anything else is a factory folder, and a
 folder whose own name looks like a task id is named as a path (`./t-k3m9qa`).
 
+`ofs resolve <dir> --review-rules <file>` prints no factory: it writes the default rules of a review
+to that new file of the folder, to be edited ([`review.md`](review.md#your-own-rules)). A file that is
+there is left as it is, with exit 2.
+
 ### `ofs resolve <task> --note "<text>" [--commit <sha>] [--as <delegate>] [--json]`
 
 Records that **a person finished this task's work themselves**: the factory stopped — at the
@@ -2283,6 +2287,9 @@ or not met ([`review.md`](review.md#measuring-reviewers-ofs-bench-reviewers)).
 ```console
 $ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --config sonnet --repeat 3
 ```
+
+`--rules <file>` judges by a file of review rules, as a stage with `x-ofs.review.rules` does
+([`review.md`](review.md#your-own-rules)); without it, by the default ones.
 
 `--keys <dir>` scores the `--case-dir` cases that have an answer key, `<dir>/<case>/key.json`: which
 planted defects were caught and blocked on, minor ones that were blocked on, false alarms on a clean

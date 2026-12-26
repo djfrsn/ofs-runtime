@@ -9,7 +9,7 @@
  * `npm ci` put there, that install cannot work without the network.) The unpacked package sits in
  * `node_modules/.cache/`, so Node finds its dependencies in the `node_modules` of this checkout
  * by walking up from it, with no link and no copy. Everything else it reads — the bundled entry,
- * every command's modules, `schemas/`, `examples/`, `package.json` — is what the tarball holds:
+ * every command's modules, `schemas/`, `defaults/`, `examples/`, `package.json` — is what the tarball holds:
  * a file the CLI needs that `files` leaves out, or a bundle that does not load, fails here.
  *
  * What this cannot see, because the checkout's `node_modules` holds the dev dependencies too, is
@@ -162,6 +162,8 @@ describe("the packed package", () => {
     expect(packed).toContain("dist/cli/program.js");
     expect(packed).toContain("dist/mcp/server.js");
     expect(packed).toContain("dist/ui/server/server.js");
+    // The rules a review goes by when the factory names none.
+    expect(packed).toContain("defaults/review-rules.md");
     // `ofs ui`: its server, its page, and the licenses of the fonts it serves.
     expect(packed).toContain("dist/app/server/server.js");
     expect(packed).toContain("dist/app/page/index.html");

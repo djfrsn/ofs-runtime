@@ -238,6 +238,39 @@ describe("a case given as plain files", () => {
 });
 
 describe("ofs bench reviewers --case-dir --repeat", () => {
+  it("--rules judges by a file of rules, and names a kind of theirs in the report", async () => {
+    const rules = join(temp("rules"), "rules.md");
+    writeFileSync(
+      rules,
+      "---\nsendsBack: [{ name: missing-test, means: no test shows it. }]\n---\n",
+    );
+    const key = join(temp("keys"), "round-2");
+    mkdirSync(key, { recursive: true });
+    writeFileSync(join(key, "key.json"), '{"defects":[]}');
+    const blocking = {
+      ...NOTE_ONLY,
+      findings: [{ ...NOTE_ONLY.findings[0], blocks: "missing-test" }],
+    };
+    const args = ["--case-dir", caseDir(FULL), "--config", "sonnet"];
+    const r = await bench(
+      [...args, "--keys", join(key, ".."), "--rules", rules],
+      () => done(blocking),
+    );
+    expect(r.code, r.err).toBe(0);
+    expect(r.calls()[0]?.prompt).toContain(
+      "- `missing-test`: no test shows it.",
+    );
+    expect(r.out).toContain(
+      "| round-2 | sonnet | 1 | changes_requested | 1 | 0 |",
+    );
+    expect(r.out).toContain("blocks as missing-test");
+
+    writeFileSync(rules, "---\n---\n");
+    const bad = await bench([...args, "--rules", rules], () => done(blocking));
+    expect(bad.code).toBe(1);
+    expect(bad.err).toContain("needs the list `sendsBack`");
+  });
+
   it("replays the round without a fixture repository and reports the derived verdict per review", async () => {
     const outFile = join(temp("out"), "report.md");
     const r = await bench(

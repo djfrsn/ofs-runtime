@@ -5,7 +5,9 @@ import {
   readReviewContext,
   type LooseEvent,
 } from "../../src/review/evidence.js";
-import { REVIEW_BRIEF, reviewPrompt } from "../../src/review/prompt.js";
+import { reviewBrief } from "../../src/review/judge.js";
+import { reviewPrompt } from "../../src/review/prompt.js";
+import { defaultReviewRules } from "../../src/review/rules.js";
 import { earlierReviews, standingSection } from "../../src/review/rounds.js";
 
 const finding = (file: string, severity: string, description = "wrong") => ({
@@ -206,9 +208,11 @@ describe("the prompt outside a task, and the brief", () => {
     expect(prompt).not.toContain("## Where this review stands");
     // What is found beyond the blocking kinds still reaches the person who merges: as a note,
     // under either verdict. The verdict itself is derived by the runtime, not ruled by a prompt.
-    expect(REVIEW_BRIEF).toContain(
+    expect(reviewBrief(defaultReviewRules())).toContain(
       'Everything else you notice is a note (`blocks: "none"`). List it. It never blocks.',
     );
-    expect(REVIEW_BRIEF).toContain("the runtime derives it");
+    expect(reviewBrief(defaultReviewRules())).toContain(
+      "the runtime derives it",
+    );
   });
 });

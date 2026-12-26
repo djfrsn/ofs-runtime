@@ -505,7 +505,7 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   command wrote into a text a trial kept, of which only the folders named above are replaced.
 - **Sends a factory's own files as text, by the names of a listing**
   ([the file route](ui/definition.md#the-file-route)). The listing is what the loader reads to
-  build the factory and the prompt files its blueprint names. A request names a file by its name
+  build the factory, and the prompt files and review rules its blueprint names. A request names a file by its name
   in that listing and never composes a path: any other name, `..`, an absolute path and a symlink
   are the same 404. A file over 256 KiB or one that is not UTF-8 text is refused, and the page
   draws the text as text.

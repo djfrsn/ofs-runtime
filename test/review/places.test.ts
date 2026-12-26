@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { Json, JsonObject } from "../../src/model/types.js";
 import { judgeReview } from "../../src/review/judge.js";
+import { defaultReviewRules } from "../../src/review/rules.js";
 import { repositoryFiles } from "../../src/review/place-files.js";
 import { evidenceOf } from "../../src/ui/server/api/evidence.js";
 import type { VisitEvent } from "../../src/numbers/index.js";
@@ -52,6 +53,7 @@ function judged(criteria: JsonObject[], findings: JsonObject[] = []) {
   const result = judgeReview(
     { verdict: "approved", criteria, findings },
     criteria.map((c) => String(c["id"])),
+    defaultReviewRules(),
   );
   if (!result.ok) throw new Error(result.error);
   return {

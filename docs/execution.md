@@ -248,7 +248,7 @@ component a source resolves to another version.
 What the digest covers: the factory as `validateFactory` resolves it from its
 files, before this machine's roles are applied — the effective graph after
 `extends` and imports (scopes, stages, edges, gates, prompts with their files
-read, `x-ofs` settings of the factory, of every stage, gate and edge, among them
+read, the text of a review's rules file, `x-ofs` settings of the factory, of every stage, gate and edge, among them
 checks, `openIf`, answers, turn limits, the review and proof settings and the
 factory's `x-ofs.permissions`), every effective worker (prompt, harness, hooks,
 MCP servers, secrets' names, `x-*` fields), the repositories and code forges, the

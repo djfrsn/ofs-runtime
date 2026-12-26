@@ -40,7 +40,7 @@ Two reads of `src/ui/server/api/files.ts`, both GET, both under the rules of the
 - `GET /api/factory/<id>/files` answers `{ now, factory: { id, name }, files: [{ name, kind,
   bytes }], maxBytes, problem? }`: the files the loader reads to build the factory (the factory
   file, workers, scorers, automations, runners, webhooks, benchmarks, skills) and the prompt files
-  its blueprint names. A name is relative to the factory's folder, with `/` between its parts.
+  and review rules its blueprint names. A name is relative to the factory's folder, with `/` between its parts.
   `problem` says why when the folder cannot be read; `files` is then empty.
 - `GET /api/factory/<id>/file?name=<name>` answers `{ now, name, kind, bytes, lines, text }`: the
   file as UTF-8 text, line ends as `\n`, a byte-order mark removed.

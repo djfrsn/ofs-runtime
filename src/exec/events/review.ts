@@ -33,6 +33,8 @@ export interface ReviewPayloadMap {
     independence: ReviewIndependence;
     escalated: boolean;
     escalationMissing: boolean;
+    /** The rules the review is judged by, as the SHA-256 of their text (`src/review/rules.ts`). */
+    rules?: string;
     /** Why this one; absent with `candidates` where there was no other to choose. */
     why?: ReviewerReason;
     /** Who could have been chosen, this one included, in the order the role lists them. */

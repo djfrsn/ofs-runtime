@@ -102,6 +102,18 @@ describe("GET /api/factory/<id>/files", () => {
       expect(file.name).toMatch(/^workers\/[^/]+\/worker\.md$/);
   });
 
+  it("lists the rules file a review stage names", async () => {
+    const named =
+      "blueprint:\n  worker: foreman\n  stages:\n    check: { x-ofs: { review: { rules: rules.md } } }\n";
+    await withFile("rules.md", "---\nsendsBack: []\n---\n", () =>
+      withFile("factory.yaml", named, async () => {
+        expect((await files()).files).toContainEqual(
+          expect.objectContaining({ name: "rules.md", kind: "stage" }),
+        );
+      }),
+    );
+  });
+
   it("lists a prompt file the blueprint names, and no other file of the folder", async () => {
     mkdirSync(join(folder, "notes"), { recursive: true });
     try {

@@ -11,7 +11,8 @@ import { reviewSection } from "../../src/deliver/review-section.js";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { JsonObject, TurnRequest } from "../../src/model/types.js";
 import type { LooseEvent } from "../../src/review/evidence.js";
-import { judgeReview, REVIEW_RESULT_LINES } from "../../src/review/judge.js";
+import { judgeReview, reviewResultLines } from "../../src/review/judge.js";
+import { defaultReviewRules } from "../../src/review/rules.js";
 import { earlierReviews, standingSection } from "../../src/review/rounds.js";
 import { foldCourse } from "../../src/ui/server/api/course.js";
 import type { CourseVisitView } from "../../src/ui/server/api/course-types.js";
@@ -35,7 +36,11 @@ const finding = (blocks: string, more: JsonObject = {}): JsonObject => ({
 
 /** What a review with these findings is accepted as. */
 function judged(findings: JsonObject[]) {
-  const result = judgeReview(reviewResult(findings, IDS), IDS);
+  const result = judgeReview(
+    reviewResult(findings, IDS),
+    IDS,
+    defaultReviewRules(),
+  );
   if (!result.ok) throw new Error(result.error);
   return result.value;
 }
@@ -54,7 +59,7 @@ describe("the category a finding is recorded with", () => {
   it("is the one a note names, for each of the documented list, which the prompt names too", () => {
     const listed = documented();
     expect(listed).toHaveLength(11);
-    const said = REVIEW_RESULT_LINES.find((line) =>
+    const said = reviewResultLines(defaultReviewRules()).find((line) =>
       line.startsWith("`category` is one of "),
     );
     for (const category of listed) {

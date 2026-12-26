@@ -58,13 +58,16 @@ const edgeView = (e: {
 }): JsonObject => ({ to: e.to, when: e.when ?? null, ext: e.ext });
 
 function stageView(stage: Stage, before: Stage | undefined): JsonObject {
-  const x = xofs(stage.ext);
+  const x = { ...xofs(stage.ext) };
   const old = before ? xofs(before.ext) : {};
   // Compared on their own (directional rules) or free to change.
   const drop = ["checks", "maxAttempts", "maxVisits", "session"];
   // May be added where there was none.
   for (const key of ["outputSchema", "review", "proofPlan", "evidence"])
     if (old[key] === undefined) drop.push(key);
+  // The rules of a review are its settings, also where only the text of their file changed.
+  if (old["review"] !== undefined && stage.kind === "leaf")
+    x["review"] = [x["review"] ?? null, stage.reviewRules ?? null];
   const view: JsonObject = {
     kind: stage.kind,
     worker: stage.worker,

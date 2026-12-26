@@ -12,10 +12,13 @@ import type {
   Stage,
 } from "../model/types.js";
 import { extensionFields, isObject, isString, pointer } from "../load/json.js";
+import { reviewRulesPath } from "../review/rules.js";
 
 export interface NormaliseContext {
   /** Reads `prompt: { file }` text, reporting its own diagnostics; `undefined` on failure. */
   readPromptFile(path: string, pointer: string): string | undefined;
+  /** Reads and checks the file `x-ofs.review.rules` names, the same way. */
+  readReviewRules(path: string, pointer: string): string | undefined;
 }
 
 /** A scalar `to` is one unconditional edge; a list keeps order, `when` and `x-*` fields. */
@@ -88,7 +91,12 @@ function normaliseStage(
         pointer(at, "prompt", "file"),
       ) ?? "";
   }
-  return { ...base, kind: "leaf", prompt };
+  const leaf: LeafStage = { ...base, kind: "leaf", prompt };
+  const path = reviewRulesPath(base.ext);
+  const rules =
+    path && ctx.readReviewRules(path, pointer(at, "x-ofs", "review", "rules"));
+  if (rules) leaf.reviewRules = rules;
+  return leaf;
 }
 
 /**
