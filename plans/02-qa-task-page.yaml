@@ -94,6 +94,7 @@ groups:
     after:
     - X-page-header
     - X-worker-rows
+    done: true
   - key: X-worker-icons
     title: Every worker gets a pixel icon from its role, and a readable name
     note: Owner's brief 12-26, high priority
