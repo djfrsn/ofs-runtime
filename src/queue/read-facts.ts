@@ -1,9 +1,9 @@
 /** Reads what landed and what began of a factory's work, for a command and for the runner (`facts.ts`). */
 import { hostname } from "node:os";
 import type { Store } from "../exec/store.js";
-import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import type { RegisteredFactory } from "../registry/config.js";
 import { unlinkedFolder } from "../registry/git.js";
-import { configuredSlots } from "../registry/limits-config.js";
+import { type RunLimits, slotsLeft } from "../runtime/factory-slots.js";
 import {
   type Landed,
   NOTHING_LANDED,
@@ -12,11 +12,11 @@ import {
 import { readTips } from "../ui/server/plans/read.js";
 import { type Facts, tasksIn } from "./facts.js";
 
-/** Whose facts: the factory, and the limits of the machine's config. */
+/** Whose facts: the factory, and the limits of the machine (`runLimits`). */
 export interface FactsOf {
   entry: RegisteredFactory;
   store: Store | undefined;
-  limits: MachineConfig["limits"];
+  limits: RunLimits;
 }
 
 export const factsFrom = (
@@ -26,7 +26,7 @@ export const factsFrom = (
   tickets: new Set(tickets.keys()),
   pulls,
   ...tasksIn(store),
-  slots: configuredSlots(entry, limits),
+  slots: slotsLeft(entry, limits),
   here: hostname(),
 });
 

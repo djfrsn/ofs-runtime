@@ -20,7 +20,7 @@ the execution protocol against a bounded model and replay its traces in tests.
 | Measure | `src/measure` | scorers, benchmark suites | scores, comparison reports |
 | Autonomy | `src/autonomy` | a gate's policy, the task's log and diff, a scorer | what the policy would have done at the gate, recorded, and its record against people's answers (docs/autonomy.md) |
 | Documents | `src/documents` | files a person or a stage attached | `document.attached` events, the prompt section, the text of an HTML page (docs/execution.md) |
-| Queue | `src/queue` | the user, the user's agent, plans kept as files | planned tasks in lanes, the Backlog and drafts, in the factory's store, and whose turn the next free slot is (docs/queue.md) |
+| Queue | `src/queue` | the user, the user's agent, plans kept as files | planned tasks in lanes, the Backlog and drafts, in the factory's store, and whose turn the next free slot is: the runner starts that task (docs/queue.md) |
 | Deliver | `src/deliver` | a stage's commit, the task's log, `git` and `gh` | the task's branch on the remote, a pull request whose description is built from the log, and the documents of the task published on it (docs/delivery.md) |
 | Identity | `src/identity` | the machine config's `identities`, the repository a step acts on | the token of the identity a step names, as the environment of that step's one `gh` process (docs/delivery.md) |
 | Plugins | `src/plugins` | the plugins a person installed and enabled on this machine | a process per start, what the plugin registered, a report; the published events delivered to it from the runner, and the records it answers with in the extension store (docs/plugins.md). `src/plugins/sdk` is what a plugin imports |

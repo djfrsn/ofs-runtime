@@ -9,6 +9,7 @@ import {
 } from "../../src/app/act-queue.js";
 import type { AppServerOptions } from "../../src/app/server/server.js";
 import type { QueueView } from "../../src/queue/view.js";
+import { updateConfig } from "../../src/registry/config.js";
 import { cli } from "../runtime/helpers.js";
 import { planned } from "../ui/plans-home.js";
 import { AGENT, PERSON, room } from "./act-helpers.js";
@@ -87,6 +88,11 @@ export async function draftedIn(
     r,
     /** Starts the task a key is planned for, and gives its id. */
     start: (key: string) => made.task(key),
+    /** Lets the machine run so many tasks at once. */
+    allow: (count: number) =>
+      updateConfig({ OFS_HOME: home }, (config) => {
+        config.limits.parallelRuns = count;
+      }),
     factory: made.factory.id,
     base,
     get,

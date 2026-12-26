@@ -57,6 +57,16 @@ function started() {
       errs: (message: string) =>
         append(id, newEvent("error", { during: "turn", message })),
       goes: (status: TaskStatus) => goes(id, status),
+      /** The turn that met the error is begun once more. */
+      retries: () =>
+        append(
+          id,
+          newEvent("turn.started", {
+            kind: "stage",
+            sessionKey: `${id}:implementer`,
+            attempt: 2,
+          }),
+        ),
     };
   };
   return { ...q, start, stops: () => stopQueue(q.store) };
@@ -99,6 +109,33 @@ it("AC2: a run that is tried again and again counts as failed, until it goes on"
   b.goes("running");
   expect(q.stops()).toBeUndefined();
   b.errs("the agent is not signed in");
+  expect(q.stops()).toContain("(the agent is not signed in)");
+});
+
+it("AC3: an error that a retry got past is no failure, also before the retry has ended a step", () => {
+  const q = started();
+  const a = q.start("X-a");
+  a.errs("the network is gone");
+  a.retries();
+  q.start("X-b").fails();
+  expect(q.stops()).toBeUndefined();
+  // It works for longer than a task that fails soon.
+  q.later(11 * MINUTE);
+  expect(q.stops()).toBeUndefined();
+  a.goes("running");
+  q.start("X-c").fails();
+  // Those two are in a row by themselves.
+  expect(q.stops()).toContain("X-b as");
+});
+
+it("AC3: a retry that meets the same error is a failure still", () => {
+  const q = started();
+  const a = q.start("X-a");
+  a.errs("the agent is not signed in");
+  a.retries();
+  q.start("X-b").fails();
+  expect(q.stops()).toBeUndefined();
+  a.errs("the agent is not signed in");
   expect(q.stops()).toContain("(the agent is not signed in)");
 });
 

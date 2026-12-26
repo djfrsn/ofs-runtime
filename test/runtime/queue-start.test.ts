@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { cli } from "./helpers.js";
 import {
+  allow,
   homeInRepo,
   idOf,
   list,
@@ -225,6 +226,7 @@ it("AC4: a paused lane, task or queue starts nothing new, what runs goes on, and
 });
 
 it("AC5: a lowered number stops nothing and starts nothing until fewer run, and a raised one starts at once", async () => {
+  await allow(3);
   await queue("slots", "total", "3");
   const [a, b, c, d] = [
     await plan("X-a", []),
@@ -314,6 +316,7 @@ it("AC3: a failed task that is paused, changed and resumed while the runner is t
 });
 
 it("AC10: during a takeover each queued task is started once", async () => {
+  await allow(3);
   await queue("slots", "total", "3");
   const keys = ["X-a", "X-b", "X-c", "X-d", "X-e", "X-f"];
   const all = [];

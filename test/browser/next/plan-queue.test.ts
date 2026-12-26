@@ -412,6 +412,7 @@ const between = (page: Page) => line(page).getAttribute("aria-valuetext");
 describe("the slots", () => {
   it("AC1: a line that is dragged takes slots from one lane to the other, and Escape leaves them", async () => {
     await onBoard(async (page, queue) => {
+      await queue.allow(4);
       await queue.person("slots", "total", "4");
       await expect.poll(() => between(page)).toBe("Main 2, Side 2");
       const pull = async (lanes: number) => {
@@ -448,6 +449,10 @@ describe("the slots", () => {
             ),
           ).toBe(name);
         };
+        await queue.person("slots", "total", "2");
+        await queue.allow(6);
+        await page.reload();
+        await row(page, "X-rank").waitFor();
         await press("More slots in this factory", 4);
         await expect.poll(async () => (await slots(queue)).total).toBe(6);
         await press("Fewer slots for Main", 2);

@@ -5,7 +5,12 @@
  * Read from the machine config, `runtime.db` and the factories' stores, opened read-only.
  */
 import type { MachineConfig } from "../../../registry/config.js";
-import { numbersOf, slotLimit } from "../../../runtime/factory-slots.js";
+import {
+  numbersOf,
+  runLimits,
+  slotLimit,
+  slotsLeft,
+} from "../../../runtime/factory-slots.js";
 import type { UiContext } from "../context.js";
 import type { Route } from "../routes.js";
 import type { SlotsResponse } from "./slots-types.js";
@@ -21,22 +26,32 @@ function slots(ctx: UiContext): SlotsResponse {
     return { now, factories: [] };
   }
   const held = home.machine().slots;
-  return {
-    now,
-    factories: config.factories.map((entry) => {
-      const { id, name } = entry;
-      const store = home.tryStore(entry);
-      const of = numbersOf(entry, store, config.limits);
-      return {
+  const limits = runLimits(config, (entry) => home.tryStore(entry));
+  const factories: SlotsResponse["factories"] = [];
+  const unreadable: { id: string; name: string }[] = [];
+  for (const entry of config.factories) {
+    const { id, name } = entry;
+    try {
+      const store = home.storeOrNone(entry);
+      const of = numbersOf(entry, store, limits);
+      factories.push({
         id,
         name,
         running: held.filter(({ factoryId }) => factoryId === id).length,
-        slots: of.total,
+        slots: of.own ? of.total : slotsLeft(entry, limits),
         own: of.own,
         reserved: of.benchmarks + of.automations + of.repairs,
         version: store?.queue.version() ?? 0,
-      };
-    }),
+      });
+    } catch {
+      // Why may name a folder of this machine: `ofs doctor` says it, this answer does not.
+      unreadable.push({ id, name });
+    }
+  }
+  return {
+    now,
+    factories,
+    ...(unreadable.length > 0 && { unreadable }),
     total: slotLimit(config, (entry) => home.tryStore(entry)),
   };
 }

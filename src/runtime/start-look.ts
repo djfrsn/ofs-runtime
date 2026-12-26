@@ -6,7 +6,7 @@ import { leaseHeld } from "../exec/lease.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import type { BesideTasks } from "./beside-tasks.js";
-import { ignoredLimits, runLimits } from "./factory-slots.js";
+import { limitWarnings, runLimits } from "./factory-slots.js";
 import { taskFinallySteps } from "./finally.js";
 import {
   giveSlots,
@@ -110,11 +110,11 @@ export function looks(on: Looks): () => Promise<Looked> {
     fetched: new Set(),
   };
   const storeOf = (entry: RegisteredFactory) => runtime.store(entry);
-  /** The limits of the config that hold for nothing any more, each said once. */
+  /** The numbers of slots that do not hold as they are written, each said once. */
   const warned = new Set<string>();
   return async () => {
     const config = runtime.config();
-    for (const line of ignoredLimits(config, storeOf)) {
+    for (const line of limitWarnings(config, storeOf)) {
       if (!warned.has(line)) log(`warning: ${line}`);
       warned.add(line);
     }

@@ -31,7 +31,7 @@ An address with a part the settings do not have says so, with a link back.
   and that a task queued while no runner runs waits for one, which is always so and is no
   setting. *Slots*: every registered factory with how many of its slots are in use, its number, with
   a step down and up, and the total. One without a number of its own says "Shares Parallel tasks";
-  the shared number counts once in the total. *Read this factory from*: the working tree or a branch, to choose; then the factory's
+  the total is never more than `limits.parallelRuns`. *Read this factory from*: the working tree or a branch, to choose; then the factory's
   folder (relative to the home or to its repository's checkout, or "Outside the runtime's home"),
   the commit in use, and every registered factory with where it is read from. *Turn limits*: the
   two limits of the factory's file as values, or the runtime's own where it sets none, and the
@@ -95,7 +95,7 @@ it (the runner, the version, the home, the agents' programs) is still shown.
 | Setting | Request | What it does |
 | --- | --- | --- |
 | Parallel tasks | `POST /api/act/settings/parallel-tasks` `{parallelRuns}` | Sets `limits.parallelRuns`. A task that waits reads it again on each try, so it holds without a restart; no running task is stopped |
-| Slots of a factory | `POST /api/act/queue/slots` `{factory, from, what: "total", slots}` | What `ofs queue slots total` does ([Changing the queue](../ui.md#acting-from-the-page)). The factory has its own number from then on. It is recorded in the history of its queue, and not in the file named below |
+| Slots of a factory | `POST /api/act/queue/slots` `{factory, from, what: "total", slots}` | What `ofs queue slots total` does ([Changing the queue](../ui.md#acting-from-the-page)). The factory has its own number from then on. More than the other factories' own numbers leave of `limits.parallelRuns` is refused. It is recorded in the history of its queue, and not in the file named below |
 | Read this factory from | `POST /api/act/settings/source` `{factory, from: "branch", branch}` or `{factory, from: "checkout"}` | What `ofs register --branch` and `--worktree` do, with their checks. The page says what it does and changes nothing until that is confirmed. It holds for tasks started afterwards; a task keeps the source it was created with |
 | Disable a plugin | `POST /api/act/plugins/disable` `{factory, plugin}` | What `ofs plugin disable` does. What the plugin recorded is kept |
 | Enable a plugin | `POST /api/act/plugins/enable` `{factory, plugin, permissions, events, credentials}` | What `ofs plugin enable` does: it grants all the plugin asks for, which the page lists first; where something it needs has no valid value, the page says that it is not started until then. The request carries the list of what it asks for, and is refused with 409 when the plugin asks for something else by now |

@@ -36,7 +36,7 @@ import {
 import { factsFrom } from "../../../queue/read-facts.js";
 import { readQueue, queueView } from "../../../queue/view.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
-import { runLimits } from "../../../runtime/factory-slots.js";
+import { type RunLimits, runLimits } from "../../../runtime/factory-slots.js";
 import { nameOf } from "../api/documents.js";
 import {
   askedByFrame,
@@ -54,6 +54,7 @@ interface Asked {
   url: URL;
   store: Store | undefined;
   facts: Facts;
+  limits: RunLimits;
 }
 
 /** What is asked of the factory's queue: its store, and what landed and began. */
@@ -67,13 +68,13 @@ async function asked(
   const { landed } = await landedOf(ctx, entry);
   const { home } = ctx;
   const store = home.storeOrNone(entry);
-  const { limits } = home.config();
+  const limits = runLimits(home.config(), (one) => home.tryStore(one));
   const facts = factsFrom(landed, { entry, store, limits });
   try {
     return {
       now: ctx.nowIso(),
       factory: { id: entry.id, name: entry.name },
-      ...answer({ home, entry, url, store, facts }),
+      ...answer({ home, entry, url, store, facts, limits }),
     };
   } catch (error) {
     if (error instanceof QueueError) throw new HttpError(404, error.message);
@@ -96,8 +97,7 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/factory\/(?<id>[^/]+)\/queue$/,
     handle: (request) =>
-      asked(request, ({ home, entry, store, facts }) => {
-        const limits = runLimits(home.config(), (one) => home.tryStore(one));
+      asked(request, ({ home, entry, store, facts, limits }) => {
         const machine = machineOf(home.machine(), entry, store, limits);
         return queueView(store, facts, machine);
       }),

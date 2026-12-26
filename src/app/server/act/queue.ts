@@ -41,6 +41,11 @@ import {
 } from "../../../queue/write.js";
 import { RegistryError, selectFactory } from "../../../registry/registry.js";
 import { agentSession } from "../../../runtime/agent-marker.js";
+import {
+  runLimits,
+  type SlotsBeside,
+  slotsBeside,
+} from "../../../runtime/factory-slots.js";
 import { LookupError } from "../../../runtime/records.js";
 import {
   FactoryNotRunnableError,
@@ -148,7 +153,11 @@ function draftDone(writing: Writing, body: DraftAct): QueueActed {
   }
 }
 
-function done(writing: Writing, body: QueueAct): QueueActed {
+function done(
+  writing: Writing,
+  body: QueueAct,
+  beside: () => SlotsBeside,
+): QueueActed {
   switch (body.act) {
     case "move":
       return changeQueue(writing, "move", (queue) =>
@@ -187,7 +196,7 @@ function done(writing: Writing, body: QueueAct): QueueActed {
       );
     case "slots":
       return changeQueue(writing, "slots", (queue, writer) =>
-        giveSlots(queue, writer, body.what, body.slots),
+        giveSlots(queue, writer, { ...body, beside: beside() }),
       );
     case "lane-slots":
       return changeQueue(writing, "slots", (queue) =>
@@ -235,7 +244,9 @@ export async function changeQueueFor(
   try {
     const entry = await selectFactory({ env, factory: body.factory });
     const store = runtime.store(entry);
-    const { limits } = runtime.config();
+    const config = runtime.config();
+    const storeOf = (one: typeof entry) => runtime.store(one);
+    const limits = runLimits(config, storeOf);
     const writing: Writing = {
       store,
       actor: { ...starter, via: "control-room" },
@@ -244,7 +255,7 @@ export async function changeQueueFor(
       from: body.from,
       facts: await readFacts({ entry, store, limits }, () => {}),
     };
-    return done(writing, body);
+    return done(writing, body, () => slotsBeside(entry, config, storeOf));
   } catch (error) {
     throw refusalOf(error, command, runtime.home);
   } finally {

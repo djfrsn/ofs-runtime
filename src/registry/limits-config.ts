@@ -42,7 +42,7 @@ interface Named {
 
 export const limitsSchema = z
   .object({
-    /** Tasks running at the same time, across the factories that have no number of their own (docs/queue.md). */
+    /** Tasks running at the same time, across all factories (docs/queue.md). */
     parallelRuns: z.number().int().min(1).default(DEFAULT_PARALLEL_RUNS),
     /** Optional per-factory share of `parallelRuns`, keyed by factory id or name. */
     factories: z.record(z.string().min(1), z.number().int().min(1)).default({}),
@@ -58,7 +58,7 @@ export const shareOf = (
   { factories }: Limits,
 ): number | undefined => factories[id] ?? factories[name];
 
-/** The slots the config gives a factory that has no number of its own. */
+/** The most slots the config lets a factory have that has no number of its own. */
 export const configuredSlots = (entry: Named, limits: Limits): number =>
   Math.min(limits.parallelRuns, shareOf(entry, limits) ?? limits.parallelRuns);
 

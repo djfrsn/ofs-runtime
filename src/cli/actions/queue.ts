@@ -57,7 +57,11 @@ import { unlinkedFolder } from "../../registry/git.js";
 import { selectFactory } from "../../registry/registry.js";
 import { commandActor } from "../../runtime/actor.js";
 import { agentSession } from "../../runtime/agent-marker.js";
-import { runLimits } from "../../runtime/factory-slots.js";
+import {
+  runLimits,
+  type SlotsBeside,
+  slotsBeside,
+} from "../../runtime/factory-slots.js";
 import { readPlans, readTips } from "../../ui/server/plans/read.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -87,6 +91,8 @@ interface Asked {
   cwd: string;
   entry: RegisteredFactory;
   writing: Writing;
+  /** The slots of the machine's other factories. */
+  beside: () => SlotsBeside;
 }
 
 const newId = () => shortId("l");
@@ -210,14 +216,15 @@ const WRITES = {
   }),
   pause: paused(true),
   resume: paused(false),
-  slots: change("slots", ({ args: [what, text] }) => {
+  slots: change("slots", ({ args: [what, text], beside }) => {
     const named = (["total", ...RESERVED] as const).find((one) => one === what);
     if (named === undefined)
       throw new QueueError(
         `slots are of total, ${RESERVED.join(", ")}; a lane's are set with ofs queue lane slots`,
       );
     const slots = count(text, "the number of slots");
-    return (queue, writer) => giveSlots(queue, writer, named, slots);
+    return (queue, writer) =>
+      giveSlots(queue, writer, { what: named, slots, beside: beside() });
   }),
   laneAdd: change(
     "add-lane",
@@ -389,17 +396,12 @@ export function queueAction(
   if (isRead(call))
     return withReadHome(context, flags.factory, async (entry, home) => {
       const store = home.storeOrNone(entry);
-      const { limits } = home.config();
+      const limits = runLimits(home.config(), (one) => home.tryStore(one));
       const view = async () =>
         queueView(
           store,
           await readFacts({ entry, store, limits }, notice),
-          machineOf(
-            home.machine(),
-            entry,
-            store,
-            runLimits(home.config(), (one) => home.tryStore(one)),
-          ),
+          machineOf(home.machine(), entry, store, limits),
         );
       const { text, value } = await READS[call]({
         args,
@@ -420,17 +422,26 @@ export function queueAction(
       ...(flags.factory !== undefined && { factory: flags.factory }),
     });
     const store = runtime.store(entry);
+    const config = runtime.config();
+    const storeOf = (one: RegisteredFactory) => runtime.store(one);
     const writing: Writing = {
       store,
       actor: commandActor(runtime),
       session: agentSession(env),
       from: flags.from === undefined ? undefined : count(flags.from, "--from"),
       facts: await readFacts(
-        { entry, store, limits: runtime.config().limits },
+        { entry, store, limits: runLimits(config, storeOf) },
         notice,
       ),
     };
-    const written = await WRITES[call]({ args, flags, cwd, entry, writing });
+    const written = await WRITES[call]({
+      args,
+      flags,
+      cwd,
+      entry,
+      writing,
+      beside: () => slotsBeside(entry, config, storeOf),
+    });
     if (flags.json === true) json(io, written);
     else io.stdout(writtenText(written));
     return EXIT.ok;

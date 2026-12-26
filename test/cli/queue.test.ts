@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { newEvent } from "../../src/exec/events.js";
 import type { QueueView } from "../../src/queue/view.js";
+import { updateConfig } from "../../src/registry/config.js";
 import { cli, useTemp } from "../runtime/helpers.js";
 import { commit, planned } from "../ui/plans-home.js";
 
@@ -75,6 +76,11 @@ async function shop(plans?: Record<string, string>, order?: string) {
   };
   const list = async (): Promise<QueueView> =>
     JSON.parse(await ok("list", "--json"));
+  /** Lets the machine run so many tasks at once. */
+  const allow = (count: number) =>
+    updateConfig({ OFS_HOME: join(dir, "home") }, (config) => {
+      config.limits.parallelRuns = count;
+    });
   const file = (name: string, text: string) => {
     const path = join(dir, name);
     mkdirSync(join(path, ".."), { recursive: true });
@@ -83,7 +89,7 @@ async function shop(plans?: Record<string, string>, order?: string) {
   };
   const queued = async (key: string) =>
     (await list()).tasks.find((one) => one.key === key);
-  return { ...made, dir, run, ok, list, file, queued };
+  return { ...made, dir, run, ok, list, allow, file, queued };
 }
 
 const AGENT = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s1" };
@@ -145,10 +151,10 @@ describe("ofs queue", () => {
 
   it("does all a person may, and each is in the history", async () => {
     const q = await shop();
-    await q.ok("lane", "add", "Main");
-    await q.ok("lane", "add", "Side");
+    for (const name of ["Main", "Side"]) await q.ok("lane", "add", name);
     await q.ok("lane", "rename", "Side", "Other");
     await q.ok("lane", "order", "Other", "Main");
+    await q.allow(6);
     await q.ok("slots", "total", "6");
     await q.ok("slots", "repairs", "1");
     await q.ok("lane", "slots", "Main", "4");
@@ -289,6 +295,7 @@ it("AC8: a person sets how many tasks run at once, an agent only how they are di
     "how many tasks run at once is for a person to set",
   );
   expect((await q.list()).slots.total).toBe(2);
+  await q.allow(9);
   await q.ok("slots", "total", "9");
   expect((await q.list()).slots.total).toBe(9);
   for (const args of [

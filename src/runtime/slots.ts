@@ -1,7 +1,7 @@
 /**
  * Who may take a run slot of the machine, in `runtime.db` beside the slots themselves
  * (`machine.ts`): the number of the task's factory, or the limit the factories without one share
- * (`factory-slots.ts`), and the tasks that go first. Whose turn it is among the lanes of a queue is
+ * (`factory-slots.ts`), the number of the machine, and the tasks that go first. Whose turn it is among the lanes of a queue is
  * asked before (`queue-desk.ts`).
  *
  * The slots a factory keeps for repairs are given to a task that goes first by its automation, and to
@@ -33,6 +33,19 @@ export interface SlotRequest extends SlotsAsked {
   slotOnly?: boolean;
   /** A benchmark's trial, which leaves a slot for every task that waits. */
   last?: boolean;
+}
+
+/** Whether what is in use leaves a slot for the one that asks. */
+export function hasFreeSlot(
+  {
+    limit,
+    counts = () => true,
+    machine = Infinity,
+  }: Pick<SlotsAsked, "limit" | "counts" | "machine">,
+  held: readonly { factoryId: string }[],
+): boolean {
+  const counted = held.filter(({ factoryId }) => counts(factoryId));
+  return held.length < machine && counted.length < limit;
 }
 
 /** A task that waits for a slot, with its factory's share. */
@@ -214,9 +227,8 @@ export function takeSlot(db: DatabaseSync, ask: SlotAsk): boolean {
   const { request, asker, now } = ask;
   const { factoryId, taskId } = request;
   const { counts = () => true } = request;
-  const held = liveSlots(db, ask.stale).filter((slot) =>
-    counts(slot.factoryId),
-  );
+  const inUse = liveSlots(db, ask.stale);
+  const held = inUse.filter((slot) => counts(slot.factoryId));
   const kept = keptForRepairs(db, request);
   const repair = isRepair(request);
   // Nobody who waits could take the slot that is kept for a repair.
@@ -230,11 +242,13 @@ export function takeSlot(db: DatabaseSync, ask: SlotAsk): boolean {
   for (const slot of held) waiting.delete(keyOf(slot));
   // Nor does the task itself, when another process waits with it.
   waiting.delete(keyOf(request));
-  const free = mayTakeSlot(
-    held.map((slot) => slot.factoryId),
-    [...waiting.values()],
-    repair ? request : { ...request, limit: request.limit - kept },
-  );
+  const free =
+    hasFreeSlot(request, inUse) &&
+    mayTakeSlot(
+      held.map((slot) => slot.factoryId),
+      [...waiting.values()],
+      repair ? request : { ...request, limit: request.limit - kept },
+    );
   if (!free) {
     if (request.last !== true && asker !== undefined)
       joinQueue(db, asker, request, now);

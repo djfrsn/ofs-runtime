@@ -1,9 +1,14 @@
 /** What each lane runs, which of its tasks comes next and why it does not start, as a reader shows it. */
 import type { Store } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import { type RunLimits, slotsAsked } from "../runtime/factory-slots.js";
+import {
+  NO_SLOT_LEFT,
+  type RunLimits,
+  slotsAsked,
+} from "../runtime/factory-slots.js";
 import type { MachineStatus } from "../runtime/machine-status.js";
 import { heldInQueue } from "../runtime/runner-holds.js";
+import { hasFreeSlot } from "../runtime/slots.js";
 import type { WhyNot } from "../runtime/why-not.js";
 import { freeOf, type Load, nextAfter, type Turn, usedOf } from "./choose.js";
 import type { Facts } from "./facts.js";
@@ -14,7 +19,7 @@ import type { Lane, Queue, Reserved } from "./model.js";
 export interface MachineView extends Machine {
   /** A runner is alive: without one nothing starts by itself. One that is stopping starts nothing more. */
   runner: boolean | "stopping";
-  /** The slots it shares with other factories are all taken, whatever its own number says. */
+  /** The slots of the machine that it may use are all taken, whatever its own number says. */
   full: boolean;
 }
 
@@ -34,7 +39,6 @@ export function machineOf(
   limits: RunLimits,
 ): MachineView {
   const { id } = entry;
-  const { limit, counts = () => true } = slotsAsked(entry, store, limits);
   const createdAt = (taskId: string) => store?.getTask(taskId)?.createdAt ?? 0;
   const runner = runtimeProcess?.alive === true;
   return {
@@ -47,7 +51,7 @@ export function machineOf(
       .toSorted((a, b) => createdAt(a) - createdAt(b)),
     held: (key) => (runner ? heldInQueue(runtimeProcess, id, key) : undefined),
     runner: runner && runtimeProcess.halt === "stopping" ? "stopping" : runner,
-    full: slots.filter(({ factoryId }) => counts(factoryId)).length >= limit,
+    full: !hasFreeSlot(slotsAsked(entry, store, limits), slots),
   };
 }
 
@@ -115,6 +119,7 @@ function slotText(
   if (runner === "stopping")
     return "the runner is stopping: the next one starts it (ofs start)";
   const first = turn !== undefined && !("other" in turn) && turn.lane.id === id;
+  if (load.total === 0) return NO_SLOT_LEFT;
   if (freeOf(load) <= 0) {
     const kept = load.total - usedOf(load);
     const rest =

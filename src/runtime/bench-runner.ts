@@ -14,10 +14,16 @@ import { queuedAfter, type BenchRunState } from "../measure/bench-run.js";
 import { openBenchStore } from "../measure/paths.js";
 import { describeError } from "../harness/errors.js";
 import type { Store } from "../exec/store.js";
+import { noteWaiting } from "./bench-end.js";
 import { benchFolder } from "./bench-read.js";
 import { LiveRun, type Look, type RunnerSide } from "./bench-live.js";
 import type { Runtime } from "./runtime.js";
-import { numbersOf, type RunLimits, slotsAsked } from "./factory-slots.js";
+import {
+  NO_SLOT_LEFT,
+  numbersOf,
+  type RunLimits,
+  slotsAsked,
+} from "./factory-slots.js";
 import { SlotAsker } from "./slots.js";
 
 /** The benchmark store of a factory, and how far its log was read for new runs. */
@@ -125,7 +131,8 @@ export class BenchRunner {
   /**
    * One run after the other: the next one gets what the first has no trial for. Behind a run that
    * waits for places no other starts a trial, but for the runs of other factories when it is only
-   * its own factory's share that is used up.
+   * its own factory's share that is used up. One whose factory has no slot at all asks for none, so
+   * that neither another run nor the end of a runner that drains waits for it; its log says why.
    */
   private start(now: boolean, limits: RunLimits): void {
     const { asker, waits } = this;
@@ -135,12 +142,24 @@ export class BenchRunner {
       if (this.options.stop.aborted) return;
       if (state.now !== now) continue;
       const { entry } = run;
+      const store = this.runtime.store(entry);
+      if (slotsAsked(entry, store, limits).limit === 0) {
+        run.start(state, undefined);
+        this.noteNoSlot(entry, state);
+        continue;
+      }
       const mayAsk = !blocked && !full.has(entry.id);
       if (run.start(state, mayAsk ? { asker, waits, limits } : undefined))
         continue;
       if (this.shareUsed(entry, state, limits)) full.add(entry.id);
       else blocked = true;
     }
+  }
+
+  private noteNoSlot({ id }: RegisteredFactory, state: BenchRunState): void {
+    const known = this.stores.get(id);
+    if (known !== undefined && noteWaiting(known.store, state, NO_SLOT_LEFT))
+      this.options.log(`benchmark run ${state.runId} waits: ${NO_SLOT_LEFT}`);
   }
 
   /** Whether the factory's part of the slots has no room for one more group of the run. */

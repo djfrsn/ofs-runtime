@@ -2393,7 +2393,7 @@ running steps. It keeps a row of its own beside the lock, with its heartbeat, un
   it has ended; the others go on in the new runner. The deliveries, the search and the upkeep wait
   together for the last of theirs.
 - **The limits** hold for the two together, without a share for either. The run slots
-  (a factory's own number, or `limits.parallelRuns` and a factory's share) and the work pool are rows of `runtime.db` that every
+  (`limits.parallelRuns`, and a factory's own number or its share) and the work pool are rows of `runtime.db` that every
   process of the home counts.
 - **The queue.** A queued task is started in the one transaction that creates its task, and only while the
   queue still has it waiting, so of two runners one starts it ([queue.md](queue.md#which-task-starts)). A pause and

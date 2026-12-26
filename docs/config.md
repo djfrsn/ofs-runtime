@@ -66,7 +66,7 @@ sources:
     ref: main
 
 limits:
-  parallelRuns: 2            # tasks running at the same time, of all factories without a number of their own
+  parallelRuns: 2            # tasks running at the same time, of all factories together
   factories:                 # optional share per factory (by name or id)
     docs-factory: 1
 
@@ -193,7 +193,7 @@ prices:
 | `adapters` | none | Passed to `resolveAdapters`: override any field of a preset, or add an adapter (a new one must set `command`). |
 | `defaultHarness` | chosen from the environment | Harness type of the `model:` shorthand and of a role this file does not map. Wins over every variable; left out, see [Which agent the runtime uses](#which-agent-the-runtime-uses). |
 | `sources` | `[]` | Component sources (`{ git, ref?, path? }`, or `{ path }` with an absolute path) for the `extends` of every factory on this machine. They are looked in, in this order, after the factory's own `x-ofs.sources`; the first that holds the component is used ([`components.md`](components.md#sources)). |
-| `limits.parallelRuns` | `2` | How many tasks and trials of [benchmark runs](measure.md#a-queued-run) run at once, over all factories that have no [number of slots of their own](queue.md#pauses-and-slots) ([below](#what-the-limits-mean-now)). |
+| `limits.parallelRuns` | `2` | How many tasks and trials of [benchmark runs](measure.md#a-queued-run) run at once, over all factories, also those with a [number of slots of their own](queue.md#pauses-and-slots) ([below](#what-the-limits-mean-now)). |
 | `limits.factories` | `{}` | How many of those a factory may have at most, keyed by factory name or id. Ignored for a factory with its own number. |
 | `limits.work.units` | one a core | The size of the machine's work pool: the work units that heavy commands of every factory share ([`work-pool.md`](work-pool.md)). A stage's check and a command stage's command take their declared `weight` of it (default 1), and so does any command run with `ofs exec`. Whether agents are told to use that is the factory's choice ([`x-ofs.agentTests`](work-pool.md#what-agents-are-told)). A whole number, at least 1. |
 | `limits.work.weights` | `learn` | `learn`: once a command has run three times, it is charged the units it measured (processor time over wall time) when that is more than was declared; `all` and `0` are kept. `declared`: always what the factory or `--weight` says. Windows measures no processor time, so there it is always as declared. |
@@ -239,13 +239,12 @@ prices:
 A factory can have a number of slots of its own, set with [`ofs queue slots`](cli.md#the-queue) and kept with its
 queue. Factories with their own number share nothing with the others.
 
-- **`limits.parallelRuns`** holds for all factories that have none, together, as it always did. It is also the
-  number their lanes split.
-- **`limits.factories`** is how much of it one of them may have.
+- **`limits.parallelRuns`** is the most that runs at once on the machine, whatever numbers the factories have. What the own
+  numbers leave of it is shared by the factories that have none, and is the number their lanes split.
+- **`limits.factories`** is how much of it one of those may have. For a factory with its own number it is ignored.
 
-Both are where a factory starts, so nothing runs more than before until somebody sets a number. A key that
-holds for nothing any more is ignored: `limits.factories` for a factory with its own number, and
-`limits.parallelRuns` once every factory has one. `ofs start` says so once, with the key.
+`ofs start` says once which key of `limits.factories` is ignored, when the own numbers are more together than
+`limits.parallelRuns`, and which factories have no slot left ([the rule](queue.md#pauses-and-slots)).
 
 ### When the config is read
 

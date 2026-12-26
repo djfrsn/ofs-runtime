@@ -4,10 +4,17 @@
  * what a lane has, a line dragged between two lanes and what is kept for other work, each as
  * `ofs queue` changes it; and every factory of the machine with its number (`GET /api/slots`).
  */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
 import type { QueueView } from "../../src/queue/view.js";
 import type { SlotsResponse } from "../../src/ui/server/api/slots-types.js";
-import { useTemp } from "../runtime/helpers.js";
+import { registerFactory } from "../../src/registry/registry.js";
+import { RUNTIME_ACTOR } from "../../src/exec/actor.js";
+import { factoryPaths } from "../../src/exec/home.js";
+import { Store } from "../../src/exec/store.js";
+import { personEnv, useTemp, writeFactory } from "../runtime/helpers.js";
 import { AGENT, refusal } from "./act-helpers.js";
 import { draftedIn } from "./queue-helpers.js";
 
@@ -26,6 +33,7 @@ const sumOf = ({ lanes, slots }: QueueView) =>
 
 it("AC1, AC2: the factory's number, a lane and what is reserved add up after every change, and tasks keep one", async () => {
   const q = await drafted();
+  await q.allow(8);
   await q.acted("add-lane", { name: "Third" });
   await q.acted("slots", { what: "total", slots: 8 });
   await q.acted("lane-slots", { lane: "Third", slots: 2 });
@@ -75,6 +83,10 @@ it("AC1: an agent's control room changes the lanes and what is reserved, and not
     command: expect.stringContaining("ofs queue slots total 9"),
   });
   await q.acted("lane-slots", { lane: "Main", slots: 2 });
+  const first = await q.send("slots", { what: "repairs", slots: 1 });
+  expect(first.status).toBe(422);
+  expect((await q.read()).slots).toMatchObject({ own: false, repairs: 0 });
+  await q.person("slots", "total", "2");
   await q.acted("slots", { what: "repairs", slots: 1 });
   expect((await q.read()).slots).toMatchObject({ total: 2, repairs: 1 });
 });
@@ -91,9 +103,55 @@ it("AC5: every factory is listed with its number, whether it is its own, and wha
     total: 2,
   });
   await q.acted("slots", { what: "benchmarks", slots: 1 });
+  const beyond = await q.send("slots", { what: "total", slots: 5 });
+  expect(beyond.status).toBe(422);
+  expect(refusal(beyond).error).toContain("raise limits.parallelRuns");
+  await q.allow(5);
   await q.acted("slots", { what: "total", slots: 5 });
   expect(await read()).toMatchObject({
     factories: [{ slots: 5, own: true, reserved: 1 }],
     total: 5,
   });
+});
+
+it("AC4: a factory whose queue cannot be read is named, and the others are answered", async () => {
+  const dir = temp("act-slots-broken");
+  const q = await draftedIn(dir);
+  const env = personEnv({ OFS_HOME: join(dir, "home") });
+  const stateOf = async (name: string) => {
+    const root = writeFactory(join(dir, name), { name, repositories: [] });
+    const { factory } = await registerFactory(root, { env });
+    const of = { name, root: factory.path };
+    Store.open(of, { env }).close();
+    return { id: factory.id, name, file: factoryPaths(of, env).stateDb };
+  };
+  // One whose store is no database, and one whose queue holds what none does.
+  const torn = await stateOf("torn");
+  writeFileSync(torn.file, "not a database");
+  const odd = await stateOf("odd");
+  const store = Store.open({ name: "odd", root: join(dir, "odd") }, { env });
+  store.queue.add(
+    {
+      actor: RUNTIME_ACTOR,
+      kind: "slots",
+      summary: "set",
+      diffs: [{ thing: "queue", field: "total", old: null, new: 3 }],
+      aside: false,
+      undoes: null,
+    },
+    store.now(),
+  );
+  store.close();
+  const db = new DatabaseSync(odd.file);
+  db.exec("UPDATE queue_fields SET value = '\"many\"' WHERE field = 'total'");
+  db.close();
+  const sent = await q.r.get("/api/slots");
+  expect(sent.status, sent.body).toBe(200);
+  const answer: SlotsResponse = JSON.parse(sent.body);
+  expect(answer.factories.map(({ id }) => id)).toEqual([q.factory]);
+  expect(answer.unreadable).toEqual(
+    [torn, odd].map(({ id, name }) => ({ id, name })),
+  );
+  expect(answer.total).toBe(2);
+  expect(sent.body).not.toContain(dir);
 });

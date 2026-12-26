@@ -98,12 +98,12 @@ it("a person changes the number of tasks and the source, and the rest of the fil
     // A number of its own, which leaves nobody to share the one of the config.
     const slots = page.getByRole("region", { name: "Slots" });
     await slots
-      .getByRole("button", { name: "More slots for shop-factory" })
+      .getByRole("button", { name: "Fewer slots for shop-factory" })
       .click();
     const total = slots.getByRole("row", { name: /^Total/ });
     await expect
       .poll(() => total.innerText())
-      .toMatch(new RegExp(`0\\s+${parallelRuns + 2}$`));
+      .toMatch(new RegExp(`0\\s+${parallelRuns}$`));
     await page.getByText("Parallel tasks").waitFor({ state: "detached" });
     await looked(page, "slots");
 

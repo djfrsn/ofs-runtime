@@ -3676,7 +3676,7 @@ Backlog
 | `pause [<key>]`, `resume [<key>]` | The whole queue, a lane (`--lane <lane>`) or a task. A task that failed or was cancelled can be paused, [changed and resumed](queue.md#changing-a-task-that-failed), which puts it back: that resume is for a person. `resume` also starts a queue that [stopped by itself](queue.md#when-starting-does-not-help) |
 | `lane add <name>`, `rename <lane> <name>`, `delete <lane>`, `order <lane...>` | The lanes. `order` names each once |
 | `lane slots <lane> <number> [--with <lane>]` | Gives a lane so many slots; the others share the rest. With `--with` that one lane gives or takes the difference; it is refused when the two do not have so many together |
-| `slots <what> <number>` | `total`, the most of the factory's work that runs at once, for a person to set, or how many of those are kept for `benchmarks`, `automations` or `repairs`. Either gives the factory [a number of its own](queue.md#pauses-and-slots) |
+| `slots <what> <number>` | `total`, the most of the factory's work that runs at once, for a person to set, or how many of those are kept for `benchmarks`, `automations` or `repairs`. Either gives the factory [a number of its own](queue.md#pauses-and-slots), and the command says what of `limits.parallelRuns` that leaves the other factories. More than they leave it is refused |
 | `draft new <name> [--about <text>]`, `rename <draft> <name>`, `show <draft>` | Makes a draft, names it anew, shows it with what is new, changed and removed |
 | `draft add <draft> <key> --title <text>` | Adds a task to a draft. `set`, `attach`, `move` and `drop` work on it as on any other |
 | `draft commit <draft> [--lane <lane>] [--front] [--dry-run]` | Puts its tasks in a lane, in their order, and closes it. With `--dry-run` it says where they would sit and changes nothing |
@@ -3695,7 +3695,7 @@ as `ofs run` reads it), `--after <key>`, `--files <path>`, `--branch <name>`,
 field, and `--after` and `--files` give the whole list anew. `<key>` is the ticket the task will have.
 
 **A person and an agent may use every command** but these, and the history says which of them it was: `draft
-done` is an agent's; `put-back`, the `resume` of a task that failed or was cancelled, and `slots total` are a person's. A person may leave out `--from`. An agent gives it with every write but
+done` is an agent's; `put-back`, the `resume` of a task that failed or was cancelled, and `slots total` are a person's, as is any `slots` command while the factory has no number of its own. A person may leave out `--from`. An agent gives it with every write but
 `draft new`, `draft done`, `draft seen` and `import`: it is the version its last read or write printed. When
 the queue was changed since, the command names each change, writes nothing and exits with 2.
 

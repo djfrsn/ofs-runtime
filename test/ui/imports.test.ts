@@ -232,6 +232,8 @@ describe("imports of the acting folder", () => {
       "runtime/draft: DraftInvalidError",
       "runtime/draft: checkDraft",
       "runtime/draft: publishDraft",
+      "runtime/factory-slots: runLimits",
+      "runtime/factory-slots: slotsBeside",
       "runtime/human: HumanOnlyError",
       "runtime/human: acceptFactoryChange",
       "runtime/human: cancelTask",
