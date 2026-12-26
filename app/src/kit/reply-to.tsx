@@ -115,6 +115,11 @@ export function ReplyTo(
         onOpenChange={(open) => {
           if (open) chose.current = false;
         }}
+        // The menu takes letters as soon as it is open, and moves the focus to the worker only at
+        // the next frame. Until then Enter would press the button and close it with nobody chosen.
+        onItemHighlighted={(item, { reason }) => {
+          if (reason !== "pointer") item?.focus({ preventScroll: true });
+        }}
       >
         <Menu.Trigger className="ofs-reply-to">
           <To to={to} look={lookOf(to)} />

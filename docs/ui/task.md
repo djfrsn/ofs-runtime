@@ -1103,7 +1103,8 @@ blueprint, each with its icon, the mark of its agent, the everyday name of its m
 A worker is named as a stage is, `lifecycle-worker` as "Lifecycle worker"; its id is the title, and stands as it is in a command. Until
 a person chooses one, the box writes to the worker of the agent stage the task entered last, and before an
 agent has worked to the first worker whose agent has a stage. Words that stand in the box stay in it for the
-worker that is chosen. That choice, and the switch below, stay as they are while the page of the task is open,
+worker that is chosen, and the cursor goes to them. By keyboard the menu can be opened, a worker found by its first
+letters and chosen with Enter without waiting for the page to draw. That choice, and the switch below, stay as they are while the page of the task is open,
 also when the task asks a person something in between.
 
 **When it is sent** is the switch under the words, a hand while it is on and a clock while it is off.
