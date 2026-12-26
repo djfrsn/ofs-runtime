@@ -124,6 +124,12 @@ groups:
     after:
     - X-conversation-entries
     note: Owner approved 12-26; drawing AV7mQUUgrgVVN52QDgzPJ4
+  - key: X-last-thought
+    title: A running stage quotes its agent's last thought
+    after:
+    - X-conversation-thinking
+    - X-opened-stages
+    - X-stage-page
 - group: merged-to-running
   title: From merged to running
   tasks:
