@@ -393,6 +393,7 @@ groups:
     title: 'Small fixes, batch two: counts, switches, rows and Settings slots'
     after:
     - X-page-polish
+    done: true
 releases:
 - needs:
   - task-page
