@@ -271,6 +271,7 @@ groups:
   - key: X-codex-late-message
     title: A message no turn reads is not counted as delivered
     note: Small findings round 5, 12-26
+    done: true
 - group: core-pages
   title: Every core page
   tasks:
