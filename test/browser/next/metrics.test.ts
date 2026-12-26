@@ -24,7 +24,7 @@ const AXE = readFileSync(
 
 const { on, served, factory } = servedShell();
 
-/** Written out here and not read from the app, so a state that is lost there is missed here. */
+/** The fullest, the longest and the empty states, and those drawn in a way of their own. The page's own tests open the others. */
 const STATES: [state: string, words: RegExp][] = [
   [
     "ninety-days",
@@ -32,17 +32,8 @@ const STATES: [state: string, words: RegExp][] = [
   ],
   ["by-model", /Tasks by model/],
   ["one-worker", /Worker\s*·\s*Reviewer/],
-  ["one-automation", /Automation\s*·\s*Dependency updates/],
-  ["none-of-automation", /No task that matches the filters has finished yet\./],
   ["all-time", /268 of 420 tasks that ended/],
   ["too-few", /7 tasks ended in the last 7 days\./],
-  ["days-without", /2 of these 7 days had none\./],
-  ["nobody-needed", /It didn’t need you in the last 30 days/],
-  ["better", /↑\s+up\s+13 pts/],
-  ["worse", /↓\s+down\s+14 pts/],
-  ["one-task", /1 of 1 task that ended/],
-  ["none-today", /No task finished in this range: today\./],
-  ["none-in-range", /No task finished in this range: last 90 days\./],
   ["none-ever", /No task of this factory has finished yet\./],
   ["unreadable", /written by a newer version of the runtime/],
   ["long-names", /implementation-checkpoint-implementation-checkpoint-/],

@@ -140,6 +140,33 @@ export async function inEachScheme(
   }
 }
 
+/**
+ * Runs `read` in the three looks a state is checked in, on one visit: 1332 wide in light and in
+ * dark, and 390 wide in light. The page is left wide and in light.
+ */
+export async function inEachLook(
+  page: Page,
+  read: (look: "light" | "dark" | "narrow", width: number) => Promise<void>,
+): Promise<void> {
+  const height = page.viewportSize()?.height ?? 1100;
+  const wide = () => page.setViewportSize({ width: 1332, height });
+  await wide();
+  await inEachScheme(page, async (colorScheme) => {
+    await settled(page);
+    await read(colorScheme, 1332);
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 390, height });
+  await settled(page);
+  try {
+    await read("narrow", 390);
+  } catch (cause) {
+    throw new Error("in the narrow window", { cause });
+  }
+  await wide();
+  await settled(page);
+}
+
 /** Waits for what a section mounts after the page itself: a popup held open, a chart's values. */
 async function allMounted(page: Page, id: string): Promise<void> {
   const late = SECTIONS.find((section) => section.id === id)?.late;

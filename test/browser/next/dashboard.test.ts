@@ -24,29 +24,18 @@ const AXE = readFileSync(
 
 const { on, served, factory } = servedShell();
 
-/** Written out here and not read from the app, so a state that is lost there is missed here. */
+/** The fullest, the longest and the empty states, and those drawn in a way of their own. The page's own tests open the others. */
 const STATES: [state: string, words: RegExp][] = [
   ["nothing-waiting", /Nothing waiting on you/],
   ["one-of-each", /Gate ship: Ship this change\?/],
   ["many-waiting", /50\s+waiting/],
   ["no-factory", /No factory is registered on this machine/],
-  ["one-factory", /Your factory and its runner/],
-  ["one-factory-waits", /checkout-limits/],
   ["six-factories", /design-kit/],
-  ["cannot-run", /Can't run on this machine yet · 2 things to fix/],
-  ["files-do-not-validate", /Files don't validate · 2 errors/],
-  ["cannot-be-shown", /1 factory can't be shown/],
   ["runner-not-running", /Runner not running/],
   ["long-names", /with-a-name-that-does-not-fit/],
   ["fields-absent", /Held tasks: not available/],
-  ["numbers-awaited", /Nothing waiting on you/],
-  ["one-merged-none", /none merged/],
-  ["none-merged", /none completed/],
   ["numbers-not-available", /Nothing waiting on you/],
   ["retry", /search-index/],
-  ["retry-delegate", /search-index/],
-  ["retry-read-only", /search-index/],
-  ["as-listed", /At an answered gate/],
   ["loading", /Loading the runner/],
   ["unavailable", /The control room's server does not answer/],
 ];

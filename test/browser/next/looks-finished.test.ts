@@ -12,7 +12,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { boxOf, servedShell } from "./shell-support.js";
-import { settled } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -67,30 +67,27 @@ const PAGES: [state: string, size: typeof WIDE, words: RegExp][] = [
 ];
 
 describe("each place it is said in", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(PAGES)(
-      `%s at %o (${colorScheme}): it says so, nothing is cut off, and axe finds nothing`,
-      async (state, size, words) => {
-        await at(
-          state,
-          size,
-          async (page) => {
-            const several = page.getByRole("button", {
-              name: /look finished$/,
-            });
-            if ((await several.count()) > 0) await several.click();
-            expect(await page.locator("main").innerText()).toMatch(words);
-            expect(await page.evaluate<string[]>(CUT)).toEqual([]);
-            mkdirSync(SHOTS, { recursive: true });
-            const name = `${state.replace("/", "-")}-${size.width}-${colorScheme}`;
-            await page.screenshot({ path: join(SHOTS, `next-${name}.png`) });
-            await page.evaluate(AXE);
-            expect(await page.evaluate<string[]>(FINDS)).toEqual([]);
-          },
-          colorScheme,
-        );
-      },
-    );
+  it.each(PAGES)(
+    "%s at %o, in light and in dark: it says so, nothing is cut off, and axe finds nothing",
+    async (state, size, words) => {
+      await at(state, size, async (page) => {
+        const several = page.getByRole("button", {
+          name: /look finished$/,
+        });
+        if ((await several.count()) > 0) await several.click();
+        await inEachScheme(page, async (colorScheme) => {
+          expect(await page.locator("main").innerText()).toMatch(words);
+          await settled(page);
+          expect(await page.evaluate<string[]>(CUT)).toEqual([]);
+          mkdirSync(SHOTS, { recursive: true });
+          const name = `${state.replace("/", "-")}-${size.width}-${colorScheme}`;
+          await page.screenshot({ path: join(SHOTS, `next-${name}.png`) });
+          await page.evaluate(AXE);
+          expect(await page.evaluate<string[]>(FINDS)).toEqual([]);
+        });
+      });
+    },
+  );
 });
 
 const round = (value: number) => Math.round(value);

@@ -76,7 +76,7 @@ No real-model test runs in CI.
 ### Choosing feedback
 
 `npm run checkpoint` runs the types, the format and the pins of both packages, the tests of
-`quality/repository-rules.ts`, then the tests near a file changed since the task base, and the browser tests of a changed page. While a merge is not committed yet it compares with the commit that is merged in,
+`quality/repository-rules.ts`, then the tests near a file changed since the task base, the browser tests the change adds or edits, and a short one of each changed page. While a merge is not committed yet it compares with the commit that is merged in,
 so that what main brought is not taken for the change. Without a base it fails: what changed is not known then.
 It cannot reduce final testing. Use `npm test -- test/exec/times.test.ts`
 or `npm --prefix app test -- src/shell/address.test.ts` for focused behavioural feedback.

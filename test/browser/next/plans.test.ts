@@ -12,7 +12,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { settled } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -55,8 +55,6 @@ const CUT = `[document.documentElement, ...document.querySelectorAll("main, .ofs
 const STATES = [
   "tasks/plans",
   "tasks/plans-queue",
-  "tasks/plans-queue-one",
-  "tasks/plans-queue-four",
   "tasks/plans-queue-empty",
   "tasks/plans-queue-stopped",
   "tasks/plans-queue-unread",
@@ -79,27 +77,27 @@ async function openAll(page: Page, state: string): Promise<void> {
 }
 
 describe("AC7: each state of the plans", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    for (const size of [WIDE, PHONE])
-      it.each(STATES)(
-        `%s, ${size.width} wide (${colorScheme}): nothing is cut off or scrolls sideways, and axe finds nothing`,
-        async (state) => {
-          await at(
-            state,
-            size,
-            async (page) => {
-              mkdirSync(SHOTS, { recursive: true });
-              const name = `${state.replace("/", "-")}-${size.width}-${colorScheme}`;
-              await page.screenshot({ path: join(SHOTS, `next-${name}.png`) });
-              await openAll(page, state);
-              expect(await page.evaluate<string[]>(CUT)).toEqual([]);
-              await page.evaluate(AXE);
-              expect(await page.evaluate<string[]>(FINDS)).toEqual([]);
-            },
-            colorScheme,
-          );
-        },
-      );
+  it.each(STATES)(
+    "%s, wide and on a phone, in light and in dark: nothing is cut off or scrolls sideways, and axe finds nothing",
+    async (state) => {
+      await at(state, WIDE, async (page) => {
+        for (const size of [WIDE, PHONE]) {
+          await page.setViewportSize(size);
+          await rest(page, state);
+          await openAll(page, state);
+          await inEachScheme(page, async (colorScheme) => {
+            await rest(page, state);
+            mkdirSync(SHOTS, { recursive: true });
+            const name = `${state.replace("/", "-")}-${size.width}-${colorScheme}`;
+            await page.screenshot({ path: join(SHOTS, `next-${name}.png`) });
+            expect(await page.evaluate<string[]>(CUT)).toEqual([]);
+            await page.evaluate(AXE);
+            expect(await page.evaluate<string[]>(FINDS)).toEqual([]);
+          });
+        }
+      });
+    },
+  );
 });
 
 it("AC3: a tag says its name under the pointer, and while its row has the keyboard's focus", async () => {

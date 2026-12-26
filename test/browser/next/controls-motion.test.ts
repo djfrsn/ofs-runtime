@@ -2,7 +2,7 @@
  * How the controls of the new control room move, in a real browser: what moves takes the motion
  * tokens and has ended within its duration, a change of state and a press are drawn at once, and
  * under reduced motion nothing moves and nothing is lost. How what is open closes is in
- * `controls-closing.test.ts`; that nothing else moves by itself is in `every-state-light.ts`.
+ * `controls-closing.test.ts`; that nothing else moves by itself is in `every-state.ts`.
  */
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";

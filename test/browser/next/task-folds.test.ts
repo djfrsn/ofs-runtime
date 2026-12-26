@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { openEarlier, servedShell } from "./shell-support.js";
-import { movesOf, settled, style } from "./support.js";
+import { inEachScheme, movesOf, settled, style } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -51,43 +51,34 @@ const opened = async (
   await settled(page);
 };
 
-const LOOKS = [
-  ["light", "light", 1332],
-  ["dark", "dark", 1332],
-  ["phone", "light", 390],
-  ["phone-dark", "dark", 390],
-] as const;
-
 describe("the lists of a task's page", () => {
-  for (const [look, colorScheme, width] of LOOKS)
+  for (const width of [1332, 390])
     it.each(["delivered", "review-loop", "step-in-note", "checks-failed"])(
-      `%s (${look}): closed and open, axe finds nothing and nothing is wider than it is seen`,
+      `%s, ${width} wide, closed and open, in light and in dark: axe finds nothing and nothing is wider than it is seen`,
       async (state) => {
-        await on(
-          `/workbench/shell?state=task/${state}`,
-          async (page) => {
-            await opened(page, width);
-            // The newest row alone is open, and what it shows of its stage folds nothing.
-            expect(
-              await page.locator('.ofs-line-fold[data-open="true"]').count(),
-            ).toBe(0);
-            await shot(page, `${state}-closed-${look}`);
-            expect(await axeFinds(page)).toEqual([]);
-            expect(await wider(page)).toEqual([]);
-            await openEarlier(page);
-            // On a phone what is known of a question is behind one press.
-            const details = page.getByRole("button", { name: "Details" });
-            if (await details.isVisible()) await details.click();
-            const lines = page.locator(
-              ".ofs-line-fold-line > button[aria-expanded=false]:not([aria-disabled])",
-            );
-            for (const line of await lines.elementHandles()) await line.click();
-            await shot(page, `${state}-open-${look}`);
-            expect(await axeFinds(page)).toEqual([]);
-            expect(await wider(page)).toEqual([]);
-          },
-          { colorScheme },
-        );
+        await on(`/workbench/shell?state=task/${state}`, async (page) => {
+          const looksRight = (as: "closed" | "open") =>
+            inEachScheme(page, async (look) => {
+              await shot(page, `${state}-${as}-${width}-${look}`);
+              expect(await axeFinds(page)).toEqual([]);
+              expect(await wider(page)).toEqual([]);
+            });
+          await opened(page, width);
+          // The newest row alone is open, and what it shows of its stage folds nothing.
+          expect(
+            await page.locator('.ofs-line-fold[data-open="true"]').count(),
+          ).toBe(0);
+          await looksRight("closed");
+          await openEarlier(page);
+          // On a phone what is known of a question is behind one press.
+          const details = page.getByRole("button", { name: "Details" });
+          if (await details.isVisible()) await details.click();
+          const lines = page.locator(
+            ".ofs-line-fold-line > button[aria-expanded=false]:not([aria-disabled])",
+          );
+          for (const line of await lines.elementHandles()) await line.click();
+          await looksRight("open");
+        });
       },
     );
 });
@@ -157,14 +148,13 @@ describe("a line that opens", () => {
 });
 
 describe("the risk of a review", () => {
-  it.each(LOOKS)(
-    "%s: the bars say in words what the level means and why, on focus and under the pointer",
-    async (look, colorScheme, width) => {
-      await on(
-        "/workbench/shell?state=task/review-loop",
-        async (page) => {
-          await opened(page, width);
-          await openEarlier(page);
+  it.each([1332, 390])(
+    "%i wide, the bars say in words what the level means and why, on focus and under the pointer",
+    async (width) => {
+      await on("/workbench/shell?state=task/review-loop", async (page) => {
+        await opened(page, width);
+        await openEarlier(page);
+        await inEachScheme(page, async (look) => {
           for (const [level, means] of [
             ["Low", "The checks alone decide."],
             ["Medium", "One reviewer, on its usual model."],
@@ -173,24 +163,22 @@ describe("the risk of a review", () => {
             // A review is named in what the task asks too.
             const bars = page
               .getByRole("region", { name: "Timeline" })
-              .getByRole("img", {
-                name: new RegExp(`^${level} risk\\. `),
-              });
+              .getByRole("img", { name: new RegExp(`^${level} risk\\. `) });
             if (level === "Low") await bars.focus();
             else await bars.hover();
             const words = page.getByRole("tooltip");
             await expect
               .poll(() => words.allInnerTexts(), { timeout: 5000 })
               .toEqual([expect.stringContaining(means)]);
-            await shot(page, `risk-${level.toLowerCase()}-${look}`);
+            await shot(page, `risk-${level.toLowerCase()}-${width}-${look}`);
             expect(await axeFinds(page)).toEqual([]);
             await page.keyboard.press("Escape");
+            if (level === "Low") await bars.blur();
             await page.mouse.move(0, 0);
             await expect.poll(() => words.count()).toBe(0);
           }
-        },
-        { colorScheme },
-      );
+        });
+      });
     },
   );
 });

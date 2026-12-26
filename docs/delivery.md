@@ -23,31 +23,31 @@ the runtime already makes, published on the pull request it opened.
 
 ```yaml
 x-ofs:
-  tracker:                                              # optional; the factory's issue tracker
+  tracker: # optional; the factory's issue tracker
     name: Jira
     url: https://example.atlassian.net/browse/{key}
-  taskTag: acme-task                                    # optional; default ofs-task
+  taskTag: acme-task # optional; default ofs-task
 
 blueprint:
   # ...
-    deliver:
-      worker: implementer
-      prompt: Write the pull request's description of this change.
-      outputs: The title, the summary, the approach and the key functions.
-      x-ofs:
-        deliver:
-          base: main      # optional; for a task that names no branch; default: the remote's default
-          draft: false    # optional; default false
-          ready: false    # optional; default false: take an approved draft out of draft
-          review: false   # optional; default false: close with the factory's own review
-          as: team-bot    # optional; default: this machine's own gh sign-in
-          # rework: implement and sync: true (both optional): see "Delivery rework" and
-          # "Syncing with the target branch" below; reuse: true: see "Landing"
-          artifacts:      # optional; default: nothing is published on the pull request
-            evidence: true
-            review: true
-            documents: true
-      to: end
+  deliver:
+    worker: implementer
+    prompt: Write the pull request's description of this change.
+    outputs: The title, the summary, the approach and the key functions.
+    x-ofs:
+      deliver:
+        base: main # optional; for a task that names no branch; default: the remote's default
+        draft: false # optional; default false
+        ready: false # optional; default false: take an approved draft out of draft
+        review: false # optional; default false: close with the factory's own review
+        as: team-bot # optional; default: this machine's own gh sign-in
+        # rework: implement and sync: true (both optional): see "Delivery rework" and
+        # "Syncing with the target branch" below; reuse: true: see "Landing"
+        artifacts: # optional; default: nothing is published on the pull request
+          evidence: true
+          review: true
+          documents: true
+    to: end
 ```
 
 `x-ofs.deliver: true` is the same as `deliver: {}`. An unknown key under it is refused at
@@ -66,11 +66,11 @@ blueprint:
 
 **The stage's outputs** are the runtime's, as a review stage's are (decision 301):
 
-| Output | Limit | What it is |
-| --- | --- | --- |
-| `title` | 120 characters | The pull request's title, one line |
-| `summary` | 1000 characters | What changed and why |
-| `approach` | 1500 characters | A few short points a developer reads in a minute |
+| Output         | Limit                                                           | What it is                                          |
+| -------------- | --------------------------------------------------------------- | --------------------------------------------------- |
+| `title`        | 120 characters                                                  | The pull request's title, one line                  |
+| `summary`      | 1000 characters                                                 | What changed and why                                |
+| `approach`     | 1500 characters                                                 | A few short points a developer reads in a minute    |
 | `keyFunctions` | 8 entries of `{ path, name, why }` (200 / 120 / 200 characters) | The functions, types or files that carry the change |
 
 The stage **ends** with one output more, which no turn writes: `pullRequest`, the address of the
@@ -135,6 +135,7 @@ the same between its `review` stage and its `ship` gate ([`dogfood.md`](dogfood.
   name in the checkout and its host. A stage that names an **identity** is the one exception to
   "the same environment": its `git` runs without the variables that identity could speak through
   ([below](#the-identity-a-delivery-acts-as)).
+
 - **An identity**, only for a factory whose delivering stage names one (`x-ofs.deliver.as`):
   `identities` in the machine config says where that name's token comes from
   ([below](#the-identity-a-delivery-acts-as)). A factory that names none needs nothing of it.
@@ -184,7 +185,7 @@ named it — even when `commands.env.pass` passes that name to the commands the 
 of them are known from the name alone, so the one `git` of the delivery runs without them from its
 first read of the remote on. Nothing else of the cleaned environment changes: `HOME`, a credential
 helper and an SSH agent reach git exactly as they do for a delivery that names no identity. A
-machine whose only git credential *is* `GH_TOKEN` (a `gh auth git-credential` helper with no
+machine whose only git credential _is_ `GH_TOKEN` (a `gh auth git-credential` helper with no
 stored sign-in) has to give git one of its own — `gh auth login`, so the sign-in is under `HOME`,
 or an SSH remote — for a factory that delivers under an identity.
 
@@ -271,7 +272,7 @@ With `gh`, in the task's worktree and with no `--repo`: `gh` resolves the reposi
 remote the push used.
 
 1. `gh pr list --head <branch> --state all --limit 30 --json
-   number,url,isDraft,baseRefName,state,mergeCommit,mergedBy` — is one open? The same answer says
+number,url,isDraft,baseRefName,state,mergeCommit,mergedBy` — is one open? The same answer says
    whether the task's own has merged ([What the runtime notices](#what-the-runtime-notices)).
 2. If none: `gh pr create --head <branch> --base <base> --title <title> --body-file <file>`, and
    `--draft` when the stage asks for one.
@@ -346,6 +347,7 @@ left for a later task; the test covers it as skipped.
 Verdict: approved, after 2 review(s).
 What the last review found (1):
 Notes, which did not block (1):
+
 - low, src/greet.js:12: a name of its own would read better
 
 Written by the ofs runtime for task t-k3m9qa: the summary, the approach and the key functions are the delivering stage's own words; the test plan is the runtime's own record.
@@ -355,16 +357,16 @@ ofs-task: t-k3m9qa
 
 Where each part comes from:
 
-| Part | Where it comes from |
-| --- | --- |
-| **Summary** | The stage's `summary` output, escaped |
-| **The ticket line** | The task's key and the factory's `x-ofs.tracker`; absent when the task has no key |
-| **The stacked-on line** | The pull request of the task this one is on top of, as a link built from that task's `deliver.pull_request`; absent when the pull request is in no stack |
-| **Approach** | The stage's `approach` output, escaped |
-| **Key functions** | The stage's `keyFunctions`, each checked against the delivered commit and written as a link to its line |
-| **Test plan** | The runtime's log: the checks it ran on the delivered commit, the target sync of that commit when the stage syncs ([below](#syncing-with-the-target-branch)), and the criteria of the approved proof plan |
-| **Review** | The log of the task's review stage; only with `x-ofs.deliver.review: true`, and last. The last review's findings are listed as `Blocking (n):` and `Notes, which did not block (n):`, from what each finding says it blocks as ([review.md](review.md#the-review-stage)); a review recorded before findings said so is listed as one list |
-| The footer | The runtime, with the task id. Its last line names the task, `ofs-task: <id>` or with the factory's own tag ([below](#the-line-that-names-the-task)) |
+| Part                    | Where it comes from                                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Summary**             | The stage's `summary` output, escaped                                                                                                                                                                                                                                                                                                     |
+| **The ticket line**     | The task's key and the factory's `x-ofs.tracker`; absent when the task has no key                                                                                                                                                                                                                                                         |
+| **The stacked-on line** | The pull request of the task this one is on top of, as a link built from that task's `deliver.pull_request`; absent when the pull request is in no stack                                                                                                                                                                                  |
+| **Approach**            | The stage's `approach` output, escaped                                                                                                                                                                                                                                                                                                    |
+| **Key functions**       | The stage's `keyFunctions`, each checked against the delivered commit and written as a link to its line                                                                                                                                                                                                                                   |
+| **Test plan**           | The runtime's log: the checks it ran on the delivered commit, the target sync of that commit when the stage syncs ([below](#syncing-with-the-target-branch)), and the criteria of the approved proof plan                                                                                                                                 |
+| **Review**              | The log of the task's review stage; only with `x-ofs.deliver.review: true`, and last. The last review's findings are listed as `Blocking (n):` and `Notes, which did not block (n):`, from what each finding says it blocks as ([review.md](review.md#the-review-stage)); a review recorded before findings said so is listed as one list |
+| The footer              | The runtime, with the task id. Its last line names the task, `ofs-task: <id>` or with the factory's own tag ([below](#the-line-that-names-the-task))                                                                                                                                                                                      |
 
 **The ticket.** The key belongs to the task: `ofs run --ticket <key>` or the `ticket` field of
 the MCP tool `start_task`, recorded with `task.created`. A key is letters, digits, `.`, `-`, `_`
@@ -415,10 +417,11 @@ finding the next review lists again is marked with that review's number and neve
 ```markdown
 Verdict: approved, after 3 review(s).
 What the reviews before the last found (3):
+
 - raised in review 1: high, src/greet.js:2: no test — fixed (review 2 did not list it again)
 - raised in review 1: low, src/greet.js:9: a name of its own — raised again in review 2
 - raised in review 2: low, src/greet.js:9: a name of its own — fixed (review 3 did not list it again)
-The last review found nothing to report.
+  The last review found nothing to report.
 ```
 
 **Text of an agent is escaped** before it goes into the description (decision 302), so
@@ -466,10 +469,10 @@ ran on:
 ```yaml
 x-ofs:
   deliver:
-    artifacts:          # off by default
-      evidence: true    # the evidence sheet of the task, when the factory makes one
-      review: true      # the reviews of the task, as one HTML document
-      documents: true   # every document attached to the task
+    artifacts: # off by default
+      evidence: true # the evidence sheet of the task, when the factory makes one
+      review: true # the reviews of the task, as one HTML document
+      documents: true # every document attached to the task
 ```
 
 `artifacts: true` turns every kind on; a mapping turns on exactly the kinds it sets to `true` (for
@@ -481,11 +484,11 @@ so is a value that is neither a switch nor a mapping of the three kinds (`schema
 
 **Which documents.** `documents` takes one of three forms:
 
-| Value | What is published |
-| --- | --- |
-| `true` | Every document attached to the task, also what a person attached when starting it |
-| `false`, an empty list, or no key | None |
-| A list of names | Only the documents of the task with one of those names |
+| Value                             | What is published                                                                 |
+| --------------------------------- | --------------------------------------------------------------------------------- |
+| `true`                            | Every document attached to the task, also what a person attached when starting it |
+| `false`, an empty list, or no key | None                                                                              |
+| A list of names                   | Only the documents of the task with one of those names                            |
 
 Whoever can read the pull request can read what is published there. So a factory on a public
 repository names the one document it wants there, such as the recording of a changed page:
@@ -494,7 +497,7 @@ repository names the one document it wants there, such as the recording of a cha
 x-ofs:
   deliver:
     artifacts:
-      documents: [walkthrough.html]   # this document and no other
+      documents: [walkthrough.html] # this document and no other
 ```
 
 A name is compared whole, upper and lower case included, with the name the task holds the document
@@ -509,10 +512,10 @@ none of the three forms and an entry that is no string (`schema/type`), and the 
 second delivery replaces what the first published instead of adding a copy. Every name carries the
 task's id, which is what makes it fixed and says which task the document belongs to (346):
 
-| Kind | Name | `type` | What it is |
-| --- | --- | --- | --- |
-| `evidence` | `ofs-evidence-<task>.html` | `embedded_html` | The evidence sheet of [proof.md](proof.md#the-evidence-sheet), as `ofs evidence` writes it |
-| `review` | `ofs-review-<task>.html` | `embedded_html` | Every round of every review stage: its verdict and its findings, each with file, line, severity and description |
+| Kind        | Name                             | `type`                       | What it is                                                                                                                                                            |
+| ----------- | -------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `evidence`  | `ofs-evidence-<task>.html`       | `embedded_html`              | The evidence sheet of [proof.md](proof.md#the-evidence-sheet), as `ofs evidence` writes it                                                                            |
+| `review`    | `ofs-review-<task>.html`         | `embedded_html`              | Every round of every review stage: its verdict and its findings, each with file, line, severity and description                                                       |
 | `documents` | `ofs-document-<task>-<document>` | `embedded_html` or `generic` | One per document attached to the task that the setting asks for ([execution.md](execution.md#documents-of-a-task)), its newest version, under the document's own name |
 
 Both documents the runtime renders are built from the task's event log alone, by the runtime, with
@@ -563,12 +566,12 @@ the Artifacts tab is a public preview that may be off for the repository or the 
 these is recorded as `deliver.artifact_skipped` with its cause and one sentence for a person, and
 is reported by `ofs log` and `ofs show`:
 
-| Cause | What happened |
-| --- | --- |
-| `too-large` | The body is over 3 MiB; nothing was sent |
-| `publish-failed` | `gh api` failed or GitHub refused: the preview is off for the repository, a permission is missing, the server does not know the route, or the answer carried no status line |
-| `content-missing` | The text of an attached document is not in this factory's blobs any more |
-| `log-text` | It holds text of another task's log, which stays on this machine ([improve.md](improve.md#loops-that-start-tasks)) |
+| Cause             | What happened                                                                                                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `too-large`       | The body is over 3 MiB; nothing was sent                                                                                                                                    |
+| `publish-failed`  | `gh api` failed or GitHub refused: the preview is off for the repository, a permission is missing, the server does not know the route, or the answer carried no status line |
+| `content-missing` | The text of an attached document is not in this factory's blobs any more                                                                                                    |
+| `log-text`        | It holds text of another task's log, which stays on this machine ([improve.md](improve.md#loops-that-start-tasks))                                                          |
 
 Nothing is taken back, the stage's attempt does not fail, and the next delivery publishes the same
 names again.
@@ -585,7 +588,7 @@ are open:
   private repository: a delivery under an App identity opened the pull request and published two
   artifacts (a review document as `embedded_html` and an attached Markdown document as `generic`),
   each answered with 201, with the installation token the runtime asks for — `pull_requests:
-  write` and `contents: read` and nothing more ([`status.md`](status.md)). A publish that replaces
+write` and `contents: read` and nothing more ([`status.md`](status.md)). A publish that replaces
   an artifact (200) and the evidence sheet as an artifact have not been seen for real. Where the
   route asks for more, the publish is refused and recorded like any other refusal, and the pull
   request stands.
@@ -617,9 +620,9 @@ believed. When git cannot say, the delivery goes on as ever (929).
 
 **The outputs** of the stage then hold, in place of `pullRequest`:
 
-| Output | Value |
-| --- | --- |
-| `delivered` | `nothing`. A stage that delivered a pull request has no such output |
+| Output             | Value                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| `delivered`        | `nothing`. A stage that delivered a pull request has no such output                          |
 | `nothingDelivered` | The same in a sentence: `nothing was delivered: the branch holds what main holds (<commit>)` |
 
 Both are the runtime's, like `pullRequest`: a turn that writes one of them is not believed.
@@ -655,19 +658,19 @@ The attempt fails with a message that names the cause and what to do. Then the s
 within `x-ofs.maxAttempts`, or, when a new try cannot change the error, the task fails at once
 ([What is tried again](#what-is-tried-again)). `deliver.failed` carries the cause as one word:
 
-| Cause | What happened |
-| --- | --- |
-| `gh-missing`, `git-missing` | The tool is not on the `PATH` of the commands the runtime runs. A missing `gh` is found earlier when it can be: a task of a factory that declares a delivery is refused before it exists (`ofs run` says so and starts nothing), so this cause is a `gh` that went missing while the task ran (774) |
-| `not-signed-in` | `gh` is there and not signed in for the host; the message gives the `gh auth login` command |
-| `repository-unreachable` | `gh` cannot reach the repository (unknown, no access, or the checkout has no forge remote) |
-| `remote-moved` | The remote refused the push as not fast-forward |
-| `no-worktree`, `no-remote`, `no-base` | The task has no single worktree, no remote to push to, or no target branch |
-| `push-failed`, `gh-failed` | Anything else `git` or `gh` reported |
-| `bad-outputs` | The stage's outputs do not hold the parts of the description |
-| `bad-key-functions` | A key function the stage named is not in the delivered commit; the message names each one |
-| `log-text` | The task was started by a loop, proposes an improvement or came from such a proposal, and its description, a commit message or a line its commits add holds text of another task's log; the message names the line ([improve.md](improve.md#loops-that-start-tasks)) |
-| `unknown-identity` | The stage names an identity (`x-ofs.deliver.as`) this machine does not declare; the message names it and the file to declare it in |
-| `identity-failed` | The identity is declared and its source gave no token: the variable is not set, the program failed, the key file cannot be read or does not parse, or the forge refused the installation token |
+| Cause                                 | What happened                                                                                                                                                                                                                                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gh-missing`, `git-missing`           | The tool is not on the `PATH` of the commands the runtime runs. A missing `gh` is found earlier when it can be: a task of a factory that declares a delivery is refused before it exists (`ofs run` says so and starts nothing), so this cause is a `gh` that went missing while the task ran (774) |
+| `not-signed-in`                       | `gh` is there and not signed in for the host; the message gives the `gh auth login` command                                                                                                                                                                                                         |
+| `repository-unreachable`              | `gh` cannot reach the repository (unknown, no access, or the checkout has no forge remote)                                                                                                                                                                                                          |
+| `remote-moved`                        | The remote refused the push as not fast-forward                                                                                                                                                                                                                                                     |
+| `no-worktree`, `no-remote`, `no-base` | The task has no single worktree, no remote to push to, or no target branch                                                                                                                                                                                                                          |
+| `push-failed`, `gh-failed`            | Anything else `git` or `gh` reported                                                                                                                                                                                                                                                                |
+| `bad-outputs`                         | The stage's outputs do not hold the parts of the description                                                                                                                                                                                                                                        |
+| `bad-key-functions`                   | A key function the stage named is not in the delivered commit; the message names each one                                                                                                                                                                                                           |
+| `log-text`                            | The task was started by a loop, proposes an improvement or came from such a proposal, and its description, a commit message or a line its commits add holds text of another task's log; the message names the line ([improve.md](improve.md#loops-that-start-tasks))                                |
+| `unknown-identity`                    | The stage names an identity (`x-ofs.deliver.as`) this machine does not declare; the message names it and the file to declare it in                                                                                                                                                                  |
+| `identity-failed`                     | The identity is declared and its source gave no token: the variable is not set, the program failed, the key file cannot be read or does not parse, or the forge refused the installation token                                                                                                      |
 
 The push happens before `gh`, so a delivery that fails at the pull request has already put the
 work on the remote: nothing is lost. Everything that can still reject the attempt happens before
@@ -682,18 +685,18 @@ The stack is made **after** the pull request, so a failure there is its own even
 `deliver.stack_failed`, and not `deliver.failed`: the log keeps the `deliver.pull_request` of the
 pull request that is open (decision 314). Its causes:
 
-| Cause | What happened |
-| --- | --- |
-| `stack-extension-missing` | The `gh stack` extension is not installed; the message gives `gh extension install github/gh-stack` |
-| `stack-failed` | `gh stack link` failed: not signed in, stacks turned off for the repository, or an error of the service; or an address the log holds is not a pull request's, and the command was not run (decision 319) |
+| Cause                     | What happened                                                                                                                                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stack-extension-missing` | The `gh stack` extension is not installed; the message gives `gh extension install github/gh-stack`                                                                                                      |
+| `stack-failed`            | `gh stack link` failed: not signed in, stacks turned off for the repository, or an error of the service; or an address the log holds is not a pull request's, and the command was not run (decision 319) |
 
 ### What is tried again
 
-| Error | What follows |
-| --- | --- |
+| Error                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | What follows                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | **It stays**: `gh-missing`, `git-missing`, `no-worktree`, `no-remote`, `no-base`, `remote-moved`, `unknown-identity`, `stack-extension-missing`, an address that is not a pull request's; an identity whose variable, program or key file is not there or that the forge refuses (400, 401, 404, 422); and what `git` or `gh` says of a sign-in that is missing or refused, a missing right (403), a repository that is not found, a rule of the remote (a protected branch, a hook), a request the forge calls wrong (400, 410, 422), or a `gh` that is too old or does not know an argument | The task fails at once, with the error and what to do |
-| **It passes**: a rate limit (also as a 403), a 5xx, 408 or 429, a time-out, no network, a host name that is not found | The stage is asked again, within `x-ofs.maxAttempts` |
-| **In neither list**, and `bad-outputs`, `bad-key-functions` and `log-text`, which the agent can put right | The same |
+| **It passes**: a rate limit (also as a 403), a 5xx, 408 or 429, a time-out, no network, a host name that is not found                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | The stage is asked again, within `x-ofs.maxAttempts`  |
+| **In neither list**, and `bad-outputs`, `bad-key-functions` and `log-text`, which the agent can put right                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | The same                                              |
 
 An output that fits both lists passes. A `git` or `gh` that was killed for its time or did not start
 is tried again too.
@@ -774,10 +777,10 @@ three, and one sentence of why:
 ofs run "Next step of the checkout epic: keep the cart when the session ends" --branch auto
 ```
 
-| Answer | The task begins from and lands on |
-| --- | --- |
-| the usual one | the factory's branch, as without `--branch` |
-| an existing one | that branch |
+| Answer                                    | The task begins from and lands on                                                        |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- |
+| the usual one                             | the factory's branch, as without `--branch`                                              |
+| an existing one                           | that branch                                                                              |
 | a new one, with the branch it is cut from | a branch the runtime makes on the remote, at the newest commit of the one it is cut from |
 
 - **The runtime makes the branch**, the model only names it. It is pushed once, under a name git
@@ -836,13 +839,13 @@ id whichever name was typed.
 **Refused** as a usage error (exit 2, an error result for `start_task`), before the task exists,
 each with its own message:
 
-| What | Why |
-| --- | --- |
-| No task of that id on this machine | `--onto` names a task, and that one is not one |
-| A task of another factory | A stack is built from this factory's own log |
-| A task whose log holds no single git worktree (a queued task, a plain-folder workspace, several repositories) | A child is prepared from the one branch of its parent |
-| A task that failed or was cancelled | Its branch is not work to build on |
-| `--onto` together with `--stage` | A child's workspace is prepared from the parent's branch before any stage runs, so it starts at the blueprint's start (decision 308) |
+| What                                                                                                          | Why                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| No task of that id on this machine                                                                            | `--onto` names a task, and that one is not one                                                                                       |
+| A task of another factory                                                                                     | A stack is built from this factory's own log                                                                                         |
+| A task whose log holds no single git worktree (a queued task, a plain-folder workspace, several repositories) | A child is prepared from the one branch of its parent                                                                                |
+| A task that failed or was cancelled                                                                           | Its branch is not work to build on                                                                                                   |
+| `--onto` together with `--stage`                                                                              | A child's workspace is prepared from the parent's branch before any stage runs, so it starts at the blueprint's start (decision 308) |
 
 ### The pull request of a child
 
@@ -867,7 +870,7 @@ each with its own message:
   attempt does not fail (decision 320). Seen in a real run on 2026-12-19, with a closed parent;
   what GitHub does to a stack when a parent is merged was not tried.
 - Whether a parent's pull request is open is asked of `gh pr view <number> --json
-  number,state,url`, with the number from that task's own `deliver.pull_request`. A `gh pr view`
+number,state,url`, with the number from that task's own `deliver.pull_request`. A `gh pr view`
   that fails **fails the attempt**: the answer decides which branch the change goes against, and
   a pull request opened against the wrong branch is worse than an attempt that is asked again
   (decision 310).
@@ -1017,8 +1020,8 @@ deliver:
       - name: check
         run: npm ci && npm run check
     deliver:
-      rework: implement   # required beside sync: where a conflict goes
-      sync: true          # optional; default false
+      rework: implement # required beside sync: where a conflict goes
+      sync: true # optional; default false
       base: main
 ```
 
@@ -1046,7 +1049,7 @@ after the sync, as a checked one is to the commit its last check ran on. [`facto
    ([What the runtime notices](#what-the-runtime-notices)).
 3. When the candidate already holds that commit, nothing is merged (`current`).
 4. Otherwise the runtime makes the merge itself, **without the worktree**: `git merge-tree
-   --write-tree` merges the candidate and the target into a tree, and `git commit-tree` writes a
+--write-tree` merges the candidate and the target into a tree, and `git commit-tree` writes a
    merge commit of it with the identity the runtime commits a stage's work with (the checkout's,
    else `ofs-runtime`). Never a rebase: the commits a review has seen keep their ids, and the
    reviewed commit is the merge's first parent (`merged`). Nothing of the branch, the index or the
@@ -1075,7 +1078,7 @@ after the sync, as a checked one is to the commit its last check ran on. [`facto
    when it is dead ([execution.md](execution.md#git-locks)). A run cancelled while the files move checks the
    branch out again. A move a stop interrupted is taken up where it stopped: with HEAD detached at
    the merge, the branch is moved if it is still at the merge's parent and HEAD attached to it.
-   The event names a merge *made*; the branch holds it only once the move succeeded, and a move
+   The event names a merge _made_; the branch holds it only once the move succeeded, and a move
    that did not is recorded by the rework or the rejection that follows.
 6. The checks run on that merge, and the push is pinned to it (decision 387).
 7. **The last look, just before the push**: after the checks, the evidence, the documents of the
@@ -1198,14 +1201,14 @@ told and noticed counts once.
 says what whoever made the commit wrote there, and the forge names an account. Both are kept as
 what the commit (`author`) and the forge (`mergedBy`) say, never as the one who acted.
 
-| Act | When it is noticed | What is compared |
-| --- | --- | --- |
-| Commits in the task's worktree | At the start of a run of the task, before anything of it works there | The tip of the task's branch with the one the last run left (`branchTip` of `runner.stopped`) |
-| A push to the branch on the remote | At a [sync](#syncing-with-the-target-branch), once the task has pushed | The branch's head on the remote with the commits the log names as the task's own and the ones made in its worktree |
-| The same | At the push of a delivery | Where the branch was before the push, as git's own answer says; for a push that was refused, the branch's head on the remote |
-| A merge | When a delivery looks for the branch's pull request | Whether the pull request the task delivered has merged, and no landing of the task can have done it |
-| A merge | When a delivery has [nothing to deliver](#nothing-to-deliver) after the task delivered a pull request | Whether the base holds what that pull request was opened or updated with, and no landing of the task can have done it |
-| A merge | When the [landing](#landing) finds the pull request merged | Whether an earlier run of the landing can have merged or queued it |
+| Act                                | When it is noticed                                                                                    | What is compared                                                                                                             |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Commits in the task's worktree     | At the start of a run of the task, before anything of it works there                                  | The tip of the task's branch with the one the last run left (`branchTip` of `runner.stopped`)                                |
+| A push to the branch on the remote | At a [sync](#syncing-with-the-target-branch), once the task has pushed                                | The branch's head on the remote with the commits the log names as the task's own and the ones made in its worktree           |
+| The same                           | At the push of a delivery                                                                             | Where the branch was before the push, as git's own answer says; for a push that was refused, the branch's head on the remote |
+| A merge                            | When a delivery looks for the branch's pull request                                                   | Whether the pull request the task delivered has merged, and no landing of the task can have done it                          |
+| A merge                            | When a delivery has [nothing to deliver](#nothing-to-deliver) after the task delivered a pull request | Whether the base holds what that pull request was opened or updated with, and no landing of the task can have done it        |
+| A merge                            | When the [landing](#landing) finds the pull request merged                                            | Whether an earlier run of the landing can have merged or queued it                                                           |
 
 A push is recorded once for each newest commit, with how many commits it holds (a merge counts as
 one), and the newest one's id and title. A merge is recorded once for each merge commit, which the
@@ -1275,24 +1278,24 @@ mean that the work is done. Like the landing this is no setting of the runtime: 
 [`factory/`](../factory/factory.yaml), the scripts in `factory/land/` and the workflow
 `.github/workflows/ci.yml`.
 
-| Moment | Fires | On a failure |
-| --- | --- | --- |
-| the task starts | setup | the task fails with the reason |
-| the implementer's turn ends | the fast check: format, types, lint and the pinned type findings, in seconds and with no test | the implementer gets the output in the same conversation |
-| the fast check passes | the review, by another agent, which reads the change and runs no tests | the implementer gets the findings |
-| the review approves | main is merged in, the fast check runs on the two together, and the pull request is written | a conflict, or two changes that do not compile together, goes to the implementer |
-| the change is accepted | the whole gate once, on main with all that waits | [the change that breaks it](#when-several-changes-wait) goes to its implementer, the others land |
-| merged | Linux, Windows and the whole browser suite, on main's newest commit | once more; then a repair, or the change comes out |
-| all three green | the commit is recorded as tested | |
+| Moment                      | Fires                                                                                         | On a failure                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| the task starts             | setup                                                                                         | the task fails with the reason                                                                   |
+| the implementer's turn ends | the fast check: format, types, lint and the pinned type findings, in seconds and with no test | the implementer gets the output in the same conversation                                         |
+| the fast check passes       | the review, by another agent, which reads the change and runs no tests                        | the implementer gets the findings                                                                |
+| the review approves         | main is merged in, the fast check runs on the two together, and the pull request is written   | a conflict, or two changes that do not compile together, goes to the implementer                 |
+| the change is accepted      | the whole gate once, on main with all that waits                                              | [the change that breaks it](#when-several-changes-wait) goes to its implementer, the others land |
+| merged                      | Linux, Windows and the whole browser suite, on main's newest commit                           | once more; then a repair, or the change comes out                                                |
+| all three green             | the commit is recorded as tested                                                              |                                                                                                  |
 
 - **No test runs after a turn.** Only the fast check does (`npm run check:fast:root` and
   `check:fast:app`, side by side): what takes seconds and would else fail at the landing, where it
   costs a round trip. It stays under ten seconds; nothing slower is added to it. The implementer is
   told that it owns the proof ([`implement.md`](../factory/stages/implement.md)). `npm run checkpoint`
   ([`quality/checkpoint.ts`](../quality/checkpoint.ts)) is there for it: the types, the format, the pins
-  and the tests near the change. A change under `app/src/pages/<page>/` also runs the page's browser
-  tests: the files named after it, and those the list `ALSO` in
-  [`quality/moved-tests.ts`](../quality/moved-tests.ts) gives it. The other pages' run after the merge.
+  and the tests near the change. A change of a page also runs the short
+  browser test of that page and the browser tests the change edits; the whole browser suite runs after
+  the merge ([quality.md](quality.md#the-browser-suite-runs-after-the-merge)).
 - **The review** sends work back only when a criterion does not hold, or for what
   [`review.md`](../factory/stages/review.md) lists: security, data loss, regression, harm, and a false
   statement that would mislead. Anything else is [kept](#the-smaller-findings).
@@ -1386,9 +1389,9 @@ address that the task's base has too: the commit the branch was cut from, or the
 and the stills are held to 1,000,000 bytes, a third more as text, so that the recordings of six
 rounds fit in what a task may hold (1186).
 
-| Kind | Pictures | |
-| --- | --- | --- |
-| `standard`, the default | 15 a second | |
+| Kind                              | Pictures    |                                         |
+| --------------------------------- | ----------- | --------------------------------------- |
+| `standard`, the default           | 15 a second |                                         |
 | `motion`, for a changed animation | 60 a second | and once more at a quarter of the speed |
 
 The page's clock stands still while a picture is taken, so a busy machine takes longer and misses
@@ -1445,10 +1448,10 @@ This repository's own factory lands its tasks this way since 2026-12-23.
 **What "completed" means is declared**, by `LAND_COMPLETE` in the stage's environment
 (834):
 
-| `LAND_COMPLETE` | The task is `completed` |
-| --- | --- |
+| `LAND_COMPLETE`        | The task is `completed`                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `merged` (the default) | when the change is on the target branch; the stage's outputs are `{ "result": "merged", "commit": "<the commit there>" }` |
-| `delivered` | after one step, with the pull request open: `{ "result": "delivered", "landing": "<where it stood>" }`. Nothing waits. |
+| `delivered`            | after one step, with the pull request open: `{ "result": "delivered", "landing": "<where it stood>" }`. Nothing waits.    |
 
 A factory with no landing stage is completed where its graph ends, as it always was.
 
@@ -1476,7 +1479,7 @@ deliver:
     deliver:
       rework: implement
       sync: true
-      reuse: true   # entered again from `land`, it keeps its words and makes no turn
+      reuse: true # entered again from `land`, it keeps its words and makes no turn
       base: main
   to:
     - stage: land
@@ -1530,7 +1533,7 @@ land:
       when: The pull request conflicts with its target.
       x-ofs:
         when: { output: result, equals: behind }
-        targetMoved: true        # not a round that maxVisits counts (docs/execution.md, "Visits")
+        targetMoved: true # not a round that maxVisits counts (docs/execution.md, "Visits")
     - stage: ship
       when: Its checks failed twice, or the queue dropped it twice.
       x-ofs:
@@ -1549,25 +1552,25 @@ factory whose script is not in the repository it changes names it where it is on
 from a file, so a second run and a run after a crash do the same thing (`rerun: true` says so
 to the runtime, 831). In order:
 
-| The pull request | What the run does | The task says (`waiting`) |
-| --- | --- | --- |
-| has merged, by the queue or by a person meanwhile | `{ "result": "merged", "commit" }`, exit 0 | |
-| was closed without being merged | exit 1 with a sentence; the task fails and its reason carries that sentence. `ofs retry` after reopening it goes on | |
-| `LAND_BY: person` | exit 75 | `waiting: a person must merge <address>` |
-| is in the queue | exit 75 | `landing: in the merge queue, position 2, checks running`: the position and the state of its entry (`queued`, `checks running`, `ready to merge`, `not mergeable`, `locked`) |
-| was added and the forge shows neither an entry nor a removal yet | exit 75 | `landing: in the merge queue` |
-| conflicts with its target (`mergeable: CONFLICTING`), and the task's branch does not hold the target's head | `{ "result": "behind", "reason" }`, exit 0 | |
-| conflicts, and the branch holds the target's head already; or the forge has not worked out yet whether it merges | exit 75: the forge has not caught up | `landing: took in main, the forge is reading the branch again` |
-| was dropped by the queue twice in this visit | `{ "result": "failed", "reason" }` with the forge's reason and the failed checks, exit 0 | |
-| has failed checks on its newest commit, for the first time, and every workflow run of that commit has ended | has the forge run the failed jobs again (`gh run rerun <run> --failed`, for each run of the commit that failed); exit 75 | `landing: checks failed once on <names>; running them again` |
-| has failed checks, and a workflow run of that commit has not ended: one job failed and the others go on, or the jobs are being run again and the forge still shows the old failure | exit 75 | `landing: checks failed on <names>; its run has to end before they are run again`, or the line above |
-| has failed checks after they were run again; or `LAND_RERUN: never`; or no workflow run of the commit failed (a check of another service); or the forge refuses to run them again | `{ "result": "failed", "reason" }` with their names, and after a second failure the names of the first, exit 0 | |
-| has checks still running | exit 75 | `landing: checks running`, or `landing: took in main, checks running again` when its newest commit is a merge |
-| is ready | adds it (`enqueuePullRequest`) or merges it; exit 75. A forge that refuses is `failed` with what it said, or asked again while no checks are reported yet | `landing: in the merge queue, position 3, queued`; after a drop, `landing: in the merge queue again, position 3, queued, after it dropped the pull request once (<reason>)` |
-| is ready and still the draft it was opened as | takes it out of draft (`gh pr ready`) and adds or merges it in the same run. A refusal right after that is asked again. One that a person turned into a draft is not taken out | as the row above |
-| cannot be read for a moment (a call that failed, a 5xx answer) | exit 75 | `landing: the forge did not answer, asking again (...)` |
-| the forge limits this caller (a rate limit, on the read or on the add) | exit 75; nothing is added and nothing counts as a drop | `landing: the forge is limiting requests (rate limit), asking again later` |
-| no `gh`, no sign-in, no pull request's address, no queue on the target with `LAND_BY: queue` | exit 1 with a sentence that says what is wrong and what to do; the task fails, and `ofs retry` goes on from the pull request's state | |
+| The pull request                                                                                                                                                                   | What the run does                                                                                                                                                              | The task says (`waiting`)                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| has merged, by the queue or by a person meanwhile                                                                                                                                  | `{ "result": "merged", "commit" }`, exit 0                                                                                                                                     |                                                                                                                                                                              |
+| was closed without being merged                                                                                                                                                    | exit 1 with a sentence; the task fails and its reason carries that sentence. `ofs retry` after reopening it goes on                                                            |                                                                                                                                                                              |
+| `LAND_BY: person`                                                                                                                                                                  | exit 75                                                                                                                                                                        | `waiting: a person must merge <address>`                                                                                                                                     |
+| is in the queue                                                                                                                                                                    | exit 75                                                                                                                                                                        | `landing: in the merge queue, position 2, checks running`: the position and the state of its entry (`queued`, `checks running`, `ready to merge`, `not mergeable`, `locked`) |
+| was added and the forge shows neither an entry nor a removal yet                                                                                                                   | exit 75                                                                                                                                                                        | `landing: in the merge queue`                                                                                                                                                |
+| conflicts with its target (`mergeable: CONFLICTING`), and the task's branch does not hold the target's head                                                                        | `{ "result": "behind", "reason" }`, exit 0                                                                                                                                     |                                                                                                                                                                              |
+| conflicts, and the branch holds the target's head already; or the forge has not worked out yet whether it merges                                                                   | exit 75: the forge has not caught up                                                                                                                                           | `landing: took in main, the forge is reading the branch again`                                                                                                               |
+| was dropped by the queue twice in this visit                                                                                                                                       | `{ "result": "failed", "reason" }` with the forge's reason and the failed checks, exit 0                                                                                       |                                                                                                                                                                              |
+| has failed checks on its newest commit, for the first time, and every workflow run of that commit has ended                                                                        | has the forge run the failed jobs again (`gh run rerun <run> --failed`, for each run of the commit that failed); exit 75                                                       | `landing: checks failed once on <names>; running them again`                                                                                                                 |
+| has failed checks, and a workflow run of that commit has not ended: one job failed and the others go on, or the jobs are being run again and the forge still shows the old failure | exit 75                                                                                                                                                                        | `landing: checks failed on <names>; its run has to end before they are run again`, or the line above                                                                         |
+| has failed checks after they were run again; or `LAND_RERUN: never`; or no workflow run of the commit failed (a check of another service); or the forge refuses to run them again  | `{ "result": "failed", "reason" }` with their names, and after a second failure the names of the first, exit 0                                                                 |                                                                                                                                                                              |
+| has checks still running                                                                                                                                                           | exit 75                                                                                                                                                                        | `landing: checks running`, or `landing: took in main, checks running again` when its newest commit is a merge                                                                |
+| is ready                                                                                                                                                                           | adds it (`enqueuePullRequest`) or merges it; exit 75. A forge that refuses is `failed` with what it said, or asked again while no checks are reported yet                      | `landing: in the merge queue, position 3, queued`; after a drop, `landing: in the merge queue again, position 3, queued, after it dropped the pull request once (<reason>)`  |
+| is ready and still the draft it was opened as                                                                                                                                      | takes it out of draft (`gh pr ready`) and adds or merges it in the same run. A refusal right after that is asked again. One that a person turned into a draft is not taken out | as the row above                                                                                                                                                             |
+| cannot be read for a moment (a call that failed, a 5xx answer)                                                                                                                     | exit 75                                                                                                                                                                        | `landing: the forge did not answer, asking again (...)`                                                                                                                      |
+| the forge limits this caller (a rate limit, on the read or on the add)                                                                                                             | exit 75; nothing is added and nothing counts as a drop                                                                                                                         | `landing: the forge is limiting requests (rate limit), asking again later`                                                                                                   |
+| no `gh`, no sign-in, no pull request's address, no queue on the target with `LAND_BY: queue`                                                                                       | exit 1 with a sentence that says what is wrong and what to do; the task fails, and `ofs retry` goes on from the pull request's state                                           |                                                                                                                                                                              |
 
 "In this visit" is everything from the first add the forge dates at or after
 `OFS_VISIT_STARTED_AT` ([execution.md](execution.md#a-command-stage)), less a minute for the two
@@ -1793,22 +1796,22 @@ land:
       retry: { intervalSeconds: 20, timeoutSeconds: 7200 }
 ```
 
-| Variable | Meaning |
-| --- | --- |
-| `LAND_CHECK` | The command that checks the combination, run by this machine's shell (`sh`, or `cmd.exe` on Windows) in a temporary worktree at the commit that would land. The worktree is new: a check that needs installed packages installs them. It does not see the landing's own settings (`LAND_*`, `MEND_*`, `PULL_REQUEST`, `OFS_OUTPUTS_FILE`), so it runs as it does anywhere else. Empty: see below |
-| `LAND_CHECK_TIMEOUT_SECONDS` | The check's bound, default 1800. At it the check is stopped with what it started and the landing is `failed`. The stage's `timeoutSeconds` has to be longer: where it is not, a landing with a `LAND_CHECK` ends as `failed` before it checks anything, naming both |
-| `LAND_RECHECK` | Off (empty) by default. A command that runs again what failed in `LAND_CHECK`, for a failed check to be looked into before anybody is asked ([below](#when-the-landing-check-fails)); a check stopped at its bound is then `broken`. It does not see the landing's settings either, but for two variables of its own. Without a `LAND_CHECK` it is not used |
-| `LAND_RECHECK_TIMEOUT_SECONDS` | The bound of each run of `LAND_RECHECK`, default the check's. One of them can run the whole suite, so it is no shorter than that takes. The check's bound and twice this one have to be shorter than the stage's `timeoutSeconds`, or the landing ends as `failed` before it checks anything, naming all three; a third run and any after it start only while one more bound fits |
-| `LAND_MOVED_CHECK` | Off (empty) by default. A short check that stands in for `LAND_CHECK` when that passed on an earlier tip in the same run and the base moved since ([below](#when-the-base-moves-during-a-landing)). Without a `LAND_CHECK` it is not used |
-| `LAND_MOVED_CHECK_TIMEOUT_SECONDS` | Its bound, default the check's. At it the short check is stopped and the full one decides |
-| `LAND_MOVED_MAX_TIMES`, `LAND_MOVED_MAX_COMMITS` | The full check runs again when the base moved more than this many times (default 3), or by more than this many commits (default 20), since it passed |
-| `LAND_MOVED_FULL_FILES` | Git pathspecs from the repository's root, separated by spaces (`*package.json` matches in every folder, `scripts/` a whole folder). The full check runs again when either side changed a file they match. Empty by default: no file does |
-| `LAND_BATCH` | How many changes that wait for the slot one check may cover ([below](#when-several-changes-wait)), default 1: each lands by itself. Without a `LAND_CHECK` it is not used |
-| `LAND_WAIT_STALE_SECONDS` | A landing that waits and has not looked for this long counts as gone, default 600. Longer than the time between two looks, also when every run slot is taken |
-| `LAND_BASE`, `LAND_REMOTE` | The base branch (the pull request's, else `main`) and the remote (`origin`) |
-| `LAND_TITLE`, `LAND_BODY` | The commit's message where there is no pull request to read; a factory may set them from its delivering stage's outputs |
-| `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the longest bound of the checks that are set plus 600. The age counts from the start of the holder's newest check of any kind, and anew when the base moved |
-| `PULL_REQUEST` | Optional. With `gh`, its title and body name the commit, and after the push it reads as merged, with a comment, or is closed with one |
+| Variable                                         | Meaning                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `LAND_CHECK`                                     | The command that checks the combination, run by this machine's shell (`sh`, or `cmd.exe` on Windows) in a temporary worktree at the commit that would land. The worktree is new: a check that needs installed packages installs them. It does not see the landing's own settings (`LAND_*`, `MEND_*`, `PULL_REQUEST`, `OFS_OUTPUTS_FILE`), so it runs as it does anywhere else. Empty: see below |
+| `LAND_CHECK_TIMEOUT_SECONDS`                     | The check's bound, default 1800. At it the check is stopped with what it started and the landing is `failed`. The stage's `timeoutSeconds` has to be longer: where it is not, a landing with a `LAND_CHECK` ends as `failed` before it checks anything, naming both                                                                                                                              |
+| `LAND_RECHECK`                                   | Off (empty) by default. A command that runs again what failed in `LAND_CHECK`, for a failed check to be looked into before anybody is asked ([below](#when-the-landing-check-fails)); a check stopped at its bound is then `broken`. It does not see the landing's settings either, but for two variables of its own. Without a `LAND_CHECK` it is not used                                      |
+| `LAND_RECHECK_TIMEOUT_SECONDS`                   | The bound of each run of `LAND_RECHECK`, default the check's. One of them can run the whole suite, so it is no shorter than that takes. The check's bound and twice this one have to be shorter than the stage's `timeoutSeconds`, or the landing ends as `failed` before it checks anything, naming all three; a third run and any after it start only while one more bound fits                |
+| `LAND_MOVED_CHECK`                               | Off (empty) by default. A short check that stands in for `LAND_CHECK` when that passed on an earlier tip in the same run and the base moved since ([below](#when-the-base-moves-during-a-landing)). Without a `LAND_CHECK` it is not used                                                                                                                                                        |
+| `LAND_MOVED_CHECK_TIMEOUT_SECONDS`               | Its bound, default the check's. At it the short check is stopped and the full one decides                                                                                                                                                                                                                                                                                                        |
+| `LAND_MOVED_MAX_TIMES`, `LAND_MOVED_MAX_COMMITS` | The full check runs again when the base moved more than this many times (default 3), or by more than this many commits (default 20), since it passed                                                                                                                                                                                                                                             |
+| `LAND_MOVED_FULL_FILES`                          | Git pathspecs from the repository's root, separated by spaces (`*package.json` matches in every folder, `scripts/` a whole folder). The full check runs again when either side changed a file they match. Empty by default: no file does                                                                                                                                                         |
+| `LAND_BATCH`                                     | How many changes that wait for the slot one check may cover ([below](#when-several-changes-wait)), default 1: each lands by itself. Without a `LAND_CHECK` it is not used                                                                                                                                                                                                                        |
+| `LAND_WAIT_STALE_SECONDS`                        | A landing that waits and has not looked for this long counts as gone, default 600. Longer than the time between two looks, also when every run slot is taken                                                                                                                                                                                                                                     |
+| `LAND_BASE`, `LAND_REMOTE`                       | The base branch (the pull request's, else `main`) and the remote (`origin`)                                                                                                                                                                                                                                                                                                                      |
+| `LAND_TITLE`, `LAND_BODY`                        | The commit's message where there is no pull request to read; a factory may set them from its delivering stage's outputs                                                                                                                                                                                                                                                                          |
+| `LAND_SLOT_STALE_SECONDS`                        | The age at which a held slot is taken over, default the longest bound of the checks that are set plus 600. The age counts from the start of the holder's newest check of any kind, and anew when the base moved                                                                                                                                                                                  |
+| `PULL_REQUEST`                                   | Optional. With `gh`, its title and body name the commit, and after the push it reads as merged, with a comment, or is closed with one                                                                                                                                                                                                                                                            |
 
 **The stage's settings for a check.** The check runs inside the stage's command, so the
 stage's `timeoutSeconds` has to be longer than `LAND_CHECK_TIMEOUT_SECONDS` (plus the fetch and
@@ -1832,36 +1835,36 @@ the commit is on the base, and there is no check of the forge to run again.
 
 **One run is one landing attempt**, decided by git and by nothing a model said:
 
-| What the run finds | What it does | The task says (`waiting`) |
-| --- | --- | --- |
-| the pull request has merged, by a person | `{ "result": "merged", "commit" }` | |
-| `gh` is on the `PATH` and does not read the pull request (no answer, no sign-in) | exit 75: without the read the base and the pull request's state are not known, so nothing is landed | `landing: gh could not read the pull request, asking again` |
-| `gh` is not on the `PATH` | lands with git alone on `LAND_BASE` (default `main`); the outputs carry `note: the pull request was left open: gh is not on the PATH` | |
-| the checkout's own git configuration (`--local`, `--worktree`) sets a merge driver or a filter | exit 1 with a sentence: each is a program git would start, and an agent can write that configuration (as the delivery's sync, decision 410) | |
-| `LAND_CHECK` is set and `LAND_CHECK_TIMEOUT_SECONDS` is not smaller than the stage's `timeoutSeconds` | `{ "result": "failed", "reason" }` that names both numbers, before the slot, the forge or the check | |
-| another landing holds the slot | exit 75; it never waits inside the run. The slot is read before the forge is asked anything, so a pull request a person merged meanwhile is seen when the slot is free | `landing: another change is landing (task <id>)` |
-| a batch of another task's landing put this change on the base, or a run of this task's own landing that was stopped right after its push | before the slot is read: tells the pull request as below, if its comment is not there yet, and answers `{ "result": "merged", "commit", "checked" }` with what that landing checked (823). Only a change with a receipt, which a landing writes before its push, costs a fetch here | |
-| a [mend task](#when-the-target-branch-is-red) waits for the slot, and this is no mend task | exit 75, also when the slot is free | `landing: a task that mends the base goes first (task <id>)` |
-| the slot is this task's own, from before a restart, and its process is gone (or, on macOS and Linux, the process with that id started after the slot was taken) | takes it over as below and goes on | |
-| the slot is this task's own and its process is still there: a killed runner's landing in the seconds it is given to end, or on Windows one that goes on | exit 75 | `landing: this change's landing from before a restart is still ending, asking again` |
-| the slot's holder is not running any more, or the slot is older than its bound | takes it over, removes its worktree, and ends the check that landing left running when the process is shown to be that check; otherwise leaves the process alone and says so in `note` | |
-| the base cannot be fetched | exit 75 | `landing: <base> could not be fetched from <remote>, asking again` |
-| the commit this branch's landing pushed is on the base already, and that was not seen before the slot (no receipt, or the base could not be fetched then) | `{ "result": "merged", "commit" }` with that commit; nothing is pushed. The pull request gets its comment if that is not there yet | |
-| the pull request was closed, and not by this landing | exit 1 with a sentence | |
-| a landing of this task that was stopped left the pull request's branch at a commit that did not land, and the branch cannot be put back; or the same after a push to the base that was refused | exit 75 | `landing: <remote> did not take the pull request's branch back to the commit it held, asking again` |
-| the pull request's branch on the remote is at a commit that the task's branch does not hold | `{ "result": "behind", "reason" }`: somebody pushed there. Nothing is pushed over it | |
-| the remote does not say where that branch is | exit 75 | `landing: <remote> did not say where the pull request's branch is, asking again` |
-| the branch and the base's tip do not merge | `{ "result": "behind", "reason" }`: the delivery takes the base in, as for the queue | |
-| the base holds everything of the branch already | `{ "result": "merged", "commit": "<the base's tip>", "note" }`; nothing is pushed | |
-| `LAND_CHECK` is empty and the branch holds the base's tip | no check runs: the commit's tree is the branch's own, which the delivery's check ran on. `checked` in the outputs says so | |
-| `LAND_CHECK` is empty and the base moved since | `{ "result": "behind", "reason" }`: there is nothing to check the combination with, so the delivery's sync takes the base in and its checks run (816) | |
-| `LAND_CHECK` is set | runs it on the combination, whether the base moved since the delivery or not. When the base moves during the landing itself, see [below](#when-the-base-moves-during-a-landing) | |
-| the check fails, cannot be started, or passes its bound | `{ "result": "failed", "reason" }` with the end of its output (standard output and standard error in the order they were written, through one file beside the worktree; on Windows read from two pipes, so the end can be the end of either), at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue. With `LAND_RECHECK` a check that ran is looked into first ([below](#when-the-landing-check-fails)) | |
-| `LAND_RECHECK` is set, and less than 15 minutes ago this same commit of the branch met this same tip of the base and the tip failed the check too | exit 75; nothing is run | `landing: <base> at <commit> fails the check too, without this change; trying again later` |
-| the remote refuses the push and the base has moved | keeps the slot and goes round again from the read of the pull request, on the new tip ([below](#when-the-base-moves-during-a-landing)). The base is never forced; the pull request's branch is put back first | |
-| the same, and the stage's limit has no room for the next check at its bound and 300 seconds more | exit 75; the next run starts with the full check | `landing: <base> moved while the change was checked, landing again` |
-| the remote refuses the push and the base has not moved | `{ "result": "failed", "reason" }`: the remote's rules do not allow a direct landing, what to change, and the remote's own words, or git's where it sent none | |
-| the remote takes the push | when there is a pull request and `gh` reads it: waits a few seconds for the forge to show it as merged and adds a comment naming the commit, the checks that ran, the tip each ran on and how often the base moved; one that is still open is closed with that comment, and one that `gh` does not close because it has merged by then gets the comment only. `{ "result": "merged", "commit", "checked" }`. A pull request that could not be told or closed is a `note` in the outputs, never a failed landing. After a `LAND_CHECK` the `note` also holds the end of what the check printed, cut as for a failed one | |
+| What the run finds                                                                                                                                                                             | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | The task says (`waiting`)                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| the pull request has merged, by a person                                                                                                                                                       | `{ "result": "merged", "commit" }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |                                                                                                     |
+| `gh` is on the `PATH` and does not read the pull request (no answer, no sign-in)                                                                                                               | exit 75: without the read the base and the pull request's state are not known, so nothing is landed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `landing: gh could not read the pull request, asking again`                                         |
+| `gh` is not on the `PATH`                                                                                                                                                                      | lands with git alone on `LAND_BASE` (default `main`); the outputs carry `note: the pull request was left open: gh is not on the PATH`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |                                                                                                     |
+| the checkout's own git configuration (`--local`, `--worktree`) sets a merge driver or a filter                                                                                                 | exit 1 with a sentence: each is a program git would start, and an agent can write that configuration (as the delivery's sync, decision 410)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |                                                                                                     |
+| `LAND_CHECK` is set and `LAND_CHECK_TIMEOUT_SECONDS` is not smaller than the stage's `timeoutSeconds`                                                                                          | `{ "result": "failed", "reason" }` that names both numbers, before the slot, the forge or the check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |                                                                                                     |
+| another landing holds the slot                                                                                                                                                                 | exit 75; it never waits inside the run. The slot is read before the forge is asked anything, so a pull request a person merged meanwhile is seen when the slot is free                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `landing: another change is landing (task <id>)`                                                    |
+| a batch of another task's landing put this change on the base, or a run of this task's own landing that was stopped right after its push                                                       | before the slot is read: tells the pull request as below, if its comment is not there yet, and answers `{ "result": "merged", "commit", "checked" }` with what that landing checked (823). Only a change with a receipt, which a landing writes before its push, costs a fetch here                                                                                                                                                                                                                                                                                                                                    |                                                                                                     |
+| a [mend task](#when-the-target-branch-is-red) waits for the slot, and this is no mend task                                                                                                     | exit 75, also when the slot is free                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `landing: a task that mends the base goes first (task <id>)`                                        |
+| the slot is this task's own, from before a restart, and its process is gone (or, on macOS and Linux, the process with that id started after the slot was taken)                                | takes it over as below and goes on                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |                                                                                                     |
+| the slot is this task's own and its process is still there: a killed runner's landing in the seconds it is given to end, or on Windows one that goes on                                        | exit 75                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `landing: this change's landing from before a restart is still ending, asking again`                |
+| the slot's holder is not running any more, or the slot is older than its bound                                                                                                                 | takes it over, removes its worktree, and ends the check that landing left running when the process is shown to be that check; otherwise leaves the process alone and says so in `note`                                                                                                                                                                                                                                                                                                                                                                                                                                 |                                                                                                     |
+| the base cannot be fetched                                                                                                                                                                     | exit 75                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `landing: <base> could not be fetched from <remote>, asking again`                                  |
+| the commit this branch's landing pushed is on the base already, and that was not seen before the slot (no receipt, or the base could not be fetched then)                                      | `{ "result": "merged", "commit" }` with that commit; nothing is pushed. The pull request gets its comment if that is not there yet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |                                                                                                     |
+| the pull request was closed, and not by this landing                                                                                                                                           | exit 1 with a sentence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |                                                                                                     |
+| a landing of this task that was stopped left the pull request's branch at a commit that did not land, and the branch cannot be put back; or the same after a push to the base that was refused | exit 75                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `landing: <remote> did not take the pull request's branch back to the commit it held, asking again` |
+| the pull request's branch on the remote is at a commit that the task's branch does not hold                                                                                                    | `{ "result": "behind", "reason" }`: somebody pushed there. Nothing is pushed over it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |                                                                                                     |
+| the remote does not say where that branch is                                                                                                                                                   | exit 75                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `landing: <remote> did not say where the pull request's branch is, asking again`                    |
+| the branch and the base's tip do not merge                                                                                                                                                     | `{ "result": "behind", "reason" }`: the delivery takes the base in, as for the queue                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |                                                                                                     |
+| the base holds everything of the branch already                                                                                                                                                | `{ "result": "merged", "commit": "<the base's tip>", "note" }`; nothing is pushed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |                                                                                                     |
+| `LAND_CHECK` is empty and the branch holds the base's tip                                                                                                                                      | no check runs: the commit's tree is the branch's own, which the delivery's check ran on. `checked` in the outputs says so                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |                                                                                                     |
+| `LAND_CHECK` is empty and the base moved since                                                                                                                                                 | `{ "result": "behind", "reason" }`: there is nothing to check the combination with, so the delivery's sync takes the base in and its checks run (816)                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |                                                                                                     |
+| `LAND_CHECK` is set                                                                                                                                                                            | runs it on the combination, whether the base moved since the delivery or not. When the base moves during the landing itself, see [below](#when-the-base-moves-during-a-landing)                                                                                                                                                                                                                                                                                                                                                                                                                                        |                                                                                                     |
+| the check fails, cannot be started, or passes its bound                                                                                                                                        | `{ "result": "failed", "reason" }` with the end of its output (standard output and standard error in the order they were written, through one file beside the worktree; on Windows read from two pipes, so the end can be the end of either), at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue. With `LAND_RECHECK` a check that ran is looked into first ([below](#when-the-landing-check-fails))                                                                                                                                           |                                                                                                     |
+| `LAND_RECHECK` is set, and less than 15 minutes ago this same commit of the branch met this same tip of the base and the tip failed the check too                                              | exit 75; nothing is run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `landing: <base> at <commit> fails the check too, without this change; trying again later`          |
+| the remote refuses the push and the base has moved                                                                                                                                             | keeps the slot and goes round again from the read of the pull request, on the new tip ([below](#when-the-base-moves-during-a-landing)). The base is never forced; the pull request's branch is put back first                                                                                                                                                                                                                                                                                                                                                                                                          |                                                                                                     |
+| the same, and the stage's limit has no room for the next check at its bound and 300 seconds more                                                                                               | exit 75; the next run starts with the full check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `landing: <base> moved while the change was checked, landing again`                                 |
+| the remote refuses the push and the base has not moved                                                                                                                                         | `{ "result": "failed", "reason" }`: the remote's rules do not allow a direct landing, what to change, and the remote's own words, or git's where it sent none                                                                                                                                                                                                                                                                                                                                                                                                                                                          |                                                                                                     |
+| the remote takes the push                                                                                                                                                                      | when there is a pull request and `gh` reads it: waits a few seconds for the forge to show it as merged and adds a comment naming the commit, the checks that ran, the tip each ran on and how often the base moved; one that is still open is closed with that comment, and one that `gh` does not close because it has merged by then gets the comment only. `{ "result": "merged", "commit", "checked" }`. A pull request that could not be told or closed is a `note` in the outputs, never a failed landing. After a `LAND_CHECK` the `note` also holds the end of what the check printed, cut as for a failed one |                                                                                                     |
 
 **When a git command fails** and the landing cannot go on, the task fails with a sentence that names
 the step, and behind it what git said: `git could not read the task's branch; run ofs retry; git said:
@@ -1982,12 +1985,12 @@ full check that passed**, put to the new combination: files that git ignores (in
 built output) are still there, and everything else is as in the commit. What the build made is of the older
 combination, so a command that needs it builds it again.
 
-| Variable | Meaning |
-| --- | --- |
-| `LAND_MOVED_FROM` | The tip that the full check passed on |
-| `LAND_MOVED_TO` | The base's tip now, the parent of the commit in the worktree |
-| `LAND_MOVED_CHANGE` | The change's own commit: the head of the task's branch. Of a batch the head of each branch, in order, with spaces between |
-| `LAND_MOVED_FILES` | A JSON file, `{ "base": [...], "change": [...] }`: the paths that the base's new commits changed, and those that the change does, or all the changes of a batch. A rename is both of its names |
+| Variable            | Meaning                                                                                                                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LAND_MOVED_FROM`   | The tip that the full check passed on                                                                                                                                                          |
+| `LAND_MOVED_TO`     | The base's tip now, the parent of the commit in the worktree                                                                                                                                   |
+| `LAND_MOVED_CHANGE` | The change's own commit: the head of the task's branch. Of a batch the head of each branch, in order, with spaces between                                                                      |
+| `LAND_MOVED_FILES`  | A JSON file, `{ "base": [...], "change": [...] }`: the paths that the base's new commits changed, and those that the change does, or all the changes of a batch. A rename is both of its names |
 
 **The net under it.** After a landing on the short check the watch on the base
 ([below](#when-the-target-branch-is-red)) judges the commit by the forge's full checks, as after every
@@ -2051,11 +2054,11 @@ until a check passes or its own change, which is in front, is alone. Each is a w
 combinations that failed are kept for a day in the slot's folder (`failed.json`), by their files and
 the command, and the next landing halves such a one at once.
 
-| The run finds | What it does | The task says (`waiting`) |
-| --- | --- | --- |
+| The run finds                                                                             | What it does                            | The task says (`waiting`)                                                       |
+| ----------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------- |
 | the check of several changes failed, and the stage's limit has no room for the next check | exit 75; the next run starts with fewer | `landing: the check of <n> changes together failed, landing fewer of them next` |
-| a change went away or has a new commit, and there is no room for another check | exit 75 | `landing: a change of the batch went away while it was checked, landing again` |
-| a mend task began to wait since the check started, and another full check is needed | exit 75; the mend task takes the slot | `landing: a task that mends the base goes first (task <id>)` |
+| a change went away or has a new commit, and there is no room for another check            | exit 75                                 | `landing: a change of the batch went away while it was checked, landing again`  |
+| a mend task began to wait since the check started, and another full check is needed       | exit 75; the mend task takes the slot   | `landing: a task that mends the base goes first (task <id>)`                    |
 
 **A task that ends has to leave the line.** The landing cannot see that a task was cancelled. A step at
 the [task's end](execution.md#steps-that-run-when-the-task-ends-x-ofsfinally) removes its record:
@@ -2096,7 +2099,7 @@ breaks it (826, D-two-runs-landing-1). In this order, for one change and for a b
    The parts of the check that had not run follow (`rest`), and the commit lands.
 2. **On the base's tip.** It fails there too: the base is broken. Nothing is pushed, and the landing
    exits 75 with `landing: <base> at <commit> fails the check too, without this change; trying again
-   later`. For 15 minutes the looks that follow run nothing while the branch and the base stay where
+later`. For 15 minutes the looks that follow run nothing while the branch and the base stay where
    they are, also those of the changes that were to land with it, and give the slot back at once: a
    task that mends the base needs it.
 3. **On the commits of the batch**, by halves: they build on each other, so four runs find the first
@@ -2113,12 +2116,12 @@ breaks it (826, D-two-runs-landing-1). In this order, for one change and for a b
 characters. When the branch does not hold the base's tip, `start` tells the implementer how to take
 it in first. The factory routes it to the stage that implements.
 
-| `LAND_RECHECK_ON` | What the command runs, in the worktree it is started in |
-| --- | --- |
-| `change` | what failed, alone, on the commit it failed on. Exit 0: it was flaky, and a line `flaky: ...` names it. Exit 90: it cannot be run without the whole check |
-| `base` | what failed, alone, on the base's tip |
-| `part` | what failed, alone, on another commit, with some of the changes |
-| `rest` | the parts of the check that come after what failed |
+| `LAND_RECHECK_ON` | What the command runs, in the worktree it is started in                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `change`          | what failed, alone, on the commit it failed on. Exit 0: it was flaky, and a line `flaky: ...` names it. Exit 90: it cannot be run without the whole check |
+| `base`            | what failed, alone, on the base's tip                                                                                                                     |
+| `part`            | what failed, alone, on another commit, with some of the changes                                                                                           |
+| `rest`            | the parts of the check that come after what failed                                                                                                        |
 
 `LAND_RECHECK_OUTPUT` is the file with the whole output of the run that failed: the check's, or that of
 a `rest`. All runs use the check's worktree, put to another commit in between. What git ignores
@@ -2159,13 +2162,13 @@ A person is asked when the visits of
 
 **What it costs**, in whole checks:
 
-| What failed | Whole checks |
-| --- | --- |
-| a flaky test, one change that breaks it, or several of them | 1 |
-| the landing's own change | 1, and 1 for the others in the next landing |
-| a change that breaks it only together with another | 1, and 1 when it comes again |
-| the base | 1, and 1 when it is mended |
-| what cannot be run alone | up to 5 in one landing of 16 |
+| What failed                                                 | Whole checks                                |
+| ----------------------------------------------------------- | ------------------------------------------- |
+| a flaky test, one change that breaks it, or several of them | 1                                           |
+| the landing's own change                                    | 1, and 1 for the others in the next landing |
+| a change that breaks it only together with another          | 1, and 1 when it comes again                |
+| the base                                                    | 1, and 1 when it is mended                  |
+| what cannot be run alone                                    | up to 5 in one landing of 16                |
 
 **This factory's recheck** is [`factory/land/recheck.mjs`](../factory/land/recheck.mjs). Its check
 ends in `npm run check`, a chain that stops at its first failure, so it reads from the output which part
@@ -2223,10 +2226,10 @@ not answer fails the poll, which is tried again at its next due time (870).
    commit before, side by side on the system it failed on. The landing is the one from which on it fails.
 3. **What to do**, by which test or step failed:
 
-| What failed | What happens |
-| --- | --- |
-| Main does not build or start, a test of the group `data`, or one of the group `protection`; twice on main, and not on the commit before the landing | `revert`: the landing's revert goes to `deliver` and lands. Nobody is asked, and no review reads it |
-| Anything else, and those above when one of the conditions does not hold or the revert conflicts | `fix`: the change stays. An implementer gets the landing and the errors, and the repair is reviewed and lands like any change |
+| What failed                                                                                                                                         | What happens                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Main does not build or start, a test of the group `data`, or one of the group `protection`; twice on main, and not on the commit before the landing | `revert`: the landing's revert goes to `deliver` and lands. Nobody is asked, and no review reads it                           |
+| Anything else, and those above when one of the conditions does not hold or the revert conflicts                                                     | `fix`: the change stays. An implementer gets the landing and the errors, and the repair is reviewed and lands like any change |
 
 The group of a test file is the one it [names](quality.md#a-test-file-names-its-group), as the red commit
 has it. One that names none is ordinary.

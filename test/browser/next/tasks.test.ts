@@ -23,30 +23,19 @@ const AXE = readFileSync(
 
 const { on } = servedShell();
 
-/** Written out here and not read from the app, so a state that is lost there is missed here. */
+/** The fullest, the longest and the empty states, and those drawn in a way of their own. The page's own tests open the others. */
 const STATES: [state: string, words: RegExp][] = [
   ["one-of-each", /checkout-limits/],
   ["no-task", /No tasks on this machine yet/],
-  ["no-task-no-runner", /Runner not running · a task waits/],
   ["failed", /Failed at Security check/],
-  ["blocked", /Needs a decision/],
-  ["slowest", /Slowest/],
   ["none-in-tab", /No task has failed\./],
-  ["no-match", /No task matches the search and the filters\./],
-  ["chosen", /Only the 2 tasks a link chose are listed\./],
-  ["runner-stopped", /Paused/],
   ["five-thousand", /task-5000/],
   ["long-names", /sent back 2,000×/],
-  ["fields-absent", /Limit the items of one checkout/],
   ["complete", /By the factory\s*2/],
   ["guarantees", /Guarantee broke/],
   ["by-hand", /Finished by hand ·\s*4f1c2d9/],
   ["board", /waits for a free slot/],
-  ["board-blocked", /Needs a decision/],
   ["board-none", /Empty stages fold to a strip\./],
-  ["board-finished", /More in the list/],
-  ["board-lost-stage", /Translate/],
-  ["board-no-blueprint", /The blueprint cannot be read\./],
   ["board-crowded", /task-240/],
   ["board-long-names", /sent back 2,000×/],
   ["every-moment", /Weekly sales by mail/],

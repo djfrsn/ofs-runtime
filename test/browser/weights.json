@@ -31,8 +31,6 @@
   "test/browser/next/runner-act.test.ts": 17,
   "test/browser/next/scorers-label.test.ts": 3,
   "test/browser/next/scorers-new.test.ts": 2,
-  "test/browser/next/sections-dark-second.test.ts": 74,
-  "test/browser/next/sections-dark.test.ts": 74,
   "test/browser/next/sections-moves.test.ts": 63,
   "test/browser/next/sections-second.test.ts": 59,
   "test/browser/next/sections.test.ts": 60,

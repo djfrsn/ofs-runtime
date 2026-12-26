@@ -21,21 +21,21 @@ CI runs the gate (`.github/workflows/ci.yml`) on pull requests, in the merge que
 run side by side. It is the same work as `npm run check`, cut so that no runner waits for
 another (decisions 570 to 575).
 
-| Job | Runs | Where |
-| --- | --- | --- |
-| `linux-checks` | Types, format, pins and the floor | One Linux runner |
-| `linux-app-tests` | The page's tests with coverage | Two Linux runners |
-| `linux-app` | The rest of the app package's check, `check:app`, and the two runners' coverage as one against the page's floor | One Linux runner |
-| `linux-tests` | The root tests with coverage | Three Linux runners |
-| `linux-report` | The time of the three runners' tests as one, and their coverage as one against the floor | One Linux runner |
-| **`test`** | Nothing itself: it fails unless the five above succeeded | Required check |
-| `windows-checks` | Types, format, pins, the floor and the build | One Windows runner |
-| `windows-app-tests` | The page's tests with coverage | Two Windows runners |
-| `windows-app` | The rest of the app package's check, `check:app`, and the two runners' coverage as one against the page's floor | One Windows runner |
-| `windows-tests` | The root tests | Six Windows runners |
-| `windows-report` | The time of the six runners' tests as one | One Linux runner |
-| **`test-windows`** | Nothing itself: it fails unless the five above succeeded | Required check |
-| `job-times` | On main only, after the rest: warns of the jobs close to their ceiling ([below](#time-is-pinned)) | One Linux runner |
+| Job                 | Runs                                                                                                            | Where               |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `linux-checks`      | Types, format, pins and the floor                                                                               | One Linux runner    |
+| `linux-app-tests`   | The page's tests with coverage                                                                                  | Two Linux runners   |
+| `linux-app`         | The rest of the app package's check, `check:app`, and the two runners' coverage as one against the page's floor | One Linux runner    |
+| `linux-tests`       | The root tests with coverage                                                                                    | Three Linux runners |
+| `linux-report`      | The time of the three runners' tests as one, and their coverage as one against the floor                        | One Linux runner    |
+| **`test`**          | Nothing itself: it fails unless the five above succeeded                                                        | Required check      |
+| `windows-checks`    | Types, format, pins, the floor and the build                                                                    | One Windows runner  |
+| `windows-app-tests` | The page's tests with coverage                                                                                  | Two Windows runners |
+| `windows-app`       | The rest of the app package's check, `check:app`, and the two runners' coverage as one against the page's floor | One Windows runner  |
+| `windows-tests`     | The root tests                                                                                                  | Six Windows runners |
+| `windows-report`    | The time of the six runners' tests as one                                                                       | One Linux runner    |
+| **`test-windows`**  | Nothing itself: it fails unless the five above succeeded                                                        | Required check      |
+| `job-times`         | On main only, after the rest: warns of the jobs close to their ceiling ([below](#time-is-pinned))               | One Linux runner    |
 
 **The required checks only gather.** `test` and `test-windows` are the names the repository's
 rules require, and each has one step: every job it needs must have ended as a success. A part that
@@ -106,10 +106,12 @@ is in [delivery.md](delivery.md#after-the-merge). The pull request of a task of 
 The Chromium suite (`test/browser/`, `npm run test:browser`) runs on main only, in the job
 `browser-tests` of `ci.yml`. The owner decided on 2026-12-23 that no landing waits for it: it took 20 to
 24 minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
-queue in a day. A change of a page runs that page's browser tests before its review all the same, on the
-factory's machine: a file of `test/browser/next/` belongs to the page it is named after, and to
-those that `ALSO` in `quality/moved-tests.ts` names. A file that is of no single page is said to be
-so in `test/quality/checkpoint.test.ts`, which fails for one that is neither.
+queue in a day. Before its review a change runs, on the
+factory's machine, only the browser tests it adds or edits and one short test of each page it touches
+(`test/browser/next/opens.test.ts`: the page opens, answers its first action, fits a wide window and a
+phone, and axe finds nothing in light or dark). It took about two seconds a page on 2026-12-26; all the
+tests of the task's page took 17 minutes one after another. A change of what the pages share runs the
+short test of all of them. `test/quality/checkpoint.test.ts` fails for a page without a row there.
 
 One part of it is held before the merge for every change: the suite's lists of what the workbench
 must draw (`test/browser/next/sections-*.ts`) name the same sections and states as the workbench, in
@@ -125,8 +127,10 @@ installs system dependencies and any missing binaries.
 minutes: 1,485 tests, each a visit of a page of about 0.9 seconds on a runner, spread over
 loading, drawing, a picture and axe with no part that stood out, so only doing visits side by
 side made it shorter. The `browser-tests` job is a matrix of four runners (`--shard=1/4` to
-`4/4`). Each runs its files one at a time, as the one runner did, so the tests of the clipboard,
-of focus and of measured latency meet nothing new. The files are not dealt by Vitest's hash of
+`4/4`). Each runs its files side by side,
+one for every two processors and four at most, as a developer's machine does; the few that use the
+clipboard, hold measured time against a limit or record in real time run after them, one at a time
+(`ALONE` in `vitest.browser.config.ts`). The files are not dealt by Vitest's hash of
 their paths, which gave one runner a third of the suite's time: `test/browser/shards.ts` deals
 them by what each took on CI, the longest first, each to the runner with the least so far. The
 times are in `test/browser/weights.json`; a file that is not in it counts as a middling one, so a
@@ -142,11 +146,9 @@ node quality/time.ts weights reports/<run>/vitest-report.json
 (`node quality/time.ts merge`), prints its time as one suite, keeps it as
 `vitest-report-browser`, and fails when a runner failed or was ended at its ceiling. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
 --shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
-checks (`sections.test.ts`, `sections-dark.test.ts` and `sections-moves.test.ts` were one file
-of 300 seconds), and one that makes the same check of every section is split by the sections: the
-check in light is in `sections.test.ts` and `sections-second.test.ts`, the one in dark in
-`sections-dark.test.ts` and `sections-dark-second.test.ts`, half of the list each
-(851, 610).
+checks (`sections.test.ts` and `sections-moves.test.ts`), and one that makes the same check of
+every section by the sections (`sections.test.ts` and `sections-second.test.ts`, half of the list
+each).
 
 #### A red browser suite starts a task
 
@@ -156,14 +158,14 @@ repair that names the landing and the test
 
 ## What it checks
 
-| Part | Command | What fails it |
-| --- | --- | --- |
-| Types | `npm run typecheck` | Any compiler error under `strict` and `noUncheckedIndexedAccess` |
-| Format | `npm run format:check` | A file the formatter (Biome) would change. `npm run format` fixes it |
-| Pins | `npm run pins` | A new finding of the linter, the stricter compiler flags or the unused-code check; a new comment that switches a check off; a new type assertion; a pin that is higher than the code |
-| Tests and coverage | `npm run test:coverage` | A failing test, or coverage of `src` under the floor: 90% of lines, statements and functions, 80% of branches |
-| The floor | `npm run test:floor` | A gate that accepts a fixture it exists to reject, or rejects it for another reason |
-| The page's package | `npm run check:app` | Any finding at all in [`app/`](../app): it has its own gate and nothing pinned |
+| Part               | Command                 | What fails it                                                                                                                                                                        |
+| ------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Types              | `npm run typecheck`     | Any compiler error under `strict` and `noUncheckedIndexedAccess`                                                                                                                     |
+| Format             | `npm run format:check`  | A file the formatter (Biome) would change. `npm run format` fixes it                                                                                                                 |
+| Pins               | `npm run pins`          | A new finding of the linter, the stricter compiler flags or the unused-code check; a new comment that switches a check off; a new type assertion; a pin that is higher than the code |
+| Tests and coverage | `npm run test:coverage` | A failing test, or coverage of `src` under the floor: 90% of lines, statements and functions, 80% of branches                                                                        |
+| The floor          | `npm run test:floor`    | A gate that accepts a fixture it exists to reject, or rejects it for another reason                                                                                                  |
+| The page's package | `npm run check:app`     | Any finding at all in [`app/`](../app): it has its own gate and nothing pinned                                                                                                       |
 
 The startup check is part of the tests: see [How long a command takes to start](#how-long-a-command-takes-to-start).
 
@@ -189,11 +191,11 @@ for a whole file:
 // @module-tag data
 ```
 
-| Group | What the test guards |
-| --- | --- |
-| `data` | A store, a log or a saved file of a user could be lost or misread |
-| `protection` | What an agent may do, who decides, what may land, secrets |
-| `ordinary` | Everything else |
+| Group        | What the test guards                                              |
+| ------------ | ----------------------------------------------------------------- |
+| `data`       | A store, a log or a saved file of a user could be lost or misread |
+| `protection` | What an agent may do, who decides, what may land, secrets         |
+| `ordinary`   | Everything else                                                   |
 
 - **A new test file without a group is refused** by `npm run checkpoint`. It looks at the test files
   the branch adds, since `OFS_TASK_BASE` or, when that is not set, since the branch left
@@ -258,7 +260,7 @@ machine and on a loaded CI runner, which a wall-clock limit is not (374).
   `src/`, the packages, and by name some files that only some commands need, such as the executor
   and the client that talks to an agent. An area that is not on a command's line fails the test,
   which names the command and the area (`ofs tasks loads harness/acp-client, which it did not
-  before`). A new file of an area the command loads already changes nothing, so two changes that
+before`). A new file of an area the command loads already changes nothing, so two changes that
   each add a file do not meet in this test (1088).
 - The total of each is held loosely besides, as a share of the number of files `src/` has: half as
   many for a command that reads the machine's state, three quarters for `validate` and `resolve`,
@@ -332,24 +334,24 @@ file and rule, how many findings that file may keep.
 There is one pin file for each part of the repository, so that work on one part does not touch
 the pins of another:
 
-| File | Covers |
-| --- | --- |
+| File                        | Covers                                            |
+| --------------------------- | ------------------------------------------------- |
 | `quality/pins/runtime.json` | `src/` except `src/ui/`, `scripts/` and `stress/` |
-| `quality/pins/tests.json` | `test/` except `test/ui/` and `test/browser/` |
-| `quality/pins/ui.json` | `src/ui/`, `test/ui/`, `test/browser/` |
+| `quality/pins/tests.json`   | `test/` except `test/ui/` and `test/browser/`     |
+| `quality/pins/ui.json`      | `src/ui/`, `test/ui/`, `test/browser/`            |
 
 Two more files there pin other numbers: `time.json`, the ceilings of CI's jobs ([Time is pinned](#time-is-pinned)), and
 `launches.json` ([Launches are pinned](#launches-are-pinned)).
 
 The checks behind the pins, each of which can be run alone (`node quality/ratchet.ts check lint`):
 
-| Check | Counts |
-| --- | --- |
-| `lint` | Errors of the linter, by rule |
-| `lint-types` | Errors of the type-aware pass, by rule |
-| `types` | Errors of the compiler under the stricter flags, by error code |
-| `unused` | Unused files, exports, exported types and dependencies |
-| `escapes` | Comments that switch a check off (`oxlint-disable`, `@ts-expect-error` and the like). None existed when the gate was made, so none is pinned |
+| Check        | Counts                                                                                                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint`       | Errors of the linter, by rule                                                                                                                                                                           |
+| `lint-types` | Errors of the type-aware pass, by rule                                                                                                                                                                  |
+| `types`      | Errors of the compiler under the stricter flags, by error code                                                                                                                                          |
+| `unused`     | Unused files, exports, exported types and dependencies                                                                                                                                                  |
+| `escapes`    | Comments that switch a check off (`oxlint-disable`, `@ts-expect-error` and the like). None existed when the gate was made, so none is pinned                                                            |
 | `assertions` | Every type assertion, with or without a `SAFETY:` comment. The linter accepts an assertion that has the comment; this count does not fall when a comment is written, only when the assertion is removed |
 
 ## Time is pinned
@@ -394,7 +396,12 @@ suites were spread over runners, and `linux-app-tests`, `linux-app`, `windows-ap
   repository copies the template: see [When a test starts a process](#when-a-test-starts-a-process).
 - A browser file that loads the page for each case can load it once for several, and a file that
   starts its own server can share one with its neighbours. A state that is only read is read in
-  light and in dark on one visit (`inEachScheme`, `test/browser/next/support.ts`).
+  light and in dark on one visit (`inEachScheme`, `test/browser/next/support.ts`), and where the
+  narrow window matters, in that too (`inEachLook`).
+- The browser reads the look of a page's fullest, longest and empty states, and of a state that is
+  drawn in a way of its own. Every other state is opened by the page's own test in `app/`, which says
+  what it says. A new state gets a row in the browser's list only when its layout is new, and a new
+  behaviour gets a browser test only when it needs a real browser.
 
 To see where a local run's time went:
 
@@ -498,8 +505,7 @@ set the speed. So:
   programs, or split in two, so that another worker or runner can take a part.
 - A test that starts the built CLI takes it from `useBuiltCli` (`test/helpers/built-cli.ts`). At
   least one test of each behaviour runs `modules`, the entry as it ships. The others may run
-  `quick`: the same sources in one file, which starts sooner, and a look every 20 ms in place of
-  500. What a test only needs to be there first (a factory registered, a task queued) `prepare`
+  `quick`: the same sources in one file, which starts sooner, and a look every 20 ms in place of 500. What a test only needs to be there first (a factory registered, a task queued) `prepare`
   does with the same file inside the test's process. The scripted agent (`test/harness/fixtures/mock-agent.ts`) is made one file per run too.
 - A file with hundreds of cases on one factory takes its copies from a `FixturePool`
   (`test/helpers/fixture.ts`): what a case changed is put back, and the pool fails a case that

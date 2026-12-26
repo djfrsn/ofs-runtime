@@ -12,7 +12,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { settled } from "./support.js";
+import { inEachLook, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -66,29 +66,23 @@ const wider = (page: Page) =>
   );
 
 describe("every state of a task's pull request", () => {
-  for (const [look, colorScheme, width] of [
-    ["light", "light", 1332],
-    ["dark", "dark", 1332],
-    ["narrow", "light", 390],
-  ] as const)
-    it.each(STATES)(
-      `%s (${look}): it says so, axe finds nothing, and nothing is wider than it is seen`,
-      async (state, words) => {
-        await on(
-          `/workbench/shell?state=task/${state}`,
-          async (page) => {
-            await opened(page, words, width);
-            mkdirSync(SHOTS, { recursive: true });
-            await block(page).screenshot({
-              path: join(SHOTS, `next-pull-${state}-${look}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            expect(await wider(page)).toEqual([]);
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light, in dark and narrow: it says so, axe finds nothing, and nothing is wider than it is seen",
+    async (state, words) => {
+      await on(`/workbench/shell?state=task/${state}`, async (page) => {
+        await opened(page, words);
+        await inEachLook(page, async (look) => {
+          expect(await block(page).innerText()).toMatch(words);
+          mkdirSync(SHOTS, { recursive: true });
+          await block(page).screenshot({
+            path: join(SHOTS, `next-pull-${state}-${look}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          expect(await wider(page)).toEqual([]);
+        });
+      });
+    },
+  );
 });
 
 describe("beside the timeline", () => {

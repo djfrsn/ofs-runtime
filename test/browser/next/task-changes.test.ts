@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { settled, style } from "./support.js";
+import { inEachLook, inEachScheme, settled, style } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -117,38 +117,31 @@ async function openFile(page: Page, path: string) {
 const menu = (page: Page) => page.getByRole("dialog", { name: "Commits" });
 const button = (page: Page) => page.locator(".ofs-commit-chip");
 
-const LOOKS = [
-  ["light", "light", 1332],
-  ["dark", "dark", 1332],
-  ["narrow", "light", 390],
-] as const;
-
 const shoot = (page: Page, name: string) => {
   mkdirSync(SHOTS, { recursive: true });
   return page.screenshot({ path: join(SHOTS, `next-task-${name}.png`) });
 };
 
 describe("every state of what a task changed", () => {
-  for (const [look, colorScheme, width] of LOOKS)
-    it.each(STATES)(
-      `%s (${look}): it says so, axe finds nothing, and nothing is wider than it is seen`,
-      async (state, where, words) => {
-        await on(
-          `/workbench/shell?state=task/${state}`,
-          async (page) => {
-            await opened(page, where, words, width);
-            await shoot(page, `${state}-${look}`);
-            expect(await axeFinds(page)).toEqual([]);
-            expect(await wider(page)).toEqual([]);
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light, in dark and narrow: it says so, axe finds nothing, and nothing is wider than it is seen",
+    async (state, where, words) => {
+      await on(`/workbench/shell?state=task/${state}`, async (page) => {
+        await opened(page, where, words);
+        await inEachLook(page, async (look) => {
+          // The page is drawn anew for a narrow window, with its card closed.
+          if (look === "narrow") await opened(page, where, words, 390);
+          await shoot(page, `${state}-${look}`);
+          expect(await axeFinds(page)).toEqual([]);
+          expect(await wider(page)).toEqual([]);
+        });
+      });
+    },
+  );
 
-  it.each(LOOKS)(
-    "with every kind of file open, and then the commits over them (%s)",
-    async (look, colorScheme, width) => {
+  it.each([1332, 390])(
+    "%i wide, with every kind of file open and then the commits over them, in light and in dark",
+    async (width) => {
       await on(
         "/workbench/shell?state=task/changes-files-kinds",
         async (page) => {
@@ -159,25 +152,30 @@ describe("every state of what a task changed", () => {
             .getByText("Reading the change")
             .waitFor({ state: "detached" });
           await page.mouse.move(0, 0);
-          await settled(page);
-          await shoot(page, `changes-open-${look}`);
-          expect(await axeFinds(page)).toEqual([]);
-          expect(await wider(page)).toEqual([]);
+          await inEachScheme(page, async (look) => {
+            await settled(page);
+            await shoot(page, `changes-open-${width}-${look}`);
+            expect(await axeFinds(page)).toEqual([]);
+            expect(await wider(page)).toEqual([]);
+          });
 
           await button(page).click();
           await menu(page)
             .getByRole("button", { name: /^Keep the old/ })
             .click();
           await page.getByRole("button", { name: "See its files" }).click();
-          await settled(page);
-          await shoot(page, `changes-commits-open-${look}`);
-          expect(await axeFinds(page)).toEqual([]);
-          expect(await wider(page)).toEqual([]);
-          const [box] = await boxesOf(page, ".ofs-commit-menu");
-          expect(box?.x).toBeGreaterThanOrEqual(0);
-          expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+          await inEachScheme(page, async (look) => {
+            await settled(page);
+            await shoot(page, `changes-commits-open-${width}-${look}`);
+            expect(await axeFinds(page)).toEqual([]);
+            expect(await wider(page)).toEqual([]);
+            const [box] = await boxesOf(page, ".ofs-commit-menu");
+            expect(box?.x).toBeGreaterThanOrEqual(0);
+            expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+              width,
+            );
+          });
         },
-        { colorScheme },
       );
     },
   );

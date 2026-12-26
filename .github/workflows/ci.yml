@@ -484,7 +484,7 @@ jobs:
         run: test "$WINDOWS_CHECKS_RESULT" = success && test "$WINDOWS_APP_TESTS_RESULT" = success && test "$WINDOWS_APP_RESULT" = success && test "$WINDOWS_TESTS_RESULT" = success && test "$WINDOWS_REPORT_RESULT" = success
 
   # The control room in a real browser, on main only: a test that raced once dropped every change that
-  # waited behind it. Its files are spread over four runners; each runs its files one at a time.
+  # waited behind it. Its files are spread over four runners.
   # `test-browser` below gathers the four.
   browser-tests:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

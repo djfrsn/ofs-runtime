@@ -1,70 +1,84 @@
 /**
- * Every section of the workbench (`/workbench?section=<id>`) in one colour scheme: every state of
- * every component of the kit is there on each of its surfaces, axe finds nothing, and nothing is
- * wider than the page. Each section is also written as a picture to `test-output/ui-screenshots`,
- * for a person to look at. Two files of tests run it in light, through `every-state-light.ts`
- * (`sections.test.ts`, `sections-second.test.ts`), and two in dark (`sections-dark.test.ts`,
- * `sections-dark-second.test.ts`), each on half of the sections: a file is what CI gives to one
- * runner.
+ * Every section of the workbench (`/workbench?section=<id>`), in light and then in dark on one
+ * visit: every state of every component of the kit is there on each of its surfaces, axe finds
+ * nothing, and nothing is wider than the page. In light, at rest, also: each control is large
+ * enough to hit, and only what is live moves by itself (`sections-moves.test.ts` holds that nothing
+ * does under reduced motion). Each section is also written as a picture to
+ * `test-output/ui-screenshots`, for a person to look at. Two files of tests run it
+ * (`sections.test.ts`, `sections-second.test.ts`), each on half of the sections: a file is what CI
+ * gives to one runner.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import type { DrawnSection } from "./sections.js";
-import { type servedSections, settled } from "./support.js";
+import { inEachScheme, type servedSections, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
   "utf8",
 );
 
-/**
- * What else is read of a section on the same visit, once it is at rest and before anything is
- * added to the page: a visit is what the suite's time is made of, and a second test that only
- * reads the same page at rest need not load it again.
- */
-export interface AlsoRead {
-  /** What the test's name says of it, after "each state is drawn, and axe finds nothing". */
-  readonly says: string;
-  /** Before the page is at rest: what is counted while a chart is still drawn. */
-  readonly first: (page: Page, section: DrawnSection) => Promise<void>;
-  readonly atRest: (page: Page, section: DrawnSection) => Promise<void>;
-}
+/** Everything that moves by itself, as the page has it. */
+const MOVING = `document.getAnimations().map((a) => [
+  a.animationName,
+  a.effect.getComputedTiming().duration,
+  a.effect.getKeyframes()[0].easing,
+  a.effect.target.matches('.kit-live[data-state=run]'),
+])`;
 
-/** The tests of each of `sections` in one scheme, on what `servedSections` gave the file. */
+/** Each control on the page that is under 28 pixels, also those a Tab does not stop at. */
+const SMALL = `[...document.querySelectorAll('.bench-component :is(button, input:not([aria-hidden=true]), textarea, [role=option])')]
+  .filter((e) => e.checkVisibility())
+  .map((e) => ({ e, box: (e.closest('label') ?? e).getBoundingClientRect() }))
+  .filter(({ box }) => box.width < 28 || box.height < 28).map(({ e }) => e.outerHTML)`;
+
+/** The tests of each of `sections`, on what `servedSections` gave the file. */
 export function everyState(
   onSection: ReturnType<typeof servedSections>,
-  colorScheme: "light" | "dark",
   sections: readonly DrawnSection[],
-  also?: AlsoRead,
 ): void {
   describe("every state", () => {
     it.each(sections)(
-      `$id (${colorScheme}): each state is drawn, and axe finds nothing${also?.says ?? ""}`,
-      async (section) => {
-        const { id, surfaces, states, once } = section;
-        await onSection(
-          id,
-          async (page) => {
-            const drawnOn = await page.evaluate<string[]>(
-              "[...document.querySelectorAll('[data-surface]')].map((e) => e.dataset.surface)",
+      "$id: each state is drawn, axe finds nothing in light and in dark, each control is at least 28 pixels, and only the mark of what is live moves, with the steady pulse",
+      async ({ id, surfaces, states, once, live: expected = false }) => {
+        await onSection(id, async (page) => {
+          const drawnOn = await page.evaluate<string[]>(
+            "[...document.querySelectorAll('[data-surface]')].map((e) => e.dataset.surface)",
+          );
+          expect(drawnOn).toEqual(surfaces);
+          for (const [place, surface] of surfaces.entries()) {
+            const labels = page.locator(
+              `[data-surface="${surface}"] > [role=group] > .bench-state-name`,
             );
-            expect(drawnOn).toEqual(surfaces);
-            for (const [place, surface] of surfaces.entries()) {
-              const labels = page.locator(
-                `[data-surface="${surface}"] > [role=group] > .bench-state-name`,
-              );
-              expect(await labels.allTextContents(), surface).toEqual(
-                states.filter((name) => place === 0 || name !== once),
-              );
-            }
+            expect(await labels.allTextContents(), surface).toEqual(
+              states.filter((name) => place === 0 || name !== once),
+            );
+          }
+          // Counted as the page appears, while a chart is still drawn.
+          const live = await page.evaluate<number>(
+            "[...document.querySelectorAll('.kit-live')].filter((e) => e.checkVisibility({ visibilityProperty: true })).length",
+          );
+          expect(live > 0).toBe(expected);
+          // What rises into place is moved by a transform, and the box of what is moved is a
+          // fraction of a pixel off its size (27.99994 for 28) until it has come to rest. A control
+          // that is there on a phone alone has no box here.
+          await settled(page);
+          expect(await page.evaluate<string[]>(SMALL), id).toEqual([]);
+          // A chart is drawn first; once that is over only the pulses are left.
+          expect(await page.evaluate<unknown[]>(MOVING)).toEqual(
+            Array.from({ length: live }, () => [
+              "ofs-pulse",
+              1200,
+              "cubic-bezier(0.45, 0, 0.55, 1)",
+              true,
+            ]),
+          );
+          await inEachScheme(page, async (colorScheme) => {
             // What appeared with the page (a toast) has come to rest: axe reads colours as drawn.
-            await also?.first(page, section);
             await settled(page);
-            await also?.atRest(page, section);
             mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({
               path: join(SHOTS, `next-${id}-${colorScheme}.png`),
@@ -81,9 +95,8 @@ export function everyState(
                 "document.documentElement.scrollWidth - document.documentElement.clientWidth",
               ),
             ).toBe(0);
-          },
-          { colorScheme },
-        );
+          });
+        });
       },
     );
   });

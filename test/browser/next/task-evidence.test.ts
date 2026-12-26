@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { taskId } from "./fixture.js";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { settled, style } from "./support.js";
+import { inEachScheme, settled, style } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -76,39 +76,36 @@ const opened = async (
 };
 
 describe("every state of a task's evidence", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and nothing is wider than it is seen`,
-      async (state, words) => {
-        await on(
-          `/workbench/shell?state=task/${state}`,
-          async (page) => {
-            await opened(page, words);
-            // Everything that opens is open when it is looked at.
-            for (const output of await page
-              .getByRole("button", { name: /^Output/ })
-              .all())
-              await output.click();
-            await page.locator(".ofs-integrity-foot > summary").click();
-            await settled(page);
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-proofs-section, .ofs-proofs, .ofs-proofs-row, .ofs-proofs-flag, .ofs-proofs-file, .ofs-integrity')].map((e) => e.scrollWidth - e.clientWidth)",
-            );
-            expect(wider.filter((width) => width > 0)).toEqual([]);
-            // Nothing says "run" for a task.
-            expect(await page.locator("main").innerText()).not.toMatch(
-              /\b(?<!has )runs?\b(?! again)/,
-            );
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and nothing is wider than it is seen",
+    async (state, words) => {
+      await on(`/workbench/shell?state=task/${state}`, async (page) => {
+        await opened(page, words);
+        // Everything that opens is open when it is looked at.
+        for (const output of await page
+          .getByRole("button", { name: /^Output/ })
+          .all())
+          await output.click();
+        await page.locator(".ofs-integrity-foot > summary").click();
+        await inEachScheme(page, async (colorScheme) => {
+          await settled(page);
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          const wider = await page.evaluate<number[]>(
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-proofs-section, .ofs-proofs, .ofs-proofs-row, .ofs-proofs-flag, .ofs-proofs-file, .ofs-integrity')].map((e) => e.scrollWidth - e.clientWidth)",
+          );
+          expect(wider.filter((width) => width > 0)).toEqual([]);
+          // Nothing says "run" for a task.
+          expect(await page.locator("main").innerText()).not.toMatch(
+            /\b(?<!has )runs?\b(?! again)/,
+          );
+        });
+      });
+    },
+  );
 });
 
 describe("the proofs", () => {

@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { pointsOf } from "./arrow-support.js";
 import { openEarlier, servedShell } from "./shell-support.js";
-import { settled, style } from "./support.js";
+import { inEachScheme, settled, style } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -70,49 +70,46 @@ const boxOf = (page: Page, selector: string, at = 0) =>
   );
 
 describe("the criteria of a task", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and nothing is wider than it is seen`,
-      async (state, words) => {
-        await on(
-          `/workbench/shell?state=task/${state}`,
-          async (page) => {
-            await page.setViewportSize({ width: 1332, height: 1900 });
-            if (EARLIER.has(state)) await openEarlier(page);
-            await expect
-              .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
-              .toMatch(words);
-            await settled(page);
-            // In what happened, every line of the criteria is opened, so the list is checked too.
-            for (const line of await page
-              .locator(".ofs-acceptance-opener button[aria-expanded=false]")
-              .all()
-              .then((lines) => lines.toReversed()))
-              await line.click();
-            // So is every criterion.
-            for (const row of await page
-              .locator(".ofs-acceptance-row > details:not([open]) > summary")
-              .all()
-              .then((rows) => rows.toReversed()))
-              await row.click();
-            await settled(page);
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-acceptance')].map((e) => e.scrollWidth - e.clientWidth)",
-            );
-            expect(wider.filter((width) => width > 0)).toEqual([]);
-            expect(await page.locator("main").innerText()).not.toMatch(
-              /\b(?<!has )runs?\b(?! again)/,
-            );
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and nothing is wider than it is seen",
+    async (state, words) => {
+      await on(`/workbench/shell?state=task/${state}`, async (page) => {
+        await page.setViewportSize({ width: 1332, height: 1900 });
+        if (EARLIER.has(state)) await openEarlier(page);
+        await expect
+          .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
+          .toMatch(words);
+        await settled(page);
+        // In what happened, every line of the criteria is opened, so the list is checked too.
+        for (const line of await page
+          .locator(".ofs-acceptance-opener button[aria-expanded=false]")
+          .all()
+          .then((lines) => lines.toReversed()))
+          await line.click();
+        // So is every criterion.
+        for (const row of await page
+          .locator(".ofs-acceptance-row > details:not([open]) > summary")
+          .all()
+          .then((rows) => rows.toReversed()))
+          await row.click();
+        await inEachScheme(page, async (colorScheme) => {
+          await settled(page);
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          const wider = await page.evaluate<number[]>(
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-acceptance')].map((e) => e.scrollWidth - e.clientWidth)",
+          );
+          expect(wider.filter((width) => width > 0)).toEqual([]);
+          expect(await page.locator("main").innerText()).not.toMatch(
+            /\b(?<!has )runs?\b(?! again)/,
+          );
+        });
+      });
+    },
+  );
 
   it("a line of what happened opens to the list in place, and closes again: nothing over it moves", async () => {
     await on("/workbench/shell?state=task/criteria-in-force", async (page) => {

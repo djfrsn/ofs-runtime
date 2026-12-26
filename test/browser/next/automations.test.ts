@@ -20,34 +20,17 @@ import { inEachScheme, settled } from "./support.js";
 
 const { on, served, factory } = servedShell();
 
-/** Written out here and not read from the app, so a state that is lost there is missed here. */
+/** The fullest, the longest and the empty states, and those drawn in a way of their own. The page's own tests open the others. */
 const STATES: [state: string, words: RegExp][] = [
   ["five", /Runner online · 3 of 5 fire by themselves/],
-  ["no-runner", /Runner offline · none of 5 fires until it runs/],
-  ["run-now", /Runner online/],
-  ["run-now-no-runner", /Runner offline/],
   ["run-now-refused", /Runner online/],
-  ["read-only", /Runner online/],
   ["none", /This factory has no automation yet/],
-  ["not-read", /The automations cannot be read/],
   ["long-names", /a-name-with-no-place-to-break/],
   ["one", /8 of 8 polls kept/],
-  ["one-more", /8 of 288 polls kept/],
-  ["one-never", /It has not polled yet/],
   ["one-failing", /3 or more failed in a row/],
-  ["one-schedule", /4 of 4 starts kept/],
-  ["one-hook", /Nothing fires this automation by itself/],
   ["one-asked", /runs at the runner's next look/],
-  ["one-asked-no-runner", /nothing starts until a runner is on/],
-  ["one-no-runner", /Not polled: no runner/],
   ["one-long-names", /a-name-with-no-place-to-break/],
-  ["one-unknown", /This factory has no automation no-such/],
-  ["one-switched", /Defined in automations\/stale-branches/],
-  ["one-switch-refused", /Defined in automations\/stale-branches/],
-  ["one-delegate", /Defined in automations\/stale-branches/],
-  ["one-read-only", /8 of 8 polls kept/],
   ["new", /Create automation\.md/],
-  ["cannot-be-read", /answer about the automations cannot be read/],
   ["loading", /Loading the automations/],
   ["unavailable", /server does not answer/],
 ];

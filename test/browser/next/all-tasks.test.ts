@@ -12,7 +12,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { pathOf, servedShell } from "./shell-support.js";
-import { settled } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -43,40 +43,37 @@ async function axeFinds(page: Page): Promise<string[]> {
 }
 
 describe("every state of the tasks of every factory", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and nothing is wider than it is seen`,
-      async (state, words) => {
-        await on(
-          `/workbench/shell?state=all-tasks/${state}`,
-          async (page) => {
-            await page.setViewportSize({ width: 1280, height: 1100 });
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and nothing is wider than it is seen",
+    async (state, words) => {
+      await on(`/workbench/shell?state=all-tasks/${state}`, async (page) => {
+        await expect
+          .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
+          .toMatch(words);
+        await inEachScheme(page, async (colorScheme) => {
+          await page.setViewportSize({ width: 1280, height: 1100 });
+          // A state that is loading keeps its read open, by design.
+          await settled(page, { reading: state.endsWith("loading") });
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-all-tasks-${state}-${colorScheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          for (const width of [1280, 390]) {
+            await page.setViewportSize({ width, height: 1100 });
+            // The sidebar takes a moment to become a rail in the narrow window.
             await expect
-              .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
-              .toMatch(words);
-            // A state that is loading keeps its read open, by design.
-            await settled(page, { reading: state.endsWith("loading") });
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-all-tasks-${state}-${colorScheme}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            for (const width of [1280, 390]) {
-              await page.setViewportSize({ width, height: 1100 });
-              // The sidebar takes a moment to become a rail in the narrow window.
-              await expect
-                .poll(() =>
-                  page.evaluate<number>(
-                    "Math.max(...[document.documentElement, ...document.querySelectorAll('main, .ofs-long')].map((e) => e.scrollWidth - e.clientWidth))",
-                  ),
-                )
-                .toBeLessThanOrEqual(0);
-            }
-          },
-          { colorScheme },
-        );
-      },
-    );
+              .poll(() =>
+                page.evaluate<number>(
+                  "Math.max(...[document.documentElement, ...document.querySelectorAll('main, .ofs-long')].map((e) => e.scrollWidth - e.clientWidth))",
+                ),
+              )
+              .toBeLessThanOrEqual(0);
+          }
+        });
+      });
+    },
+  );
 });
 
 const factoriesOf = (page: Page) =>

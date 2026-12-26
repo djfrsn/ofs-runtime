@@ -1,8 +1,8 @@
 /**
  * The check behind each turn of the implementer (the stage `implement` in factory/factory.yaml):
  * the quick check of the delivery (types, format, pins and the tests that hold the whole repository
- * to a rule), then the tests the change can affect, and the browser tests of a page it changes. No
- * whole suite and no coverage: the whole gate runs once, at the landing, and the rest after it.
+ * to a rule), then the tests the change can affect, the browser tests it adds or edits and the short one of
+ * each page it changes. No whole suite and no coverage: the whole gate runs once, at the landing, and the rest after it.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -17,9 +17,12 @@ import { branchedFrom, refusal, withoutGroup } from "./test-groups.ts";
 /** How many test files run at once: with it the check fits the weight factory.yaml gives it. */
 const WORKERS = "--maxWorkers=4";
 
+const env = { ...process.env };
+
 function npm(...args: string[]): void {
   const ran = spawnSync("npm", args, {
     stdio: "inherit",
+    env,
     shell: process.platform === "win32",
   });
   if (ran.error) throw ran.error;
@@ -89,9 +92,12 @@ for (const name of [".", "app"] as const) {
 
 // The script builds the page first: they read it as it was built.
 const inBrowser = browserTestsOf(sources, changed);
-if (inBrowser.length > 0) npm("run", "test:browser", "--", ...inBrowser);
+if (inBrowser.pages !== "all")
+  env["OFS_BROWSER_PAGES"] = inBrowser.pages.join(",");
+if (inBrowser.files.length > 0)
+  npm("run", "test:browser", "--", ...inBrowser.files);
 
 const count = tests["."].length + tests.app.length;
 console.log(
-  `the checkpoint passed: the quick check, ${count} test files near the ${changed.length} changed files, and ${inBrowser.length} browser test files of the pages they change; the landing runs the whole gate`,
+  `the checkpoint passed: the quick check, ${count} test files near the ${changed.length} changed files, and ${inBrowser.files.length} browser test files; the landing runs the whole gate, and main the whole browser suite`,
 );

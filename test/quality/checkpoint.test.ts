@@ -4,13 +4,12 @@
  * small repository whose scripts say what they were given.
  */
 import { spawnSync } from "node:child_process";
-import { readdirSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   browserTestsOf,
-  browserTestsOfPage,
   changedFiles,
   testsReaching,
 } from "../../quality/moved-tests.ts";
@@ -21,6 +20,7 @@ import { useTemp } from "../runtime/helpers.js";
 const temp = useTemp();
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const NEXT = "test/browser/next";
+const OPENS = `${NEXT}/opens.test.ts`;
 
 const says = (name: string) =>
   `node -e "console.log('ran', '${name}', ...process.argv.slice(1))" --`;
@@ -29,7 +29,7 @@ const manifest = (name: string) =>
     scripts: {
       "check:delivery": says("quick"),
       test: says(name),
-      "test:browser": says("browser"),
+      "test:browser": `node -e "console.log('ran', 'browser', process.env.OFS_BROWSER_PAGES, ...process.argv.slice(1))" --`,
     },
   });
 
@@ -45,9 +45,9 @@ function workspace() {
     "test/a.test.ts": 'import "../src/a.js";\n',
     "test/b.test.ts": 'import "../src/b.js";\n',
     "test/other.test.ts": "",
+    [OPENS]: "",
     [`${NEXT}/inbox.test.ts`]: "",
     [`${NEXT}/inbox-act.test.ts`]: "",
-    [`${NEXT}/tasks.test.ts`]: "",
   });
   const base = git(repo, "rev-parse", "HEAD");
   const run = () => {
@@ -76,14 +76,15 @@ describe("the implementation checkpoint", () => {
     ]);
   });
 
-  it("AC7: runs the browser tests of a page the change touches, and of no other", () => {
+  it("AC7: runs the short browser test of a page the change touches and the browser tests it edits, and no other", () => {
     const { repo, run } = workspace();
     const page = "app/src/pages/inbox/inbox.tsx";
     writeFileSync(join(repo, page), "export const Inbox = 2;\n");
+    writeFileSync(join(repo, NEXT, "inbox-act.test.ts"), "// edited\n");
     expect(run()).toEqual([
       "ran quick",
       "ran app --maxWorkers=4 src/pages/inbox/inbox.test.tsx",
-      `ran browser ${NEXT}/inbox-act.test.ts ${NEXT}/inbox.test.ts`,
+      `ran browser inbox ${NEXT}/inbox-act.test.ts ${OPENS}`,
     ]);
   });
 
@@ -144,45 +145,41 @@ describe("the tests that reach a change", () => {
   });
 });
 
-/** Browser tests of what every page has, or of the parts on the workbench: they run after the merge. */
-const OF_NO_PAGE =
-  /^(?:arrows|change|checkpoints-pane|controls|data-parts|factory-numbers|first-load|first-run|load|new-build|no-ring|phone-width|sections|shell|shortcuts|walkthrough|workbench)(?:-(?:closing|dark|dark-second|keyboard|motion|moves|second|states|toasts))?$/;
+describe("the browser tests before a review", () => {
+  const files = [OPENS, `${NEXT}/task.test.ts`, `${NEXT}/shell.test.ts`];
+  const of = (...changed: string[]) => browserTestsOf(files, changed);
 
-describe("the browser tests of a page", () => {
-  const files = readdirSync(join(ROOT, NEXT)).map((name) => `${NEXT}/${name}`);
-
-  it("AC7: are there for every page of the control room", () => {
+  it("AC7: every page of the control room has a row in the short one", () => {
+    const text = readFileSync(join(ROOT, OPENS), "utf8");
     const pages = readdirSync(join(ROOT, "app/src/pages"), {
       withFileTypes: true,
     }).filter((entry) => entry.isDirectory());
     expect(pages.length).toBeGreaterThan(5);
     for (const { name } of pages)
-      expect(browserTestsOfPage(files, name), name).not.toEqual([]);
-    // A test that begins with no page's name is given to its pages in quality/moved-tests.ts.
-    const claimed = new Set(
-      pages.flatMap(({ name }) => browserTestsOfPage(files, name)),
-    );
-    const nobodys = files.filter(
-      (file) => file.endsWith(".test.ts") && !claimed.has(file),
-    );
-    expect(
-      nobodys.filter((file) => !OF_NO_PAGE.test(basename(file, ".test.ts"))),
-    ).toEqual([]);
+      expect(text, name).toMatch(new RegExp(`^  "?${name}"?: \\{`, "m"));
   });
 
-  it("AC7: are also those that are named after what they show", () => {
-    const run = browserTestsOf(files, ["app/src/pages/task/closed-gates.tsx"]);
-    for (const name of ["closed-gates", "path", "act-task", "task-visit"])
-      expect(run).toContain(`${NEXT}/${name}.test.ts`);
-    expect(run).not.toContain(`${NEXT}/loop-new.test.ts`);
+  it("are the short one of each changed page, and those the change edits", () => {
+    expect(of("app/src/pages/task/task.tsx", `${NEXT}/shell.test.ts`)).toEqual({
+      files: [OPENS, `${NEXT}/shell.test.ts`],
+      pages: ["task"],
+    });
+    expect(of(`${NEXT}/task.test.ts`)).toEqual({
+      files: [`${NEXT}/task.test.ts`],
+      pages: [],
+    });
   });
 
-  it("are not those of a page whose name begins the same, and a changed one is among them", () => {
-    const own = `${NEXT}/shell.test.ts`;
-    const run = browserTestsOf(files, ["app/src/pages/task/task.tsx", own]);
-    expect(run).toContain(`${NEXT}/task-visit.test.ts`);
-    expect(run).not.toContain(`${NEXT}/tasks.test.ts`);
-    expect(run).toContain(own);
-    expect(browserTestsOf(files, ["app/src/kit/button.tsx"])).toEqual([]);
+  it("are the short one of every page when the change is in what they share, or in that test", () => {
+    const every = { files: [OPENS], pages: "all" };
+    expect(of("app/src/kit/button.tsx", "app/src/pages/task/a.tsx")).toEqual(
+      every,
+    );
+    expect(of(OPENS)).toEqual(every);
+  });
+
+  it("are none for a change that draws nothing", () => {
+    const none = { files: [], pages: [] };
+    expect(of("src/a.ts", "app/src/pages/task/task.test.tsx")).toEqual(none);
   });
 });

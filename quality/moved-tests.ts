@@ -1,8 +1,7 @@
 /**
  * Which tests a check that is not the whole one runs. The short check of a landing
  * (quality/moved-check.ts) takes those that name a changed file, the implementer's checkpoint
- * (quality/checkpoint.ts) also those that reach one through other files, and the browser tests of a
- * changed page. Pure functions over the texts of the files, but for the question to git.
+ * (quality/checkpoint.ts) also those that reach one through other files, and a few of the browser's. Pure functions over the texts of the files, but for the question to git.
  */
 import { execFileSync } from "node:child_process";
 import { posix } from "node:path";
@@ -115,99 +114,44 @@ export function changedFiles(cwd: string, base: string): string[] {
   ];
 }
 
-/**
- * The browser tests of a page that do not begin with its name. `test/quality/checkpoint.test.ts` fails
- * for a file that no page has and that is not said there to be of no single page.
- */
-const ALSO = new Map([
-  ["automations", ["loop-new"]],
-  ["benchmarks", ["act-bench", "measure-pages", "measure-pages-live"]],
-  ["blueprint", ["checkpoints"]],
-  [
-    "dashboard",
-    [
-      "act-task",
-      "loading-line",
-      "looks-finished",
-      "plans",
-      "pull-mark",
-      "runner-act",
-      "titles",
-    ],
-  ],
-  ["improvement", ["act-improve", "loading-line", "titles"]],
-  ["inbox", ["pull-mark"]],
-  ["metrics", ["dashboard-numbers", "loading-line", "pull-request-outcomes"]],
-  ["new-task", ["act", "drafts"]],
-  ["scorers", ["measure-pages", "measure-pages-live"]],
-  ["settings", ["contributions"]],
-  [
-    "task",
-    [
-      "act",
-      "act-run-to",
-      "act-task",
-      "checkpoints",
-      "closed-gates",
-      "contributions",
-      "drafts",
-      "guarantees",
-      "looks-finished",
-      "now-card",
-      "path",
-      "pull-request-outcomes",
-    ],
-  ],
-  [
-    "tasks",
-    [
-      "contributions",
-      "guarantees",
-      "looks-finished",
-      "now-card",
-      "plans",
-      "pull-mark",
-      "running-tasks",
-      "titles",
-    ],
-  ],
-]);
-const BROWSER_TEST = /^test\/browser\/next\/(.+)\.test\.ts$/;
+/** The short browser test, with a row for each page. */
+const OPENS = "test/browser/next/opens.test.ts";
 
-/** The browser tests of a page: those named after it, as `task-visit.test.ts` is, and those above. */
-export const browserTestsOfPage = (
-  files: readonly string[],
-  page: string,
-): string[] =>
-  files.filter((file) => {
-    const name = BROWSER_TEST.exec(file)?.[1];
-    return (
-      name !== undefined &&
-      (name === page ||
-        name.startsWith(`${page}-`) ||
-        ALSO.get(page)?.includes(name))
-    );
-  });
+/** What of the browser suite runs before a merge: whole files, and rows of the short test. */
+export interface BrowserTests {
+  files: string[];
+  /** The pages whose row of the short test runs; all of them when the change is in what they share. */
+  pages: string[] | "all";
+}
 
 /**
- * The browser tests that run before the review: those of each page the change touches
- * (`app/src/pages/<page>/`), and those it changes itself. The other pages' run after the merge.
+ * The browser tests that run before the review: those the change adds or edits, and the short one of
+ * each page it touches (`app/src/pages/<page>/`), or of every page when it touches what the pages
+ * are made of. The whole suite runs after the merge.
  */
 export function browserTestsOf(
   files: readonly string[],
   changed: readonly string[],
-): string[] {
-  const pages = changed.flatMap(
-    (file) => /^app\/src\/pages\/([^/]+)\//.exec(file)?.[1] ?? [],
+): BrowserTests {
+  const source = changed.filter(
+    (file) =>
+      /^app\/src\/.*\.(?:tsx?|css)$/.test(file) &&
+      !/\.(?:test|bench)\.tsx?$/.test(file),
+  );
+  const pages = source.map(
+    (file) => /^app\/src\/pages\/([^/]+)\//.exec(file)?.[1],
   );
   const own = files.filter(
     (file) =>
       changed.includes(file) && /^test\/browser\/.*\.test\.ts$/.test(file),
   );
-  return [
-    ...new Set([
-      ...pages.flatMap((page) => browserTestsOfPage(files, page)),
-      ...own,
-    ]),
-  ].toSorted();
+  const short = pages.length > 0 && files.includes(OPENS) ? [OPENS] : [];
+  const touched = pages.filter((page) => page !== undefined);
+  return {
+    files: [...new Set([...own, ...short])].toSorted(),
+    pages:
+      touched.length < pages.length || own.includes(OPENS)
+        ? "all"
+        : [...new Set(touched)].toSorted(),
+  };
 }

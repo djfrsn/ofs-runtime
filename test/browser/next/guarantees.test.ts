@@ -11,7 +11,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { boxOf, openEarlier, servedShell } from "./shell-support.js";
-import { settled, style } from "./support.js";
+import { inEachScheme, settled, style } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -95,35 +95,30 @@ const PAGES: [state: string, size: typeof WIDE, words: RegExp][] = [
 ];
 
 describe("each place it is said in", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(PAGES)(
-      `%s at %o (${colorScheme}): it says so, nothing is cut off, and axe finds nothing`,
-      async (state, size, words) => {
-        await at(
-          state,
-          size,
-          async (page) => {
-            // What was not kept is read in the opened row; that all were kept is on the closed one.
-            const row = page.locator(
-              ".ofs-guarantees-opens[aria-expanded=false]",
-            );
-            if (!state.endsWith("-kept") && (await row.count()) > 0) {
-              await row.click();
-              await settled(page);
-            }
-            expect(await page.locator("main").innerText()).toMatch(words);
-            expect(await page.evaluate<string[]>(CUT)).toEqual([]);
-            expect(await page.evaluate<string[]>(OVER)).toEqual([]);
-            mkdirSync(SHOTS, { recursive: true });
-            const name = `${state.replace("/", "-")}-${size.width}-${colorScheme}`;
-            await page.screenshot({ path: join(SHOTS, `next-${name}.png`) });
-            await page.evaluate(AXE);
-            expect(await page.evaluate<string[]>(FINDS)).toEqual([]);
-          },
-          colorScheme,
-        );
-      },
-    );
+  it.each(PAGES)(
+    "%s at %o, in light and in dark: it says so, nothing is cut off, and axe finds nothing",
+    async (state, size, words) => {
+      await at(state, size, async (page) => {
+        // What was not kept is read in the opened row; that all were kept is on the closed one.
+        const row = page.locator(".ofs-guarantees-opens[aria-expanded=false]");
+        if (!state.endsWith("-kept") && (await row.count()) > 0) {
+          await row.click();
+          await settled(page);
+        }
+        await inEachScheme(page, async (colorScheme) => {
+          expect(await page.locator("main").innerText()).toMatch(words);
+          await settled(page);
+          expect(await page.evaluate<string[]>(CUT)).toEqual([]);
+          expect(await page.evaluate<string[]>(OVER)).toEqual([]);
+          mkdirSync(SHOTS, { recursive: true });
+          const name = `${state.replace("/", "-")}-${size.width}-${colorScheme}`;
+          await page.screenshot({ path: join(SHOTS, `next-${name}.png`) });
+          await page.evaluate(AXE);
+          expect(await page.evaluate<string[]>(FINDS)).toEqual([]);
+        });
+      });
+    },
+  );
 });
 
 const round = (value: number) => Math.round(value);

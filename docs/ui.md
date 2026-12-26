@@ -519,7 +519,7 @@ A runner that stops is announced by nothing, so the page asks again every 30 sec
 section, and take out what names them: the route in `routes.ts`, the watch in `live.ts`, the kind
 `plans` in `app/src/data/live.ts`, its test and `stale.ts`, `PlanTabs` in the Tasks page, `PlanWay` in
 the Dashboard, the states of both in their `.bench.ts` files, tests and `test/browser/next/`, the folder in
-`app/src/kit/values.test.ts`, `plans` in the list `ALSO` of `quality/moved-tests.ts`, and what the documents of the two pages say of it.
+`app/src/kit/values.test.ts`, and what the documents of the two pages say of it.
 
 ### The polls of a trigger
 

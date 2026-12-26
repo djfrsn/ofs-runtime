@@ -2,7 +2,7 @@
  * The controls of the new control room by keyboard alone, in a real browser: each is reached with
  * the ring of the token around it and is large enough to hit, and each does what it is for. That
  * every control of every section is large enough, also those a Tab does not stop at, is read on
- * the visit `every-state-light.ts` makes of each section.
+ * the visit `every-state.ts` makes of each section.
  */
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";

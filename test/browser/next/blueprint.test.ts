@@ -30,32 +30,20 @@ const AXE = readFileSync(
 
 const { on, factory } = servedShell();
 
-/** Written out here and not read from the app, so a state that is lost there is missed here. */
+/** The fullest, the longest and the empty states, and those drawn in a way of their own. The page's own tests open the others. */
 const STATES: [state: string, words: RegExp][] = [
   ["overview", /8 stages · 14 routes/],
   ["stage", /Stage in Work · worker task-worker/],
-  ["scope", /Nested stages\s*5/],
   ["gate", /The scope is not clear from the request\./],
   ["landing", /12 stages · 30 routes/],
-  ["landing-stage", /Goes back to/i],
   ["groups", /12 stages · 30 routes/],
-  ["decides", /A person decides\s*ship\s*rework/],
   ["end", /A task that arrives here is complete\./],
   ["chosen-icons", /Stage · worker /],
-  ["unknown-icon", /Problems\s*1/],
-  ["checkpoints", /Checkpoints\s*5[\s\S]*Pre-approvable/i],
-  ["three-stages", /3 stages · 4 routes/],
-  ["twenty-stages", /20 stages/],
   ["forty-stages", /40 stages · 49 routes/],
   ["long-names", /A scope with a name that is far longer/],
   ["no-tasks", /8 stages/],
-  ["no-tasks-stage", /No task of this factory has come to this stage/],
-  ["fields-absent", /8 stages/],
   ["problems", /Problems\s*1/],
-  ["invalid-files", /This blueprint can't be drawn/],
   ["cannot-be-read", /The blueprint of this factory cannot be read\./],
-  ["cannot-run", /To fix on this machine\s*3/],
-  ["long-stage", /Implementation of the change/],
   ["loading", /Loading the blueprint/],
   ["unavailable", /The control room's server does not answer/],
 ];

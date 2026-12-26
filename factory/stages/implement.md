@@ -55,7 +55,8 @@ gate once, on your change together with others. What fails there comes back to y
   of each behaviour you change, and those of the code that uses it.
 - `npm run checkpoint` is the last thing you run in every turn that changed code or a test, once, after
   your last change and after any merge of main: the types, the format, the pins, the tests near what
-  you changed in both packages, and the browser tests of a page you changed. It finds what the tests
+  you changed in both packages, the browser tests you added or edited, and a short one of each page
+  you changed. It finds what the tests
   you chose do not: a test far from your change that lists every event, state or command, or holds
   the exact words of a message you changed. A change of one line after it means running it again.
   When the types, the format or the pins fail at the landing, every change that waited there is
@@ -69,10 +70,13 @@ gate once, on your change together with others. What fails there comes back to y
 
 Report the commands and their results.
 
-When you change a page (`app/src/pages/<page>/`), run its browser tests, as the checkpoint does: the files of
-`test/browser/next/` that begin with its name, and those the list `ALSO` in `quality/moved-tests.ts`
-gives it. The other pages' run after the merge. A new file that does not begin with the name of its page
-goes into that list.
+Browser tests cost the most time of all. The checkpoint opens each page you changed once and runs the
+browser tests you added or edited. Beside it, run by hand only one that shows what you changed; the
+rest of the suite runs after the merge. A new page gets its row in `test/browser/next/opens.test.ts`.
+
+Write a browser test only for what a page can do in a real browser alone: focus, layout, scrolling,
+a request, a policy. What the page says for a given answer is a test in `app/`. Load a state once and
+read all you need on that visit, light, dark, wide and phone (`inEachScheme`), not once for each.
 
 When you change a page of the control room or a `*.bench.tsx` or `*.bench.ts` file, run
 `app/src/workbench/browser-lists.test.ts`: this test of the required gate holds the browser suite's
@@ -137,10 +141,21 @@ what to look at and the criterion it shows, where there is one. Leave it out for
 On a later visit give it again only when it changed.
 
 ```json
-{"kind": "standard", "steps": [
-  {"open": "/{factory.storefront}/tasks", "caption": "The list has a search", "criterion": "AC1"},
-  {"type": {"role": "searchbox", "name": "Search tasks", "text": "cart"}, "caption": "It narrows as you type"},
-  {"press": "Escape", "caption": "Escape clears it"}]}
+{
+  "kind": "standard",
+  "steps": [
+    {
+      "open": "/{factory.storefront}/tasks",
+      "caption": "The list has a search",
+      "criterion": "AC1"
+    },
+    {
+      "type": { "role": "searchbox", "name": "Search tasks", "text": "cart" },
+      "caption": "It narrows as you type"
+    },
+    { "press": "Escape", "caption": "Escape clears it" }
+  ]
+}
 ```
 
 A step has one of `open`, `click`, `type`, `press` and `wait`; `click` and `wait` take a part by

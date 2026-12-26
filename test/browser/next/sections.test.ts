@@ -1,20 +1,17 @@
 /**
- * The first half of the workbench's sections (`/workbench?section=<id>`) in a real browser, in
- * light: every state of every component of the kit is there on each of its surfaces, axe finds
- * nothing, nothing is wider than the page, each control is large enough to hit, and only what is
- * live moves by itself (`every-state-light.ts`). The other half is in `sections-second.test.ts`;
- * `sections-dark.test.ts` and `sections-dark-second.test.ts` are the halves in dark. Then what is
+ * The first half of the workbench's sections (`/workbench?section=<id>`) in a real browser: what
+ * `every-state.ts` checks of each. The other half is in `sections-second.test.ts`. Then what is
  * checked once: two views, and that the workbench links to every section of the list. Every test
  * ends by checking that the server's policy was not violated.
  */
 import { describe, expect, it } from "vitest";
-import { everyStateInLight } from "./every-state-light.js";
+import { everyState } from "./every-state.js";
 import { FIRST_HALF, SECTIONS } from "./sections.js";
 import { servedSections, state } from "./support.js";
 
 const onSection = servedSections({ onePage: true });
 
-everyStateInLight(onSection, FIRST_HALF);
+everyState(onSection, FIRST_HALF);
 
 describe("every state", () => {
   it("a view's timeline in a narrow pane shows the text of every row in the pane", async () => {
