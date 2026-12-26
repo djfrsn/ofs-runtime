@@ -1,6 +1,6 @@
 /**
- * The page of one task: what stops it, its name and state, what happened to it stage by stage with
- * its gates in their places, and beside that the facts about it and its path through the blueprint.
+ * The page of one task: its name and state, what happened to it stage by stage, under that what it
+ * asks a person or the box of a message, and beside it the facts and its path through the blueprint.
  * A person acts from it (`act.tsx`, `reply.tsx`); a session that may not is shown the command to
  * copy, and what the control room cannot do yet is drawn where it will be, switched off.
  */
@@ -54,6 +54,7 @@ import {
   taskQuery,
 } from "./reads.ts";
 import { TaskHead } from "./rename.tsx";
+import { isAsking, Questions } from "./question.tsx";
 import { Reply } from "./reply.tsx";
 import {
   type Entry,
@@ -196,7 +197,7 @@ function Whole(props: {
       window
       over={
         hasEndToSay(task) ? (
-          <Over task={task} blueprint={blueprint} now={now} />
+          <Over task={task} now={now} />
         ) : queued && !task.runtimeAlive ? (
           <Strip
             label="The runner is offline"
@@ -273,7 +274,17 @@ function Whole(props: {
         messages={messages}
         entries={entries}
         now={now}
-        toTimeline={toTimeline}
+        question={
+          isAsking(task) ? (
+            <Questions
+              task={task}
+              blueprint={blueprint}
+              course={course}
+              evidence={evidence}
+              now={now}
+            />
+          ) : undefined
+        }
       />
     </Record>
   );

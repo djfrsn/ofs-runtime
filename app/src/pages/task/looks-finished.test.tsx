@@ -95,7 +95,7 @@ test("no sends the same commit, and the failed task has its commands again", asy
   await press(NO);
   expect(server.sent).toEqual([["/api/act/task/refuse", { task, commit }]]);
   expect(said()).toContain("sam said 7c03e9a on main isn't this work");
-  button(/^Retry from/);
+  button(/^Retry/);
 });
 
 test("while an answer is on its way neither is given again", async () => {

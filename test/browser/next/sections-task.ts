@@ -80,13 +80,31 @@ const RECORD_SECTIONS: DrawnSection[] = [
     ],
   },
   {
+    id: "question",
+    // The button of an answer that is being sent.
+    live: true,
+    surfaces: PAPER,
+    states: [
+      "rows closed",
+      "rows closed, hover",
+      "rows closed, focus",
+      "one of two",
+      "text that is read first",
+      "sending",
+      "refused",
+      "not for this session",
+      "failed",
+      "stopped at a checkpoint",
+      "long text",
+    ],
+  },
+  {
     id: "gate-card",
     // The button of an answer that is being sent.
     live: true,
     surfaces: PAPER,
     states: [
-      "gate",
-      "gate, long text",
+      "long text",
       "gate the page answers: rest",
       "gate the page answers: sending",
       "gate the page answers: refused",
@@ -281,6 +299,9 @@ const TASK_SECTION: DrawnSection = {
     "Stopped at a checkpoint: an answer the server refuses",
     "Running to a checkpoint",
     "Timeline: the fourth round, and three rows come once a message is sent",
+    "Asked: a finished change, and what is known of it",
+    "Asked: a plan, field by field",
+    "Asked: an agent's question, with its parts apart",
   ],
 };
 

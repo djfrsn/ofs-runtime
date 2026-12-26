@@ -29,16 +29,15 @@ export const SECTIONS: DrawnSection[] = [
       "A target this answer cannot name",
       "Off: only a person chooses",
       "Long text",
-      "A gate that takes no target",
     ],
   },
   {
     id: "checkpoint",
     surfaces: PAPER,
     states: [
-      "A task stopped at a checkpoint",
+      "Lines of what an answer let a task go past",
+      "What a stopped task did, and what is ahead",
       "Long text",
-      "Read only: every control off",
     ],
   },
   {

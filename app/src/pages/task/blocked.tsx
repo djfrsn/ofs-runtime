@@ -1,16 +1,13 @@
 /**
  * A gate the worker asked for itself, because it needs a decision (`GET /api/task/<id>/blocked`):
- * which of the open gates are, and the card that says who asks and what, over the form that answers
- * it. A server without the route, or one that does not answer it, is read as naming none: the
- * question then stands on the gate's own card.
+ * which of the open gates are. A server without the route, or one that does not answer it, is read
+ * as naming none.
  */
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
-import { BlockedCard } from "../../kit/thread-cards.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { OpenGateData, TaskData } from "./reads.ts";
-import { saidOf } from "./thread-read.ts";
 
 const Answer = z.object({ gates: z.array(z.string()) });
 
@@ -43,16 +40,3 @@ export function useAsked(task: TaskData, gate: OpenGateData): boolean {
   const { data = NONE } = useQuery(blockedQuery(ask, task.factory.id, task.id));
   return data.includes(gate.id);
 }
-
-/** Who needs the decision, and what it asks. What it changed so far is in no record yet. */
-export const NeedsDecision = (props: {
-  readonly worker: string | undefined;
-  readonly gate: OpenGateData;
-}) => (
-  <BlockedCard
-    worker={props.worker ?? "The worker"}
-    reason={saidOf(props.gate.question)}
-    assumptions={[]}
-    changed={[]}
-  />
-);

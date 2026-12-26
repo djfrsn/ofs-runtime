@@ -142,7 +142,6 @@ test("a later run opens nothing: its line, which is not the newest, says what br
 test("what the runtime cannot do is drawn off, and no answer of a gate is drawn twice", async () => {
   await open("guarantees-limit");
   openEarlier();
-  fireEvent.click(opener());
   for (const name of [
     /^Compare measurements ?: of search-p95$/,
     /^Open in editor ?: the file with the guarantees$/,

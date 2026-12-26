@@ -20,7 +20,6 @@ import type { TaskData } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
 import { Worked, Workers } from "./stage-open.tsx";
 import { SettledRow, StepIn } from "./stepped-in.tsx";
-import { WaitingGate } from "./stopped.tsx";
 
 /** An entry that is one line, or a message: all of it is in the entry. */
 function Line(props: {
@@ -157,17 +156,6 @@ export function Row(props: {
       return <NearMatchRow step={entry.step} now={now} />;
     case "step-in":
       return <StepIn key={key} step={entry.step} now={now} open={open} />;
-    case "gate":
-      return (
-        <StageCard>
-          <WaitingGate
-            key={entry.gate.id}
-            gate={entry.gate}
-            task={task}
-            now={now}
-          />
-        </StageCard>
-      );
     case "hold":
       return (
         <StageCard>

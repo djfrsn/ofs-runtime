@@ -67,7 +67,7 @@ const message = () =>
 test("the words of a command half written are there after a reload, and gone once the server took it", async () => {
   for (const [state, button, field, name] of [
     ["running-delegate-given", "Cancel task", /^Reason/, "t-run1:cancel"],
-    ["failed-delegate-given", /^Retry from/, /^Note/, "t-fail1:retry"],
+    ["failed-delegate-given", /^Retry/, /^Note/, "t-fail1:retry"],
   ] as const) {
     const asked = async () => {
       await open(state);

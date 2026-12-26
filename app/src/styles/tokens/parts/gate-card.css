@@ -1,11 +1,8 @@
 /* Layer 3, for one part: what `kit/gate-card.css` alone uses. */
 :root {
-  /* A gate that waits, as a card in what happened: its head, its tile and what it shows of a stage. */
-  --ofs-pad-gate-head: 12px 16px;
+  /* The tile at the start of a reply's head. */
   --ofs-size-gate-tile: 26px;
   --ofs-radius-gate-tile: 7px;
-  --ofs-pad-gate-output: 12px 14px;
-  --ofs-shadow-gate: 0 4px 16px rgba(0, 0, 0, 0.06);
   /* An answer of a gate as a card: its room, its radio, and the dot of the one chosen. */
   --ofs-pad-answer: 12px 14px;
   --ofs-size-answer-radio: 18px;

@@ -149,7 +149,7 @@ function Glance(props: {
           more={denied.more}
         />
       ) : depth === null || isError ? (
-        <GlanceLine text="Requests and commits: not available from this server" />
+        <GlanceLine text="Requests and commits: not available" />
       ) : (
         <GlanceLine waiting="Loading the requests of the visit" />
       )}

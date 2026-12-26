@@ -1,92 +1,8 @@
 @import "./kit.css";
 @import "../styles/tokens/parts/gate-card.css";
 
-.ofs-gate {
-  overflow: hidden;
-  margin: var(--ofs-size-gate-edge) 0;
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  border-radius: var(--ofs-radius-xl);
-  background: var(--ofs-surface-card);
-  box-shadow: var(--ofs-shadow-gate);
-  scroll-margin-top: var(--ofs-space-4);
-}
-
-:is(.ofs-gate, .ofs-hold, .ofs-composer, .ofs-locked) .ofs-record-page-icon {
+:is(.ofs-hold, .ofs-composer, .ofs-locked) .ofs-record-page-icon {
   stroke-width: var(--ofs-size-icon-line-fine);
-}
-
-.ofs-gate-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  padding: var(--ofs-pad-gate-head);
-  background: var(--ofs-status-warn-bg);
-  color: var(--ofs-status-warn-ink);
-  gap: var(--ofs-size-disclosure-gap);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-gate-tile {
-  display: flex;
-  width: var(--ofs-size-gate-tile);
-  height: var(--ofs-size-gate-tile);
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--ofs-radius-gate-tile);
-  background: var(--ofs-surface-card);
-  color: var(--ofs-stage-neutral);
-}
-
-.ofs-gate-title {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 0;
-  font: inherit;
-  gap: var(--ofs-size-disclosure-gap);
-}
-
-.ofs-gate-kind {
-  font: var(--ofs-text-secondary);
-  font-weight: var(--ofs-text-card-title-weight);
-  line-height: var(--ofs-line-single);
-}
-
-/* Under the title only: the pill of a gate's name in a list is `GateName`'s, of the same class. */
-.ofs-gate-title > .ofs-gate-name {
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-mono-id);
-  font-size: var(--ofs-text-lead-size);
-  font-weight: var(--ofs-text-card-title-weight);
-  line-height: var(--ofs-line-single);
-  overflow-wrap: anywhere;
-}
-
-.ofs-gate-after {
-  color: var(--ofs-gate-after);
-  font: var(--ofs-text-note);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-gate-after > code {
-  font-family: var(--ofs-font-mono);
-  font-size: inherit;
-}
-
-.ofs-gate-waiting {
-  display: flex;
-  align-items: center;
-  margin-inline-start: auto;
-  font: var(--ofs-text-note);
-  gap: var(--ofs-size-count-gap);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-gate-waiting > .kit-icon {
-  width: var(--ofs-size-mark-square);
-  height: var(--ofs-size-mark-square);
 }
 
 .ofs-gate-body {
@@ -94,123 +10,6 @@
   flex-direction: column;
   padding: var(--ofs-space-4);
   gap: var(--ofs-space-4);
-}
-
-.ofs-gate-label {
-  flex: none;
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-micro);
-  font-weight: var(--ofs-text-label-weight);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-gate-text {
-  margin: var(--ofs-space-1) 0 0;
-  color: var(--ofs-ink-800);
-  font: var(--ofs-text-body);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.ofs-gate-output {
-  padding: var(--ofs-pad-gate-output);
-  border: var(--ofs-border-width) solid var(--ofs-line-row);
-  border-radius: var(--ofs-radius-md);
-  background: var(--ofs-surface-node);
-}
-
-.ofs-gate-output-head {
-  display: flex;
-  align-items: center;
-  margin: 0 0 var(--ofs-space-2);
-  gap: var(--ofs-space-2);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-gate-output-head > code {
-  min-width: 0;
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-mono-note);
-  line-height: var(--ofs-line-single);
-  overflow-wrap: anywhere;
-}
-
-/* A way on that is not built: in the place of the design's link, switched off. */
-.ofs-gate-more {
-  display: inline-flex;
-  flex: none;
-  min-height: var(--ofs-size-hit);
-  align-items: center;
-  margin: calc(var(--ofs-space-2) * -1) 0 calc(var(--ofs-space-2) * -1) auto;
-  padding: 0;
-  border: 0;
-  border-radius: var(--ofs-radius-sm);
-  background: transparent;
-  color: var(--ofs-ink-disabled);
-  cursor: default;
-  font: var(--ofs-text-note);
-  gap: var(--ofs-space-1);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-gate-more > .kit-icon {
-  width: var(--ofs-size-hint-icon);
-  height: var(--ofs-size-hint-icon);
-}
-
-/* What an agent wrote, as Markdown: no more than a list's height of it, then it scrolls. */
-.ofs-gate-written {
-  overflow: auto;
-  max-height: var(--ofs-size-list);
-  color: var(--ofs-ink-700);
-  font: var(--ofs-text-lead);
-  overflow-wrap: anywhere;
-}
-
-.ofs-gate-written > :first-child {
-  margin-block-start: 0;
-}
-
-.ofs-gate-written > :last-child {
-  margin-block-end: 0;
-}
-
-.ofs-gate-written :is(p, ul, ol, pre) {
-  margin: var(--ofs-space-1) 0;
-}
-
-.ofs-gate-written :is(ul, ol) {
-  padding-inline-start: var(--ofs-size-mark-place);
-}
-
-.ofs-gate-written :is(h1, h2, h3, h4, h5, h6, strong) {
-  margin: 0 0 var(--ofs-space-1);
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-lead);
-  font-weight: var(--ofs-text-card-title-weight);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-gate-written code {
-  padding: var(--ofs-border-width) var(--ofs-size-hint-gap);
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  border-radius: var(--ofs-radius-xs);
-  background: var(--ofs-surface-card);
-  font: var(--ofs-text-mono-note);
-}
-
-.ofs-gate-written pre {
-  overflow: auto;
-}
-
-.ofs-gate-written pre > code {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.ofs-gate-written a {
-  color: var(--ofs-accent);
 }
 
 /* Under a command to copy: why the page shows it and does not do it itself. */
@@ -356,11 +155,6 @@
 .ofs-composer-to > .kit-icon {
   width: var(--ofs-space-3);
   height: var(--ofs-space-3);
-}
-
-/* The way on at the end of a line stands at the line's end, whatever wraps it. */
-.ofs-gate-output-head > :last-child {
-  margin-inline-start: auto;
 }
 
 /* The answers a gate takes, one card each, the chosen one with the stronger edge. */
@@ -612,10 +406,6 @@
 
 /* On a phone what does not fit beside a name goes under it. */
 @container style(--ofs-phone: 1) {
-  .ofs-gate-output-head {
-    flex-wrap: wrap;
-  }
-
   .ofs-criterion {
     flex-wrap: wrap;
   }

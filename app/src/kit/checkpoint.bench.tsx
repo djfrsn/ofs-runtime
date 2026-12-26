@@ -15,19 +15,11 @@ import {
   runUntilOf,
   stopOf,
 } from "../pages/task/checkpoint-read.ts";
-import {
-  RUN_UNTIL,
-  RUN_UNTIL_NONE,
-  STOPPED,
-} from "../pages/task/seed-checkpoint.ts";
+import { RUN_UNTIL, STOPPED } from "../pages/task/seed-checkpoint.ts";
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
-import { Button } from "./button.tsx";
-import { CheckpointCard, RunUntil, RunUntilNone } from "./checkpoint.tsx";
+import { RunUntil, StepsAhead, StopStats } from "./checkpoint.tsx";
 import { CheckpointsPane } from "./checkpoint-pane.tsx";
-import { Command } from "./command.tsx";
-import { GateText, LockedNote, OffButton } from "./gate-card.tsx";
 import { CheckpointLine, PreApprovedLine } from "./gate-lines.tsx";
-import { RecordIcon } from "./record-icon.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { StageList } from "./stage-list.tsx";
 
@@ -41,55 +33,6 @@ const until = read(readRunUntil(RUN_UNTIL));
 const task = read(readTaskCheckpoints(STOPPED));
 const pane = paneOf(read(readCheckpoints(BLUEPRINT_CHECKPOINTS)));
 const stop = stopOf(read(task.stop), minutesAgo(0));
-
-const ITERATE = "Iterate at Security check…";
-const NEXT = "Continue to next stage";
-const END = "Continue to the pull request";
-
-const LiveActions = () => (
-  <>
-    <Button look="ghost">
-      <RecordIcon name="back" />
-      {ITERATE}
-    </Button>
-    <Button look="secondary">{NEXT}</Button>
-    <Button look="primary">{END}</Button>
-  </>
-);
-
-const WHY = "This control room cannot answer this gate";
-
-/** The card is a landmark, whose name is its own on the page: each has its surface in it. */
-const Card = (props: { readonly on: string; readonly off?: boolean }) => (
-  <CheckpointCard
-    name={`${stop.name}-${props.on}`}
-    stopped={stop.stopped}
-    stats={stop.stats}
-    ahead={stop.ahead}
-    beside={<Button look="link">Every answer and target</Button>}
-    actions={
-      props.off === true ? (
-        <>
-          <OffButton text={ITERATE} why={WHY} />
-          <OffButton look="secondary" text={NEXT} why={WHY} />
-          <OffButton look="primary" text={END} why={WHY} />
-        </>
-      ) : (
-        <LiveActions />
-      )
-    }
-    under={
-      props.off === true && (
-        <>
-          <Command look="quiet" command="ofs answer g-stop1 continue" />
-          <LockedNote text="This control room was started with --read-only: it changes nothing." />
-        </>
-      )
-    }
-  >
-    The task went as far as the answer at <code>scoping</code> said. {stop.ran}
-  </CheckpointCard>
-);
 
 /** The choice under the answer `choice` with `to` chosen, as the form of a gate draws it. */
 const under = (choice: string, to: string) =>
@@ -147,17 +90,13 @@ const RUN_UNTIL_STATES: readonly BenchState[] = [
       />
     ),
   },
-  {
-    name: "A gate that takes no target",
-    draw: () => <RunUntilNone why={RUN_UNTIL_NONE.none ?? ""} />,
-  },
 ];
 
 const CHECKPOINT_STATES: readonly BenchState[] = [
   {
-    name: "A task stopped at a checkpoint",
+    name: "Lines of what an answer let a task go past",
     draw: (surface) => (
-      <StageList label={`Stopped, on ${surface}`}>
+      <StageList label={`Past, on ${surface}`}>
         {task.preApproved.map(({ gateId, gate, byGate, to }) => (
           <PreApprovedLine
             key={gateId}
@@ -170,34 +109,36 @@ const CHECKPOINT_STATES: readonly BenchState[] = [
         {passedOf(task).map(({ name, words }) => (
           <CheckpointLine key={name} name={name} words={words} />
         ))}
-        <li>
-          <Card on={surface} />
-        </li>
       </StageList>
     ),
   },
   {
-    name: "Long text",
-    draw: (surface) => (
-      <CheckpointCard
-        name={`${UNBROKEN}-${surface}`}
-        stopped="Stopped 4m ago"
-        note={<GateText label={LONG} text={UNBROKEN} />}
-        stats={[
-          { label: LONG, value: UNBROKEN },
-          { label: "Checks", value: "None ran" },
-        ]}
-        ahead={[{ name: UNBROKEN, kind: "gate", words: LONG }]}
-        beside={<Button look="link">Every answer and target</Button>}
-        actions={<LiveActions />}
-      >
-        {LONG}
-      </CheckpointCard>
+    name: "What a stopped task did, and what is ahead",
+    draw: () => (
+      <>
+        <StopStats stats={stop.stats}>
+          The task went as far as the answer at <code>scoping</code> said.{" "}
+          {stop.ran}
+        </StopStats>
+        <StepsAhead ahead={stop.ahead} />
+      </>
     ),
   },
   {
-    name: "Read only: every control off",
-    draw: (surface) => <Card on={`off-${surface}`} off />,
+    name: "Long text",
+    draw: () => (
+      <>
+        <StopStats
+          stats={[
+            { label: LONG, value: UNBROKEN },
+            { label: "Checks", value: "None ran" },
+          ]}
+        >
+          {LONG}
+        </StopStats>
+        <StepsAhead ahead={[{ name: UNBROKEN, kind: "gate", words: LONG }]} />
+      </>
+    ),
   },
 ];
 
@@ -241,7 +182,11 @@ const PANE_STATES: readonly BenchState[] = [
 
 export const SECTIONS: readonly BenchSection[] = [
   { id: "run-until", title: "RunUntil", states: RUN_UNTIL_STATES },
-  { id: "checkpoint", title: "CheckpointCard", states: CHECKPOINT_STATES },
+  {
+    id: "checkpoint",
+    title: "Checkpoint: past, ran and ahead",
+    states: CHECKPOINT_STATES,
+  },
   {
     id: "checkpoints-pane",
     title: "CheckpointsPane",

@@ -194,7 +194,7 @@ const WITH_CRITERIA: GateRights = {
 };
 
 /** The task with other gates open, on a server where a person may answer each. */
-function withGates(
+export function withGates(
   openGates: typeof WAITING.openGates,
   {
     asked = [],
@@ -234,15 +234,17 @@ const TWO_GATES = WAITING.openGates.flatMap((one) => [
 ]);
 
 /** The worker stopped in the middle of its work to ask: nothing is presented, and any words answer. */
-const NEEDS_DECISION = WAITING.openGates.map(({ answers: _any, ...one }) => ({
-  ...one,
-  stage: "implement",
-  gate: "blocked",
-  question:
-    "Which index should the nightly job build from: `orders` or `orders_archive`?\n\nI recommend `orders`: the archive has no rows of this week. I have written the job, and only its source is open.",
-  presented: "",
-  answerCommands: [`ofs answer ${one.id} --text "<your answer>"`],
-}));
+export const NEEDS_DECISION = WAITING.openGates.map(
+  ({ answers: _any, ...one }) => ({
+    ...one,
+    stage: "implement",
+    gate: "blocked",
+    question:
+      "Which index should the nightly job build from: `orders` or `orders_archive`?\n\nI recommend `orders`: the archive has no rows of this week. I have written the job, and only its source is open.",
+    presented: "",
+    answerCommands: [`ofs answer ${one.id} --text "<your answer>"`],
+  }),
+);
 
 /** The gate while a delegate says that it is at it. */
 const LOOKED_AT = WAITING.openGates.map((one) => ({
@@ -256,15 +258,19 @@ const LOOKED_AT = WAITING.openGates.map((one) => ({
   },
 }));
 
+/** The task while its worker waits for the answer to what it asked. */
+export const needing = (gates: typeof NEEDS_DECISION) =>
+  withGates(gates, {
+    asked: gates.map(({ id }) => id),
+    rights: { may: true, choices: null },
+  });
+
 export const ACTING_STATES = {
   waiting: acting(PERSON, EVERY_ANSWER),
   twoGates: withGates(TWO_GATES),
   noted: noted(),
   lookedAt: withGates(LOOKED_AT),
-  needsDecision: withGates(NEEDS_DECISION, {
-    asked: NEEDS_DECISION.map(({ id }) => id),
-    rights: { may: true, choices: null },
-  }),
+  needsDecision: needing(NEEDS_DECISION),
   readOnly: acting(
     { acts: { kind: "none", reason: READ_ONLY } },
     { may: false, reason: READ_ONLY },

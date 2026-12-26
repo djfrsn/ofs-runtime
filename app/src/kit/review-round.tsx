@@ -30,9 +30,19 @@ export const RoundLine = (props: {
   </li>
 );
 
+/** How a review ended, in the colour of that. */
+export const ReviewVerdict = (props: {
+  /** Its word as the reviewer's output has it: `changes_requested` reads "Changes requested". */
+  readonly text: string;
+  readonly tone: "ok" | "fail";
+}) => (
+  <span className="ofs-round-verdict" data-tone={props.tone}>
+    {sentence(props.text.replaceAll("_", " "))}
+  </span>
+);
+
 /** What a review came to, as a card of one line, which opens to what it found. */
 export const ReviewCard = (props: {
-  /** Its word as the reviewer's output has it: `changes_requested` reads "Changes requested". */
   readonly verdict?:
     | { readonly text: string; readonly tone: "ok" | "fail" }
     | undefined;
@@ -57,11 +67,7 @@ export const ReviewCard = (props: {
         open={props.open === true}
         says={
           <>
-            {verdict !== undefined && (
-              <span className="ofs-round-verdict" data-tone={verdict.tone}>
-                {sentence(verdict.text.replaceAll("_", " "))}
-              </span>
-            )}
+            {verdict !== undefined && <ReviewVerdict {...verdict} />}
             {risk !== undefined && <RiskMark risk={risk} />}
             {by !== undefined && <RanOn {...by} />}
             <FoldEnd>

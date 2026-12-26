@@ -121,13 +121,6 @@ export const RUN_UNTIL: RunUntilResponse = {
   ],
 };
 
-/** A gate a version of the runtime opened that recorded no targets. */
-export const RUN_UNTIL_NONE: RunUntilResponse = {
-  gate: "scoping",
-  none: "This gate was opened by a version of ofs that recorded no targets: it is answered without one.",
-  answers: [],
-};
-
 /**
  * The task was sent to `ready-for-review` and stopped there: a gate approved ahead and a checkpoint
  * passed on the way.

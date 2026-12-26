@@ -45,6 +45,9 @@ const targets = (page: Page, name = "ship") =>
         one.getAttribute("aria-disabled"),
       ]),
     );
+/** Opens the row of how far the answer that goes on sends the task. */
+const openChoice = (page: Page, name = "ship") =>
+  gate(page, name).getByRole("button", { name: "Run until" }).first().click();
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: join(SHOTS, `next-run-to-${name}.png`) });
 
@@ -78,7 +81,7 @@ describe("how far a task runs, said from the page", () => {
     const g = await atShipGate("click-run-to");
     await atGate(g, PERSON, async (page, changing) => {
       // The factory has no checkpoint and delivers nothing: the next stage is all there is to name.
-      await choice(page).waitFor();
+      await openChoice(page);
       expect(await targets(page)).toEqual([
         ["Next gate", "true", null],
         ["Next stage", "false", null],
@@ -95,7 +98,7 @@ describe("how far a task runs, said from the page", () => {
       );
       await shot(page, "chosen");
       await gate(page)
-        .getByRole("button", { name: /^Answer/ })
+        .getByRole("button", { name: /^Approve/ })
         .click();
       await gate(page).waitFor({ state: "detached" });
       expect(changing).toEqual([`POST ${ANSWER_PATH}`]);
@@ -110,7 +113,7 @@ describe("how far a task runs, said from the page", () => {
       });
       expect(on.code, on.err).toBe(0);
       await gate(page, "run-to").waitFor();
-      await choice(page, "run-to").waitFor();
+      await openChoice(page, "run-to");
       // No stage is ahead any more: the answer that goes on can name none, and says why.
       expect(await targets(page, "run-to")).toEqual([
         ["Next gate", "true", null],
@@ -131,7 +134,7 @@ describe("how far a task runs, said from the page", () => {
       },
     });
     await atGate(g, AGENT, async (page) => {
-      await choice(page).waitFor();
+      await openChoice(page);
       expect(await targets(page)).toEqual([
         ["Next gate", "true", null],
         ["Next stage", "false", "true"],
@@ -144,7 +147,7 @@ describe("how far a task runs, said from the page", () => {
         .click({ force: true });
       await shot(page, "delegate");
       await gate(page)
-        .getByRole("button", { name: /^Answer/ })
+        .getByRole("button", { name: /^Approve/ })
         .click();
       await gate(page).waitFor({ state: "detached" });
     });

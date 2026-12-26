@@ -92,10 +92,36 @@ function About({ review }: { readonly review: ReviewData }) {
 type Finding = ReviewData["findings"][number];
 
 /** An old review does not say it of its findings: none of them is called a blocker then. */
-const isBlocker = ({ blocks }: Finding) =>
+export const isBlocker = ({ blocks }: Finding) =>
   blocks !== undefined && blocks !== "none";
 
 const baseName = (file: string) => file.slice(file.lastIndexOf("/") + 1);
+
+/** Each finding of a review as a line that opens to all of its words. */
+export const Findings = (props: {
+  readonly task: TaskData;
+  readonly findings: readonly Finding[];
+}) =>
+  props.findings.map((finding) => {
+    const { file, line, severity, description, blocks } = finding;
+    const { title, rest } = findingWords(description);
+    return (
+      <ReviewFinding
+        key={`${file}:${line}:${description}`}
+        title={title}
+        place={line > 0 ? `${baseName(file)}:${line}` : baseName(file)}
+        at={<TaskFile task={props.task} file={file} line={line} says />}
+        severity={severity}
+        blocks={isBlocker(finding)}
+        about={
+          isBlocker(finding)
+            ? `${severity.charAt(0).toUpperCase()}${severity.slice(1)} · ${WHY_BLOCKS.get(blocks ?? "") ?? `blocks ${blocks}`}`
+            : undefined
+        }
+        text={rest && <Markdown text={rest} inCard />}
+      />
+    );
+  });
 
 /** The card of a review that was made: its verdict, its findings, its criteria. */
 function Made({ review, task, open }: Omit<ReviewProps, "visit">) {
@@ -116,26 +142,7 @@ function Made({ review, task, open }: Omit<ReviewProps, "visit">) {
       findings={findings.length}
     >
       <About review={review} />
-      {findings.map((finding) => {
-        const { file, line, severity, description, blocks } = finding;
-        const { title, rest } = findingWords(description);
-        return (
-          <ReviewFinding
-            key={`${file}:${line}:${description}`}
-            title={title}
-            place={line > 0 ? `${baseName(file)}:${line}` : baseName(file)}
-            at={<TaskFile task={task} file={file} line={line} says />}
-            severity={severity}
-            blocks={isBlocker(finding)}
-            about={
-              isBlocker(finding)
-                ? `${severity.charAt(0).toUpperCase()}${severity.slice(1)} · ${WHY_BLOCKS.get(blocks ?? "") ?? `blocks ${blocks}`}`
-                : undefined
-            }
-            text={rest && <Markdown text={rest} inCard />}
-          />
-        );
-      })}
+      <Findings task={task} findings={findings} />
       {criteria.length > 0 && (
         <ReviewCriteria
           text={`${met} of ${plural(criteria.length, "criterion").replace("criterions", "criteria")} met`}

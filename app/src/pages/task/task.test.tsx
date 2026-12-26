@@ -1,5 +1,12 @@
 /** What the page of a task says, in the frame over its made-up server; its look: `test/browser/next/`. */
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
@@ -43,18 +50,15 @@ function taskOf(state: keyof typeof STATES) {
 }
 
 test.each([
-  ["waiting", "Human gateshipafter Review"],
-  [
-    "waiting",
-    "The gate asksThe review found nothing that blocks. Ship this change?",
-  ],
+  ["waiting", "Ship this change?Waiting 12m"],
+  ["waiting", "ContextThe review found nothing that blocks."],
   ["running", "ImplementVisit 2 · Running for 8m"],
   ["queued", "Queued"],
   ["held", "Unit testsHeld before visit 1"],
   ["held", "4be19c · older than the present files (a07d33)"],
   [
     "failed",
-    "Failed at Unit tests after 3 of 3 attemptsThe check unit-tests failed 3 times. Commits stay on ofs/t-fail1.",
+    "unit-tests failed in Unit tests9m agoReasonThe check unit-tests failed 3 times.",
   ],
   [
     "cancelled",
@@ -143,23 +147,21 @@ test("the name of the task is the page's heading, under the way back to the task
   expect(back.getAttribute("href")).toBe("/storefront-00000001/tasks");
 });
 
-test("a gate this session may not answer shows the command of the first answer, and one command for a gate of words", async () => {
+test("a gate this session may not answer shows the command of each answer, and one command for a gate of words", async () => {
   await open("waiting-read-only");
   const gate = screen.getByRole("region", { name: /^Human gate: ship/ });
-  expect(within(gate).getByRole("radio", { name: "approve" })).toHaveProperty(
-    "checked",
-    true,
-  );
+  fireEvent.click(within(gate).getByRole("button", { name: "Terminal" }));
   expect(gate.textContent).toContain("ofs answer g-ship1 approve");
   cleanup();
   await open("fields-absent");
   const plain = screen.getByRole("region", { name: /^Human gate: ship/ });
-  expect(within(plain).queryByRole("radiogroup")).toBeNull();
+  fireEvent.click(within(plain).getByRole("button", { name: "Terminal" }));
+  expect(plain.querySelectorAll(".kit-command")).toHaveLength(1);
   expect(plain.textContent).toContain("ofs answer g-ship1");
 });
 
 test("what is not built is drawn, switched off: no link, and it says so", async () => {
-  await open("waiting");
+  await open("running-person");
   for (const name of ["When you send", "Add a file"]) {
     const [control] = screen.getAllByRole("button", {
       name: new RegExp(`^${name}`),
@@ -236,7 +238,6 @@ test("what happened takes rows from more than one source, each at its own time",
     "worked",
     "stage review",
     "workers",
-    "gate",
   ]);
   expect(new Set(entries.map(({ id }) => id)).size).toBe(entries.length);
 });

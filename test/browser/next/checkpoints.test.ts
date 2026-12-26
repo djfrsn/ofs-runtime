@@ -54,6 +54,8 @@ it("a person sends a task on from the checkpoint it stopped at, opens the answer
     });
     await card.waitFor();
     await settled(page);
+    for (const name of ["Ran", "Still ahead"])
+      await card.getByRole("button", { name, exact: true }).click();
     const said = (await card.innerText()).replace(/\s+/g, " ");
     expect(said).toContain("Docs and Polish ran.");
     expect(said).toContain("1 of 1 passed");

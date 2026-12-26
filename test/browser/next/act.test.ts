@@ -72,8 +72,8 @@ async function atGate(
 
 const gate = (page: Page) =>
   page.getByRole("region", { name: /^Human gate: ship/ });
-const answer = (page: Page) =>
-  gate(page).getByRole("button", { name: /^Answer/ });
+const answer = (page: Page, name = /^Approve/) =>
+  gate(page).getByRole("button", { name });
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: join(SHOTS, `next-act-${name}.png`) });
 
@@ -110,13 +110,10 @@ describe("a gate answered from the page", () => {
     const w = await waiting();
     const g = { ...w, factory: "review-test" };
     await atGate(g, async ({ page, changing }) => {
-      await gate(page).getByRole("radio", { name: "rework" }).check({
-        force: true,
-      });
       await gate(page)
         .getByRole("textbox", { name: /^Note to/ })
         .fill(REWORK);
-      await answer(page).click();
+      await answer(page, /^Rework/).click();
       await gate(page).waitFor({ state: "detached" });
       await expect
         .poll(() => page.locator("main").innerText())
@@ -184,9 +181,10 @@ describe("a gate answered from the page", () => {
         await form.getByText("Read only").waitFor();
         expect(await answer(page).getAttribute("aria-disabled")).toBe("true");
         await answer(page).click({ force: true });
-        expect(await form.locator(".kit-command-text").innerText()).toBe(
-          `ofs answer ${g.gateId} approve`,
-        );
+        await form.getByRole("button", { name: "Terminal" }).click();
+        expect(
+          await form.locator(".kit-command-text").first().innerText(),
+        ).toBe(`ofs answer ${g.gateId} approve`);
         expect(await form.innerText()).toContain("--read-only");
         await shot(page, "read-only");
         expect(changing).toEqual([]);
@@ -207,11 +205,10 @@ describe("the criteria at a gate", () => {
       const criteria = gate(page).getByRole("group", {
         name: "Acceptance criteria",
       });
-      // Under `ship`, which goes on, the task's criteria are not the answer's to change.
-      expect(await criteria.count()).toBe(0);
-      await gate(page).getByRole("radio", { name: "rework" }).check({
-        force: true,
-      });
+      // Only `rework` may change them: their row says so.
+      const row = gate(page).getByRole("button", { name: "Criteria" });
+      await row.click();
+      expect(await gate(page).innerText()).toContain("with Rework");
       await expect.poll(() => criteria.innerText()).toContain(OLD);
       await criteria.getByRole("button", { name: "Remove AC1" }).click();
       await criteria.getByRole("button", { name: "Change AC2" }).click();
@@ -223,9 +220,9 @@ describe("the criteria at a gate", () => {
       await criteria.getByRole("button", { name: "Add" }).click();
       await expect
         .poll(() => criteria.innerText())
-        .toContain("3 changes go with the answer.");
+        .toContain("3 changes so far.");
       await shot(page, "criteria");
-      await answer(page).click();
+      await answer(page, /^Rework/).click();
       await gate(page).waitFor({ state: "detached" });
       expect(changing).toEqual([`POST ${ANSWER_PATH}`]);
     });

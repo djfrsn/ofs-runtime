@@ -259,9 +259,9 @@ function answeredBy(gate: AnsweredGateData, now: string): string {
     .join(" · ");
 }
 
-/** The gates of the task: one that was answered is a row, one that waits is a card. */
-export const gateRows: Source = (task, now) => [
-  ...(task.answeredGates ?? []).map((gate) => ({
+/** The gates that were answered. One that waits stands under the timeline (`question.tsx`). */
+export const gateRows: Source = (task, now) =>
+  (task.answeredGates ?? []).map((gate) => ({
     at: gate.openedAt,
     entries: [
       {
@@ -274,12 +274,7 @@ export const gateRows: Source = (task, now) => [
         note: gate.text?.trim() === "" ? undefined : gate.text,
       } as const,
     ],
-  })),
-  ...task.openGates.map((gate) => ({
-    at: gate.openedAt,
-    entries: [{ kind: "gate", id: `gate/${gate.id}`, gate } as const],
-  })),
-];
+  }));
 
 const ICONS = {
   neutral: "info",

@@ -126,8 +126,9 @@ test("the bars say the level to a screen reader, and on focus what it means and 
   expect(words).toContain(
     "It changes package.json, which this factory lists as high risk.",
   );
-  const medium = screen.getByRole("img", { name: /^Medium risk\. / });
-  expect(medium.querySelectorAll("[data-on=true]")).toHaveLength(2);
+  // On the card of the review, and on its row in the question.
+  for (const medium of screen.getAllByRole("img", { name: /^Medium risk\. / }))
+    expect(medium.querySelectorAll("[data-on=true]")).toHaveLength(2);
 });
 
 test("a change of low risk has no card: its mark stands on the row of the review", async () => {

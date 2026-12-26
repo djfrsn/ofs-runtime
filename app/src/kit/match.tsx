@@ -19,7 +19,8 @@ export interface MatchSteps {
   readonly after: () => void;
 }
 
-const Steps = ({ steps }: { readonly steps: MatchSteps }) => (
+/** Which of several it is, and the ways to the ones beside it. */
+export const Steps = ({ steps }: { readonly steps: MatchSteps }) => (
   <span className="ofs-match-steps" role="group" aria-label="One by one">
     <span>
       {steps.at} of {steps.of}

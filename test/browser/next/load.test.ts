@@ -91,7 +91,7 @@ describe("load times in the browser", () => {
     const { factory, bigTask } = large();
     const task = `/${factory}/tasks/${bigTask}`;
     // The task's own page has its gate; the page of its stage lists its events.
-    const gate = `main .ofs-gate-text:text("${QUESTION}")`;
+    const gate = `main .ofs-question h2:text("${QUESTION}")`;
     const gateMs = await opened(task, gate, NO_MORE);
     const events = `${task}?stage=1&events=all`;
     const eventMs = await opened(events, ".ofs-activity-row", NO_MORE);
