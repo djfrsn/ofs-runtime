@@ -1,0 +1,41 @@
+/* Layer 3, for one part: what `plans/board-queue.css` alone uses. */
+:root {
+  --ofs-size-queue-gap: 10px;
+  --ofs-size-queue-paused-gap: 5px;
+  --ofs-size-queue-stroke: 3.2px;
+  --ofs-size-queue-act: 30px;
+  --ofs-size-queue-aside: 300px; /* a feature of the Backlog, the least */
+  --ofs-size-queue-hit: 44px; /* what a finger must hit */
+  --ofs-fade-queue-lifted: 0.38;
+  --ofs-size-queue-head-gap: 6px 12px;
+  --ofs-size-queue-band: 72px; /* the names of the bands, before the lanes */
+  --ofs-size-queue-lane: 173px; /* the least; five stand beside each other at 1280 */
+  --ofs-size-queue-tight-grip: 18px;
+  --ofs-size-queue-tight-rail: 14px;
+  --ofs-size-queue-tight-turn: 3px;
+  --ofs-size-queue-lane-head: 44px;
+  --ofs-pad-queue-lane-head: 0 8px 0 16px;
+  --ofs-pad-queue-name: 5px 8px;
+  --ofs-pad-queue-band: 22px 0 14px 16px;
+  --ofs-pad-queue-cell: 8px 10px;
+  --ofs-pad-queue-cell-later: 8px 10px 14px;
+  --ofs-pad-queue-cell-phone: 4px 8px 8px;
+  --ofs-pad-queue-band-phone: 14px 16px 2px;
+  --ofs-pad-queue-of: 6px 8px 4px;
+  --ofs-size-queue-now: 36px;
+  --ofs-size-queue-now-gap: 3px;
+  --ofs-pad-queue-now: 6px 10px 6px 8px;
+  --ofs-pad-queue-more: 0 0 0 33px;
+  --ofs-pad-queue-none: 15px 8px 9px;
+  --ofs-size-queue-next: 50px;
+  --ofs-pad-queue-next: 6px 8px;
+  --ofs-pad-queue-held: 0 0 6px 8px;
+  --ofs-pad-queue-backlog: 8px 10px 14px;
+  --ofs-pad-queue-backlog-name: 14px 0 0 16px;
+  --ofs-pad-queue-goes: 10px 14px;
+  --ofs-size-queue-goes: minmax(0, 1fr) 16px minmax(0, 1fr);
+  --ofs-fade-queue-apart: 0.45; /* what has nothing to do with the task the reader went to */
+  --ofs-shadow-queue-lit: inset 0 0 0 1px var(--ofs-accent);
+  --ofs-shadow-queue-free: 0 0 0 1px var(--ofs-accent);
+  --ofs-shadow-queue-drop: inset 0 0 0 2px var(--ofs-accent);
+}

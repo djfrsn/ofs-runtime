@@ -1,4 +1,5 @@
 /** The Tasks page's states, each at `/workbench/shell?state=tasks/<id>`. */
+import { BOARD_STATES } from "../../plans/seed-board.ts";
 import { DRAFT_STATES } from "../../plans/seed-drafts.ts";
 import { PLAN_STATES } from "../../plans/seed.ts";
 import type { PageBench } from "../bench.ts";
@@ -189,6 +190,7 @@ export const BENCH: PageBench = new Map([
   ],
   ...PLAN_STATES,
   ...DRAFT_STATES,
+  ...BOARD_STATES,
   ["loading", { name: "Loading", server: "not yet" }],
   ["unavailable", { name: "Unavailable", server: "no" }],
 ]);

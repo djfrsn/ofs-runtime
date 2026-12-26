@@ -3659,7 +3659,7 @@ Backlog
 | `add <key> --title <text>` | Adds a task to the end of `--lane <lane>`, to its `--front`, or to the `--backlog` |
 | `set <key>` | Changes what the options name, and nothing else |
 | `attach <key> <file...>`, `detach <key> <name>` | Attaches documents, or takes one away. One of the same name is replaced |
-| `move <key...>` | Moves tasks together: `--top`, `--up`, `--down`, `--end`, `--before <key>`, `--lane <lane> [--front]`, `--queue [--front]` (the only lane, or the queue without lanes) or `--backlog`. With `--dry-run` it says what would move and changes nothing |
+| `move <key...>` | Moves tasks together: `--top`, `--up`, `--down`, `--end`, `--before <key>`, `--lane <lane> [--front]`, `--queue [--front]` (the only lane, or the queue without lanes) or `--backlog`. The tasks of a whole feature pass the feature beside them with `--up` and `--down`. With `--dry-run` it says what would move and changes nothing |
 | `drop <key>` | Decides against a queued task, or removes one from its draft |
 | `restore <key>` | Brings back a task removed from its draft, or gives a changed one the text it had |
 | `put-back <key>` | Lets a task that failed or was cancelled start again, as a new task. For a person |

@@ -29,14 +29,19 @@ const LINES: ReadonlyMap<MarkId, string> = new Map([
 /** Before the words that the runner is stopped. */
 export const PauseLine = () => <Drawn d={PAUSE} />;
 
-export function Mark({ of }: { readonly of: MarkId }) {
+export function Mark(props: {
+  readonly of: MarkId;
+  /** What it says in the place of the name of the state. */
+  readonly says?: string | undefined;
+}) {
+  const { of, says = MARK_NAMES[of] } = props;
   const line = LINES.get(of);
   return (
     <span
       className="ofs-plans-mark"
       data-mark={of}
       role="img"
-      aria-label={MARK_NAMES[of]}
+      aria-label={says}
     >
       {line !== undefined && <Drawn d={line} />}
     </span>

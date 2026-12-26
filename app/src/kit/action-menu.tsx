@@ -15,6 +15,10 @@ export interface MenuAction {
   readonly onAct: () => void;
   /** It gives the focus a place of its own, so the focus does not go back to the control. */
   readonly takesFocus?: boolean;
+  /** Under a line: it does another kind of thing than the rows over it. */
+  readonly apart?: boolean;
+  /** The pointer or the focus came to it, before it is pressed. */
+  readonly onReach?: () => void;
 }
 
 export function ActionMenu(props: {
@@ -59,6 +63,8 @@ export function ActionMenu(props: {
                 key={action.label}
                 label={action.label}
                 className="kit-action"
+                data-apart={action.apart}
+                onFocus={action.onReach}
                 onClick={() => {
                   keeps.current = action.takesFocus === true;
                   action.onAct();

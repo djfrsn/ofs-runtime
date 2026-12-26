@@ -266,21 +266,23 @@ the address. An old address of the tasks that names no factory leads to
 Over the page are the tabs **Tasks** and [**Drafts**](#the-drafts). A factory whose repository has
 [the plan kept as files](../ui.md#the-plan-kept-as-files) has **Plans** between them, at
 `/<factory>/tasks?tab=plans`. So has one whose [queue](../queue.md#reading-it) holds a task or a lane; the
-tab then shows the queue and not the files. Without either there is no such tab, and that address shows
+tab then shows the queue and not the files. Without files the tab is there as soon as the queue was ever written, also with drafts
+alone. With neither there is no such tab, and that address shows
 the list of tasks. This browser remembers that a factory has plans
 (`ofs-app-plans/<factory>` in its storage), so the tabs have their place before the answer comes.
 The page asks `GET /api/factory/<id>/plans` and takes the order, the state of each task and the counts from it.
 The parts are in [`app/src/plans/`](../../app/src/plans).
 
-- **The queue** stands over all of it where [an order of work](../ui.md#the-plan-kept-as-files) is written: a
+- **The queue** stands over all of it. [The one the runtime keeps](#the-queue) can be changed there. Without one
+  it is what [an order of work](../ui.md#the-plan-kept-as-files) says, only to be read: a
   lane beside the other for each of the file. A lane has first the tasks that need the person, then those
   that run, then what comes next in the written order: three tasks, and one more for each of another
   machine, with the rest behind "5 more". A line under each name says how it stands: **Needs you**, with how many tasks it
   holds up, **Local machine**, **Paused**, **On** another machine, what it waits for, or **Ready**. With the
   runner stopped, **Runner stopped** stands beside the title. An order that cannot be used is named with
   its line and the task, in place of the lanes. The name of a task that is here opens its page.
-  **Show in plan** and **Show in Queue** lead from one row of a task to the other: what is folded over it
-  opens, and it is marked and has the focus.
+  **Show in plan** and **Show in Queue** lead from one row of a task to the other; of the queue the runtime keeps there
+  is only **Show in Queue**, from the plan. What is folded over it opens, and it is marked and has the focus.
 - **The line over the list** says how many tasks of all plans are done, has a piece for each plan, as
   long as the plan has tasks, and says how many tasks run and how many need a person.
 - **A plan** is a row that opens: its mark, its place, its goal, what runs and waits in it, its version and
@@ -300,8 +302,38 @@ The parts are in [`app/src/plans/`](../../app/src/plans).
 
 The list follows the plan while it is open. What a person opened or closed stays so until the page is
 left or loaded again. On a phone the lanes stand under each other, the place, the bar and the keys are left out, and what stands at the end of a row goes under a long name.
-Nothing in the list changes a plan or starts a task. The name of a task the queue has opens
+Nothing in the list of plans changes a plan or starts a task. The name of a task the queue has opens
 [its window](#a-task-in-full).
+
+### The queue
+
+Once the [queue](../queue.md) holds a task or a lane, it stands over the plans with a column for each lane. A
+column has three bands, and the **Backlog** stands under all of them:
+
+- **Now** is what has begun, what needs the person first. Of more than five the first four are shown, and the rest
+  behind "2 more running". The name leads to the task's page. Nothing here can be moved.
+- **Next** is the task whose turn is next in the lane. The one that gets the next free slot of the factory has a blue edge.
+- **Later** is the rest, under its features, as in [a draft](#the-drafts). The first two features are open.
+
+At a task the pointer or the keyboard is at, what it needs and what waits for it is lit, in every lane. The name of
+a task after "After" leads to its row, and the rest fades until the next press or Escape.
+
+**A task or a feature moves** in its lane, to another one and to the Backlog: by its handle, or with a mouse
+by the whole row. A line shows where it would stand, and the card at the pointer names what comes along and why, or says
+"Stays where it is". The handle's menu has the same places, with how many come along ("+2"), and Alt with an arrow key is a
+step. From a lane the menu moves to the front of another one, out of the Backlog to the end. What comes along is
+[the runtime's answer](../queue.md#lanes-the-pool-and-the-backlog). Each move is made at once, says what came along and offers **Undo**.
+
+**Lanes** are added with **New lane**, and a lane's menu pauses, renames, moves and deletes it. Before a lane with
+tasks is deleted, the page lists what goes where; **Undo** brings it back. Without the last lane the queue is one list
+that can still be ordered, and a new lane takes it over. Five lanes stand beside each other in a window 1280 wide; more scroll sideways.
+
+**Pauses** are of the queue, a lane or a task, each with its own way to resume. The mark is two grey bars, never the yellow of what
+needs a person. With the queue or the lane paused, what comes next has a dashed edge. What runs goes on.
+
+On a phone the bands stand under each other, each with every lane under its name, and a lane moves up and
+down. Whoever may start a task may change the queue ([Acting from the page](../ui.md#acting-from-the-page)). For
+anybody else the page only reads. The slots of the factory are not on the page yet.
 
 ## The drafts
 
@@ -352,6 +384,6 @@ read stays where it is on the screen. Closed, the window gives the focus back to
 | Component | For | Not for |
 | --- | --- | --- |
 | `BigWindow`, `BigWindowTitle` | One thing that is read in full, over the page. It can fill the page, and is the whole screen on a phone. Its content scrolls under its head, and the caller names what gets the focus back | A decision (`Dialog`) |
-| `ActionMenu` | What can be done with one thing, at the control that was pressed. Each row does something and closes it | A choice that lasts (`Menu`) |
+| `ActionMenu` | What can be done with one thing, at the control that was pressed. Each row does something and closes it. One that does another kind of thing stands under a line (`apart`) | A choice that lasts (`Menu`) |
 | `useCopied`, `Copied` | A text to paste elsewhere: says at the button that it is copied and what to do next, and goes by itself. Refused by the browser, it holds the text | A value in a row that is copied as it is (`CopyButton`) |
 | `Toast` with `act` | News that can be taken back: one press in the toast | A way to a page |

@@ -56,6 +56,40 @@ describe("a move", () => {
     expect(keysIn(q, "Main")).toEqual(["X-begun", "X-a", "X-b", "X-other"]);
   });
 
+  it("of a whole feature goes past a whole feature, and not in among its tasks", () => {
+    const q = openQueue(temp("order-whole"));
+    q.lane("Main");
+    const add = (key: string, feature?: string) =>
+      q.add(key, MAIN, feature === undefined ? {} : { feature });
+    for (const key of ["X-a1", "X-a2"]) add(key, "One");
+    for (const key of ["X-b1", "X-b2"]) add(key, "Two");
+    add("X-c1", "Three");
+    add("X-loose");
+    q.move(["X-b1", "X-b2"], "up");
+    expect(keysIn(q, "Main").slice(0, 4)).toEqual([
+      "X-b1",
+      "X-b2",
+      "X-a1",
+      "X-a2",
+    ]);
+    // A feature of one task too, and past a task without a feature it is one step.
+    q.move(["X-c1"], "up");
+    expect(keysIn(q, "Main").slice(2, 5)).toEqual(["X-c1", "X-a1", "X-a2"]);
+    q.move(["X-a1", "X-a2"], "down");
+    expect(keysIn(q, "Main").slice(3)).toEqual(["X-loose", "X-a1", "X-a2"]);
+    // One task of a feature goes one step, and so does one without a feature.
+    q.move(["X-b2"], "down");
+    q.move(["X-a1"], "up");
+    expect(keysIn(q, "Main")).toEqual([
+      "X-b1",
+      "X-c1",
+      "X-b2",
+      "X-a1",
+      "X-loose",
+      "X-a2",
+    ]);
+  });
+
   it("to another lane brings what the task needs", () => {
     const q = chain();
     q.move(["X-b"], { lane: "Side", front: false });

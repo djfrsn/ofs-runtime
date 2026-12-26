@@ -12,6 +12,14 @@ import { numberText } from "../kit/format.ts";
 import { addressOf } from "../kit/place.ts";
 import { taskAddress } from "../shell/address.ts";
 import { useServices } from "../shell/services.ts";
+import {
+  boardOf,
+  foldsOverTask,
+  isInUse,
+  keysOn,
+  openAtFirst,
+} from "./board-model.ts";
+import { Board } from "./board.tsx";
 import { type Folds, groupKey, planKey, useFolds } from "./folds.ts";
 import { foldsOver, lanesOf } from "./lanes.ts";
 import {
@@ -38,9 +46,10 @@ import {
   VersionIcon,
   VersionTag,
 } from "./plan-parts.tsx";
+import { Loading } from "./plan-loading.tsx";
 import { rowOf, usePlaces } from "./places.ts";
 import { useQueueActs } from "./queue-acts.ts";
-import { type QueueData, useQueue } from "./queue-reads.ts";
+import { useQueue } from "./queue-reads.ts";
 import { Queue } from "./queue.tsx";
 import {
   type GroupData,
@@ -350,14 +359,36 @@ function useFresh(): ReadonlySet<string> {
   return useMemo(() => new Set(newIn(address)), [address]);
 }
 
-/** The window of a task over the list; without the queue there is none. */
-function Window(props: {
-  readonly factory: string;
-  readonly queue: QueueData;
-  readonly of: ReturnType<typeof useOpened>;
+/** The plans under the queue, with what cannot be read of them. */
+function PlanCards(props: {
+  readonly data: PlansData;
+  readonly around: InList;
 }) {
-  const acts = useQueueActs(props.factory);
-  return <TaskWindow {...props} acts={acts} />;
+  const { data, around } = props;
+  const { unread } = data;
+  const plans = data.plans ?? [];
+  return (
+    <>
+      {plans.length > 0 && <Summary plans={plans} />}
+      {unread.map(({ file, reason }) => (
+        <Unread key={file} file={file}>
+          {reason}
+        </Unread>
+      ))}
+      {data.plans !== null && plans.length + unread.length === 0 && (
+        <div className="ofs-plans-card">
+          <b>No plan yet</b>
+        </div>
+      )}
+      {plans.length > 0 && (
+        <ol className="ofs-plans-list" aria-label="Plans">
+          {plans.map((plan, at) => (
+            <Plan key={plan.file} around={around} plan={plan} place={at + 1} />
+          ))}
+        </ol>
+      )}
+    </>
+  );
 }
 
 function Listing(props: {
@@ -366,12 +397,15 @@ function Listing(props: {
 }) {
   const { factory, data } = props;
   const { data: held } = useQueue(factory);
-  const { unread } = data;
+  const acts = useQueueActs(factory);
   const plans = data.plans ?? [];
-  const folds = useFolds(plans);
   const byKey = new Map(plans.flatMap(tasksOf).map((task) => [task.key, task]));
   const { root, marked, go } = usePlaces();
+  // The queue the runtime keeps; without one, the order that is kept as a file, which is only read.
+  const kept = isInUse(held, data.plans) ? held : undefined;
+  const board = kept === undefined ? undefined : boardOf(kept, byKey);
   const lanes = lanesOf(data.queue, byKey);
+  const folds = useFolds(plans, board === undefined ? [] : openAtFirst(board));
   const fresh = useFresh();
   const of = useOpened(root);
   const keys = new Set(held?.tasks.map(({ key }) => key));
@@ -382,13 +416,19 @@ function Listing(props: {
     marked,
     show: (place) => {
       const { at, key } = place;
-      folds.open(at === "plan" ? foldsIn(plans, key) : foldsOver(lanes, key));
+      const inQueue =
+        board === undefined ? foldsOver(lanes, key) : foldsOverTask(board, key);
+      folds.open(at === "plan" ? foldsIn(plans, key) : inQueue);
       go(place);
     },
     read: of.open,
     holds: (key) => keys.has(key),
     fresh,
-    queued: new Set(lanes.flatMap(({ tasks }) => tasks.map(({ key }) => key))),
+    queued: new Set(
+      board === undefined
+        ? lanes.flatMap(({ tasks }) => tasks.map(({ key }) => key))
+        : keysOn(board),
+    ),
   };
   const [first] = fresh;
   // Once the first of them is there: the list opens on what was committed.
@@ -402,52 +442,37 @@ function Listing(props: {
   }, [ready, first]);
   return (
     <div className="ofs-plans" ref={root}>
-      <Queue around={around} data={data} lanes={lanes} />
-      {plans.length > 0 && <Summary plans={plans} />}
-      {unread.map(({ file, reason }) => (
-        <Unread key={file} file={file}>
-          {reason}
-        </Unread>
-      ))}
-      {plans.length + unread.length === 0 && (
-        <div className="ofs-plans-card">
-          <b>No plan yet</b>
-        </div>
+      {kept !== undefined && board !== undefined ? (
+        <Board
+          factory={factory}
+          queue={kept}
+          board={board}
+          told={byKey}
+          acts={acts}
+          folds={folds}
+          root={root}
+          marked={marked}
+          fresh={fresh}
+          onTask={of.open}
+          onShow={(key) => around.show({ at: "queue", key })}
+          runnerStopped={data.queue?.runnerStopped === true}
+        />
+      ) : (
+        <Queue around={around} data={data} lanes={lanes} />
       )}
-      {plans.length > 0 && (
-        <ol className="ofs-plans-list" aria-label="Plans">
-          {plans.map((plan, at) => (
-            <Plan key={plan.file} around={around} plan={plan} place={at + 1} />
-          ))}
-        </ol>
+      <PlanCards data={data} around={around} />
+      {held !== undefined && (
+        <TaskWindow factory={factory} queue={held} of={of} acts={acts} />
       )}
-      {held !== undefined && <Window factory={factory} queue={held} of={of} />}
     </div>
   );
 }
 
-const BONES = ["a", "b", "c", "d", "e", "f"];
-
-const Loading = () => (
-  <div className="ofs-plans" role="status">
-    <span className="kit-spoken">Loading the plans</span>
-    <div className="ofs-plans-sum" aria-hidden="true">
-      <span className="ofs-plans-bone" />
-    </div>
-    <div className="ofs-plans-list" aria-hidden="true">
-      {BONES.map((bone) => (
-        <div key={bone} className="ofs-plans-plan ofs-plans-head">
-          <span className="ofs-plans-bone" data-look="mark" />
-          <span className="ofs-plans-bone" />
-        </div>
-      ))}
-    </div>
-  </div>
-);
-
 export function PlanList({ factory }: { readonly factory: string }) {
   const { data, isError, dataUpdatedAt } = usePlans(factory);
-  if (data === undefined)
+  // Which of the two orders is shown is known once this has answered, or cannot.
+  const { isAwaited } = useQueue(factory);
+  if (data === undefined || isAwaited)
     return isError ? (
       <Unavailable
         what="The server's answer about the plans cannot be read."

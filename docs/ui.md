@@ -625,8 +625,8 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   commands that only read and fetch nothing; a request from another site is refused.
   `GET /api/factory/<id>/plans` reads [the plan kept as files](#the-plan-kept-as-files) and the
   messages of the default branch's commits in the same way, and `GET /api/factory/<id>/queue` reads
-  [the queue](queue.md#reading-it) with those messages, as the two routes under it do that say what a commit
-  and what a move would do. A third serves a document of a queued task from the factory's store.
+  [the queue](queue.md#reading-it) with those messages, as the routes under it do that say what a commit,
+  a move and the end of a lane would do. Another serves a document of a queued task from the factory's store.
 - **Reads a factory's files only to draw its blueprint and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response, but for what an agent or a
@@ -955,9 +955,9 @@ the factory does not have, and one that is off in its file when no person asks, 
 unknown factory 404, each with the command.
 
 **Changing the queue** is `POST /api/act/queue/<act>`, behind the same checks, for whoever may start a
-task. The acts are `move`, `drop`, `restore`, `undo`, `rename-draft`, `discard-draft`, `commit` and
-`seen`, each through the function its [`ofs queue`](cli.md#the-queue) command calls. Every body has `factory`
-(the id) and `from`, the [version](queue.md#changes) the page read, with the keys, the draft, the place or
+task. The acts are `move`, `drop`, `restore`, `undo`, `pause`, `resume`, `add-lane`, `rename-lane`,
+`order-lanes`, `delete-lane`, `rename-draft`, `discard-draft`, `commit` and `seen`, each through the function its [`ofs queue`](cli.md#the-queue) command calls. Every body has `factory`
+(the id) and `from`, the [version](queue.md#changes) the page read, with the keys, the draft, the lane, the place or
 the number of the change it is about (`QueueAct`, `src/app/act-queue.ts`). **No act takes the text of a
 task**: a body with a field more is answered 400, an act of another name 404. What was changed since the
 page read it is not written over, but answered 409; what the queue refuses 422, an unknown factory 404, each

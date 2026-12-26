@@ -9,6 +9,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { z } from "zod";
+import { isStep, QueueTarget } from "../../../src/app/act-queue.ts";
 import type { Ask } from "../data/reads.ts";
 import { pageAddress } from "../shell/address.ts";
 import { useServices } from "../shell/services.ts";
@@ -47,6 +48,9 @@ const Task = Content.extend({
   ]),
   taskId: z.string().nullable(),
   paused: z.boolean(),
+  /** A person does it: no agent is started for it. */
+  byPerson: z.boolean().optional(),
+  canStart: z.boolean().optional(),
   place: z
     .object({
       lane: z.string().optional(),
@@ -85,19 +89,35 @@ const Draft = z.object({
   editedAt: z.string().optional(),
 });
 
+/** Which of a lane's tasks comes next; without a key it was started outside the queue. */
+const Next = z
+  .object({ key: z.string().nullable(), task: z.string().nullable() })
+  .nullable()
+  .optional();
+
 export const Queue = z.object({
   now: z.string(),
   factory: z.object({ id: z.string(), name: z.string() }),
   /** What an act names as the state it rests on. */
   version: z.number(),
+  paused: z.boolean().optional(),
+  /** Whose the next free slot is: a lane's (`null` without lanes), or other work's. */
+  nextFree: z
+    .union([
+      z.object({ lane: z.string().nullable() }),
+      z.object({ other: z.string() }),
+    ])
+    .nullable()
+    .optional(),
   lanes: z.array(
     z.object({
       name: z.string(),
       paused: z.boolean(),
       tasks: z.array(z.string()),
+      next: Next,
     }),
   ),
-  pool: z.object({ tasks: z.array(z.string()) }).optional(),
+  pool: z.object({ tasks: z.array(z.string()), next: Next }).optional(),
   backlog: z.array(z.string()),
   drafts: z.array(Draft),
   tasks: z.array(Task),
@@ -113,11 +133,20 @@ const Preview = z.object({
 const Steps = z.object({
   steps: z.array(
     z.object({
-      to: z.enum(["top", "up", "down", "end"]),
+      to: QueueTarget,
       /** What would come along. */
       moved: z.array(z.string()),
     }),
   ),
+});
+
+const Along = z.object({ moved: z.array(z.string()) });
+
+const Deleted = z.object({
+  /** What would go to the Backlog, from every lane. */
+  moved: z.array(z.string()),
+  /** The lane that shows what has begun in it; `null` when it is the last. */
+  beside: z.string().nullable(),
 });
 
 export type QueueData = z.infer<typeof Queue>;
@@ -158,6 +187,24 @@ export const previewPath = (
 export const stepsPath = (factory: string, keys: readonly string[]) =>
   `${queuePath(factory)}/steps?${new URLSearchParams(keys.map((key) => ["key", key]))}`;
 
+const alongPath = (
+  factory: string,
+  { keys, to }: { readonly keys: readonly string[]; readonly to: QueueTarget },
+) => {
+  const asked = new URLSearchParams(keys.map((key) => ["key", key]));
+  if (isStep(to)) {
+    if (to === "backlog") asked.set("backlog", "1");
+  } else if ("before" in to) asked.set("before", to.before);
+  else {
+    if (to.lane !== undefined) asked.set("lane", to.lane);
+    if (to.front) asked.set("front", "1");
+  }
+  return `${queuePath(factory)}/move?${asked}`;
+};
+
+export const deletedPath = (factory: string, lane: string) =>
+  `${queuePath(factory)}/delete-lane?${new URLSearchParams({ lane })}`;
+
 async function read<Data>(
   ask: Ask,
   path: string,
@@ -193,7 +240,15 @@ export const queueQuery = (ask: Ask, factory: string) =>
 
 export function useQueue(factory: string) {
   const { ask } = useServices();
-  return useQuery(queueQuery(ask, factory));
+  const { data, isError, dataUpdatedAt, isPending, errorUpdateCount } =
+    useQuery(queueQuery(ask, factory));
+  // One that failed is asked again by each part that reads it, and is no news by then.
+  return {
+    data,
+    isError,
+    dataUpdatedAt,
+    isAwaited: isPending && errorUpdateCount === 0,
+  };
 }
 
 /** Where the tasks of a draft would sit; the last answer stands until the next one is here. */
@@ -215,7 +270,41 @@ export function usePreview(
   });
 }
 
-/** The steps these tasks can take where they stand. */
+const NONE: readonly string[] = [];
+
+/** What would come along with a drop there; nothing while nothing is asked or known. */
+export function useAlong(
+  factory: string,
+  aim:
+    | { readonly keys: readonly string[]; readonly to: QueueTarget }
+    | undefined,
+): readonly string[] {
+  const { ask } = useServices();
+  const path = aim === undefined ? "" : alongPath(factory, aim);
+  const { data } = useQuery({
+    queryKey: [...queueKey(factory), path],
+    queryFn: () => read(ask, path, Along),
+    enabled: aim !== undefined,
+    retry: false,
+  });
+  return data?.moved ?? NONE;
+}
+
+/** What goes where when the lane is deleted; not asked again of one that is being deleted. */
+export function useDeleted(factory: string, lane: string, ended: boolean) {
+  const { ask } = useServices();
+  const path = deletedPath(factory, lane);
+  return useQuery({
+    queryKey: [...queueKey(factory), path],
+    queryFn: () => read(ask, path, Deleted),
+    enabled: !ended,
+    meta: follows(factory),
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+/** Where these tasks can be moved to, each with what would come along. */
 export const readSteps = async (
   ask: Ask,
   factory: string,

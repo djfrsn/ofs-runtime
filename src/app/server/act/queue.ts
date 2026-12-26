@@ -4,15 +4,33 @@
  * came from. It is made as whoever may start a task there. An agent's change is one of its session,
  * as on the command line: what it does to a draft is news to a person.
  */
-import type { QueueAct, QueueActed } from "../../act-queue.js";
+import {
+  isStep,
+  type QueueAct,
+  type QueueActed,
+  type QueueTarget,
+} from "../../act-queue.js";
+import { shortId } from "../../../exec/ids.js";
 import {
   commitDraft,
   discardDraft,
   renameDraft,
   seeDraft,
 } from "../../../queue/drafts.js";
-import { dropTask, moveTasks, restoreTask } from "../../../queue/edits.js";
+import {
+  dropTask,
+  moveTasks,
+  restoreTask,
+  type Target,
+} from "../../../queue/edits.js";
+import {
+  addLane,
+  deleteLane,
+  orderLanes,
+  renameLane,
+} from "../../../queue/lanes.js";
 import { readFacts } from "../../../queue/read-facts.js";
+import { pause } from "../../../queue/pause.js";
 import {
   changeQueue,
   markSeen,
@@ -30,33 +48,63 @@ import {
 import type { Starter } from "../access.js";
 import { ActRefused, pathless, shell } from "./refused.js";
 
+/** The option of `ofs queue move` that says where to. */
+function toWords(to: QueueTarget): string[] {
+  if (isStep(to)) return [`--${to}`];
+  if ("before" in to) return ["--before", to.before];
+  return [
+    ...(to.lane === undefined ? ["--queue"] : ["--lane", to.lane]),
+    ...(to.front ? ["--front"] : []),
+  ];
+}
+
+const targetOf = (to: QueueTarget): Target =>
+  isStep(to) || "before" in to ? to : { lane: to.lane, front: to.front };
+
+/** What `ofs queue pause` and `resume` name; nothing for the whole queue. */
+function pausedWords(
+  what: Extract<QueueAct, { act: "pause" }>["what"],
+): string[] {
+  if (what === undefined) return [];
+  return "lane" in what ? ["--lane", what.lane] : [what.task];
+}
+
+/** The words that commit a draft where `body` says. */
+const commitWords = (body: Extract<QueueAct, { act: "commit" }>): string[] => [
+  "draft",
+  "commit",
+  body.draft,
+  ...(body.lane === undefined ? [] : ["--lane", body.lane]),
+  ...(body.front === true ? ["--front"] : []),
+];
+
 /** The words of `ofs queue` that do it, and those that say to what. */
 function wordsOf(body: QueueAct): string[] {
   switch (body.act) {
-    case "move": {
-      const to =
-        body.to instanceof Object
-          ? ["--before", body.to.before]
-          : [`--${body.to}`];
-      return ["move", ...body.keys, ...to];
-    }
+    case "move":
+      return ["move", ...body.keys, ...toWords(body.to)];
     case "drop":
     case "restore":
       return [body.act, body.key];
     case "undo":
       return ["undo", String(body.change)];
+    case "pause":
+    case "resume":
+      return [body.act, ...pausedWords(body.what)];
+    case "add-lane":
+      return ["lane", "add", body.name];
+    case "rename-lane":
+      return ["lane", "rename", body.lane, body.name];
+    case "order-lanes":
+      return ["lane", "order", ...body.lanes];
+    case "delete-lane":
+      return ["lane", "delete", body.lane];
     case "rename-draft":
       return ["draft", "rename", body.draft, body.name];
     case "discard-draft":
       return ["draft", "discard", body.draft];
     case "commit":
-      return [
-        "draft",
-        "commit",
-        body.draft,
-        ...(body.lane === undefined ? [] : ["--lane", body.lane]),
-        ...(body.front === true ? ["--front"] : []),
-      ];
+      return commitWords(body);
     case "seen":
       return ["draft", "seen", body.draft];
   }
@@ -66,7 +114,7 @@ function done(writing: Writing, body: QueueAct): QueueActed {
   switch (body.act) {
     case "move":
       return changeQueue(writing, "move", (queue) =>
-        moveTasks(queue, [...new Set(body.keys)], body.to),
+        moveTasks(queue, [...new Set(body.keys)], targetOf(body.to)),
       );
     case "drop":
       return changeQueue(writing, "drop", (queue, writer) =>
@@ -78,6 +126,27 @@ function done(writing: Writing, body: QueueAct): QueueActed {
       );
     case "undo":
       return undoChange(writing, body.change);
+    case "pause":
+    case "resume":
+      return changeQueue(writing, body.act, (queue, writer) =>
+        pause(queue, writer, body.what ?? {}, body.act === "pause"),
+      );
+    case "add-lane":
+      return changeQueue(writing, "add-lane", (queue) =>
+        addLane(queue, body.name, shortId("l")),
+      );
+    case "rename-lane":
+      return changeQueue(writing, "rename-lane", (queue) =>
+        renameLane(queue, body.lane, body.name),
+      );
+    case "order-lanes":
+      return changeQueue(writing, "order-lanes", (queue) =>
+        orderLanes(queue, body.lanes),
+      );
+    case "delete-lane":
+      return changeQueue(writing, "delete-lane", (queue) =>
+        deleteLane(queue, body.lane),
+      );
     case "rename-draft":
       return changeQueue(writing, "rename-draft", (queue) =>
         renameDraft(queue, body.draft, body.name),

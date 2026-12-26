@@ -15,12 +15,20 @@ export const tasksIn = (
   keys: readonly string[],
 ): QueuedTask[] => keys.flatMap((key) => byKey.get(key) ?? []);
 
+/** Two by their names, more by their number. */
+export const alongText = (byKey: TasksByKey, keys: readonly string[]) =>
+  keys.length > 2
+    ? countText(keys.length, "task")
+    : keys.map((key) => byKey.get(key)?.title ?? key).join(" and ");
+
 /** Tasks that stand one after the other and are of one feature. */
 export interface Block {
   /** What it is known by while the draft changes. */
   readonly id: string;
   readonly feature: string;
   readonly tasks: readonly QueuedTask[];
+  /** What is moved with it, where that is more than the tasks that are listed. */
+  readonly moves?: readonly string[];
 }
 
 /** What tasks of no feature are listed under, as the tab Plans says it. */

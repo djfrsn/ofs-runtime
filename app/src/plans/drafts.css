@@ -421,6 +421,10 @@ button:is(.ofs-draft-grip, .ofs-draft-top):hover {
   background-color: var(--ofs-status-ok);
 }
 
+.ofs-draft-mark > .ofs-plans-mark[data-mark="person"] {
+  background-color: var(--ofs-status-warn);
+}
+
 /* Beside a name that leaves the room for it, what a task comes with; else under the name. */
 .ofs-draft-said {
   display: flex;
@@ -538,8 +542,8 @@ button.ofs-task-chip:hover {
   opacity: 1;
 }
 
-[data-drop]:is(.ofs-draft-feature, .ofs-draft-row)::before,
-[data-drop]:is(.ofs-draft-feature, .ofs-draft-row)::after {
+[data-drop]:is(.ofs-draft-feature, .ofs-draft-row, .ofs-queue-next)::before,
+[data-drop]:is(.ofs-draft-feature, .ofs-draft-row, .ofs-queue-next)::after {
   position: absolute;
   z-index: 2;
   background: var(--ofs-accent);
@@ -547,7 +551,7 @@ button.ofs-task-chip:hover {
   pointer-events: none;
 }
 
-[data-drop]:is(.ofs-draft-feature, .ofs-draft-row)::before {
+[data-drop]:is(.ofs-draft-feature, .ofs-draft-row, .ofs-queue-next)::before {
   top: calc(-1 * var(--ofs-size-draft-line));
   right: var(--ofs-size-draft-line-in);
   left: var(--ofs-size-draft-line-in);
@@ -555,7 +559,7 @@ button.ofs-task-chip:hover {
   border-radius: var(--ofs-radius-3xs);
 }
 
-[data-drop]:is(.ofs-draft-feature, .ofs-draft-row)::after {
+[data-drop]:is(.ofs-draft-feature, .ofs-draft-row, .ofs-queue-next)::after {
   top: calc(-2 * var(--ofs-size-draft-line));
   left: var(--ofs-size-count-gap);
   width: var(--ofs-size-draft-line-dot);
@@ -563,11 +567,19 @@ button.ofs-task-chip:hover {
   border-radius: var(--ofs-radius-pill);
 }
 
-[data-drop="after"]:is(.ofs-draft-feature, .ofs-draft-row)::before {
+[data-drop="after"]:is(
+  .ofs-draft-feature,
+  .ofs-draft-row,
+  .ofs-queue-next
+)::before {
   top: 100%;
 }
 
-[data-drop="after"]:is(.ofs-draft-feature, .ofs-draft-row)::after {
+[data-drop="after"]:is(
+  .ofs-draft-feature,
+  .ofs-draft-row,
+  .ofs-queue-next
+)::after {
   top: calc(100% - var(--ofs-size-draft-line));
 }
 
@@ -599,6 +611,20 @@ button.ofs-task-chip:hover {
   font-weight: var(--ofs-text-card-title-weight);
   gap: var(--ofs-size-disclosure-gap);
   overflow-wrap: anywhere;
+}
+
+/* More than one: another card stands behind it. */
+.ofs-draft-ghost[data-more] {
+  box-shadow: var(--ofs-shadow-draft-stack);
+}
+
+.ofs-draft-ghost .ofs-draft-along {
+  padding: 0 var(--ofs-space-2);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-accent-wash);
+  color: var(--ofs-status-run-ink);
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-card-title-weight);
 }
 
 /* The commit. */

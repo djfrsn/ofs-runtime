@@ -2,7 +2,11 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
-import { QUEUE_ACT_PATH, QueueActed } from "../../src/app/act-queue.js";
+import {
+  QUEUE_ACT_PATH,
+  QueueActed,
+  type QueueTarget,
+} from "../../src/app/act-queue.js";
 import type { AppServerOptions } from "../../src/app/server/server.js";
 import type { QueueView } from "../../src/queue/view.js";
 import { cli } from "../runtime/helpers.js";
@@ -19,7 +23,9 @@ type ActFields = Record<
   | boolean
   | null
   | readonly string[]
-  | { readonly before: string }
+  | QueueTarget
+  | { readonly lane: string }
+  | { readonly task: string }
 >;
 
 /** Two lanes and a draft of three tasks, in the empty folder `dir`. */
@@ -79,6 +85,8 @@ export async function draftedIn(
   const [draft] = (await read()).drafts;
   return {
     r,
+    /** Starts the task a key is planned for, and gives its id. */
+    start: (key: string) => made.task(key),
     factory: made.factory.id,
     base,
     get,

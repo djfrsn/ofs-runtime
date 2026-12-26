@@ -185,6 +185,7 @@ describe("imports of the acting folder", () => {
       "exec/gates: GateAnswerError",
       "exec/home: ofsHome",
       "exec/home: withEnvFile",
+      "exec/ids: shortId",
       "exec/interventions: InterventionError",
       // Recording a check of a merged change (`act/qa.ts`): its error, and the one function.
       "exec/qa-ask: QaError",

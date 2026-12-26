@@ -300,6 +300,40 @@ function steps(keys: readonly string[], first: string, by: "up" | "down") {
     : Array.from({ length: keys.length - at - 1 }, (_, step) => at + 2 + step);
 }
 
+/** Tasks that are all of one feature that stand together there: they are moved as one. */
+function isWholeFeature(
+  queue: Queue,
+  order: readonly string[],
+  keys: readonly string[],
+): boolean {
+  const featureAt = (at: number) => queue.tasks.get(order[at] ?? "")?.feature;
+  const at = keys.map((key) => order.indexOf(key));
+  const first = Math.min(...at);
+  const last = Math.max(...at);
+  const feature = featureAt(first);
+  return (
+    feature != null &&
+    last - first === keys.length - 1 &&
+    at.every((one) => featureAt(one) === feature) &&
+    featureAt(first - 1) !== feature &&
+    featureAt(last + 1) !== feature
+  );
+}
+
+/** Whether tasks that stand together have one feature on both sides of them. */
+function splitsFeature(
+  queue: Queue,
+  order: readonly string[],
+  keys: readonly string[],
+): boolean {
+  const at = keys.map((key) => order.indexOf(key));
+  const [before, after] = [Math.min(...at) - 1, Math.max(...at) + 1].map(
+    (one) => queue.tasks.get(order[one] ?? "")?.feature,
+  );
+  return before != null && before === after;
+}
+
+/** One step sooner or later. A whole feature goes past a whole feature, and not in among its tasks. */
 function stepped(
   queue: Queue,
   keys: readonly string[],
@@ -307,15 +341,19 @@ function stepped(
   by: "up" | "down",
 ): string[] {
   const [first = ""] = keys;
-  const waiting = () => listed(orderIn(queue, place));
-  const before = waiting();
+  const before = orderIn(queue, place);
+  const isWhole = isWholeFeature(queue, before, keys);
   const stood = placesOf(queue).map(
     (one) => [one, tasksIn(queue, one)] as const,
   );
   for (const at of steps(tasksIn(queue, place), first, by)) {
     const moved = move(queue, { keys, to: place, at });
-    if (waiting() !== before) return moved;
-    // It only went past what has begun or ended, which is no step.
+    const now = orderIn(queue, place);
+    const isStep =
+      !isDeepStrictEqual(now, before) &&
+      !(isWhole && splitsFeature(queue, now, [...keys, ...moved]));
+    if (isStep) return moved;
+    // It only went past what has begun or ended, or stands among the tasks of another feature.
     for (const [one, tasks] of stood) setTasks(queue, one, tasks);
   }
   return [];

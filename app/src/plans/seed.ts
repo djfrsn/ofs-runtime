@@ -23,7 +23,7 @@ const NAME = "storefront";
 const FACTORY = madeUpId(NAME, 0);
 const FORGE = "https://github.com/example-org/storefront/pull";
 
-const named = (
+export const named = (
   key: string,
   title: string,
   state: PlanTaskView["state"],
@@ -43,7 +43,7 @@ const many = (key: string, count: number, state: PlanTaskView["state"]) =>
     named(`${key}-${at + 1}`, `Part ${at + 1}`, state),
   );
 
-function groupOf(
+export function groupOf(
   group: string,
   title: string,
   tasks: PlanTaskView[],
@@ -62,7 +62,7 @@ function groupOf(
   };
 }
 
-function planOf(
+export function planOf(
   at: number,
   goal: string,
   groups: PlanGroupView[],
@@ -187,7 +187,7 @@ const PLANS: PlanView[] = [
 ];
 
 const LONG = "a-name-that-does-not-fit-on-one-line-of-any-window-there-is";
-const LONG_WORDS =
+export const LONG_WORDS =
   "Notes in every folder of every shared notebook open, close, print and are found again without a reader waiting for them";
 
 const LONG_NAMES: PlanView[] = [

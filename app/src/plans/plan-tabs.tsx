@@ -73,17 +73,16 @@ function Tabs(props: {
   );
 }
 
-export function PlanTabs(props: {
-  readonly factory: string;
-  /** The list of tasks. */
-  readonly children: ReactNode;
-}) {
-  const { factory, children } = props;
+/** What the address asks for, of the tabs the factory has. */
+function useShown(factory: string) {
   const { addresses } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const { data, has } = usePlans(factory);
   const queue = useQueue(factory);
-  const asked = asksForPlans(address) && data?.plans !== null;
+  // A queue whose last lane was deleted may hold nothing, and is still there to add one to.
+  const kept = (queue.data?.version ?? 0) > 0;
+  const asked =
+    asksForPlans(address) && (data?.plans !== null || kept || queue.isAwaited);
   const shown: Shown = asksForDrafts(address)
     ? "drafts"
     : asked
@@ -92,7 +91,17 @@ export function PlanTabs(props: {
   // Every server of today keeps a queue, so the tab has its place before the answer is here.
   const none = queue.isError && shown !== "drafts";
   const drafts = queue.data?.drafts ?? (none ? undefined : []);
-  const plans = has || shown === "plans";
+  const plans = has || kept || shown === "plans";
+  return { address, shown, plans, drafts };
+}
+
+export function PlanTabs(props: {
+  readonly factory: string;
+  /** The list of tasks. */
+  readonly children: ReactNode;
+}) {
+  const { factory, children } = props;
+  const { address, shown, plans, drafts } = useShown(factory);
   return (
     <>
       {(plans || drafts !== undefined) && (

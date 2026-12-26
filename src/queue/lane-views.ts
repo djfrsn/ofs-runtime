@@ -72,7 +72,10 @@ export interface LaneRuns {
   running: string[];
   /** How many of them are in slots of others. */
   lent: number;
-  /** The first of its tasks that could start, or else the first that has not begun; `null`: none is left. */
+  /**
+   * The first of its tasks that could start, or could if neither the queue nor the lane were paused,
+   * or else the first that has not begun; `null`: none is left.
+   */
   next: NextView | null;
 }
 
@@ -125,6 +128,13 @@ function slotText(
     : `the lane ${turn.lane.name ?? "of the queue"} goes first`;
 }
 
+/** The queue as it is when it and its lanes are resumed; what is paused by itself stays so. */
+const resumed = (queue: Queue): Queue => ({
+  ...queue,
+  paused: false,
+  lanes: queue.lanes.map((lane) => ({ ...lane, paused: false })),
+});
+
 /** What a lane runs, and which task comes next. */
 export function laneRuns(
   { queue, facts, load }: { queue: Queue; facts: Facts; load: Load },
@@ -143,7 +153,12 @@ export function laneRuns(
     const task = isStarted ? first : null;
     return { ...lane, next: { key, task, ready: true, why } };
   }
-  const key = tasks.find((one) => queue.tasks.get(one)?.state === "queued");
+  // A pause leaves the next one where it was.
+  const open = resumed(queue);
+  const key =
+    tasks.find(
+      (one) => whyNotStart(open, facts, one, machine.held).is === "ready",
+    ) ?? tasks.find((one) => queue.tasks.get(one)?.state === "queued");
   if (key === undefined) return { ...lane, next: null };
   const why = whyNotText(whyNotStart(queue, facts, key, machine.held)) ?? "";
   return { ...lane, next: { key, task: null, ready: false, why } };

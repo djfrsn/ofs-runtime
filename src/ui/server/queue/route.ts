@@ -5,8 +5,15 @@
  *   GET …/queue/commit?draft=<id>&lane=<name>&front=1
  *                                 where the tasks of a draft would sit (`ofs queue draft commit
  *                                 --dry-run`)
- *   GET …/queue/steps?key=<key>   the steps these tasks can take where they stand, each with what
- *                                 would come along; `key` once for each
+ *   GET …/queue/steps?key=<key>   where these tasks can be moved to, each with what would come along:
+ *                                 the steps where they stand, the other lanes, the Backlog; `key`
+ *                                 once for each
+ *   GET …/queue/move?key=<key>&before=<key>, or &lane=<name>&front=1, or &backlog=1
+ *                                 what this one move would bring along (`ofs queue move --dry-run`);
+ *                                 without a place it is to the only lane, or the queue without lanes
+ *   GET …/queue/delete-lane?lane=<name>
+ *                                 what goes to the Backlog when the lane is deleted, and the lane
+ *                                 beside it, which shows what has begun in it
  *   GET …/queue/task/<key>/document/<name>
  *                                 one document of a task, served as a task's documents are
  *                                 (`../api/documents.ts`)
@@ -16,10 +23,16 @@
  */
 import type { Store } from "../../../exec/store.js";
 import { documentText } from "../../../queue/documents.js";
+import type { Target } from "../../../queue/edits.js";
 import type { Facts } from "../../../queue/facts.js";
 import { machineOf } from "../../../queue/lane-views.js";
 import { QueueError } from "../../../queue/model.js";
-import { commitPreview, stepsOf } from "../../../queue/preview.js";
+import {
+  commitPreview,
+  deletePreview,
+  movePreview,
+  stepsOf,
+} from "../../../queue/preview.js";
 import { factsFrom } from "../../../queue/read-facts.js";
 import { readQueue, queueView } from "../../../queue/view.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
@@ -68,6 +81,17 @@ async function asked(
   }
 }
 
+/** Where to, as the address says it. */
+function targetIn(params: URLSearchParams): Target {
+  const before = params.get("before");
+  if (before !== null) return { before };
+  if (params.get("backlog") === "1") return "backlog";
+  return {
+    lane: params.get("lane") ?? undefined,
+    front: params.get("front") === "1",
+  };
+}
+
 export const routes: Route[] = [
   {
     pattern: /^\/api\/factory\/(?<id>[^/]+)\/queue$/,
@@ -101,6 +125,26 @@ export const routes: Route[] = [
       asked(request, ({ url: { searchParams }, store, facts }) => ({
         steps: stepsOf(store, facts, searchParams.getAll("key")),
       })),
+  },
+  {
+    pattern: /^\/api\/factory\/(?<id>[^/]+)\/queue\/move$/,
+    handle: (request) =>
+      asked(request, ({ url: { searchParams }, store, facts }) => {
+        const { version, moved, same } = movePreview(
+          store,
+          facts,
+          searchParams.getAll("key"),
+          targetIn(searchParams),
+        );
+        return { version, moved, same };
+      }),
+  },
+  {
+    pattern: /^\/api\/factory\/(?<id>[^/]+)\/queue\/delete-lane$/,
+    handle: (request) =>
+      asked(request, ({ url: { searchParams }, store, facts }) =>
+        deletePreview(store, facts, searchParams.get("lane") ?? ""),
+      ),
   },
   {
     // `.+`, as for the documents of a task: a name with a slash is refused by its own rule.

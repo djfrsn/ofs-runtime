@@ -32,6 +32,8 @@ const STATES = [
   "tasks/plans-queue",
   "tasks/plans-unread",
   "tasks/plans-long-names",
+  "tasks/queue-board",
+  "tasks/queue-long-names",
   "tasks/drafts",
   "tasks/draft",
   "tasks/draft-long-names",

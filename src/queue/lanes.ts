@@ -61,6 +61,12 @@ export function orderLanes(queue: Queue, names: readonly string[]): Done {
   return { summary: `put the lanes in the order ${listed(names)}` };
 }
 
+/** The lane that shows what has begun in `lane` once that is deleted; none when it is the last. */
+export function besideOf(queue: Queue, lane: Lane): Lane | undefined {
+  const at = queue.lanes.indexOf(lane);
+  return queue.lanes[at === 0 ? 1 : at - 1];
+}
+
 /**
  * Deletes a lane. What waits in it goes to the Backlog, with the tasks elsewhere that need it; what
  * has begun or ended is shown in the lane beside it. The last one leaves a pool with all slots.
@@ -73,15 +79,14 @@ export function deleteLane(queue: Queue, named: string): Done {
     to: BACKLOG,
     at: queue.backlog.length,
   });
-  const at = queue.lanes.indexOf(lane);
+  const beside = besideOf(queue, lane);
   const name = lane.name;
-  if (queue.lanes.length === 1) {
+  if (beside === undefined) {
     lane.name = null;
     lane.paused = false;
   } else {
-    queue.lanes.splice(at, 1);
-    const beside = queue.lanes[Math.max(at - 1, 0)];
-    beside?.tasks.push(...lane.tasks);
+    queue.lanes.splice(queue.lanes.indexOf(lane), 1);
+    beside.tasks.push(...lane.tasks);
     share(queue);
     settleSlots(queue);
   }

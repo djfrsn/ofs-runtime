@@ -2,13 +2,12 @@
 
 The queue of a factory holds the work that is planned: every task with its whole
 request, its acceptance criteria and its documents, in the order it is to be done. A person and their
-agents write it with [`ofs queue`](cli.md#the-queue). The control room shows it, and a draft can be tidied
-and committed [there](ui/tasks.md#the-drafts).
+agents write it with [`ofs queue`](cli.md#the-queue). In the control room [the queue can be put in another
+order and paused](ui/tasks.md#the-queue), and a draft tidied and committed [there](ui/tasks.md#the-drafts).
 
 **The runner starts what is in it.** While `ofs start` runs, each slot that frees goes to
 [the next ready task](#which-task-starts) of the lane whose turn it is. `ofs run` starts a task by hand as
-before. The control room has no page yet that moves what stands in the queue, or that changes its lanes,
-pauses and slots.
+before. The control room has no page yet that shows the slots or changes them.
 
 | File | What it does |
 | --- | --- |
@@ -24,7 +23,7 @@ pauses and slots.
 | `src/queue/history.ts` | Which changes are about a task |
 | `src/queue/write.ts` | The one way it is written |
 | `src/queue/view.ts`, `lane-views.ts` | The one way it is read, for the command and the control room |
-| `src/queue/preview.ts` | What a move or a commit would do, asked before it is done |
+| `src/queue/preview.ts` | What a move, a commit or the end of a lane would do, asked before it is done |
 | `src/queue/import.ts`, `export.ts`, `documents.ts` | Plans kept as files, YAML, documents |
 | `src/queue/plans.ts` | The queue as the tab Plans reads it |
 
@@ -81,6 +80,8 @@ task in the Backlog.** A move takes along only what would break it:
 - `add` and a commit bring what is needed from the same lane and from the Backlog. What stands in another
   lane stays there and is waited for.
 - When a queued task comes to need one in the Backlog (`set --after`), it goes to the Backlog too.
+
+A whole feature that is moved up or down passes the whole feature beside it in one step, also when it has one task.
 
 A change that would make tasks wait for each other in a circle is refused.
 
@@ -254,8 +255,11 @@ task that is next with why it has not started. `nextFree` is the lane, or the ot
 that frees. `unplanned` is there while tasks outside the queue run or wait and no lane has that name. The text of a document is not in it; `ofs queue show <key> --document <name>`
 prints one, and `GET …/queue/task/<key>/document/<name>` serves one as the documents of a task are served.
 `GET …/queue/commit?draft=<id>&lane=<name>&front=1` answers as `ofs queue draft commit --dry-run` does, and
-`GET …/queue/steps?key=<key>` says which of the steps top, up, down and end would change something for these
-tasks, each with what would come along. The live stream announces a change as `plans`.
+`GET …/queue/steps?key=<key>` says where these tasks can be moved to: the steps top, up, down and end that would
+change something, each other lane, and the Backlog, or out of it the lanes, each with what would come along.
+`GET …/queue/move?key=<key>` says it of one place: `before=<key>`, `lane=<name>` with `front=1` for its front, or
+`backlog=1`; `same` is true when nothing would change. `GET …/queue/delete-lane?lane=<name>` says which tasks
+would go to the Backlog, and in `beside` which lane would show what has begun, `null` for the last one. The live stream announces a change as `plans`.
 
 **The tab Plans** reads the queue once a task is queued or a lane has a name, and [the branch
 `plans`](ui.md#the-plan-kept-as-files) until then. A queue that has only drafts does not count: drafts have
