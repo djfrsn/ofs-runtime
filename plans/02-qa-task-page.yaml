@@ -243,6 +243,7 @@ groups:
   - key: X-build-handover
     title: A newer build takes over without any task standing still
     note: 'Owner 12-26: go ahead'
+    done: true
   - key: X-ship-facts
     title: Approved changes with only low notes and no guard touched land unasked
     after:
