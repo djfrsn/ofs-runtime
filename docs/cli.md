@@ -754,8 +754,9 @@ model: the request's first statement as plain text. A small model then writes a 
 - A sentence that says who asked (it begins with "asked for by", "asked by", "requested by",
   "reported by" or "suggested by") is passed over; when it has a colon, what follows the colon is
   taken.
-- A line or a sentence of one word, such as "Summary", "Context:" or "Hi!", is passed over when
-  something after it can be the name.
+- A line or a sentence of one word, such as "Summary", "Follow-up:" or "Hello,", is passed over when
+  something after it can be the name. In a script without spaces between words, such as Chinese,
+  no line counts as one word.
 - It is at most 80 characters: a longer one is cut after a word and ends in `…`.
 
 So "`## The **login** fails`" gives `The login fails`. A request with nothing to take, such as an

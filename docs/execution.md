@@ -1932,7 +1932,9 @@ message and has no note.
   log for messages to its worker (every half second, as it looks for a cancel) and hands them to the
   agent, framed as in a prompt, with one sentence after them: the turn goes on, and ends with its
   whole result. The agent reads them after the tool call that runs now, or, when it has made its last
-  one, before the turn ends. The turn is neither cut nor asked again: it has one `turn.started`, one
+  one, before the turn ends. Codex was seen to take one during its last reply and write nothing
+  about it ([`harness.md`](harness.md#a-message-during-a-turn)); it counts as delivered all the same,
+  and no further turn is asked. The turn is neither cut nor asked again: it has one `turn.started`, one
   result, and the limits, the permissions and the usage of one turn. A turn that may not change files
   still may not. Its `message.delivered` says when the agent took them (`duringTurnAt`).
 - **During a stage's turn that did not take it, or while its checks run.** The agent cannot, the

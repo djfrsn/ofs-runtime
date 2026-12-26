@@ -3,7 +3,7 @@
  * scripted agent, a real process: the turn stays one turn, whatever the agent was doing when the
  * message came, and the driver knows of each message whether the agent took it.
  */
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, type TestContext } from "vitest";
 import type { PausableLimits } from "../../src/exec/work.js";
@@ -166,6 +166,9 @@ describe("a message the running turn does not take", () => {
         }),
       );
       expect(taken).toEqual([false, false]);
+      // The agent heard of the first message only.
+      const asked = path.join(state.dir, `asked-${mode}`);
+      expect(readFileSync(asked, "utf8")).toBe("asked\n");
       expect(result.stopReason).toBe("end_turn");
     },
   );

@@ -35,16 +35,29 @@ const LINE_MARK = /^(?:>\s*|#{1,6}\s+|[-*+]\s+|\d{1,4}[.)]\s+|\[[ xX]\]\s+)/;
 const PICTURE = /!\[[^\]]*\]\([^)\s]*\)/g;
 const LINK = /\[([^[\]]+)\]\([^()\s]*\)/g;
 const ADDRESS = /<?\bhttps?:\/\/\S+/gi;
-/** Not the marks of a file's name: `__init__.py`, `*.log`. */
-const STRONG = /(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1(?!\.?[\p{L}\p{N}])/gu;
+/** The scripts that put no space between words, as they stand in a character class. */
+const UNSPACED = ["Han", "Hira", "Kana", "Thai", "Lao", "Khmr", "Mymr"]
+  .map((script) => `\\p{scx=${script}}`)
+  .join("");
+/**
+ * Not the marks of a file's name: `__init__.py`, `*.log`. In a script without spaces the next word
+ * follows the closing `**` or `~~` at once.
+ */
+const STRONG = new RegExp(
+  String.raw`(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1(?:(?!\.?[\p{L}\p{N}])|(?<!_)(?=[${UNSPACED}]))`,
+  "gu",
+);
 const EMPHASIS =
   /(?<![\p{L}\p{N}*_])([*_])(?=[^\s*_])([^*_]+)(?<=\S)\1(?![\p{L}\p{N}*_])/gu;
 /** The end of a sentence: its mark, perhaps a closing quote, and then a space. */
 const SENTENCE_END = /[.!?]["”’»)]*\s/g;
 /** Words that hold a full stop and end no sentence. */
 const ABBREVIATION = /(?:^|[\s(])(?:e\.g|i\.e|cf|vs|approx)\.$/i;
-/** A label or a greeting: one word, in a script that puts spaces between words. */
-const ONE_WORD = /^\p{Script=Latin}+[.:!]?$/u;
+/** A label or a greeting: one word, perhaps with hyphens, in a script that puts spaces between words. */
+const ONE_WORD = new RegExp(
+  String.raw`^(?!.*[${UNSPACED}])\p{L}[\p{L}\p{M}]*(?:-[\p{L}\p{M}]+)*[.:!,]?$`,
+  "u",
+);
 /** Who asked, which is not what for. */
 const WHO_ASKED = /^(?:asked(?: for)?|requested|reported|suggested) by\b/i;
 
@@ -124,7 +137,8 @@ function unquoted(text: string): string {
 /** The first sentence that says more than one word or who asked; empty when only the latter is there. */
 function toldBy(text: string): string {
   const [sentence, rest] = splitSentence(text);
-  if (ONE_WORD.test(sentence) && hasWords(rest)) return toldBy(rest);
+  if (ONE_WORD.test(sentence) && hasWords(rest))
+    return toldBy(rest) || sentence;
   if (!WHO_ASKED.test(sentence)) return sentence;
   const colon = /:\s+/.exec(sentence);
   if (colon === null) return hasWords(rest) ? toldBy(rest) : "";

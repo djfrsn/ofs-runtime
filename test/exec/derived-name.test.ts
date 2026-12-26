@@ -61,10 +61,24 @@ describe("the name derived from a request", () => {
     ["Context:\nThe login fails", "The login fails"],
     ["**Problem**\n\nThe login fails", "The login fails"],
     ["Hi! Please fix login. Thanks!", "Please fix login"],
+    ["Hello,\n\nPlease fix the login.", "Please fix the login"],
+    ["Follow-up:\n\nThe login fails", "The login fails"],
+    [
+      "\u041f\u0440\u0438\u0432\u0435\u0442!\n\nThe login fails",
+      "The login fails",
+    ],
+    ["Refactor. Asked for by the owner.", "Refactor"],
+    ["Refactor. Asked for by the owner.\n\nShow a title.", "Show a title"],
     ["Refactor\n\nhttps://example.test/a", "Refactor"],
     ["Refactor. https://example.test/a", "Refactor"],
     ["\u4fee\u590d\u767b\u5f55\n\nMore about it.", "\u4fee\u590d\u767b\u5f55"],
+    // No space between words: one line is not one word, and a letter follows the closing marks.
+    [
+      "**\u91cd\u8981**\u4fee\u590d\u767b\u5f55\n\nMore about it.",
+      "\u91cd\u8981\u4fee\u590d\u767b\u5f55",
+    ],
     // Names of files that look like marks.
+    ["Move __init__\u6587\u4ef6 now", "Move __init__\u6587\u4ef6 now"],
     [
       "Move __init__.py and delete *.log and *.tmp files",
       "Move __init__.py and delete *.log and *.tmp files",

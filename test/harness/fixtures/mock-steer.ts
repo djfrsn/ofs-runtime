@@ -11,7 +11,7 @@
  * The turn then says `HEARD:<text>` and, with `<kind> <path>`, asks permission for that call and
  * says ALLOWED or DENIED. The prompt is answered once, after all of it.
  */
-import { writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   RequestError,
@@ -63,6 +63,12 @@ export function steerAnswer({
   sessionId,
   prompt,
 }: z.output<typeof steerable>): SteerAnswer {
+  if (mode === "refuses" || mode === "fails")
+    // One line for each request, so that a test can count them.
+    appendFileSync(
+      path.join(process.env["MOCK_STATE_DIR"] ?? "", `asked-${mode}`),
+      "asked\n",
+    );
   if (mode === "refuses") throw RequestError.internalError();
   if (mode === "fails") return { outcome: "failed" };
   const hear = waiting.get(sessionId);
