@@ -1,7 +1,7 @@
 // @module-tag ordinary
 /** The automation `test-times`: its command and that of its stage (`factory/checking/times.mjs`), with a fake `gh`. */
 import { execFile } from "node:child_process";
-import { readFileSync, symlinkSync } from "node:fs";
+import { existsSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
@@ -72,10 +72,10 @@ async function command(what: string, replies: GhReply[], cwd: string) {
           code: child.exitCode,
           out: text,
           err,
-          said:
-            what === "write"
-              ? JSON.parse(readFileSync(out, "utf8"))
-              : undefined,
+          // A command that failed wrote none.
+          said: existsSync(out)
+            ? JSON.parse(readFileSync(out, "utf8"))
+            : undefined,
         }),
     );
   });
@@ -91,6 +91,9 @@ function repository() {
     temp("repo"),
     Object.fromEntries([...held, [".gitignore", "quality\nnode_modules\n"]]),
   );
+  // The stage commits as the user of the repository, and a runner of the forge has none.
+  git(repo, "config", "user.name", "ofs-test");
+  git(repo, "config", "user.email", "ofs-test@example.invalid");
   // The stage runs the repository's own `quality/time.ts`.
   symlinkSync(join(REPOSITORY, "quality"), join(repo, "quality"), "junction");
   return repo;
