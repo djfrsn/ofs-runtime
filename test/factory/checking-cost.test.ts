@@ -38,6 +38,8 @@ interface World {
   cost?: (time: number) => Cost;
   /** Hours between two runs; every second one lands a change. */
   every?: number;
+  /** Runs more, in the first of the last seven days alone. */
+  busy?: number;
   tasks?: Task[];
   /** A job that every fourth run has too, all of them from a fork. */
   foreign?: string;
@@ -92,12 +94,21 @@ const lines = (values: readonly unknown[]) =>
 
 /** A `gh` and an `ofs` that answer from a made-up world, whose runs go back 60 days. */
 function programs(world: World) {
-  const { cost = () => USUAL, every = 2, tasks = [], foreign } = world;
+  const {
+    cost = () => USUAL,
+    every = 2,
+    busy = 0,
+    tasks = [],
+    foreign,
+  } = world;
   const isForeign = (id: number) => foreign !== undefined && id % 4 === 0;
-  const runs = Array.from({ length: (60 * 24) / every }, (_, id) => ({
-    id,
-    created: NOW - (id + 0.5) * every * HOUR,
-  }));
+  const runs = [
+    ...Array.from(
+      { length: (60 * 24) / every },
+      (_, i) => NOW - (i + 0.5) * every * HOUR,
+    ),
+    ...Array.from({ length: busy }, (_, i) => ago(7) + (i * DAY) / busy),
+  ].map((created, id) => ({ id, created }));
   const within = (range: string) => {
     const [from = "", to = ""] = range.split("..");
     return runs.filter(
@@ -247,10 +258,9 @@ describe("the measurement", () => {
 
 describe("what it reads from the forge", () => {
   it("reads every run of a day that has more than the forge lists at once", async () => {
-    // 1,200 a day.
-    const { full } = await looked({ every: 0.02 }, ago(8));
+    const { full } = await looked({ busy: 1200 }, ago(8));
     expect(row(full, "Runs read, of those that ended")?.[0]).toBe(
-      "8400 of 8400",
+      "1284 of 1284",
     );
   });
 

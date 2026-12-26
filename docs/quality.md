@@ -18,24 +18,24 @@ network or sign-in.
 ### What CI runs
 
 CI runs the gate (`.github/workflows/ci.yml`) on pull requests, in the merge queue and on every push to main, on Linux and on Windows, in parts that
-run side by side. It is the same work as `npm run check`, cut so that no runner waits for
+run side by side. It is the work of `npm run check` without the coverage, cut so that no runner waits for
 another (decisions 570 to 575).
 
-| Job                 | Runs                                                                                                            | Where               |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `linux-checks`      | Types, format, pins and the floor                                                                               | One Linux runner    |
-| `linux-app-tests`   | The page's tests with coverage                                                                                  | Two Linux runners   |
-| `linux-app`         | The rest of the app package's check, `check:app`, and the two runners' coverage as one against the page's floor | One Linux runner    |
-| `linux-tests`       | The root tests with coverage                                                                                    | Three Linux runners |
-| `linux-report`      | The time of the three runners' tests as one, and their coverage as one against the floor                        | One Linux runner    |
-| **`test`**          | Nothing itself: it fails unless the five above succeeded                                                        | Required check      |
-| `windows-checks`    | Types, format, pins, the floor and the build                                                                    | One Windows runner  |
-| `windows-app-tests` | The page's tests with coverage                                                                                  | Two Windows runners |
-| `windows-app`       | The rest of the app package's check, `check:app`, and the two runners' coverage as one against the page's floor | One Windows runner  |
-| `windows-tests`     | The root tests                                                                                                  | Six Windows runners |
-| `windows-report`    | The time of the six runners' tests as one                                                                       | One Linux runner    |
-| **`test-windows`**  | Nothing itself: it fails unless the five above succeeded                                                        | Required check      |
-| `job-times`         | On main only, after the rest: warns of the jobs close to their ceiling ([below](#time-is-pinned))               | One Linux runner    |
+| Job                 | Runs                                                                                              | Where               |
+| ------------------- | ------------------------------------------------------------------------------------------------- | ------------------- |
+| `linux-checks`      | Types, format, pins and the floor                                                                 | One Linux runner    |
+| `linux-app-tests`   | The page's tests                                                                                  | Two Linux runners   |
+| `linux-app`         | The rest of the app package's check, `check:app`                                                  | One Linux runner    |
+| `linux-tests`       | The root tests                                                                                    | Four Linux runners  |
+| `linux-report`      | The time of the four runners' tests as one                                                        | One Linux runner    |
+| **`test`**          | Nothing itself: it fails unless the five above succeeded                                          | Required check      |
+| `windows-checks`    | Types, format, pins, the floor and the build                                                      | One Windows runner  |
+| `windows-app-tests` | The page's tests                                                                                  | Two Windows runners |
+| `windows-app`       | The rest of the app package's check, `check:app`                                                  | One Windows runner  |
+| `windows-tests`     | The root tests                                                                                    | Six Windows runners |
+| `windows-report`    | The time of the six runners' tests as one                                                         | One Linux runner    |
+| **`test-windows`**  | Nothing itself: it fails unless the five above succeeded                                          | Required check      |
+| `job-times`         | On main only, after the rest: warns of the jobs close to their ceiling ([below](#time-is-pinned)) | One Linux runner    |
 
 **The required checks only gather.** `test` and `test-windows` are the names the repository's
 rules require, and each has one step: every job it needs must have ended as a success. A part that
@@ -76,14 +76,18 @@ node quality/time.ts weights vitest-report.json
 ```
 
 To run one runner's share: `npx vitest run --shard=2/6` (on Windows, the share of a Windows
-runner; elsewhere the weights are the Linux ones, so use `--shard=2/3` for a Linux runner's).
+runner; elsewhere the weights are the Linux ones, so use `--shard=2/4` for a Linux runner's).
 
-**Coverage is held once.** A runner alone covers part of `src`, so each of the three runs with
-the floor at zero and keeps Vitest's blob report. `linux-report` merges the three
-(`vitest run --merge-reports --coverage`) with the floor of `vitest.config.ts` in force: the same
-numbers as one run of the whole suite, and a failure when they are under it. The page's two runners
-and `app/vitest.config.ts` are held the same way, in `linux-app` and in `windows-app`: a report of
-coverage names files by their paths, so that of Windows is merged on Windows.
+**Coverage is held at the landing.** `npm run check` measures it, for `src` and for the page, against
+the floors of `vitest.config.ts` and `app/vitest.config.ts`; the landing runs that once, on what it is
+about to push. CI runs the same tests without it. Measuring took a fifth to a quarter of a Linux
+runner's time, and in 74 failed runs up to 2026-12-26 it was never what was wrong: 23 times it failed
+beside a failed test, and once because a runner's report was missing. A change merged through the
+forge's queue or by hand, and not by the landing, is held to no floor: run `npm run check` on it first.
+
+**Runners differ.** The forge gives a job one of several processors. The same share of the same tests
+took 154 s on a fast one and 217 s on a slow one (2026-12-26). So a share is held well under its
+ceiling on the slowest one; a memory file system and eight workers instead of four made no difference.
 
 **The Windows tests' temp folder is on the workspace drive.** The tests make their repositories
 and homes in the temp folder, and the runner's own is on the system drive under the user's
@@ -535,7 +539,7 @@ D-suite-time-1). Windows cannot start a script as a program, so there `fakeGh` c
 same file (639; a copy, never a hard link: a link is the machine's own `node`, and decision 386
 says what that cost). The counter's last column says how many seconds ago the started program was written when that is under a minute.
 
-CI spreads the root suite over fresh runners, six on Windows and three on Linux
+CI spreads the root suite over fresh runners, six on Windows and four on Linux
 ([What CI runs](#what-ci-runs)). Each installs both packages, and every runner finishes
 even if one fails. This trades installs for less elapsed time: an install is 15 s on Linux and
 40 s on Windows, and the tests were 5 to 9 minutes. Local `npm run check` runs the whole suite.

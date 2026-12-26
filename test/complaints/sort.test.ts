@@ -183,10 +183,13 @@ describe("when the model is asked", () => {
     s.complain(LOG);
     await s.drain();
     expect(s.asked).toHaveLength(2);
-    for (let i = 0; i < 50; i += 1)
+    // A hundred of four tasks: what is asked for goes by the complaints, not by the tasks.
+    for (const word of ["Thing", "Other", "Third", "Last"])
       s.complain(
-        { ...GREP, what: `Thing ${"x".repeat(i + 1)}` },
-        { ...GREP, what: `Other ${"y".repeat(i + 1)}` },
+        ...Array.from({ length: 25 }, (_, i) => ({
+          ...GREP,
+          what: `${word} ${"x".repeat(i + 1)}`,
+        })),
       );
     await s.drain();
     expect(s.asked).toHaveLength(2);

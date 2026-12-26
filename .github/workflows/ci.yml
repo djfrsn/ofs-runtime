@@ -35,8 +35,8 @@ concurrency:
 # the push of main tests that.
 jobs:
   # The gate on Linux (docs/quality.md) in parts that run side by side: everything of
-  # `npm run check` but the tests here and in `linux-app`, the root tests on three runners in
-  # `linux-tests`, their time and coverage as one suite in `linux-report`, the page's tests on two
+  # `npm run check` but the tests here and in `linux-app`, the root tests on four runners in
+  # `linux-tests`, their time as one suite in `linux-report`, the page's tests on two
   # in `linux-app-tests`. `test` gathers them all. They run on a push to main as well: the watch on
   # main reads their result there.
   linux-checks:
@@ -64,9 +64,8 @@ jobs:
         if: always()
         run: node dist/cli/main.js --version
 
-  # The page's tests with coverage, their files dealt to two runners by the time each took on CI, as
-  # those of `linux-tests` are (app/vitest.config.ts, test/weights/app-linux.json). `linux-app` holds
-  # the two together to the floor.
+  # The page's tests, their files dealt to two runners by the time each took on CI, as those of
+  # `linux-tests` are (app/vitest.config.ts, test/weights/app-linux.json).
   linux-app-tests:
     if: ${{ (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main') }}
     strategy:
@@ -79,7 +78,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - name: Page tests
-        run: npm --prefix app run test:coverage -- --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=blob --reporter=json --outputFile.json=vitest-report.json
+        run: npm --prefix app run test -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=vitest-report.json
         timeout-minutes: 4
       # For the weights that deal the files (docs/quality.md).
       - name: Keep the shard's report
@@ -91,28 +90,13 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
-      - name: Keep the shard's coverage
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: vitest-blob-app-linux-${{ matrix.shard }}
-          path: app/.vitest/blob
-          include-hidden-files: true
-          if-no-files-found: ignore
-          overwrite: true
-          retention-days: 1
 
   # The rest of the app package's check (`check:app`): types, lint, unused code, format, its floor
-  # and its build, and the coverage of its tests as one. It runs whatever became of the shards, and
-  # after them, so that one runner does both.
+  # and its build.
   linux-app:
-    needs: [linux-app-tests]
-    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main')
+    if: ${{ (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -135,38 +119,25 @@ jobs:
       - name: Build
         if: always()
         run: npm --prefix app run build
-      # Each runner covered half of the page. Together they must meet the floor of
-      # app/vitest.config.ts, which no runner was held to alone.
-      - name: Fetch the coverage of the shards
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-blob-app-linux-*' --dir shard-blobs
-          mkdir -p app/.vitest/blob
-          mv shard-blobs/*/*.json app/.vitest/blob/
-      - name: Coverage of the page's whole suite against its floor
-        if: always()
-        run: npm --prefix app run test:coverage -- --merge-reports --reporter=default
 
-  # The root tests with coverage, their files dealt to three runners by the time each took on
-  # CI (test/helpers/shards-by-time.ts, test/weights/linux.json). A runner alone covers part of
-  # the source, so it is held to no floor here; `linux-report` holds the three together to it.
+  # The root tests, their files dealt to four runners by the time each took on CI
+  # (test/helpers/shards-by-time.ts, test/weights/linux.json). Without coverage, which the landing
+  # holds to its floor (docs/quality.md, "Coverage is held at the landing").
   linux-tests:
     if: ${{ (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main') }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - name: Root tests
-        run: npx vitest run --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=blob --reporter=json --outputFile.json=vitest-report.json
+        run: npx vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=vitest-report.json
         timeout-minutes: 4
-      # For `linux-report`, which makes one report of the three.
+      # For `linux-report`, which makes one report of the four.
       - name: Keep the shard's report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -176,18 +147,8 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
-      - name: Keep the shard's coverage
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: vitest-blob-gate-linux-${{ matrix.shard }}
-          path: .vitest/blob
-          include-hidden-files: true
-          if-no-files-found: ignore
-          overwrite: true
-          retention-days: 1
 
-  # The root suite on Linux as one: the time of its files, the coverage floor, and the report
+  # The root suite on Linux as one: the time of its files, and the report
   # of the whole run. It runs whatever became of the shards.
   linux-report:
     needs: [linux-tests]
@@ -225,17 +186,6 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
-      # Each runner covered a third of the source. Together they must meet the floor of
-      # `npm run test:coverage` (vitest.config.ts), which no runner was held to alone.
-      - name: Fetch the coverage of the shards
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-blob-gate-linux-*' --dir shard-blobs
-          mkdir -p .vitest/blob
-          mv shard-blobs/*/*.json .vitest/blob/
-      - name: Coverage of the whole suite against its floor
-        run: npx vitest run --merge-reports --coverage --reporter=default
 
   # The required check `test`: the gate on Linux. It fails when a part failed, was cancelled, was ended
   # at its ceiling or did not run.
@@ -303,7 +253,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Page tests
         shell: bash
-        run: npm --prefix app run test:coverage -- --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=blob --reporter=json --outputFile.json=vitest-report.json
+        run: npm --prefix app run test -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=vitest-report.json
         timeout-minutes: 5
       # For the weights that deal the files (docs/quality.md).
       - name: Keep the shard's report
@@ -315,27 +265,12 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
-      - name: Keep the shard's coverage
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: vitest-blob-app-windows-${{ matrix.shard }}
-          path: app/.vitest/blob
-          include-hidden-files: true
-          if-no-files-found: ignore
-          overwrite: true
-          retention-days: 1
 
-  # The rest of the app package's check, as on Linux. Coverage names files by their paths, so that
-  # of a Windows runner is read on Windows.
+  # The rest of the app package's check, as on Linux.
   windows-app:
-    needs: [windows-app-tests]
-    if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main')
+    if: ${{ (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main') }}
     runs-on: windows-latest
     timeout-minutes: 7
-    permissions:
-      actions: read
-      contents: read
     steps:
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false
@@ -360,21 +295,6 @@ jobs:
       - name: Build
         if: always()
         run: npm --prefix app run build
-      # Each runner covered half of the page. Together they must meet the floor of
-      # app/vitest.config.ts, which no runner was held to alone.
-      - name: Fetch the coverage of the shards
-        if: always()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-blob-app-windows-*' --dir shard-blobs
-          mkdir -p app/.vitest/blob
-          mv shard-blobs/*/*.json app/.vitest/blob/
-      - name: Coverage of the page's whole suite against its floor
-        if: always()
-        shell: bash
-        run: npm --prefix app run test:coverage -- --merge-reports --reporter=default
 
   # The root tests on six runners, their files dealt by the time each took on CI
   # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` makes one
@@ -469,7 +389,14 @@ jobs:
   # The required check `test-windows`: the gate on Windows. It fails when a part failed, was cancelled, was ended
   # at its ceiling or did not run.
   test-windows:
-    needs: [windows-checks, windows-app-tests, windows-app, windows-tests, windows-report]
+    needs:
+      [
+        windows-checks,
+        windows-app-tests,
+        windows-app,
+        windows-tests,
+        windows-report,
+      ]
     if: always() && (github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'ofs/')) && (github.event_name != 'pull_request' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 1

@@ -2176,8 +2176,8 @@ A person is asked when the visits of
 **This factory's recheck** is [`factory/land/recheck.mjs`](../factory/land/recheck.mjs). Its check
 ends in `npm run check`, a chain that stops at its first failure, so it reads from the output which part
 failed, in the runtime or `app/`. Failed tests are run by their files. The tests do not run
-a second time for their coverage, which a run with a failed test does not measure: CI on main measures it
-(D-two-runs-landing-2). Another part, such as the typecheck or a pin, is run by itself on the other
+a second time for their coverage, which a run with a failed test does not measure: the next landing measures it
+(D-two-runs-landing-2, D-short-suite-1). Another part, such as the typecheck or a pin, is run by itself on the other
 commits; an install or a build that failed before the check is done again. Tests that fail and name no
 file, as for the coverage, end with 90. On another commit it installs only when the packages differ, and
 builds only when the sources do: a step with a build took 12 seconds.

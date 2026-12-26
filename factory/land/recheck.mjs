@@ -18,7 +18,7 @@
 //            failed or, when no test did, the part, less what is not there on that commit
 //   part     the same, on a commit with some of the changes
 //   rest     every part after the one that failed. The tests do not run a second time for their
-//            coverage, which a run with a failed test does not measure: CI on main measures it.
+//            coverage, which a run with a failed test does not measure: the next landing does.
 import { spawnSync } from "node:child_process";
 import {
   existsSync,

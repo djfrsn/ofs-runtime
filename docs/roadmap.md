@@ -108,7 +108,7 @@ other items are taken from the document named. "The first record" is the record 
   says 2. A renamed factory is refused until it is registered again; whether the old state folder stays behind
   was not checked. Source: code.
 - **F9. Windows runs the deterministic tests; no real-model run was made on Linux or Windows.** The
-  coverage floor and the browser tests run on Linux only.
+  browser tests run on Linux only.
 
   Open:
   - (1) Checks, `openIf` and proof commands run through the machine's shell, `cmd.exe` on

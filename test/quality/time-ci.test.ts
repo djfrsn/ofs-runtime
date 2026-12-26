@@ -131,8 +131,7 @@ function writesReport(step: z.infer<typeof Step>): boolean {
   const run = step.run ?? "";
   if (step.env?.["OFS_TEST_REPORT"] === REPORT) return run === "npm run check";
   return (
-    (run.startsWith("npx vitest run ") ||
-      run.startsWith(`${PAGE}test:coverage -- `)) &&
+    (run.startsWith("npx vitest run ") || run.startsWith(`${PAGE}test -- `)) &&
     run.includes(" --reporter=json ") &&
     run.includes(` --outputFile.json=${REPORT}`)
   );
@@ -375,26 +374,21 @@ describe("the parts of npm run check", () => {
   /** The parts that jobs of their own run: the root tests, and the page's check (below). */
   const apart = ["npm run test:coverage", "npm run check:app"];
 
-  it("each run on Linux: the root tests on the shards, their floor where the shards are one, the page's check in its own jobs, and every other part as a step of linux-checks", () => {
+  it("each run on Linux: the root tests on the shards, the page's check in its own jobs, and every other part as a step of linux-checks", () => {
     for (const part of apart) expect(parts).toContain(part);
     expect(scripts["test:coverage"]).toBe("vitest run --coverage");
     const runs = stepsOf("linux-checks").map((step) => step.run ?? "");
     expect(runs.filter((run) => run.startsWith("npm run "))).toEqual(
       parts.filter((part) => !apart.includes(part)),
     );
-    // A runner alone covers part of the source and is held to no floor; the report job merges
-    // the shards' coverage with the floor of vitest.config.ts in force.
+    // The tests of `npm run test:coverage` without their coverage: the landing holds the floor.
+    expect(scripts["test"]).toBe("vitest run");
     const tests = stepsOf(TESTS["gate-linux"]).find(writesReport);
-    expect(tests?.run).toMatch(/^npx vitest run --coverage /);
-    expect(tests?.run).toContain(" --reporter=blob ");
-    const floor = stepsOf(REPORTS["gate-linux"]).map((step) => step.run);
-    expect(floor).toContain(
-      "npx vitest run --merge-reports --coverage --reporter=default",
-    );
+    expect(tests?.run).toMatch(/^npx vitest run /);
   });
 
   it.each(["linux", "windows"])(
-    "of the page each run once on %s: its tests on two runners, their floor where the two are one, and every other part as a step there",
+    "of the page each run once on %s: its tests on two runners, and every other part as a step beside them",
     (system) => {
       const page = scriptsOf("app/package.json");
       const chained = (page["check"] ?? "").split(" && ");
@@ -406,39 +400,22 @@ describe("the parts of npm run check", () => {
       const ofPage = (job: string) =>
         stepsOf(job).filter((step) => step.run?.startsWith(PAGE));
 
-      // Each runner takes its share, names what fails in the log and keeps its coverage, passed
-      // or not. It covers part of the page and is held to no floor.
+      // Each runner takes its share and names what fails in the log.
       expect(workflow.jobs[tests]?.strategy?.matrix.shard).toEqual([1, 2]);
       expect(ofPage(tests)).toHaveLength(1);
       const run = ofPage(tests)[0]?.run;
-      expect(run).toContain(`${PAGE}test:coverage -- `);
-      for (const flag of [
-        `--shard=${SHARD}/${SHARDS}`,
-        "--reporter=default",
-        "--reporter=blob",
-      ])
+      expect(page["test"]).toBe("vitest run");
+      expect(run).toContain(`${PAGE}test -- `);
+      for (const flag of [`--shard=${SHARD}/${SHARDS}`, "--reporter=default"])
         expect(run).toContain(` ${flag} `);
-      const kept = stepsOf(tests).find(
-        (step) => step.with?.["path"] === "app/.vitest/blob",
-      );
-      expect(kept?.if).toBe("always()");
-      expect(kept?.with?.["name"]).toBe(`vitest-blob-app-${system}-${SHARD}`);
 
-      // The other parts, then the coverage of both runners with the page's floor in force.
-      expect(needsOf(whole)).toEqual([tests]);
-      expect(ofPage(whole).map((step) => step.run)).toEqual([
-        ...chained
+      expect(needsOf(whole)).toEqual([]);
+      expect(ofPage(whole).map((step) => step.run)).toEqual(
+        chained
           .filter((part) => part !== "npm run test:coverage")
           .map((part) => part.replace(/^npm run /, PAGE)),
-        `${PAGE}test:coverage -- --merge-reports --reporter=default`,
-      ]);
-      for (const step of ofPage(whole)) expect(step.if).toBe("always()");
-      // What fetches the coverage is the step before the last.
-      const fetch = stepsOf(whole).at(-2);
-      expect(fetch?.if).toBe("always()");
-      expect(fetch?.run).toContain(
-        ` --pattern 'vitest-blob-app-${system}-*' --dir shard-blobs`,
       );
+      for (const step of ofPage(whole)) expect(step.if).toBe("always()");
     },
   );
 });
