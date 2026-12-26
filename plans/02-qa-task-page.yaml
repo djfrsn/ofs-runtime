@@ -32,6 +32,7 @@ groups:
     after:
     - X-page-question
     - X-say-when
+    done: true
   - key: X-task-fixes
     title: Your seven fixes from today
     after:
