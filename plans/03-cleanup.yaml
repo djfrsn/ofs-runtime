@@ -43,6 +43,7 @@ groups:
     title: Leave the branch to the agent, who may make one
     after:
     - X-start-branch
+    done: true
   - key: X-epic-blueprints
     title: 'Two example blueprints: land on a long branch, and pick changes from it into pull requests'
     after:
