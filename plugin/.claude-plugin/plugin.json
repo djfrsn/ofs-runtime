@@ -1,6 +1,6 @@
 {
   "name": "ofs",
-  "version": "0.3.0",
+  "version": "0.4.2",
   "description": "Hand work to your software factory (Open Factory Spec, run by ofs-runtime) and check on its tasks and gates from your coding agent. Start, rename and read only: gates are answered by you, in your own terminal.",
   "author": { "name": "ofs-runtime" },
   "homepage": "https://github.com/gigabrain-os/ofs-runtime/blob/main/docs/mcp.md",
