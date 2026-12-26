@@ -122,7 +122,7 @@ describe("the values are the design's", () => {
       "0 4px 16px rgba(0, 0, 0, 0.12)",
     );
     expect(component.get("size-sidebar")).toBe("272px");
-    expect(component.get("size-inspector")).toBe("439px");
+    expect(component.get("size-inspector")).toBe("340px");
   });
 
   test("the two faces are the ones the page ships", () => {

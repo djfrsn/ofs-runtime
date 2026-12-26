@@ -60,7 +60,6 @@ import type {
   FactoryMapResponse,
   MapBlueprintView,
   MapCheckView,
-  MapEdgeView,
   MapGateView,
   MapReadinessView,
   MapReviewerCandidateView,
@@ -71,6 +70,7 @@ import type {
 } from "./api-types.js";
 import type { UiContext } from "./context.js";
 import { noPermissions, permissionsView } from "./map-permissions.js";
+import { edgeViews, otherRoutes, picksRoute } from "./map-routes.js";
 import { readinessOf, renamed } from "./map-readiness.js";
 
 /** The factory folder is gone: nothing can be loaded from it. */
@@ -128,16 +128,6 @@ function diagnosticView(d: Diagnostic): DiagnosticView {
   return out;
 }
 
-function edgeViews(
-  edges: readonly { to: string; when?: string }[],
-): MapEdgeView[] {
-  return edges.map((e) =>
-    e.when !== undefined && e.when.trim() !== ""
-      ? { to: e.to, when: e.when }
-      : { to: e.to },
-  );
-}
-
 function opensBy(stage: Stage, gate: Gate): MapGateView["opens"] {
   if (onlyOnRequest(gate)) return "requested";
   if (gateCondition(gate) !== undefined) return "when";
@@ -157,6 +147,7 @@ function gateViews(stage: Stage): MapGateView[] {
     if (when !== undefined) view.when = when;
     if (settings.openIf) view.openIf = settings.openIf.run;
     if (settings.answers) view.answers = settings.answers;
+    if (picksRoute(stage, gate, settings.answers)) view.picksRoute = true;
     addLook(view, gate.ext);
     return view;
   });
@@ -264,6 +255,8 @@ function stageView(
     to: edgeViews(stage.to),
     prompt: stage.kind === "leaf" ? stage.prompt : "",
   };
+  const others = otherRoutes(stage, scope, settings);
+  if (others.length > 0) view.otherRoutes = others;
   addDeclared(view, stage, settings, harness);
   if (settings.review)
     addReview(view, settings.review, factory.workers[stage.worker], config);

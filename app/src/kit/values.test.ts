@@ -51,10 +51,12 @@ const BESIDE = /^(?:0|100%|auto|none|inherit|fit-content|token|ofs-[a-z-]+)$/;
 /** In a component: a size or a time given to an element or a library as a number. */
 const IN_CODE =
   /(?<![\w-])(?:barSize|maxBarSize|strokeWidth|strokeDasharray|fontSize|padding|margin|gap|borderRadius|boxShadow|transition|animation|animationDuration)\s*[=:]\s*[{"'`\s]*[\d.]|\d(?:px|rem|ms)\b/;
-/** The components with a size that follows from their data, so it is no token: how many rows, how much is done. */
+/** The components with a size that follows from their data, so it is no token: how many rows, how much is done, where a card stands. */
 const MEASURED = new Set([
   "autonomy.tsx",
   "day-chart.tsx",
+  "diagram-node.tsx",
+  "diagram.tsx",
   "guarantee-scale.tsx",
   "layout.tsx",
   "long-rows.tsx",

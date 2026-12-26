@@ -8,8 +8,7 @@ import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
 import type { CheckpointRow, GateRule } from "../../kit/checkpoint-pane.tsx";
 import { stageName } from "../../kit/stage-words.ts";
-import { gateId, stageId } from "./layout/layout.ts";
-import { plural } from "./model.ts";
+import { gateId, plural, stageId } from "./model.ts";
 
 const Checkpoints = z.object({
   checkpoints: z.array(
@@ -92,15 +91,15 @@ export const paneOf = (data: CheckpointsData) => ({
 });
 
 /**
- * The names of the checkpoints at each thing of the drawing, by its id: at the last gate of the
- * stage, which a task leaves the stage by, or at the stage itself where it has none.
+ * The names of the checkpoints at each stage of the drawing, by its id: a gate is a part of its
+ * stage there, so one that stands after the gate is at the stage too.
  */
 export function marksOf(
   data: CheckpointsData | null | undefined,
 ): ReadonlyMap<string, readonly string[]> {
   const marks = new Map<string, string[]>();
-  for (const { name, after, gate } of data?.checkpoints ?? []) {
-    const id = gate === undefined ? stageId(after) : gateId(after, gate);
+  for (const { name, after } of data?.checkpoints ?? []) {
+    const id = stageId(after);
     marks.set(id, [...(marks.get(id) ?? []), name]);
   }
   return marks;

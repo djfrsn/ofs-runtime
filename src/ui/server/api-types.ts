@@ -889,6 +889,25 @@ export interface MapEdgeView {
   to: string;
   /** The condition the scope's worker decides on; absent on an unconditional edge. */
   when?: string;
+  /**
+   * The edge the runtime takes when no condition held: it has no `x-ofs.when`, and another edge of
+   * its list has one.
+   */
+  fallback?: true;
+}
+
+/** A way the runtime itself may take from a stage, beside the stage's `to`. */
+export interface MapOtherRouteView {
+  /**
+   * `limit`: a person accepts the work at the stage's visit limit (`x-ofs.atVisitLimit`).
+   * `rework`: its delivery sends the work back (`x-ofs.deliver.rework`). `replan`: an answer at
+   * its gate changed the acceptance criteria, so the proof plan is made again.
+   */
+  by: "limit" | "rework" | "replan";
+  /** A sibling stage name, or `end`. */
+  to: string;
+  /** When it is taken, in words. */
+  when: string;
 }
 
 /** A gate of a stage, and how it opens. */
@@ -907,6 +926,8 @@ export interface MapGateView {
   outputs: string;
   /** The permitted answers (`x-ofs.answers`), when the gate restricts them. */
   answers?: string[];
+  /** The answer decides where the task goes from its stage (`map-routes.ts`). */
+  picksRoute?: true;
   /** `x-ofs.ui.icon`, when the factory names one the control room has. */
   icon?: StageIcon;
   /** `x-ofs.ui.tint`, when the factory names one the control room has. */
@@ -970,6 +991,8 @@ export interface MapStageView {
   gates: MapGateView[];
   checks: MapCheckView[];
   to: MapEdgeView[];
+  /** The ways a task can leave the stage by that `to` does not name; absent without one. */
+  otherRoutes?: MapOtherRouteView[];
   /** The resolved prompt. Empty for a scope stage. */
   prompt: string;
   inputs?: string;

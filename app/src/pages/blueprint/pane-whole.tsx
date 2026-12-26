@@ -7,22 +7,15 @@ import {
   PickRow,
   StageTile,
 } from "../../kit/inspector.tsx";
-import { InfoNote, RowEnd } from "../../kit/inspector-parts.tsx";
+import { InfoNote, Part, RowEnd } from "../../kit/inspector-parts.tsx";
 import { paneOf } from "./checkpoints.ts";
-import {
-  type GateRow,
-  gatesOf,
-  listed,
-  plural,
-  transitionsOf,
-} from "./model.ts";
+import { type GateRow, gatesOf, listed, plural } from "./model.ts";
 import {
   opensWords,
   type PaneProps,
   Positions,
   Problems,
   ToFix,
-  TransitionRows,
   toFixCount,
   Views,
 } from "./pane-parts.tsx";
@@ -54,11 +47,9 @@ export function GateRows(props: {
 }
 
 export function Whole(props: PaneProps) {
-  const { map, blueprint, drawing, live, onSelect, selected, checkpoints } =
-    props;
-  const rows = listed(blueprint, drawing, live);
+  const { map, blueprint, reads, live, onSelect, checkpoints } = props;
   const gates = gatesOf(blueprint, live);
-  const transitions = transitionsOf(drawing);
+  const routes = [...reads.values()].flatMap((read) => read.routes);
   const base = map.components.find((c) => c.kind === "blueprint")?.ref;
   const stages = plural(blueprint.stages.length, "stage");
   return (
@@ -70,7 +61,7 @@ export function Whole(props: PaneProps) {
       sub={[
         base === undefined ? undefined : `Extends ${base}`,
         stages,
-        plural(transitions.length, "transition"),
+        plural(routes.length, "route"),
       ]
         .filter(Boolean)
         .join(" · ")}
@@ -87,23 +78,23 @@ export function Whole(props: PaneProps) {
                 the page reads them again when it is opened.
               </InfoNote>
               <Fold title="Stages" count={blueprint.stages.length} open>
-                {rows.map((row) => (
-                  <PickRow
-                    key={row.id}
-                    {...row.look}
-                    name={row.name}
-                    known={row.known}
-                    depth={row.depth}
-                    leads={row.leads}
-                    count={row.count}
-                    mark={row.mark}
-                    current={row.id === selected}
-                    onPick={() => onSelect(row.id)}
-                  />
+                {listed(blueprint, reads, live).map(({ title, rows }) => (
+                  <Part key={title} label={title}>
+                    {rows.map((row) => (
+                      <PickRow
+                        key={row.id}
+                        {...row.look}
+                        name={row.name}
+                        known={row.known}
+                        depth={row.depth}
+                        leads={row.leads}
+                        count={row.count}
+                        mark={row.mark}
+                        onPick={() => onSelect(row.id)}
+                      />
+                    ))}
+                  </Part>
                 ))}
-              </Fold>
-              <Fold title="Transitions" count={transitions.length}>
-                <TransitionRows edges={transitions} onSelect={onSelect} />
               </Fold>
               {gates.length > 0 && (
                 <Fold title="Human gates" count={gates.length} open>

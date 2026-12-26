@@ -1,10 +1,8 @@
 /**
- * What a diagram is drawn of: a box, a card around boxes and a line between them, each at the
- * place it is given, and the two measures a drawing needs: text cut to its room, and the path of
- * a line with its corners rounded.
+ * What a diagram is drawn of: a stage as a card, a scope as a box around others, a start and an
+ * end, and the lines between them, each at the place it is given.
  */
-import type { KeyboardEvent } from "react";
-import { IconAt, type IconName } from "./icon.tsx";
+import type { IconName } from "./icon.tsx";
 
 /** A tint for the icon of a stage. It only helps to tell stages apart: the name says which it is. */
 /** The four of the design's stages and none; then the six tints of a tile, by their tokens' names, which a factory may choose. */
@@ -23,87 +21,64 @@ export type Hue =
   | "tile-blue"
   | "tile-rose";
 
-/** What stands at a stage now: a task that runs, or one that waits on a person. */
-type NodeMark = "run" | "warn";
-
-interface Placed {
+interface Place {
   readonly x: number;
   readonly y: number;
+}
+
+export interface DiagramNode extends Place {
+  readonly id: string;
   readonly w: number;
   readonly h: number;
-}
-
-export interface DiagramNode extends Placed {
-  readonly id: string;
-  readonly name: string;
+  /** A start or an end; a stage's card; a scope as a box around what it holds. */
+  readonly drawn: "pill" | "card" | "box";
+  /** What it is, read with its name: "Stage". */
+  readonly what: string;
+  /** Its name in the lines it is drawn in: the caller made room for them. */
+  readonly name: readonly string[];
   /** Its identifier, where that is not its name: the title of it. */
   readonly known?: string | undefined;
-  /** What it is, read with its name: "stage", "gate". */
-  readonly what: string;
   readonly icon: IconName;
-  readonly hue?: Hue;
-  /** How many, with the word for it ("12 visits"); a place is held while it is not known. */
-  readonly count?: string | undefined;
-  /** Whether a count will stand here: a start, an end and a gate have none. */
-  readonly counted?: boolean;
-  readonly mark?: NodeMark | undefined;
-  /** What the mark says, read with the name and shown as its title. */
-  readonly markWords?: string | undefined;
-  /** A gate is a pill with the words "Human gate"; anything else a box. */
-  readonly drawn?: "box" | "pill";
-  /** A second, quiet line under the name: who orchestrates, on the blueprint's own Start. */
+  readonly hue?: Hue | undefined;
+  /** Beside the path: a smaller card. */
+  readonly small?: boolean;
+  /** Its marks have a line of their own under the name. */
+  readonly marksUnder?: boolean;
+  /** Of a box: how far in its name begins. */
+  readonly inset?: number;
+  /** Quiet, under the name: "5 stages". */
   readonly note?: string | undefined;
-  /** Off the way that is chosen: drawn fainter. It can still be chosen. */
-  readonly faded?: boolean;
-  /** Said after its name where two boxes have one name: "in work". */
-  readonly where?: string | undefined;
+  /** A person's answer there picks the way on: a strip says so. */
+  readonly decides?: boolean;
+  /** How many ways lead back from it, and how many skip ahead. */
+  readonly back?: number;
+  readonly ahead?: number;
+  /** The tasks at it now: those under way, and those that wait on a person. */
+  readonly running?: number;
+  readonly waiting?: number;
+  /** Where it goes next, for one that no line leads on from: beside its name, or under it. */
+  readonly next?:
+    | { readonly beside: boolean; readonly lines: readonly string[] }
+    | undefined;
   /** The checkpoints a task comes to when it leaves here, by name. */
   readonly checkpoints?: readonly string[] | undefined;
-}
-
-/** A card around the boxes of a scope, with its name on its upper edge and a line on its lower. */
-export interface DiagramCard extends Placed {
-  readonly id: string;
-  readonly name: string;
-  /** Its identifier, where that is not its name: the title of it. */
-  readonly known?: string | undefined;
-  readonly what: string;
-  /** After the name: "5 nested stages". */
-  readonly note: string;
-  /** On the lower edge: who drives the scope. */
-  readonly foot: string;
-  /** The selection is this card or in it. */
-  readonly active: boolean;
-  readonly faded?: boolean;
-  /** The checkpoints a task comes to when the scope has ended, by name. */
-  readonly checkpoints?: readonly string[] | undefined;
+  /** A scope: whether what it holds is drawn. A button changes that. */
+  readonly open?: boolean | undefined;
+  /** A way leads there from what is chosen. */
+  readonly near?: boolean;
 }
 
 export interface DiagramLine {
   readonly id: string;
-  /** What it joins, read to who does not see it: "triage to spec". */
-  readonly name: string;
-  /** The same by identifiers, where that is not its name: the title of it. */
-  readonly known?: string | undefined;
-  readonly points: readonly { readonly x: number; readonly y: number }[];
-  /** It cannot be chosen: it only joins a stage and its gate. */
-  readonly fixed?: boolean;
-  /** Off the way that is chosen: drawn fainter. */
-  readonly faded?: boolean;
-  /** A part of the way that is chosen, though not the transition itself: the gate's link on it. */
-  readonly lit?: boolean;
+  readonly points: readonly Place[];
+  /** The path is drawn stronger than any other way. */
+  readonly look: "path" | "side";
+  readonly dashed: boolean;
+  /** `strong` leaves what is chosen; `pointed` is the one that is pointed at in a list. */
+  readonly state?: "strong" | "pointed" | "quiet" | undefined;
 }
 
-/** A mono letter and a sans letter of the drawing's small type, in its units: text is not measured. */
-export const MONO = 7.25;
-export const SANS = 5.9;
 const CORNER = 6;
-
-/** `text` cut to what `room` holds, with an ellipsis. */
-export function fitted(text: string, room: number, letter = MONO + 0.6) {
-  const most = Math.max(1, Math.floor(room / letter));
-  return text.length <= most ? text : `${text.slice(0, most - 1)}…`;
-}
 
 /** The path of a line of straight parts, its corners rounded. */
 export function pathOf(points: DiagramLine["points"]): string {
@@ -117,237 +92,77 @@ export function pathOf(points: DiagramLine["points"]): string {
       d += `L${point.x} ${point.y}`;
       return;
     }
-    const toward = (to: { x: number; y: number }, most: number) => {
+    const toward = (to: Place) => {
       const length = Math.abs(to.x - point.x) + Math.abs(to.y - point.y);
-      const by = Math.min(CORNER, length / 2, most) / (length || 1);
+      const by = Math.min(CORNER, length / 2) / (length || 1);
       return {
         x: point.x + (to.x - point.x) * by,
         y: point.y + (to.y - point.y) * by,
       };
     };
-    const a = toward(before, CORNER);
-    const b = toward(next, CORNER);
+    const a = toward(before);
+    const b = toward(next);
     d += `L${a.x} ${a.y}Q${point.x} ${point.y} ${b.x} ${b.y}`;
   });
   return d;
 }
 
-export const pressed = (event: KeyboardEvent, act: () => void) => {
-  if (event.key !== "Enter" && event.key !== " ") return;
-  event.preventDefault();
-  act();
+/** The head of an arrow in each strength a line has. */
+const HEADS = ["path", "side", "strong"] as const;
+
+/** The arrow of a line, by its strength. */
+const headOf = ({ state, look }: DiagramLine) => {
+  if (state === "strong" || state === "pointed") return "strong";
+  return state === "quiet" ? "side" : look;
 };
 
-/** An icon of the kit at another size than its own 16, at a place in the drawing. */
-export const Small = (props: {
-  readonly name: IconName;
-  readonly x: number;
-  readonly y: number;
-  readonly size: number;
-}) => (
-  <g
-    className="kit-diagram-small"
-    transform={`translate(${props.x} ${props.y}) scale(${props.size / 16})`}
-  >
-    <IconAt name={props.name} x={0} y={0} />
-  </g>
-);
-
-/** The checkpoints in words, for the name of what they are at; nothing without any. */
-export const checkpointWords = (names: readonly string[] = []) =>
-  names.length === 0
-    ? undefined
-    : `${names.length === 1 ? "checkpoint" : "checkpoints"} ${names.join(", ")}`;
-
-/** Before the name on the tag of a checkpoint: its flag, with the space on both sides. */
-const FLAG = 20;
-
-/**
- * The mark of a checkpoint: a small tag with a flag and its name on the lower edge of what a task
- * leaves by there. What it is at says it too (`checkpointWords`), so it is not read by itself.
- */
-export function CheckpointTag(props: {
-  readonly names: readonly string[] | undefined;
-  /** The space it may take on the edge: where that begins, and how wide it is. */
-  readonly x: number;
-  readonly room: number;
-  /** The edge. */
-  readonly y: number;
-  /** In the middle of its space, or at the start of it. */
-  readonly at: "middle" | "start";
+/** Every line of the drawing: under the cards, and over the boxes the path runs through. */
+export function Lines(props: {
+  /** Unique on the page: the lines name their arrows by it. */
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+  readonly lines: readonly DiagramLine[];
 }) {
-  const { names = [], x, room, y, at } = props;
-  const [first, ...others] = names;
-  if (first === undefined) return null;
-  const more = others.length === 0 ? "" : ` +${others.length}`;
-  const name = fitted(first, room - FLAG - 12 - more.length * SANS, SANS);
-  const width = FLAG + (name.length + more.length) * SANS + 12;
-  const from = at === "middle" ? x + (room - width) / 2 : x;
+  const { id, width, height } = props;
   return (
-    <g className="kit-diagram-checkpoint">
-      <title>{checkpointWords(names)}</title>
-      <rect x={from} y={y - 8} width={width} height={16} rx={8} />
-      <Small name="flag" x={from + 7} y={y - 5} size={10} />
-      <text aria-hidden="true" x={from + FLAG} y={y}>
-        {name + more}
-      </text>
-    </g>
-  );
-}
-
-export function Card(props: {
-  readonly card: DiagramCard;
-  readonly selected: boolean;
-  readonly onSelect: (id: string) => void;
-}) {
-  const { card, selected, onSelect } = props;
-  const { x, y, w, h } = card;
-  const select = () => onSelect(card.id);
-  // The layout made the card wide enough for its name (`tagWidth`), so only a very long one is cut.
-  const room = Math.max(80, w - 28 - 70);
-  const name = fitted(card.name, room - card.note.length * SANS, MONO);
-  const nameW = name.length * MONO;
-  const note = card.note;
-  const headW = 30 + nameW + 6 + note.length * SANS + 24;
-  const foot = fitted(card.foot, w - 28 - 42, SANS);
-  const footW = 28 + foot.length * SANS + 10;
-  // Clear of the point in the middle of the edge, where the line that goes on begins.
-  const besideFoot = Math.max(foot === "" ? 14 : footW + 22, w / 2 + 10);
-  const spoken = [
-    `${card.what} ${card.name}`,
-    card.note.replace(/^· /, ""),
-    checkpointWords(card.checkpoints),
-  ].filter((part) => part !== undefined);
-  return (
-    // A press on the words is a press on the button under them; the keys are the button's own.
-    <g
-      className="kit-diagram-card"
-      data-active={card.active}
-      data-faded={card.faded === true}
-      onClick={(event) => {
-        event.stopPropagation();
-        select();
-      }}
-    >
-      <title>{card.known ?? card.name}</title>
-      {/* A button element cannot stand in a drawing, so a group has its role. */}
-      <g
-        className="kit-diagram-press"
-        role="button"
-        tabIndex={0}
-        aria-label={spoken.join(", ")}
-        aria-pressed={selected}
-        data-id={card.id}
-        onKeyDown={(event) => pressed(event, select)}
-      >
-        <rect
-          className="kit-diagram-frame"
-          x={x}
-          y={y}
-          width={w}
-          height={h}
-          rx={12}
-        />
-      </g>
-      <rect
-        className="kit-diagram-tag"
-        x={x + 14}
-        y={y - 12}
-        width={headW}
-        height={24}
-        rx={12}
-      />
-      <text
-        aria-hidden="true"
-        className="kit-diagram-tag-name"
-        x={x + 44}
-        y={y}
-      >
-        {name}
-      </text>
-      <text
-        aria-hidden="true"
-        className="kit-diagram-tag-note"
-        x={x + 44 + nameW + 6}
-        y={y}
-      >
-        {note}
-      </text>
-      <Small name="blueprint" x={x + 25} y={y - 6.5} size={13} />
-      <Small name="outside" x={x + 14 + headW - 22} y={y - 6} size={12} />
-      {foot !== "" && (
-        <>
-          <rect
-            className="kit-diagram-tag"
-            data-quiet
-            x={x + 14}
-            y={y + h - 11}
-            width={footW}
-            height={22}
-            rx={11}
-          />
-          <Small name="worker" x={x + 24} y={y + h - 6} size={12} />
-          <text
-            aria-hidden="true"
-            className="kit-diagram-tag-note"
-            x={x + 42}
-            y={y + h}
-          >
-            {foot}
-          </text>
-        </>
-      )}
-      <CheckpointTag
-        names={card.checkpoints}
-        x={x + besideFoot}
-        room={w - besideFoot - 14}
-        y={y + h}
-        at="start"
-      />
-    </g>
-  );
-}
-
-export function Line(props: {
-  readonly line: DiagramLine;
-  readonly selected: boolean;
-  readonly arrow: string;
-  readonly onSelect: (id: string) => void;
-}) {
-  const { line, selected, arrow, onSelect } = props;
-  const d = pathOf(line.points);
-  const [first] = line.points;
-  const fixed = line.fixed === true;
-  return (
-    <g
-      className="kit-diagram-line"
-      data-selected={selected}
-      data-fixed={fixed}
-      data-faded={line.faded === true}
-      data-lit={line.lit === true}
-      data-id={line.id}
+    <svg
+      className="kit-diagram-lines"
       aria-hidden="true"
-      onClick={(event) => {
-        if (fixed) return;
-        event.stopPropagation();
-        onSelect(line.id);
-      }}
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
     >
-      <path className="kit-diagram-reach" d={d} />
-      <path
-        className="kit-diagram-wire"
-        d={d}
-        markerEnd={`url(#${arrow}-${selected || line.lit === true ? "on" : "off"})`}
-      />
-      {first !== undefined && (
-        <circle
-          className="kit-diagram-from"
-          cx={first.x}
-          cy={first.y}
-          r={2.6}
+      <defs>
+        {HEADS.map((head) => (
+          <marker
+            key={head}
+            id={`${id}-${head}`}
+            className="kit-diagram-arrow"
+            data-head={head}
+            markerWidth="8"
+            markerHeight="8"
+            markerUnits="userSpaceOnUse"
+            refX="6.5"
+            refY="3.6"
+            orient="auto"
+          >
+            <path d="M0 0 6.5 3.6 0 7.2z" />
+          </marker>
+        ))}
+      </defs>
+      {props.lines.map((line) => (
+        <path
+          key={line.id}
+          className="kit-diagram-line"
+          data-line={line.id}
+          data-look={line.look}
+          data-dashed={line.dashed}
+          data-state={line.state}
+          d={pathOf(line.points)}
+          markerEnd={`url(#${id}-${headOf(line)})`}
         />
-      )}
-      <title>{line.known ?? line.name}</title>
-    </g>
+      ))}
+    </svg>
   );
 }

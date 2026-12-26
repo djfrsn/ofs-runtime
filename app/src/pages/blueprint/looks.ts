@@ -11,8 +11,7 @@ import {
 } from "../../../../src/app/stage-looks.ts";
 import type { Hue } from "../../kit/diagram.tsx";
 import type { IconName } from "../../kit/icon.tsx";
-import type { DrawnNode } from "./layout/geometry.ts";
-import type { BlueprintData, StageData } from "./reads.ts";
+import type { StageData } from "./reads.ts";
 
 export interface Look {
   readonly icon: IconName;
@@ -48,6 +47,8 @@ export const ICON_OF = {
 } as const satisfies Record<StageIcon, IconName>;
 
 const NEUTRAL: Look = { icon: "stage", hue: "neutral" };
+export const START: Look = { icon: "start", hue: "neutral" };
+export const END: Look = { icon: "end", hue: "ok" };
 const GATE: Look = { icon: "gate", hue: "gate" };
 
 /** The design's stages by name; a hue tells kinds of stage apart and says nothing by itself. */
@@ -91,23 +92,6 @@ export const lookOfStage = (stage: StageData | undefined): Look =>
 
 export const lookOfGate = (gate: Chosen | undefined): Look =>
   chosenOver(GATE, gate ?? {});
-
-export function lookOf(
-  node: Pick<DrawnNode, "kind" | "stage" | "gate">,
-  blueprint: BlueprintData,
-): Look {
-  const stage = blueprint.stages.find((s) => s.name === node.stage);
-  switch (node.kind) {
-    case "start":
-      return { icon: "start", hue: "neutral" };
-    case "end":
-      return { icon: "end", hue: "ok" };
-    case "gate":
-      return lookOfGate(stage?.gates.find((g) => g.name === node.gate));
-    default:
-      return lookOfStage(stage);
-  }
-}
 
 /** The names of a stage's icon and tint, and whether its file chose them: the panel's row. */
 interface LookWords {

@@ -1,9 +1,9 @@
 /**
  * The Blueprint in a real browser: each state of it over the made-up server
- * (`/workbench/shell?state=blueprint/<id>`), in light and in dark, where axe finds nothing; the
- * design's sizes; what a press and the keyboard choose; how the panel comes; and over the fixture
- * home, that nothing moves when the server says where the tasks are. Every test ends by checking
- * that the policy was not violated and that every request was a GET (`shell-support.ts`). Each
+ * (`/workbench/shell?state=blueprint/<id>`), in light and in dark, where axe finds nothing; what a
+ * press and the keyboard choose, and what a route that is pointed at shows; how the panel comes; and
+ * over the fixture home, that nothing moves when the server says where the tasks are (the drawing
+ * itself: `blueprint-drawing.test.ts`). Every test ends by checking that the policy was not violated and that every request was a GET (`shell-support.ts`). Each
  * state is also written as a picture to `test-output/ui-screenshots`, for a person to look at.
  */
 import { mkdirSync, readFileSync } from "node:fs";
@@ -12,6 +12,14 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
+import {
+  boxesOf,
+  boxOf,
+  CARD,
+  focused,
+  opened,
+  panelName,
+} from "./blueprint-support.js";
 import { servedShell } from "./shell-support.js";
 import { inEachScheme, movesOf, settled } from "./support.js";
 
@@ -24,21 +32,24 @@ const { on, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["overview", /7 stages · 11 transitions/],
+  ["overview", /8 stages · 14 routes/],
   ["stage", /Stage in Work · worker task-worker/],
   ["scope", /Nested stages\s*5/],
   ["gate", /The scope is not clear from the request\./],
-  ["transition", /Transition priority/i],
+  ["landing", /12 stages · 30 routes/],
+  ["landing-stage", /Goes back to/i],
+  ["decides", /A person decides\s*ship\s*rework/],
   ["end", /A task that arrives here is complete\./],
   ["chosen-icons", /Stage · worker /],
   ["unknown-icon", /Problems\s*1/],
   ["checkpoints", /Checkpoints\s*5[\s\S]*Pre-approvable/i],
-  ["three-stages", /3 stages · 4 transitions/],
+  ["three-stages", /3 stages · 4 routes/],
   ["twenty-stages", /20 stages/],
+  ["forty-stages", /40 stages · 49 routes/],
   ["long-names", /A scope with a name that is far longer/],
-  ["no-tasks", /7 stages/],
+  ["no-tasks", /8 stages/],
   ["no-tasks-stage", /No task of this factory has come to this stage/],
-  ["fields-absent", /7 stages/],
+  ["fields-absent", /8 stages/],
   ["problems", /Problems\s*1/],
   ["invalid-files", /This blueprint can't be drawn/],
   ["cannot-be-read", /The blueprint of this factory cannot be read\./],
@@ -69,32 +80,6 @@ function gateOf() {
   };
 }
 
-type Box = Record<"x" | "y" | "width" | "height", number>;
-
-const boxesOf = (page: Page, selector: string) =>
-  page.evaluate<Box[]>(
-    `[...document.querySelectorAll('${selector}')].map((e) => {
-      const { x, y, width, height } = e.getBoundingClientRect();
-      return { x, y, width, height };
-    })`,
-  );
-
-async function boxOf(page: Page, selector: string): Promise<Box> {
-  const [box] = await boxesOf(page, selector);
-  if (box === undefined) throw new Error(`${selector} is not drawn`);
-  return box;
-}
-
-/** The drawing in the design's window, at rest; `reading` for a test that holds a read of it. */
-const opened = async (page: Page, reading = false) => {
-  await page.setViewportSize({ width: 1332, height: 836 });
-  await page.locator(".kit-diagram-box").first().waitFor();
-  await settled(page, { reading });
-};
-
-const panelName = (page: Page) =>
-  page.locator(".kit-inspector").getAttribute("aria-label");
-
 describe("every state of the Blueprint", () => {
   it.each(STATES)(
     "%s, in light and in dark: it says so, axe finds nothing, and the window is no wider than it is seen",
@@ -122,83 +107,15 @@ describe("every state of the Blueprint", () => {
   );
 });
 
-describe("the design's sizes, in a window 1332 by 836", () => {
-  it("the canvas fills the page area, the panel is 439 wide beside it, the blueprint's start is 264 by 52 and a stage 232 by 36", async () => {
-    await on("/workbench/shell?state=blueprint/overview", async (page) => {
-      await opened(page);
-      const main = await boxOf(page, "main");
-      const sidebar = await boxOf(page, ".shell-sidebar");
-      const top = await boxOf(page, ".shell-top");
-      const canvas = await boxOf(page, ".kit-diagram");
-      const panel = await boxOf(page, ".kit-inspector");
-      const node = await boxOf(page, ".kit-diagram-box");
-      // The hairline at the page area's start is the frame's.
-      expect(canvas.x).toBe(main.x + 1);
-      expect(main.x).toBe(sidebar.width);
-      expect(canvas.y).toBe(top.y + top.height);
-      expect(canvas.y + canvas.height).toBe(836);
-      expect(panel.width).toBe(439);
-      // The panel is a card of its own: the same space on its three free sides.
-      expect(1332 - (panel.x + panel.width)).toBe(12);
-      expect(panel.y - canvas.y).toBe(12);
-      expect(836 - (panel.y + panel.height)).toBe(12);
-      expect(canvas.x + canvas.width).toBe(panel.x);
-      expect([node.width, node.height]).toEqual([264, 52]);
-      const stage = await boxOf(
-        page,
-        '[data-id="stage:research"] .kit-diagram-box',
-      );
-      expect([stage.width, stage.height]).toEqual([232, 36]);
-      expect(main.width).toBe(1332 - sidebar.width);
-      // The design's blueprint is no wider than the canvas beside the panel.
-      expect(
-        await page.evaluate<number>(
-          "(() => { const a = document.querySelector('.kit-diagram-area'); return a.scrollWidth - a.clientWidth; })()",
-        ),
-      ).toBe(0);
-    });
-  });
-
-  it("twenty stages: the canvas scrolls and the page does not, and Fit brings all of it into the window", async () => {
-    await on("/workbench/shell?state=blueprint/twenty-stages", async (page) => {
-      await opened(page);
-      const over = () =>
-        page.evaluate<number[]>(
-          "(() => { const a = document.querySelector('.kit-diagram-area'); return [a.scrollWidth - a.clientWidth, a.scrollHeight - a.clientHeight, document.documentElement.scrollHeight - innerHeight]; })()",
-        );
-      const [across, down, ofPage] = await over();
-      expect(down).toBeGreaterThan(0);
-      expect(across).toBeGreaterThanOrEqual(0);
-      expect(ofPage).toBe(0);
-      await page.getByRole("button", { name: "Fit to the window" }).click();
-      expect(await over()).toEqual([0, 0, 0]);
-      await page.screenshot({
-        path: join(SHOTS, "next-blueprint-twenty-stages-fit.png"),
-      });
-    });
-  });
-});
-
 describe("choosing", () => {
-  it("a press chooses a box and a line; Escape and a press on the canvas let go", async () => {
+  it("a press chooses a stage; Escape and a press on the canvas let go", async () => {
     await on("/workbench/shell?state=blueprint/overview", async (page) => {
       await opened(page);
       await page.locator('[data-id="stage:spec"]').click();
       expect(await panelName(page)).toBe("About the stage Spec");
       await page.keyboard.press("Escape");
       expect(await panelName(page)).toBe("About the blueprint");
-      // A line is thin: what takes the press is wider than what is seen.
-      const onLine = await page.evaluate<{ x: number; y: number }>(
-        `(() => {
-          const path = document.querySelector('[data-id="work:review:0"] .kit-diagram-wire');
-          const at = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM());
-          return { x: at.x + 3, y: at.y };
-        })()`,
-      );
-      await page.mouse.click(onLine.x, onLine.y);
-      expect(await panelName(page)).toBe(
-        "About the transition Review → Triage",
-      );
+      await page.locator('[data-id="stage:spec"]').click();
       await page
         .locator(".kit-diagram-area")
         .click({ position: { x: 8, y: 200 } });
@@ -206,45 +123,80 @@ describe("choosing", () => {
     });
   });
 
-  it("the keyboard reaches every box in the drawing, shows where it is, and chooses with Enter", async () => {
-    await on("/workbench/shell?state=blueprint/three-stages", async (page) => {
+  it("the keyboard alone: Tab reaches each stage, shows where it is and says its marks, Enter chooses, a route has its line, Escape lets go and stays", async () => {
+    await on("/workbench/shell?state=blueprint/landing", async (page) => {
       await opened(page);
-      await page.locator('[data-id="start:root"]').focus();
-      await page.keyboard.press("Tab");
-      const focused = () =>
-        page.evaluate<string | null>(
-          "document.activeElement.getAttribute('data-id')",
-        );
-      expect(await focused()).toBe("stage:plan");
-      // The ring of the focus is drawn around the box.
+      await page.getByRole("switch", { name: "Show all routes" }).focus();
+      const met: (string | null)[] = [];
+      for (;;) {
+        await page.keyboard.press("Tab");
+        const id = await focused(page);
+        if (id === null) break;
+        met.push(id);
+      }
+      expect(met).toEqual(
+        await page.evaluate<string[]>(
+          "[...document.querySelectorAll('[data-id]')].map((e) => e.dataset.id)",
+        ),
+      );
+      expect(met).toHaveLength(14);
+      while ((await focused(page)) !== "stage:land")
+        await page.keyboard.press("Shift+Tab");
       expect(
         await page.evaluate<string>(
-          "getComputedStyle(document.activeElement.querySelector('.kit-diagram-halo')).strokeOpacity",
+          "getComputedStyle(document.activeElement).outlineStyle",
         ),
-      ).not.toBe("0");
+      ).toBe("solid");
+      await page
+        .getByRole("tooltip", { name: "2 ways back", exact: true })
+        .waitFor();
       await page.keyboard.press("Enter");
-      expect(await panelName(page)).toBe("About the stage Plan");
-      expect(await focused()).toBe("stage:plan");
+      expect(await panelName(page)).toBe("About the stage Land");
+      expect(await focused(page)).toBe("stage:land");
+      const thick = () =>
+        page.evaluate<string>(
+          `getComputedStyle(document.querySelector('[data-line="root:land>implement:other"]')).strokeWidth`,
+        );
+      const strong = Number.parseFloat(await thick());
+      await page
+        .getByRole("region", { name: "Goes back to" })
+        .getByRole("button", { name: /^Implement/ })
+        .focus();
+      await expect
+        .poll(async () => Number.parseFloat(await thick()))
+        .toBeGreaterThan(strong);
+      await page.keyboard.press("Enter");
+      expect(await panelName(page)).toBe("About the stage Implement");
+      expect(await focused(page)).toBe("stage:implement");
+      await page.keyboard.press("Escape");
+      expect(await panelName(page)).toBe("About the blueprint");
+      expect(await focused(page)).toBe("stage:implement");
     });
   });
 
-  it("Tab goes from a stage into the scope under it, to its start, not past it to the end", async () => {
-    await on("/workbench/shell?state=blueprint/overview", async (page) => {
+  it("a route the pointer is on has a thicker line, and a mark says its words", async () => {
+    await on("/workbench/shell?state=blueprint/landing-stage", async (page) => {
       await opened(page);
-      await page.locator('[data-id="stage:research"]').focus();
-      await page.keyboard.press("Tab");
-      expect(
-        await page.evaluate<string | null>(
-          "document.activeElement.getAttribute('data-id')",
-        ),
-      ).toBe("start:work");
+      const line = page.locator('[data-line="root:land>ship:other"]');
+      expect(await line.getAttribute("data-state")).toBe("strong");
+      await page
+        .getByRole("region", { name: "Goes back to" })
+        .getByRole("button", { name: /^Ship/ })
+        .hover();
+      expect(await line.getAttribute("data-state")).toBe("pointed");
+      await page
+        .locator('[data-id="stage:land"] .kit-diagram-mark')
+        .last()
+        .hover();
+      await page.getByRole("tooltip", { name: "2 ways back" }).waitFor();
+      expect(await line.getAttribute("data-state")).toBe("strong");
     });
   });
 
-  it("Escape closes a tooltip and keeps what is chosen; the next lets go of it", async () => {
+  it("Escape closes a tooltip of the panel and keeps what is chosen", async () => {
     await on("/workbench/shell?state=blueprint/stage", async (page) => {
       await opened(page);
-      await page.getByLabel("Map: not built yet").focus();
+      await page.getByLabel("Entry conditions: not built yet").focus();
       await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
       await page.keyboard.press("Escape");
       expect(await panelName(page)).toBe("About the stage Triage");
@@ -260,7 +212,7 @@ describe("choosing", () => {
         );
       expect(
         await cursors(
-          ".kit-diagram-node, .kit-diagram-card, .kit-diagram-line[data-fixed=false] .kit-diagram-reach, .kit-diagram-round:not(:disabled), details > .kit-fold-row, button.kit-pick, .kit-inspector-close, .kit-inspector [role=tab], .kit-inspector .kit-button",
+          ".kit-diagram [data-id], .kit-diagram-toggle, .kit-step, .kit-diagram-round:not(:disabled), details > .kit-fold-row, button.kit-pick, .kit-inspector-close, .kit-inspector [role=tab], .kit-inspector .kit-button",
         ),
       ).toEqual(["pointer"]);
       expect(
@@ -275,7 +227,7 @@ describe("choosing", () => {
     await on("/workbench/shell?state=blueprint/overview", async (page) => {
       await opened(page);
       const was = page.url();
-      for (const name of ["Map", "Code", "Permissions"]) {
+      for (const name of ["Permissions", "Reviewers"]) {
         const off = page.getByLabel(`${name}: not built yet`);
         await off.focus();
         await page
@@ -333,7 +285,7 @@ describe("motion", () => {
     await on("/workbench/shell?state=blueprint/overview", async (page) => {
       await opened(page);
       const panel = await boxOf(page, ".kit-inspector");
-      const nodes = await boxesOf(page, ".kit-diagram-box");
+      const nodes = await boxesOf(page, CARD);
       const moves = await movesOf(page, CHOOSE);
       expect(
         moves
@@ -342,7 +294,7 @@ describe("motion", () => {
       ).toEqual([{ part: "kit-inspector-in", duration: 180, ended: true }]);
       expect(moves.filter((move) => move.endless)).toEqual([]);
       expect(await boxOf(page, ".kit-inspector")).toEqual(panel);
-      expect(await boxesOf(page, ".kit-diagram-box")).toEqual(nodes);
+      expect(await boxesOf(page, CARD)).toEqual(nodes);
     });
   });
 
@@ -363,9 +315,7 @@ describe("over the fixture home", () => {
   it("what is chosen is in the address, Back goes to what was chosen before, and a reload keeps it", async () => {
     await on(`/${factory("storefront")}/blueprint`, async (page) => {
       await opened(page);
-      const stage = page
-        .locator('.kit-diagram-node [data-id^="stage:"]')
-        .first();
+      const stage = page.locator('[data-id^="stage:"]').first();
       const id = await stage.getAttribute("data-id");
       await stage.click();
       expect(new URL(page.url()).searchParams.get("at")).toBe(id);
@@ -385,7 +335,7 @@ describe("over the fixture home", () => {
     });
   });
 
-  it("the counts and marks that arrive after the drawing move no box, no line and no part of the panel", async () => {
+  it("the counts and marks that arrive after the drawing move no card, no line and no part of the panel", async () => {
     const held = gateOf();
     await on(
       `/${factory("storefront")}/blueprint`,
@@ -395,17 +345,17 @@ describe("over the fixture home", () => {
         const all = () =>
           boxesOf(
             page,
-            ".kit-diagram, .kit-inspector, .kit-diagram-box, .kit-diagram-frame, .kit-diagram-wire, .kit-diagram-name, .kit-pick, .kit-fold-row, .kit-diagram-float",
+            ".kit-diagram, .kit-inspector, .kit-diagram-card, .kit-diagram-pill, .kit-diagram-frame, .kit-diagram-line, .kit-diagram-name, .kit-pick, .kit-fold-row, .kit-diagram-float",
           );
         const was = await all();
         expect(was.length).toBeGreaterThan(8);
         const counts = () =>
           page.evaluate<string>(
-            "[...document.querySelectorAll('.kit-diagram-count')].map((e) => e.textContent).join('')",
+            "[...document.querySelectorAll('[data-now]')].map((e) => e.textContent).join('')",
           );
         expect(await counts()).toBe("");
         held.resolve();
-        await expect.poll(counts).toMatch(/task/);
+        await expect.poll(counts).toMatch(/[1-9]/);
         await settled(page);
         expect(await all()).toEqual(was);
         await page.screenshot({

@@ -9,7 +9,12 @@ import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
 import { CALLED } from "../../data/title.ts";
 
-const Edge = z.object({ to: z.string(), when: z.string().optional() });
+const Edge = z.object({
+  to: z.string(),
+  when: z.string().optional(),
+  /** It is taken when the condition of no other held. */
+  fallback: z.boolean().optional(),
+});
 
 const Gate = z.object({
   name: z.string(),
@@ -19,6 +24,8 @@ const Gate = z.object({
   prompt: z.string(),
   outputs: z.string(),
   answers: z.array(z.string()).optional(),
+  /** Its answer decides where the task goes. */
+  picksRoute: z.boolean().optional(),
   // A name, looked up where it is drawn: one this page does not know yet is drawn as none.
   icon: z.string().optional(),
   tint: z.string().optional(),
@@ -43,6 +50,16 @@ const Stage = z.object({
     z.object({ name: z.string(), run: z.string(), timeoutSeconds: z.number() }),
   ),
   to: z.array(Edge),
+  /** The ways the runtime itself may take, beside `to`. */
+  otherRoutes: z
+    .array(
+      z.object({
+        by: z.enum(["limit", "rework", "replan"]),
+        to: z.string(),
+        when: z.string(),
+      }),
+    )
+    .optional(),
   prompt: z.string(),
   inputs: z.string().optional(),
   outputs: z.string().optional(),

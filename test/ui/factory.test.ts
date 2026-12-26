@@ -144,6 +144,7 @@ describe("GET /api/factory/<id>", () => {
         prompt: "Ship this change to the storefront?",
         outputs: "approve or reject",
         answers: ["approve", "reject"],
+        picksRoute: true,
       },
     ]);
     // The loop back to plan is a transition like any other; the map draws it as a back edge.

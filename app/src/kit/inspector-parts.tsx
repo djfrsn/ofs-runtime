@@ -1,7 +1,6 @@
 /**
  * The cards and rows of the panel beside a canvas, as the design's boards draw them: a note in a
- * grey card, figures side by side, the two ends of a transition, a rule, a numbered way, and what
- * a gate is. Each says one thing about what is chosen.
+ * grey card, figures side by side, a way to another stage, a numbered way, and what a gate is. Each says one thing about what is chosen.
  */
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./icon.tsx";
@@ -22,6 +21,17 @@ export const InfoNote = (props: {
 /** A small label in capitals over what it names. */
 export const Overline = (props: { readonly children: ReactNode }) => (
   <div className="kit-overline">{props.children}</div>
+);
+
+/** A part of the panel under its label: rows, one under the other. */
+export const Part = (props: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) => (
+  <section className="kit-part" aria-label={props.label}>
+    <Overline>{props.label}</Overline>
+    {props.children}
+  </section>
 );
 
 export interface Stat {
@@ -63,66 +73,52 @@ export const Stats = (props: { readonly items: readonly Stat[] }) => (
   </div>
 );
 
-/** One end of a transition: where it starts or where it leads, with how many tasks were there. */
-export const WayCard = (props: {
-  readonly label: string;
-  readonly tile: ReactNode;
+/**
+ * One way that leaves a stage or comes to it: where it leads, and under that its condition, whole.
+ * Pointing at it, or the focus on it, is told, so that the drawing can show which line it is.
+ */
+export const WayRow = (props: {
+  readonly icon: "on" | "ahead" | "return";
   readonly name: string;
   /** Its identifier, where that is not its name: the title of it. */
   readonly known?: string | undefined;
-  /** Where it stands: "in Work". */
-  readonly where?: ReactNode;
-  readonly count?: string | undefined;
-  readonly onPick?: (() => void) | undefined;
+  readonly note: string;
+  readonly onPoint: (on: boolean) => void;
+  readonly onPick: () => void;
 }) => (
-  <div className="kit-way-card">
-    <Overline>{props.label}</Overline>
-    <div className="kit-way-line">
-      {props.tile}
-      {props.onPick === undefined ? (
-        <span className="kit-way-name" title={props.known}>
-          {props.name}
-        </span>
-      ) : (
-        <button
-          type="button"
-          className="kit-way-name"
-          title={props.known}
-          onClick={props.onPick}
-        >
-          {props.name}
-        </button>
-      )}
-      {props.where !== undefined && (
-        <span className="kit-way-where">{props.where}</span>
-      )}
-      {props.count !== undefined && (
-        <span className="kit-way-count">{props.count}</span>
-      )}
-    </div>
-  </div>
+  <button
+    type="button"
+    className="kit-step"
+    onClick={props.onPick}
+    onPointerEnter={() => props.onPoint(true)}
+    onPointerLeave={() => props.onPoint(false)}
+    onFocus={() => props.onPoint(true)}
+    onBlur={() => props.onPoint(false)}
+  >
+    <Icon name={props.icon} />
+    <span className="kit-step-words">
+      <span className="kit-step-name" title={props.known}>
+        {props.name}
+      </span>
+      <span className="kit-step-note">{props.note}</span>
+    </span>
+  </button>
 );
 
-/** The arrow between the two ends of a transition. */
-export const WayArrow = () => (
-  <div className="kit-way-arrow" aria-hidden="true">
-    <Icon name="down" size="small" />
-  </div>
-);
-
-/** The rule of a transition as it is written, on a quiet ground, and a line about it. */
-export const RuleCard = (props: {
-  readonly label: string;
-  readonly rule: string;
-  readonly note?: string | undefined;
+/** What a person can answer: a small label over the answers, each as it is written. */
+export const Answers = (props: {
+  readonly title: string;
+  readonly answers: readonly string[];
 }) => (
-  <div className="kit-way-card">
-    <Overline>{props.label}</Overline>
-    <div className="kit-rule">
-      <Icon name="transition" />
-      <span>{props.rule}</span>
-    </div>
-    {props.note !== undefined && <p className="kit-rule-note">{props.note}</p>}
+  <div className="kit-answers">
+    <div className="kit-answers-title">{props.title}</div>
+    {props.answers.length > 0 && (
+      <div className="kit-worker-chips">
+        {props.answers.map((answer) => (
+          <Chip key={answer}>{answer}</Chip>
+        ))}
+      </div>
+    )}
   </div>
 );
 
@@ -133,16 +129,9 @@ export const Step = (props: {
   /** Its identifier, where that is not its name: the title of it. */
   readonly known?: string | undefined;
   readonly note?: string | undefined;
-  /** It is the one the panel shows. */
-  readonly current?: boolean;
   readonly onPick: () => void;
 }) => (
-  <button
-    type="button"
-    className="kit-step"
-    aria-current={props.current === true ? "true" : undefined}
-    onClick={props.onPick}
-  >
+  <button type="button" className="kit-step" onClick={props.onPick}>
     <span className="kit-step-number">{props.number}</span>
     <span className="kit-step-words">
       <span className="kit-step-name" title={props.known}>
@@ -152,11 +141,7 @@ export const Step = (props: {
         <span className="kit-step-note">{props.note}</span>
       )}
     </span>
-    {props.current === true ? (
-      <span className="kit-step-tag">Viewing</span>
-    ) : (
-      <Icon name="next" size="small" />
-    )}
+    <Icon name="next" size="small" />
   </button>
 );
 

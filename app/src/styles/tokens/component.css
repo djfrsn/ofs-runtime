@@ -30,11 +30,7 @@
   --ofs-size-icon-button: 32px;
   /* The least a card is wide beside another, in a grid that wraps. */
   --ofs-size-card-least: 280px;
-  --ofs-size-node: 36px;
-  --ofs-diagram-gate-dash: 3px 2px;
-  --ofs-size-canvas-foot: 64px;
-  --ofs-diagram-faded-opacity: 0.45;
-  --ofs-size-inspector: 439px;
+  --ofs-size-inspector: 340px;
 
   /*
    * From here on: the parts in src/kit/. What a hand must hit is at least --ofs-size-hit high and
@@ -126,10 +122,8 @@
   --ofs-pad-line: 14px 18px;
   /* The page area: with the hairline at its start, 34 from the sidebar to what is in it. */
   --ofs-pad-page: 24px 31px 24px 33px;
-  /* The canvas of a blueprint: its drawing begins under the controls that float over it. */
+  /* The paper on a canvas that has no drawing: the room around it. */
   --ofs-pad-canvas: 72px 32px 64px;
-  /* A view's name in the pill that switches between them, at each side. */
-  --ofs-pad-view: 14px;
   /* The panel beside the canvas: its head, its body, and a row of one of its lists. */
   --ofs-pad-inspector-head: 16px 18px 0;
   --ofs-pad-inspector-body: 14px 18px 22px;

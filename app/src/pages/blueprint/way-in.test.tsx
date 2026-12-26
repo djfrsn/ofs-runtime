@@ -1,4 +1,4 @@
-/** What the panel of a stage says of it: its description, and how a task comes to one that has none. */
+/** What the panel of a stage says of it: its description, and whether a task has come to it. */
 import {
   act,
   cleanup,
@@ -31,15 +31,12 @@ async function panelOf(state: string, stage: string) {
     .textContent;
 }
 
-const NONE = "No task of this factory has come to this stage. One comes when:";
+const NONE = "No task of this factory has come to this stage.";
 
 test("a stage no task came to says so, with the way that leads to it", async () => {
   const said = await panelOf("no-tasks", "Triage");
-  // Two ways lead to it: from the start, and back from the review.
-  expect(said).toContain("No task yet2");
-  expect(said).toContain("Start → Triage");
   expect(said).toContain(NONE);
-  expect(said).toContain("Review → Triage");
+  expect(said).toContain("Comes fromStart of WorkAlways");
   expect(said).toContain("has no description of this stage");
 });
 

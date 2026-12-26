@@ -79,87 +79,22 @@
   color: var(--ofs-ink-disabled);
 }
 
-.kit-way-card {
-  padding: var(--ofs-space-3);
-  border: var(--ofs-border-width) solid var(--ofs-line-node);
-  border-radius: var(--ofs-radius-lg);
+.kit-part {
+  display: grid;
+  margin-block: var(--ofs-space-4);
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.kit-way-line {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--ofs-space-2);
+.kit-answers {
+  display: grid;
+  gap: var(--ofs-space-1);
+  margin-block: var(--ofs-space-4);
 }
 
-.kit-way-name {
-  overflow: hidden;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--ofs-radius-xs);
-  background: transparent;
+.kit-answers-title {
   color: var(--ofs-ink-900);
-  font: var(--ofs-text-mono-id);
+  font: var(--ofs-text-label);
   font-weight: var(--ofs-text-card-title-weight);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A hand must find it. */
-button.kit-way-name {
-  min-width: var(--ofs-size-hit);
-  min-height: var(--ofs-size-hit);
-  text-align: start;
-}
-
-button.kit-way-name:is(:hover, [data-force="hover"] *) {
-  text-decoration: underline;
-}
-
-.kit-way-where {
-  flex: none;
-  color: var(--ofs-ink-500);
-  font: var(--ofs-text-note);
-}
-
-.kit-way-count {
-  flex: none;
-  margin-inline-start: auto;
-  color: var(--ofs-ink-500);
-  font: var(--ofs-text-micro);
-  font-variant-numeric: var(--ofs-numeric-in-place);
-}
-
-.kit-way-arrow {
-  display: flex;
-  justify-content: center;
-  color: var(--ofs-ink-500);
-}
-
-.kit-rule {
-  display: flex;
-  align-items: flex-start;
-  padding: var(--ofs-space-2) var(--ofs-space-3);
-  border-radius: var(--ofs-radius-md);
-  background: var(--ofs-surface-node);
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-secondary);
-  gap: var(--ofs-space-2);
-  overflow-wrap: anywhere;
-}
-
-.kit-rule > .kit-icon {
-  width: var(--ofs-size-icon-small);
-  height: var(--ofs-size-icon-small);
-  margin-top: var(--ofs-border-mark);
-  color: var(--ofs-ink-700);
-}
-
-.kit-rule-note {
-  margin: var(--ofs-space-2) 0 0;
-  color: var(--ofs-ink-500);
-  font: var(--ofs-text-micro);
 }
 
 .kit-step {
@@ -186,10 +121,6 @@ button.kit-way-name:is(:hover, [data-force="hover"] *) {
   transition: none;
 }
 
-.kit-step[aria-current="true"] {
-  background: var(--ofs-accent-wash);
-}
-
 .kit-step-number {
   display: inline-flex;
   width: var(--ofs-size-chip);
@@ -202,11 +133,6 @@ button.kit-way-name:is(:hover, [data-force="hover"] *) {
   color: var(--ofs-ink-700);
   font: var(--ofs-text-overline);
   font-variant-numeric: var(--ofs-numeric-in-place);
-}
-
-.kit-step[aria-current="true"] .kit-step-number {
-  background: var(--ofs-accent);
-  color: var(--ofs-ink-inverse);
 }
 
 .kit-step-words {
@@ -233,16 +159,6 @@ button.kit-way-name:is(:hover, [data-force="hover"] *) {
 .kit-step > .kit-icon {
   margin-top: var(--ofs-border-tab);
   color: var(--ofs-ink-500);
-}
-
-.kit-step-tag {
-  flex: none;
-  padding: var(--ofs-pad-count);
-  border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-surface-card);
-  color: var(--ofs-accent-ring);
-  font: var(--ofs-text-overline);
-  font-weight: var(--ofs-text-label-weight);
 }
 
 .kit-callout {
@@ -380,17 +296,12 @@ button.kit-way-name:is(:hover, [data-force="hover"] *) {
 }
 
 /* One under the other in the panel, each with room after it. */
-:is(.kit-way-card, .kit-stats, .kit-callout, .kit-worker-card) {
+:is(.kit-stats, .kit-callout, .kit-worker-card) {
   margin-block-end: var(--ofs-space-3);
 }
 
-.kit-fold-body
-  > :is(.kit-way-card, .kit-stats, .kit-callout, .kit-worker-card) {
+.kit-fold-body > :is(.kit-stats, .kit-callout, .kit-worker-card) {
   margin-block-end: 0;
-}
-
-.kit-way-arrow {
-  margin-block: calc(-1 * var(--ofs-space-2)) var(--ofs-space-1);
 }
 
 .kit-info-note {
@@ -399,7 +310,7 @@ button.kit-way-name:is(:hover, [data-force="hover"] *) {
 
 /* On a phone a name and a label take the lines they need. */
 @container style(--ofs-phone: 1) {
-  :is(.kit-stat-label, .kit-way-name, .kit-step-name, .kit-worker-name) {
+  :is(.kit-stat-label, .kit-step-name, .kit-worker-name) {
     overflow-wrap: anywhere;
     white-space: normal;
   }

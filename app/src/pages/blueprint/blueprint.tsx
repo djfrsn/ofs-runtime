@@ -4,7 +4,13 @@
  * What is chosen is in the address (`?at=`), so that it can be sent and the way back works.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "../../kit/button.tsx";
 import {
   CanvasNotice,
@@ -14,14 +20,28 @@ import {
 } from "../../kit/canvas-notice.tsx";
 import { Command } from "../../kit/command.tsx";
 import { LoadingWord, Unavailable } from "../../kit/data-state.tsx";
-import { Diagram, DiagramButton } from "../../kit/diagram.tsx";
+import {
+  Diagram,
+  DiagramButton,
+  focusDrawn,
+  inDrawing,
+} from "../../kit/diagram.tsx";
 import { CanvasPaper, Filled, Workspace } from "../../kit/inspector.tsx";
+import { tokenPx } from "../../kit/token.ts";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import { checkpointsQuery, marksOf } from "./checkpoints.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
-import { diagramOf, plural } from "./model.ts";
+import { readBlueprint } from "./layout/routes.ts";
+import {
+  chosenOf,
+  closedBeside,
+  diagramOf,
+  plural,
+  scopesAround,
+  stageId,
+} from "./model.ts";
 import { ToFix, toFixCount } from "./pane-parts.tsx";
 import { Pane } from "./panes.tsx";
 import {
@@ -115,6 +135,26 @@ function NoBlueprint({ map }: { readonly map: FactoryMapData }) {
   );
 }
 
+/** The width that sets `--ofs-phone`: under it the panel lies under the drawing. */
+const PHONE = 640;
+/** Under this a canvas holds one column: a detour is then set in under its stage. */
+const ONE_COLUMN = 620;
+/** What the canvas keeps free at the two sides of a drawing in one column. */
+const SIDES = { phone: 16, window: 24 } as const;
+
+/**
+ * The room for a drawing in one column; nothing where the canvas is wide enough for columns, or is
+ * not measured. The panel's room is left out also while it is closed, so that opening it does not
+ * draw everything anew.
+ */
+function columnRoom(whole: number): number | undefined {
+  if (whole === 0) return undefined;
+  const phone = window.innerWidth < PHONE;
+  const canvas = whole - (phone ? 0 : tokenPx("size-inspector"));
+  if (canvas >= ONE_COLUMN) return undefined;
+  return canvas - (phone ? SIDES.phone : SIDES.window);
+}
+
 function Drawn(props: {
   readonly factory: string;
   readonly map: FactoryMapData;
@@ -125,41 +165,106 @@ function Drawn(props: {
   const live = useQuery(liveQuery(ask, factory));
   const { data: checkpoints } = useQuery(checkpointsQuery(ask, factory));
   const address = useSyncExternalStore(addresses.follow, addresses.current);
-  const selected = chosenIn(address);
-  const [open, setOpen] = useState(true);
-  const drawing = useMemo(() => layoutBlueprint(blueprint), [blueprint]);
+  const chosen = useMemo(
+    () => chosenOf(blueprint, chosenIn(address)),
+    [blueprint, address],
+  );
+  const [width, setWidth] = useState(0);
+  const narrow = columnRoom(width);
+  // On a phone the panel covers the drawing, so it is there for what is chosen.
+  const [open, setOpen] = useState(
+    () => window.innerWidth >= PHONE || chosen !== undefined,
+  );
+  const [all, setAll] = useState(false);
+  const [pointed, setPointed] = useState<string>();
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const reads = useMemo(() => readBlueprint(blueprint), [blueprint]);
+  const closed = useMemo(
+    () => closedBeside(blueprint, folded, chosen),
+    [blueprint, chosen, folded],
+  );
+  const drawing = useMemo(
+    () => layoutBlueprint(blueprint, { narrow, closed, reads }),
+    [blueprint, narrow, closed, reads],
+  );
   const parts = useMemo(
     () =>
-      diagramOf(blueprint, drawing, live.data, selected, marksOf(checkpoints)),
-    [blueprint, drawing, live.data, selected, checkpoints],
+      diagramOf(blueprint, reads, drawing, {
+        live: live.data,
+        chosen,
+        all,
+        pointed,
+        checkpoints: marksOf(checkpoints),
+      }),
+    [blueprint, reads, drawing, live.data, chosen, all, pointed, checkpoints],
   );
+  const go = (id: string | undefined) => {
+    setPointed(undefined);
+    if (id !== chosenIn(addresses.current()))
+      addresses.go(addressOf(factory, id));
+  };
   const select = (id: string | undefined) => {
     if (id !== undefined) setOpen(true);
-    if (id !== selected) addresses.go(addressOf(factory, id));
+    else if (window.innerWidth < PHONE) setOpen(false);
+    // A scope that is opened for a stage in it stays open after it.
+    setFolded(closedBeside(blueprint, closed, chosenOf(blueprint, id)));
+    go(id);
+  };
+  // The row of the panel that was pressed goes with what the panel showed: the drawing has the focus.
+  const fromPanel = useRef(false);
+  const drawnId = chosen?.id;
+  useEffect(() => {
+    if (!fromPanel.current) return;
+    fromPanel.current = false;
+    if (drawnId !== undefined) focusDrawn(drawnId);
+  }, [drawnId]);
+  const toggle = (id: string) => {
+    const name = blueprint.stages.find((one) => stageId(one.name) === id)?.name;
+    if (name === undefined) return;
+    const next = new Set(closed);
+    if (!next.delete(name)) next.add(name);
+    setFolded(next);
+    if (
+      next.has(name) &&
+      chosen?.kind === "stage" &&
+      scopesAround(blueprint, chosen.stage).includes(name)
+    )
+      go(undefined);
   };
   // Escape lets go of what is chosen, wherever the focus is on the page.
   useEffect(() => {
-    if (selected === undefined) return;
+    if (drawnId === undefined) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      // Escape first closes what lies over the page: a list, a dialog, a tooltip.
-      if (document.querySelector('[role="dialog"], [role="tooltip"]') !== null)
-        return;
+      // Escape first closes what lies over the page: a list, a dialog, a tooltip. The words the
+      // focus shows at a card are no such thing: they go with what is chosen.
+      const over = document.querySelectorAll(
+        '[role="dialog"], [role="tooltip"]',
+      );
+      if ([...over].some((one) => !inDrawing(one))) return;
+      setPointed(undefined);
+      if (window.innerWidth < PHONE) setOpen(false);
+      focusDrawn(drawnId);
       addresses.go(addressOf(factory, undefined));
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [selected, addresses, factory]);
+  }, [drawnId, addresses, factory]);
   return (
-    <Workspace>
+    <Workspace onWidth={setWidth}>
       <Diagram
         label={`The blueprint of ${map.factory.name}`}
         width={drawing.width}
         height={drawing.height}
         {...parts}
-        selected={selected}
+        headings={drawing.headings.map((at) => ({
+          ...at,
+          text: "Other starts",
+        }))}
+        selected={drawnId}
         onSelect={select}
-        foot="Read-only · edit factory.yaml in your editor"
+        onToggle={toggle}
+        all={{ on: all, onChange: setAll }}
         corner={
           open ? undefined : (
             <DiagramButton
@@ -174,12 +279,16 @@ function Drawn(props: {
         <Pane
           map={map}
           blueprint={blueprint}
-          drawing={drawing}
+          reads={reads}
           live={live.data}
           liveFailed={live.isError}
           checkpoints={checkpoints}
-          selected={selected}
-          onSelect={select}
+          chosen={chosen}
+          onSelect={(id) => {
+            fromPanel.current = true;
+            select(id);
+          }}
+          onPoint={setPointed}
           onClose={() => setOpen(false)}
         />
       )}

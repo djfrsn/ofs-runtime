@@ -61,5 +61,8 @@ describe("the drawing of a blueprint", () => {
       (node) => node.kind === "stage" || node.kind === "scope",
     );
     expect(drawn).toHaveLength(blueprint.stages.length);
+    expect(
+      problemsOf(layoutBlueprint(blueprint, { narrow: 300 }), blueprint),
+    ).toEqual([]);
   });
 });

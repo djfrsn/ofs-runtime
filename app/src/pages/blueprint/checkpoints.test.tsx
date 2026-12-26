@@ -26,8 +26,8 @@ const drawing = () =>
   within(main()).getByRole("group", { name: /^The blueprint of/ });
 /** What each box of the drawing is called. */
 const called = () =>
-  [...drawing().querySelectorAll('[role="button"]')].map((one) =>
-    one.getAttribute("aria-label"),
+  [...drawing().querySelectorAll("[data-id]")].map(
+    (one) => one.querySelector(".kit-spoken")?.textContent,
   );
 
 /** The title of each part of the panel that opens and closes, and whether it can. */
@@ -57,13 +57,13 @@ test("a blueprint with checkpoints: where each stands, how many tasks stopped at
     "scopingafter TriageYesAn approval that runs past it answers approve.",
   ]);
   expect(text).toContain("- name: ready-for-review");
-  // At the gate the task leaves its stage by, at the stage itself without one, and at a scope.
+  // Each at its stage, also one that stands after a gate of the stage, and one at a scope.
   expect(called().filter((name) => name?.includes("checkpoint"))).toEqual([
-    "Scope Work, 5 nested stages, checkpoint change-made",
-    expect.stringMatching(/^Gate scoping, checkpoint scoped$/),
+    "Scope Work, checkpoint change-made",
+    expect.stringMatching(/^Stage Triage, .*checkpoint scoped$/),
     expect.stringMatching(/^Stage Spec, .*checkpoint spec-done$/),
     expect.stringMatching(
-      /^Stage Security check, .*checkpoints ready-for-review, checked$/,
+      /^Stage Security check, checkpoints ready-for-review, checked$/,
     ),
   ]);
   // A factory's file has no word for these, so nothing on the page says them.

@@ -3,56 +3,54 @@
  * zoom of 100%.
  */
 
-export interface Box {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}
-
 export interface Point {
   readonly x: number;
   readonly y: number;
 }
 
-/** `start` and `end` are boxes in every scope: where the work of the scope comes in and leaves. */
-export type NodeKind = "start" | "end" | "stage" | "gate" | "scope";
-
-export interface DrawnNode extends Box {
-  /** `start:<scope>`, `end:<scope>`, `stage:<name>` or `gate:<stage>/<gate>`. */
-  readonly id: string;
-  readonly kind: NodeKind;
-  /** The scope it stands in: `root`, or the name of a scope stage. */
-  readonly scope: string;
-  /** 0 in the blueprint's own scope. */
-  readonly depth: number;
-  /** The stage's name: of a stage, of a scope, and of the stage a gate belongs to. */
-  readonly stage?: string | undefined;
-  /** The gate's name. */
-  readonly gate?: string | undefined;
-  /** No box is drawn: a place on the edge of a scope's card. */
-  readonly port: boolean;
-  readonly label: string;
+export interface Box extends Point {
+  readonly w: number;
+  readonly h: number;
 }
 
-export interface DrawnEdge {
-  /** `<scope>:<from>:<index>` for a transition, and `link:<gate node>` from a stage to its gate. */
+/** Where a stage that starts on its own goes next: beside its name, or in lines under it. */
+export interface NextWords {
+  readonly beside: boolean;
+  readonly lines: readonly string[];
+}
+
+export interface DrawnNode extends Box {
+  /** `start:root`, `end:root` or `stage:<name>`. */
   readonly id: string;
-  /** `transition` is one the factory declares; `link` leads from a stage to the gate after it. */
-  readonly kind: "transition" | "link";
-  /** Node ids. */
-  readonly from: string;
-  readonly to: string;
+  /** `scope` is a stage that holds others: a box around them, or a card while it is closed. */
+  readonly kind: "start" | "end" | "stage" | "scope";
+  /** The scope it stands in: `root`, or the name of a scope stage. */
   readonly scope: string;
-  /** The stage that declares the transition, or `start`. */
-  readonly source: string;
-  /** Where it leads: a stage's name, or `end`. */
-  readonly target: string;
-  /** Its place among the transitions of its source: the order they are tried in. */
-  readonly index: number;
-  readonly when?: string | undefined;
-  /** It leads back to a stage the task has passed. */
-  readonly back: boolean;
+  /** The stage's name; of a start and an end none. */
+  readonly stage?: string | undefined;
+  /** Its name, in the lines it is drawn in. */
+  readonly name: readonly string[];
+  /** Beside the path: a smaller card. */
+  readonly small: boolean;
+  /** A scope drawn as a box around what it holds. */
+  readonly open: boolean;
+  /** How far from its left edge the name of an open scope begins: clear of the path's line. */
+  readonly inset: number;
+  readonly next?: NextWords | undefined;
+  /** Its marks have a line under the name, which needs the whole width. */
+  readonly marksUnder: boolean;
+}
+
+export interface DrawnLine {
+  readonly id: string;
+  /** The routes that take it: several from one stage to another share a line. */
+  readonly routes: readonly string[];
+  /** `other` is drawn only when it is asked for: with its stage, or with all of them. */
+  readonly look: "path" | "detour" | "other";
+  /** Every route of it is taken only at a visit limit. */
+  readonly dashed: boolean;
+  /** What it leads to, by scope: lines to one place share a part of their way. */
+  readonly to: string;
   /** A line of straight parts, each along one axis; the arrow is at the last point. */
   readonly points: readonly Point[];
 }
@@ -60,71 +58,71 @@ export interface DrawnEdge {
 export interface Drawing {
   readonly width: number;
   readonly height: number;
-  /** A scope before what it holds. */
+  /** A scope before what it holds; otherwise as a task meets them, for the keyboard. */
   readonly nodes: readonly DrawnNode[];
-  readonly edges: readonly DrawnEdge[];
+  readonly lines: readonly DrawnLine[];
+  /** Over the stages that start on their own, one for each scope that has some. */
+  readonly headings: readonly Point[];
 }
 
-/**
- * Every size of the drawing, at 100%: the design's boards. A stage is 232 by 36. The blueprint's
- * own Start is wider and has a second line, for who orchestrates it; every other Start and End is
- * narrower than a stage. A gate is a pill, lower than a box and as wide as its words.
- */
+/** Every size of the drawing, at 100%. */
 export const METRICS = {
-  nodeW: 232,
-  nodeH: 36,
-  startW: 264,
-  startH: 52,
-  endW: 168,
-  gateH: 28,
-  gateMinW: 168,
-  /** Between two boxes of one row, and between two rows. */
-  colSpace: 40,
-  rowSpace: 28,
-  /** Between two lines that run side by side. */
-  laneStep: 12,
-  /** From the outermost box of a scope to the first line beside it. */
-  gutter: 26,
-  /** From what a scope holds to the sides of its card, and to its lower edge. */
-  scopeSide: 32,
-  scopeFoot: 26,
-  /** A scope's first row stands this much under the upper edge of its card, where its name is. */
-  portRise: 35,
-  /** How far a transition of a stage to itself reaches out. */
-  selfReach: 16,
-  /** Around the whole drawing: room for the ring of a selected node and the mark of a task. */
+  /** A stage of the path, and a smaller one beside it: how wide, and how high with one line. */
+  cardW: 268,
+  cardH: 46,
+  smallW: 178,
+  smallH: 40,
+  /** The path of a scope that stands beside the path. */
+  besideW: 208,
+  /** The strip that says a person decides, and one more line of a name or of where it goes. */
+  strip: 34,
+  line: 18,
+  /** A start and an end. */
+  pillW: 88,
+  pillH: 32,
+  /** A scope that is closed; of one that is open its head, and the room around its stages. */
+  closedH: 56,
+  head: 38,
+  pad: 12,
+  foot: 18,
+  /** Between two stages of the path, and between two rows beside it. */
+  step: 26,
+  /** In a narrow window: from a stage to a detour under it. */
+  close: 14,
+  /** From the path to what stands beside it, and between two of those side by side. */
+  beside: 44,
+  column: 16,
+  /** Between two lines that run side by side, and from a box to the first of them. */
+  lane: 10,
+  firstLane: 16,
+  /** The same in a narrow window. */
+  closeLane: 7,
+  firstCloseLane: 15,
+  /** Between two lines that run under a row of detours, and from the row to the first. */
+  channel: 6,
+  firstChannel: 10,
+  /** In a narrow window: how far a detour is set in, and where the path's line runs. */
+  indent: 40,
+  rail: 22,
+  /** Stages that start on their own: from what is above, their heading, and between two. */
+  apart: 44,
+  heading: 26,
+  between: 10,
+  /** Around the whole drawing. */
   around: 8,
+  /** The least and the most a card is wide in a narrow window. */
+  leastW: 176,
+  mostW: 420,
 } as const;
 
 /** One decimal: short numbers, and the same ones each time. */
-export function round(value: number): number {
-  return Math.round(value * 10) / 10;
-}
+export const round = (value: number): number => Math.round(value * 10) / 10;
 
-export function overlaps(a: Box, b: Box): boolean {
-  return (
-    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
-  );
-}
+export const overlaps = (a: Box, b: Box): boolean =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-export function contains(outer: Box, inner: Box): boolean {
-  return (
-    inner.x >= outer.x &&
-    inner.y >= outer.y &&
-    inner.x + inner.w <= outer.x + outer.w &&
-    inner.y + inner.h <= outer.y + outer.h
-  );
-}
-
-/**
- * How wide a gate's pill is: its icon, its name in the fixed-width face at 7.2 a letter, and the
- * words "Human gate". Counted, never measured, so the same name is always as wide; a name too long
- * for a stage's width is cut where it is drawn.
- */
-export function gateWidth(name: string): number {
-  const { gateMinW, nodeW } = METRICS;
-  return Math.min(
-    nodeW,
-    Math.max(gateMinW, Math.round(133.6 + 7.2 * name.length)),
-  );
-}
+export const contains = (outer: Box, inner: Box): boolean =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.w <= outer.x + outer.w &&
+  inner.y + inner.h <= outer.y + outer.h;

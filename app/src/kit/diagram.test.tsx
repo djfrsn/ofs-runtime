@@ -1,117 +1,143 @@
 /** What the diagram does with a press and a key; its look: `test/browser/next/blueprint.test.ts`. */
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Diagram } from "./diagram.tsx";
-import { fitted, pathOf } from "./diagram-marks.tsx";
+import { Diagram, type DiagramNode, focusDrawn } from "./diagram.tsx";
+import { pathOf } from "./diagram-marks.tsx";
 
-const WIDE = window.innerWidth;
+afterEach(cleanup);
 
-afterEach(() => {
-  cleanup();
-  window.innerWidth = WIDE;
-});
+const BOX = { x: 0, y: 0, w: 268, h: 46 };
 
-const BOX = { x: 0, y: 0, w: 264, h: 34 };
+const NODES: readonly DiagramNode[] = [
+  {
+    ...BOX,
+    id: "work",
+    drawn: "box",
+    name: ["Work"],
+    what: "Scope",
+    icon: "blueprint",
+    open: true,
+    checkpoints: ["made"],
+  },
+  {
+    ...BOX,
+    id: "plan",
+    drawn: "card",
+    name: ["Plan the", "change"],
+    what: "Stage",
+    icon: "stage",
+    back: 3,
+    ahead: 1,
+    running: 2,
+    waiting: 1,
+    decides: true,
+  },
+  {
+    ...BOX,
+    id: "end",
+    drawn: "pill",
+    name: ["End"],
+    what: "End",
+    icon: "end",
+  },
+];
 
 function drawn(selected?: string) {
   const onSelect = vi.fn();
+  const onToggle = vi.fn();
+  const onChange = vi.fn();
   const { container } = render(
     <Diagram
       label="A drawing"
       width={300}
       height={200}
-      cards={[
-        {
-          ...BOX,
-          id: "card",
-          name: "work",
-          what: "Scope",
-          note: "· 2 nested stages",
-          foot: "",
-          active: false,
-        },
-      ]}
-      nodes={[
-        { ...BOX, id: "box", name: "plan", what: "Stage", icon: "stage" },
-      ]}
+      nodes={NODES}
       lines={[
         {
           id: "line",
-          name: "plan → build",
+          look: "side",
+          dashed: true,
+          state: "strong",
           points: [
             { x: 0, y: 0 },
             { x: 0, y: 40 },
           ],
         },
-        {
-          id: "link",
-          name: "a gate",
-          fixed: true,
-          points: [
-            { x: 9, y: 0 },
-            { x: 9, y: 40 },
-          ],
-        },
       ]}
       selected={selected}
       onSelect={onSelect}
+      onToggle={onToggle}
+      all={{ on: false, onChange }}
     />,
   );
-  const part = (id: string) => {
-    const found = container.querySelector(`[data-id="${id}"]`);
-    if (found === null) throw new Error(`no ${id}`);
-    return found;
-  };
-  return { onSelect, part, container };
+  return { onSelect, onToggle, onChange, container };
 }
 
-test("a box, a card and a line are chosen by a press; a line that only joins is not; the canvas lets go", () => {
-  const { onSelect, part, container } = drawn();
-  fireEvent.click(part("box"));
-  fireEvent.click(part("card"));
-  fireEvent.click(part("line"));
-  expect(onSelect.mock.calls).toEqual([["box"], ["card"], ["line"]]);
+test("a card says all its marks, and is chosen by a press; the canvas lets go", () => {
+  const { onSelect, container } = drawn();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Stage Plan the change, 2 tasks here, 1 waiting on a person, 1 way to skip ahead, 3 ways back, a person decides",
+    }),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Scope Work, checkpoint made" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "End" }));
+  expect(onSelect.mock.calls).toEqual([["plan"], ["work"], ["end"]]);
   onSelect.mockClear();
-  // The press on a line that cannot be chosen reaches the canvas.
-  fireEvent.click(part("link"));
   const area = container.querySelector(".kit-diagram-area");
   if (area === null) throw new Error("no canvas");
   fireEvent.click(area);
-  expect(onSelect.mock.calls).toEqual([[undefined], [undefined]]);
+  expect(onSelect.mock.calls).toEqual([[undefined]]);
 });
 
-test("Enter and Space choose a card; another key does not", () => {
-  const { onSelect, part } = drawn();
-  fireEvent.keyDown(part("card"), { key: "a" });
-  fireEvent.keyDown(part("card"), { key: "Enter" });
-  fireEvent.keyDown(part("card"), { key: " " });
-  expect(onSelect.mock.calls).toEqual([["card"], ["card"]]);
+test("a scope is closed by a button of its own, and every route is asked for by the switch", () => {
+  const { onSelect, onToggle, onChange } = drawn();
+  const toggle = screen.getByRole("button", { name: "The stages of Work" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(toggle);
+  expect(onToggle.mock.calls).toEqual([["work"]]);
+  expect(onSelect).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("switch", { name: "Show all routes" }));
+  expect(onChange.mock.calls).toEqual([[true]]);
 });
 
-test("what is chosen says so, and its line has the arrow of a chosen line", () => {
-  const { part } = drawn("line");
-  expect(part("line").getAttribute("data-selected")).toBe("true");
+test("what is chosen says so; a line has its strength and the arrow of it", () => {
+  const { container } = drawn("plan");
   expect(
-    drawn("box").part("box").parentElement?.getAttribute("data-selected"),
-  ).toBe("true");
-  expect(
-    part("line").querySelector(".kit-diagram-wire")?.getAttribute("marker-end"),
-  ).toMatch(/-on\)$/);
-  expect(part("box").getAttribute("aria-pressed")).toBe("false");
-  expect(drawn("card").part("card").getAttribute("aria-pressed")).toBe("true");
+    screen.getByRole("button", { pressed: true }).getAttribute("data-id"),
+  ).toBe("plan");
+  const line = container.querySelector('[data-line="line"]');
+  expect(line?.getAttribute("data-state")).toBe("strong");
+  expect(line?.getAttribute("data-dashed")).toBe("true");
+  expect(line?.getAttribute("marker-end")).toMatch(/-strong\)$/);
 });
 
-test("on a phone the drawing opens at its first box, and in a wider window where it starts", () => {
-  const seen = vi.fn();
-  Element.prototype.scrollIntoView = function (this: Element) {
-    seen(this.getAttribute("class"));
-  };
+test("a mark says its words to the pointer", async () => {
+  vi.useFakeTimers();
+  const { container } = drawn();
+  const mark = [...container.querySelectorAll(".kit-diagram-mark")].find(
+    (one) => one.textContent === "3",
+  );
+  if (mark === undefined) throw new Error("no mark");
+  fireEvent.mouseEnter(mark);
+  fireEvent.mouseMove(mark);
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(screen.getByRole("tooltip").textContent).toBe("3 ways back");
+  vi.useRealTimers();
+});
+
+test("the focus is put on what is drawn, for a list beside the drawing", () => {
   drawn();
-  expect(seen).not.toHaveBeenCalled();
-  window.innerWidth = 390;
-  drawn();
-  expect(seen.mock.calls).toEqual([["kit-diagram-node"]]);
-  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  focusDrawn("plan");
+  expect(document.activeElement?.getAttribute("data-id")).toBe("plan");
 });
 
 test("a path of straight parts has its corners rounded, by no more than half a part", () => {
@@ -136,10 +162,4 @@ test("a path of straight parts has its corners rounded, by no more than half a p
       { x: 30, y: 4 },
     ]),
   ).toBe("M0 0L0 2Q0 4 6 4L30 4");
-});
-
-test("text is cut to the room it has", () => {
-  expect(fitted("triage", 100)).toBe("triage");
-  expect(fitted("a-long-name-of-a-stage", 60, 6)).toBe("a-long-na…");
-  expect(fitted("ab", 0)).toBe("…");
 });

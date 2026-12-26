@@ -15,9 +15,8 @@
   width: var(--ofs-size-inspector);
   max-width: 100%;
   min-height: 0;
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  border-radius: var(--ofs-radius-xl);
-  margin: var(--ofs-space-3) var(--ofs-space-3) var(--ofs-space-3) 0;
+  box-sizing: border-box;
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
   background: var(--ofs-surface-card);
   color: var(--ofs-ink-700);
   font: var(--ofs-text-secondary);
@@ -666,17 +665,17 @@ button.kit-pick:is(:active, [data-force="pressed"] *) {
   color: var(--ofs-ink-500);
 }
 
-/* On a phone the panel is under the canvas, each with its own scrolling. */
+/* On a phone the panel is a sheet at the bottom, as high as it needs to be up to a half. */
 @container style(--ofs-phone: 1) {
   .kit-workspace:has(> .kit-inspector) {
-    grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) fit-content(50%) / minmax(0, 1fr);
   }
 
   .kit-inspector {
     width: auto;
-    border-width: var(--ofs-border-width) 0 0;
-    border-radius: 0;
-    margin: 0;
+    border-inline-start: 0;
+    border-radius: var(--ofs-radius-2xl) var(--ofs-radius-2xl) 0 0;
+    box-shadow: var(--ofs-shadow-toast);
   }
 
   :is(.kit-inspector-sub, .kit-pick-note, .kit-pick-name, .kit-fold-note) {

@@ -5,12 +5,13 @@
 import {
   type Box,
   contains,
+  type DrawnLine,
   type Drawing,
   type DrawnNode,
   overlaps,
   type Point,
 } from "./geometry.ts";
-import { type Plan, stageId } from "./layout.ts";
+import { type Plan, readBlueprint, type Route } from "./routes.ts";
 
 /** The least a line runs before its arrow: the arrow's own length. */
 const ARROW = 8;
@@ -37,84 +38,131 @@ const crosses = (line: Box, box: Box): boolean =>
   line.y <= box.y + box.h &&
   box.y <= line.y + line.h;
 
-function nodeProblems(drawing: Drawing): string[] {
+interface Segment {
+  readonly line: DrawnLine;
+  readonly box: Box;
+}
+
+const segmentsOf = (line: DrawnLine): Segment[] =>
+  line.points
+    .slice(1)
+    .map((b, at) => ({ line, box: between(line.points[at] ?? b, b) }));
+
+function nodeProblems({ nodes, width, height }: Drawing): string[] {
   const problems: string[] = [];
-  const boxes = drawing.nodes.filter((n) => !n.port);
-  const whole = { x: 0, y: 0, w: drawing.width, h: drawing.height };
-  const seen = new Set<string>();
-  for (const node of drawing.nodes) {
-    if (seen.has(node.id)) problems.push(`${node.id} is drawn twice`);
-    seen.add(node.id);
+  const whole = { x: 0, y: 0, w: width, h: height };
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  if (byId.size !== nodes.length) problems.push("a node is drawn twice");
+  for (const node of nodes) {
     if (!contains(whole, node)) problems.push(`${node.id} is off the drawing`);
-    if (node.scope === "root") continue;
-    const card = drawing.nodes.find((n) => n.id === stageId(node.scope));
-    if (card === undefined || !contains(card, node))
+    const holder = byId.get(`stage:${node.scope}`);
+    if (node.scope !== "root" && !(holder && contains(holder, node)))
       problems.push(`${node.id} is not inside ${node.scope}`);
   }
-  boxes.forEach((a, i) => {
-    for (const b of boxes.slice(i + 1))
+  nodes.forEach((a, at) => {
+    for (const b of nodes.slice(at + 1))
       if (a.scope === b.scope && overlaps(a, b))
         problems.push(`${a.id} and ${b.id} overlap`);
   });
   return problems;
 }
 
-function edgeProblems(drawing: Drawing): string[] {
+/** The boxes no line may run through: every card, and the words over the other starts. */
+const solid = ({ nodes, headings }: Drawing) => [
+  ...nodes.filter((node) => !node.open),
+  ...headings.map(({ x, y }) => ({ id: "a heading", x, y, w: 80, h: 16 })),
+];
+
+function lineProblems(drawing: Drawing): string[] {
   const problems: string[] = [];
-  const byScope = new Map<string, DrawnNode[]>();
-  for (const node of drawing.nodes)
-    if (!node.port)
-      byScope.set(node.scope, [...(byScope.get(node.scope) ?? []), node]);
-  const ids = new Set(drawing.nodes.map((n) => n.id));
-  for (const edge of drawing.edges) {
-    const { points } = edge;
-    if (!ids.has(edge.from) || !ids.has(edge.to))
-      problems.push(`${edge.id} leads to nothing`);
-    if (points.length < 2) {
-      problems.push(`${edge.id} has no line`);
-      continue;
+  const cards = solid(drawing);
+  const whole = { x: 0, y: 0, w: drawing.width, h: drawing.height };
+  for (const line of drawing.lines) {
+    const segments = segmentsOf(line);
+    const last = segments.at(-1)?.box;
+    if (last === undefined || last.w + last.h < ARROW)
+      problems.push(`${line.id} has no room for its arrow`);
+    for (const { box } of segments) {
+      if (box.w > 0 && box.h > 0) problems.push(`${line.id} runs askew`);
+      if (!contains(whole, box)) problems.push(`${line.id} is off the drawing`);
+      for (const card of cards)
+        if (crosses(box, inside(card)))
+          problems.push(`${line.id} crosses ${card.id}`);
     }
-    points.slice(1).forEach((b, i) => {
-      const a = points[i] ?? b;
-      if (a.x !== b.x && a.y !== b.y) problems.push(`${edge.id} runs askew`);
-      for (const node of byScope.get(edge.scope) ?? [])
-        if (crosses(between(a, b), inside(node)))
-          problems.push(`${edge.id} crosses ${node.id}`);
-    });
-    const [beforeLast, last] = points.slice(-2);
-    if (
-      beforeLast !== undefined &&
-      last !== undefined &&
-      Math.abs(beforeLast.x - last.x) + Math.abs(beforeLast.y - last.y) < ARROW
-    )
-      problems.push(`${edge.id} has no room for its arrow`);
   }
   return problems;
 }
 
-/** Every transition the blueprint declares between things that exist. */
-function declaredTransitions(blueprint: Plan): number {
-  const inScope = new Map(blueprint.scopes.map((s) => [s.name, s.stages]));
-  const drawn = (scope: string, to: string) =>
-    to === "end" || (inScope.get(scope) ?? []).includes(to);
-  let count = 0;
-  for (const scope of blueprint.scopes)
-    count += scope.start.filter(({ to }) => drawn(scope.name, to)).length;
-  for (const stage of blueprint.stages)
-    if ((inScope.get(stage.scope) ?? []).includes(stage.name))
-      count += stage.to.filter(({ to }) => drawn(stage.scope, to)).length;
-  return count;
+/** Whether two stretches have more than a corner's width in common. */
+const both = (from: number, to: number, x: number, y: number) =>
+  Math.min(from, x) - Math.max(to, y) > 2;
+
+/** Two lines on top of each other, for more than the width of a corner. */
+function onTop(a: Box, b: Box): boolean {
+  if (a.w === 0 && b.w === 0)
+    return a.x === b.x && both(a.y + a.h, a.y, b.y + b.h, b.y);
+  return (
+    a.h === 0 &&
+    b.h === 0 &&
+    a.y === b.y &&
+    both(a.x + a.w, a.x, b.x + b.w, b.x)
+  );
 }
 
-/** What is wrong with `drawing` as the drawing of `blueprint`; nothing when it is right. */
-export function problemsOf(drawing: Drawing, blueprint: Plan): string[] {
-  const transitions = drawing.edges.filter((e) => e.kind === "transition");
-  const declared = declaredTransitions(blueprint);
+/** Lines run on top of each other only where they leave one stage, or lead to one. */
+function sharedProblems(
+  { lines }: Drawing,
+  routes: readonly Route[],
+): string[] {
+  const ends = new Map(
+    lines.map((line) => {
+      const own = routes.filter((route) => line.routes.includes(route.id));
+      return [
+        line,
+        new Set(
+          own.flatMap(({ scope, source, target }) => [
+            `${scope}:${source}>`,
+            `>${scope}:${target}`,
+          ]),
+        ),
+      ];
+    }),
+  );
+  const together = (a: DrawnLine, b: DrawnLine) =>
+    a === b || [...(ends.get(a) ?? [])].some((end) => ends.get(b)?.has(end));
+  const all = lines.flatMap(segmentsOf);
+  return all.flatMap((a, at) =>
+    all
+      .slice(at + 1)
+      .filter((b) => onTop(a.box, b.box) && !together(a.line, b.line))
+      .map((b) => `${a.line.id} runs on top of ${b.line.id}`),
+  );
+}
+
+/** Every route a task can take that is not inside a closed scope has a line. */
+function routeProblems(
+  { lines, nodes }: Drawing,
+  routes: readonly Route[],
+): string[] {
+  const drawn = new Set(lines.flatMap((line) => line.routes));
+  const open = new Set([
+    "root",
+    ...nodes.flatMap((n: DrawnNode) => (n.open ? [n.stage] : [])),
+  ]);
+  return routes
+    .filter((route) => open.has(route.scope) && !drawn.has(route.id))
+    .map((route) => `${route.id} is not drawn`);
+}
+
+/** What is wrong with `drawing` as the drawing of `plan`; nothing when it is right. */
+export function problemsOf(drawing: Drawing, plan: Plan): string[] {
+  const routes = [...readBlueprint(plan).values()].flatMap(
+    (scope) => scope.routes,
+  );
   return [
     ...nodeProblems(drawing),
-    ...edgeProblems(drawing),
-    ...(transitions.length === declared
-      ? []
-      : [`${transitions.length} of ${declared} transitions are drawn`]),
+    ...lineProblems(drawing),
+    ...sharedProblems(drawing, routes),
+    ...routeProblems(drawing, routes),
   ];
 }

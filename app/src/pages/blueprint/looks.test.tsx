@@ -41,7 +41,7 @@ const panel = () => within(main()).getByRole("complementary");
 /** The box of a stage in the drawing: its hue, and the path of its icon. */
 function box(stage: string) {
   const one = main().querySelector(`[data-id="stage:${stage}"]`);
-  const whole = one?.closest("[data-hue]");
+  const whole = one?.querySelector("[data-hue]");
   return {
     hue: whole?.getAttribute("data-hue"),
     icon: whole?.querySelector(".kit-icon path")?.getAttribute("d"),
@@ -56,20 +56,14 @@ test("the list of icons a factory may name: each is drawn by the kit, and no two
   expect(STAGE_ICONS.length).toBeGreaterThanOrEqual(20);
 });
 
-test("each tint a factory may name is a hue of the box, of the tile and of a row", () => {
-  const sheets = ["diagram.css", "inspector.css"].map((file) =>
-    readFileSync(join("src", "kit", file), "utf8"),
-  );
+test("each tint a factory may name is a hue of the tile, which a card and a row have", () => {
+  const sheet = readFileSync(join("src", "kit", "inspector.css"), "utf8");
   for (const tint of STAGE_TINTS) {
-    // Neutral is what a box, a tile and a row are without a hue.
+    // Neutral is what a tile is without a hue.
     if (tint === "neutral") continue;
-    const rules = [
-      `.kit-diagram-node[data-hue="tile-${tint}"] .kit-icon {\n  color: var(--ofs-tile-${tint});`,
+    expect(sheet, tint).toContain(
       `.kit-stage-tile[data-hue="tile-${tint}"] {\n  background: var(--ofs-tile-${tint}-wash);\n  color: var(--ofs-tile-${tint});`,
-      `.kit-diagram-node[data-hue="tile-${tint}"] .kit-diagram-tile {\n  fill: var(--ofs-tile-${tint}-wash);`,
-    ];
-    const found = rules.filter((rule) => sheets.join("").includes(rule));
-    expect(found.length, tint).toBe(3);
+    );
   }
 });
 

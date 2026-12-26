@@ -58,6 +58,8 @@ export function Tooltip(props: {
   readonly within?: RefObject<HTMLElement | null>;
   /** Asked as it is about to be shown, of its control: whether there is something to say. */
   readonly when?: (control: Element) => boolean;
+  /** Escape hides it and is the page's too, which lets go of what is chosen with it. */
+  readonly passesEscape?: boolean;
   /** A heading over the words: they are then a small card, under `under` where it is given. */
   readonly title?: string;
   /** Under the words of a card, quieter: why it says them. */
@@ -74,9 +76,15 @@ export function Tooltip(props: {
   return (
     <Base.Root
       open={visible}
-      onOpenChange={(next, { trigger }) =>
-        setShown(next && (trigger === undefined || (when?.(trigger) ?? true)))
-      }
+      onOpenChange={(next, details) => {
+        if (props.passesEscape === true && details.reason === "escape-key") {
+          // Its own closing would keep the key from the page.
+          details.cancel();
+          details.allowPropagation();
+        }
+        const { trigger } = details;
+        setShown(next && (trigger === undefined || (when?.(trigger) ?? true)));
+      }}
       disabled={disabled}
     >
       <Base.Trigger

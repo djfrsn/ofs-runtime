@@ -1,257 +1,238 @@
 /**
- * A drawing of boxes and lines on the canvas: the stages of a blueprint, the cards of its scopes
- * and its transitions. It is given every place (it lays nothing out), so the same data is the
- * same picture. Each box and each line can be chosen, a box by the keyboard too; a line is also
- * reached from a list beside the drawing, which the page gives.
+ * A drawing of cards and lines on the canvas: the stages of a blueprint and the ways between them.
+ * It is given every place (it lays nothing out), so the same data is the same picture. Each card
+ * can be chosen, by a press and by the keyboard; the lines are for the eye, and a list beside the
+ * drawing, which the page gives, says what each is.
  */
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import {
-  Card,
-  type DiagramCard,
-  type DiagramLine,
-  type DiagramNode,
-  Line,
-} from "./diagram-marks.tsx";
-import { Node } from "./diagram-node.tsx";
+import { Switch } from "./choice.tsx";
+import { type DiagramLine, type DiagramNode, Lines } from "./diagram-marks.tsx";
+import { Frame, Node } from "./diagram-node.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./diagram.css";
 
-export type {
-  DiagramCard,
-  DiagramLine,
-  DiagramNode,
-  Hue,
-} from "./diagram-marks.tsx";
-
-/** The width that sets `--ofs-phone`: under it the canvas is as wide as a phone. */
-const PHONE = 640;
+export type { DiagramLine, DiagramNode, Hue } from "./diagram-marks.tsx";
 
 const STEPS = [25, 50, 75, 100, 125, 150, 200];
+/** The smallest a drawing is made so that all of it is seen, and that its width is at first. */
+const LEAST = 10;
+const FIRST = 75;
 
-/** A control that floats over the canvas and is not built yet. */
-const Later = (props: { readonly label: string; readonly icon: IconName }) => (
-  <Tooltip text="Not built yet">
-    <button
-      type="button"
-      className="kit-diagram-button"
-      aria-disabled
-      aria-label={`${props.label}: not built yet`}
-    >
-      <Icon name={props.icon} />
-    </button>
-  </Tooltip>
+const Round = (props: {
+  readonly label: string;
+  readonly icon: IconName;
+  readonly disabled?: boolean;
+  readonly onClick: () => void;
+}) => (
+  <button
+    type="button"
+    className="kit-diagram-round"
+    aria-label={props.label}
+    disabled={props.disabled ?? false}
+    onClick={props.onClick}
+  >
+    <Icon name={props.icon} />
+  </button>
 );
 
-/** The two heads of an arrow: of a line, and of the line that is chosen. */
-const Arrows = ({ id }: { readonly id: string }) => (
-  <defs>
-    {(["off", "on"] as const).map((state) => (
-      <marker
-        key={state}
-        id={`${id}-${state}`}
-        className="kit-diagram-arrow"
-        data-selected={state === "on"}
-        markerWidth="7"
-        markerHeight="8"
-        markerUnits="userSpaceOnUse"
-        refX="6.5"
-        refY="3.6"
-        orient="auto"
-      >
-        <path d="M0 0 6.5 3.6 0 7.2z" />
-      </marker>
-    ))}
-  </defs>
-);
-
-/** What floats over the canvas: the design's controls, the page's own, and the size. */
-function Controls(props: {
+const Zoom = (props: {
   readonly zoom: number;
-  readonly onStep: (by: 1 | -1) => void;
+  readonly onZoom: (zoom: number) => void;
   readonly onFit: () => void;
-  readonly corner: ReactNode;
-  readonly foot: string | undefined;
-}) {
-  const { zoom } = props;
+}) => {
+  const { zoom, onZoom } = props;
+  const smaller = STEPS.findLast((step) => step < zoom);
+  const larger = STEPS.find((step) => step > zoom);
   return (
-    <>
-      <div className="kit-diagram-float" data-at="start">
-        <Later label="Map" icon="map" />
-      </div>
-      <div className="kit-diagram-float kit-diagram-views" data-at="top">
-        <span className="kit-diagram-view" aria-current="true">
-          <Icon name="pointer" />
-          Diagram
-        </span>
-        <Tooltip text="Not built yet">
-          <button
-            type="button"
-            className="kit-diagram-view"
-            aria-disabled
-            aria-label="Code: not built yet"
-          >
-            <Icon name="code" />
-          </button>
-        </Tooltip>
-      </div>
-      {props.corner !== undefined && (
-        <div className="kit-diagram-float" data-at="end">
-          {props.corner}
-        </div>
-      )}
-      {props.foot !== undefined && (
-        <p className="kit-diagram-float kit-diagram-said" data-at="foot">
-          <Icon name="lock" />
-          {props.foot}
-        </p>
-      )}
-      <div className="kit-diagram-float kit-diagram-zoom" data-at="bottom">
-        <button
-          type="button"
-          className="kit-diagram-round"
-          aria-label="Zoom out"
-          disabled={zoom <= (STEPS[0] ?? 0)}
-          onClick={() => props.onStep(-1)}
-        >
-          <Icon name="less" />
-        </button>
-        <output className="kit-diagram-scale" aria-label="Zoom">
-          {zoom}%
-        </output>
-        <button
-          type="button"
-          className="kit-diagram-round"
-          aria-label="Zoom in"
-          disabled={zoom >= (STEPS.at(-1) ?? 0)}
-          onClick={() => props.onStep(1)}
-        >
-          <Icon name="add" />
-        </button>
-        <button
-          type="button"
-          className="kit-diagram-round"
-          aria-label="Fit to the window"
-          onClick={props.onFit}
-        >
-          <Icon name="fit" />
-        </button>
-      </div>
-    </>
+    <div className="kit-diagram-float" data-at="foot">
+      <Round
+        label="Zoom out"
+        icon="less"
+        disabled={smaller === undefined}
+        onClick={() => onZoom(smaller ?? zoom)}
+      />
+      <output className="kit-diagram-scale" aria-label="Zoom">
+        {zoom}%
+      </output>
+      <Round
+        label="Zoom in"
+        icon="add"
+        disabled={larger === undefined}
+        onClick={() => onZoom(larger ?? zoom)}
+      />
+      <Round label="Fit to the window" icon="fit" onClick={props.onFit} />
+    </div>
   );
+};
+
+/** What is left of a length without the space at its two sides. */
+const without = (whole: number, ...sides: string[]) =>
+  sides.reduce((rest, side) => rest - (Number.parseFloat(side) || 0), whole);
+
+/** The room of the canvas inside its own space, across and down. */
+function roomOf(area: HTMLElement) {
+  const style = getComputedStyle(area);
+  return {
+    across: without(area.clientWidth, style.paddingLeft, style.paddingRight),
+    down: without(area.clientHeight, style.paddingTop, style.paddingBottom),
+  };
 }
+
+/** How large a drawing of `whole` is in a room of `part`, in per cent. */
+const share = (part: number, whole: number, least: number, most: number) =>
+  Math.floor(Math.min(most, Math.max(least, (100 * part) / whole)));
+
+const drawnWith = (id: string, within: ParentNode) =>
+  [...within.querySelectorAll<HTMLElement>("[data-id]")].find(
+    (element) => element.dataset["id"] === id,
+  );
+
+/** Puts the focus on what is drawn with this id, when a list beside the drawing had it. */
+export const focusDrawn = (id: string) =>
+  drawnWith(id, document)?.focus({ preventScroll: true });
+
+/** Whether it belongs to a drawing: the words of a card's marks do, which the focus shows. */
+export const inDrawing = (element: Element) =>
+  element.closest(".kit-diagram") !== null;
 
 export function Diagram(props: {
   /** What is drawn, as its accessible name. */
   readonly label: string;
   readonly width: number;
   readonly height: number;
-  readonly cards: readonly DiagramCard[];
   readonly nodes: readonly DiagramNode[];
   readonly lines: readonly DiagramLine[];
+  /** Over some of the nodes, each where it is given. */
+  readonly headings?: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly text: string;
+  }[];
   readonly selected: string | undefined;
-  /** A box, a card or a line was chosen; with nothing, the canvas itself. */
+  /** A card was chosen; with nothing, the canvas itself. */
   readonly onSelect: (id: string | undefined) => void;
+  /** Whether what a scope holds is drawn was changed. */
+  readonly onToggle?: (id: string) => void;
+  /** The switch over the drawing: whether every way is drawn. */
+  readonly all?:
+    | { readonly on: boolean; readonly onChange: (on: boolean) => void }
+    | undefined;
   /** Over the canvas at its upper right: the way back to a panel that is closed. */
   readonly corner?: ReactNode;
-  /** Under the canvas at its lower left: what the page says about the whole drawing. */
-  readonly foot?: string;
 }) {
-  const { label, width, height, cards, nodes, lines, selected, onSelect } =
-    props;
-  const [zoom, setZoom] = useState(100);
+  const { label, width, height, nodes, selected, onSelect, all } = props;
+  /** As a person set it; until then the drawing is as large as its width has room for. */
+  const [set, setZoom] = useState<number>();
+  const [first, setFirst] = useState(100);
   const area = useRef<HTMLDivElement>(null);
-  const arrow = useId();
-  const step = (by: 1 | -1) =>
-    setZoom((now) => {
-      const next =
-        by > 0
-          ? STEPS.find((value) => value > now)
-          : STEPS.findLast((value) => value < now);
-      return next ?? now;
-    });
-  const fit = () => {
-    const box = area.current;
-    if (box === null || width === 0 || height === 0) return;
-    const style = getComputedStyle(box);
-    const across =
-      box.clientWidth -
-      Number.parseFloat(style.paddingLeft) -
-      Number.parseFloat(style.paddingRight);
-    const down =
-      box.clientHeight -
-      Number.parseFloat(style.paddingTop) -
-      Number.parseFloat(style.paddingBottom);
-    const share = Math.min(across / width, down / height);
-    setZoom(Math.floor(Math.min(200, Math.max(25, share * 100))));
-  };
-  // A phone shows a part of the drawing, so it opens at the first box and not at an empty corner.
+  const over = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const zoom = set ?? first;
   useEffect(() => {
-    if (window.innerWidth >= PHONE) return;
-    area.current
-      ?.querySelector(".kit-diagram-node")
-      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
-  }, []);
+    const box = area.current;
+    if (box === null) return;
+    const measure = () => {
+      const { across } = roomOf(box);
+      // Not measured, as in a window that is not there yet.
+      if (across > 0) setFirst(share(across, width, FIRST, 100));
+    };
+    measure();
+    if (!("ResizeObserver" in window)) return;
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(box);
+    return () => sizes.disconnect();
+  }, [width]);
+  const fit = () => {
+    if (area.current === null) return;
+    const { across, down } = roomOf(area.current);
+    setZoom(
+      Math.min(
+        share(across, width, LEAST, 200),
+        share(down, height, LEAST, 200),
+      ),
+    );
+  };
   // What is chosen from a list beside the drawing is brought into view.
   useEffect(() => {
-    if (selected === undefined) return;
-    const chosen = [
-      ...(area.current?.querySelectorAll("[data-id]") ?? []),
-    ].find((element) => element.getAttribute("data-id") === selected);
-    chosen?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    if (selected === undefined || area.current === null) return;
+    drawnWith(selected, area.current)?.scrollIntoView?.({
+      block: "nearest",
+      inline: "nearest",
+    });
   }, [selected]);
   const scale = zoom / 100;
   return (
     <div className="kit-diagram">
+      {all !== undefined && (
+        <div className="kit-diagram-float" data-at="start">
+          <Switch
+            label="Show all routes"
+            checked={all.on}
+            onChange={(event) => all.onChange(event.target.checked)}
+          />
+        </div>
+      )}
       {/* A press on the canvas lets go of what is chosen; Escape is the key for it, which the page hears. */}
       <div
         ref={area}
         className="kit-diagram-area"
-        onClick={() => onSelect(undefined)}
+        onClick={(event) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest("button") === null
+          )
+            onSelect(undefined);
+        }}
       >
-        <svg
-          className="kit-diagram-drawing"
-          role="group"
-          aria-label={label}
-          width={width * scale}
-          height={height * scale}
-          viewBox={`0 0 ${width} ${height}`}
+        <div
+          className="kit-diagram-sheet"
+          style={{ width: width * scale, height: height * scale }}
         >
-          <Arrows id={arrow} />
-          {cards.map((card) => (
-            <Card
-              key={card.id}
-              card={card}
-              selected={card.id === selected}
-              onSelect={onSelect}
-            />
-          ))}
-          {lines.map((line) => (
-            <Line
-              key={line.id}
-              line={line}
-              arrow={arrow}
-              selected={line.id === selected}
-              onSelect={onSelect}
-            />
-          ))}
-          {nodes.map((node) => (
-            <Node
-              key={node.id}
-              node={node}
-              selected={node.id === selected}
-              onSelect={onSelect}
-            />
-          ))}
-        </svg>
+          <div
+            className="kit-diagram-drawing"
+            role="group"
+            aria-label={label}
+            style={{ width, height, transform: `scale(${scale})` }}
+          >
+            {nodes
+              .filter((node) => node.drawn === "box")
+              .map((node) => (
+                <Frame
+                  key={node.id}
+                  node={node}
+                  over={over}
+                  selected={node.id === selected}
+                />
+              ))}
+            <Lines id={id} width={width} height={height} lines={props.lines} />
+            {(props.headings ?? []).map(({ x, y, text }) => (
+              <span
+                key={`${x} ${y}`}
+                className="kit-diagram-heading"
+                style={{ left: x, top: y }}
+              >
+                {text}
+              </span>
+            ))}
+            {nodes.map((node) => (
+              <Node
+                key={node.id}
+                node={node}
+                over={over}
+                selected={node.id === selected}
+                onSelect={onSelect}
+                onToggle={props.onToggle}
+              />
+            ))}
+          </div>
+        </div>
       </div>
-      <Controls
-        zoom={zoom}
-        onStep={step}
-        onFit={fit}
-        corner={props.corner}
-        foot={props.foot}
-      />
+      <div ref={over} />
+      {props.corner !== undefined && (
+        <div className="kit-diagram-corner">{props.corner}</div>
+      )}
+      <Zoom zoom={zoom} onZoom={setZoom} onFit={fit} />
     </div>
   );
 }

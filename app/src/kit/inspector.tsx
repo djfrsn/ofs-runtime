@@ -2,7 +2,7 @@
  * The panel beside a canvas: what is chosen in the drawing, by its name, with its parts as lists
  * that fold. With nothing chosen it is about the whole. It is paper on the canvas, at its right.
  */
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Stale } from "./data-state.tsx";
 import type { Hue } from "./diagram.tsx";
 import { Icon, type IconName } from "./icon.tsx";
@@ -284,9 +284,28 @@ export const Written = (props: {
 );
 
 /** The canvas with its panel: the panel keeps its width, and the canvas takes the rest. */
-export const Workspace = (props: { readonly children: ReactNode }) => (
-  <div className="kit-workspace">{props.children}</div>
-);
+export function Workspace(props: {
+  readonly children: ReactNode;
+  /** Told how wide both are together, at first and when that changes. */
+  readonly onWidth?: (width: number) => void;
+}) {
+  const { onWidth } = props;
+  const whole = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = whole.current;
+    if (box === null || onWidth === undefined) return;
+    onWidth(box.clientWidth);
+    if (!("ResizeObserver" in window)) return;
+    const sizes = new ResizeObserver(() => onWidth(box.clientWidth));
+    sizes.observe(box);
+    return () => sizes.disconnect();
+  }, [onWidth]);
+  return (
+    <div ref={whole} className="kit-workspace">
+      {props.children}
+    </div>
+  );
+}
 
 /** Something the factory's files get wrong: how grave, its code, what it says, and where. */
 export const Finding = (props: {

@@ -1,198 +1,302 @@
 /**
- * One thing of the drawing that can be chosen and is not a scope: a stage as a box with its icon
- * on a tile, its name and how many tasks; a gate as a pill; a start or an end as a narrower box.
+ * One thing of the drawing: a stage's card, the head and the frame of a scope, a start or an end.
+ * Each is one button, called by all that its marks say, so the marks themselves are for the eye. A mark says its words to the pointer; all
+ * of them are shown together when the keyboard comes to the card.
  */
-import {
-  CheckpointTag,
-  checkpointWords,
-  type DiagramNode,
-  fitted,
-  MONO,
-  pressed,
-  SANS,
-  Small,
-} from "./diagram-marks.tsx";
+import { type ReactNode, type RefObject } from "react";
+import type { DiagramNode } from "./diagram-marks.tsx";
+import { Icon, type IconName } from "./icon.tsx";
+import { StageTile } from "./inspector.tsx";
+import { Tooltip } from "./tooltip.tsx";
 
-/** The pill of a count: as wide as its words, which are counted and not measured. */
-const countWidth = (words: string) => Math.round(16 + words.length * 5.6);
+const many = (count: number, one: string, more: string) =>
+  `${count} ${count === 1 ? one : more}`;
 
-function Words({
-  node,
-  room,
-}: {
+const DECIDES = "A person decides";
+
+/** What each mark of a card says, those that are there. */
+function wordsOf(node: DiagramNode) {
+  const { running = 0, waiting = 0, ahead = 0, back = 0 } = node;
+  return {
+    running: running > 0 ? many(running, "task here", "tasks here") : "",
+    waiting: waiting > 0 ? `${waiting} waiting on a person` : "",
+    ahead:
+      ahead > 0 ? many(ahead, "way to skip ahead", "ways to skip ahead") : "",
+    back: back > 0 ? many(back, "way back", "ways back") : "",
+  };
+}
+
+/** The checkpoints in words, for the name of what they are at. */
+const checkpointWords = (names: readonly string[] = []) =>
+  names.length === 0
+    ? ""
+    : `${names.length === 1 ? "checkpoint" : "checkpoints"} ${names.join(", ")}`;
+
+/** All that is said of a node beside its name, in the order it is seen. */
+function saidOf(node: DiagramNode): string[] {
+  const { running, waiting, ahead, back } = wordsOf(node);
+  const next = node.next?.lines.join(" ");
+  return [
+    node.note ?? "",
+    running,
+    waiting,
+    next === undefined ? "" : `goes on to ${next}`,
+    ahead,
+    back,
+    node.decides === true ? "a person decides" : "",
+    checkpointWords(node.checkpoints),
+  ].filter((part) => part !== "");
+}
+
+interface Drawn {
   readonly node: DiagramNode;
-  readonly room: number;
-}) {
-  const { x, y, h } = node;
-  if (node.drawn === "pill")
-    return (
-      <>
-        <circle
-          className="kit-diagram-tile"
-          cx={x + 15}
-          cy={y + h / 2}
-          r={10}
-        />
-        <Small name={node.icon} x={x + 8.5} y={y + h / 2 - 6.5} size={13} />
-        <text
-          aria-hidden="true"
-          className="kit-diagram-name"
-          x={x + 33}
-          y={y + h / 2}
-        >
-          {fitted(node.name, room, MONO)}
-        </text>
-        <text
-          aria-hidden="true"
-          className="kit-diagram-kind"
-          x={x + node.w - 11}
-          y={y + h / 2}
-        >
-          Human gate
-        </text>
-      </>
-    );
-  const two = node.note !== undefined && node.note !== "";
+  /** Where a tooltip is drawn: outside of what is made larger and smaller. */
+  readonly over: RefObject<HTMLElement | null>;
+}
+
+/** A mark with its count, which says its words to the pointer. */
+const Mark = (props: {
+  readonly over: Drawn["over"];
+  readonly words: string;
+  readonly count: number;
+  readonly icon?: IconName;
+  readonly now?: "run" | "wait";
+}) =>
+  props.words === "" ? null : (
+    <Tooltip text={props.words} within={props.over} passesEscape>
+      <span
+        className="kit-diagram-mark"
+        data-now={props.now}
+        aria-hidden="true"
+      >
+        {props.icon !== undefined && <Icon name={props.icon} />}
+        {props.count}
+      </span>
+    </Tooltip>
+  );
+
+const Now = ({ node, over }: Drawn) => {
+  const words = wordsOf(node);
   return (
     <>
-      <rect
-        className="kit-diagram-tile"
-        x={x + 9}
-        y={y + (h - 22) / 2}
-        width={22}
-        height={22}
-        rx={6}
+      <Mark
+        over={over}
+        words={words.running}
+        count={node.running ?? 0}
+        now="run"
       />
-      <Small name={node.icon} x={x + 13} y={y + (h - 14) / 2} size={14} />
-      <text
-        aria-hidden="true"
-        className="kit-diagram-name"
-        x={x + 39}
-        y={two ? y + 18 : y + h / 2}
-      >
-        {fitted(node.name, room)}
-      </text>
-      {two && (
-        <text
-          aria-hidden="true"
-          className="kit-diagram-note"
-          x={x + 39}
-          y={y + 36}
-        >
-          {fitted(node.note ?? "", node.w - 39 - 10, SANS)}
-        </text>
-      )}
+      <Mark
+        over={over}
+        words={words.waiting}
+        count={node.waiting ?? 0}
+        now="wait"
+      />
+    </>
+  );
+};
+
+/** The marks at the end of a card or of a scope's head. */
+const Marks = ({ node, over }: Drawn) => {
+  const words = wordsOf(node);
+  return (
+    <span className="kit-diagram-marks">
+      {node.decides !== true && <Now node={node} over={over} />}
+      <Mark
+        over={over}
+        words={words.ahead}
+        count={node.ahead ?? 0}
+        icon="ahead"
+      />
+      <Mark
+        over={over}
+        words={words.back}
+        count={node.back ?? 0}
+        icon="return"
+      />
+    </span>
+  );
+};
+
+const Strip = ({ node, over }: Drawn) => (
+  <span className="kit-diagram-strip" aria-hidden="true">
+    <Icon name="gate" />
+    <span className="kit-diagram-decides">{DECIDES}</span>
+    <Now node={node} over={over} />
+  </span>
+);
+
+/** The lines of one name: the stylesheet keeps their breaks. */
+const lined = (lines: readonly string[]) => lines.join("\n");
+
+const Next = ({ lines }: { readonly lines: readonly string[] }) => (
+  <span className="kit-diagram-next">
+    <Icon name="on" />
+    <span>{lined(lines)}</span>
+  </span>
+);
+
+/** The tag with a flag on the lower edge of what a task leaves by a checkpoint. */
+function Checkpoints({ names }: { readonly names: readonly string[] }) {
+  const [first, ...others] = names;
+  if (first === undefined) return null;
+  return (
+    <span className="kit-diagram-checkpoint" title={checkpointWords(names)}>
+      <Icon name="flag" />
+      <span className="kit-diagram-checkpoint-name">{first}</span>
+      {others.length > 0 && <span>+{others.length}</span>}
+    </span>
+  );
+}
+
+function Face({ node, over }: Drawn) {
+  const { next, name, note } = node;
+  if (node.drawn === "pill")
+    return <span aria-hidden="true">{node.name.join(" ")}</span>;
+  if (node.drawn === "box")
+    return (
+      <>
+        <Icon name={node.icon} />
+        <span className="kit-diagram-name" aria-hidden="true">
+          {lined(name)}
+        </span>
+      </>
+    );
+  return (
+    <>
+      <span className="kit-diagram-face" aria-hidden="true">
+        <StageTile
+          icon={node.icon}
+          hue={node.hue ?? "neutral"}
+          small={node.small === true}
+        />
+        <span className="kit-diagram-words">
+          <span className="kit-diagram-name">{lined(name)}</span>
+          {note !== undefined && (
+            <span className="kit-diagram-note">{note}</span>
+          )}
+          {next?.beside === false && <Next lines={next.lines} />}
+          {node.marksUnder === true && <Marks node={node} over={over} />}
+        </span>
+        {next?.beside === true && <Next lines={next.lines} />}
+        {node.marksUnder !== true && <Marks node={node} over={over} />}
+      </span>
+      {node.decides === true && <Strip node={node} over={over} />}
     </>
   );
 }
 
-export function Node(props: {
-  readonly node: DiagramNode;
-  readonly selected: boolean;
-  readonly onSelect: (id: string) => void;
-}) {
-  const { node, selected, onSelect } = props;
-  const { x, y, w, h, counted = false } = node;
-  const pill = node.drawn === "pill";
-  const count = { w: countWidth(node.count ?? "00 tasks"), h: 18 };
-  const room = pill ? w - 33 - 78 : w - 39 - 10 - (counted ? count.w + 9 : 0);
-  const called =
-    node.what === node.name ? node.name : `${node.what} ${node.name}`;
-  const spoken = [
-    called,
-    node.where,
-    node.note,
-    node.count,
-    node.markWords,
-    checkpointWords(node.checkpoints),
-  ]
-    .filter((part) => part !== undefined && part !== "")
-    .join(", ");
-  const select = () => onSelect(node.id);
+/** The button that shows what a scope holds, or draws it as a card. */
+const Toggle = (props: {
+  readonly name: string;
+  readonly open: boolean;
+  readonly over: Drawn["over"];
+  readonly onToggle: () => void;
+}) => (
+  <Tooltip
+    text={props.open ? "Close" : "Show its stages"}
+    within={props.over}
+    passesEscape
+  >
+    <button
+      type="button"
+      className="kit-diagram-toggle"
+      aria-expanded={props.open}
+      aria-label={`The stages of ${props.name}`}
+      onClick={props.onToggle}
+    >
+      <Icon name={props.open ? "gather" : "switch"} />
+    </button>
+  </Tooltip>
+);
+
+/** The frame of an open scope, under the lines that run through it. */
+export const Frame = ({
+  node,
+  over,
+  selected,
+}: Drawn & { readonly selected: boolean }) => (
+  <div
+    className="kit-diagram-frame"
+    data-near={node.near === true}
+    data-selected={selected}
+    aria-hidden="true"
+    style={{ left: node.x, top: node.y, width: node.w, height: node.h }}
+  >
+    {node.decides === true && (
+      <span
+        className="kit-diagram-frame-strip"
+        style={{ paddingInlineStart: node.inset }}
+      >
+        <Strip node={node} over={over} />
+      </span>
+    )}
+    <Checkpoints names={node.checkpoints ?? []} />
+  </div>
+);
+
+export function Node(
+  props: Drawn & {
+    readonly selected: boolean;
+    readonly onSelect: (id: string) => void;
+    readonly onToggle: ((id: string) => void) | undefined;
+  },
+) {
+  const { node, over, selected, onSelect, onToggle } = props;
+  const { x, y, w, h, drawn, open } = node;
+  const box = drawn === "box";
+  const name = node.name.join(" ");
+  const said = saidOf(node);
+  const called = node.what === name ? name : `${node.what} ${name}`;
+  const face: ReactNode = (
+    <button
+      type="button"
+      className={`kit-diagram-${box ? "head" : drawn}`}
+      data-small={node.small === true}
+      data-near={node.near === true}
+      data-id={node.id}
+      title={node.known !== name ? node.known : undefined}
+      aria-pressed={selected}
+      onClick={() => onSelect(node.id)}
+    >
+      <span className="kit-spoken">{[called, ...said].join(", ")}</span>
+      <Face node={node} over={over} />
+    </button>
+  );
   return (
-    // The words lie on the button and not in it: what it is called is its label, whole and in order.
-    // A press on the words is a press on the button under them; the keys are the button's own.
-    <g
+    <div
       className="kit-diagram-node"
-      data-hue={node.hue ?? "neutral"}
-      data-drawn={pill ? "pill" : "box"}
-      data-selected={selected}
-      data-faded={node.faded === true}
-      onClick={(event) => {
-        event.stopPropagation();
-        select();
+      data-drawn={drawn}
+      style={{
+        left: x,
+        top: y,
+        width: w,
+        // A box is drawn by its frame: over the lines there is its head alone.
+        height: box ? undefined : h,
+        paddingInlineStart: box ? node.inset : undefined,
       }}
     >
-      <title>{node.known ?? node.name}</title>
-      {/* A button element cannot stand in a drawing, so a group has its role. */}
-      <g
-        className="kit-diagram-press"
-        role="button"
-        tabIndex={0}
-        aria-label={spoken}
-        aria-pressed={selected}
-        data-id={node.id}
-        onKeyDown={(event) => pressed(event, select)}
-      >
-        <rect
-          className="kit-diagram-halo"
-          x={x - 3}
-          y={y - 3}
-          width={w + 6}
-          height={h + 6}
-          rx={pill ? h / 2 + 3 : 10}
-        />
-        <rect
-          className="kit-diagram-box"
-          x={x}
-          y={y}
-          width={w}
-          height={h}
-          rx={pill ? h / 2 : 8}
-        />
-      </g>
-      <Words node={node} room={room} />
-      {counted && (
-        <>
-          <rect
-            className="kit-diagram-pill"
-            x={x + w - count.w - 9}
-            y={y + (h - count.h) / 2}
-            width={count.w}
-            height={count.h}
-            rx={count.h / 2}
-          />
-          <text
-            aria-hidden="true"
-            className="kit-diagram-count"
-            x={x + w - 9 - count.w / 2}
-            y={y + h / 2}
-          >
-            {node.count ?? ""}
-          </text>
-        </>
-      )}
-      {node.mark !== undefined && (
-        <rect
-          className="kit-diagram-mark"
-          data-mark={node.mark}
-          x={x + w - 7}
-          y={y - 7}
-          width={15}
-          height={15}
-          rx={node.mark === "run" ? 7.5 : 3.5}
+      {said.length === 0 ? (
+        face
+      ) : (
+        <Tooltip
+          text={said.join(" · ")}
+          within={over}
+          passesEscape
+          when={(card) => card.matches(":focus-visible")}
         >
-          <title>{node.markWords}</title>
-        </rect>
+          {face}
+        </Tooltip>
       )}
-      <CheckpointTag
-        names={node.checkpoints}
-        x={x + 8}
-        room={w - 16}
-        // A little under the edge, clear of the words in a low pill.
-        y={y + h + 5}
-        at="middle"
-      />
-    </g>
+      {box && <Marks node={node} over={over} />}
+      {open !== undefined && onToggle !== undefined && (
+        <Toggle
+          name={name}
+          open={open}
+          over={over}
+          onToggle={() => onToggle(node.id)}
+        />
+      )}
+      {!box && <Checkpoints names={node.checkpoints ?? []} />}
+    </div>
   );
 }

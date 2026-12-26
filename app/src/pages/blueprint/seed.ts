@@ -13,6 +13,8 @@ import type { PageState } from "../bench.ts";
 import type { BlueprintCheckpointsResponse } from "../../../../src/ui/server/api/checkpoint-types.ts";
 import { BLUEPRINT_CHECKPOINTS } from "./seed-checkpoints.ts";
 import {
+  FORTY,
+  LANDING,
   madeUpBlueprint,
   madeUpGate,
   madeUpStage,
@@ -85,6 +87,8 @@ const TASKS = [
     "implement",
   ],
   ["t-notes", "Answer what the returns policy covers", "running", "research"],
+  ["t-tax", "Show the tax of each line", "running", "review"],
+  ["t-refund", "Refund a part of an order", "waiting_gate", "ship"],
 ] as const;
 
 export function madeUpLive(
@@ -301,11 +305,23 @@ const UNKNOWN_ICON: DiagnosticView = {
 };
 
 export const STATES: readonly (readonly [string, PageState])[] = [
-  ["overview", state("The design's blueprint", NESTED)],
+  ["overview", state("A blueprint with a scope", NESTED)],
+  ["landing", state("A factory that lands its own work", LANDING)],
+  [
+    "landing-stage",
+    state("A stage with routes back chosen", LANDING, {
+      at: "stage:land",
+    }),
+  ],
   ["stage", state("A stage chosen", NESTED, { at: "stage:triage" })],
   ["scope", state("A scope chosen", NESTED, { at: "stage:work" })],
   ["gate", state("A gate chosen", NESTED, { at: "gate:triage/scoping" })],
-  ["transition", state("A transition chosen", NESTED, { at: "work:review:0" })],
+  [
+    "decides",
+    state("A stage where a person decides chosen", LANDING, {
+      at: "stage:ship",
+    }),
+  ],
   ["end", state("The end chosen", NESTED, { at: "end:root" })],
   [
     "chosen-icons",
@@ -327,6 +343,7 @@ export const STATES: readonly (readonly [string, PageState])[] = [
   ],
   ["three-stages", state("Three stages", THREE)],
   ["twenty-stages", state("Twenty stages", TWENTY)],
+  ["forty-stages", state("Forty stages", FORTY)],
   ["long-names", state("Long names", LONG)],
   ["no-tasks", state("No task yet", NESTED, { live: NO_TASKS })],
   [

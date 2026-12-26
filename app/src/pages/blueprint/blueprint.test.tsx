@@ -1,23 +1,23 @@
 /** What the Blueprint says and does, in the frame over its made-up server; its look: `test/browser/next/`. */
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { seededServer } from "../../shell/seed.ts";
-import { Shell } from "../../shell/shell.tsx";
 import { BENCH } from "./blueprint.bench.ts";
+import {
+  boxes,
+  chosen,
+  main,
+  node,
+  open,
+  panel,
+  pass,
+  press,
+  tab,
+} from "./blueprint.testing.tsx";
 import { addressOf, chosenIn } from "./blueprint.tsx";
 import { madeUpGate, madeUpStage, NESTED } from "./layout/blueprints.ts";
-import { layoutBlueprint } from "./layout/layout.ts";
 import { lookOfStage } from "./looks.ts";
-import { diagramOf, listed, markOf, plural, tasksText } from "./model.ts";
 import { opensWords } from "./pane-parts.tsx";
-import { FACTORY, madeUpLive } from "./seed.ts";
+import { FACTORY } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -25,65 +25,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
-
-async function open(state: string) {
-  const server = seededServer(`blueprint/${state}`);
-  if (server === undefined) throw new Error(`no state ${state}`);
-  render(<Shell services={server.services} />);
-  // The page's own code is loaded in real time, which no fake timer passes.
-  await act(() => import("./blueprint.tsx"));
-  await pass();
-  return server;
-}
-
-const main = () => screen.getByRole("main");
-const panel = () => within(main()).getByRole("complementary");
-const drawing = () =>
-  within(main()).getByRole("group", { name: /^The blueprint of/ });
-// The boxes are found by what they are called: happy-dom does not say that a part of a drawing is shown.
-const boxes = () => [...drawing().querySelectorAll('[role="button"]')];
-function node(name: RegExp): Element {
-  const found = boxes().filter((one) =>
-    name.test(one.getAttribute("aria-label") ?? ""),
-  );
-  const [one] = found;
-  if (found.length !== 1 || one === undefined)
-    throw new Error(`${found.length} boxes are called ${name}`);
-  return one;
-}
-const chosen = () =>
-  boxes()
-    .filter((one) => one.getAttribute("aria-pressed") === "true")
-    .map((one) => one.getAttribute("data-id"));
-const press = async (element: Element) => {
-  fireEvent.click(element);
-  await pass();
-};
-const tab = async (name: string) => {
-  // Base UI's tab answers to the pointer going down.
-  // A tab may say how many it holds after its name.
-  const one = within(panel()).getByRole("tab", {
-    name: new RegExp(`^${name}( \\d+)?$`),
-  });
-  fireEvent.mouseDown(one);
-  fireEvent.click(one);
-  await pass();
-};
-
 test("every state of the workbench is one the page can open", () => {
   expect([...BENCH.keys()]).toEqual([
     "overview",
+    "landing",
+    "landing-stage",
     "stage",
     "scope",
     "gate",
-    "transition",
+    "decides",
     "end",
     "chosen-icons",
     "unknown-icon",
     "checkpoints",
     "three-stages",
     "twenty-stages",
+    "forty-stages",
     "long-names",
     "no-tasks",
     "no-tasks-stage",
@@ -108,13 +65,17 @@ test("the whole blueprint: the title for a reader, every box, the lists, and wha
     "storefront",
   );
   expect(panel().textContent).toContain(
-    "Extends ofs/core@^1 · 7 stages · 11 transitions",
+    "Extends ofs/core@^1 · 8 stages · 14 routes",
   );
   expect(
-    node(/^Stage Triage, 12 tasks, 1 task here, 1 waiting on a person/),
+    node(/^Stage Triage, 1 waiting on a person, 1 way to skip ahead$/),
   ).toBeTruthy();
-  expect(node(/^Gate scoping$/)).toBeTruthy();
-  expect(node(/^Scope Work, 5 nested stages$/)).toBeTruthy();
+  expect(node(/^Stage Ship, .*a person decides$/)).toBeTruthy();
+  expect(node(/^Scope Work$/)).toBeTruthy();
+  // A gate is a part of its stage, and no box of its own.
+  expect(boxes().some((one) => one.dataset["id"]?.startsWith("gate:"))).toBe(
+    false,
+  );
   expect(chosen()).toEqual([]);
   for (const name of [
     "Autonomy",
@@ -131,22 +92,13 @@ test("the whole blueprint: the title for a reader, every box, the lists, and wha
     ).toBe("true");
   // The tour is opened from the frame, as the design has it: the canvas has no button for it.
   expect(within(main()).queryByLabelText(/^Tour/)).toBeNull();
-  expect(main().textContent).toContain(
-    "Read-only · edit factory.yaml in your editor",
-  );
   // The lists of the panel: every stage with its tasks, and the gates by themselves.
-  expect(panel().textContent).toContain("Stages7");
+  expect(panel().textContent).toContain("Stages8Path");
   expect(panel().textContent).toContain("Triage12 tasks");
   expect(panel().textContent).toContain(
-    "Human gates1scopingafter Triage · opens when: The scope is not clear from the request.1 waiting",
+    "Human gates3scopingafter Triage · opens when: The scope is not clear from the request.1 waiting",
   );
-  expect(within(panel()).getByRole("tab", { name: "Tasks 4" })).toBeTruthy();
-  for (const name of ["Map", "Code"])
-    expect(
-      within(main())
-        .getByLabelText(`${name}: not built yet`)
-        .getAttribute("aria-disabled"),
-    ).toBe("true");
+  expect(within(panel()).getByRole("tab", { name: "Tasks 6" })).toBeTruthy();
   expect(main().textContent).not.toMatch(/\bruns?\b/i);
 });
 
@@ -156,7 +108,7 @@ test("a stage is chosen by a press, is in the address, and Escape lets go of it"
   expect(server.services.addresses.current()).toBe(
     `/${FACTORY}/blueprint?at=stage%3Atriage`,
   );
-  expect(chosen()).toEqual(["stage:work", "stage:triage"].slice(1));
+  expect(chosen()).toEqual(["stage:triage"]);
   expect(panel().getAttribute("aria-label")).toBe("About the stage Triage");
   expect(panel().textContent).toContain("Stage in Work · worker task-worker");
   // What is known is a figure; what the control room cannot say yet is there, and off.
@@ -173,18 +125,14 @@ test("a stage is chosen by a press, is in the address, and Escape lets go of it"
   expect(panel().getAttribute("aria-label")).toBe("About the blueprint");
 });
 
-test("a box is chosen by the keyboard, with Enter and with Space", async () => {
-  await open("overview");
-  fireEvent.keyDown(node(/^Stage Spec/), { key: "Enter" });
-  await pass();
-  expect(chosen()).toEqual(["stage:spec"]);
-  fireEvent.keyDown(node(/^End$/), { key: " " });
-  await pass();
-  expect(chosen()).toEqual(["end:root"]);
+test("the end lists what comes to it", async () => {
+  await open("landing");
+  await press(node(/^End$/));
+  expect(panel().getAttribute("aria-label")).toBe("About the end");
   expect(panel().textContent).toContain(
     "A task that arrives here is complete.",
   );
-  expect(panel().textContent).toContain("Incoming transitions2");
+  expect(panel().textContent).toContain("LandThe change is on main.");
 });
 
 test("a stage: its prompt as it reads and as written, its settings, and the tasks at it", async () => {
@@ -200,7 +148,7 @@ test("a stage: its prompt as it reads and as written, its settings, and the task
       within(panel()).getByRole("button", { name: `${name}: not built yet` }),
     ).toBeTruthy();
   expect(panel().textContent).toMatch(/Worker.*task-worker/);
-  expect(panel().textContent).toContain("Transitions1in priority order");
+  expect(panel().textContent).toContain("Goes on to2in priority order");
   expect(panel().textContent).toMatch(
     /Max visits\d+of a taskMax attempts\d+per visit/,
   );
@@ -254,24 +202,6 @@ test("a gate: of which stage, when it opens, and the way back to its stage", asy
   expect(server.services.addresses.current()).toContain("stage%3Atriage");
 });
 
-test("a transition: where from, where to, its rule, and its place among those of its stage", async () => {
-  await open("transition");
-  const text = panel().textContent ?? "";
-  expect(text).toContain("Transition in Work · leads back");
-  expect(
-    within(panel()).getByTitle("Transition in work · leads back"),
-  ).toBeTruthy();
-  expect(text).toContain("Transition startReviewin Work2 tasks");
-  expect(text).toContain("Transition endTriagein Work12 tasks");
-  expect(text).toContain("Transition ruleThe review asked for changes.");
-  expect(text).toContain(
-    "Transition priority2from Review1Review → TriageThe review asked for changes.Viewing",
-  );
-  expect(text).toContain("How it is chosen: by task-worker.");
-  await press(within(panel()).getByRole("button", { name: /Review → End/ }));
-  expect(panel().textContent).toContain("Transition endEndin Work");
-});
-
 test("a scope: who orchestrates it and what is in it; a row leads to the stage", async () => {
   await open("scope");
   expect(panel().textContent).toContain("Scope · orchestrated by task-worker");
@@ -291,10 +221,11 @@ test("the panel closes and opens again, and choosing something opens it", async 
   expect(panel().getAttribute("aria-label")).toBe("About the stage Review");
 });
 
+const scale = () =>
+  within(main()).getByRole("status", { name: "Zoom" }).textContent;
+
 test("the drawing is made larger and smaller in steps, between its limits", async () => {
   await open("three-stages");
-  const scale = () =>
-    within(main()).getByRole("status", { name: "Zoom" }).textContent;
   expect(scale()).toBe("100%");
   await press(within(main()).getByRole("button", { name: "Zoom in" }));
   expect(scale()).toBe("125%");
@@ -332,9 +263,9 @@ test("warnings beside a blueprint that is drawn are a list of the panel", async 
   expect(panel().textContent).toContain("roles.unmapped");
 });
 
-test("without where the tasks are, the boxes have no count and the panel says it cannot be read", async () => {
+test("without where the tasks are, the cards have no mark and the panel says it cannot be read", async () => {
   await open("fields-absent");
-  expect(node(/^Stage Triage$/)).toBeTruthy();
+  expect(node(/^Stage Triage, 1 way to skip ahead$/)).toBeTruthy();
   await tab("Tasks");
   await pass(60_000);
   expect(panel().textContent).toContain("Where the tasks are cannot be read.");
@@ -342,7 +273,7 @@ test("without where the tasks are, the boxes have no count and the panel says it
 
 test("no task yet: every stage has none, and the panel says so", async () => {
   await open("no-tasks");
-  expect(node(/^Stage Triage, 0 tasks$/)).toBeTruthy();
+  expect(node(/^Stage Triage, 1 way to skip ahead$/)).toBeTruthy();
   await tab("Tasks");
   expect(panel().textContent).toContain(
     "No task of this factory is under way.",
@@ -380,15 +311,6 @@ test("what is chosen is read from the address and written to it", () => {
   expect(chosenIn(addressOf("a", "work:review:0"))).toBe("work:review:0");
 });
 
-test("the words for how many", () => {
-  expect(plural(1, "stage")).toBe("1 stage");
-  expect(plural(0, "stage")).toBe("0 stages");
-  expect(tasksText(1)).toBe("1 task");
-  expect(tasksText(999)).toBe("999 tasks");
-  expect(tasksText(12_340)).toBe("12.3k tasks");
-  expect(tasksText(250_000)).toBe("250k tasks");
-});
-
 test("a gate only the agent asks for says so", () => {
   const gate = madeUpGate("blocked", { opens: "requested" });
   expect(opensWords(gate)).toBe("opens only when the agent asks");
@@ -414,40 +336,6 @@ test("a stage's icon follows its kind and name; a scope and an unknown name are 
   expect(lookOfStage(reviewing).icon).toBe("review");
 });
 
-test("the drawing's parts: a count only once it is known, a mark where a task is, the scopes around what is chosen", () => {
-  const drawn = layoutBlueprint(NESTED);
-  const live = madeUpLive(NESTED);
-  const before = diagramOf(NESTED, drawn, undefined, undefined);
-  expect(before.nodes.every((one) => one.count === undefined)).toBe(true);
-  expect(before.nodes.filter((one) => one.counted).length).toBe(6);
-  const after = diagramOf(NESTED, drawn, live, "stage:spec");
-  expect(after.nodes.find((one) => one.id === "stage:implement")?.mark).toBe(
-    "run",
-  );
-  expect(after.nodes.find((one) => one.id === "stage:triage")?.mark).toBe(
-    "warn",
-  );
-  expect(after.cards.map((card) => card.active)).toEqual([true]);
-  expect(after.lines.filter((line) => line.fixed).length).toBe(1);
-  expect(markOf("spec", live)).toBeUndefined();
-  expect(markOf("implement", live)?.words).toBe("2 tasks here");
-  expect(
-    listed(NESTED, drawn).map((row) => `${row.depth} ${row.name}`),
-  ).toEqual([
-    "0 Start",
-    "0 Research",
-    "0 Work",
-    "1 Start",
-    "1 Triage",
-    "1 Spec",
-    "1 Implement",
-    "1 Security check",
-    "1 Review",
-    "1 End",
-    "0 End",
-  ]);
-});
-
 test("what this machine lacks to run the factory is a list of the panel, each with what it concerns", async () => {
   await open("cannot-run");
   const text = panel().textContent ?? "";
@@ -460,39 +348,4 @@ test("what this machine lacks to run the factory is a list of the panel, each wi
   );
   expect(text).toContain("acme/storefrontNo checkout of it on this machine");
   expect(text).toContain("ofs checkout add acme/storefront ~/code/storefront");
-});
-
-test("the keyboard meets the boxes in the order a task does, what a scope holds before the end", async () => {
-  await open("overview");
-  expect(
-    [...drawing().querySelectorAll(".kit-diagram-node [data-id]")].map((one) =>
-      one.getAttribute("data-id"),
-    ),
-  ).toEqual([
-    "start:root",
-    "stage:research",
-    "start:work",
-    "stage:triage",
-    "gate:triage/scoping",
-    "stage:spec",
-    "stage:implement",
-    "stage:security-check",
-    "stage:review",
-    "end:work",
-    "end:root",
-  ]);
-});
-
-test("Escape closes what lies over the page before it lets go of what is chosen", async () => {
-  const server = await open("stage");
-  const over = document.createElement("div");
-  over.setAttribute("role", "tooltip");
-  document.body.append(over);
-  fireEvent.keyDown(document.body, { key: "Escape" });
-  await pass();
-  expect(server.services.addresses.current()).toContain("at=stage");
-  over.remove();
-  fireEvent.keyDown(document.body, { key: "Escape" });
-  await pass();
-  expect(server.services.addresses.current()).not.toContain("at=");
 });

@@ -24,22 +24,22 @@ import {
   Written,
 } from "./inspector.tsx";
 import {
+  Answers,
   Callout,
   CalloutLink,
   Chip,
   InfoNote,
   Overline,
   RowEnd,
-  RuleCard,
   Stats,
   Step,
-  WayArrow,
-  WayCard,
+  WayRow,
   WorkerCard,
 } from "./inspector-parts.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
 const nothing = () => {};
+const POINTED = { onPoint: nothing, onPick: nothing };
 
 const Panel = (props: {
   readonly on: string;
@@ -313,26 +313,14 @@ const INSPECTOR_STATES: readonly BenchState[] = [
     ),
   },
   {
-    name: "a transition, its ends and its place",
+    name: "the ways of a stage, and what a person can answer",
     draw: () => (
       <>
-        <WayCard
-          label="Transition start"
-          tile={<StageTile icon="triage" hue="triage" small />}
-          name="triage"
-          where="in work"
-          count="9 tasks"
-          onPick={nothing}
-        />
-        <WayArrow />
-        <WayCard
-          label="Transition end"
-          tile={<StageTile icon="end" hue="ok" small />}
-          name={UNBROKEN}
-        />
-        <RuleCard label="Transition rule" rule={LONG} note="As it is written" />
-        <Step number={1} name="triage → end" note={LONG} onPick={nothing} />
-        <Step number={2} name="triage → spec" current onPick={nothing} />
+        <Answers title="A person decides" answers={["approve", UNBROKEN]} />
+        <WayRow icon="on" name="Spec" note="Always" {...POINTED} />
+        <WayRow icon="ahead" name={UNBROKEN} note={LONG} {...POINTED} />
+        <WayRow icon="return" name="Triage" note={LONG} {...POINTED} />
+        <Step number={1} name="Triage → End" note={LONG} onPick={nothing} />
       </>
     ),
   },

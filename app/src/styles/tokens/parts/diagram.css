@@ -1,0 +1,24 @@
+/* Layer 3, for one part: what `kit/diagram.css` alone uses. The page's layout counts with these. */
+:root {
+  /* Around the drawing: the switch stands over it and the size under it, so neither covers it. */
+  --ofs-pad-diagram: 60px 12px;
+  /* One line of a name, and the strip that says a person decides. */
+  --ofs-size-diagram-line: 18px;
+  --ofs-size-diagram-strip: 34px;
+  --ofs-size-diagram-head: 38px;
+  /* Around the lines of a scope's name: one line with it is as high as the head. */
+  --ofs-pad-diagram-head: 10px 0;
+  --ofs-size-diagram-tile: 26px;
+  --ofs-pad-diagram-face: 0 10px;
+  --ofs-pad-diagram-strip: 0 12px;
+  --ofs-gap-diagram-face: 9px;
+  --ofs-gap-diagram-mark: 4px;
+  --ofs-size-diagram-mark-icon: 14px;
+  /* A switch of the drawing is smaller than one of a form. */
+  --ofs-pad-diagram-switch: 6px 12px;
+  /* The lines: of the path, beside it, and of one that is pointed at. */
+  --ofs-size-diagram-path: 2px;
+  --ofs-size-diagram-side: 1.25px;
+  --ofs-size-diagram-pointed: 3.5px;
+  --ofs-diagram-dash: 4 4;
+}

@@ -1,87 +1,239 @@
 /**
- * From the map of a factory to what is drawn and listed: the boxes, cards and lines of the
- * diagram, the icon of each stage, and the words for how many and where.
+ * From the map of a factory to what is drawn and listed: the cards and lines of the diagram with
+ * what is chosen, the lists of stages and of gates, and the words for how many and where.
  */
-import type {
-  DiagramCard,
-  DiagramLine,
-  DiagramNode,
-} from "../../kit/diagram.tsx";
-import type { Drawing, DrawnEdge, DrawnNode } from "./layout/geometry.ts";
-import { stageId } from "./layout/layout.ts";
-import { type Look, lookOf } from "./looks.ts";
-import type { BlueprintData, LiveData } from "./reads.ts";
+import type { DiagramLine, DiagramNode } from "../../kit/diagram.tsx";
 import { stageName } from "../../kit/stage-words.ts";
-
-const WHAT = {
-  start: "Start",
-  end: "End",
-  stage: "Stage",
-  gate: "Gate",
-  scope: "Scope",
-} as const;
+import type { DrawnLine, Drawing, DrawnNode } from "./layout/geometry.ts";
+import { countsOf, type Route, type ScopeRead } from "./layout/routes.ts";
+import { END, type Look, lookOfGate, lookOfStage, START } from "./looks.ts";
+import type { BlueprintData, GateData, LiveData, StageData } from "./reads.ts";
 
 export const plural = (count: number, one: string, more = `${one}s`) =>
   `${count.toLocaleString("en-US")} ${count === 1 ? one : more}`;
 
-/** The tasks that stand at `stage` now, as a mark and as words. */
-export function markOf(stage: string, live: LiveData | undefined) {
-  const here = live?.positions.filter((p) => p.stage === stage) ?? [];
-  if (here.length === 0) return undefined;
-  const waiting = here.filter((p) => p.status === "waiting_gate").length;
-  const words =
-    waiting > 0
-      ? `${plural(here.length, "task")} here, ${waiting} waiting on a person`
-      : `${plural(here.length, "task")} here`;
-  return { mark: waiting > 0 ? ("warn" as const) : ("run" as const), words };
+export const stageId = (stage: string) => `stage:${stage}`;
+export const gateId = (stage: string, gate: string) => `gate:${stage}/${gate}`;
+
+export const labelOf = (stage: StageData) =>
+  stage.displayName ?? stageName(stage.name);
+
+/** What each scope of the blueprint reads as, by its name (`layout/routes.ts`). */
+export type Reads = ReadonlyMap<string, ScopeRead>;
+
+/** What is chosen: a stage, by itself or by one of its gates; the start or the end. */
+export type Chosen =
+  | {
+      readonly kind: "stage";
+      readonly id: string;
+      readonly stage: StageData;
+      readonly gate?: GateData | undefined;
+    }
+  | { readonly kind: "start" | "end"; readonly id: string };
+
+/**
+ * What an address names, when it is there. A route has no panel of its own: an address of one, as
+ * the page gave before, chooses the stage it leaves.
+ */
+export function chosenOf(
+  { stages, scopes }: BlueprintData,
+  at: string | undefined,
+): Chosen | undefined {
+  if (at === undefined) return undefined;
+  if (at === "start:root" || at === "end:root")
+    return { kind: at === "end:root" ? "end" : "start", id: at };
+  for (const stage of stages) {
+    const id = stageId(stage.name);
+    if (at === id) return { kind: "stage", id, stage };
+    const gate = stage.gates.find((g) => at === gateId(stage.name, g.name));
+    if (gate !== undefined) return { kind: "stage", id, stage, gate };
+  }
+  const leaves = stages.find((stage) =>
+    at.startsWith(`${stage.scope}:${stage.name}:`),
+  );
+  if (leaves !== undefined)
+    return { kind: "stage", id: stageId(leaves.name), stage: leaves };
+  return scopes.some((scope) => at.startsWith(`${scope.name}:start:`))
+    ? { kind: "start", id: "start:root" }
+    : undefined;
 }
 
-/** The scopes a thing is in, from its own outwards. */
-function scopesAround(scope: string, blueprint: BlueprintData): string[] {
-  const holder = blueprint.stages.find((s) => s.name === scope);
+/** The scopes that hold a stage, from its own outwards, without the blueprint itself. */
+export function scopesAround(
+  { stages }: BlueprintData,
+  stage: StageData,
+): string[] {
+  const holder = stages.find((one) => one.name === stage.scope);
   return holder === undefined
-    ? [scope]
-    : [scope, ...scopesAround(holder.scope, blueprint)];
+    ? []
+    : [holder.name, ...scopesAround({ stages, scopes: [] }, holder)];
 }
 
-const arrow = (edge: DrawnEdge) =>
-  `${stageName(edge.source)} → ${stageName(edge.target)}`;
+/** The scopes that stay closed while `chosen` is chosen: it is drawn, so those around it are open. */
+export function closedBeside(
+  blueprint: BlueprintData,
+  folded: ReadonlySet<string>,
+  chosen: Chosen | undefined,
+): ReadonlySet<string> {
+  const around =
+    chosen?.kind === "stage" ? scopesAround(blueprint, chosen.stage) : [];
+  return new Set([...folded].filter((name) => !around.includes(name)));
+}
 
-/** What a transition is called: where it comes from and where it leads. */
-export const transitionName = arrow;
+/** The routes that leave what is chosen. */
+const leaving = (reads: Reads, chosen: Chosen | undefined): Route[] =>
+  [...reads.values()]
+    .flatMap((read) => read.routes)
+    .filter((route) =>
+      chosen?.kind === "stage"
+        ? route.source === chosen.stage.name &&
+          route.scope === chosen.stage.scope
+        : chosen?.kind === "start" &&
+          route.source === "start" &&
+          route.scope === "root",
+    );
 
-/** The same by identifiers, as the factory's file has them: the title of the name. */
-export const transitionKnown = (edge: DrawnEdge) =>
-  `${edge.source} → ${edge.target}`;
+/** How many tasks stand at some stages now: under way, and waiting on a person. */
+export function nowAt(stages: ReadonlySet<string>, live: LiveData | undefined) {
+  const here = live?.positions.filter((one) => stages.has(one.stage)) ?? [];
+  const waiting = here.filter((one) => one.status === "waiting_gate").length;
+  return { running: here.length - waiting, waiting };
+}
 
-export interface DiagramParts {
-  readonly cards: DiagramCard[];
+/** A stage with all it holds. */
+function within({ stages }: BlueprintData, name: string): Set<string> {
+  const all = new Set([name]);
+  // The set grows while it is read.
+  for (const held of all)
+    for (const stage of stages) if (stage.scope === held) all.add(stage.name);
+  return all;
+}
+
+export interface View {
+  readonly live?: LiveData | undefined;
+  readonly chosen?: Chosen | undefined;
+  /** Every route is drawn, not only the path and the detours. */
+  readonly all?: boolean;
+  /** The route that is pointed at in the panel. */
+  readonly pointed?: string | undefined;
+  /** The names of the checkpoints at each stage, by its id (`checkpoints.ts`). */
+  readonly checkpoints?: ReadonlyMap<string, readonly string[]>;
+}
+
+function nodeOf(
+  node: DrawnNode,
+  blueprint: BlueprintData,
+  reads: Reads,
+  { live, checkpoints }: View,
+  near: ReadonlySet<string>,
+): DiagramNode {
+  const place = {
+    id: node.id,
+    x: node.x,
+    y: node.y,
+    w: node.w,
+    h: node.h,
+    name: node.name,
+    near: near.has(node.id),
+  };
+  const stage = blueprint.stages.find((one) => one.name === node.stage);
+  if (stage === undefined)
+    return {
+      ...place,
+      ...(node.kind === "end" ? END : START),
+      drawn: "pill",
+      what: node.name.join(" "),
+    };
+  const scope = stage.kind === "scope";
+  const held = blueprint.scopes.find((one) => one.name === stage.name);
+  return {
+    ...place,
+    ...lookOfStage(stage),
+    drawn: node.open ? "box" : "card",
+    what: scope ? "Scope" : "Stage",
+    known: stage.name,
+    small: node.small,
+    inset: node.inset,
+    marksUnder: node.marksUnder,
+    note:
+      scope && !node.open
+        ? plural(held?.stages.length ?? 0, "stage")
+        : undefined,
+    decides: stage.gates.some((gate) => gate.picksRoute === true),
+    ...countsOf(reads.get(stage.scope), stage.name),
+    // What an open scope holds says it itself.
+    ...nowAt(
+      node.open ? new Set([stage.name]) : within(blueprint, stage.name),
+      live,
+    ),
+    next: node.next,
+    checkpoints: checkpoints?.get(node.id),
+    open: scope ? node.open : undefined,
+  };
+}
+
+/** The lines to draw, each as strong as what is chosen and pointed at has it. */
+function linesOf(
+  lines: readonly DrawnLine[],
+  own: ReadonlySet<string>,
+  { all = false, pointed, chosen }: View,
+): DiagramLine[] {
+  const stateOf = (line: DrawnLine): DiagramLine["state"] => {
+    if (pointed !== undefined && line.routes.includes(pointed))
+      return "pointed";
+    if (line.routes.some((route) => own.has(route))) return "strong";
+    return chosen === undefined ? undefined : "quiet";
+  };
+  const rank = { quiet: 0, strong: 1, pointed: 2 } as const;
+  return (
+    lines
+      .map(({ id, points, look, dashed, ...line }) => ({
+        id,
+        points,
+        look: look === "path" ? ("path" as const) : ("side" as const),
+        dashed,
+        state: stateOf({ id, points, look, dashed, ...line }),
+        shown: look !== "other" || all,
+      }))
+      .filter(
+        ({ shown, state }) =>
+          shown || state === "strong" || state === "pointed",
+      )
+      .map(({ shown: _shown, ...line }) => line)
+      // Lines share a part of their way: the stronger one is on top there.
+      .toSorted((a, b) => rank[a.state ?? "quiet"] - rank[b.state ?? "quiet"])
+  );
+}
+
+/** What the kit's diagram draws. */
+interface Parts {
   readonly nodes: DiagramNode[];
   readonly lines: DiagramLine[];
 }
 
-const placeOf = ({ id, x, y, w, h }: DrawnNode) => ({ id, x, y, w, h });
-
-function cardOf(
-  node: DrawnNode,
+export function diagramOf(
   blueprint: BlueprintData,
-  active: boolean,
-  way: Way | undefined,
-): DiagramCard {
-  const scope = blueprint.scopes.find((s) => s.name === node.stage);
+  reads: Reads,
+  drawing: Drawing,
+  view: View = {},
+): Parts {
+  const routes = leaving(reads, view.chosen);
+  const near = new Set(
+    routes
+      .filter((route) => route.source !== route.target)
+      .map((route) =>
+        route.target === "end" ? `end:${route.scope}` : stageId(route.target),
+      ),
+  );
   return {
-    ...placeOf(node),
-    name: node.label,
-    known: node.stage,
-    what: WHAT.scope,
-    note: `· ${plural(scope?.stages.length ?? 0, "nested stage")}`,
-    foot: scope === undefined ? "" : `Orchestrated by ${scope.worker}`,
-    active,
-    faded: way !== undefined && !active,
+    nodes: drawing.nodes.map((node) =>
+      nodeOf(node, blueprint, reads, view, near),
+    ),
+    lines: linesOf(drawing.lines, new Set(routes.map((r) => r.id)), view),
   };
 }
 
-/** How many tasks entered a stage, short enough for its box. */
+/** How many tasks entered a stage, short enough for a row. */
 export function tasksText(tasks: number): string {
   if (tasks < 1000) return plural(tasks, "task");
   const thousands = tasks / 1000;
@@ -94,185 +246,73 @@ function tasksAt(live: LiveData, stage: string): number | undefined {
   return counts === undefined ? 0 : counts.tasks;
 }
 
-/** The second line of the blueprint's own Start: who orchestrates the whole. */
-function noteOf(node: DrawnNode, blueprint: BlueprintData): string | undefined {
-  if (node.kind !== "start" || node.scope !== "root") return undefined;
-  const root = blueprint.scopes.find((s) => s.name === "root");
-  return root === undefined ? undefined : `Orchestrated by ${root.worker}`;
-}
-
-function boxOf(
-  node: DrawnNode,
-  blueprint: BlueprintData,
-  live: LiveData | undefined,
-  way: Way | undefined,
-): DiagramNode {
-  const counted = node.kind === "stage";
-  const terminal = node.kind === "start" || node.kind === "end";
-  const stage = node.stage ?? "";
-  const at = counted ? markOf(stage, live) : undefined;
-  const tasks =
-    counted && live !== undefined ? tasksAt(live, stage) : undefined;
-  return {
-    ...placeOf(node),
-    name: node.label,
-    known: counted ? node.stage : undefined,
-    what: WHAT[node.kind],
-    ...lookOf(node, blueprint),
-    drawn: node.kind === "gate" ? "pill" : "box",
-    note: noteOf(node, blueprint),
-    where:
-      terminal && node.scope !== "root"
-        ? `in ${stageName(node.scope)}`
-        : undefined,
-    counted,
-    count: tasks === undefined ? undefined : tasksText(tasks),
-    mark: at?.mark,
-    markWords: at?.words,
-    faded: way !== undefined && !way.nodes.has(node.id),
-  };
-}
-
-const lineOf = (edge: DrawnEdge, way: Way | undefined): DiagramLine => ({
-  id: edge.id,
-  name:
-    edge.kind === "link"
-      ? `${stageName(edge.source)} opens its gate ${edge.target}`
-      : arrow(edge),
-  known:
-    edge.kind === "link"
-      ? `${edge.source} opens its gate ${edge.target}`
-      : transitionKnown(edge),
-  points: edge.points,
-  fixed: edge.kind === "link",
-  lit: way?.lines.has(edge.id) === true,
-  faded: way !== undefined && !way.lines.has(edge.id),
-});
-
-/** The way of a chosen transition: its line, the gates it passes, and the two boxes it joins. */
-interface Way {
-  readonly nodes: ReadonlySet<string>;
-  readonly lines: ReadonlySet<string>;
-}
-
-function wayOf(
-  drawing: Drawing,
-  selected: string | undefined,
-): Way | undefined {
-  const chosen = drawing.edges.find(
-    (e) => e.id === selected && e.kind === "transition",
-  );
-  if (chosen === undefined) return undefined;
-  const nodes = new Set([chosen.from, chosen.to]);
-  const lines = new Set([chosen.id]);
-  // Back from the last gate to the stage that opens it: the line passes through each.
-  let at = chosen.from;
-  for (;;) {
-    const link = drawing.edges.find((e) => e.kind === "link" && e.to === at);
-    if (link === undefined) break;
-    lines.add(link.id);
-    nodes.add(link.from);
-    at = link.from;
-  }
-  return { nodes, lines };
-}
-
-/** `checkpoints` has the names of those at each box or card, by its id (`checkpoints.ts`). */
-export function diagramOf(
-  blueprint: BlueprintData,
-  drawing: Drawing,
-  live: LiveData | undefined,
-  selected: string | undefined,
-  checkpoints?: ReadonlyMap<string, readonly string[]>,
-): DiagramParts {
-  const chosen =
-    drawing.nodes.find((n) => n.id === selected) ??
-    drawing.edges.find((e) => e.id === selected);
-  const around = new Set(scopesAround(chosen?.scope ?? "", blueprint));
-  const way = wayOf(drawing, selected);
-  const drawn = drawing.nodes;
-  const cards = drawn
-    .filter((node) => node.kind === "scope")
-    .map((node) => ({
-      ...cardOf(
-        node,
-        blueprint,
-        node.id === selected || around.has(node.stage ?? ""),
-        way,
-      ),
-      checkpoints: checkpoints?.get(node.id),
-    }));
-  // The keyboard goes from box to box as a task does: from the top down, and in a row from the left.
-  const nodes = drawn
-    .filter((node) => node.kind !== "scope")
-    .map((node) => ({
-      ...boxOf(node, blueprint, live, way),
-      checkpoints: checkpoints?.get(node.id),
-    }))
-    .toSorted((a, b) => a.y - b.y || a.x - b.x);
-  return {
-    cards,
-    nodes,
-    lines: drawing.edges.map((edge) => lineOf(edge, way)),
-  };
-}
-
-export interface ListedRow {
+interface ListedRow {
   readonly id: string;
   readonly name: string;
   /** The identifier of a stage, whose name is another. */
-  readonly known?: string | undefined;
+  readonly known: string;
   readonly look: Look;
   readonly depth: number;
   /** It holds stages: choosing it leads into them. */
   readonly leads: boolean;
-  /** How many tasks entered it, once that is known; a start and an end have none. */
+  /** How many tasks entered it, once that is known. */
   readonly count?: string | undefined;
   readonly mark?: "run" | "warn" | undefined;
 }
 
+export interface ListedGroup {
+  readonly title: "Path" | "Detours" | "Other starts";
+  readonly rows: readonly ListedRow[];
+}
+
 /**
- * The stages in the order a task meets them, what a scope holds after it and set in, with the
- * start and the end of each scope. A gate is not a stage: the gates have a list of their own.
+ * The stages of a scope as the drawing has them: the path, the detours, the other starts. What a
+ * scope holds comes after it and is set in.
  */
 export function listed(
   blueprint: BlueprintData,
-  drawing: Drawing,
+  reads: Reads,
   live?: LiveData | undefined,
-): ListedRow[] {
-  const byId = new Map(drawing.nodes.map((n) => [n.id, n]));
-  const rows: ListedRow[] = [];
-  const push = (node: DrawnNode | undefined, depth: number) => {
-    if (node === undefined) return;
-    const counted = node.kind === "stage" && live !== undefined;
-    const tasks = counted ? tasksAt(live, node.stage ?? "") : undefined;
-    rows.push({
-      id: node.id,
-      name: node.label,
-      known: node.stage,
-      look: lookOf(node, blueprint),
+  scope = "root",
+): ListedGroup[] {
+  const rowsOf = (name: string, depth: number): ListedRow[] => {
+    const stage = blueprint.stages.find((one) => one.name === name);
+    if (stage === undefined) return [];
+    const leads = stage.kind === "scope";
+    const tasks = leads || live === undefined ? undefined : tasksAt(live, name);
+    const { running, waiting } = nowAt(new Set([name]), live);
+    const here = running > 0 ? "run" : undefined;
+    const row: ListedRow = {
+      id: stageId(name),
+      name: labelOf(stage),
+      known: name,
+      look: lookOfStage(stage),
       depth,
-      leads: node.kind === "scope",
+      leads,
       count: tasks === undefined ? undefined : tasksText(tasks),
-      mark:
-        node.kind === "stage"
-          ? markOf(node.stage ?? "", live)?.mark
-          : undefined,
-    });
+      mark: waiting > 0 ? "warn" : here,
+    };
+    return [row, ...(leads ? inScope(name, depth + 1) : [])];
   };
-  const walk = (scopeName: string, depth: number) => {
-    const scope = blueprint.scopes.find((s) => s.name === scopeName);
-    push(byId.get(`start:${scopeName}`), depth);
-    for (const name of scope?.stages ?? []) {
-      const stage = blueprint.stages.find((s) => s.name === name);
-      if (stage === undefined) continue;
-      push(byId.get(stageId(name)), depth);
-      if (stage.kind === "scope") walk(name, depth + 1);
-    }
-    push(byId.get(`end:${scopeName}`), depth);
+  const groupsIn = (name: string, depth: number): ListedGroup[] => {
+    const read = reads.get(name);
+    if (read === undefined) return [];
+    const group = (title: ListedGroup["title"], names: readonly string[]) =>
+      names.length === 0
+        ? []
+        : [{ title, rows: names.flatMap((one) => rowsOf(one, depth)) }];
+    return [
+      ...group("Path", read.path),
+      ...group(
+        "Detours",
+        read.detours.map((detour) => detour.stage),
+      ),
+      ...group("Other starts", read.starts),
+    ];
   };
-  walk("root", 0);
-  return rows;
+  const inScope = (name: string, depth: number): ListedRow[] =>
+    groupsIn(name, depth).flatMap((group) => group.rows);
+  return groupsIn(scope, 0);
 }
 
 export interface GateRow {
@@ -292,27 +332,15 @@ export function gatesOf(
 ): GateRow[] {
   return blueprint.stages.flatMap((stage) =>
     stage.gates.map((gate) => ({
-      id: `gate:${stage.name}/${gate.name}`,
+      id: gateId(stage.name, gate.name),
       name: gate.name,
       stage: stage.name,
       scope: stage.scope,
-      look: lookOf(
-        {
-          kind: "gate",
-          stage: stage.name,
-          gate: gate.name,
-        },
-        blueprint,
-      ),
+      look: lookOfGate(gate),
       waiting:
         stage.gates.length === 1
-          ? (live?.positions.filter(
-              (p) => p.stage === stage.name && p.status === "waiting_gate",
-            ).length ?? 0)
+          ? nowAt(new Set([stage.name]), live).waiting
           : 0,
     })),
   );
 }
-
-export const transitionsOf = (drawing: Drawing) =>
-  drawing.edges.filter((edge) => edge.kind === "transition");

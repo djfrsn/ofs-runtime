@@ -84,6 +84,11 @@ const PATHS = {
   transition: "M14 2L2 7l4.5 2zM14 2L9 14 6.5 9",
   worker:
     "M3.5 6h9v6.5h-9zM8 6V3.5M8 3.3h.01M6 9h.01M10 9h.01M1.5 8.5v2M14.5 8.5v2",
+  // The routes of a stage: on, ahead past others, and back; and what is spread, drawn together.
+  on: "M3.33 8h9.34M8.67 4l4 4-4 4",
+  ahead: "M4 4.67 7.33 8 4 11.33M8.67 4.67 12 8l-3.33 3.33",
+  return: "M6 9.33 2.67 6 6 2.67M2.67 6h7a3.67 3.67 0 0 1 0 7.33H7.33",
+  gather: "M4.67 2.67 8 6l3.33-3.33M4.67 13.33 8 10l3.33 3.33",
   map: "M2 4l4-1.5 4 1.5 4-1.5V12l-4 1.5L6 12l-4 1.5zM6 2.5V12M10 4v9.5",
   code: "M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5",
   pointer: "M3.5 2.5l9 4-3.8 1.4-1.4 3.8z",
@@ -151,22 +156,3 @@ export function Icon(props: {
     </svg>
   );
 }
-
-/** An icon at a place in a drawing: inside an `svg`, where a size in CSS would not place it. */
-export const IconAt = (props: {
-  readonly name: IconName;
-  readonly x: number;
-  readonly y: number;
-}) => (
-  <svg
-    className="kit-icon"
-    x={props.x}
-    y={props.y}
-    width="16"
-    height="16"
-    viewBox="0 0 16 16"
-    aria-hidden="true"
-  >
-    <path d={PATHS[props.name]} />
-  </svg>
-);

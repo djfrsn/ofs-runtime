@@ -1,5 +1,5 @@
 /**
- * What the panels of the Blueprint share: the rows of transitions, a prompt as it reads and as it
+ * What the panels of the Blueprint share: the routes of a stage, a prompt as it reads and as it
  * was written, the tasks at a place, the views under the panel's tabs, and what is wrong with the
  * factory's files or missing on this machine.
  */
@@ -10,15 +10,15 @@ import { Command } from "../../kit/command.tsx";
 import { InPlace } from "../../kit/data-state.tsx";
 import { agoText } from "../../kit/format.ts";
 import { Finding, PanelNote, PickRow, Written } from "../../kit/inspector.tsx";
-import { Step } from "../../kit/inspector-parts.tsx";
+import { Part, Step, WayRow } from "../../kit/inspector-parts.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { titledOf } from "../../data/title.ts";
 import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import type { CheckpointsData } from "./checkpoints.ts";
-import type { Drawing, DrawnEdge } from "./layout/geometry.ts";
-import { transitionKnown, transitionName } from "./model.ts";
+import type { Route } from "./layout/routes.ts";
+import { type Reads, stageId } from "./model.ts";
 import {
   type BlueprintData,
   type DiagnosticData,
@@ -32,14 +32,15 @@ import { stageName } from "../../kit/stage-words.ts";
 export interface PaneProps {
   readonly map: FactoryMapData;
   readonly blueprint: BlueprintData;
-  readonly drawing: Drawing;
+  readonly reads: Reads;
   /** Absent until it is read, and when it cannot be. */
   readonly live: LiveData | undefined;
   readonly liveFailed: boolean;
   /** What the factory's file says of checkpoints; nothing where it names none. */
   readonly checkpoints: CheckpointsData | null | undefined;
-  readonly selected: string | undefined;
   readonly onSelect: (id: string | undefined) => void;
+  /** A route is pointed at, or none any more: the drawing shows its line. */
+  readonly onPoint: (route: string | undefined) => void;
   readonly onClose: () => void;
 }
 
@@ -57,40 +58,96 @@ const STATUS = new Map(
 
 const statusWord = (status: string) => STATUS.get(status) ?? status;
 
-/**
- * The rows of some transitions. Numbered, they are the ways out of one stage in the order they
- * are tried in, each with its rule; the one that is shown says so.
- */
-export function TransitionRows(props: {
-  readonly edges: readonly DrawnEdge[];
-  readonly viewing?: string;
-  readonly numbered?: boolean;
-  readonly onSelect: PaneProps["onSelect"];
-}) {
-  const { edges, viewing, numbered = false, onSelect } = props;
-  if (edges.length === 0) return <PanelNote>None.</PanelNote>;
-  return edges.map((edge, at) =>
-    numbered ? (
-      <Step
-        key={edge.id}
-        number={at + 1}
-        name={transitionName(edge)}
-        known={transitionKnown(edge)}
-        note={edge.when ?? "No condition."}
-        current={edge.id === viewing}
-        onPick={() => onSelect(edge.id)}
-      />
-    ) : (
-      <PickRow
-        key={edge.id}
-        icon="transition"
-        name={transitionName(edge)}
-        known={transitionKnown(edge)}
-        note={edge.when}
-        onPick={() => onSelect(edge.id)}
-      />
-    ),
+/** One end of a route: what it is called, by its identifier too, and what choosing it chooses. */
+function endOf(
+  route: Route,
+  end: "source" | "target",
+  blueprint: BlueprintData,
+) {
+  const name = route[end];
+  const nested = route.scope !== "root";
+  if (name === "start" || name === "end") {
+    const word = name === "start" ? "Start" : "End";
+    return {
+      name: nested ? `${word} of ${stageName(route.scope)}` : word,
+      known: name,
+      id: nested ? stageId(route.scope) : `${name}:root`,
+    };
+  }
+  const stage = blueprint.stages.find((one) => one.name === name);
+  return {
+    name: stage?.displayName ?? stageName(name),
+    known: name,
+    id: stageId(name),
+  };
+}
+
+/** When a route is taken, in words: every route says something. */
+function whenOf(route: Route, among: readonly Route[]): string {
+  if (route.when !== undefined) return route.when;
+  const alone = among.every(
+    (other) => other === route || other.source !== route.source,
   );
+  return alone ? "Always" : "When no other holds";
+}
+
+const iconOf = ({ back, role }: Route) => {
+  if (back) return "return" as const;
+  return role === "other" ? ("ahead" as const) : ("on" as const);
+};
+
+/** A list of routes under its label, each with the stage at its other end and its condition. */
+export function Ways(
+  props: Pick<PaneProps, "blueprint" | "reads" | "onSelect" | "onPoint"> & {
+    readonly title: "Goes on to" | "Goes back to" | "Comes from";
+    readonly routes: readonly Route[];
+  },
+) {
+  const { title, routes, blueprint, reads, onSelect, onPoint } = props;
+  if (routes.length === 0) return null;
+  const from = title === "Comes from";
+  return (
+    <Part label={title}>
+      {routes.map((route) => {
+        const end = endOf(route, from ? "source" : "target", blueprint);
+        const itself = route.source === route.target;
+        return (
+          <WayRow
+            key={route.id}
+            icon={from ? "on" : iconOf(route)}
+            name={itself ? `${end.name}, again` : end.name}
+            known={end.known}
+            note={whenOf(route, reads.get(route.scope)?.routes ?? [])}
+            onPoint={(on) => onPoint(on ? route.id : undefined)}
+            onPick={() => onSelect(end.id)}
+          />
+        );
+      })}
+    </Part>
+  );
+}
+
+/** The ways out of one stage in the order they are tried in, each with its rule. */
+export function Priority(
+  props: Pick<PaneProps, "blueprint" | "reads" | "onSelect"> & {
+    readonly routes: readonly Route[];
+  },
+) {
+  const { routes, blueprint, reads, onSelect } = props;
+  if (routes.length === 0) return <PanelNote>None.</PanelNote>;
+  return routes.map((route, at) => {
+    const end = endOf(route, "target", blueprint);
+    return (
+      <Step
+        key={route.id}
+        number={at + 1}
+        name={end.name}
+        known={end.known}
+        note={whenOf(route, reads.get(route.scope)?.routes ?? [])}
+        onPick={() => onSelect(end.id)}
+      />
+    );
+  });
 }
 
 export const Prose = (props: { readonly text: string | undefined }) =>

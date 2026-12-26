@@ -4,7 +4,7 @@
  */
 import type { BlueprintCheckpointsResponse } from "../../../../src/ui/server/api/checkpoint-types.ts";
 
-/** One at a gate, one at a stage, two at one stage, and one where the scope ends. */
+/** One after a gate, one at a stage, two at one stage, and one where the scope ends. */
 export const BLUEPRINT_CHECKPOINTS: BlueprintCheckpointsResponse = {
   checkpoints: [
     {
