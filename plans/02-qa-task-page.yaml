@@ -289,6 +289,7 @@ groups:
     title: The branch button in New task
     after:
     - X-agent-branch
+    done: true
   - key: X-experimental
     title: One switch hides scorers, benchmarks and self-improvement
   - key: X-hover-card
