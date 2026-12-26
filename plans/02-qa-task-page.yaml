@@ -206,6 +206,10 @@ groups:
     after:
     - X-walk-tests
     done: true
+  - key: X-release-version
+    title: A release steps the version a build says
+    after:
+    - X-releases
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:
