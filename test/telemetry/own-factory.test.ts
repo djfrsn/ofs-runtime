@@ -80,6 +80,7 @@ describe("a task of factory/", () => {
       "review",
       "pages_changed",
       "deliver",
+      "ship_facts",
       "ship",
       "land",
     ]);

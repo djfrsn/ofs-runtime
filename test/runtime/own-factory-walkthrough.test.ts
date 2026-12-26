@@ -162,6 +162,7 @@ describe.concurrent("the walkthrough stages of factory/", () => {
       "pages_changed",
       "walkthrough",
       "deliver",
+      "ship_facts",
       "ship",
     ]);
     expect(t.turns).toEqual(["implement", "review", "deliver", "ship"]);
@@ -214,6 +215,7 @@ describe.concurrent("the walkthrough stages of factory/", () => {
       "review",
       "pages_changed",
       "deliver",
+      "ship_facts",
       "ship",
     ]);
     expect(t.turns).toEqual(["implement", "review", "deliver", "ship"]);

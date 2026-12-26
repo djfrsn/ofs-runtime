@@ -354,10 +354,9 @@ describe.concurrent.each(KINDS)("a blocked implementer in $name", (kind) => {
       "deliver",
       ...(kind === OWN ? ["ship"] : []),
     ];
-    // One stage of this factory has no turn.
-    expect(s.entered().filter((name) => name !== "pages_changed")).toEqual(
-      stages,
-    );
+    // Two stages of this factory have no turn.
+    const silent = new Set<string | undefined>(["pages_changed", "ship_facts"]);
+    expect(s.entered().filter((name) => !silent.has(name))).toEqual(stages);
     expect(s.turns().map((t) => t.what)).toEqual(
       stages.map((stage) => `stage ${stage}`),
     );

@@ -380,7 +380,8 @@ repository was changed through its own factory while the page was built;
 [`docs/dogfood.md`](docs/dogfood.md) says how it runs, and the
 [history](docs/history/dogfood-2026-12.md) has the tasks, with the costs and what went wrong. A
 task of that factory ([`factory/`](factory/factory.yaml)) implements, has the diff reviewed on
-another model, lets the runtime open the **pull request**, and then waits at its `ship` gate:
+another model, lets the runtime open the **pull request**, and then waits at its `ship` gate,
+unless the change is one that [lands without an answer](docs/delivery.md#what-lands-without-an-answer):
 after `ship` the runtime checks the change on main's newest commit and pushes it, and `rework`
 sends the task back and updates the same pull request. The
 gate decides whether to open from the base the runtime's own log holds, so a task cannot steer

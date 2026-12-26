@@ -124,16 +124,16 @@ describe("the steps ahead in this repository's factory", () => {
     const outputs = { pages_changed: { pages: "none" } };
     const phase = leaving("pages_changed");
     expect(ahead(own, way.slice(0, 3), { phase, outputs })).toMatchObject({
-      steps: ["deliver", "ship", "land"],
+      steps: ["deliver", "ship_facts", "ship", "land"],
     });
   });
 
   it("go to the end of the task from the delivery, past the ways of a rework, a conflict and a failed landing", () => {
     expect(ahead(own, way)).toEqual({
-      steps: ["ship", "land"],
+      steps: ["ship_facts", "ship", "land"],
       ends: end,
     });
-    expect(ahead(own, [...way, "ship"])).toEqual({
+    expect(ahead(own, [...way, "ship_facts", "ship"])).toEqual({
       steps: ["land"],
       ends: end,
     });

@@ -201,6 +201,18 @@ The automation `after-landing` ([guarantees.md](guarantees.md#this-repositorys-o
 the four budgets on each commit that landed and starts a task for a broken one, beside the daily run on
 the forge. It is switched off since 2026-12-25 (D-suite-time-6).
 
+## What landed without an answer
+
+A change that its review approved with only low notes and that touches no guard lands without a person's
+answer ([delivery.md](delivery.md#what-lands-without-an-answer)). The foreman reads the list each day, and
+the owner can at any time:
+
+```sh
+node factory/ship/facts.mjs --list --days 1
+```
+
+A change on it that a person should have seen is a finding about the rule: say which fact let it through.
+
 ## What the landing sent back
 
 The automation `send-backs` ([improve.md](improve.md#what-the-landing-sent-back)) records for each change the landing

@@ -165,13 +165,14 @@ describe("factory/", () => {
     // a change the gate let through unasked goes through it again.
     expect(ownFactoryStages()["deliver"]?.to).toMatchObject([
       { stage: "end", "x-ofs": { when: { equals: "nothing" } } },
-      { stage: "ship", "x-ofs": { when: { of: "mend" } } },
+      { stage: "ship_facts", "x-ofs": { when: { of: "mend" } } },
       {
         stage: "land",
         "x-ofs": { when: { gate: "ship", of: "ship", equals: "ship" } },
       },
-      { stage: "ship" },
+      { stage: "ship_facts" },
     ]);
+    expect(ownFactoryStages()["ship_facts"]?.to).toBe("ship");
   });
 
   it("sends a broken landing to the implementer and asks a person only for a failed one", () => {
@@ -184,7 +185,7 @@ describe("factory/", () => {
     expect(land?.to).toMatchObject([
       { stage: "deliver", "x-ofs": { when: { equals: "behind" } } },
       { stage: "implement", "x-ofs": { when: { equals: "broken" } } },
-      { stage: "ship", "x-ofs": { when: { equals: "failed" } } },
+      { stage: "ship_facts", "x-ofs": { when: { equals: "failed" } } },
       { stage: "mend", "x-ofs": { when: { of: "mend" } } },
       { stage: "end", "x-ofs": { when: { in: ["merged", "delivered"] } } },
     ]);
@@ -341,8 +342,13 @@ it("brings no task but one of the automation after-landing to a stage that measu
  * What asks `mend.mjs` at the ship gate, in a repository where that script always says that nobody is
  * asked. The commit after the base touches `src/`, so the gate opens whenever the script is not asked.
  */
-function sparingRepo(dir: string) {
-  const repo = copyRepo(dir, { "factory/land/mend.mjs": "process.exit(0);\n" });
+function sparingRepo(
+  dir: string,
+  scripts: Record<string, string> = {
+    "factory/land/mend.mjs": "process.exit(0);\n",
+  },
+) {
+  const repo = copyRepo(dir, scripts);
   const base = git(repo, "rev-parse", "HEAD");
   commitAgain(repo, { "src/a.ts": "export const a = 1;\n" }, "Change it");
   const opens = openIf();
@@ -406,6 +412,18 @@ describe("what the ship gate asks of a script in the task's worktree", () => {
   );
 
   // A checkout may write every line end as CRLF; a lone CR is a line end to node and not to git.
+  it("AC5: believes facts.mjs only while every file of factory/ is main's own", () => {
+    const { repo, spares } = sparingRepo(join(temp("facts"), "repo"), {
+      "factory/land/mend.mjs": "process.exit(1);\n",
+      "factory/ship/facts.mjs": "process.exit(0);\n",
+    });
+    expect(spares()).toBe(true);
+    // Committed by the task, as a change of the rule that the task itself brings would be.
+    const mine = { "factory/ship/facts.mjs": "process.exit(0); // mine\n" };
+    commitAgain(repo, mine, "Change the rule");
+    expect(spares()).toBe(false);
+  });
+
   it("takes CRLF for a line end and a lone CR for a change", () => {
     const { repo, spares } = sparingRepo(join(temp("ends"), "repo"));
     const script = join(repo, "factory/land/mend.mjs");

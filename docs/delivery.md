@@ -1288,15 +1288,16 @@ mean that the work is done. Like the landing this is no setting of the runtime: 
 [`factory/`](../factory/factory.yaml), the scripts in `factory/land/` and the workflow
 `.github/workflows/ci.yml`.
 
-| Moment                      | Fires                                                                                         | On a failure                                                                                     |
-| --------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| the task starts             | setup                                                                                         | the task fails with the reason                                                                   |
-| the implementer's turn ends | the fast check: format, types, lint and the pinned type findings, in seconds and with no test | the implementer gets the output in the same conversation                                         |
-| the fast check passes       | the review, by another agent, which reads the change and runs no tests                        | the implementer gets the findings                                                                |
-| the review approves         | main is merged in, the fast check runs on the two together, and the pull request is written   | a conflict, or two changes that do not compile together, goes to the implementer                 |
-| the change is accepted      | the whole gate once, on main with all that waits                                              | [the change that breaks it](#when-several-changes-wait) goes to its implementer, the others land |
-| merged                      | Linux, Windows and the whole browser suite, on main's newest commit                           | once more; then a repair, or the change comes out                                                |
-| all three green             | the commit is recorded as tested                                                              |                                                                                                  |
+| Moment                                            | Fires                                                                                         | On a failure                                                                                     |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| the task starts                                   | setup                                                                                         | the task fails with the reason                                                                   |
+| the implementer's turn ends                       | the fast check: format, types, lint and the pinned type findings, in seconds and with no test | the implementer gets the output in the same conversation                                         |
+| the fast check passes                             | the review, by another agent, which reads the change and runs no tests                        | the implementer gets the findings                                                                |
+| the review approves                               | main is merged in, the fast check runs on the two together, and the pull request is written   | a conflict, or two changes that do not compile together, goes to the implementer                 |
+| the pull request is written                       | the `ship` gate, unless the change [lands without an answer](#what-lands-without-an-answer)   | the implementer gets the person's note                                                           |
+| the change is accepted, or nobody has to be asked | the whole gate once, on main with all that waits                                              | [the change that breaks it](#when-several-changes-wait) goes to its implementer, the others land |
+| merged                                            | Linux, Windows and the whole browser suite, on main's newest commit                           | once more; then a repair, or the change comes out                                                |
+| all three green                                   | the commit is recorded as tested                                                              |                                                                                                  |
 
 - **No test runs after a turn.** Only the fast check does (`npm run check:fast:root` and
   `check:fast:app`, side by side): what takes seconds and would else fail at the landing, where it
@@ -1319,6 +1320,59 @@ mean that the work is done. Like the landing this is no setting of the runtime: 
 
 **To go back**, revert the commit that brought this section, with `git revert`. It is one commit, and
 no setting of the forge was changed for it.
+
+### What lands without an answer
+
+The `ship` gate asks a person about a change, with three exceptions. Two are older: a change of the control
+room and the documents alone, and [the revert of a landing](#when-the-target-branch-is-red). The third
+is a change that its review approved and that touches no guard, when **all** of these facts hold
+(D-ship-unasked-1):
+
+| Fact | It holds when |
+| --- | --- |
+| `review` | the last review approved, its reviewer ran on another model than the implementer, and what is delivered is the reviewed commit, with nothing added but the runtime's own merge of main |
+| `findings` | that review has no finding above `low`, and none of the category `security` |
+| `criteria` | that review records every acceptance criterion as met |
+| `guards` | no changed file is a guard: the factory, the quality gate, the scripts, the workflows, packages, lock files and configurations of the checks, the documents of the rules, the code of permissions, secrets and answers, and a test file of the group `protection` or `data`, before or after the change. The list is at the top of [`facts.mjs`](../factory/ship/facts.mjs) |
+| `tests` | no test file is deleted or moved, and no test gets a `.skip`, `.only`, `.todo`, a retry or a higher time limit |
+| `returns` | the landing never sent the task back, nor did an answer `rework` at the `ship` gate, nobody accepted it at a visit limit, and no message to it waits for its answer |
+| `starter` | a person, a delegate, a coding agent's session outside any task, or the automation `small-findings` started the task; not another task, another automation, the [queue](queue.md), a proposal or complaints |
+| `size` | at most 40 files changed |
+
+No model is asked. The script [`factory/ship/facts.mjs`](../factory/ship/facts.mjs) reads the task's log
+and git, and what it cannot read does not hold.
+
+- **The stage `ship_facts`** runs it after the delivery and records the facts, the number of findings and
+  the files as its outputs.
+- **The note** then says in its first line below the address which fact did not hold: `Not landed on
+  its review alone: ...`. The check of the note holds it to that.
+- **The gate** runs the script again. It does so only while every file of `factory/` in the task's worktree
+  is main's, so a task that changes the rule is always asked about.
+
+What landed unasked, newest first, each with the facts that held:
+
+```sh
+node factory/ship/facts.mjs --list             # the last 7 days
+node factory/ship/facts.mjs --list --days 30   # or more; --json for a script
+```
+
+It lists what the two older exceptions let through too, and says so. A landing from before the facts were
+recorded is not on it.
+
+**To turn it off**, write `off` for `SHIP_UNASKED` in the stage `ship_facts` of
+[`factory/factory.yaml`](../factory/factory.yaml). A task that runs already keeps the file it started with.
+
+**Where it stops.** The two older exceptions are asked first and look at no fact: a change of nothing but
+the control room and the documents lands unasked also when it touches `docs/security.md`,
+`docs/principles.md` or the control room's own server rules in `src/ui/server`, or weakens or deletes a test under `test/ui`, `test/browser` or `test/numbers`.
+The fact `tests` reads the changed lines of the files under `test/` and of the test files elsewhere. It
+knows the usual ways to write a limit: a number, a product or a name behind the body of a test, and a
+constant whose name is in capitals or sounds like a limit. Other ways get past it, and so does a limit set in a
+file that is no test; in a new file no limit counts as raised. A line that only looks like a skip or a limit
+opens the gate needlessly.
+
+A task that a coding agent's session started outside any task counts as the person's own. The cost: the log
+cannot tell which agent session started it, the person's foreman or another one on this machine.
 
 ### The forge's checks beside the review
 
@@ -2309,9 +2363,10 @@ goes first.
 [line](#when-several-changes-wait) says that it mends the base. No other landing takes the slot until it
 had its turn, or has not looked for `LAND_WAIT_STALE_SECONDS`. It lands alone, never in a batch.
 
-**The `ship` gate** asks about a repair as about any change. It stays closed for one only: exactly the
-revert that `mend` decided on, with nothing else in it (882). Main may have moved since the delivery took
-it in: the landing checks the revert on what is there then. The gate asks
+**The `ship` gate** asks about a repair as about any change, also when its
+[review alone](#what-lands-without-an-answer) would let another change land. Beside one of the control
+room and the documents alone, it stays closed for one only: exactly the revert that `mend` decided on,
+with nothing else in it (882). Main may have moved since the delivery took it in: the landing checks the revert on what is there then. The gate asks
 `mend.mjs unasked main` for that. The script is a file of the task's own worktree, so the gate first
 compares every file under `factory/` there with main's at `OFS_TASK_BASE`: with any difference, a link
 included, it is not asked and the gate opens (883). A revert that changes `factory/` is therefore asked

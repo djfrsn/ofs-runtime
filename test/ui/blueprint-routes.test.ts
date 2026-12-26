@@ -96,6 +96,7 @@ describe("this repository's factory", () => {
       "review",
       "pages_changed",
       "deliver",
+      "ship_facts",
       "ship",
       "land",
     ]);
