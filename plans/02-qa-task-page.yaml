@@ -291,6 +291,9 @@ groups:
     title: A message no turn reads is not counted as delivered
     note: Small findings round 5, 12-26
     done: true
+  - key: X-rework-seen
+    title: A rework answer at the ship gate reaches the reviewer
+    note: Friction found 12-26 on X-repair-once
 - group: core-pages
   title: Every core page
   tasks:
