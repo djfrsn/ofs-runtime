@@ -5,6 +5,7 @@
  */
 import { useMemo } from "react";
 import { queuedFor } from "../../data/doing.ts";
+import { spentText } from "../../kit/format.ts";
 import { FollowWindow } from "../../kit/follow-window.tsx";
 import { NothingYet, RecordBody, SideCard } from "../../kit/record.tsx";
 import {
@@ -15,6 +16,8 @@ import {
 } from "../../kit/stage-list.tsx";
 import { Text } from "../../kit/text.tsx";
 import { useNarrow } from "../dashboard/narrow.ts";
+import { TimeOfStage } from "./elapsed-stage.tsx";
+import type { TaskSpent } from "./elapsed.ts";
 import type { Entry } from "./entry.ts";
 import { isOnItsWay } from "./messages.ts";
 import { isStarting } from "./path.ts";
@@ -53,6 +56,8 @@ interface TimelineProps {
   readonly entries: readonly Entry[];
   readonly now: string;
   readonly stages: ShownStages;
+  /** Where its time went, where the server says it. */
+  readonly spent: TaskSpent | undefined;
 }
 
 /** A command that waits to run again has a card of its own in place of its row. */
@@ -65,6 +70,9 @@ const isHead = (entry: Entry) =>
   (entry.kind === "course" &&
     entry.visit.part === undefined &&
     !isWaiting(entry));
+
+/** The first row of a visit, under which its time stands once it is open. */
+const isStageRow = (entry: Entry) => isHead(entry) || isWaiting(entry);
 
 /** The row after which an opened stage shows what happened: its worker's, which is under its head. */
 const isBeforeOpened = (task: TaskData, n: number, entry: Entry) =>
@@ -135,6 +143,7 @@ function OfVisit(props: ListedProps & { readonly n: number }) {
         newest={newest && !stages.isShut(n)}
         {...(folds && { fold })}
       />
+      {open && isStageRow(entry) && <TimeOfStage task={task} n={n} />}
       {open && isBeforeOpened(task, n, entry) && <Opened task={task} n={n} />}
     </>
   );
@@ -174,7 +183,7 @@ function Rows(
 export function Timeline(
   props: TimelineProps & { readonly views: ReturnType<typeof taskViews> },
 ) {
-  const { task, entries, stages, views } = props;
+  const { task, entries, stages, views, spent } = props;
   const placed = useMemo(
     () => placedOf(entries.filter((entry) => !isOnItsWay(entry))),
     [entries],
@@ -199,7 +208,11 @@ export function Timeline(
         <RecordBody>
           {completed && (
             <StageStrip
-              text={`Completed in ${durationText(task.durationMs)}`}
+              text={`Completed in ${
+                spent === undefined
+                  ? durationText(task.durationMs)
+                  : spentText(spent.seconds)
+              }`}
               facts={tookFacts(task)}
             />
           )}

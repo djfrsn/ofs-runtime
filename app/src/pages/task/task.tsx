@@ -38,6 +38,10 @@ import {
 import { courseRows } from "./course.tsx";
 import { criteriaRows } from "./criteria.tsx";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
+import type { TaskSpent } from "./elapsed.ts";
+import { elapsedQuery } from "./elapsed-reads.ts";
+import { ElapsedTimeline } from "./elapsed-timeline.tsx";
+import { useElapsedView, useSpentAtRead } from "./elapsed-view.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
 import { guaranteeRows } from "./guarantees.tsx";
 import {
@@ -65,7 +69,7 @@ import {
   entriesOf,
   observationRows,
   type Source,
-  visitRows,
+  visitRowsOf,
 } from "./rows.ts";
 import { useShownStages } from "./shown-stages.ts";
 import { Side } from "./side.tsx";
@@ -90,9 +94,10 @@ const sourcesOf = (
   evidence: EvidenceData | null,
   messages: MessagesData,
   checkpoints: TaskCheckpointsData,
+  spent: TaskSpent | undefined,
 ): readonly Source[] => [
   checkpointRows(checkpoints),
-  visitRows,
+  visitRowsOf(spent),
   courseRows(course),
   guaranteeRows,
   criteriaRows(evidence),
@@ -146,21 +151,22 @@ function useEntries(props: {
   readonly evidence: EvidenceData | null;
   readonly messages: MessagesData;
   readonly now: string;
+  readonly spent: TaskSpent | undefined;
 }): readonly Entry[] {
-  const { task, small, course, evidence, messages, now } = props;
+  const { task, small, course, evidence, messages, now, spent } = props;
   const closed = useClosedGates(task);
   const checkpoints = useCheckpoints(task);
   return useMemo(
     () =>
       foldSmall(
         entriesOf(task, now, [
-          ...sourcesOf(course, evidence, messages, checkpoints),
+          ...sourcesOf(course, evidence, messages, checkpoints, spent),
           closedGateRows(closed),
         ]),
         task,
         small,
       ),
-    [task, small, course, evidence, messages, now, closed, checkpoints],
+    [task, small, course, evidence, messages, now, closed, checkpoints, spent],
   );
 }
 
@@ -204,7 +210,8 @@ function Whole(props: {
 }) {
   const { task, blueprint, course, evidence, messages, now, cameAt } = props;
   const small = useSmallSteps(task, blueprint, course);
-  const entries = useEntries({ ...props, small });
+  const spent = useSpentAtRead(task);
+  const entries = useEntries({ ...props, small, spent });
   const views = taskViews(task);
   const shown = useViews(task, evidence, now);
   const isTimeline = shown.value === "Timeline" && shown.inPlace === false;
@@ -212,9 +219,13 @@ function Whole(props: {
     // Drawn at once, so that what is looked for in it is there.
     if (!isTimeline) flushSync(() => shown.onChange("Timeline"));
   };
+  const elapsed = useElapsedView({ shown: isTimeline, show: toTimeline });
   const stages = useShownStages(task, small, shown.link, {
-    shown: isTimeline,
-    show: toTimeline,
+    shown: isTimeline && elapsed.picked === undefined,
+    show: () => {
+      toTimeline();
+      elapsed.leave();
+    },
   });
   const oneColumn = useOneColumn();
   const { delivery } = task;
@@ -240,6 +251,7 @@ function Whole(props: {
           now={now}
           small={small}
           stages={stages}
+          elapsed={elapsed}
         />
       }
     >
@@ -272,16 +284,25 @@ function Whole(props: {
             {
               value: "Timeline",
               label: "Timeline",
-              content: (
-                <Timeline
-                  task={task}
-                  blueprint={blueprint}
-                  entries={entries}
-                  now={now}
-                  stages={stages}
-                  views={views}
-                />
-              ),
+              content:
+                elapsed.picked === undefined ? (
+                  <Timeline
+                    task={task}
+                    blueprint={blueprint}
+                    entries={entries}
+                    now={now}
+                    stages={stages}
+                    views={views}
+                    spent={spent}
+                  />
+                ) : (
+                  <ElapsedTimeline
+                    task={task}
+                    now={now}
+                    view={elapsed}
+                    picked={elapsed.picked}
+                  />
+                ),
             },
             ...shown.more,
           ]}
@@ -352,9 +373,16 @@ function useReads(factory: string, id: string) {
   const checkpoints = useQuery(checkpointsQuery(ask, factory, id));
   const messages = useQuery(messagesQuery(ask, factory, id));
   const ahead = useQuery(stepsAheadQuery(ask, factory, id));
-  const late = [course, evidence, closed, checkpoints, messages, ahead].some(
-    (read) => read.data === undefined && !read.isError,
-  );
+  const elapsed = useQuery(elapsedQuery(ask, factory, id));
+  const late = [
+    course,
+    evidence,
+    closed,
+    checkpoints,
+    messages,
+    ahead,
+    elapsed,
+  ].some((read) => read.data === undefined && !read.isError);
   const waiting =
     task.data === undefined ||
     map.data === undefined ||

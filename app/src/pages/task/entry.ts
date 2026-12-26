@@ -4,7 +4,8 @@ import type { ClosedGateData } from "./closed-gates.tsx";
 import type { LineFact } from "../../kit/line-facts.tsx";
 import type { MessageProps } from "../../kit/message.tsx";
 import type { ShownRisk } from "../../kit/risk-mark.tsx";
-import type { StageEnd, WorkEnd } from "../../kit/stage-list.tsx";
+import type { WorkEnd } from "../../kit/attempt-line.tsx";
+import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { FindingsData } from "./guarantee-reads.ts";
 import type {
@@ -57,6 +58,8 @@ export type Entry =
       readonly facts?: readonly LineFact[];
       /** The task is at work in it: it says what happens now in place of its words. */
       readonly live?: true;
+      /** Its time goes on, and is counted after its words. */
+      readonly counts?: true;
       readonly end: StageEnd;
       /** How risky the change is, on the row of its review. */
       readonly risk?: ShownRisk;

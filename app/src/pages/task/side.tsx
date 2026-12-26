@@ -19,6 +19,7 @@ import {
 import { ActButton, useTaskAct } from "./act.tsx";
 import { acceptCommand } from "./commands.ts";
 import { useCourseFacts } from "./course-facts.tsx";
+import type { ElapsedView } from "./elapsed-view.ts";
 import { guaranteeFacts } from "./guarantees.tsx";
 import { firstStage, isStarting } from "./path.ts";
 import { PathCard } from "./path-card.tsx";
@@ -380,6 +381,7 @@ export function Side(props: {
   readonly now: string;
   readonly small: SmallSteps;
   readonly stages: ShownStages;
+  readonly elapsed: ElapsedView;
 }) {
   const { task, blueprint, now } = props;
   // An address that leads to anything that is opened from the list opens the list.
@@ -425,6 +427,7 @@ export function Side(props: {
         blueprint={blueprint}
         small={props.small}
         stages={props.stages}
+        elapsed={props.elapsed}
       />
     </>
   );

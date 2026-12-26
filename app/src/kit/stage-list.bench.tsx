@@ -1,7 +1,7 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
+import { AttemptLine } from "./attempt-line.tsx";
 import {
-  AttemptLine,
   EventLine,
   GateLine,
   StageList,

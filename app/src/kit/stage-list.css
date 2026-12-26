@@ -534,6 +534,38 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
   line-height: var(--ofs-line-single);
 }
 
+button.ofs-stage-attempt-head {
+  width: 100%;
+  min-height: var(--ofs-size-hit);
+  flex-wrap: wrap;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+
+button.ofs-stage-attempt-head:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+button.ofs-stage-attempt-head:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+button.ofs-stage-attempt-head > .ofs-stage-attempt-words {
+  min-width: var(--ofs-size-stage-attempt-words);
+}
+
+/* The kinds of its time, under its name. */
+.ofs-stage-attempt-kinds {
+  margin: var(--ofs-space-1) 0 0 var(--ofs-size-stage-attempt-indent);
+}
+
 .ofs-stage-attempt-head > .kit-icon {
   width: var(--ofs-size-mark-square);
   height: var(--ofs-size-mark-square);
@@ -594,7 +626,7 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
   font-size: var(--ofs-text-micro-size);
 }
 
-.ofs-stage-attempt > button {
+.ofs-stage-attempt > button[aria-disabled] {
   min-height: var(--ofs-size-hit);
   margin: var(--ofs-space-1) 0 0 var(--ofs-size-stage-attempt-indent);
   padding: 0;
@@ -603,7 +635,7 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
   gap: var(--ofs-space-1);
 }
 
-.ofs-stage-attempt > button > .kit-icon {
+.ofs-stage-attempt > button[aria-disabled] > .kit-icon {
   width: var(--ofs-size-hint-icon);
   height: var(--ofs-size-hint-icon);
 }

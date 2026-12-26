@@ -1,0 +1,507 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/elapsed.css";
+
+/* What a kind of time is drawn with, wherever it is: work solid, waiting patterned, and work that cannot be split in upright lines. */
+[data-time="checks"] {
+  background: var(--ofs-chart-blue);
+}
+
+[data-time="commands"] {
+  background: var(--ofs-chart-orange);
+}
+
+[data-time="thinking"] {
+  background: var(--ofs-heat-4);
+}
+
+[data-time="agent"] {
+  background: var(--ofs-fill-time-agent);
+  box-shadow: var(--ofs-ring-time-agent);
+}
+
+[data-time="machine-wait"] {
+  background: var(--ofs-fill-time-machine);
+  box-shadow: var(--ofs-ring-time-wait);
+}
+
+[data-time="forge-wait"] {
+  background: var(--ofs-fill-time-forge);
+  box-shadow: var(--ofs-ring-time-wait);
+}
+
+[data-time="approval"] {
+  background: var(--ofs-fill-time-approval);
+  box-shadow: var(--ofs-ring-time-approval);
+}
+
+[data-time="setup"] {
+  background: var(--ofs-ink-disabled);
+}
+
+[data-time="rest"] {
+  background: var(--ofs-line-group);
+}
+
+.ofs-time-swatch {
+  width: var(--ofs-size-time-swatch);
+  height: var(--ofs-size-time-swatch-height);
+  flex: none;
+  border-radius: var(--ofs-radius-2xs);
+}
+
+/* One bar, divided by kind: each part as wide as its time. */
+.ofs-time-bar {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: var(--ofs-size-time-bar);
+  gap: var(--ofs-size-time-bar-gap);
+}
+
+.ofs-time-bar > .kit-tooltip-place {
+  display: contents;
+}
+
+.ofs-time-bar > [data-time] {
+  position: relative;
+  min-width: var(--ofs-size-time-bar-gap);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-mark);
+}
+
+.ofs-time-bar > button[data-time] {
+  cursor: pointer;
+  transition: opacity var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+/* A hand hits more than the bar is high. */
+.ofs-time-bar > button[data-time]::after {
+  position: absolute;
+  content: "";
+  inset: var(--ofs-size-time-reach) 0;
+}
+
+.ofs-time-bar > button[data-faded] {
+  opacity: var(--ofs-opacity-time-faded);
+}
+
+.ofs-time-bar > button[data-time]:is(:hover, [data-force="hover"] *) {
+  opacity: 1;
+}
+
+.ofs-time-bar > button[data-time]:focus-visible,
+[data-force="focus"] .ofs-time-bar > button[aria-pressed="true"] {
+  z-index: 1;
+  opacity: 1;
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* The kinds beside each other, each with its time. */
+.ofs-time-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-1) var(--ofs-space-4);
+  line-height: var(--ofs-line-single);
+  list-style: none;
+}
+
+.ofs-time-kinds > li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-space-2);
+  white-space: nowrap;
+}
+
+.ofs-time-kinds b {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+:is(.ofs-time-kinds, .ofs-time-section, .ofs-fall, .ofs-fall-strip) {
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+/* Under the row of a stage that is open: its own bar and its kinds. */
+.ofs-time-stage {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ofs-pad-time-stage);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-time-stage > .ofs-time-bar {
+  height: var(--ofs-size-time-bar-stage);
+}
+
+/* The bar of an attempt beside its name: against the longest attempt of its stage. */
+.ofs-time-attempt {
+  display: flex;
+  min-width: var(--ofs-size-time-attempt-bar);
+  height: var(--ofs-size-time-bar-attempt);
+  flex: 1 1 0;
+}
+
+.ofs-time-attempt > .ofs-time-bar {
+  min-width: var(--ofs-size-time-least);
+  height: 100%;
+  gap: var(--ofs-size-time-least-stretch);
+}
+
+/* The section at the end of a card, over a line from edge to edge. */
+.ofs-time-section {
+  padding: var(--ofs-space-1) var(--ofs-space-4) 0;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  margin: var(--ofs-space-2) calc(-1 * var(--ofs-space-4)) 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-time-line {
+  display: flex;
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--ofs-space-4));
+  min-height: var(--ofs-size-time-row);
+  align-items: center;
+  padding: 0 var(--ofs-space-4);
+  border: 0;
+  margin: 0 calc(-1 * var(--ofs-space-4));
+  background: none;
+  color: inherit;
+  font: inherit;
+  gap: var(--ofs-space-2);
+  text-align: start;
+}
+
+button.ofs-time-line {
+  min-height: var(--ofs-size-hit);
+  cursor: pointer;
+}
+
+button.ofs-time-line:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+button.ofs-time-line[aria-pressed="true"] {
+  background: var(--ofs-accent-wash);
+}
+
+button.ofs-time-line:focus-visible,
+[data-force="focus"] button.ofs-time-line[aria-expanded] {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-time-line > code {
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  overflow-wrap: anywhere;
+}
+
+.ofs-time-line > :last-child {
+  margin-inline-start: auto;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+  white-space: nowrap;
+}
+
+.ofs-time-head {
+  min-height: var(--ofs-size-time-head);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-time-head > b,
+.ofs-time-group > * {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-time-group {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-time-group > :last-child {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-time-arrow {
+  display: inline-flex;
+  width: var(--ofs-size-time-arrow);
+  flex: none;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-time-arrow > .kit-icon {
+  width: var(--ofs-size-time-arrow);
+  height: var(--ofs-size-time-arrow);
+  stroke-width: var(--ofs-size-icon-line);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+[aria-expanded="true"] > .ofs-time-arrow > .kit-icon {
+  rotate: 90deg;
+}
+
+.ofs-time-section > .ofs-time-bar {
+  margin: var(--ofs-space-1) 0 var(--ofs-space-2);
+}
+
+.ofs-time-parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-time-parts > div + div:last-child {
+  padding-top: var(--ofs-space-2);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  margin: 0 calc(-1 * var(--ofs-space-4));
+  padding-inline: var(--ofs-space-4);
+}
+
+/* What is shown on the axis, and what takes it away. */
+.ofs-fall-strip {
+  display: flex;
+  min-height: var(--ofs-size-fall-strip);
+  flex: none;
+  align-items: center;
+  padding: var(--ofs-pad-fall-strip);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-fall-strip:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-fall-strip > b {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-fall-strip > :last-child {
+  margin-inline-start: auto;
+}
+
+/* The stages on one axis, a row for each. */
+.ofs-fall,
+.ofs-fall ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-fall-row {
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ofs-size-fall-row);
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: none;
+  color: var(--ofs-ink-900);
+  column-gap: var(--ofs-space-2);
+  font: var(--ofs-text-secondary);
+  grid-template-columns: var(--ofs-columns-fall);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+}
+
+button.ofs-fall-row {
+  cursor: pointer;
+}
+
+button.ofs-fall-row:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+button.ofs-fall-row:focus-visible,
+[data-force="focus"] button.ofs-fall-row {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-fall-name {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ofs-space-2);
+  grid-column: 2;
+}
+
+.ofs-fall-name > code {
+  min-width: 0;
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  font-weight: var(--ofs-text-label-weight);
+  overflow-wrap: anywhere;
+}
+
+.ofs-fall-name > small {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  white-space: nowrap;
+}
+
+.ofs-fall-mark {
+  display: inline-flex;
+  width: var(--ofs-size-mark-square);
+  height: var(--ofs-size-mark-square);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--ofs-status-ok);
+}
+
+.ofs-fall-mark[data-end="fail"] {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-fall-mark > .kit-icon {
+  width: var(--ofs-size-mark-square);
+  height: var(--ofs-size-mark-square);
+  stroke-width: var(--ofs-size-icon-line);
+}
+
+.ofs-fall-attempts .ofs-fall-name {
+  padding-inline-start: var(--ofs-size-fall-in);
+  color: var(--ofs-ink-700);
+}
+
+.ofs-fall-time {
+  grid-column: 4;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.ofs-fall-track {
+  position: relative;
+  overflow: hidden;
+  height: var(--ofs-size-time-bar-stage);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-muted);
+  grid-column: 3;
+}
+
+.ofs-fall-attempts .ofs-fall-track {
+  height: var(--ofs-size-time-bar-attempt);
+}
+
+.ofs-fall-track > [data-time] {
+  position: absolute;
+  box-sizing: border-box;
+  min-width: var(--ofs-size-time-least-stretch);
+  inset-block: 0;
+}
+
+.ofs-fall-track > [data-mark] {
+  min-width: var(--ofs-size-time-least);
+}
+
+/* The gap in a wait that is drawn shorter than it was. */
+.ofs-fall-cut {
+  position: absolute;
+  width: var(--ofs-size-fall-cut);
+  background: var(--ofs-surface-card);
+  inset-block: 0;
+  transform: skewX(var(--ofs-skew-fall-cut));
+}
+
+.ofs-fall-axis {
+  min-height: var(--ofs-size-fall-axis);
+}
+
+.ofs-fall-ticks {
+  position: relative;
+  height: var(--ofs-space-4);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  grid-column: 3;
+}
+
+.ofs-fall-ticks > span {
+  position: absolute;
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-group);
+  padding-inline-start: var(--ofs-size-fall-tick);
+  white-space: nowrap;
+}
+
+/* The stages that have no row of their own. */
+.ofs-fall-rest > .ofs-fall-name {
+  color: var(--ofs-ink-500);
+  grid-column: 2 / 4;
+}
+
+@container style(--ofs-phone: 1) {
+  .ofs-time-bar > button[data-time]::after {
+    inset-block: var(--ofs-size-time-reach-hand);
+  }
+
+  button.ofs-time-line,
+  .ofs-fall-strip {
+    min-height: var(--ofs-size-time-hand);
+  }
+
+  .ofs-time-stage {
+    padding-inline-start: 0;
+  }
+
+  .ofs-fall-row {
+    padding-block: var(--ofs-space-2);
+    grid-template-columns: var(--ofs-columns-fall-hand);
+    row-gap: var(--ofs-space-1);
+  }
+
+  button.ofs-fall-row {
+    min-height: var(--ofs-size-time-hand);
+  }
+
+  /* The bar under the name, as wide as the row. */
+  .ofs-fall-track,
+  .ofs-fall-ticks {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+
+  .ofs-fall-time {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .ofs-fall-axis {
+    padding-block: 0;
+  }
+
+  .ofs-fall-axis > .ofs-fall-ticks {
+    grid-row: 1;
+  }
+
+  .ofs-fall-ticks > span:nth-child(even) {
+    display: none;
+  }
+
+  .ofs-fall-attempts .ofs-fall-row {
+    padding-inline-start: var(--ofs-space-2);
+  }
+
+  .ofs-fall-attempts .ofs-fall-name {
+    padding-inline-start: 0;
+  }
+}

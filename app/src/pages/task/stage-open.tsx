@@ -1,7 +1,9 @@
 /** The workers of a stage of what happened, and the ways from it to the stage's own page. */
-import { AttemptLine, StageWorkers, WorkedFor } from "../../kit/stage-list.tsx";
+import { AttemptLine } from "../../kit/attempt-line.tsx";
+import { StageWorkers, WorkedFor } from "../../kit/stage-list.tsx";
 import { WorkerRow, WorkersFold } from "../../kit/stage-workers.tsx";
 import { stageName } from "../../kit/stage-words.ts";
+import { useAttemptsSpent } from "./elapsed-stage.tsx";
 import { taskPlaceAddress } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 import type { Entry } from "./rows.ts";
@@ -38,12 +40,31 @@ export function talkOf(task: TaskData, n: number | undefined) {
     : `${to}&conversation=open`;
 }
 
+type WorkersEntry = Extract<Entry, { kind: "workers" }>;
+
+/** A line for each attempt of a visit, with where its time went. */
+function Attempts(props: {
+  readonly entry: WorkersEntry;
+  readonly task: TaskData;
+}) {
+  const { entry, task } = props;
+  const spentOn = useAttemptsSpent(task, entry.n);
+  return entry.attempts.map(({ output, ...attempt }) => (
+    <AttemptLine
+      key={attempt.attempt}
+      {...attempt}
+      {...spentOn(attempt.attempt)}
+      output={output ? "Show output" : undefined}
+    />
+  ));
+}
+
 /**
  * The workers of a visit, right under its stage: a row for each, folded where there are several.
  * Once the stage is opened its attempts follow, where there is more to say of them than how it ended.
  */
 export function Workers(props: {
-  readonly entry: Extract<Entry, { kind: "workers" }>;
+  readonly entry: WorkersEntry;
   readonly task: TaskData;
   readonly open: boolean;
 }) {
@@ -59,14 +80,9 @@ export function Workers(props: {
       ) : (
         rows
       )}
-      {open &&
-        entry.attempts.map(({ output, ...attempt }) => (
-          <AttemptLine
-            key={attempt.attempt}
-            {...attempt}
-            output={output ? "Show output" : undefined}
-          />
-        ))}
+      {open && entry.attempts.length > 0 && (
+        <Attempts entry={entry} task={task} />
+      )}
     </StageWorkers>
   );
 }

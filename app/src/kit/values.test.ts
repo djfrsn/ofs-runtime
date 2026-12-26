@@ -58,6 +58,7 @@ const MEASURED = new Set([
   "diagram-group.tsx",
   "diagram-node.tsx",
   "diagram.tsx",
+  "elapsed.tsx",
   "guarantee-scale.tsx",
   "layout.tsx",
   "long-rows.tsx",
@@ -73,6 +74,7 @@ const MEASURED = new Set([
   "timeline.tsx",
   "trend.tsx",
   "trial-table.tsx",
+  "waterfall.tsx",
   "week-plot.tsx",
 ]);
 

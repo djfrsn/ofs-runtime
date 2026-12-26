@@ -48,10 +48,12 @@ export interface PathStep {
   readonly onPress?: () => void;
   /** What happened at it is open. */
   readonly open?: boolean;
+  /** How long the record was at it, all times together: "1h 24m 12s". */
+  readonly time?: string | undefined;
 }
 
 function Step({ step }: { readonly step: PathStep }) {
-  const { id, name, known, state, note, times = 1, onPress } = step;
+  const { id, name, known, state, note, times = 1, onPress, time } = step;
   const says = (
     <>
       <span className="ofs-path-dot" />
@@ -66,6 +68,12 @@ function Step({ step }: { readonly step: PathStep }) {
       )}
       <span className="kit-spoken">: {PATH_WORDS[state]}</span>
       {note !== undefined && <span className="ofs-path-note">{note}</span>}
+      {time !== undefined && (
+        <>
+          {" "}
+          <span className="ofs-path-time">{time}</span>
+        </>
+      )}
     </>
   );
   return (
@@ -87,45 +95,104 @@ function Step({ step }: { readonly step: PathStep }) {
   );
 }
 
-/** The most stages a path lists before it folds those between its first and its last. */
+/** The most stages a path lists before it folds those that are neither its first nor its current. */
 const MOST_STAGES = 4;
 
-const steps = (all: readonly PathStep[]) =>
-  all.map((step) => <Step key={step.id} step={step} />);
+/** The states of a step the record is past, or has not come to. */
+const ELSEWHERE: ReadonlySet<PathState> = new Set([
+  "done",
+  "ahead",
+  "closed",
+  "preapproved",
+]);
+
+/** A stage with the rows that belong to it. */
+type Stage = readonly PathStep[];
+
+const stagesOf = (all: readonly PathStep[]): readonly Stage[] => {
+  const stages: PathStep[][] = [];
+  for (const step of all) {
+    const last = stages.at(-1);
+    if (step.after === true && last !== undefined) last.push(step);
+    else stages.push([step]);
+  }
+  return stages;
+};
+
+/** Where the record is, or where it ended: of a record that is over, the last stage it was at. */
+function currentOf(stages: readonly Stage[]): number {
+  const here = stages.findLastIndex((stage) =>
+    stage.some(({ state }) => !ELSEWHERE.has(state)),
+  );
+  if (here >= 0) return here;
+  return Math.max(
+    0,
+    stages.findLastIndex(([step]) => step?.state !== "ahead"),
+  );
+}
+
+const steps = (stages: readonly Stage[]) =>
+  stages.flat().map((step) => <Step key={step.id} step={step} />);
+
+/** One line that says how many stages it holds, and opens them in place. */
+function Rest(props: {
+  readonly stages: readonly Stage[];
+  /** What stands with them, as the gates of the stage before; not counted. */
+  readonly with?: Stage;
+  readonly says?: string;
+}) {
+  const { stages, says } = props;
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <li
+      className="ofs-path-rest"
+      // Which steps it folds away, for what looks for the place of one.
+      data-steps={stages
+        .flat()
+        .map((step) => step.id)
+        .join(" ")}
+    >
+      <MoreBetween
+        count={stages.length}
+        what={stages.length === 1 ? "stage" : "stages"}
+        says={says}
+        open={open}
+        controls={id}
+        onPress={() => setOpen(!open)}
+      />
+      <ol id={id} className="ofs-path" hidden={!open}>
+        {open && steps([props.with ?? [], ...stages])}
+      </ol>
+    </li>
+  );
+}
 
 /**
  * The steps of a record in their order, each with where the record stands to it. Of more than four
- * stages the first and the last are listed, and one line between them opens the rest in place:
- * it says how many they are and where the record is.
+ * stages the first and the current one are listed: a line between them says how many there are and
+ * opens them in place, and another does so for those still ahead.
  */
-export function PathList(props: {
-  readonly steps: readonly PathStep[];
-  /** Where the record is, on the line that folds: `at Scoping`. */
-  readonly where?: string | undefined;
-}) {
-  const { steps: all, where } = props;
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const count = all.filter(({ after }) => after !== true).length;
-  const last = all.findLastIndex(({ after }) => after !== true);
-  if (count <= MOST_STAGES) return <ol className="ofs-path">{steps(all)}</ol>;
+export function PathList(props: { readonly steps: readonly PathStep[] }) {
+  const stages = stagesOf(props.steps);
+  if (stages.length <= MOST_STAGES)
+    return <ol className="ofs-path">{steps(stages)}</ol>;
+  const at = currentOf(stages);
+  const [first = []] = stages;
+  const between = stages.slice(1, at);
+  const ahead = stages.slice(at + 1);
+  const folds = between.length > 0;
   return (
     <ol className="ofs-path">
-      {steps(all.slice(0, 1))}
-      <li className="ofs-path-rest">
-        <MoreBetween
-          count={count - 2}
-          what="stages"
-          says={where && `· ${where}`}
-          open={open}
-          controls={id}
-          onPress={() => setOpen(!open)}
-        />
-        <ol id={id} className="ofs-path" hidden={!open}>
-          {open && steps(all.slice(1, last))}
-        </ol>
-      </li>
-      {steps(all.slice(last))}
+      {at > 0 && steps(folds ? [first.slice(0, 1)] : [first])}
+      {folds && <Rest key="between" stages={between} with={first.slice(1)} />}
+      {steps(stages.slice(at, at + 1))}
+      {/* A line that said "1 more" would take the room of the stage itself. */}
+      {ahead.length > 1 ? (
+        <Rest key="ahead" stages={ahead} says="ahead" />
+      ) : (
+        steps(ahead)
+      )}
     </ol>
   );
 }

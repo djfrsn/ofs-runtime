@@ -1,0 +1,65 @@
+/* Layer 3, for one part: what `kit/elapsed.css` alone uses, where a record's time went. */
+:root {
+  --ofs-size-time-bar: 12px;
+  --ofs-size-time-bar-stage: 14px;
+  --ofs-size-time-bar-attempt: 10px;
+  --ofs-size-time-bar-gap: 2px;
+  /* Of a part too short to see: of a whole stage, and of a stretch in one. */
+  --ofs-size-time-least: 3px;
+  --ofs-size-time-least-stretch: 1px;
+  /* How far a part of the bar can be pressed over and under it, and on a phone. */
+  --ofs-size-time-reach: -8px;
+  --ofs-size-time-reach-hand: -16px;
+  --ofs-opacity-time-faded: 0.32;
+  --ofs-size-time-swatch: 14px;
+  --ofs-size-time-swatch-height: 12px;
+  /* The section in its card: its head, and a row of what opens under it. */
+  --ofs-size-time-head: 36px;
+  --ofs-size-time-row: 25px;
+  --ofs-size-time-arrow: 13px;
+  --ofs-size-time-hand: 44px;
+  --ofs-pad-time-kinds: 2px 0 8px;
+  --ofs-pad-time-stage: 2px 0 6px 24px;
+  --ofs-pad-time-attempt-kinds: 4px 0 2px 22px;
+  --ofs-size-time-attempt-bar: 60px;
+  /* The rows on one axis: an arrow, the name, the axis and the time of the row. */
+  --ofs-size-fall-row: 34px;
+  --ofs-size-fall-axis: 26px;
+  --ofs-size-fall-tick: 5px;
+  --ofs-columns-fall: 13px minmax(0, 200px) minmax(0, 1fr) 80px;
+  --ofs-columns-fall-hand: 13px minmax(0, 1fr) auto;
+  --ofs-size-fall-in: 23px;
+  --ofs-pad-fall-strip: 0 4px 0 12px;
+  --ofs-size-fall-strip: 38px;
+  --ofs-size-fall-cut: 8px;
+  --ofs-skew-fall-cut: -20deg;
+  /*
+   * Work is solid and waiting is patterned: stripes, dots, and broad stripes for what waits on a
+   * person. Work of an agent that cannot be split has fine upright lines.
+   */
+  --ofs-fill-time-machine: repeating-linear-gradient(
+    135deg,
+    var(--ofs-ink-400) 0 2px,
+    transparent 2px 5px
+  );
+  --ofs-fill-time-forge:
+    radial-gradient(
+      circle at center,
+      var(--ofs-ink-400) 1.2px,
+      transparent 1.6px
+    )
+    0 0 / 5px 5px;
+  --ofs-fill-time-approval: repeating-linear-gradient(
+    135deg,
+    var(--ofs-status-warn) 0 5px,
+    var(--ofs-status-warn-bg) 5px 9px
+  );
+  --ofs-fill-time-agent: repeating-linear-gradient(
+    90deg,
+    var(--ofs-heat-4) 0 1px,
+    transparent 1px 4px
+  );
+  --ofs-ring-time-wait: inset 0 0 0 1px var(--ofs-ink-400);
+  --ofs-ring-time-approval: inset 0 0 0 1px var(--ofs-line-gate);
+  --ofs-ring-time-agent: inset 0 0 0 1px var(--ofs-heat-4);
+}

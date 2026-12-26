@@ -95,7 +95,6 @@ function PathToOpen({ name }: { readonly name: string }) {
   return (
     <SideCard title={name} to={TASKS}>
       <PathList
-        where="at review"
         steps={[
           at("intake", "done", 2),
           at("plan", "done"),

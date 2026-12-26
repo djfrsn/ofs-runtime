@@ -24,5 +24,7 @@
   /* An attempt of a stage under its workers, and how far what the log says of it stands in. */
   --ofs-pad-stage-attempt: 8px 0 8px 18px;
   --ofs-size-stage-attempt-indent: 22px;
+  /* The room of how an attempt ended, so that the bars of its time begin under each other. */
+  --ofs-size-stage-attempt-words: 100px;
   --ofs-pad-stage-settled: 10px 12px;
 }

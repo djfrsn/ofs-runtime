@@ -68,22 +68,6 @@ export type StageEnd =
 const endIcon = (end: StageEnd): RecordIconName | undefined =>
   end === "done" ? "done" : end === "fail" ? "cross" : undefined;
 
-/** How one worker of a stage, or one attempt, ended. */
-export type WorkEnd = "done" | "fail" | "run" | "paused";
-
-const WORK_ICON = {
-  done: "check",
-  fail: "cross",
-  paused: "power",
-} satisfies Record<Exclude<WorkEnd, "run">, RecordIconName>;
-
-const WorkMark = ({ end }: { readonly end: WorkEnd }) =>
-  end === "run" ? (
-    <span className="ofs-stage-live" />
-  ) : (
-    <RecordIcon name={WORK_ICON[end]} />
-  );
-
 /** What a stage or its worker came to, in words: said beside a mark that is only seen. */
 export const END_WORD = {
   done: "completed",
@@ -288,51 +272,6 @@ export const StageWorkers = (props: {
 }) => (
   <li className="ofs-stage-workers">
     <ul aria-label={props.label}>{props.children}</ul>
-  </li>
-);
-
-/**
- * One attempt of a stage: its number, how it ended and how long it took, and under that what the
- * log says of its end. The way to its output is not built yet.
- */
-export const AttemptLine = (props: {
-  readonly attempt: number;
-  readonly end: WorkEnd;
-  /** How it ended, in two or three words. */
-  readonly words: string;
-  readonly took?: string | undefined;
-  /** A command or an identifier the detail begins with. */
-  readonly code?: string | undefined;
-  readonly detail?: string | undefined;
-  /** What else is known of its end, for the card of the detail. */
-  readonly facts?: readonly LineFact[] | undefined;
-  /** The words of the way to its output; without them it has none. */
-  readonly output?: string | undefined;
-}) => (
-  <li className="ofs-stage-attempt" data-end={props.end}>
-    <div className="ofs-stage-attempt-head">
-      <WorkMark end={props.end} />
-      <b>Attempt {props.attempt}</b>
-      <span className="ofs-stage-attempt-words">{props.words}</span>
-      {props.took !== undefined && (
-        <span className="ofs-stage-attempt-took">{props.took}</span>
-      )}
-    </div>
-    {(props.code !== undefined || props.detail !== undefined) && (
-      <p className="ofs-stage-attempt-detail">
-        {props.code !== undefined && <code>{props.code}</code>}
-        <SaysMore facts={props.facts}>{props.detail}</SaysMore>
-      </p>
-    )}
-    {props.output !== undefined && (
-      <Tooltip text="Not built yet">
-        <button type="button" aria-disabled="true">
-          {props.output}
-          <RecordIcon name="more" />
-          <span className="kit-spoken"> of attempt {props.attempt}</span>
-        </button>
-      </Tooltip>
-    )}
   </li>
 );
 

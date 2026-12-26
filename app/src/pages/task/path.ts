@@ -259,22 +259,3 @@ export function pathOf(task: TaskData, reads: PathReads): TaskStep[] {
     ]),
   ];
 }
-
-const HERE_WORDS = new Map<PathState, string>([
-  ["run", "at"],
-  ["wait", "at"],
-  ["stopped", "at"],
-  ["fail", "failed at"],
-  ["cancelled", "cancelled at"],
-]);
-
-/** Where the task is, for the line that folds its path: `at Scoping`. */
-export function whereOf(
-  task: TaskData,
-  steps: readonly TaskStep[],
-): string | undefined {
-  if (task.status === "completed" || task.status === "queued")
-    return task.status;
-  const here = steps.findLast(({ state }) => HERE_WORDS.has(state));
-  return here && `${HERE_WORDS.get(here.state)} ${here.name}`;
-}

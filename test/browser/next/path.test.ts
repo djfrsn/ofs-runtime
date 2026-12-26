@@ -99,7 +99,7 @@ it.each([
   ["wide", WIDE],
   ["phone", PHONE],
 ] as const)(
-  "more than four stages, %s: one row between the first and the last opens the rest",
+  "more than four stages, %s: one row opens those ahead",
   async (name, size) => {
     await at("path-scoping", size, async (page) => {
       const rest = step(page, /^4 more stages/);
@@ -109,7 +109,7 @@ it.each([
       await rest.click();
       await settled(page);
       expect(await page.locator(".ofs-path-step").count()).toBe(6);
-      // Those it opened stand in line with the first and the last.
+      // Those it opened stand in line with the first and the current one.
       const lefts = await page.evaluate<number[]>(
         "[...document.querySelectorAll('.ofs-path-dot')].map((dot) => dot.getBoundingClientRect().x)",
       );

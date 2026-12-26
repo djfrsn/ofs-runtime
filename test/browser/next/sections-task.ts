@@ -324,6 +324,12 @@ const TASK_SECTION: DrawnSection = {
     "Asked: a finished change, and what is known of it",
     "Asked: a plan, field by field",
     "Asked: an agent's question, with its parts apart",
+    "Elapsed time: waiting on you",
+    "Elapsed time: running",
+    "Elapsed time: completed",
+    "Elapsed time: failed",
+    "Elapsed time: a long approval",
+    "Elapsed time: an older task",
   ],
 };
 

@@ -13,6 +13,7 @@ import { AheadLine } from "./checkpoints.tsx";
 import { closedHow } from "./closed-gates.tsx";
 import { CourseBody } from "./course.tsx";
 import { CriteriaEntry } from "./criteria.tsx";
+import { VisitClock } from "./elapsed-stage.tsx";
 import type { Entry } from "./entry.ts";
 import { Hold } from "./gate.tsx";
 import { GuaranteesEntry } from "./guarantees.tsx";
@@ -87,6 +88,48 @@ function Line(props: {
   }
 }
 
+/** The row of a stage, with the time that goes on after its words. */
+function StageEntry(props: {
+  readonly entry: Extract<Entry, { kind: "stage" }>;
+  readonly task: TaskData;
+  readonly now: string;
+  readonly fold: StageFold | undefined;
+}) {
+  const { entry, task, now, fold } = props;
+  return (
+    <StageSays
+      live={entry.live === true}
+      task={task}
+      now={now}
+      said={{
+        words:
+          entry.counts === true && entry.n !== undefined ? (
+            <>
+              {entry.words} · <VisitClock task={task} n={entry.n} />
+            </>
+          ) : (
+            entry.words
+          ),
+        facts: entry.facts,
+      }}
+    >
+      {(said) => (
+        <StageRow
+          name={entry.name}
+          visit={entry.visit}
+          {...said}
+          end={entry.end}
+          look={stageLook(entry.name, entry.reviewed)}
+          risk={entry.risk}
+          to={threadOf(task, entry.n)}
+          talk={talkOf(task, entry.n)}
+          fold={fold}
+        />
+      )}
+    </StageSays>
+  );
+}
+
 export function Row(props: {
   readonly entry: Entry;
   readonly task: TaskData;
@@ -104,28 +147,7 @@ export function Row(props: {
     case "worked":
       return <Worked entry={entry} task={task} />;
     case "stage":
-      return (
-        <StageSays
-          live={entry.live === true}
-          task={task}
-          now={now}
-          said={{ words: entry.words, facts: entry.facts }}
-        >
-          {(said) => (
-            <StageRow
-              name={entry.name}
-              visit={entry.visit}
-              {...said}
-              end={entry.end}
-              look={stageLook(entry.name, entry.reviewed)}
-              risk={entry.risk}
-              to={threadOf(task, entry.n)}
-              talk={talkOf(task, entry.n)}
-              fold={fold}
-            />
-          )}
-        </StageSays>
-      );
+      return <StageEntry entry={entry} task={task} now={now} fold={fold} />;
     case "workers":
       return <Workers entry={entry} task={task} open={open} />;
     case "criteria":

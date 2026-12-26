@@ -56,6 +56,8 @@ export interface ShownStages {
   readonly at: string | undefined;
   /** A press on a step of the path: opens its visits and goes to the first, or closes them. */
   readonly press: (visits: readonly number[]) => void;
+  /** Opens those visits, where they are not open, and goes to the first. */
+  readonly show: (visits: readonly number[]) => void;
   /** A press on the row of an opened visit, whose step of the path has the id `step`. */
   readonly close: (n: number, step: string) => void;
   /** Of a visit whose row is there whatever is opened: whether a person closed it. */
@@ -98,6 +100,13 @@ export function useShownStages(
   const put = (next: ReadonlySet<number>) =>
     setKept({ link: linked, opened: next });
   const isOpen = (n: number) => timeline.shown && opened.has(n);
+  const show = (visits: readonly number[]) => {
+    timeline.show();
+    // Drawn at once, so that what is gone to is there.
+    flushSync(() => put(new Set([...opened, ...visits])));
+    const place = document.getElementById(visitPlaceId(visits[0] ?? 0));
+    if (place !== null) toStart(place);
+  };
   const without = (n: number) =>
     new Set([...opened].filter((one) => one !== n));
   return {
@@ -109,18 +118,17 @@ export function useShownStages(
         put(new Set([...opened].filter((n) => !visits.includes(n))));
         return;
       }
-      timeline.show();
-      // Drawn at once, so that what is gone to is there.
-      flushSync(() => put(new Set([...opened, ...visits])));
-      const place = document.getElementById(visitPlaceId(visits[0] ?? 0));
-      if (place !== null) toStart(place);
+      show(visits);
     },
+    show,
     close: (n, step) => {
       flushSync(() => put(without(n)));
       // The row that had the focus is gone. Its step may be folded away: then the line that folds it.
       const next =
         document.getElementById(step) ??
-        document.querySelector<HTMLElement>(".ofs-path-rest button");
+        [...document.querySelectorAll<HTMLElement>(".ofs-path-rest")]
+          .find((rest) => rest.dataset["steps"]?.split(" ").includes(step))
+          ?.querySelector("button");
       next?.focus({ preventScroll: true });
     },
     isShut: (n) => shut.has(n),

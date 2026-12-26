@@ -82,12 +82,13 @@ test("a failed task's path ends at the step that failed, which has its own row",
   expect(rows()).toContain("Note change");
 });
 
-test("more than four stages: the first, the last, and one row that says how many more and where, and opens them", async () => {
+test("more than four stages: the first, the current one, and a line for those between and one for those ahead", async () => {
   await open("path-scoping");
-  expect(steps()).toEqual(["Plan: passed", "Deliver: ahead"]);
+  // Nothing is between them here.
+  expect(steps()).toEqual(["Plan: passed", "Scoping: is here"]);
   const rest = step(/^4 more stages/);
   expect(card().querySelector(".ofs-path-rest")?.textContent).toBe(
-    "4 more stages · at Scoping",
+    "4 more stages ahead",
   );
   expect(rest.getAttribute("aria-expanded")).toBe("false");
   await press(rest);
@@ -137,6 +138,22 @@ test("a stage visited twice has both visits opened, and its own row closes one o
   expect(document.activeElement).toBe(implement);
   await press(implement);
   expect(rows().some((row) => row.startsWith("Implement"))).toBe(false);
+});
+
+test("the focus goes to the line that holds the step, where another folds those before", async () => {
+  await open("conflict");
+  await press(step(/more stages? ahead/));
+  await press(step(/^Deliver/));
+  const ahead = step(/^Show fewer/);
+  await press(ahead);
+  const [own] = within(timeline()).getAllByRole("button", {
+    name: /^Deliver/,
+    expanded: true,
+  });
+  if (own === undefined) throw new Error("no row of the opened stage");
+  await press(own);
+  expect(card().querySelectorAll(".ofs-path-rest")).toHaveLength(2);
+  expect(document.activeElement).toBe(ahead);
 });
 
 test("closing the row of a stage whose step is folded away puts the focus on the line that folds it", async () => {

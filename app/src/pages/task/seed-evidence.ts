@@ -11,7 +11,7 @@ const [SHIP_GATE] = WAITING.openGates;
 
 const evidencePath = (id: string) => `/api/task/${id}/evidence`;
 
-const NOTHING: TaskEvidenceResponse = {
+export const NOTHING: TaskEvidenceResponse = {
   criteria: [],
   criteriaFrom: "none",
   plan: null,

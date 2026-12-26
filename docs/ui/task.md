@@ -1148,9 +1148,13 @@ The dot is green for what is passed, a yellow square where the task waits or is
 held, blue where it runs, red where it failed, grey where it was cancelled, and hollow for what is
 ahead.
 
-**Of more than four stages** the first and the last are listed, and one line between them opens the
-rest: "5 more · at Scoping". It says where the task is, or how it ended. Gates and
-checkpoints are not counted.
+**Of more than four stages** the first and the current one are listed, and a line between them says
+how many there are and opens them in place: "7 more". Of a task that is over the current one is the
+last it was at. The stages ahead have a line of their own after it, "3 more ahead"; one alone is
+listed. Gates and checkpoints are not counted.
+
+**The time of a stage** stands at the end of its row, all its visits together, where the server
+[says it](#elapsed-time).
 
 **A press on a step** the task has been at opens its stage in the timeline, every visit of it, and
 scrolls to the first; from another view it goes to the timeline first. A second press closes them.
@@ -1158,6 +1162,46 @@ An earlier stage is off the timeline then; the one the task is in stays, with it
 start; a press on the row of an earlier one closes that visit alone, and the focus goes to the step, or to
 the line that folds it. What was opened is the open page's, and
 is not kept when the page is loaded again. A step the task has not been at is no button.
+
+### Elapsed time
+
+At the end of the card stands where the task's time went, read from `GET /api/task/<id>/elapsed`
+([ui.md](../ui.md#where-a-tasks-time-went)) and measured nowhere else. A server without that read
+gets no Elapsed time and no times of the stages: the page is then as it was before.
+
+- **Closed** it is its name, the total and one bar divided by kind.
+- **Opened** it says when the task started and, once it is over, finished, as a time of day with the
+  date when that was not today. Then each kind with its time under Work and Waiting, the setup, and
+  the longest stage, which a press opens.
+- **The kinds** are Checks, Commands and Thinking; Machine wait, the wait for the forge by its name
+  ("GitHub wait") and Approval; and Setup. The time of an older task that cannot be split is "Agent,
+  not split", under Work. Work is solid and waiting is patterned; only
+  that unsplit time, though it is work, has upright lines, which no wait has.
+- **A press on a stage** closes the section. The opened stage has its own bar and kinds under its
+  row, and each of its attempts a bar, as long as its share of the longest, that opens to its kinds.
+
+**A press on an area**, a part of the bar or a row of the opened list, goes to the timeline, also
+from another view, closes the section and puts a waterfall in the timeline's place: the stages on one
+time axis, that kind in colour and the rest of each stage grey. A row says that kind's time, and the
+rows add up to it. The stages without the kind are one row, "11 other stages". The other areas fade.
+
+The area again, the × or that row brings **all kinds** in colour for all stages, headed "Elapsed
+time". Stages under 2 seconds are one row there. The × of that view goes back to the timeline as it
+was. A stage of several attempts opens to a row for each, and stays open from one view to the next;
+one that a person opened in the timeline is open here too, and one the timeline shows open by itself, as
+the newest, is not.
+
+- **After a retry** of a failed task the attempts of its stage count from 1 again: what has one number
+  is one attempt, on its line and in its row, with the time of both.
+- **Whole seconds that add up**: the seconds of each kind in each attempt are what a running total
+  gains by it, and every other time is a sum of those (`elapsed.ts`). What goes on is counted last,
+  so nothing else changes as it grows.
+- **The axis** (`elapsed-axis.ts`): steps too short to see are drawn together with their true shares,
+  and a very short stage keeps a mark. A wait of more than half an hour that is more than 40% of the
+  time is drawn with a gap in it, in a fixed part of the axis; so is a second one, by what is left.
+
+The parts it brought to the kit are `kit/elapsed.tsx` (the bar, the kinds, the section) and
+`kit/waterfall.tsx` (the rows on one axis and the strip over them).
 
 ### Small steps
 

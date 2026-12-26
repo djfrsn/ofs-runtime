@@ -48,13 +48,13 @@ const lines = () =>
   [...document.querySelectorAll(".ofs-gate-line, .ofs-checkpoint-line")].map(
     (line) => line.textContent,
   );
-/** The steps of the path, with those one line folds opened. */
+/** The steps of the path, with those that are folded opened. */
 const path = () => {
-  const rest = screen.queryByRole("button", {
-    name: /more stages/,
+  const rests = screen.queryAllByRole("button", {
+    name: /more stages?/,
     expanded: false,
   });
-  if (rest !== null) fireEvent.click(rest);
+  for (const rest of rests) fireEvent.click(rest);
   return [...document.querySelectorAll(".ofs-path > li[data-state]")].map(
     (step) => [step.getAttribute("data-state"), step.textContent],
   );

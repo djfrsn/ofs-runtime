@@ -111,7 +111,9 @@ export async function openEarlier(page: Page): Promise<void> {
   const rest = page.locator(".ofs-path-rest button[aria-expanded=false]");
   if ((await line.count()) > 0) await line.press("Enter");
   else {
-    if ((await rest.count()) > 0) await rest.first().press("Enter");
+    // Those between the first and the current one, and those ahead, where one may have run before.
+    for (const fold of (await rest.all()).toReversed())
+      await fold.press("Enter");
     const steps = page.locator("button.ofs-path-step[aria-expanded=false]");
     // From the last: one that is open is no longer among them.
     for (const step of (await steps.all()).toReversed())

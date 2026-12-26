@@ -1,7 +1,7 @@
 /** The steps of a task's path, and which steps are too small to be one. The page: `path-card.test.tsx`. */
 import { expect, test } from "vitest";
 import { NO_COURSE, readCourseAnswer } from "./depth-reads.ts";
-import { pathOf, whereOf } from "./path.ts";
+import { pathOf } from "./path.ts";
 import { readTaskAnswer, type TaskData } from "./reads.ts";
 import { STATES, taskPath } from "./seed.ts";
 import { MAP } from "./seed-map.ts";
@@ -130,8 +130,6 @@ test("a gate has a row once it was asked; one with its stage's name has none, an
   ]);
 });
 
-const where = (task: TaskData) => whereOf(task, pathOf(task, MAP));
-
 const checkpoint = (
   name: string,
   stage: string,
@@ -175,7 +173,6 @@ test("a checkpoint of a stage that holds others stands after the last step in it
     "Review ahead",
     "Deliver ahead",
   ]);
-  expect(whereOf(stopped, steps)).toBe("at built");
   // It is on the path also where nothing says what `build` holds.
   expect(
     words(
@@ -226,21 +223,6 @@ test("a checkpoint of a step that is folded stands after the step it is folded i
     "Review done ×2",
     "Deliver done",
   ]);
-});
-
-test("where the task is, in the words of the line that folds the path", () => {
-  expect(
-    (["running", "held", "failed", "cancelled", "complete"] as const).map(
-      (state) => where(taskOf(state)),
-    ),
-  ).toEqual([
-    "at Implement",
-    "at Unit tests",
-    "failed at Unit tests",
-    "cancelled at Implement",
-    "completed",
-  ]);
-  expect(where(taskOf("waiting"))).toBe("at ship");
 });
 
 test("a command that succeeded at once and made nothing folds into the step before it", () => {

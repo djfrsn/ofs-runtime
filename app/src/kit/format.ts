@@ -75,6 +75,16 @@ export function durationText(ms: number): string {
   return rest === 0 || next === undefined ? head : `${head} ${rest}${next[1]}`;
 }
 
+/** `2h 10m 3s`, `4m 0s`, `22s`: every part, so that times beside each other can be added up. */
+export function spentText(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const rest = `${whole % 60}s`;
+  if (hours > 0) return `${numberText(hours)}h ${minutes}m ${rest}`;
+  return minutes > 0 ? `${minutes}m ${rest}` : rest;
+}
+
 const two = (part: number) => String(part).padStart(2, "0");
 
 /** `18s`, `1m 02s`, `1h 04m`: how long something took; its last part always takes the same room. */

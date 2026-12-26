@@ -1,4 +1,5 @@
 /** The stages of the task's path, beside what happened; the title leads to the whole blueprint. */
+import { spentText } from "../../kit/format.ts";
 import { PathList } from "../../kit/path-list.tsx";
 import { SideCard } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
@@ -7,18 +8,34 @@ import { useStepsAhead } from "./ahead-read.ts";
 import { pathMarksOf } from "./checkpoint-read.ts";
 import { useCheckpoints } from "./checkpoints.tsx";
 import { useClosedGates } from "./closed-gates.tsx";
-import { pathOf, whereOf } from "./path.ts";
+import { ElapsedPart } from "./elapsed-card.tsx";
+import type { TaskSpent } from "./elapsed.ts";
+import { type ElapsedView, useSpent } from "./elapsed-view.ts";
+import { pathOf, type TaskStep } from "./path.ts";
 import type { BlueprintData, TaskData } from "./reads.ts";
 import type { ShownStages } from "./shown-stages.ts";
 import type { SmallSteps } from "./small-steps.ts";
+
+/** How long the visits of a step took together, where the server says it. */
+function secondsAt(
+  { visits }: TaskStep,
+  spent: TaskSpent | undefined,
+): number | undefined {
+  if (spent === undefined || visits.length === 0) return undefined;
+  return spent.visits
+    .filter(({ n }) => n !== undefined && visits.includes(n))
+    .reduce((sum, { seconds }) => sum + seconds, 0);
+}
 
 export function PathCard(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
   readonly small: SmallSteps;
   readonly stages: ShownStages;
+  readonly elapsed: ElapsedView;
 }) {
-  const { task, blueprint, small, stages } = props;
+  const { task, blueprint, small, stages, elapsed } = props;
+  const spent = useSpent(task);
   const steps = pathOf(task, {
     blueprint,
     small,
@@ -26,6 +43,13 @@ export function PathCard(props: {
     closed: useClosedGates(task),
     marks: pathMarksOf(useCheckpoints(task)),
   });
+  const timed = steps.map((step) => ({
+    step,
+    seconds: secondsAt(step, spent),
+  }));
+  const longest = timed.toSorted(
+    (a, b) => (b.seconds ?? 0) - (a.seconds ?? 0),
+  )[0];
   return (
     <SideCard
       title="Stages"
@@ -38,16 +62,38 @@ export function PathCard(props: {
         />
       ) : (
         <PathList
-          where={whereOf(task, steps)}
-          steps={steps.map(({ visits, ...step }) =>
+          steps={timed.map(({ step: { visits, ...step }, seconds }) =>
             visits.length === 0
               ? step
               : {
                   ...step,
+                  time: seconds === undefined ? undefined : spentText(seconds),
                   open: visits.some(stages.isOpen),
-                  onPress: () => stages.press(visits),
+                  onPress: () => {
+                    elapsed.close();
+                    stages.press(visits);
+                  },
                 },
           )}
+        />
+      )}
+      {spent !== undefined && (
+        <ElapsedPart
+          spent={spent}
+          view={elapsed}
+          stages={stages}
+          longest={
+            longest?.seconds === undefined
+              ? undefined
+              : {
+                  stage: longest.step.known ?? longest.step.name,
+                  seconds: longest.seconds,
+                  onPress: () => {
+                    elapsed.close();
+                    stages.show(longest.step.visits);
+                  },
+                }
+          }
         />
       )}
     </SideCard>

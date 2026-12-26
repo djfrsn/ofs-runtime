@@ -7,6 +7,7 @@
 import { nowWords, PAUSED, YOURS } from "../../data/doing.ts";
 import { isPaused, waitOf } from "../../data/under-way.ts";
 import type { LineFact } from "../../kit/line-facts.tsx";
+import { spentText } from "../../kit/format.ts";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import { foldCourse } from "./course-fold.ts";
 import type { AttemptRow, Entry } from "./entry.ts";
@@ -20,6 +21,7 @@ import type {
 export type { Entry } from "./entry.ts";
 import { nearMatchRows } from "./looks-finished.tsx";
 import { stepInRows } from "./stepped-in.tsx";
+import type { TaskSpent, VisitSpent } from "./elapsed.ts";
 import { ago, between, durationText } from "./words.ts";
 
 /** Rows that belong together, with the time they are placed by. */
@@ -51,6 +53,8 @@ interface VisitEnd {
   readonly facts?: readonly LineFact[];
   /** The task is in it: its row says what happens now. */
   readonly live?: true;
+  /** Its time goes on, and stands after the words as the page counts it (`VisitClock`). */
+  readonly counts?: true;
 }
 
 /** A visit the log has no end for, of the stage the task is at: the task's own state says which. */
@@ -58,17 +62,21 @@ function openEnd(
   task: TaskData,
   took: string,
   now: string,
+  counts: boolean,
 ): VisitEnd | undefined {
   if ((task.holds?.length ?? 0) > 0)
-    return { end: "held", words: `Held for ${took}` };
+    return counts
+      ? { end: "held", words: "Held", counts }
+      : { end: "held", words: `Held for ${took}` };
   if (waitOf(task) !== undefined)
     return { end: "run", words: nowWords(task, now).state, live: true };
   switch (task.status) {
-    case "waiting_gate":
-      return {
-        end: "wait",
-        words: `${task.blocked ? YOURS.blocked : YOURS.waiting} · ${took}`,
-      };
+    case "waiting_gate": {
+      const words = task.blocked ? YOURS.blocked : YOURS.waiting;
+      return counts
+        ? { end: "wait", words, counts }
+        : { end: "wait", words: `${words} · ${took}` };
+    }
     case "running":
       return isPaused(task)
         ? { end: "paused", words: PAUSED.word, live: true }
@@ -153,16 +161,36 @@ export const summaryOf = (visit: VisitData) =>
   (visit.attempts ?? []).findLast(({ summary }) => summary !== undefined)
     ?.summary;
 
+/**
+ * How long a visit took: as the times of its parts add up, where the server records them
+ * (`elapsed.ts`), or else from its beginning to its end.
+ */
+const tookOf = (
+  visit: VisitData,
+  end: string,
+  spent: VisitSpent | undefined,
+) =>
+  spent === undefined
+    ? durationText(between(visit.startedAt, end))
+    : spentText(spent.seconds);
+
+/** What became of the visit at that place, from 1. */
+export function endOfVisit(task: TaskData, n: number, now: string): StageEnd {
+  const visit = task.stageVisits[n - 1];
+  return visit === undefined
+    ? "stopped"
+    : visitEnd(task, visit, n === task.stageVisits.length, now).end;
+}
+
 /** A visit says only when it began and ended: how it ended is the task's state, for its last one. */
 function visitEnd(
   task: TaskData,
   visit: VisitData,
   last: boolean,
   now: string,
+  spent?: VisitSpent,
 ): VisitEnd {
-  const took = durationText(
-    between(visit.startedAt, visit.endedAt ?? task.finishedAt ?? now),
-  );
+  const took = tookOf(visit, visit.endedAt ?? task.finishedAt ?? now, spent);
   const here = last && visit.stage === task.stage;
   const tried = visit.attempts?.length ?? 0;
   if (here && task.status === "failed")
@@ -179,62 +207,72 @@ function visitEnd(
     return { end: "done", words: `Completed in ${took}` };
   // The log has no end for it, and the task has moved on or stopped.
   return (
-    (here ? openEnd(task, took, now) : undefined) ?? {
+    (here ? openEnd(task, took, now, spent !== undefined) : undefined) ?? {
       end: "stopped",
       words: "Did not finish",
     }
   );
 }
 
-/** The visits of the task's stages, each with the line over it and its worker under it. */
-export const visitRows: Source = (task, now) =>
-  task.stageVisits.map((visit, at, all) => {
-    const id = `${visit.stage}/${visit.visit}`;
-    const { end, words, facts, live } = visitEnd(
-      task,
-      visit,
-      at === all.length - 1,
-      now,
-    );
-    const entries: Entry[] = [];
-    // A visit the log has no end for ended when the task did.
-    const ended = visit.endedAt ?? task.finishedAt;
-    if (ended !== undefined)
-      entries.push({
-        kind: "worked",
-        id: `worked/${id}`,
-        n: at + 1,
-        text: `Worked for ${durationText(between(visit.startedAt, ended))}`,
-      });
-    entries.push({
-      kind: "stage",
-      id: `stage/${id}`,
-      n: at + 1,
-      name: visit.stage,
-      visit: visit.visit,
-      words,
-      ...(facts && { facts }),
-      ...(live && { live }),
-      end,
-    });
-    if (visit.worker !== undefined) {
-      const attempts = attemptRows(visit, end);
-      entries.push({
-        kind: "workers",
-        id: `workers/${id}`,
-        n: at + 1,
+/**
+ * The visits of the task's stages, each with the line over it and its worker under it; with the
+ * times the server recorded where it does.
+ */
+export const visitRowsOf =
+  (spent: TaskSpent | undefined): Source =>
+  (task, now) =>
+    task.stageVisits.map((visit, at, all) => {
+      const own = spent?.visits.find(({ n }) => n === at + 1);
+      const id = `${visit.stage}/${visit.visit}`;
+      const { end, words, facts, live, counts } = visitEnd(
+        task,
         visit,
-        workers: [
-          {
-            name: visit.worker,
-            end,
-          },
-        ],
-        attempts,
+        at === all.length - 1,
+        now,
+        own,
+      );
+      const entries: Entry[] = [];
+      // A visit the log has no end for ended when the task did.
+      const ended = visit.endedAt ?? task.finishedAt;
+      if (ended !== undefined)
+        entries.push({
+          kind: "worked",
+          id: `worked/${id}`,
+          n: at + 1,
+          text: `Worked for ${tookOf(visit, ended, own)}`,
+        });
+      entries.push({
+        kind: "stage",
+        id: `stage/${id}`,
+        n: at + 1,
+        name: visit.stage,
+        visit: visit.visit,
+        words,
+        ...(facts && { facts }),
+        ...(live && { live }),
+        ...(counts && { counts }),
+        end,
       });
-    }
-    return { at: visit.startedAt, entries };
-  });
+      if (visit.worker !== undefined) {
+        const attempts = attemptRows(visit, end);
+        entries.push({
+          kind: "workers",
+          id: `workers/${id}`,
+          n: at + 1,
+          visit,
+          workers: [
+            {
+              name: visit.worker,
+              end,
+            },
+          ],
+          attempts,
+        });
+      }
+      return { at: visit.startedAt, entries };
+    });
+
+export const visitRows = visitRowsOf(undefined);
 
 /** Who answered a gate, when, and how long it had waited. */
 function answerFacts(gate: AnsweredGateData, now: string): LineFact[] {

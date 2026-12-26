@@ -765,8 +765,9 @@ neither name), the `attempts` of each, and the `stretches` of each attempt: `kin
 ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)), from the same report, so the two
 agree; `agent` is what that table calls `not split`. The stretches leave nothing out and add up to
 the attempt, the visit and the task. While the task has not ended `running` is true, the last
-stretch has no `ms`, and the sums are counted to `now`. No page shows it yet. One that does
-asks again when the live stream names the task; a check that gets its place in the work pool writes no event, so that change is seen
+stretch has no `ms`, and the sums are counted to `now`. The page of the task shows it
+([Elapsed time](ui/task.md#elapsed-time)) and asks again when the live stream names the task or its
+running turn; a check that gets its place in the work pool writes no event, so that change is seen
 at the next read.
 
 ### The one read of the forge
