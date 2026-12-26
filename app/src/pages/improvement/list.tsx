@@ -209,7 +209,7 @@ function Done({ loading, data }: Part) {
   );
 }
 
-/** What repeats in the log, each pattern with how far it is towards a proposal. */
+/** What repeats in the log and in the signals of plugins, each pattern with how far it is towards a proposal. */
 function Next({ loading, data, hold }: Part & { readonly hold: Hold }) {
   const meters = useMemo(
     () => data.patterns.map((pattern) => meterOf(pattern, data.settings)),
@@ -241,9 +241,9 @@ function Next({ loading, data, hold }: Part & { readonly hold: Hold }) {
       <Awaited loading={loading} label="Loading the patterns">
         <div {...hold}>
           <MeterList
-            label="What repeats in this factory's log"
+            label="What repeats in this factory"
             meters={shown}
-            empty="Nothing repeats in this factory's log yet"
+            empty="Nothing repeats in this factory yet"
           />
         </div>
       </Awaited>

@@ -153,6 +153,19 @@ test("the page draws its own title, and the top bar says where it is", async () 
   expect(main()).toContain("11 signals counted in the log");
 });
 
+test("what repeats is of the factory, as a plugin's signals are not in its log", async () => {
+  await open("plugin-signals");
+  const list = screen.getByRole("list", {
+    name: "What repeats in this factory",
+  });
+  expect(list.textContent).toContain("example.pull-requests");
+});
+
+test("a factory where nothing repeats says so, and not of its log alone", async () => {
+  await open("empty");
+  expect(main()).toContain("Nothing repeats in this factory yet");
+});
+
 test("the proposals that wait for a person come first, each with what stands behind it", async () => {
   await open("to-review");
   expect(card("To review").textContent).toContain("2 to review");

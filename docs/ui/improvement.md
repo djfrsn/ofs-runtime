@@ -5,7 +5,8 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 It is [experimental](../ui.md#experimental-features): out of sight until it is switched on in Factory settings, App.
 
 The page of one factory at `/<factory>/improvement`, built to the owner's boards: what waits for an
-answer, what is under way, the loops that look for problems, what is done, and what repeats in the factory's log. A proposal is a task that
+answer, what is under way, the loops that look for problems, what is done, and what repeats in the factory's log and in the
+signals of its plugins. A proposal is a task that
 ends at a gate ([`improve.md`](../improve.md#the-stage-that-proposes)); one that an older version made is a
 record with a change on a branch, and has the page it had. The page reads `GET /api/improve`, for the loops
 `GET /api/factory/<id>/automations` ([`automations.md`](automations.md#what-it-reads)) and, for one
@@ -32,7 +33,7 @@ In the wide column:
 
 Beside them:
 
-- **Next proposals**: each pattern of the log with where it was seen, its kind, a bar of its
+- **Next proposals**: each pattern of the log or of a plugin's signals with where it was seen, its kind, a bar of its
   signals against the threshold, the tasks against theirs, and what follows from it (a candidate
   that Run now starts; nothing to start because a proposal waits; under the threshold). Over the
   rows is the rule that makes a pattern a candidate, under them what was not counted and why:
@@ -132,7 +133,8 @@ and what it is made from. In the wide column:
   out, and the foot says how many ([`improve.md`](../improve.md#judges)).
   Each leads to its event in the timeline of its task. A signal a plugin gave
   ([`improve.md`](../improve.md#signals-of-plugins)) is no event: it leads to its task, its words are
-  marked as from the plugin, by the plugin's id, and the link it gave as evidence stands under them.
+  marked as from the plugin, by the plugin's id, and the link it gave as evidence stands under them. A link
+  the control room does not follow (`//elsewhere`, or no address of the web) is left out, as on a task's timeline.
   A hundred are shown.
 - **Compare on the benchmark**: the command `ofs improve compare`, which is the reader's to
   start, and, once it was run, when each side of each suite was last compared (the times of the
@@ -210,16 +212,16 @@ pixels, and the choices of an answer are 30 high on a track of 38.
 
 Drawn switched off, with the tooltip "Not built yet" or the words "Not built yet":
 
-| Control | Where | What it will do |
-| --- | --- | --- |
-| **Settings** | Beside the title | Change the thresholds and the schedule of the loop |
-| **Start the proposal** | The dialog of Run now | Start it from the page; today the dialog gives the command |
-| **After each landing** | A new loop, When it runs | Look each time a task has landed. Needs: a trigger other than a schedule |
-| **Benchmarks** | What the loop costs | What comparing proposals on the benchmark has cost |
-| **Approve and merge** | An older proposal, under "Your answer" | Merge the change. Needs: a merge by the runtime, with who merged and when in the record |
-| **Merges cleanly** | An older proposal, Checks | Say whether the branch merges. Needs: a trial merge, recorded |
-| **Open the comparison** | An older proposal, Compare on the benchmark | The two sides case by case. Needs: the ids of the two benchmark runs in the proposal's record |
-| **Before and after**, **Open Metrics** | An older proposal that is merged | What was measured before and after the change. Needs: the time or the digest at which the proposal's commit became the factory's definition |
+| Control                                | Where                                       | What it will do                                                                                                                             |
+| -------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Settings**                           | Beside the title                            | Change the thresholds and the schedule of the loop                                                                                          |
+| **Start the proposal**                 | The dialog of Run now                       | Start it from the page; today the dialog gives the command                                                                                  |
+| **After each landing**                 | A new loop, When it runs                    | Look each time a task has landed. Needs: a trigger other than a schedule                                                                    |
+| **Benchmarks**                         | What the loop costs                         | What comparing proposals on the benchmark has cost                                                                                          |
+| **Approve and merge**                  | An older proposal, under "Your answer"      | Merge the change. Needs: a merge by the runtime, with who merged and when in the record                                                     |
+| **Merges cleanly**                     | An older proposal, Checks                   | Say whether the branch merges. Needs: a trial merge, recorded                                                                               |
+| **Open the comparison**                | An older proposal, Compare on the benchmark | The two sides case by case. Needs: the ids of the two benchmark runs in the proposal's record                                               |
+| **Before and after**, **Open Metrics** | An older proposal that is merged            | What was measured before and after the change. Needs: the time or the digest at which the proposal's commit became the factory's definition |
 
 A row of `GET /api/improve` has the field `evidence`,
 `{ signals, tasks }`, how many events and how many different tasks the proposal is made from. It

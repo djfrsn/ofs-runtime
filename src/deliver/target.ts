@@ -215,8 +215,9 @@ const ADDRESS = /^([^\t]*)\t([^\t]*) \((fetch|push)\)$/;
 /** The remotes of a checkout, as one look at them found them. */
 export interface KnownRemotes {
   /**
-   * Their names, as the lines begin. A line break in an address or a tab in a name can put one
-   * there that no remote has: `address` finds none for it.
+   * Their names, as the lines begin. A line break in an address or in the filter of a
+   * partial clone, or a tab in a name, can put one there that no remote has: `address` finds none
+   * for it.
    */
   names: string[];
   /**

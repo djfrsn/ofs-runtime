@@ -13,7 +13,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   RUNNER_ACT_PATH,
   RunnerActed,
@@ -77,6 +77,9 @@ beforeAll(() => {
   // One that does not come up fails the test that awaits it, and no other.
   for (const runner of Object.values(ahead)) runner.catch(() => undefined);
 });
+// Hooks after a file run last registered first, so this is before the homes and the build go: a runner
+// still on its way up in a run of one short test is then a process the cleanup knows and ends.
+afterAll(() => Promise.allSettled(Object.values(ahead)));
 
 describe("the runner, started from the page", BESIDE, () => {
   it("is a process of its own that takes up the queued task, outlives the page's request, and is stopped from a terminal", async () => {

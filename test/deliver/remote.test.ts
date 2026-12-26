@@ -98,7 +98,13 @@ describe("the addresses of the remotes", () => {
     const dir = checkout({ origin: "https://forge.example/a/demo-app.git" });
     git(dir, "config", "remote.origin.promisor", "true");
     git(dir, "config", "remote.origin.partialclonefilter", "blob:none");
-    await expectAsGit(await known(dir), dir, "origin");
+    const remotes = await known(dir);
+    await expectAsGit(remotes, dir, "origin");
+    expect(remotes.asked).toEqual([
+      "remote -v",
+      "remote get-url origin",
+      "remote get-url --push origin",
+    ]);
   });
 
   // Every part of the lines that the configuration sets, with text that looks like another part.
