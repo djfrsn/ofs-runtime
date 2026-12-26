@@ -12,6 +12,8 @@ lanes:
   - X-worker-icons
   - X-stage-page
   - X-opened-stages
+  - X-conversation-results
+  - X-conversation-entries
   - X-page-header
   - X-worker-rows
   - X-status-words
