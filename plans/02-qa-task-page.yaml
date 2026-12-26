@@ -195,6 +195,10 @@ groups:
   - key: X-walk-tests
     title: A page change runs the tests that walk every state and section before it lands
     note: 'Found 12-26: five browser tests broke on main after page changes far from them'
+  - key: X-deploy-runner-person
+    title: A runner that a deploy starts is not marked as the deploying task
+    after:
+    - X-deploys
 - group: qa
   title: 'QA: check work again after it lands'
   tasks:
