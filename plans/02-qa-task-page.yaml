@@ -237,6 +237,9 @@ groups:
   - key: X-send-backs
     title: A loop records what the implementer could have caught, for each send-back and repair
     note: 'Owner 12-26: self-improvement loop with the existing feature, data now'
+  - key: X-build-handover
+    title: A newer build takes over without any task standing still
+    note: 'Owner 12-26: go ahead'
 - group: core-pages
   title: Every core page
   tasks:
