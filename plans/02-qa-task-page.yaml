@@ -198,7 +198,7 @@ groups:
     note: Drawn
   - key: X-blueprint-drawing
     title: 'Blueprint drawing readable at a glance: the normal path first, routes back on their stage, Show all routes, optional groups'
-    note: Owner 12-25. Waits for the designer's drawing; brief sent to the designer
+    note: 'Design approved 12-25: https://claude.ai/artifact/XyZmm7dMDqvgbnRpZvJgWR'
 releases:
 - needs:
   - task-page
