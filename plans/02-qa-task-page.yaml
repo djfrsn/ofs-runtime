@@ -66,7 +66,7 @@ groups:
     title: Elapsed time in the Stages card, and the timeline by kind of time
     after:
     - X-elapsed-times
-    - X-task-fixes
+    - X-page-header
     - X-page-send
     note: Drawn
   - key: X-page-header

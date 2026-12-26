@@ -7,8 +7,10 @@ lanes:
   - X-page-send
   - X-hover-card
   - X-task-fixes
+  - X-page-header
   - X-elapsed-times
   - X-elapsed-page
+  - X-short-tooltips
   - X-page-parity
   - X-earlier-stages
   - X-task-reopen
