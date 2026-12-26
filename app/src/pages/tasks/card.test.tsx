@@ -2,9 +2,14 @@
 /** What the card of a row says while the row has the focus, over the frame's made-up server. */
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { nowWords } from "../../data/doing.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { listOf } from "./model.ts";
+import { readTasks, tasksPath } from "./reads.ts";
+import { FACTORY } from "./seed.ts";
+import { EVERY_MOMENT } from "./seed-doing.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -60,20 +65,25 @@ test("the card of a row names the state of its task, and only what waits on the 
     ["fixing", /^Fixing a failed check 3m browser · attempt 2\/3 .*Opus 5\.6$/],
     ["in-review", /^In review 5m Round 2 +Reviewer · GPT-6\.3 Astra$/],
     ["back", /^Sent back by review 4m 3 points/],
-    ["forge", /^GitHub checks 7m +4\/64 of 6 done *$/],
-    ["forge-again", /^GitHub check rerunning 2m browser-linux 4\/6/],
-    ["land-wait", /^Waiting to land 11m After: Round prices the same way/],
+    ["forge", /^Waiting for GitHub checks 7m +4\/64 of 6 done *$/],
+    ["forge-again", /^Waiting for GitHub checks 2m Rerun: browser-linux 4\/6/],
+    [
+      "land-wait",
+      /^Waiting for landing slot 11m After: Round prices the same way/,
+    ],
     ["landing", /^Landing 3m Checks on newest main *$/],
     ["landed", /^Landed just now Pushed to main *$/],
     ["machine", /^Waiting for local machine 4m Next: browser *$/],
     [
       "limit",
-      /^Usage limit 38m Resumes \d\d:\d\d +Claude Code · weekly limit$/,
+      /^Waiting for usage limit 38m Resumes \d\d:\d\d +Claude Code · weekly limit$/,
     ],
+    ["attempt", /^Waiting for next attempt 6m the shop is closed *$/],
+    ["paused", /^Paused +Runner stopped · resumes from last step *$/],
     ["question", /^Waiting on you 6m May a gift message be longer/],
     ["merge", /^Waiting on you 3m Merge the pull request\? *$/],
     ["held", /^Held +No agent is named/],
-    ["queued", /^Queued 2m *$/],
+    ["queued", /^Queued 2m Waiting for a runner slot *$/],
     ["offline", /^Queued 9m Runner offline *$/],
     ["failed", /^Failed 2h ago browser · 3\/3 attempts *$/],
     ["cancelled", /^Cancelled yesterday The shop has ratings already +sam$/],
@@ -87,6 +97,21 @@ test("the card of a row names the state of its task, and only what waits on the 
   }
   expect(filled).toEqual(["question", "merge"]);
 }, 20_000);
+
+/** How many words a label has. */
+const wordsIn = (text: string) =>
+  text.split(/\s+/).filter((word) => word !== "·").length;
+
+test("AC2, AC3: in every state the line is a label, and the row says the wait in the same words", () => {
+  const data = readTasks(EVERY_MOMENT.get(tasksPath(FACTORY.id)));
+  for (const { task, tab, row } of listOf(data)) {
+    const { state, now } = nowWords(task, data.now);
+    expect(wordsIn(state), state).toBeLessThanOrEqual(6);
+    expect(`${state} ${now ?? ""}`).not.toMatch(/\bit\b|\.$/i);
+    if (row.pill === undefined || tab === "failed") continue;
+    expect(row.pill.word, task.id).toBe(state);
+  }
+});
 
 test("an open card is kept current from the server, in its place", async () => {
   const server = seededServer("tasks/every-moment");

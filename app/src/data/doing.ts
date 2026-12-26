@@ -170,39 +170,37 @@ export function pullCount(pull: NamedPullData | undefined): NowWords["count"] {
 /** Of a task that was running when its runner stopped: the word, and what it means. */
 export const PAUSED = {
   word: "Paused",
-  detail: "The runner is stopped. It goes on from its last saved step.",
+  detail: "Runner stopped · resumes from last step",
 } as const;
 
-/**
- * Whether a task that was running has no runner now. Nothing records it: the server says of each
- * answer whether a runner is there.
- */
-export const isPaused = ({
-  status,
-  holds = [],
-  doing,
-}: Pick<StandingTask, "status" | "holds" | "doing">) =>
-  status === "running" && holds.length === 0 && doing?.kind === "offline";
+const RUNNER_OFFLINE = "Runner offline";
+
+/** What a queued task waits for. */
+export const queuedFor = (runnerIsThere: boolean) =>
+  runnerIsThere ? "Waiting for a runner slot" : RUNNER_OFFLINE;
 
 /**
  * A task that was under way says that it is paused, and not since when; one that is queued says how
  * long it is. One that waits for a time keeps the words of that.
  */
 function offlineWords(task: StandingTask, now: string): NowWords | undefined {
-  const said = {
-    tone: "warn",
-    icon: "offline",
-    now: "Runner offline",
-  } as const;
+  const said = { tone: "warn", icon: "offline" } as const;
   switch (task.status) {
     case "queued":
       return {
         ...said,
         state: "Queued",
         time: lasted(task.statusSince, now),
+        now: queuedFor(false),
       };
     case "running":
-      return { ...said, state: PAUSED.word, detail: PAUSED.detail };
+      return {
+        ...said,
+        state: PAUSED.word,
+        now: PAUSED.detail,
+        // Where the line has the word alone.
+        detail: PAUSED.detail,
+      };
     default:
       return undefined;
   }
@@ -218,6 +216,9 @@ function checksWords({ name, done, of }: DoingOf<"checks">): Said {
   };
 }
 
+/** Of a command that says only that it wants to be run again, or of which nothing else is known. */
+const NEXT_RUN = "Waiting for next attempt";
+
 function commandWords({ note }: DoingOf<"command">, task: StandingTask): Said {
   return note === undefined && task.status !== "waiting_retry"
     ? {
@@ -229,7 +230,7 @@ function commandWords({ note }: DoingOf<"command">, task: StandingTask): Said {
     : {
         tone: "wait",
         icon: "machine",
-        state: "Waiting to run again",
+        state: NEXT_RUN,
         now: note,
       };
 }
@@ -238,17 +239,17 @@ const pullWords = (
   { again }: DoingOf<"pull-checks">,
   { pull }: StandingTask,
 ): Said => ({
-  tone: "run",
+  tone: "wait",
   icon: "forge",
-  state: again === undefined ? "GitHub checks" : "GitHub check rerunning",
-  now: again,
+  state: "Waiting for GitHub checks",
+  now: again && `Rerun: ${again}`,
   count: pullCount(pull),
 });
 
 const landWaitWords = ({ after, note }: DoingOf<"land-wait">): Said => ({
   tone: "wait",
   icon: "land",
-  state: "Waiting to land",
+  state: "Waiting for landing slot",
   now: after === undefined ? note && capital(note) : `After: ${after}`,
 });
 
@@ -260,7 +261,7 @@ function limitWords(
   return {
     tone: "wait",
     icon: "limit",
-    state: "Usage limit",
+    state: "Waiting for usage limit",
     now:
       resetsAt === undefined
         ? retryDueAt && `Tries again ${clock(retryDueAt, now)}`
@@ -269,12 +270,16 @@ function limitWords(
   };
 }
 
-const asks = (question: string | undefined): Said => ({
-  tone: "you",
-  icon: "you",
-  state: "Waiting on you",
-  now: question,
-});
+/** Of a task whose worker asked for the gate it waits at (`blocked`), and of any other that waits on a person. */
+export const YOURS = { blocked: "Blocked", waiting: "Waiting on you" } as const;
+
+const asks = (question?: string, { blocked }: Partial<StandingTask> = {}) =>
+  ({
+    tone: "you",
+    icon: "you",
+    state: blocked ? YOURS.blocked : YOURS.waiting,
+    now: question,
+  }) satisfies Said;
 
 /** The words of a state that lasts since `doing.since`, without how long that is. */
 type Said = Omit<NowWords, "time">;
@@ -312,7 +317,7 @@ function lastingWords(doing: Lasting, task: StandingTask, now: string): Said {
     case "merge":
       return asks("Merge the pull request?");
     case "gate":
-      return asks(doing.question);
+      return asks(doing.question, task);
   }
 }
 
@@ -430,6 +435,9 @@ function personOf(who: Who): NowWords["who"] {
   };
 }
 
+/** Of a task a runner has taken, of which no stage has begun. */
+export const STARTING = "Starting";
+
 /** The state of the task at `now`, a time as the server writes it. */
 export function nowWords(task: StandingTask, now: string): NowWords {
   const ended = endedWords(task, now);
@@ -450,19 +458,32 @@ export function nowWords(task: StandingTask, now: string): NowWords {
   const at = stage && stageName(stage);
   switch (status) {
     case "queued":
-      return { tone: "quiet", icon: "queued", state: "Queued", time };
+      return {
+        tone: "quiet",
+        icon: "queued",
+        state: "Queued",
+        time,
+        now: queuedFor(true),
+      };
     case "waiting_gate":
-      return { tone: "you", icon: "you", state: "Waiting on you", time };
+      return { ...asks(undefined, task), time };
     case "waiting_retry":
       return {
         tone: "wait",
         icon: "machine",
-        state: "Waiting to run again",
+        state: NEXT_RUN,
         time,
         now: waiting && firstLine(waiting),
       };
     case "running":
-      return { tone: "run", icon: "command", state: "Running", time, now: at };
+      return {
+        tone: "run",
+        icon: "command",
+        // No stage of it has begun.
+        state: stage === undefined ? STARTING : "Running",
+        time,
+        now: at,
+      };
     default:
       return { tone: "quiet", icon: "queued", state: status, time, now: at };
   }

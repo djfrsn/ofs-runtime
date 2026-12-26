@@ -145,6 +145,13 @@ const RUNNING: TaskRowView[] = [
     },
     { status: "waiting_retry", retryDueAt: minutesAgo(-228) },
   ),
+  doing(
+    "attempt",
+    "Send the newsletter",
+    { kind: "command", since: minutesAgo(6), note: "the shop is closed" },
+    { status: "waiting_retry", stage: "land" },
+  ),
+  doing("paused", "Count the visits of a page", { kind: "offline" }),
 ];
 
 const OTHERS: TaskRowView[] = [

@@ -12,7 +12,7 @@ import {
 } from "../../kit/activity.tsx";
 import { Switch } from "../../kit/choice.tsx";
 import { Choices } from "../../kit/choices.tsx";
-import { isPaused } from "../../data/doing.ts";
+import { isPaused } from "../../data/under-way.ts";
 import { useServices } from "../../shell/services.ts";
 import { ActivityList } from "./activity-list.tsx";
 import {

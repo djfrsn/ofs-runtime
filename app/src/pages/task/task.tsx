@@ -7,7 +7,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { flushSync } from "react-dom";
-import { isPaused } from "../../data/doing.ts";
+import { PAUSED, queuedFor } from "../../data/doing.ts";
+import { isPaused } from "../../data/under-way.ts";
 import { Command } from "../../kit/command.tsx";
 import { listedName } from "../../data/listed-tasks.ts";
 import { itemWord } from "../../data/start.ts";
@@ -178,14 +179,14 @@ const NoRunner = ({ task }: { readonly task: TaskData }) => (
   <Strip
     {...(isPaused(task)
       ? {
-          label: "The runner is stopped",
-          title: "The runner is stopped.",
-          text: "The task goes on from its last saved step.",
+          label: "Runner stopped",
+          title: PAUSED.word,
+          text: PAUSED.detail,
         }
       : {
-          label: "The runner is offline",
-          title: "The local runner is offline.",
-          text: "Queued tasks start as soon as it is back.",
+          label: queuedFor(false),
+          title: "Queued",
+          text: queuedFor(false),
         })}
     action={<StartRunner look="primary" />}
   />

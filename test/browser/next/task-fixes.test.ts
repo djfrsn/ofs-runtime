@@ -342,7 +342,7 @@ describe("a task whose runner is stopped", () => {
         expect(await page.locator("main").innerText()).not.toContain("Running");
         expect(await moving(page)).toBe(0);
         await page
-          .getByRole("region", { name: "The runner is stopped" })
+          .getByRole("region", { name: "Runner stopped" })
           .getByRole("button", { name: "Start runner" })
           .waitFor();
         await shoot(page, `paused-${name}`);

@@ -330,7 +330,7 @@ test("a review: what it found, its criteria, why it was that reviewer and who el
   // The one that did it is no other candidate.
   await press("Other candidates");
   expect(part("Reviewer").textContent).toMatch(
-    /Other candidates1.*sonnetAnother model than the author's$/,
+    /Other candidates1.*sonnetSame vendor$/,
   );
 });
 

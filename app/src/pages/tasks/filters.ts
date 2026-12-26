@@ -9,6 +9,7 @@ export const TAB_IDS = [
   "all",
   "waiting_gate",
   "running",
+  "waiting",
   "queued",
   "held",
   "completed",
@@ -30,14 +31,14 @@ export const SORTS = [
 
 export type Sort = (typeof SORTS)[number];
 
-/** Who finished the tasks of the tab Complete: all, the factory alone, or a person. */
+/** Who finished the tasks of the tab Completed: all, the factory alone, or a person. */
 export const FINISHERS = ["all", "factory", "hand"] as const;
 
 export type Finisher = (typeof FINISHERS)[number];
 
 export interface Filters {
   readonly tab: TabId;
-  /** Narrows the tab Complete, and is `all` on every other. */
+  /** Narrows the tab Completed, and is `all` on every other. */
   readonly by: Finisher;
   /** The id of a factory, on the list of every factory; empty for all. */
   readonly factory: string;
@@ -62,9 +63,9 @@ export const NO_FILTERS: Filters = {
   sort: "newest",
 };
 
-/** A task that waits to be run again is under way: the old page had a status for it alone. */
+/** The old page had the status of a task that waits to run a step again. */
 const OLD_STATUS: ReadonlyMap<string, TabId> = new Map([
-  ["waiting_retry", "running"],
+  ["waiting_retry", "waiting"],
 ]);
 
 /** A link of the old page that sorted by the time a task finished said `sort=finished` too. */

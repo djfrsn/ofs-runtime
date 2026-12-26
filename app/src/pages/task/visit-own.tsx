@@ -44,9 +44,9 @@ import { durationText } from "./words.ts";
 
 /** How far the reviewer is from who wrote the change; a kind this page does not know is left out. */
 const APART = new Map([
-  ["different-family", "Another company's model than the author's"],
-  ["different-model", "Another model than the author's"],
-  ["same-model-new-session", "The author's own model, in a new session"],
+  ["different-family", "Different vendor"],
+  ["different-model", "Same vendor"],
+  ["same-model-new-session", "Same model · new session"],
 ]);
 
 /** Why it was this one, of several that could have reviewed. */

@@ -7,7 +7,7 @@ import type { Store, TaskRecord } from "../../../exec/store.js";
 import { inRange, type TimeRange } from "../../../numbers/index.js";
 import { taskHolds } from "../../../runtime/records.js";
 import type { FactoryIndex } from "../index-cache.js";
-import { withoutRunner } from "./doing.js";
+import { type Moment, waitOf, withoutRunner } from "./doing.js";
 import type { ListedCounts } from "./overview-counts-types.js";
 import { stepInRow } from "./step-ins.js";
 
@@ -52,8 +52,12 @@ export function listedCounts(
     readonly everHeld: Iterable<string>;
     readonly byHand: ReadonlySet<string>;
   },
-  /** Whether an `ofs start` is there. */
-  runner: () => boolean,
+  /** What happens now, by which a task under way runs or waits. */
+  asked: {
+    readonly index: FactoryIndex;
+    readonly moment: Moment;
+    readonly now: number;
+  },
 ): ListedCounts {
   const held = new Set(
     [...tasks.everHeld].filter((id) => {
@@ -66,21 +70,33 @@ export function listedCounts(
   const idsOf = (status: TaskRecord["status"]) =>
     tasksOf(status).map(({ id }) => id);
   const atGate = idsOf("waiting_gate");
-  const paused = tasksOf("running")
-    .filter((task) => withoutRunner({ store, task, moment: { runner } }))
-    .map(({ id }) => id);
+  const underWay = [...tasksOf("running"), ...tasksOf("waiting_retry")].map(
+    (task) => ({
+      id: task.id,
+      is:
+        task.status === "running" &&
+        withoutRunner({ store, task, moment: asked.moment })
+          ? "paused"
+          : (waitOf({ store, task, ...asked }) ?? "running"),
+    }),
+  );
+  const those = (state: (typeof underWay)[number]["is"]) =>
+    underWay.filter(({ is }) => is === state).map(({ id }) => id);
   const limits = store
     .listTasks({ status: "waiting_retry" })
     .flatMap((task) => limitWaitOf(store, task) ?? [])
     .map((limited) => limitWords(store, limited));
   return {
-    waiting: atGate.filter(
-      (id) => tasks.atOpenGate.has(id) && !tasks.blocked.has(id),
-    ),
+    waiting: [
+      ...atGate.filter(
+        (id) => tasks.atOpenGate.has(id) && !tasks.blocked.has(id),
+      ),
+      ...those("person"),
+    ],
     answered: atGate.filter((id) => !tasks.atOpenGate.has(id)),
-    running: idsOf("running").filter((id) => !paused.includes(id)),
-    paused,
-    retrying: idsOf("waiting_retry"),
+    running: those("running"),
+    paused: those("paused"),
+    retrying: those("step"),
     limits: [...new Set(limits)],
     queued: idsOf("queued").length,
     blocked: atGate.filter((id) => tasks.blocked.has(id)).length,

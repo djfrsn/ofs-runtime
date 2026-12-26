@@ -1,7 +1,8 @@
 // @module-tag ordinary
 /** Each state of a task in words, and that nothing is said that the server does not say. */
 import { expect, test } from "vitest";
-import { isPaused, nowWords } from "./doing.ts";
+import { nowWords } from "./doing.ts";
+import { isPaused } from "./under-way.ts";
 import { Doing, type DoingData, type StandingTask } from "./doing-facts.ts";
 import { timeText } from "../kit/format.ts";
 
@@ -122,15 +123,15 @@ test("the checks of a pull request are counted only where all of them were read"
   const now = { kind: "pull-checks", since: before(420) } as const;
   const four = ["passed", "passed", "passed", "running"];
   expect(doing(now, { pull: checked(four) })).toMatchObject({
-    state: "GitHub checks",
+    state: "Waiting for GitHub checks",
     count: { done: 3, of: 4 },
   });
   expect(doing(now, { pull: checked(four, 2) }).count).toBeUndefined();
   expect(doing(now, { pull: checked([]) }).count).toBeUndefined();
   expect(doing(now).count).toBeUndefined();
   expect(doing({ ...now, again: "browser-linux" })).toMatchObject({
-    state: "GitHub check rerunning",
-    now: "browser-linux",
+    state: "Waiting for GitHub checks",
+    now: "Rerun: browser-linux",
   });
 });
 
@@ -139,7 +140,10 @@ test("on the way to the base branch", () => {
   const pull = checked([]);
   expect(
     doing({ kind: "land-wait", since, after: "Round prices" }),
-  ).toMatchObject({ state: "Waiting to land", now: "After: Round prices" });
+  ).toMatchObject({
+    state: "Waiting for landing slot",
+    now: "After: Round prices",
+  });
   expect(
     doing({ kind: "land-wait", since, note: "in the merge queue" }).now,
   ).toBe("In the merge queue");
@@ -172,7 +176,7 @@ test("what it waits for: the machine, a limit, another run", () => {
   const later = new Date(Date.parse(NOW) + HOUR * 1000).toISOString();
   const at = timeText(later).slice(11, 16);
   expect(doing({ ...limit, resetsAt: later })).toMatchObject({
-    state: "Usage limit",
+    state: "Waiting for usage limit",
     time: "38m",
     now: `Resumes ${at}`,
     who: { text: "Claude Code · weekly limit", adapter: "claude-code" },
@@ -185,7 +189,7 @@ test("what it waits for: the machine, a limit, another run", () => {
     `Resumes ${timeText(days).slice(5, 16)}`,
   );
   expect(doing({ kind: "command", since, note: "the build" })).toMatchObject({
-    state: "Waiting to run again",
+    state: "Waiting for next attempt",
     now: "the build",
   });
   expect(doing({ kind: "command", since })).toMatchObject({
@@ -219,13 +223,14 @@ test("only what waits on the reader is filled, and it has the question", () => {
   ).toMatchObject({ tone: "held", state: "Held", now: "No agent" });
 });
 
-test("queued stands alone, or says that no runner is there", () => {
+test("AC1: a queued task says what it waits for, a slot or a runner", () => {
   const queued = { status: "queued", statusSince: before(120) };
   expect(say(queued)).toEqual({
     tone: "quiet",
     icon: "queued",
     state: "Queued",
     time: "2m",
+    now: "Waiting for a runner slot",
   });
   expect(doing({ kind: "offline" }, queued)).toMatchObject({
     tone: "warn",
@@ -237,8 +242,8 @@ test("queued stands alone, or says that no runner is there", () => {
     tone: "warn",
     icon: "offline",
     state: "Paused",
-    detail: "The runner is stopped. It goes on from its last saved step.",
-    now: "Runner offline",
+    now: "Runner stopped · resumes from last step",
+    detail: "Runner stopped · resumes from last step",
   });
 });
 
@@ -252,7 +257,7 @@ test("without a runner only what was running is paused: what waits or is held ke
   for (const status of ["queued", "waiting_gate", "waiting_retry"])
     expect(isPaused({ status, doing: offline })).toBe(false);
   expect(doing(offline, { status: "waiting_retry" })).toMatchObject({
-    state: "Waiting to run again",
+    state: "Waiting for next attempt",
   });
 });
 
@@ -314,7 +319,7 @@ test("a server that says nothing of the moment, or in a way this page does not k
     now: "Implement",
   });
   expect(say({ status: "waiting_retry", waiting: "the build" })).toMatchObject({
-    state: "Waiting to run again",
+    state: "Waiting for next attempt",
     now: "the build",
   });
   expect(say({ status: "asleep" }).state).toBe("asleep");

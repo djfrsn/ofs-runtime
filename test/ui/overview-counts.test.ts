@@ -206,10 +206,11 @@ describe("the counts of a card and the lists they lead to", () => {
   const ENDED = ["completed", "failed", "cancelled"];
 
   /** The tab of the Tasks page a row is under, by the page's rule (`tabOf`), written out here. */
-  function tabOf({ status, holds, finishedByHand }: TaskRowView): string {
+  function tabOf(row: TaskRowView): string {
+    const { status, holds, finishedByHand } = row;
     if (finishedByHand !== undefined) return "completed";
     if (holds !== undefined && !ENDED.includes(status)) return "held";
-    return status === "waiting_retry" ? "running" : status;
+    return status === "waiting_retry" ? "waiting" : status;
   }
 
   /** The counts of the factory's card, once each was found equal to what its tab lists. */
@@ -229,9 +230,8 @@ describe("the counts of a card and the lists they lead to", () => {
       under("waiting_gate"),
     );
     const { running, paused, retrying } = listed;
-    expect([...running, ...paused, ...retrying].toSorted()).toEqual(
-      under("running"),
-    );
+    expect([...running, ...paused].toSorted()).toEqual(under("running"));
+    expect(retrying.toSorted()).toEqual(under("waiting"));
     expect([listed.queued, listed.held, listed.failed]).toEqual(
       ["queued", "held", "failed"].map((tab) => under(tab).length),
     );

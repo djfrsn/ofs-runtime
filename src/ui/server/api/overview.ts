@@ -39,6 +39,7 @@ import type { LooksFinishedView } from "./near-match-types.js";
 import { tasksThatLookFinished } from "./near-matches.js";
 import { pullOf } from "./named-pulls.js";
 import { needsDecision } from "./blocked-gates.js";
+import { momentOf } from "./doing.js";
 import {
   completedIn,
   landedByHand,
@@ -287,7 +288,7 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
   const factories: FactoryCardView[] = [];
   let queued = 0;
   const machine = home.machine();
-  const runtimeAlive = machine.runtimeProcess?.alive ?? false;
+  const moment = momentOf(ctx);
   for (const entry of home.factories()) {
     const store = home.store(entry);
     const index = ctx.index(entry);
@@ -342,7 +343,7 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
           everHeld: readEverHeld(store).keys(),
           byHand,
         },
-        () => runtimeAlive,
+        { index, moment, now },
       ),
       openGates: open.length,
       cost: { today: cost(ranges.today), week: cost(ranges.week) },

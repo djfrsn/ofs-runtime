@@ -11,6 +11,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TaskStartView } from "../../../../src/ui/server/api-types.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import { seededServer } from "../../shell/seed.ts";
+import { cardsFor } from "../tasks/columns.ts";
+import { NO_FILTERS } from "../tasks/filters.ts";
+import { listOf } from "../tasks/model.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { readTaskAnswer, type TaskData } from "./reads.ts";
 import { STATES, taskPath } from "./seed.ts";
@@ -31,7 +34,10 @@ async function open(state: keyof typeof STATES, other: Partial<TaskData> = {}) {
   const path = taskPath(at.slice("tasks/".length));
   const { now, task } = readTaskAnswer(answers.get(path));
   const { ask } = server.services;
-  const changed = JSON.stringify({ now, task: { ...task, ...other } });
+  const changed = JSON.stringify({
+    now,
+    task: { ...task, rework: 0, ...other },
+  });
   render(
     <Shell
       services={{
@@ -98,12 +104,26 @@ test.each([
   expect(state()).toBe(words);
 });
 
-test("a task that waits to run again says that it waits", async () => {
+test("AC3, AC5: a task that waits to run again says what it waits for, and never that it runs", async () => {
   await open("running", {
     status: "waiting_retry",
     doing: { kind: "pull-checks", since: minutesAgo(3) },
   });
-  expect(state()).toContain("Waiting for 3m");
+  expect(state()).toBe("Waiting for GitHub checks · 3m");
+  cleanup();
+  // A run that only looks whether it may go on has the status of one that runs.
+  await open("running", {
+    status: "running",
+    doing: {
+      kind: "land-wait",
+      since: minutesAgo(3),
+      note: "in the merge queue",
+    },
+  });
+  expect(state()).toBe("Waiting for landing slot · 3m");
+  expect(line().firstElementChild?.getAttribute("title")).toBe(
+    "In the merge queue",
+  );
   cleanup();
   await open("running", {
     status: "waiting_retry",
@@ -111,6 +131,43 @@ test("a task that waits to run again says that it waits", async () => {
   });
   expect(state()).toBe("Waiting on you for 3m");
 });
+
+const SINCE = { since: minutesAgo(3) };
+test.each([
+  ["waiting", {}],
+  ["waiting", { blocked: true }],
+  ["queued", { runtimeAlive: true, doing: undefined }],
+  ["running", { doing: { kind: "offline" } }],
+  ["running", { status: "waiting_retry", doing: { kind: "merge", ...SINCE } }],
+  [
+    "running",
+    { status: "waiting_retry", doing: { kind: "land-wait", ...SINCE } },
+  ],
+  ["running", { status: "running", doing: { kind: "pull-checks", ...SINCE } }],
+  ["running", { status: "waiting_retry", doing: undefined }],
+] satisfies [keyof typeof STATES, Partial<TaskData>][])(
+  "AC3: the head of the page of a task (%s, %j) has the words of its row and its card on the board",
+  async (name, other) => {
+    const { at, answers } = STATES[name];
+    const path = taskPath(at.slice("tasks/".length));
+    const { now, task } = readTaskAnswer(answers.get(path));
+    const tasks = [{ ...task, rework: 0, ...other }];
+    const list = listOf({
+      now,
+      tasks,
+      factories: [],
+      stages: [],
+      runtimeAlive: true,
+      definitions: { rework: "" },
+    });
+    const pill = list[0]?.row.pill;
+    if (pill === undefined) throw new Error("the row says no state");
+    const [card] = cardsFor(list, NO_FILTERS, false);
+    expect(card?.pill).toEqual(pill);
+    await open(name, other);
+    expect(state()).toMatch(new RegExp(`^${pill.word}(?: for | · |$)`));
+  },
+);
 
 const by = (kind: string, name: string, via: string) => ({ kind, name, via });
 const STARTS: readonly (readonly [string, string, TaskStartView])[] = [

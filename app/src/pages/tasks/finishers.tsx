@@ -1,4 +1,4 @@
-/** On the tab Complete: who finished the tasks, the factory or a person, and the choice of one. */
+/** On the tab Completed: who finished the tasks, the factory or a person, and the choice of one. */
 import { Segments } from "../../kit/list-bar.tsx";
 import { FINISHERS, type Finisher } from "./filters.ts";
 

@@ -13,6 +13,7 @@ import { Link } from "../kit/link.tsx";
 import { StatusPill } from "../kit/pill.tsx";
 import { Text } from "../kit/text.tsx";
 import { pageAddress, readAddress } from "./address.ts";
+import { workOf } from "./groups.ts";
 import { processWords, StartRunner, StopRunner } from "./runner-acts.tsx";
 import { useServices } from "./services.ts";
 
@@ -70,8 +71,8 @@ export function RunnerPopoverBody({ data }: { readonly data: OverviewData }) {
   const { ask } = useServices();
   const runner = useQuery(runnerQuery(ask)).data;
   const settings = useSettingsAddress(data);
-  const { runtimeAlive: alive, slotsUsed, limit, handingOver } = data.machine;
-  const waiting = data.gates.length;
+  const { runtimeAlive: alive, limit, handingOver } = data.machine;
+  const work = workOf(data);
   const rows: readonly Fact[] = [
     {
       label: "Process",
@@ -83,9 +84,10 @@ export function RunnerPopoverBody({ data }: { readonly data: OverviewData }) {
     {
       label: "Queue",
       value: [
-        `${slotsUsed} running`,
+        `${work.running} running`,
+        ...(work.waiting === 0 ? [] : [`${work.waiting} waiting`]),
         ...(data.queued === undefined ? [] : [`${data.queued} queued`]),
-        `${waiting} waiting on you`,
+        `${work.onYou} waiting on you`,
       ].join(" · "),
     },
     { label: "Parallel tasks", value: String(limit) },

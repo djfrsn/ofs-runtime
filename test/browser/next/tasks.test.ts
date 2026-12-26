@@ -34,7 +34,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["complete", /By the factory\s*2/],
   ["guarantees", /Guarantee broke/],
   ["by-hand", /Finished by hand ·\s*4f1c2d9/],
-  ["board", /waits for a free slot/],
+  ["board", /Waiting for a runner slot/],
   ["board-none", /Empty stages fold to a strip\./],
   ["board-crowded", /task-240/],
   ["board-long-names", /sent back 2,000×/],
@@ -165,15 +165,16 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
     await at1332("one-of-each", async (find) => {
       const title = await firstOf(find("main h1"));
       const tabs = await find(".ofs-state-tab");
-      expect(tabs).toHaveLength(12);
+      expect(tabs).toHaveLength(13);
       expect(new Set(tabs.map(({ height }) => height))).toEqual(new Set([28]));
       const [first, second] = tabs;
-      if (!first || !second) throw new Error("there are twelve tabs");
+      if (!first || !second) throw new Error("there are thirteen tabs");
       expect(first.x).toBe(title.x - 2);
       expect(second.x - rightOf(first)).toBe(2);
-      // The row of them is wider than the page, and its last tab stands under the first.
-      expect(tabs.at(-1)?.x).toBe(first.x);
-      expect(tabs.at(-1)?.y).toBe(first.y + 30);
+      // The row of them is wider than the page: its last two tabs stand on a second line, which begins under the first.
+      const below = tabs.filter(({ y }) => y !== first.y);
+      expect(below.map(({ y }) => y)).toEqual([first.y + 30, first.y + 30]);
+      expect(below[0]?.x).toBe(first.x);
     });
   });
 
@@ -375,7 +376,7 @@ describe("a row says more of its task when it is pointed at", () => {
   it("in one size and at one place over its row, whatever it says, and filled only where it waits on the reader", async () => {
     await on("/workbench/shell?state=tasks/every-moment", async (page) => {
       await page.setViewportSize({ width: 1280, height: 1800 });
-      await expect.poll(() => page.locator(".ofs-long-link").count()).toBe(22);
+      await expect.poll(() => page.locator(".ofs-long-link").count()).toBe(24);
       const rows = await page.locator(".ofs-long-link").all();
       const plain = await colour(page, "surface-card");
       const sizes = new Set<string>();

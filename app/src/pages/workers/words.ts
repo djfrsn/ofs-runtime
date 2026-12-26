@@ -180,8 +180,8 @@ export function sessionText(stages: readonly StageData[]): string {
 const STATES = new Map<string, readonly [RowMark, string]>([
   ["queued", ["queued", "Queued"]],
   ["running", ["running", "Running"]],
-  ["waiting_gate", ["waiting", "Waiting for you"]],
-  ["waiting_retry", ["running", "Waiting to run again"]],
+  ["waiting_gate", ["waiting", "Waiting on you"]],
+  ["waiting_retry", ["queued", "Waiting"]],
   ["completed", ["done", "Completed"]],
   ["failed", ["failed", "Failed"]],
   ["cancelled", ["ended", "Cancelled"]],

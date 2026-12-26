@@ -271,7 +271,7 @@ test("the tasks that changed last are listed with their factory and age, and lea
       .map((link) => [link.textContent, link.getAttribute("href")]),
   ).toEqual([
     [
-      "checkout-limits, Waiting for you, storefront · 12m",
+      "checkout-limits, Waiting on you, storefront · 12m",
       "/storefront-00000001/tasks/t-recent0",
     ],
     [
@@ -439,6 +439,6 @@ test("without a runner a task that was running is said to be paused, and one tha
     .getAllByRole("link")
     .map((link) => link.textContent);
   expect(words).toContainEqual(expect.stringContaining(", Paused, "));
-  expect(words).toContainEqual(expect.stringContaining(", Waiting for you, "));
+  expect(words).toContainEqual(expect.stringContaining(", Waiting on you, "));
   expect(words.join()).not.toContain("Running");
 });

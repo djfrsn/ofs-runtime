@@ -109,6 +109,8 @@ export interface StandingTask {
   readonly waiting?: string | undefined;
   readonly failureReason?: string | undefined;
   readonly holds?: readonly { readonly message: string }[] | undefined;
+  /** Its worker asked for the gate it waits at. */
+  readonly blocked?: true | undefined;
   readonly resolved?: (Who & { readonly note: string }) | undefined;
   readonly finishedByHand?: { readonly at?: string | undefined } | undefined;
   readonly pull?: NamedPullData | undefined;

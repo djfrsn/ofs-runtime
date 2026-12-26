@@ -9,7 +9,10 @@
  * with another one: their tasks are named, so that a link can lead to exactly those.
  */
 export interface ListedCounts {
-  /** At a gate that is open: they wait on a person. Those of `blocked` are not among them. */
+  /**
+   * They wait on a person: at a gate that is open, or for a merge a person must make. Those of
+   * `blocked` are not among them.
+   */
   waiting: string[];
   /** At a gate that is answered, until a runner takes them; under the same tab as `waiting`. */
   answered: string[];
@@ -17,7 +20,10 @@ export interface ListedCounts {
   running: string[];
   /** Under way when their runner stopped, and nothing runs them now; under the same tab as `running`. */
   paused: string[];
-  /** Between two runs of a command, or until a usage limit resets; under the same tab as `running`. */
+  /**
+   * They wait to run a step again, for the forge, the landing slot, a time or a usage limit, and no
+   * slot is held for them. The page calls them Waiting and has a tab for them.
+   */
   retrying: string[];
   /** Of those, what the ones that wait for a usage limit say, each line once: which limit, until when. */
   limits: string[];

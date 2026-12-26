@@ -90,7 +90,7 @@ test.each([
     "Runner not running · a task waits until it is started",
   ],
   ["failed", "Failed at Security check"],
-  ["blocked", "Needs a decision"],
+  ["blocked", "Decision needed by the worker"],
   ["slowest", "Slowest"],
   ["guarantees", "Guarantee broke"],
   ["looks-finished", "Looks finished"],
@@ -103,8 +103,8 @@ test.each([
   ["fields-absent", "Limit the items of one checkout"],
   ["complete", "By the factory2"],
   ["by-hand", "Finished by hand2"],
-  ["board", "gate"],
-  ["board-blocked", "Needs a decision"],
+  ["board", "Waiting for a runner slot"],
+  ["board-blocked", "Decision needed by the worker"],
   ["board-none", "Empty stages fold to a strip."],
   ["board-finished", "More in the list"],
   ["board-lost-stage", "Translate"],
@@ -161,12 +161,12 @@ test("every task is listed newest first, each a link to its own address", async 
   const row = screen.getByRole("link", { name: /checkout-limits/ });
   expect(row.getAttribute("href")).toBe(`/${FACTORY}/tasks/t-gate`);
   expect(row.textContent).toBe(
-    "checkout-limits, Waiting on you X-checkout  Waiting on you: A gate of this task is open Scoping Person: sam ≥ $0.38 12m",
+    "checkout-limits, Waiting on you X-checkout  Waiting on you: Gate open Scoping Person: sam ≥ $0.38 12m",
   );
   expect(within(row).getByText("≥ $0.38").title).toBe("");
   const resolved = screen.getByRole("link", { name: /coupon-codes/ });
   expect(resolved.textContent).toContain(
-    "coupon-codes, Finished by hand  3× people stepped in Finished by hand ·4f1c2d9: Failed at Implement. Finished by release-desk",
+    "coupon-codes, Finished by hand  3× people stepped in Finished by hand ·4f1c2d9: Failed at Implement · Finished by release-desk",
   );
   expect(resolved.textContent).toMatch(/ Person: sam \$4\.12 3d$/);
   expect(resolved.getAttribute("aria-setsize")).toBeNull();
@@ -185,10 +185,11 @@ test("the tabs are those of the design: each state with its count, and those not
   expect(tabs).toEqual([
     ["All tasks", "true", null],
     ["Waiting on you1", "false", null],
-    ["Running4", "false", null],
+    ["Running3", "false", null],
+    ["Waiting1", "false", null],
     ["Queued1", "false", null],
     ["Held1", "false", null],
-    ["Complete", "false", null],
+    ["Completed", "false", null],
     ["Failed1", "false", null],
     ["Blocked", "false", null],
     ["Cancelled", "false", null],
@@ -217,7 +218,7 @@ test("a task whose worker asked for a decision is under Blocked, and not among t
   expect(tab(/^Blocked/).getAttribute("aria-selected")).toBe("true");
   expect(names()).toEqual(["nightly-index"]);
   expect(screen.getByRole("link", { name: /nightly-index/ }).textContent).toBe(
-    "nightly-index, Blocked  Needs a decision: Its worker asked for one before it goes on Implement Automation: issues · #412 $0.71 26m",
+    "nightly-index, Blocked  Blocked: Decision needed by the worker Implement Automation: issues · #412 $0.71 26m",
   );
   expect(tab(/^Waiting on you/).textContent).toBe("Waiting on you1");
   fireEvent.click(tab(/^Waiting on you/));
@@ -241,7 +242,7 @@ test("the board has the same blocked task: every card without the tab, that one 
 
 const parts = () => within(screen.getByRole("group", { name: "Finished by" }));
 
-test("the tab Complete is parted by who finished the tasks, which the address keeps and another tab forgets", async () => {
+test("the tab Completed is parted by who finished the tasks, which the address keeps and another tab forgets", async () => {
   const { services } = await open("complete");
   expect(
     parts()
@@ -262,7 +263,7 @@ test("the tab Complete is parted by who finished the tasks, which the address ke
   expect(names()).toContain("order-notes");
 });
 
-test("a part of the tab Complete with no task says whose there is none of", async () => {
+test("a part of the tab Completed with no task says whose there is none of", async () => {
   const { services } = await open("none-in-tab");
   act(() =>
     services.addresses.go(`/${FACTORY}/tasks?status=completed&by=hand`),
@@ -304,7 +305,7 @@ test("the search narrows the list as it is typed, and leaves one way back", asyn
   expect(services.addresses.current()).toBe(`/${FACTORY}/tasks?q=checkout`);
   expect(go).not.toHaveBeenCalled();
   // The counts of the tabs say what the factory has, whatever is searched for.
-  expect(tab(/^Running/).textContent).toBe("Running4");
+  expect(tab(/^Running/).textContent).toBe("Running3");
   fireEvent.change(search(), { target: { value: "no-such-task" } });
   expect(main().textContent).toContain(
     "No task matches the search and the filters.",

@@ -49,7 +49,7 @@ const STATUS = new Map(
     queued: "Queued",
     running: "Running",
     waiting_gate: "Waiting on a person",
-    waiting_retry: "Waiting to run again",
+    waiting_retry: "Waiting",
     completed: "Completed",
     failed: "Failed",
     cancelled: "Cancelled",

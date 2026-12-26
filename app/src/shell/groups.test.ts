@@ -1,7 +1,7 @@
 /** What the sidebar says of each factory. */
 import { expect, test } from "vitest";
 import type { OverviewData } from "../data/reads.ts";
-import { groupsOf, problemOf, wordsOf, workWords } from "./groups.ts";
+import { groupsOf, problemOf, wordsOf, workOf, workWords } from "./groups.ts";
 
 const factory = (id: string, openGates = 0) => ({ id, name: id, openGates });
 const gate = (id: string, of: string, taskId: string) => ({
@@ -20,8 +20,11 @@ const DATA: OverviewData = {
     gate("g3", "a", "t-2"),
   ],
   factories: [
-    // One runs and one waits to run a command again: the Tasks page lists both under Running.
-    { ...factory("a", 3), listed: { running: ["t-3"], retrying: ["t-4"] } },
+    // One runs, one waits to run a command again, and one waits for a merge.
+    {
+      ...factory("a", 3),
+      listed: { running: ["t-3"], retrying: ["t-4"], waiting: ["t-1", "t-5"] },
+    },
     { ...factory("b"), listed: { running: [], retrying: [] } },
     // A server that does not say which tasks run.
     factory("c"),
@@ -86,12 +89,24 @@ test("tasks that wait are counted once each, and proposals only in the factory t
       items.flatMap(({ count }) => count?.value ?? []),
     ]),
   ).toEqual([
-    ["a", ["t-3", "t-4"], 2, [4]],
+    ["a", ["t-3"], 3, [4]],
     ["e", [], 0, []],
     ["b", [], 0, []],
     ["c", [], 0, []],
     ["d", [], 0, []],
   ]);
+});
+
+test("AC5: over every factory, what waits to run again is counted beside what runs and not among it", () => {
+  const factories = DATA.factories.filter(({ listed }) => listed);
+  expect(workOf({ ...DATA, factories })).toEqual({
+    running: 1,
+    waiting: 1,
+    onYou: 3,
+  });
+  // One server that does not say which run: the slots in use are all that is known.
+  const machine = { ...DATA.machine, slotsUsed: 2 };
+  expect(workOf({ ...DATA, machine }).running).toBe(2);
 });
 
 test("a factory is wrong in words or not at all; its icon says what waits there and what is wrong", () => {
@@ -100,9 +115,9 @@ test("a factory is wrong in words or not at all; its icon says what waits there 
   expect(b && problemOf(b)).toBe("Can't run here");
   expect(e && wordsOf(e)).toBe("e, Can't be shown");
   // Its two running tasks are not said there.
-  expect(a && wordsOf(a)).toBe("a, 2 waiting on you");
+  expect(a && wordsOf(a)).toBe("a, 3 waiting on you");
   expect(a && wordsOf({ ...a, health: "errors", words: "2 errors" })).toBe(
-    "a, 2 waiting on you, 2 errors",
+    "a, 3 waiting on you, 2 errors",
   );
   expect(a && wordsOf({ ...a, waiting: 0 })).toBe("a");
 });

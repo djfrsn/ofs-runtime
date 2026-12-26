@@ -180,12 +180,12 @@ test("one worker: its set-up, the factory's policy, its instructions as text, wh
   );
   const recent = within(card("Recent tasks")).getAllByRole("listitem");
   expect(recent.map((row) => row.textContent)).toEqual([
-    "Waiting for you: Add a gift message to the orderImplement$1.844m ago",
+    "Waiting on you: Add a gift message to the orderImplement$1.844m ago",
     "Running: Round prices the same way everywhereFix$0.921h ago",
     "Failed: Do not charge twice on a slow networkTests$3.474h ago",
     "Cancelled: Remove the old coupon formImplement$0.189h ago",
     "Completed: Translate the receiptImplement$0.7711h ago",
-    "Waiting to run again: Keep the cart after signing inImplement$0.5012h ago",
+    "Waiting: Keep the cart after signing inImplement$0.5012h ago",
   ]);
 });
 

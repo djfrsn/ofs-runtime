@@ -43,10 +43,10 @@ const task = (other: Partial<TaskData>): TaskData => ({
 });
 const HOLD = { kind: "no-agent", message: "no agent" };
 
-test("a task is under the tab of its state, and one that waits to run again is under way", () => {
+test("AC5: a task is under the tab of its state, and one that waits to run again under Waiting", () => {
   expect(tabOf(task({ status: "waiting_gate" }))).toBe("waiting_gate");
   expect(tabOf(task({ status: "running" }))).toBe("running");
-  expect(tabOf(task({ status: "waiting_retry" }))).toBe("running");
+  expect(tabOf(task({ status: "waiting_retry" }))).toBe("waiting");
   expect(tabOf(task({ status: "queued" }))).toBe("queued");
   expect(tabOf(task({ status: "completed" }))).toBe("completed");
   expect(tabOf(task({ status: "failed" }))).toBe("failed");
@@ -77,7 +77,7 @@ test("a status the page does not know is under no tab, and its row says the stat
   expect(one?.row).toMatchObject({
     mark: "ended",
     state: "paused",
-    pill: { word: "paused", detail: "A state this page does not know" },
+    pill: { word: "paused", detail: "Unknown state" },
     place: { text: "Spec", detail: "spec" },
   });
   expect(rowsFor([...list, ...(one ? [one] : [])], NO_FILTERS)).toHaveLength(
@@ -89,7 +89,8 @@ test("every task is counted under one tab, so the counts add up to the list", ()
   const counts = countsOf(list);
   expect(counts).toEqual({
     waiting_gate: 1,
-    running: 4,
+    running: 3,
+    waiting: 1,
     queued: 1,
     held: 1,
     completed: 2,
@@ -209,28 +210,21 @@ test("each state has its mark and its words", () => {
     place: { text: "Spec", detail: "spec" },
   });
   expect(rowOf("t-retry")).toMatchObject({
-    mark: "running",
-    pill: { state: "none", word: "Waiting to run again" },
+    mark: "queued",
+    state: "Waiting",
+    pill: { state: "none", word: "Waiting for next attempt" },
     place: { text: "Wait for ci", detail: "wait-for-ci" },
   });
-  expect(rowOf("t-retry").pill?.detail).toMatch(
-    /^Goes on at .+: landing: 2 checks of the pull request are not done$/,
-  );
-  const due = task({
-    status: "waiting_retry",
-    retryDueAt: "2026-07-25T11:00Z",
-  });
-  const [unsaid] = listOf({ ...EACH, tasks: [due] });
-  expect(unsaid?.row.pill?.detail).toMatch(
-    /^Its stage's command runs again at /,
+  expect(rowOf("t-retry").pill?.detail).toBe(
+    "landing: 2 checks of the pull request are not done",
   );
   expect(rowOf("t-queued")).toMatchObject({
     mark: "queued",
-    pill: { word: "Queued" },
+    pill: { word: "Queued", detail: "Waiting for a runner slot" },
     cost: "—",
   });
   expect(rowOf("t-queued").place).toBeUndefined();
-  expect(rowOf("t-done")).toMatchObject({ mark: "done", state: "Complete" });
+  expect(rowOf("t-done")).toMatchObject({ mark: "done", state: "Completed" });
   expect(rowOf("t-done").pill).toBeUndefined();
   expect(rowOf("t-failed")).toMatchObject({
     mark: "failed",
@@ -262,7 +256,7 @@ test("a task a person landed is complete, and says it was finished by hand, with
       word: "Finished by hand",
       code: "4f1c2d9",
       detail:
-        "Failed at Implement. Finished by release-desk: finished the last check by hand",
+        "Failed at Implement · Finished by release-desk: finished the last check by hand",
     },
   });
   expect(rowOf("t-resolved").place).toBeUndefined();
@@ -274,8 +268,8 @@ test("a task a person landed is complete, and says it was finished by hand, with
   });
   const both = listOf({ ...EACH, tasks: [merged, cancelled] });
   expect(both.map(({ tab, row }) => [tab, row.pill?.detail])).toEqual([
-    ["completed", "A person merged it"],
-    ["completed", "Cancelled. Finished by bot for sam: by hand"],
+    ["completed", "Landed by a person"],
+    ["completed", "Cancelled · Finished by bot for sam: by hand"],
   ]);
   expect(finishersOf(both)).toEqual({ all: 2, factory: 0, hand: 2 });
 });
@@ -295,7 +289,7 @@ test("a task the runner found landed keeps its mark and says Resolved, with the 
     pill: {
       state: "ok",
       word: "Resolved",
-      detail: "Failed at Implement. Resolved by the factory: it is on main",
+      detail: "Failed at Implement · Resolved by the factory: it is on main",
     },
     place: { text: "4f1c2d9" },
   });
@@ -305,7 +299,7 @@ test("a task the runner found landed keeps its mark and says Resolved, with the 
   expect(one?.row).toMatchObject({
     mark: "ended",
     state: "Cancelled, resolved",
-    pill: { detail: "Cancelled. Resolved by the factory: it is on main" },
+    pill: { detail: "Cancelled · Resolved by the factory: it is on main" },
   });
   expect(one?.row.place).toBeUndefined();
 });
@@ -327,9 +321,7 @@ test("a task that was running when the runner stopped is paused, and its mark is
   });
   const waits = task({ status: "waiting_retry" });
   const [one] = listOf({ ...EACH, tasks: [waits] });
-  expect(one?.row.pill?.detail).toBe(
-    "Its stage's command asked to be run again later",
-  );
+  expect(one?.row.pill?.detail).toBe("Not using a runner slot");
   const waiting = "claude-code has reached its weekly limit until Thu, 11:00";
   const [limited] = listOf({ ...EACH, tasks: [{ ...waits, waiting }] });
   expect(limited?.row.pill?.detail).toBe(waiting);
@@ -348,10 +340,10 @@ test("the tab, the stage, the trigger, the text and the chosen ids each narrow t
   expect(shown({})).toHaveLength(11);
   expect(shown({ tab: "running" })).toEqual([
     "search-index",
-    "price-rounding",
     "order-export",
     "address-book",
   ]);
+  expect(shown({ tab: "waiting" })).toEqual(["price-rounding"]);
   expect(shown({ tab: "held" })).toEqual(["gift-message"]);
   expect(shown({ stage: "implement" })).toEqual([
     "search-index",

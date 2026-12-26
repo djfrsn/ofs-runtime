@@ -1,5 +1,5 @@
 /** A task no stage of which has begun, as the first rows of what happened. */
-import { isPaused } from "../../data/doing.ts";
+import { isPaused } from "../../data/under-way.ts";
 import { StartingCard, StartingLine } from "../../kit/stage-list.tsx";
 import { StageName } from "../../kit/stage-name.tsx";
 import { firstStage } from "./path.ts";

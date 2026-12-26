@@ -41,13 +41,14 @@ const main = () => screen.getByRole("main");
 const row = () => main().querySelector<HTMLElement>(".ofs-stage-row");
 const isMoving = () =>
   main().querySelector(".kit-state-mark[data-live], .ofs-stage-live") !== null;
-const strip = () =>
-  screen.queryByRole("region", { name: "The runner is stopped" });
+const strip = () => screen.queryByRole("region", { name: "Runner stopped" });
 
 test("it is paused, nothing of it counts, and its page offers to start the runner", async () => {
   await open("paused");
-  const state = within(main()).getAllByText(PAUSED.word)[0];
-  expect(state?.closest("[title]")?.getAttribute("title")).toBe(PAUSED.detail);
+  const marks = main().querySelector<HTMLElement>(".ofs-record-page-marks");
+  if (marks === null) throw new Error("no line under the title");
+  const state = within(marks).getByText(/^Paused/);
+  expect(state.closest("[title]")?.getAttribute("title")).toBe(PAUSED.detail);
   expect(row()?.textContent).toContain("Paused");
   expect(main().textContent).not.toMatch(/Running|Agent working/);
   expect(isMoving()).toBe(false);

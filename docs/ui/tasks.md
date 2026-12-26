@@ -11,12 +11,14 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 - **Its title**, and beside it **Gate history**, a link to the answered gates of the factory
   ([Inbox](inbox.md)), and **New task**, which shows the command that starts one
   (`ofs run "what to do" --factory <name>`).
-- **Tabs by state**: **All tasks**, then **Waiting on you**, **Running**, **Queued**, **Held**,
-  **Complete**, **Failed**, **Blocked** and **Cancelled**. Those of what is under way or waits,
+- **Tabs by state**: **All tasks**, then **Waiting on you**, **Running**, **Waiting**, **Queued**, **Held**,
+  **Completed**, **Failed**, **Blocked** and **Cancelled**. Those of what is under way or waits,
   **Failed** and **Blocked** say
   how many they hold, whatever else narrows the list. Every task is under one of them: a held task is
-  under **Held** whatever its status, until it has ended, and one that waits to be run again
-  (`waiting_retry`) is under **Running**. **Blocked** has the tasks whose worker stopped in the middle
+  under **Held** whatever its status, until it has ended, and one that
+  waits to run a step again (for the forge, the landing slot, a time or a usage limit) is under
+  **Waiting** and not under **Running**: no runner slot is held for it. One whose pull request a person must
+  merge is under **Waiting on you**. **Blocked** has the tasks whose worker stopped in the middle
   of its work to ask for a decision (`blocked` of a row of `/api/tasks`: an open gate whose `mode` is
   `requested`); such a task is not under **Waiting on you** as well, and it leaves the tab when the
   question is answered. The arrow keys go from tab to tab.
@@ -49,7 +51,7 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 - **Finished by hand**: a failed or cancelled task a person or a delegate resolved (`ofs resolve`), and a
   completed one with a merge by hand in its log, has a hand as its mark and the green pill **Finished
   by hand**, with the first seven characters of the commit where one is recorded. It is under
-  **Complete**; who finished it and the first line of the note are in the row's card, and how the
+  **Completed**; who finished it and the first line of the note are in the row's card, and how the
   factory itself ended it is on the task's page.
 - **The resolved mark**: a failed or cancelled task whose work the runner found in its target branch
   keeps its mark and its tab, and says **Resolved** in green, with the commit where its stage would
@@ -66,12 +68,12 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   absent where nothing was run.
 - **How often people stepped in**: a small hand with the number, on every task somebody stepped into. A
   note is not counted.
-- **Who finished it**, under the bar of the tab **Complete**: **All**, **By the factory**, **Finished
+- **Who finished it**, under the bar of the tab **Completed**: **All**, **By the factory**, **Finished
   by hand**, each with its count. The design has no search or filters on this tab; the row stands
   under them, so that nothing moves from tab to tab.
 
 The tab, the filters, the search and the order are kept in the address (`status`, `by` for who finished the
-tasks of the tab Complete (`factory` or `hand`), `stage`, `trigger`,
+tasks of the tab Completed (`factory` or `hand`), `stage`, `trigger`,
 `q`, `sort`, and `ids` for the tasks a link from elsewhere chose), so a reload, a link and the way back
 show the same list; an address from before this page has the same names and leads here. A letter
 typed replaces the address and leaves one way back. While the pointer or the keyboard is at the list,
@@ -103,16 +105,16 @@ browser blocks storage, the choice is kept in the address instead.
   that no task is missing. A task that was retried, or whose gate was answered, waits for a slot at
   its stage and stands there.
 - **A column** has the stage's name (made from its identifier, which is the name's title), how many tasks are in it, and
-  one line under it where that is so: **gate** where a task waits for a person's answer, **waits for a
-  free slot** under **Not started**. One with no task folds to a narrow strip.
+  one line under it where that is so: **Waiting on you** or **Blocked** where a task waits for a
+  person's answer, **Waiting for a runner slot** (**Runner offline** without one) under **Not started**. One with no task folds to a narrow strip.
 - **A card** is a link to its task and says what the row says: the mark, the title and the ticket, the state in words
-  (**Running** and **Complete** too), how it was started, how often it was sent back and how long ago
+  (**Running** and **Completed** too), how it was started, how often it was sent back and how long ago
   it was created. One under **Waiting on you** is yellow. A name has four lines at most. The card has
   the row's card over it while it is pointed at; the cost is on the list and on the task's page.
 - **Show finished tasks**, a switch in the bar that the list does not have, adds a last column,
   **Finished**: twenty cards at most, then a link to the list with the same filters: **All** with
   their number **in the list** under a tab of finished tasks, and **More in the list** elsewhere, as
-  the list has the unfinished ones too. The tabs **Complete**, **Failed** and **Cancelled**, and a link that
+  the list has the unfinished ones too. The tabs **Completed**, **Failed** and **Cancelled**, and a link that
   chose its tasks one by one, have that column without the switch.
 
 The tabs, the search and the filters work as on the list, and **Sort** orders the cards in each
@@ -166,25 +168,27 @@ card of a task that waits on you is filled.
 | **Sent back** | The stage it came from | The turn follows another way back: a conflict at the delivery, a landing or another command, an answer at a gate that leads to an earlier stage |
 | **Check running**, **Checks running** | The check that runs, and how many of the stage's are done | The checks of a stage run |
 | **Waiting for local machine** | What runs next | A check or a command waits for its share of the machine |
-| **GitHub checks**, **GitHub check rerunning** | How many have ended, where all of them were read; the one that runs again | The task waits for the checks of its pull request |
-| **Waiting to land** | The task whose change lands first, or what the landing says | Its landing has to wait |
+| **Waiting for GitHub checks** | How many have ended, where all of them were read; the one that runs again | The task waits for the checks of its pull request |
+| **Waiting for landing slot** | The task whose change lands first, or what the landing says | Its landing has to wait |
 | **Landing**, **Landed** | That the change is checked on the newest base; where it was pushed to | |
-| **Command running**, **Waiting to run again** | The stage; what the command says it waits for | Any other command of the blueprint |
-| **Usage limit** | When it goes on, or when it tries again | An agent is at the limit the third line names |
-| **Waiting on you** | The question of the open gate, or that the pull request is to be merged | |
+| **Command running**, **Waiting for next attempt** | The stage; what the command says it waits for | Any other command of the blueprint |
+| **Waiting for usage limit** | When it goes on, or when it tries again | An agent is at the limit the third line names |
+| **Waiting on you**; **Blocked** where its worker asked for the gate | The question of the open gate, or that the pull request is to be merged | |
 | **Held** | What holds it | |
-| **Queued**, and **Paused** for one that was under way | **Runner offline**, where no runner is there | |
+| **Queued** | **Waiting for a runner slot**, or **Runner offline** where no runner is there | |
+| **Paused** | **Runner stopped · resumes from last step** | It was under way when its runner stopped |
 | **Failed**, **Cancelled**, **Completed**, **Finished by hand**, how long ago | The check that failed it and after how many attempts, or the reason; the reason; the branch it was merged into; the note | It ended |
 
 The third line is who does it: the worker and its model with the mark of its agent, or who cancelled
 or finished the task. A thing the runtime does not record is left out: how many tasks are ahead of a
 queued one, since when a runner is gone or a task is held, that an `ofs run` in a terminal waits to go on
-with a task (without `ofs start` it reads **Waiting to run again** meanwhile), and the number of checks where not all of
+with a task (without `ofs start` it reads **Waiting for next attempt** meanwhile), and the number of checks where not all of
 them were read. What a landing or an early check waits for is taken from its own words
 ([`delivery.md`](../delivery.md)); words that are not known stand there as they are.
 
-The words are made in one place, `nowWords` of `app/src/data/doing.ts`, for the card and for
-[the stage that is at work on the task's page](task.md). While a card is open, the page asks
+The words are made in one place, `app/src/data/doing.ts`, for the card, the row and the board, the
+dashboard's counts and the [task's page](task.md), so a state reads the same on each. Each is a label
+of at most six words, or a label with a value. While a card is open, the page asks
 `GET /api/task/<id>/now` for that one task when the log says something new of it and every ten
 seconds, since the actions of a turn are in no log before it ends; the card changes in its place. A
 task nobody points at is asked for nothing, nor is one that ended. The whole title of a row that cuts

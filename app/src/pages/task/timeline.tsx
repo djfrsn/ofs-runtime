@@ -4,6 +4,7 @@
  * was opened. While a person reads further up, what they see neither closes nor leaves.
  */
 import { useMemo } from "react";
+import { queuedFor } from "../../data/doing.ts";
 import { FollowWindow } from "../../kit/follow-window.tsx";
 import { NothingYet, RecordBody, SideCard } from "../../kit/record.tsx";
 import {
@@ -215,11 +216,7 @@ export function Timeline(
           {task.status === "queued" && entries.length === 0 ? (
             <NothingYet
               title="Nothing has run yet"
-              text={
-                task.runtimeAlive
-                  ? "This task waits for a free slot of the runner. Its first stage starts then."
-                  : "This task waits for a runner. Its first stage starts when one is back."
-              }
+              text={queuedFor(task.runtimeAlive)}
             />
           ) : (
             <Rows {...props} placed={placed} shows={seen} />

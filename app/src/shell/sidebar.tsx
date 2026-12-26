@@ -3,7 +3,7 @@
  * here. Collapsed, it is a rail with an icon for the Dashboard and one for each factory.
  */
 import { useRef } from "react";
-import { PAUSED } from "../data/doing.ts";
+import { PAUSED, YOURS } from "../data/doing.ts";
 import type { FrameData, RecentTask } from "../data/reads.ts";
 import { titledOf } from "../data/title.ts";
 import { Icon } from "../kit/icon.tsx";
@@ -173,8 +173,8 @@ function Group(
 const STATES = new Map<string, readonly [Mark, string]>([
   ["queued", ["idle", "Queued"]],
   ["running", ["running", "Running"]],
-  ["waiting_gate", ["waiting", "Waiting for you"]],
-  ["waiting_retry", ["running", "Waiting to try again"]],
+  ["waiting_gate", ["waiting", YOURS.waiting]],
+  ["waiting_retry", ["idle", "Waiting"]],
   ["completed", ["done", "Completed"]],
   ["failed", ["failed", "Failed"]],
   ["cancelled", ["idle", "Cancelled"]],
@@ -182,12 +182,18 @@ const STATES = new Map<string, readonly [Mark, string]>([
 
 const BY_HAND: readonly [Mark, string] = ["done", "Finished by hand"];
 
+const WAITS = {
+  person: ["waiting", YOURS.waiting],
+  step: ["idle", "Waiting"],
+} as const;
+
 const NOT_RUN: readonly [Mark, string] = ["idle", PAUSED.word];
 
 /** One a person landed is finished, as the list of tasks and its own page have it. */
-function stateOf({ status, finishedByHand, paused }: RecentTask) {
+function stateOf({ status, finishedByHand, paused, waits }: RecentTask) {
   if (finishedByHand !== undefined) return BY_HAND;
   if (paused === true) return NOT_RUN;
+  if (waits !== undefined) return WAITS[waits];
   return STATES.get(status) ?? (["idle", status] as const);
 }
 

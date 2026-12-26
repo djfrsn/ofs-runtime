@@ -164,17 +164,17 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
 test("a factory's card has its counts by state, its open gates, what it completed and its cost", async () => {
   await open("one-of-each");
   expect(counts("storefront")).toEqual([
-    "Needs you 1",
+    "Waiting on you 1",
     "Running 2",
     "Queued 1",
     "Blocked not available",
     "Held 0",
     "Failed 0",
     "Completed · 7 days 9",
-    "Retrying 1",
+    "Waiting 1",
   ]);
   expect(counts("docs-site")).toEqual([
-    "Needs you 0",
+    "Waiting on you 0",
     "Running 0",
     "Queued 0",
     "Blocked not available",
@@ -183,7 +183,7 @@ test("a factory's card has its counts by state, its open gates, what it complete
     "Completed · 7 days 9",
   ]);
   expect(counts("release-train")).toContain("Held 1");
-  const noSlot = "1 more task waits to be run again and holds no slot.";
+  const noSlot = "1 waiting · not using a slot";
   expect(screen.getByRole("main").textContent).toContain(noSlot);
   const costs = (name: string) =>
     [...card(name).querySelectorAll("[data-look=small] > .ofs-fact")].map(
@@ -259,7 +259,7 @@ test("a task whose gate is answered is counted until a runner takes it", () => {
   const gates = ["g-1", "g-2"].map((id) => madeUpGate(factory, "one", { id }));
   const data = read(madeUpOverview({ factories: [factory], gates }));
   rerender(<FactoryCards data={data} hold={HOLD} />);
-  expect(counts("storefront")[0]).toBe("Needs you 2");
+  expect(counts("storefront")[0]).toBe("Waiting on you 2");
   expect(counts("storefront")).toContain("At an answered gate 1");
 });
 
@@ -400,7 +400,7 @@ test("a gate that opens is in the list by the live stream, and waits while the p
   expect(rows()).toHaveLength(3);
   expect(main()).toContain("1 change is shown when you move away");
   // The card, which moves nothing when its count changes, is current.
-  expect(counts("storefront")[0]).toBe("Needs you 2");
+  expect(counts("storefront")[0]).toBe("Waiting on you 2");
   fireEvent.pointerLeave(needs());
   await pass();
   expect(rows()).toHaveLength(4);

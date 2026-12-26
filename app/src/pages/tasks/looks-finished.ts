@@ -18,7 +18,7 @@ export function looksFinishedOf<Mark>(
     pill: {
       state: "ok",
       word: "Looks finished",
-      detail: `${was}. ${code} on ${branchOf(match)} has ${percentOf(match)}% of its lines`,
+      detail: `${was} · ${code} on ${branchOf(match)} has ${percentOf(match)}% of its lines`,
     },
     place: { text: code },
   } as const;

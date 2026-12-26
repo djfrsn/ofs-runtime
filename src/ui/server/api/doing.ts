@@ -220,8 +220,8 @@ function waitAt(
 }
 
 /**
- * A landing that waits is started every half minute to look whether it may go on, and mostly ends
- * at once: until its run has lasted this long, it still waits for what it said last.
+ * A command that waits is started again and again to look whether it may go on, and mostly ends at
+ * once: until its run has lasted this long, it still waits for what it said last.
  */
 const LOOKS_MS = 10_000;
 
@@ -230,15 +230,16 @@ function commandAt(asked: Asked, stage: string): TaskDoingView | undefined {
   const command = index.doing.get(task.id)?.command;
   if (command?.stage !== stage) return undefined;
   const { startedAt: since, wait } = command;
-  if (stagesOf(store, task.id).landing.has(stage)) {
+  const lands = stagesOf(store, task.id).landing.has(stage);
+  if (lands) {
     const checking = moment
       .pool()
       ?.holders.some(({ taskId, units }) => taskId === task.id && units > 0);
     if (checking) return { kind: "landing", since, checking };
-    if (wait === undefined || now - Date.parse(since) > LOOKS_MS)
-      return { kind: "landing", since };
   }
-  return wait === undefined ? { kind: "command", since } : waitAt(asked, wait);
+  return wait === undefined || now - Date.parse(since) > LOOKS_MS
+    ? { kind: lands ? "landing" : "command", since }
+    : waitAt(asked, wait);
 }
 
 /** A check or a command that waits for the machine; what an agent runs by `ofs exec` is its own. */
@@ -374,6 +375,29 @@ export function doingOf(asked: Asked): TaskDoingView | undefined {
       return cancelled && { kind: "cancelled", ...cancelled };
     }
     case "completed":
+      return undefined;
+  }
+}
+
+/**
+ * Whether a task that is under way waits before it runs its step again, and for whom: `person` where
+ * somebody must merge its pull request, else `step` (the forge, the landing slot, a time). A run that
+ * only looks whether it may go on waits too. The page has the same rule for the same facts (`waitOf`
+ * in `app/src/data/under-way.ts`), so a count and the list it leads to agree.
+ */
+export function waitOf(asked: Asked): "person" | "step" | undefined {
+  const { status } = asked.task;
+  if (status !== "running" && status !== "waiting_retry") return undefined;
+  const doing = doingOf(asked);
+  if (doing?.kind === "merge") return "person";
+  if (status === "waiting_retry") return "step";
+  switch (doing?.kind) {
+    case "land-wait":
+    case "pull-checks":
+      return "step";
+    case "command":
+      return doing.note === undefined ? undefined : "step";
+    default:
       return undefined;
   }
 }

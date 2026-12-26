@@ -139,11 +139,9 @@ const some = (retrying: number[]) =>
 
 test("the tasks that hold no slot are said only when there are some, and by their number", () => {
   expect(noSlotWords(read(some([0, 0])))).toBe("");
-  expect(noSlotWords(read(some([1, 0])))).toMatch(
-    /^1 more task waits .* holds no slot\.$/,
-  );
-  expect(noSlotWords(read(some([1200, 34])))).toMatch(
-    /^1,234 more tasks wait .* hold no slot\.$/,
+  expect(noSlotWords(read(some([1, 0])))).toBe("1 waiting · not using a slot");
+  expect(noSlotWords(read(some([1200, 34])))).toBe(
+    "1,234 waiting · not using a slot",
   );
 });
 
@@ -161,12 +159,13 @@ test("the usage limits that tasks wait for are said beside their number, each on
     held: 0,
     failed: 0,
   };
+  // The number is that of the cards and of the Tasks page, not of the status alone.
   const { factories } = some([2, 1]);
   const both = madeUpOverview({
     factories: factories.map((one) => ({ ...one, listed })),
   });
   expect(noSlotWords(read(both))).toBe(
-    `3 more tasks wait to be run again and hold no slot. ${limit}.`,
+    `4 waiting · not using a slot · ${limit}`,
   );
 });
 

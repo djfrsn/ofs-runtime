@@ -74,10 +74,7 @@ test.each([
   ],
   ["starting", "Starting at Plan, the first stage of the storefront blueprint"],
   ["resumed", "ImplementRunning   12m"],
-  [
-    "queued",
-    "The local runner is offline. Queued tasks start as soon as it is back.",
-  ],
+  ["queued", "Queued Runner offline"],
   ["complete", "Completed in 58m"],
   ["unchanged", "Completed: nothing to changeThe work is on main as 8c1d0e4."],
   ["long-names", "a-task-with-a-name-that-does-not-fit"],

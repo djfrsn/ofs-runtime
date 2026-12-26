@@ -2,10 +2,17 @@
  * The tasks of the answer as the rows of the list: which tab each is under, what its row says, and
  * which of them are shown for the filters. Pure, so each rule is tested alone.
  */
-import { isPaused, PAUSED } from "../../data/doing.ts";
+import {
+  nowWords,
+  PAUSED,
+  queuedFor,
+  STARTING,
+  YOURS,
+} from "../../data/doing.ts";
+import { isPaused, waitOf } from "../../data/under-way.ts";
 import { shownPull } from "../../data/pulls.ts";
 import { startKey, startWord } from "../../data/start.ts";
-import { moneyText, timeText } from "../../kit/format.ts";
+import { moneyText } from "../../kit/format.ts";
 import type { LongRow } from "../../kit/long-rows.tsx";
 import type { RowMark } from "../../kit/row-mark.tsx";
 import { titledOf } from "../../data/title.ts";
@@ -30,8 +37,6 @@ const ENDED: ReadonlySet<string> = new Set([
 const OWN_TAB: ReadonlyMap<string, StateTabId> = new Map([
   ["waiting_gate", "waiting_gate"],
   ["running", "running"],
-  // Between two runs of a command stage: under way, and nobody has to do anything.
-  ["waiting_retry", "running"],
   ["queued", "queued"],
   ["completed", "completed"],
   ["failed", "failed"],
@@ -44,13 +49,16 @@ const isHeld = ({ status, holds = [] }: TaskData) =>
 /**
  * The tab a task is under. One that is held is under Held whatever else it is: until a person
  * accepts what holds it, nothing else moves it, not even the answer to its gate. One whose worker
- * asked for the gate it waits at is blocked, and not among those that wait at any other gate. A
- * status this page does not know is under no tab but the first. One a person landed is finished,
- * whatever its status.
+ * asked for the gate it waits at is blocked, and not among those that wait at any other gate. One
+ * that waits to run a step again is waiting and not running, and one that waits for a person's merge
+ * waits on them. A status this page does not know is under no tab but the first. One a person landed
+ * is finished, whatever its status.
  */
 export function tabOf(task: TaskData): StateTabId | undefined {
   if (task.finishedByHand !== undefined) return "completed";
   if (isHeld(task)) return "held";
+  const wait = waitOf(task);
+  if (wait !== undefined) return wait === "person" ? "waiting_gate" : "waiting";
   return task.blocked && task.status === "waiting_gate"
     ? "blocked"
     : OWN_TAB.get(task.status);
@@ -115,7 +123,7 @@ function resolvedOf(task: TaskData, mark: RowMark, state: string): Said {
     pill: {
       state: "ok",
       word: "Resolved",
-      detail: `${was}. Resolved by ${doerOf(resolved).words}: ${resolved.note}`,
+      detail: `${was} · Resolved by ${doerOf(resolved).words}: ${resolved.note}`,
     },
     place:
       resolved.commit === undefined
@@ -148,30 +156,30 @@ function cancelledOf(task: TaskData): Said {
   return {
     mark: "ended",
     state: "Cancelled",
-    pill: plain("Cancelled", "A person cancelled it"),
+    pill: plain("Cancelled", "Cancelled by a person"),
   };
 }
 
-/** When a waiting task goes on, and what it waits for: its command's words, or its agent's limit. */
-function waitWords({ retryDueAt, waiting }: TaskData): string {
-  if (retryDueAt === undefined)
-    return waiting ?? "Its stage's command asked to be run again later";
-  const at = timeText(retryDueAt);
-  return waiting === undefined
-    ? `Its stage's command runs again at ${at}`
-    : `Goes on at ${at}: ${waiting}`;
+/** What it waits for, in the words of its card, and what else is known of the wait. */
+function waitingOf(task: TaskData, now: string): Said {
+  const { state, now: more, count } = nowWords(task, now);
+  const done = count && `${count.done} of ${count.of} done`;
+  return {
+    mark: "queued",
+    state: "Waiting",
+    pill: plain(state, more ?? done ?? "Not using a runner slot"),
+    place: placeOf(task),
+  };
 }
 
 function runningOf(task: TaskData): Said {
-  const { status } = task;
   const place = placeOf(task);
-  const said = { mark: "running", state: "Running", place } as const;
-  if (status === "waiting_retry")
+  if (!isPaused(task))
     return {
-      ...said,
-      pill: plain("Waiting to run again", waitWords(task)),
+      mark: "running",
+      state: task.stage === undefined ? STARTING : "Running",
+      place,
     };
-  if (!isPaused(task)) return said;
   return {
     mark: "paused",
     state: PAUSED.word,
@@ -193,14 +201,14 @@ function handOf(task: TaskData): Said {
       code: finishedByHand?.commit?.slice(0, 7),
       detail:
         resolved === undefined
-          ? "A person merged it"
-          : `${was}. Finished by ${doerOf(resolved).words}: ${resolved.note}`,
+          ? "Landed by a person"
+          : `${was} · Finished by ${doerOf(resolved).words}: ${resolved.note}`,
     },
   };
 }
 
 /** What the mark and the words beside the name say of the task. */
-function saidOf(task: TaskData): Said {
+function saidOf(task: TaskData, now: string): Said {
   const { status } = task;
   const place = placeOf(task);
   if (task.finishedByHand !== undefined) return handOf(task);
@@ -219,35 +227,37 @@ function saidOf(task: TaskData): Said {
     case "blocked":
       return {
         mark: "blocked",
-        state: "Blocked",
+        state: YOURS.blocked,
         pill: {
           state: "warn",
-          word: "Needs a decision",
-          detail: "Its worker asked for one before it goes on",
+          word: YOURS.blocked,
+          detail: "Decision needed by the worker",
         },
         place,
       };
     case "waiting_gate":
       return {
         mark: "waiting",
-        state: "Waiting on you",
+        state: YOURS.waiting,
         pill: {
           state: "warn",
-          word: "Waiting on you",
-          detail: "A gate of this task is open",
+          word: YOURS.waiting,
+          detail: waitOf(task) === "person" ? "Merge needed" : "Gate open",
         },
         place,
       };
+    case "waiting":
+      return waitingOf(task, now);
     case "running":
       return runningOf(task);
     case "queued":
       return {
         mark: "queued",
         state: "Queued",
-        pill: plain("Queued", "It waits for a free slot of the runner"),
+        pill: plain("Queued", queuedFor(task.doing?.kind !== "offline")),
       };
     case "completed":
-      return { mark: "done", state: "Complete" };
+      return { mark: "done", state: "Completed" };
     case "failed":
       return failedOf(task);
     case "cancelled":
@@ -256,7 +266,7 @@ function saidOf(task: TaskData): Said {
       return {
         mark: "ended",
         state: status,
-        pill: plain(status, "A state this page does not know"),
+        pill: plain(status, "Unknown state"),
         place,
       };
   }
@@ -273,7 +283,7 @@ export interface Listed {
 
 function listed(task: TaskData, data: TasksData, every: boolean): Listed {
   const { id, name, ticket, title, rework, stepIns, factory } = task;
-  const said = saidOf(task);
+  const said = saidOf(task, data.now);
   const cost = costOf(task.cost, task.status === "running");
   const row: LongRow = {
     id,
@@ -331,6 +341,7 @@ export function countsOf(list: readonly Listed[]) {
   const counts = {
     waiting_gate: 0,
     running: 0,
+    waiting: 0,
     queued: 0,
     held: 0,
     completed: 0,
@@ -342,7 +353,7 @@ export function countsOf(list: readonly Listed[]) {
   return counts;
 }
 
-/** How many tasks of the tab Complete each finished, whatever else narrows the list. */
+/** How many tasks of the tab Completed each finished, whatever else narrows the list. */
 export function finishersOf(list: readonly Listed[]) {
   const done = list.filter(({ tab }) => tab === "completed");
   const hand = done.filter(({ task }) => task.finishedByHand).length;

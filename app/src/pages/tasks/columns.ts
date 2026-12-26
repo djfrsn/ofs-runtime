@@ -2,6 +2,7 @@
  * The tasks as the columns of the board: which column a task stands in, and which columns there are,
  * in the order of the blueprint. Pure, so each rule is tested alone.
  */
+import { YOURS } from "../../data/doing.ts";
 import type { BoardColumn } from "../../kit/board.tsx";
 import type { LongRow } from "../../kit/long-rows.tsx";
 import type { Place } from "../../kit/place.ts";
@@ -54,13 +55,17 @@ export const showsFinished = (
 function placed({ task, tab, row }: Listed): Placed {
   if (ENDED.has(tab)) return { ...row, column: FINISHED };
   const waits =
-    tab === "waiting_gate" || tab === "blocked" ? "gate" : undefined;
+    tab === "blocked"
+      ? YOURS.blocked
+      : tab === "waiting_gate"
+        ? YOURS.waiting
+        : undefined;
   if (task.stage !== undefined)
     return { ...row, column: ofStage(task.stage), note: waits };
   return {
     ...row,
     column: NOT_STARTED,
-    note: tab === "queued" ? "waits for a free slot" : waits,
+    note: tab === "queued" ? row.pill?.detail : waits,
   };
 }
 

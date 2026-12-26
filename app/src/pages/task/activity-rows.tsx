@@ -3,7 +3,7 @@
  * calls. An event of a kind the page does not know is a row like any other, with what it carries as
  * text.
  */
-import { isPaused } from "../../data/doing.ts";
+import { isPaused } from "../../data/under-way.ts";
 import {
   ActivityQuote,
   ActivityRow,

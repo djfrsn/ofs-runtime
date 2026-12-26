@@ -76,8 +76,8 @@ test("a column says that a task in it waits for an answer or for a slot, and not
     note === undefined ? [] : [[name, note]],
   );
   expect(notes).toEqual([
-    ["Not started", "waits for a free slot"],
-    ["Scoping", "gate"],
+    ["Not started", "Waiting for a runner slot"],
+    ["Scoping", "Waiting on you"],
   ]);
 });
 
@@ -148,7 +148,7 @@ test("a held card says what is so now, in the column where it stood", () => {
   const kept = inPlace(now, was);
   expect([kept.column, kept.note, kept.state]).toEqual([
     "stage scoping",
-    "gate",
+    "Waiting on you",
     "Running",
   ]);
   expect(inPlace(now, now)).toBe(now);

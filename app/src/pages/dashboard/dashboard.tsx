@@ -121,25 +121,23 @@ const NotRunning = () => (
 );
 
 /**
- * A task whose command stage waits to be run again, or whose agent has reached its usage limit,
+ * A task that waits to run a step again, for the forge, the landing slot, a time or a usage limit,
  * holds no slot meanwhile (docs/cli.md), so the slots in use are fewer than the tasks under way:
- * the line says how many those are, and which limits some of them wait for.
+ * the line says how many those are, as the cards and the Tasks page count them, and which limits
+ * some of them wait for.
  */
 export function noSlotWords({ factories }: DashboardData): string {
   const limits = new Set(
     factories.flatMap(({ listed }) => listed?.limits ?? []),
   );
   const waiting = factories.reduce(
-    (sum, { counts }) => sum + counts.waiting_retry,
+    (sum, { counts, listed }) =>
+      sum + (listed?.retrying.length ?? counts.waiting_retry),
     0,
   );
   if (waiting === 0) return "";
   const many = waiting.toLocaleString("en-US");
-  const count =
-    waiting === 1
-      ? "1 more task waits to be run again and holds no slot."
-      : `${many} more tasks wait to be run again and hold no slot.`;
-  return [count, ...[...limits].map((limit) => `${limit}.`)].join(" ");
+  return [`${many} waiting`, "not using a slot", ...limits].join(" · ");
 }
 
 function Runner({ data }: { readonly data: DashboardData }) {

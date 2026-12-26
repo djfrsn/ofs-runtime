@@ -19,7 +19,10 @@ export type Health = "ok" | "cannot-run" | "errors" | "hidden" | "unknown";
 export interface FactoryGroup {
   readonly id: string;
   readonly name: string;
-  /** Its tasks that the Tasks page lists under Running, by id, without those that are paused. */
+  /**
+   * Its tasks that the Tasks page lists under Running, by id, without those that are paused. One that
+   * waits to run a step again is not among them.
+   */
   readonly running: readonly string[];
   /** How many of its tasks wait for a person. */
   readonly waiting: number;
@@ -31,11 +34,32 @@ export interface FactoryGroup {
   readonly items: readonly NavigationItem[];
 }
 
-/** How many tasks of a factory wait at an open gate: a task may wait at several. */
-const waitingIn = (gates: readonly OpenGate[], factory: string) =>
-  new Set(
-    gates.filter((gate) => gate.factory.id === factory).map((g) => g.taskId),
-  ).size;
+/**
+ * How many tasks of a factory wait on a person: at an open gate, where a task may wait at several, or
+ * for a merge.
+ */
+const waitingIn = (
+  gates: readonly OpenGate[],
+  { id, listed }: OverviewData["factories"][number],
+) =>
+  new Set([
+    ...gates.filter((gate) => gate.factory.id === id).map((g) => g.taskId),
+    ...(listed?.waiting ?? []),
+  ]).size;
+
+/** How many tasks of every factory run, wait to run a step again and wait on a person. */
+export function workOf({ factories, gates, machine }: OverviewData) {
+  const sum = (count: (one: OverviewData["factories"][number]) => number) =>
+    factories.reduce((all, one) => all + count(one), 0);
+  return {
+    // An older server does not say which tasks run.
+    running: factories.every(({ listed }) => listed !== undefined)
+      ? sum(({ listed }) => listed?.running.length ?? 0)
+      : machine.slotsUsed,
+    waiting: sum(({ listed }) => listed?.retrying.length ?? 0),
+    onYou: sum((one) => waitingIn(gates, one)),
+  };
+}
 
 function healthOf(
   hidden: boolean,
@@ -76,15 +100,14 @@ export function groupsOf(props: {
     (a, b) => place(a.id) - place(b.id),
   );
   return all.map(({ id, name }) => {
-    const listed = data.factories.find((one) => one.id === id)?.listed;
+    const shown = data.factories.find((one) => one.id === id);
     const state = states?.find((one) => one.id === id);
     const { health, words } = healthOf(hidden.has(id), state);
     return {
       id,
       name,
-      running:
-        listed === undefined ? [] : [...listed.running, ...listed.retrying],
-      waiting: waitingIn(data.gates, id),
+      running: shown?.listed?.running ?? [],
+      waiting: shown === undefined ? 0 : waitingIn(data.gates, shown),
       health,
       words,
       branch: states === undefined ? undefined : (state?.branch ?? null),

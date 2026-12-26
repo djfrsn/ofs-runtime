@@ -4,7 +4,8 @@
  * observations of plugins, each placed by its own time and marked with the plugin it is from. No
  * plugin host gives any yet; the list is built to take them.
  */
-import { isPaused, PAUSED } from "../../data/doing.ts";
+import { nowWords, PAUSED, YOURS } from "../../data/doing.ts";
+import { isPaused, waitOf } from "../../data/under-way.ts";
 import type { LineFact } from "../../kit/line-facts.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import { foldCourse } from "./course-fold.ts";
@@ -53,14 +54,21 @@ interface VisitEnd {
 }
 
 /** A visit the log has no end for, of the stage the task is at: the task's own state says which. */
-function openEnd(task: TaskData, took: string): VisitEnd | undefined {
+function openEnd(
+  task: TaskData,
+  took: string,
+  now: string,
+): VisitEnd | undefined {
   if ((task.holds?.length ?? 0) > 0)
     return { end: "held", words: `Held for ${took}` };
+  if (waitOf(task) !== undefined)
+    return { end: "run", words: nowWords(task, now).state, live: true };
   switch (task.status) {
     case "waiting_gate":
-      return { end: "wait", words: `Waiting on you · ${took}` };
-    case "waiting_retry":
-      return { end: "run", words: "Waiting to run again", live: true };
+      return {
+        end: "wait",
+        words: `${task.blocked ? YOURS.blocked : YOURS.waiting} · ${took}`,
+      };
     case "running":
       return isPaused(task)
         ? { end: "paused", words: PAUSED.word, live: true }
@@ -171,7 +179,7 @@ function visitEnd(
     return { end: "done", words: `Completed in ${took}` };
   // The log has no end for it, and the task has moved on or stopped.
   return (
-    (here ? openEnd(task, took) : undefined) ?? {
+    (here ? openEnd(task, took, now) : undefined) ?? {
       end: "stopped",
       words: "Did not finish",
     }

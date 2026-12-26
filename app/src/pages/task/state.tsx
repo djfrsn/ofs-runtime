@@ -1,6 +1,13 @@
 /** What several parts of a task's page say alike: its state as a pill, and a command behind a button. */
 import type { ReactNode } from "react";
-import { isPaused, PAUSED } from "../../data/doing.ts";
+import {
+  nowWords,
+  PAUSED,
+  queuedFor,
+  STARTING,
+  YOURS,
+} from "../../data/doing.ts";
+import { isPaused, waitOf } from "../../data/under-way.ts";
 import { Button } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Popover } from "../../kit/overlay.tsx";
@@ -18,35 +25,48 @@ interface PillWords {
   readonly state: State | "none";
   readonly word: string;
   /** What the word means, as its title. */
-  readonly detail?: string;
+  readonly detail?: string | undefined;
+  /** Nothing works on it until a runner is there. */
+  readonly off?: true;
+  /** Its word says "for" itself, so its time stands after a dot. */
+  readonly waits?: true;
 }
 
 /** The first characters of a digest, as the design writes one. */
 export const short = (digest: string | undefined) => (digest ?? "").slice(0, 6);
 
 const OF_STATUS = {
-  waiting_gate: { state: "warn", word: "Waiting on you" },
+  waiting_gate: { state: "warn", word: YOURS.waiting },
   failed: { state: "fail", word: "Failed" },
   completed: { state: "ok", word: "Completed" },
   running: { state: "run", word: "Running" },
-  waiting_retry: {
-    state: "run",
-    word: "Waiting",
-    detail: "Waiting to run again",
-  },
+  waiting_retry: { state: "none", word: "Waiting" },
   queued: { state: "none", word: "Queued" },
   cancelled: { state: "none", word: "Cancelled" },
 } satisfies Record<TaskData["status"], PillWords>;
 
-/** The state of a task as a pill: its mark, and its word. */
-function pillOf(task: TaskData): PillWords {
+/** The state of a task as a pill: its mark, and its word. What it waits for has its details at `now`. */
+function pillOf(task: TaskData, now?: string): PillWords {
   if ((task.holds?.length ?? 0) > 0 && !task.finishedAt)
     return { state: "held", word: "Held" };
-  if (isPaused(task)) return { state: "none", ...PAUSED };
-  if (isStarting(task)) return { state: "run", word: "Starting" };
+  if (isPaused(task)) return { state: "none", ...PAUSED, off: true };
+  if (task.blocked && task.status === "waiting_gate")
+    return { state: "warn", word: YOURS.blocked };
+  const wait = waitOf(task);
   // The command that waits for a merge is started again and again: it is the person it waits for.
-  if (task.status === "waiting_retry" && task.doing?.kind === "merge")
-    return OF_STATUS.waiting_gate;
+  if (wait === "person") return OF_STATUS.waiting_gate;
+  if (wait === "step") {
+    const { state: word, now: detail } = nowWords(task, now ?? task.createdAt);
+    return {
+      state: "none",
+      word,
+      waits: true,
+      ...(now !== undefined && { detail }),
+    };
+  }
+  if (isStarting(task)) return { state: "run", word: STARTING };
+  if (task.status === "queued")
+    return { ...OF_STATUS.queued, detail: queuedFor(task.runtimeAlive) };
   return OF_STATUS[task.status];
 }
 
@@ -76,8 +96,12 @@ function StatePill(props: {
   return (
     <Counted task={task} at={at}>
       {(time) => {
-        const { word, ...pill } = pillOf(task);
-        return <Pill {...pill} word={joined(word, time)} />;
+        const { word, ...pill } = pillOf(task, at.now);
+        const said =
+          pill.waits && time !== undefined
+            ? `${word} · ${time.replace(/^for /, "")}`
+            : joined(word, time);
+        return <Pill {...pill} word={said} />;
       }}
     </Counted>
   );
@@ -86,12 +110,13 @@ function StatePill(props: {
 const joined = (word: string, time: string | undefined) =>
   time === undefined ? word : `${word} ${time}`;
 
-function Pill({ state, word, detail }: PillWords) {
+function Pill({ state, word, detail, off }: PillWords) {
   if (state === "none")
     return (
       <PlainPill
         text={word}
-        {...(detail !== undefined && { detail, icon: "power" })}
+        {...(detail !== undefined && { detail })}
+        {...(off && { icon: "power" })}
       />
     );
   return (
@@ -109,14 +134,7 @@ const BY_HAND = "Finished by hand";
 const HandPill = (props: {
   readonly text: string;
   readonly code?: string | undefined;
-}) => (
-  <PlainPill
-    good
-    icon="hand"
-    {...props}
-    detail="A person landed the work: it counts as finished, with help"
-  />
-);
+}) => <PlainPill good icon="hand" {...props} detail="Landed by a person" />;
 
 /**
  * How the task stands, as pills. A task a person landed says that in place of its status; one the
@@ -155,7 +173,7 @@ export function EndPills(props: {
           <PlainPill
             good
             text="Looks finished"
-            detail="A commit holds most of this task's work: say whether it is that work"
+            detail="Most of the work found in a commit"
           />
         </>
       )}

@@ -166,7 +166,7 @@ const STAGE_BODY_STATES: readonly BenchState[] = [
               <StepRun name="Run 3" text="exit 0 · success · 1s" />
             </StepMore>
           </StageStep>
-          <StageStep end="live" title="Waiting to run again" took="live">
+          <StageStep end="live" title="Waiting for next attempt" took="live">
             <StepLine>
               Every 5m · <b>run 4</b> · next in 3m
             </StepLine>

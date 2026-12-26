@@ -64,7 +64,7 @@ test("a count of a card leads to the factory's tasks in that state", async () =>
   await open("nothing-waiting");
   const tasks = "/storefront-00000001/tasks?status=";
   expect(leads("storefront")).toEqual([
-    ["Needs you 0", `${tasks}waiting_gate`],
+    ["Waiting on you 0", `${tasks}waiting_gate`],
     ["Running 2", `${tasks}running`],
     ["Queued 1", `${tasks}queued`],
     // The answer of this state is one of a server that does not say how many are blocked.
@@ -80,19 +80,19 @@ test("a card counts what the Tasks page lists, and names the tasks of a state th
   const tasks = "/storefront-00000001/tasks?status=";
   // Fifteen tasks have the status failed, and a person landed each.
   expect(leads("storefront")).toEqual([
-    ["Needs you 1", `${tasks}waiting_gate&ids=t-wait1`],
-    ["Running 1", `${tasks}running&ids=t-run1`],
+    ["Waiting on you 1", `${tasks}waiting_gate&ids=t-wait1`],
+    ["Running 1", `${tasks}running`],
     ["Queued 1", `${tasks}queued`],
     ["Blocked 1", `${tasks}blocked`],
     ["Held 1", `${tasks}held`],
     ["Failed 0", `${tasks}failed`],
     ["Completed · 7 days 24", `${tasks}completed&sort=finished`],
     ["At an answered gate 1", `${tasks}waiting_gate&ids=t-wait2`],
-    ["Retrying 1", `${tasks}running&ids=t-again1`],
+    ["Waiting 1", `${tasks}waiting`],
   ]);
 });
 
-test("the list each count leads to has as many tasks as the count says", async () => {
+test("AC5: the list each count leads to has as many tasks as the count says", async () => {
   await open("as-listed");
   const listed = listOf(
     readTasks({
@@ -146,7 +146,7 @@ test("a zero beside others of its tab leads nowhere: no address lists none of th
   const counts = stateCounts(shop, { held: 0, atOpenGate: 0 });
   const to = (label: string) => counts.find((one) => one.label === label)?.to;
   const tasks = "/storefront-00000001/tasks?status=";
-  expect(to("Needs you")).toBeUndefined();
+  expect(to("Waiting on you")).toBeUndefined();
   expect(to("Running")).toMatchObject({ path: `${tasks}running` });
   expect(to("At an answered gate")).toMatchObject({
     path: `${tasks}waiting_gate`,
@@ -180,7 +180,7 @@ const NONE: ListedCounts = {
 function underWay(listed: Partial<ListedCounts>) {
   const shop = madeUpCard("storefront", 0, { listed: { ...NONE, ...listed } });
   return stateCounts(shop, { held: 0, atOpenGate: 0 })
-    .filter(({ label }) => /^(Running|Paused|Retrying)$/.test(label))
+    .filter(({ label }) => /^(Running|Paused|Waiting)$/.test(label))
     .map(({ label, count, to }) => [
       label,
       count,
@@ -199,6 +199,13 @@ test("one that `ofs run` has beside a paused one is running still, and each coun
   expect(underWay({ running: ["t-1"], paused: ["t-2"] })).toEqual([
     ["Running", 1, "status=running&ids=t-1"],
     ["Paused", 1, "status=running&ids=t-2"],
+  ]);
+});
+
+test("AC5: one that waits to run again is counted as Waiting beside those that run, and not among them", () => {
+  expect(underWay({ running: ["t-1"], retrying: ["t-2", "t-3"] })).toEqual([
+    ["Running", 1, "status=running"],
+    ["Waiting", 2, "status=waiting"],
   ]);
 });
 

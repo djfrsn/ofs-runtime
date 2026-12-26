@@ -5,7 +5,7 @@
  * is left out, and the stage's own page has the rest.
  */
 import { useQuery } from "@tanstack/react-query";
-import { isPaused } from "../../data/doing.ts";
+import { isPaused } from "../../data/under-way.ts";
 import { AgentText } from "../../kit/agent-text.tsx";
 import { firstWords } from "../../kit/first-words.ts";
 import type { PullState, ShownPull } from "../../kit/pull-mark.tsx";

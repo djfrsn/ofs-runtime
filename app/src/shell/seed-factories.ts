@@ -90,15 +90,18 @@ export const WORK_STATES: readonly (readonly [
 export const runningIds = (count: number): string[] =>
   Array.from({ length: count }, (_, at) => `t-run${at + 1}`);
 
-/** Which tasks of a card run, as the server says it: the third waits to run a command again. */
+/** One more that waits to run a command again, beside those that run. */
+const AGAIN = "t-again1";
+
+/** Which tasks of a card run, as the server says it; where any runs, one more waits. */
 export const listedOf = (
   ids: readonly string[],
 ): NonNullable<FactoryCardView["listed"]> => ({
   waiting: [],
   answered: [],
-  running: ids.filter((id) => id !== "t-run3"),
+  running: [...ids],
   paused: [],
-  retrying: ids.filter((id) => id === "t-run3"),
+  retrying: ids.length === 0 ? [] : [AGAIN],
   limits: [],
   queued: 0,
   blocked: 0,
@@ -115,6 +118,14 @@ const STAGES = ["implement", "review", "wait-for-ci"];
 
 /** The row of a running task: the number in its id says which it is, and how old. */
 function runningRow(factory: FactoryRefView, id: string): TaskRowView {
+  if (id === AGAIN)
+    return {
+      ...task("", 20, { factory }),
+      id,
+      name: "Sort the notes by date",
+      stage: "wait-for-ci",
+      status: "waiting_retry",
+    };
   const number = Number(id.replace("t-run", ""));
   const at = (number - 1) % TITLES.length;
   return {
@@ -122,7 +133,7 @@ function runningRow(factory: FactoryRefView, id: string): TaskRowView {
     id,
     name: TITLES[at] ?? "",
     stage: STAGES[at] ?? "",
-    status: id === "t-run3" ? "waiting_retry" : "running",
+    status: "running",
   };
 }
 

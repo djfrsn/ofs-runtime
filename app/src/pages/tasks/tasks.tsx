@@ -19,6 +19,7 @@ import { Chip } from "../../kit/pill.tsx";
 import { type StateTab, StateTabs } from "../../kit/state-tabs.tsx";
 import { Text } from "../../kit/text.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
+import { YOURS } from "../../data/doing.ts";
 import { PlanTabs } from "../../plans/plan-tabs.tsx";
 import { pageAddress, readAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
@@ -59,13 +60,14 @@ import { viewIn, withView } from "./view.ts";
 
 const TAB_LABELS = {
   all: "All tasks",
-  waiting_gate: "Waiting on you",
+  waiting_gate: YOURS.waiting,
   running: "Running",
+  waiting: "Waiting",
   queued: "Queued",
   held: "Held",
-  completed: "Complete",
+  completed: "Completed",
   failed: "Failed",
-  blocked: "Blocked",
+  blocked: YOURS.blocked,
   cancelled: "Cancelled",
 } satisfies Record<TabId, string>;
 
@@ -73,6 +75,7 @@ const TAB_LABELS = {
 const COUNTED: ReadonlySet<TabId> = new Set([
   "waiting_gate",
   "running",
+  "waiting",
   "queued",
   "held",
   "failed",

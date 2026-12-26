@@ -13,9 +13,9 @@ import { plansInQueue } from "../../../queue/plans.js";
 import { taskHolds } from "../../../runtime/records.js";
 import {
   type Asked,
-  doingOf,
   type Moment,
   momentOf,
+  waitOf,
   withoutRunner,
 } from "../api/doing.js";
 import type { UiContext } from "../context.js";
@@ -68,7 +68,7 @@ function standingOf(asked: Asked): OpenState {
   const waits =
     task.status === "waiting_gate" ||
     taskHolds(store, task).length > 0 ||
-    (task.status === "waiting_retry" && doingOf(asked)?.kind === "merge");
+    waitOf(asked) === "person";
   return waits ? "person" : "running";
 }
 

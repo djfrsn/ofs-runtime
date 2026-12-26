@@ -10,6 +10,7 @@ import { taskTimes } from "../../src/exec/times.js";
 import { verifyTaskState } from "../../src/exec/verify.js";
 import { HarnessError } from "../../src/harness/errors.js";
 import { listedCounts } from "../../src/ui/server/api/overview-counts.js";
+import { FactoryIndex } from "../../src/ui/server/index-cache.js";
 import { useTemp } from "./helpers.js";
 import { EVENING, HOUR, limitedHome, MINUTE } from "./limit-kit.js";
 
@@ -139,7 +140,19 @@ describe("one wait for every task of the agent", () => {
       everHeld: [],
       byHand: none,
     };
-    expect(listedCounts(home.storeOf(), card, () => true)).toMatchObject({
+    const store = home.storeOf();
+    const index = new FactoryIndex(store);
+    index.refresh();
+    const asked = {
+      index,
+      moment: {
+        runner: () => true,
+        pool: () => undefined,
+        calls: () => new Map(),
+      },
+      now: home.clock.now,
+    };
+    expect(listedCounts(store, card, asked)).toMatchObject({
       retrying: { length: 10 },
       limits: [
         expect.stringMatching(

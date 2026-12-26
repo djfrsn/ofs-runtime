@@ -65,7 +65,11 @@ const ROWS: readonly LongRow[] = [
     text: "stock-alerts",
     mark: "queued",
     state: "Queued",
-    pill: { state: "none", word: "Queued", detail: "It waits for a slot" },
+    pill: {
+      state: "none",
+      word: "Queued",
+      detail: "Waiting for a runner slot",
+    },
     start: MANUAL,
     cost: "—",
     at: "2026-01-15T10:38:00.000Z",

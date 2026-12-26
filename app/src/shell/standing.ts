@@ -6,7 +6,8 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { z } from "zod";
-import { isPaused, nowWords } from "../data/doing.ts";
+import { nowWords } from "../data/doing.ts";
+import { isPaused } from "../data/under-way.ts";
 import { Doing, type StandingTask } from "../data/doing-facts.ts";
 import { nowFacts } from "../data/now-facts.ts";
 import type { Ask } from "../data/reads.ts";

@@ -204,6 +204,8 @@ const Task = z.object({
   finishedAt: z.string().optional(),
   /** What happens in it now, where the runtime records it. */
   doing: Doing,
+  /** Its worker asked for the gate it waits at. */
+  blocked: z.literal(true).optional().catch(undefined),
   pull: NamedPull,
   cost: Cost,
   holds: z.array(Hold).optional(),

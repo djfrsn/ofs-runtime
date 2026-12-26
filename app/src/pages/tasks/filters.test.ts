@@ -24,7 +24,7 @@ test("every filter is read from the address and written back as it was", () => {
   expect(filtersSearch(filters)).toBe(search);
 });
 
-test("who finished the tasks narrows the tab Complete alone", () => {
+test("who finished the tasks narrows the tab Completed alone", () => {
   const search = "?status=completed&by=hand";
   expect(readFilters(search)).toMatchObject({ tab: "completed", by: "hand" });
   expect(filtersSearch(readFilters(search))).toBe(search);
@@ -37,7 +37,7 @@ test("who finished the tasks narrows the tab Complete alone", () => {
 });
 
 test("a link of the page before this one still leads to its list", () => {
-  expect(readFilters("?status=waiting_retry").tab).toBe("running");
+  expect(readFilters("?status=waiting_retry").tab).toBe("waiting");
   expect(readFilters("?status=held&view=board&factory=x").tab).toBe("held");
 });
 

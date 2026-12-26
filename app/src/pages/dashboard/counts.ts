@@ -2,7 +2,7 @@
  * The counts of a factory's card, each with the address of the list it counts: the factory's Tasks
  * page with that state chosen. The server counts as that page lists (`listed`), so the two agree.
  */
-import { PAUSED } from "../../data/doing.ts";
+import { PAUSED, YOURS } from "../../data/doing.ts";
 import type { StateCount } from "../../kit/state-counts.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import {
@@ -72,7 +72,7 @@ function countedOf(
 
 /**
  * The seven the design has, zeros too. A task may be in a state it has no place for: at a gate that is
- * answered, until a runner takes it, or between two runs of a command that waits. Those are added
+ * answered, until a runner takes it, or waiting to run a step again. Those are added
  * when there are any. Where every task under way is paused, that is said in the place of Running.
  */
 export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
@@ -101,13 +101,13 @@ export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
     label: PAUSED.word,
     detail: PAUSED.detail,
     count: of.paused.count,
-    to: shared("running", of.paused, of.running, of.retrying),
+    to: shared("running", of.paused, of.running),
   };
   const running: StateCount = {
     state: "run",
     label: "Running",
     count: of.running.count,
-    to: shared("running", of.running, of.paused, of.retrying),
+    to: shared("running", of.running, of.paused),
   };
   // Without an `ofs start` one task may be paused while an `ofs run` in a terminal has another.
   const isAllPaused = of.running.count === 0 && (of.paused.count ?? 0) > 0;
@@ -120,16 +120,17 @@ export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
       to: shared("waiting_gate", of.answered, of.waiting),
     },
     {
-      state: "run",
-      label: "Retrying",
+      state: "none",
+      label: "Waiting",
+      detail: "Not using a runner slot",
       count: of.retrying.count,
-      to: shared("running", of.retrying, of.running, of.paused),
+      to: list("waiting"),
     },
   ];
   return [
     {
       state: "warn",
-      label: "Needs you",
+      label: YOURS.waiting,
       count: of.waiting.count,
       to: shared("waiting_gate", of.waiting, of.answered),
     },
@@ -142,7 +143,7 @@ export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
     },
     {
       state: "blocked",
-      label: "Blocked",
+      label: YOURS.blocked,
       count: of.blocked.count,
       to: list("blocked"),
     },

@@ -12,9 +12,8 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
 - **The runner**: whether one is alive (a green dot with a faint ring while it is), a pip for each slot
   (none over 8; blue when in use, an empty outline when free), how many slots are in use and how many
   tasks are queued. **Change** shows how to open the config file, where
-  `limits.parallelRuns` sets how many tasks run at once. A second line says how many tasks wait to be
-  run again and hold no slot ("2 more tasks wait to be run again and hold no slot."), when there are
-  any, and which [usage limits](../execution.md#an-agent-at-its-usage-limit) some of them wait for, and
+  `limits.parallelRuns` sets how many tasks run at once. A second line says how many tasks wait to run a
+  step again ("2 waiting · not using a slot"), when there are any, and which [usage limits](../execution.md#an-agent-at-its-usage-limit) some of them wait for, and
   until when, or, when no runner is alive, **Start runner**; while one is alive **Stop runner** stands
   after **Change** ([Starting and stopping the runner](#starting-and-stopping-the-runner)); at its end it says whether the page is live
   ("Live · updated just now"), which the top bar says only while it is not.
@@ -55,19 +54,19 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   icon; the hue is one of six, chosen by the factory's id as its icon in the sidebar chooses it, so a
   factory has one hue in both places. No picture can be given to a factory. Then come its repositories, links to its Blueprint, its
   tasks and its metrics, and how many of its tasks are in each state, zeros too, each after a small
-  square in the state's colour: **Needs you**, **Running**, **Queued** (a hollow square),
+  square in the state's colour: **Waiting on you**, **Running**, **Queued** (a hollow square),
   **Blocked**, **Held**, **Failed** and **Completed · 7 days**. Where every task under way
   has lost its runner, **Paused** stands in the place of **Running**; where an `ofs run` still has one,
   **Paused** stands after the others. **Blocked** are the tasks whose
-  worker asked for a decision before it goes on; they are not in **Needs you** as well. A server
+  worker asked for a decision before it goes on; they are not in **Waiting on you** as well. A server
   that does not count them apart has "not available" there.
-  **Retrying** (tasks between two tries) and **At an answered gate** (tasks whose gate is answered and
+  **Waiting** (tasks that wait to run a step again, for the forge, the landing slot, a time or a usage limit) and **At an answered gate** (tasks whose gate is answered and
   that no runner has taken yet) are not in the design: each is left out while its count is zero and
   stands after the others when it is not. Cancelled tasks that nobody landed, and those completed
   longer ago, are not counted there. Every other count leads to the factory's [Tasks page](tasks.md) with that state
   chosen, and is counted by that page's rule (`listed` of the card in `/api/overview`): a held task is
-  under **Held** alone, and a failed task that a person landed is no longer **Failed** but complete.
-  **Retrying** and **Paused** share a tab with **Running**, and **At an answered gate** with **Needs you**: while
+  under **Held** alone, and a failed task that a person landed is no longer **Failed** but completed.
+  **Paused** shares a tab with **Running**, and **At an answered gate** with **Waiting on you**: while
   more than one of a tab have tasks each link also names the tasks it counts (`ids`), and a zero beside
   another is text: it has no task to name, and the whole tab would list the other's. **Completed · 7 days** leads to every complete
   task, the last that ended first, so those it counts are the first rows: the page has no list of 7 days. The tile is a picture;
@@ -158,8 +157,7 @@ Three things of the design are not there, or not as the design has them:
   name.
 - A picture of the factory in its tile. A factory has none.
 - The words of the line under the runner. The design says that tasks wait on CI or on a review; the
-  overview says how many tasks of each factory wait to be run again (`waiting_retry`), which is what
-  holds no slot, and which usage limits they wait for (`listed.limits`), and of a command not what it
+  overview says which tasks of each factory wait to run a step again (`listed.retrying`), for which no slot is held, and which usage limits they wait for (`listed.limits`), and of a command not what it
   waits for. The line says that, and is absent when there are none.
 
 ## Starting and stopping the runner

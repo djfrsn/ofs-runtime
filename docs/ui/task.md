@@ -25,7 +25,8 @@ On the left, from top to bottom:
   **Running**, **Paused** in place of it while no runner
   is there, **Starting** while a runner has taken
   it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
-  **Waiting** for one that is to run again), with [the only time of the line](#the-time-of-a-state); a pill
+  **Blocked** where its worker asked for the gate, and
+  what it waits for where it is to run a step again: **Waiting for landing slot**), with [the only time of the line](#the-time-of-a-state); a pill
   **Resolved** when the runner found its work in the target branch; a chip with the name of who or
   what started it; and its ticket. While the pointer or the focus is on the chip, and after a press, it
   says how: "Started by agent · Terminal" ([Who started a task](tasks.md#who-started-a-task)).
@@ -77,8 +78,8 @@ On the left, from top to bottom:
 
 A queued task whose machine has no runner alive has a strip over the page that says so, and so has one
 that was running when its runner stopped. That one is **Paused** wherever its state is shown: its stage
-says so in place of its clock, nothing on the page moves, and the title of the word says that it goes on from
-its last saved step. This is stored nowhere: the page asks every ten seconds whether a runner is there
+says so in place of its clock, nothing on the page moves, and the title of the word
+is "Runner stopped · resumes from last step". This is stored nowhere: the page asks every ten seconds whether a runner is there
 (`doing` of `/api/task/<id>/now`), and says **Running** again when one is. A task that waits for a
 person or for a time keeps that state. The strip has **Start runner**: it starts one for a session that acts as a person, and shows `ofs start` to
 any other ([Starting and stopping the runner](dashboard.md#starting-and-stopping-the-runner)).
@@ -129,7 +130,7 @@ counts from its end. It goes on while the page is open. From an hour on "for" ha
 | Running, Starting | The first sign in the log of a runner at work since the task was started, or since it was retried last (`runSince`): `runner.started`, `turn.started` or `command.started`. A wait in between does not begin it anew. A retried task is `queued` in the store until its first step ends; the page says "Running" as soon as a runner that holds it is at work |
 | Waiting on you | When the first of the gates that are open now was opened, or the retry that came after that; of a pull request to merge, when that wait began |
 | Queued | When it was started or retried |
-| Waiting | When it began to wait for what it waits for now; without a runner, when it was looked at last |
+| Waiting for something ("Waiting for landing slot · 3m", without "for" before the time) | When it began to wait for what it waits for now; without a runner, when it was looked at last |
 | Paused | When its runner stopped or, where that was gone without a word, when its hold on the task ran out. Without a record of either there is no time |
 | Held | When what holds it was recorded |
 | Completed, Failed, Cancelled | Its end |

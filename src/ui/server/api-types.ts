@@ -1905,6 +1905,11 @@ export interface RecentTaskView {
   finishedByHand?: StepInRow["finishedByHand"];
   /** It is `running` and nothing runs it now: its runner stopped. Absent for any other. */
   paused?: true;
+  /**
+   * It is under way and waits: for a person to merge its pull request, or to run a step again.
+   * Absent for any other.
+   */
+  waits?: "person" | "step";
 }
 
 /** `GET /api/frame`: what the frame of the new control room shows of this machine. */

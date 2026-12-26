@@ -19,7 +19,11 @@ import {
   type Script,
   turnAt,
 } from "./doing-home.js";
-import { http } from "./helpers.js";
+import type {
+  FrameResponse,
+  OverviewResponse,
+} from "../../src/ui/server/api-types.js";
+import { http, json } from "./helpers.js";
 
 let dir: string;
 let home: DoingHome;
@@ -290,17 +294,69 @@ describe("the checks of a stage", () => {
   });
 });
 
-describe("a command that waits to be run again", () => {
-  const waiting = (request: string, stage: string, note: string) =>
-    home.task(request, (task) => {
-      task.go(2);
-      task.write(starts(stage));
-      task.go(3);
-      task.write(waits(stage, note));
-      task.step("waiting_retry", { kind: "command", stage, visit: 1 });
-      home.startRunner();
-    });
+/** The states a task is counted under on its factory's card. */
+async function countedAs(id: string) {
+  const { factories } = await json<OverviewResponse>(
+    home.port,
+    "/api/overview",
+  );
+  return factories.flatMap(({ listed }) =>
+    Object.entries(listed ?? {}).flatMap(([state, ids]) =>
+      Array.isArray(ids) && ids.includes(id) ? [state] : [],
+    ),
+  );
+}
 
+const waiting = (request: string, stage: string, note: string, from = 0) =>
+  home.task(request, (task) => {
+    task.go(from + 2);
+    task.write(starts(stage));
+    task.go(from + 3);
+    task.write(waits(stage, note));
+    task.step("waiting_retry", { kind: "command", stage, visit: 1 });
+    home.startRunner();
+  });
+
+describe("how a command that waits is counted", () => {
+  it("is running once a run of any other command lasts", async () => {
+    const id = await home.task("Checks early", (task) => {
+      task.go(3);
+      task.write(waits("wait_for_ci", "the shop is closed"));
+      task.go(5);
+      task.write(starts("wait_for_ci", 2));
+      task.step("running", { kind: "command", stage: "wait_for_ci", visit: 1 });
+      task.runs();
+      task.go(5, 5);
+    });
+    expect(await home.doing(id)).toMatchObject({ note: "the shop is closed" });
+    expect(await countedAs(id)).toEqual(["retrying"]);
+    home.clock.now += 6000;
+    expect(await home.doing(id)).toEqual({ kind: "command", since: at(5) });
+    expect(await countedAs(id)).toEqual(["running"]);
+  });
+
+  it("AC5: is counted as waiting and not as running, and for a merge among those that wait on a person", async () => {
+    const queue = await waiting(
+      "Queues",
+      "land",
+      "landing: checks running",
+      90,
+    );
+    expect(await countedAs(queue)).toEqual(["retrying"]);
+    const merge = await waiting(
+      "Merges",
+      "wait_for_ci",
+      "waiting: a person must merge https://github.com/example-org/a/pull/7",
+      90,
+    );
+    expect(await countedAs(merge)).toEqual(["waiting"]);
+    const { recent } = await json<FrameResponse>(home.port, "/api/frame");
+    const said = (id: string) => recent.find((one) => one.id === id)?.waits;
+    expect([said(queue), said(merge)]).toEqual(["step", "person"]);
+  });
+});
+
+describe("a command that waits to be run again", () => {
   it.each([
     [
       "early checks: the required checks of 1f1f have not ended",
@@ -368,8 +424,10 @@ describe("a command that waits to be run again", () => {
       task.go(5, 5);
     });
     expect(await home.doing(id)).toMatchObject({ kind: "land-wait" });
+    expect(await countedAs(id)).toEqual(["retrying"]);
     home.clock.now += 6000;
     expect(await home.doing(id)).toEqual({ kind: "landing", since: at(5) });
+    expect(await countedAs(id)).toEqual(["running"]);
   });
 
   it("says that the change is checked on the newest base while its landing holds the machine", async () => {

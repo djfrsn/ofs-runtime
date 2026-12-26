@@ -32,7 +32,12 @@ const foot = (
 
 const waits = (time: string) => (
   <NowLine
-    words={{ tone: "wait", icon: "land", state: "Waiting to land", time }}
+    words={{
+      tone: "wait",
+      icon: "land",
+      state: "Waiting for landing slot",
+      time,
+    }}
   />
 );
 

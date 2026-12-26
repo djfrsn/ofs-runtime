@@ -14,6 +14,7 @@ const NONE = {
   all: "This factory has no task.",
   waiting_gate: "No task waits on you.",
   running: "No task is running.",
+  waiting: "No task is waiting.",
   queued: "No task is queued.",
   held: "No task is held.",
   completed: "No task has completed.",
