@@ -76,6 +76,11 @@ groups:
     - X-sidebar-counts
     note: Replaced by the one list of items
     dropped: true
+  - key: X-one-item-list
+    title: Everything found is one list of items, each with a state
+    after:
+    - X-complaints-rank
+    note: Designed; built with the rest of this plan
 releases:
 - needs:
   - scorers
