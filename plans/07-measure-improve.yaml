@@ -62,6 +62,11 @@ groups:
     - X-experimental
   - key: X-complaints-rank
     title: 'Sort agents'' complaints: a kind, one row per problem, worst first'
+  - key: X-complaints-page
+    title: 'A page for agents'' complaints: read, fix, dismiss'
+    after:
+    - X-complaints-rank
+    note: Being drawn
 releases:
 - needs:
   - scorers
