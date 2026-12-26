@@ -21,6 +21,7 @@ export interface QueueFlags {
   on?: string;
   feature?: string;
   note?: string;
+  lookedAt?: boolean;
   attach?: string[];
   lane?: string;
   with?: string;

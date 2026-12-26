@@ -11,6 +11,7 @@ import {
 } from "../ui/server/plans/landed.js";
 import { readTips } from "../ui/server/plans/read.js";
 import { type Facts, tasksIn } from "./facts.js";
+import { type AtTip, MovedReader } from "./moved.js";
 
 /** Whose facts: the factory, and the limits of the machine (`runLimits`). */
 export interface FactsOf {
@@ -35,24 +36,41 @@ export class LandedReader {
   private last: { tip: string; landed: Landed } | undefined;
 
   /** Throws when git cannot say it. */
-  async read({ path }: RegisteredFactory): Promise<Landed> {
+  async read({ path }: RegisteredFactory): Promise<AtTip> {
     const folder = unlinkedFolder(path);
-    if (folder === undefined) return NOTHING_LANDED;
+    if (folder === undefined) return { landed: NOTHING_LANDED };
     const { landed: tip } = (await readTips(folder)).tips;
-    if (tip === undefined) return NOTHING_LANDED;
+    if (tip === undefined) return { folder, landed: NOTHING_LANDED };
     if (this.last?.tip !== tip)
       this.last = { tip, landed: await readLanded(folder, tip) };
-    return this.last.landed;
+    return { folder, ...this.last };
   }
+}
+
+/** What else a command asks of git. */
+interface Besides {
+  /** What changed of what the requests name: for who reads the tasks. */
+  moved?: boolean;
+  /** A branch that a write names and no task of the queue may have yet. */
+  branch?: string | undefined;
 }
 
 /** `notice` is told when git could not say what landed: nothing counts as landed then but what is known to have. */
 export async function readFacts(
   of: FactsOf,
   notice: (line: string) => void,
+  { moved = false, branch }: Besides = {},
 ): Promise<Facts> {
+  const { entry, store } = of;
   try {
-    return factsFrom(await new LandedReader().read(of.entry), of);
+    const at = await new LandedReader().read(entry);
+    const reader = new MovedReader();
+    return {
+      ...factsFrom(at.landed, of),
+      ...(moved
+        ? await reader.read(at, store)
+        : { targets: await reader.targets(at, store, branch) }),
+    };
   } catch (error) {
     notice(
       `warning: what landed is not known: ${error instanceof Error ? error.message : String(error)}`,

@@ -104,6 +104,34 @@ function Standing({ task }: { readonly task: QueuedTask }) {
   );
 }
 
+/** What its details rest on has changed since they were saved. It starts all the same, and is told. */
+function CheckAgain(props: {
+  readonly task: QueuedTask;
+  readonly acts: QueueActs;
+}) {
+  const { task, acts } = props;
+  const { key, checkAgain: reasons = [] } = task;
+  if (reasons.length === 0) return null;
+  return (
+    <section className="ofs-task-check">
+      <h3>Check again</h3>
+      <ul>
+        {reasons.map((reason) => (
+          <li key={reason}>{reason}</li>
+        ))}
+      </ul>
+      {acts.may === true && (
+        <Button
+          size="small"
+          onClick={() => void acts.act({ act: "looked-at", key })}
+        >
+          Looked at
+        </Button>
+      )}
+    </section>
+  );
+}
+
 const Bare = (props: {
   readonly editing: boolean;
   /** It can still be written: it has not begun, and was not removed. */
@@ -204,6 +232,7 @@ function Contents(props: {
       </span>
       <div className="ofs-task-columns">
         <div className="ofs-task-main">
+          {!gone && <CheckAgain task={task} acts={acts} />}
           {was !== undefined && <OtherChanges task={task} was={was} />}
           <TaskText
             task={task}

@@ -6,12 +6,11 @@
 import type { Store } from "../exec/store.js";
 import { type Unstarted, whyNot, type WhyNot } from "../runtime/why-not.js";
 import { type LaneLoad, type Load } from "./choose.js";
-import { type Facts, hasLanded } from "./facts.js";
+import { type Facts, hasLanded, isHere, ticketOn } from "./facts.js";
 import {
   type Lane,
   needsDetails,
   newLane,
-  type Place,
   placeOf,
   type Queue,
   type QueueTask,
@@ -30,10 +29,6 @@ export interface Machine {
   held?: ((key: string) => WhyNot | undefined) | undefined;
 }
 
-/** `Mac.local` and `mac` are one machine. */
-const machineName = (name: string): string =>
-  name.trim().toLowerCase().split(".")[0] ?? "";
-
 /** The keys of `after` that keep a task waiting: a dropped one does not. */
 export const waitsOf = (
   queue: Queue,
@@ -46,31 +41,42 @@ export const waitsOf = (
       !hasLanded(queue, facts, key),
   );
 
-/** What the queue itself says against starting a task that has not begun. */
-function ownReason(
-  queue: Queue,
-  facts: Facts,
+/** What is paused of the queue, the lane and the task, the widest first. */
+function pauseOf(
+  { paused, stopped }: Queue,
+  lane: Lane,
   task: QueueTask,
-  place: Place | undefined,
 ): Unstarted | undefined {
-  const { state, taskId, on } = task;
-  if (state === "failed" || state === "cancelled")
-    return { is: "ended", as: state, taskId };
-  if (state !== "queued" || place?.kind !== "lane") return { is: "aside" };
-  if (queue.paused) {
-    const { stopped } = queue;
+  if (paused)
     return {
       is: "paused",
       what: "queue",
       ...(stopped !== null && { stopped }),
     };
-  }
-  if (place.lane.paused) return { is: "paused", what: "lane" };
-  if (task.paused) return { is: "paused", what: "task" };
+  if (lane.paused) return { is: "paused", what: "lane" };
+  return task.paused ? { is: "paused", what: "task" } : undefined;
+}
+
+/** What the queue itself says against starting a task that has not begun. */
+function ownReason(
+  queue: Queue,
+  facts: Facts,
+  key: string,
+  task: QueueTask,
+): Unstarted | undefined {
+  const { state, taskId, on } = task;
+  const place = placeOf(queue, key);
+  if (state === "failed" || state === "cancelled")
+    return { is: "ended", as: state, taskId };
+  if (state !== "queued" || place?.kind !== "lane") return { is: "aside" };
+  const paused = pauseOf(queue, place.lane, task);
+  if (paused !== undefined) return paused;
   if (task.byPerson) return { is: "person" };
   if (needsDetails(task)) return { is: "details" };
-  if (on !== null && machineName(on) !== machineName(facts.here))
+  if (on !== null && !isHere(task, facts))
     return { is: "machine", on, here: facts.here };
+  const commit = ticketOn(facts, key, task);
+  if (commit !== undefined) return { is: "ticket", commit };
   const keys = waitsOf(queue, facts, task);
   return keys.length === 0 ? undefined : { is: "after", keys };
 }
@@ -84,9 +90,7 @@ export const whyNotStart = (
 ): WhyNot => {
   const task = queue.tasks.get(key);
   const own: Unstarted | undefined =
-    task === undefined
-      ? { is: "aside" }
-      : ownReason(queue, facts, task, placeOf(queue, key));
+    task === undefined ? { is: "aside" } : ownReason(queue, facts, key, task);
   return whyNot(undefined, key, {
     planned: { own },
     runner: () => held?.(key),

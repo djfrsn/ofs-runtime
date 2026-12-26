@@ -78,7 +78,12 @@ function declareTasks(queue: Command, declare: Declare): void {
       'Change what a task says; "" empties a field',
       "set",
     ),
-  ).option("--title <text>", "what the task is, in a few words");
+  )
+    .option("--title <text>", "what the task is, in a few words")
+    .option(
+      "--looked-at",
+      'its details were read again and still hold: "check again" goes away',
+    );
   declare(
     queue,
     "attach <key> <file...>",

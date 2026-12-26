@@ -48,6 +48,21 @@ export type SomeContent = z.infer<typeof someContent>;
 /** The fields of a task that a write may give. */
 export const CONTENT = contentSchema.keyof().options;
 
+/** What is written of a task against the code of that day. */
+export const DETAILS = ["request", "criteria", "documents"] as const;
+
+/** What the details of a task rest on, noted when they were last saved (`rests.ts`). */
+const restsSchema = z.object({
+  /** The commit of the branch it lands on; `null` when git did not say it. */
+  commit: z.string().nullable(),
+  /** The commit that named its ticket there, which whoever saved them went past. */
+  ticket: z.string().nullable(),
+  /** Clock ms of that saving, or of when they were last looked at. */
+  at: z.number(),
+  /** Clock ms of when they last got another text. */
+  written: z.number(),
+});
+
 const taskSchema = z.object({
   title: content.title.default(""),
   request: content.request.default(""),
@@ -75,6 +90,8 @@ const taskSchema = z.object({
   /** The newest task of its key that had failed or was cancelled when it was queued: it says nothing of it. */
   past: z.string().nullable().default(null),
   paused: z.boolean().default(false),
+  /** `null` for one without details, or saved before this was noted. */
+  rests: restsSchema.nullable().default(null),
   /** A person does it, no agent. Only an import says so. */
   byPerson: z.boolean().default(false),
   /** Pull requests that are this work, from before tasks had keys. Only an import has them. */

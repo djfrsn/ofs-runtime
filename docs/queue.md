@@ -16,6 +16,7 @@ before. The control room [shows the slots and changes them](ui/tasks.md#the-queu
 | `src/queue/order.ts`, `slots.ts` | The rule of the order; the sums of the slots |
 | `src/queue/edits.ts`, `pause.ts`, `lanes.ts`, `drafts.ts`, `undo.ts` | What can be done with it (pure) |
 | `src/queue/facts.ts`, `read-facts.ts` | What has started, ended and landed |
+| `src/queue/rests.ts`, `moved.ts` | What the details of a task rest on, and what changed of it: [Check again](#check-again) |
 | `src/queue/stop.ts`, `src/runtime/queue-limit.ts` | When starting does not help: failures in a row; an agent at its limit |
 | `src/queue/choose.ts`, `load.ts` | Who gets the next free slot (pure); what runs and what is ready |
 | `src/runtime/queue-desk.ts`, `give-slots.ts` | The runner's side: whose turn it is, and the start |
@@ -44,7 +45,7 @@ not start.
 | `queued` | It stands in a lane or in the Backlog |
 | `started` | A task of the factory carries its key as ticket, whether the runner or a person started it, and did not fail and was not cancelled. One that failed and was [resolved](cli.md#resolved-by-the-runtime) counts too |
 | `failed`, `cancelled` | That task did. It does not start again by itself: a person retries the task (`ofs retry`), or puts the key back in the queue (`ofs queue put-back <key>`), and then a new task is started for it. [To change it first, pause it](#changing-a-task-that-failed) |
-| `landed` | A commit of the default branch has the line `Ticket: <key>`; or all pull requests an import listed for it are on that branch; or the import said it was done |
+| `landed` | A commit of the default branch has the line `Ticket: <key>`; or all pull requests an import listed for it are on that branch; or the import said it was done. A queued task that nothing of this factory did [stays queued](#check-again) instead when it has its details and would start here |
 | `dropped` | It was decided against. Nothing waits for it |
 
 All but `draft`, `queued` and `dropped` are worked out at every read. The runner and the next write record them, as a change of the
@@ -63,6 +64,38 @@ is to say something else is paused first:
 
 To move or drop it, put it back while it is paused: it then waits in the queue until it is resumed. An agent may
 pause and change it. That it starts again is for a person to say, by `resume` as by `put-back`.
+
+### Check again
+
+What the details of a task were written on can change while it waits. The queue says so by itself: a queued task
+with details is marked **check again**, each reason in a line, when since its details were saved
+
+- a task it comes after landed, was dropped, or had its request, criteria or documents changed;
+- a file or folder that its request names was changed on the branch it lands on;
+- a commit on that branch has the line `Ticket: <key>` with its own key.
+
+**The mark holds nothing up.** The task starts in its turn, and its request then ends with a section "Changed since this
+was written": the commit it was written at, the same lines, and to read them before designing. The queue keeps the
+request as it was written.
+
+**One case does not start:** its own ticket is on the branch already, so the work may be done. It stays queued
+and says so as the reason why it has not started, and the lane goes on with the next task. Drop it, or say that it is to be done all the same.
+
+**Saving the details again clears the mark**, also with the same text, and so does `ofs queue set <key> --looked-at`,
+which says that they were read again and still hold; in the control room it is **Looked at**. An agent may do either. What
+changes later counts from then, and so does a later commit that names the ticket. The first saving of the details does not go past a
+commit that names the ticket already: nobody has been told of it yet.
+
+**How it is known.** At each saving the task keeps in `rests` the commit its branch was at, by the checkout's copy
+of the remote's branch. Nothing is fetched for the mark: it knows of a landing once that copy has it. A path is a word of the request with a slash or a file
+ending that was in the repository at that commit; paths in the criteria and the documents do not count. A merge counts as one commit with all it brought. When git cannot
+say what changed since, because the commit is gone, that is the reason given. A saving while
+the checkout has no copy of the branch keeps the commit the task had. A task without one, as each that was saved before this was kept, is marked only for the tasks it comes after and for its ticket.
+
+The mark is worked out when the queue is read and is not stored. The runner and the control room keep what git said until the branch has another
+commit or a request another text, so a page that is read starts no git. With 50 queued tasks that name six files each, a landing costs
+two git reads and about 60 ms (measured on 2026-12-26 in this repository, on a Mac), whatever the number of tasks. Each other branch
+that queued tasks land on costs a few more, and so does a task written at a commit that only a merge brought.
 
 ## Lanes, the pool and the Backlog
 
@@ -130,7 +163,7 @@ until fewer run than it says. A task that waits for a person's answer, for a tim
 ## Which task starts
 
 A queued task is **ready** when it stands in a lane, has its details, is not paused, is not marked as
-done by a person, is for this machine, and everything it waits for has landed. Nothing in a draft or in the Backlog is.
+done by a person, is for this machine, its [own ticket is not on its branch already](#check-again), and everything it waits for has landed. Nothing in a draft or in the Backlog is.
 
 A free slot goes to the first of these that has something ready:
 
@@ -159,7 +192,8 @@ that name gives it slots. This order holds once a slot is kept for other work or
 started and not landed. Until then tasks get their slots in the order they were created, as in a factory without a queue.
 
 **A start** is what `ofs run` would do: the request, the criteria one by one, the documents and the
-branch as the queue has them, the title as the name, and the key as the ticket. It is done in the one
+branch as the queue has them, the title as the name, and the key as the ticket. A task that is to be checked again
+gets [what changed](#check-again) at the end of its request. It is done in the one
 transaction that creates the task, and only if the queue still has the task as it was read. So two runners never both
 start it, also during [a takeover](execution.md#a-runner-that-takes-over), and a runner that is stopped halfway
 has started it or has not. The task's log has [`queue.started`](events.md#the-queue): the lane, why it was its turn, and how many slots
@@ -265,7 +299,7 @@ exists yet that an event could belong to. The start is one, of the task it made.
 `ofs queue list --json` and `GET /api/factory/<id>/queue` give the same (`QueueView` in `src/queue/view.ts`),
 the route with the time and the factory beside it. It has the version, why the queue `stopped` by itself, the slots, the lanes or the pool, the
 Backlog, the open drafts, and every task with where it stands, what it waits for and whether that has landed,
-and whether it can start. Each lane has the tasks that run, how many of them are in lent slots, and the
+whether it can start, in `ticketLanded` that it does not start because its own ticket is on its branch already, and in `checkAgain`, absent when there is nothing, why its details are to be [checked again](#check-again). Each lane has the tasks that run, how many of them are in lent slots, and the
 task that is next with why it has not started. `nextFree` is the lane, or the other work, that gets the next slot
 that frees. `unplanned` is there while tasks outside the queue run or wait and no lane has that name. The text of a document is not in it; `ofs queue show <key> --document <name>`
 prints one, and `GET …/queue/task/<key>/document/<name>` serves one as the documents of a task are served.

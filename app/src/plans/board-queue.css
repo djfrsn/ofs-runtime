@@ -616,3 +616,14 @@
     padding: var(--ofs-pad-queue-cell-phone);
   }
 }
+
+/* What a task's details rest on has changed: each reason in a line of its own. */
+.ofs-queue-check {
+  color: var(--ofs-ink-700);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-queue-reason {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}

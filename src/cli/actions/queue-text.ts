@@ -49,6 +49,7 @@ function standing(task: QueueTaskView): string {
     [task.paused, "paused"],
     [task.needsDetails, "needs details"],
     [waits.length > 0, `waits for ${waits.join(", ")}`],
+    [task.checkAgain !== undefined, "check again"],
     [true, newsText(task)],
     [task.byPerson, "a person does it"],
     [task.on !== null, `on ${task.on}`],
@@ -66,10 +67,15 @@ function rows(view: QueueView, keys: readonly string[]): string[] {
   const ended = tasks.filter(isOver).length;
   const lines = tasks
     .filter((task) => !isOver(task))
-    .map((task) => {
+    .flatMap((task) => {
       const words = standing(task);
       const feature = task.feature === null ? "" : `  [${task.feature}]`;
-      return `  ${task.key}  ${task.title}${feature}${words === "" ? "" : `  (${words})`}`;
+      return [
+        `  ${task.key}  ${task.title}${feature}${words === "" ? "" : `  (${words})`}`,
+        ...(task.checkAgain ?? []).map(
+          (reason) => `    check again: ${reason}`,
+        ),
+      ];
     });
   if (ended > 0) lines.push(`  ${plural(ended, "task")} landed or dropped`);
   return lines.length === 0 ? ["  empty"] : lines;
@@ -195,6 +201,7 @@ export function taskText(view: QueueView, task: QueueTaskView): string {
     ...facts.flatMap(([name, value]) =>
       value === null || value === "" ? [] : [`${name}: ${value}`],
     ),
+    ...section("Check again", task.checkAgain?.join("\n") ?? null),
     ...section("Note", task.note),
     ...section("Request", task.request),
     ...section(

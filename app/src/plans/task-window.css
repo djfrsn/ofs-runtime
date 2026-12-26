@@ -169,6 +169,23 @@
   gap: var(--ofs-space-3);
 }
 
+.ofs-task-check {
+  display: grid;
+  justify-items: start;
+  font: var(--ofs-text-body);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-task-check > h3 {
+  margin: 0;
+}
+
+.ofs-task-check > ul {
+  padding: 0 0 0 var(--ofs-size-task-list);
+  margin: 0;
+}
+
 .ofs-task-changes > dl {
   display: grid;
   gap: var(--ofs-space-3);

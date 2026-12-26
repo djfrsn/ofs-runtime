@@ -339,6 +339,10 @@ needs a person. With the queue or the lane paused, what comes next has a dashed 
 failed or was cancelled and is paused has the mark and **Resume** too, which puts it back in the queue. A queue that
 [paused by itself](../queue.md#when-starting-does-not-help) says so under its name and names the tasks that failed.
 
+**Check again** stands under a task when [what its details rest on has changed](../queue.md#check-again) since they were
+written, with the first two reasons and how many more there are. It is in plain ink, never yellow: the task starts all the same. Only one whose
+ticket is on its branch already does not, and its mark says so.
+
 **Slots** stand over the lanes ([what they mean](../queue.md#pauses-and-slots)):
 
 - **The factory's number**, with a step down and up, is a person's to set. It is at least one more than what is reserved.
@@ -395,6 +399,9 @@ it is queued, and when it was edited. Once it was begun the window says **Starte
 **Cancelled**, and offers no change, also where its request was never written. **Fill the page** gives it the whole page; on a phone it has the whole screen. The arrows
 lead to the task before and after it in its draft or lane, a name under **After** or **Needed by** to that task. A
 document opens in the same window, with the way back over it.
+
+A task to [check again](../queue.md#check-again) has every reason over its request, and **Looked at**, which clears the
+mark, for whoever may change the queue.
 
 Where a text was changed, the old line stands in red over the new one in green, and **Restore old text**
 brings the old one back. **Restore task** brings back a removed one. A task an agent is writing cannot be removed.

@@ -55,6 +55,8 @@ export type Unstarted =
   | { is: "person" }
   /** Another machine does it. */
   | { is: "machine"; on: string; here: string }
+  /** This commit of the branch it lands on names its ticket. */
+  | { is: "ticket"; commit: string }
   /** These have not landed. */
   | { is: "after"; keys: string[] };
 

@@ -21,6 +21,7 @@ import {
 import type { UiContext } from "../context.js";
 import { HttpError, refuseOtherSites } from "../http.js";
 import type { Route } from "../routes.js";
+import { AtCommit } from "./at-commit.js";
 import { type Landed, NOTHING_LANDED, readLanded } from "./landed.js";
 import {
   gaveAll,
@@ -31,30 +32,6 @@ import {
 } from "./read.js";
 import type { OpenState, PlansResponse } from "./types.js";
 import { machinesOf, planViews, queueOf, type TaskHere } from "./view.js";
-
-/** What was read at a commit, kept until another commit is asked for. */
-class AtCommit<T> {
-  private last: { commit: string; value: Promise<T> } | undefined;
-
-  /** `isWhole`: whether what was read may be kept. */
-  get(
-    commit: string,
-    read: () => Promise<T>,
-    isWhole: (value: T) => boolean = () => true,
-  ): Promise<T> {
-    if (this.last?.commit === commit) return this.last.value;
-    const last = { commit, value: read() };
-    this.last = last;
-    const forget = () => {
-      if (this.last === last) this.last = undefined;
-    };
-    // One that failed, or is not whole, is read again when it is asked for next.
-    last.value.then((value) => {
-      if (!isWhole(value)) forget();
-    }, forget);
-    return last.value;
-  }
-}
 
 interface Kept {
   files: AtCommit<PlanFiles>;

@@ -9,13 +9,14 @@ import { z } from "zod";
 /** Where a change of the queue is sent: this, a slash and one of `QUEUE_ACTS`. */
 export const QUEUE_ACT_PATH = "/api/act/queue";
 /**
- * What `ofs queue move`, `drop`, `restore`, `undo`, `pause` and `resume`, `ofs queue lane add`,
+ * What `ofs queue move`, `drop`, `restore`, `set --looked-at`, `undo`, `pause` and `resume`, `ofs queue lane add`,
  * `rename`, `order`, `delete` and `slots`, `ofs queue slots`, and `ofs queue draft rename`, `discard`, `commit` and `seen` do.
  */
 export const QUEUE_ACTS = [
   "move",
   "drop",
   "restore",
+  "looked-at",
   "undo",
   "pause",
   "resume",
@@ -69,6 +70,8 @@ export const QueueAct = z.discriminatedUnion("act", [
   }),
   z.strictObject({ ...every, act: z.literal("drop"), key: line }),
   z.strictObject({ ...every, act: z.literal("restore"), key: line }),
+  /** Its details were read again and still hold. */
+  z.strictObject({ ...every, act: z.literal("looked-at"), key: line }),
   /** The number of the change to take back. */
   z.strictObject({
     ...every,

@@ -16,6 +16,7 @@ import { documentText } from "../queue/documents.js";
 import { tasksIn } from "../queue/facts.js";
 import { whyNotStart } from "../queue/load.js";
 import { diffsOf, flat, placeOf, type Queue } from "../queue/model.js";
+import { checkAgain, sinceSection, timesOf } from "../queue/rests.js";
 import { noteFacts } from "../queue/write.js";
 import { startTask } from "./api.js";
 import type { Desk, QueueLook } from "./queue-desk.js";
@@ -26,9 +27,9 @@ export class QueueChangedError extends Error {}
 
 /** What of a queued task a started one is given. */
 const given = (queue: Queue, key: string) => {
-  const { title, request, criteria, documents, branch } =
+  const { title, request, criteria, documents, branch, rests } =
     queue.tasks.get(key) ?? {};
-  return { title, request, criteria, documents, branch };
+  return { title, request, criteria, documents, branch, rests };
 };
 
 /**
@@ -56,8 +57,11 @@ export async function startQueued(
     total: load.total,
   };
   const { title, request, criteria, branch } = task;
+  const times = timesOf(store.queue.fields());
+  const again = checkAgain(queue, facts, times, key);
   const made = await startTask(runtime, {
-    request,
+    // The queue keeps the request as it was written.
+    request: `${request}${sinceSection(task, again)}`,
     criteria,
     criteriaAsGiven: true,
     documents: task.documents.map((one) => ({

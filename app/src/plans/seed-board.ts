@@ -247,6 +247,24 @@ const LONG_TASKS = joined([
   one("long-aside", LONG_WORDS, LONG),
 ]);
 
+/** What has changed since the details of these were written, by their keys. */
+const CHECK: ReadonlyMap<string, readonly string[]> = new Map([
+  [
+    "Q-again",
+    [
+      "Q-card, which it comes after, landed in 3f9c1ab20",
+      "src/orders/again.ts changed in 3f9c1ab20 (Pay with a saved card), and in 2 commits before it",
+      "src/basket/lines.ts changed in 81d02c7ee (Show the tax of each line)",
+    ],
+  ],
+  ["Q-icons", ["docs/icons.md changed in 5b7709d31 (Mend the words)"]],
+  ["Q-store", ["docs/shops.md changed in 5b7709d31 (Mend the words)"]],
+  [
+    "Q-empty",
+    ["its ticket is already on the branch it lands on, in 5b7709d31"],
+  ],
+]);
+
 /** States of the Tasks page. */
 export const BOARD_STATES: readonly [string, PageState][] = [
   [
@@ -288,6 +306,28 @@ export const BOARD_STATES: readonly [string, PageState][] = [
                 }
               : task,
           ),
+        }),
+      ),
+      act: TAKES,
+    },
+  ],
+  [
+    "queue-check-again",
+    {
+      name: "The queue, tasks to check again",
+      at,
+      answers: answers(
+        queueOf({
+          lanes: [MAIN, { ...FIXES, next: next("icons") }, DOCS],
+          tasks: queueOf().tasks.map((task) => ({
+            ...task,
+            canStart: task.canStart === true && task.key !== "Q-empty",
+            ...(task.key === "Q-empty" && { ticketLanded: true }),
+            checkAgain: [...(CHECK.get(task.key) ?? [])],
+            ...(task.key === "Q-again" && {
+              waitsFor: [{ key: "Q-card", title: "Keep a card", landed: true }],
+            }),
+          })),
         }),
       ),
       act: TAKES,

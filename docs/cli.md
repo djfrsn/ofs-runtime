@@ -3832,10 +3832,10 @@ Backlog
 
 | Command | What it does |
 | --- | --- |
-| `list` | The lanes, the Backlog and the drafts; for each lane what runs, which task is next and why it has not started, and who gets the next free slot. `--json` has every task in full |
+| `list` | The lanes, the Backlog and the drafts; for each lane what runs, which task is next and why it has not started, and who gets the next free slot. Under a task that is to be [checked again](queue.md#check-again) stands each reason. `--json` has every task in full |
 | `show <key> [--document <name>]` | One task in full, or the text of one of its documents |
 | `add <key> --title <text>` | Adds a task to the end of `--lane <lane>`, to its `--front`, or to the `--backlog` |
-| `set <key>` | Changes what the options name, and nothing else |
+| `set <key>` | Changes what the options name, and nothing else. `--looked-at` says that its details were read again and still hold, which clears the mark [check again](queue.md#check-again); it can stand alone |
 | `attach <key> <file...>`, `detach <key> <name>` | Attaches documents, or takes one away. One of the same name is replaced |
 | `move <key...>` | Moves tasks together: `--top`, `--up`, `--down`, `--end`, `--before <key>`, `--lane <lane> [--front]`, `--queue [--front]` (the only lane, or the queue without lanes) or `--backlog`. The tasks of a whole feature pass the feature beside them with `--up` and `--down`. With `--dry-run` it says what would move and changes nothing |
 | `drop <key>` | Decides against a queued task, or removes one from its draft |

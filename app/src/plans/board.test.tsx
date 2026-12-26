@@ -57,6 +57,7 @@ const row = (key: string) => {
   if (found === null) throw new Error(`no row ${key}`);
   return found;
 };
+const inWindow = () => within(screen.getByRole("dialog"));
 const asked = () => within(screen.getByRole("dialog", { name: /^Delete/ }));
 const type = async (name: string, key: "Enter" | "Escape") => {
   const field = queue().getByRole("textbox", { name: "Lane name" });
@@ -327,4 +328,56 @@ test("the browser begins no drag of its own while a row is pressed, as it would 
   expect(fireEvent.dragStart(pressed)).toBe(false);
   fireEvent.pointerUp(window);
   expect(fireEvent.dragStart(pressed)).toBe(true);
+});
+
+test("AC1, AC2: a row and the window say what to check again and why", async () => {
+  await board("queue-check-again");
+  const words = row("Q-again").textContent;
+  expect(words).toContain("Check again");
+  expect(words).toContain("Q-card, which it comes after, landed in 3f9c1ab20");
+  expect(words).toContain("src/orders/again.ts changed in 3f9c1ab20");
+  expect(words).toContain("1 more");
+  expect(row("Q-find").textContent).not.toContain("Check again");
+  await press("Order the same again");
+  const reasons = within(screen.getByRole("dialog"))
+    .getAllByRole("listitem")
+    .map(({ textContent }) => textContent);
+  expect(reasons).toContain(
+    "src/basket/lines.ts changed in 81d02c7ee (Show the tax of each line)",
+  );
+});
+
+test("AC4: what does not start as its ticket has landed is not called ready", async () => {
+  await board("queue-check-again");
+  const marked = (key: string, says: string) =>
+    within(row(key)).queryAllByTitle(says).length;
+  const held = "Not started: its ticket is already on the branch it lands on";
+  expect(marked("Q-empty", held)).toBe(1);
+  expect(marked("Q-empty", "Ready")).toBe(0);
+  expect(marked("Q-icons", "Ready")).toBe(1);
+});
+
+test("a marked task that the Backlog or a pause keeps from starting is not said to be held by its mark", async () => {
+  const { change } = await board("queue-check-again");
+  change(({ tasks }) => ({
+    paused: true,
+    tasks: tasks.map((task) => ({ ...task, canStart: false })),
+  }));
+  await pass(60_000);
+  for (const key of ["Q-store", "Q-icons"]) {
+    expect(row(key).textContent).toContain("Check again");
+    expect(within(row(key)).queryByTitle(/^Not started/)).toBeNull();
+  }
+});
+
+test("AC5: Looked at says so to the queue, and the mark goes with its answer", async () => {
+  const { acts, change } = await board("queue-check-again");
+  await press("Draw the icons sharper");
+  change(({ tasks }) => ({
+    tasks: tasks.map((task) => ({ ...task, checkAgain: [] })),
+  }));
+  fireEvent.click(inWindow().getByRole("button", { name: "Looked at" }));
+  await pass();
+  expect(acts()).toEqual([["looked-at", { key: "Q-icons" }]]);
+  expect(inWindow().queryByText("Check again")).toBeNull();
 });

@@ -523,7 +523,7 @@ logs whether a branch moved, or every two seconds where only git can read the ch
 announces it on the event stream as `plans`, with the factory's id. A change of the queue is announced in the same way. A change of a task is announced by its events.
 A runner that stops is announced by nothing, so the page asks again every 30 seconds.
 
-**To remove it:** the queue reads the two branches with `read.ts`, `landed.ts`, `order.ts` and `route.ts` of
+**To remove it:** the queue reads the branches with `read.ts`, `landed.ts`, `at-commit.ts`, `order.ts` and `route.ts` of
 `src/ui/server/plans/`, `test/ui/queue.test.ts`, `test/cli/queue.test.ts` and `test/app/queue-helpers.ts` use
 `plans-home.ts`, and `factory/release/plans.mjs`, for the releases of this repository, uses `read.ts`, `landed.ts` and
 `view.ts` as built. The tab [Drafts](ui/tasks.md#the-drafts) is in `app/src/plans/` too: move what they need first. Then delete `src/ui/server/plans/`, `test/ui/plans.test.ts`, `test/ui/plans-queue.test.ts`,
@@ -971,7 +971,7 @@ unknown factory 404, each with the command.
 
 **Changing the queue** is `POST /api/act/queue/<act>`, behind the same checks, for whoever may start a
 task. The acts are `move`, `drop`, `restore`, `undo`, `pause`, `resume`, `add-lane`, `rename-lane`,
-`order-lanes`, `delete-lane`, `slots`, `lane-slots`, `rename-draft`, `discard-draft`, `commit` and `seen`, each through the function its [`ofs queue`](cli.md#the-queue) command calls. Every body has `factory`
+`order-lanes`, `delete-lane`, `slots`, `lane-slots`, `rename-draft`, `discard-draft`, `commit`, `seen` and `looked-at`, each through the function its [`ofs queue`](cli.md#the-queue) command calls. Every body has `factory`
 (the id) and `from`, the [version](queue.md#changes) the page read, with the keys, the draft, the lane, the place or
 the number of the change it is about (`QueueAct`, `src/app/act-queue.ts`). **No act takes the text of a
 task**: a body with a field more is answered 400, an act of another name 404. What was changed since the
