@@ -11,7 +11,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { GATE_RIGHTS_PATH, SESSION_PATH } from "../../../src/app/act.ts";
 import { automationPath, automationsPath } from "../pages/automations/reads.ts";
 import { PERSON, SHOP } from "../pages/automations/seed.ts";
@@ -19,6 +19,7 @@ import type { PageState } from "../pages/bench.ts";
 import { BENCHES } from "../pages/benches.ts";
 import { HEALING, LOOPS } from "../pages/improvement/seed-automations.ts";
 import { OPEN, pagesOf } from "../pages/inbox/seed.ts";
+import { BUILT_PAGES } from "../pages/registry.ts";
 import type { PageId } from "./address.ts";
 import {
   EXPERIMENTAL,
@@ -31,6 +32,10 @@ import { seededServer } from "./seed.ts";
 import type { Services } from "./services.ts";
 import { Shell } from "./shell.tsx";
 
+// The code of the pages comes in real time, which the made-up clock does not wait for.
+beforeAll(
+  async () => void (await Promise.all(BUILT_PAGES.map((one) => one.load()))),
+);
 beforeEach(() => {
   vi.useFakeTimers();
   window.innerWidth = 1280;
@@ -164,7 +169,10 @@ test.each([
   act(() => services.addresses.go(`/${SHOP.id}/${page}`));
   await pass();
   expect(main().textContent).not.toContain("Experimental, switched off");
-  expect(heading()).not.toBe("Not found");
+  // The made-up server has no answer for some of the pages: such a page stays at loading, where its
+  // title is laid out and hidden from the reader.
+  const title = screen.getByRole("heading", { level: 1, hidden: true });
+  expect(title.textContent).not.toBe("Not found");
 });
 
 test.each([
