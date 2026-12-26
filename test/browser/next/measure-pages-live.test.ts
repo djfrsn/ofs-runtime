@@ -18,7 +18,7 @@ import { axeFinds, boxes, mainText } from "./measure-support.js";
 import { servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 
-const { on, served, factory } = servedShell();
+const { on, served, factory } = servedShell({ experimental: true });
 
 /** What of an answer about the benchmarks a test changes here; the rest passes as it came. */
 const Answer = z.looseObject({

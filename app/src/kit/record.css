@@ -117,6 +117,8 @@
  * facts are, they make the page no higher.
  */
 [data-window] > .ofs-record-page-side {
+  /* What is only spoken is placed by it: else it is not clipped, and makes the page higher. */
+  position: relative;
   overflow: hidden auto;
   contain: size;
   min-height: 0;

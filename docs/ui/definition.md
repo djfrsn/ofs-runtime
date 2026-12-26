@@ -12,6 +12,9 @@ its files are read from, whether they are valid and for which version of `ofs` (
 changes** is off: the page reads the files when it is opened and does not hear of a change to
 them. **Open in editor** is off: the page runs in a browser and starts no program.
 
+The sentence under the title names scorers and benchmarks only while experimental features are on; the
+files that are there are listed either way.
+
 Then the files beside the text of one:
 
 - **The tree**: every file of the listing under its folders, the factory file first. The folders
@@ -25,7 +28,8 @@ Then the files beside the text of one:
 - **Diagnostics**: each finding of the factory's map with the file and the place in it that it
   names, and its code. One of them, `factory/behind`, says that the files are older than the ones on
   the remote branch: by how many commits and since when
-  ([`config.md`](../config.md#when-the-checkout-is-behind)). Then what was counted without a finding (workers, stage prompts). **Go to
+  ([`config.md`](../config.md#when-the-checkout-is-behind)). Then what was counted without a finding (workers, stage prompts); scorer and benchmark files
+  where there are any, and always while [experimental features](../ui.md#experimental-features) are on. **Go to
   line** is off: a finding names a place in a file as a pointer, not as a line.
 
 A file the server refuses (too large, not text, no longer listed) says why in place of its text.

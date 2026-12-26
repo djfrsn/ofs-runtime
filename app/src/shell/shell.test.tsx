@@ -335,7 +335,7 @@ const Places = ({ rest }: PageProps) => (
 );
 
 test("a page with places of its own gives the steps of the top bar and draws its own title", async () => {
-  const server = seededServer("live");
+  const server = seededServer("experimental");
   if (server === undefined) throw new Error("no such state");
   const SHOP = "storefront-00000001";
   const entry: PageEntry = {
@@ -381,7 +381,7 @@ test("a page with places of its own gives the steps of the top bar and draws its
 });
 
 test("further parts of an address name nothing on a page that has no places of its own", async () => {
-  const server = seededServer("live");
+  const server = seededServer("experimental");
   if (server === undefined) throw new Error("no such state");
   const entry: PageEntry = {
     id: "improvement",

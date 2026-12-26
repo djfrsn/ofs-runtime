@@ -15,7 +15,7 @@ import {
 import { PERSON, room } from "../../app/act-helpers.js";
 import { benchHome } from "../../runtime/bench-kit.js";
 import { useTemp } from "../../runtime/helpers.js";
-import { SHOTS } from "../helpers.js";
+import { SHOTS, withExperimental } from "../helpers.js";
 
 /** The page as built (`npm run test:browser` builds first). */
 const PAGE = join(import.meta.dirname, "../../../dist/app/page");
@@ -41,6 +41,7 @@ it("AC1, AC4, AC5, AC6: a person queues a run, follows it, opens a trial and can
   });
   try {
     const page = await context.newPage();
+    await withExperimental(page);
     const sent: string[] = [];
     const loads: string[] = [];
     const errors: string[] = [];

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SPEND_DEFINITIONS } from "../../../../src/numbers/spend.ts";
 import { boundedText } from "../../data/cost.ts";
 import { hoursText, moneyOf } from "../../kit/format.ts";
+import { switchExperimental } from "../../shell/experimental.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { BENCH } from "./metrics.bench.ts";
@@ -214,12 +215,9 @@ test("nothing splits a cost into parts nobody records; a tab that is not built i
   const table = card("Most expensive tasks");
   expect(table.textContent).not.toMatch(/Tools|Compute/);
   expect(table.querySelectorAll("[aria-disabled]")).toHaveLength(0);
-  for (const name of ["Scorers", "Autonomy"])
-    expect(
-      screen
-        .getByRole("tab", { name: new RegExp(name) })
-        .getAttribute("aria-disabled"),
-    ).toBe("true");
+  expect(
+    screen.getByRole("tab", { name: /Autonomy/ }).getAttribute("aria-disabled"),
+  ).toBe("true");
 });
 
 test("no merge recorded: no cost is made up for one, and the cost of a completed task stands", async () => {
@@ -321,4 +319,18 @@ test("money as it is written", () => {
   expect(tickText(0.5)).toBe("$0.50");
   expect(tickText(8)).toBe("$8");
   expect(tickText(2000)).toBe("$2K");
+});
+
+test("the spend of scorers has its number where it is part of the sums, and else only while scorers are shown", async () => {
+  await open("spend");
+  expect(kpi("Scorer spend")).toBeDefined();
+  expect(card("Spend by model").textContent).toContain(
+    "Stages and scorers together",
+  );
+  cleanup();
+  const { services } = await open("spend-nothing");
+  expect(screen.queryByRole("group", { name: "Scorer spend" })).toBeNull();
+  expect(main()).not.toMatch(/scorer/i);
+  act(() => switchExperimental(services.openStorage, true));
+  expect(kpi("Scorer spend").textContent).toContain("No scorer judged a task");
 });

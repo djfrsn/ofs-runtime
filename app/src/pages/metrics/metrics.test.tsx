@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NUMBER_DEFINITIONS } from "../../../../src/numbers/report.ts";
 import type { Ask } from "../../data/reads.ts";
+import { switchExperimental } from "../../shell/experimental.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { definitionsOf, TABS } from "./measures.ts";
@@ -152,7 +153,6 @@ test("the cards are the board's, in its order", async () => {
     ["Spend", false],
     ["Efficiency", false],
     ["Productivity: Not built yet", true],
-    ["Scorers: Not built yet", true],
     ["Autonomy: Not built yet", true],
     ["Reliability", false],
   ]);
@@ -402,4 +402,11 @@ test("every number of a tab that is built has a definition the server sends", ()
   expect(wanted.filter((id) => !Object.hasOwn(NUMBER_DEFINITIONS, id))).toEqual(
     [],
   );
+});
+
+test("the tab Scorers is there only while the experimental features are shown", async () => {
+  const { services } = await open("ninety-days");
+  expect(screen.queryByRole("tab", { name: /Scorers/ })).toBeNull();
+  act(() => switchExperimental(services.openStorage, true));
+  expect(screen.getByRole("tab", { name: /Scorers/ })).toBeDefined();
 });

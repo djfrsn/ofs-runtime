@@ -13,6 +13,7 @@ const list = (
     factory: FACTORY,
     counts: { waiting: counts.waiting, proposals: counts.proposals },
     pluginPages,
+    shows: () => true,
   });
 
 test("the pages come in the order of the design; one that is not built has no address", () => {
@@ -28,6 +29,19 @@ test("the pages come in the order of the design; one that is not built has no ad
     ["Metrics", `/${FACTORY}/metrics`],
     ["Factory definition", `/${FACTORY}/definition`],
     ["Factory settings", `/${FACTORY}/settings`],
+  ]);
+});
+
+test("a page that is not shown has no item, and its count goes with it", () => {
+  const items = navigation({
+    factory: FACTORY,
+    counts: { waiting: 1, proposals: 3 },
+    pluginPages: [],
+    shows: (page) => page !== "improvement",
+  });
+  expect(items).toHaveLength(10);
+  expect(items.filter(({ count }) => count).map(({ id }) => id)).toEqual([
+    "tasks",
   ]);
 });
 

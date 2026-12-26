@@ -14,6 +14,9 @@ import { settled } from "./support.js";
 
 const { on, served, factory } = servedShell();
 
+/** The pages of experimental features: there only while those are switched on. */
+const EXPERIMENTAL = new Set(["scorers", "improvement", "benchmarks"]);
+
 /** The pages of a factory in the sidebar's order; one without an address is drawn and not built. */
 const PAGES: [label: string, page: string | undefined][] = [
   ["New task", "new-task"],
@@ -168,44 +171,61 @@ describe("addresses", () => {
 });
 
 describe("by keyboard alone", () => {
-  it("a factory's group is closed and opened, and every page of it is reached; one that is built is opened", async () => {
-    const shop = factory("storefront");
-    await on(`/${shop}/settings`, async (page) => {
-      const pages = pagesOf(page, "storefront");
-      await pages.locator(".shell-count").first().waitFor();
-      const head = page.locator(`[aria-controls='pages-${shop}']`);
-      await tabTo(page, "storefront");
-      for (const open of ["false", "true"]) {
-        await page.keyboard.press("Enter");
-        expect(await head.getAttribute("aria-expanded")).toBe(open);
-      }
-      for (const [label, id] of PAGES) {
-        await tabTo(page, label);
-        const before = pathOf(page);
-        if (id === undefined) {
-          // It is no link, says why, and takes the reader nowhere.
-          expect(await page.evaluate("document.activeElement?.tagName")).toBe(
-            "BUTTON",
+  it.each([
+    ["off", false],
+    ["on", true],
+  ])(
+    "a factory's group is closed and opened, and every page of it is reached; one that is built is opened: experimental features %s",
+    async (_, experimental) => {
+      const shop = factory("storefront");
+      const listed = PAGES.filter(
+        ([, id]) => experimental || !EXPERIMENTAL.has(id ?? ""),
+      );
+      await on(
+        `/${shop}/settings`,
+        async (page) => {
+          const pages = pagesOf(page, "storefront");
+          await pages.locator(".shell-count").first().waitFor();
+          const head = page.locator(`[aria-controls='pages-${shop}']`);
+          await tabTo(page, "storefront");
+          for (const open of ["false", "true"]) {
+            await page.keyboard.press("Enter");
+            expect(await head.getAttribute("aria-expanded")).toBe(open);
+          }
+          const drawn = await pages.locator(".kit-nav-label").allInnerTexts();
+          expect(PAGES.filter(([label]) => drawn.includes(label))).toEqual(
+            listed,
           );
-          await page
-            .locator(".kit-tooltip", { hasText: "Not built yet" })
-            .last()
-            .waitFor();
-          await page.keyboard.press("Enter");
-          expect(pathOf(page)).toBe(before);
-          continue;
-        }
-        await page.keyboard.press("Enter");
-        await title(page)
-          .filter({ hasText: TITLES.get(label) ?? label })
-          .waitFor();
-        expect(pathOf(page)).toBe(`/${shop}/${id}`);
-        expect(
-          await pages.locator("[aria-current=page]").innerText(),
-        ).toContain(label);
-      }
-    });
-  });
+          for (const [label, id] of listed) {
+            await tabTo(page, label);
+            const before = pathOf(page);
+            if (id === undefined) {
+              // It is no link, says why, and takes the reader nowhere.
+              expect(
+                await page.evaluate("document.activeElement?.tagName"),
+              ).toBe("BUTTON");
+              await page
+                .locator(".kit-tooltip", { hasText: "Not built yet" })
+                .last()
+                .waitFor();
+              await page.keyboard.press("Enter");
+              expect(pathOf(page)).toBe(before);
+              continue;
+            }
+            await page.keyboard.press("Enter");
+            await title(page)
+              .filter({ hasText: TITLES.get(label) ?? label })
+              .waitFor();
+            expect(pathOf(page)).toBe(`/${shop}/${id}`);
+            expect(
+              await pages.locator("[aria-current=page]").innerText(),
+            ).toContain(label);
+          }
+        },
+        { experimental },
+      );
+    },
+  );
 
   it("the first stop skips to the page, which says with the ring that it has the focus", async () => {
     await on(`/${factory("storefront")}/inbox`, async (page) => {

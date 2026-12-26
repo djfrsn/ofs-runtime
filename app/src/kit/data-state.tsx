@@ -113,8 +113,8 @@ export function InPlace(props: {
 interface NoticeText {
   /** What is so, in a sentence. */
   readonly what: string;
-  /** What a person can do, or what happens next. */
-  readonly next: string;
+  /** What a person can do, or what happens next; not needed where the control says it. */
+  readonly next?: string;
   /** A control that does it. */
   readonly action?: ReactNode;
 }
@@ -127,7 +127,7 @@ function Notice(
     <div className="kit-notice" role={role}>
       {word}
       <p className="kit-notice-what">{what}</p>
-      <p className="kit-notice-next">{next}</p>
+      {next !== undefined && <p className="kit-notice-next">{next}</p>}
       {action}
     </div>
   );

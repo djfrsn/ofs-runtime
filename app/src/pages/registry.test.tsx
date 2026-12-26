@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useQuery } from "@tanstack/react-query";
 import { PAGES } from "../shell/address.ts";
+import { switchExperimental } from "../shell/experimental.ts";
 import { seededServer } from "../shell/seed.ts";
 import { useServices } from "../shell/services.ts";
 import { Shell } from "../shell/shell.tsx";
@@ -51,6 +52,7 @@ const BENCH: PageBench = new Map([
 async function open(address: string, pages: readonly PageEntry[]) {
   const server = seededServer("tasks/plain", { tasks: BENCH });
   if (server === undefined) throw new Error("no such state");
+  switchExperimental(server.services.openStorage, true);
   server.services.addresses.replace(address);
   render(<Shell services={server.services} pages={pages} />);
   await pass();

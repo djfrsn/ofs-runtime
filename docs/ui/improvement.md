@@ -2,6 +2,7 @@
 
 A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/improvement/`](../../app/src/pages/improvement).
+It is [experimental](../ui.md#experimental-features): out of sight until it is switched on in Factory settings, App.
 
 The page of one factory at `/<factory>/improvement`, built to the owner's boards: what waits for an
 answer, what is under way, the loops that look for problems, what is done, and what repeats in the factory's log. A proposal is a task that

@@ -11,6 +11,7 @@ import {
   type Place,
   viewAddress,
 } from "./address.ts";
+import type { Shows } from "./experimental.ts";
 
 export interface NavigationItem {
   readonly id: string;
@@ -64,6 +65,9 @@ export const OWN_PAGES: readonly {
   { id: "settings", label: "Factory settings" },
   { id: "new-task", label: "New task" },
 ];
+
+export const nameOfPage = (page: PageId): string =>
+  OWN_PAGES.find(({ id }) => id === page)?.label ?? page;
 
 interface Counts {
   /** Tasks of the factory that wait for a person. Undefined while it is not known. */
@@ -156,8 +160,11 @@ export function navigation(props: {
   readonly counts: Counts;
   /** The views of plugins that attach to `page`. */
   readonly pluginPages: readonly PluginPage[];
+  /** Whether a page is shown: an experimental one may be switched off. */
+  readonly shows: Shows;
 }): NavigationItem[] {
-  const { factory, counts, pluginPages } = props;
+  const { factory, counts, pluginPages, shows } = props;
+  const drawn = ({ page }: FactoryPage) => page === undefined || shows(page);
   const own = ({ id, label, icon, page, counts: kind }: FactoryPage) => ({
     id,
     label,
@@ -166,7 +173,7 @@ export function navigation(props: {
     count: kind && countOf(kind, counts),
   });
   return [
-    ...BEFORE_VIEWS.map(own),
+    ...BEFORE_VIEWS.filter(drawn).map(own),
     ...pluginPages.toSorted(byId).map(
       ({ id, title }): NavigationItem => ({
         id,
@@ -176,7 +183,7 @@ export function navigation(props: {
         from: id.split("/")[0] ?? id,
       }),
     ),
-    ...AFTER_VIEWS.map(own),
+    ...AFTER_VIEWS.filter(drawn).map(own),
   ];
 }
 

@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { switchExperimental } from "../../shell/experimental.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { BENCH } from "./automations.bench.ts";
@@ -172,15 +173,7 @@ test("the form of a new automation is drawn and all of it is off, but the way ba
       true,
     );
   // The design's controls stand in place, each off; a field shows an example and holds no value.
-  for (const name of [
-    "Schedule",
-    "Git hook",
-    "Poll",
-    /^A task/,
-    /^A scorer pass/,
-    /^A benchmark/,
-    "At 09:00",
-  ])
+  for (const name of ["Schedule", "Git hook", "Poll", /^A task/, "At 09:00"])
     expect(off(within(main()).getByRole("button", { name }))).toBe(true);
   for (const [name, example] of [
     ["Repeat", "Every weekday"],
@@ -366,4 +359,24 @@ test("the time to the next poll counts down between two answers of the server", 
   expect(stat("Next poll in")).toContain("3m");
   await pass(5000);
   expect(stat("Next poll in")).toContain("2m 55s");
+});
+
+test("a new automation starts a task; a scorer pass and a benchmark are offered only while those are shown", async () => {
+  const { services } = await open("new");
+  const starts = () =>
+    within(within(main()).getByRole("group", { name: "What it starts" }))
+      .getAllByRole("button", { name: /^A / })
+      .map((one) => one.querySelector("span")?.textContent);
+  expect(starts()).toEqual(["A task"]);
+  act(() => switchExperimental(services.openStorage, true));
+  expect(starts()).toEqual(["A task", "A scorer pass", "A benchmark"]);
+});
+
+test("the list has no way to a new loop, which the Self-improvement page has", async () => {
+  const { services } = await open("five");
+  act(() => switchExperimental(services.openStorage, true));
+  expect(
+    within(main()).getByRole("link", { name: "New automation" }),
+  ).toBeDefined();
+  expect(within(main()).queryByRole("link", { name: "New loop" })).toBeNull();
 });

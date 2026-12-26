@@ -16,13 +16,12 @@ import { ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { Row, Stack } from "../../kit/layout.tsx";
+import { Stack } from "../../kit/layout.tsx";
 import { PlainPill } from "../../kit/record.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { useClockTime } from "../../shell/clock.ts";
 import { placeOf } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
-import { NewLoopLink } from "../improvement/loop-link.tsx";
 import type { Crumb, PageProps } from "../registry.ts";
 import { Detail } from "./detail.tsx";
 import { NewAutomation } from "./new.tsx";
@@ -175,12 +174,7 @@ const Head = (props: {
       title={TITLE}
       about={ABOUT}
       actionAt="beside"
-      action={
-        <Row gap="small">
-          <NewLoopLink factory={props.factory} />
-          <NewLink factory={props.factory} />
-        </Row>
-      }
+      action={<NewLink factory={props.factory} />}
     />
     {props.children}
   </Stack>

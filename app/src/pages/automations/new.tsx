@@ -24,18 +24,36 @@ import { ButtonLink } from "../../kit/button.tsx";
 import { TextArea, TextField } from "../../kit/field.tsx";
 import { Off } from "../../kit/off.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
+import { useShows } from "../../shell/experimental.ts";
 import { placeOf } from "../../shell/places.ts";
 
 const off = { disabled: true, title: "Not built yet" } as const;
 
+/** Each with the page of the feature it is of. */
 const STARTS = [
-  { icon: "tasks", title: "A task", line: "Opens a task with your request." },
-  { icon: "metrics", title: "A scorer pass", line: "Scores sampled tasks." },
-  { icon: "benchmarks", title: "A benchmark", line: "Runs a fixed suite." },
+  {
+    icon: "tasks",
+    title: "A task",
+    line: "Opens a task with your request.",
+    of: "tasks",
+  },
+  {
+    icon: "metrics",
+    title: "A scorer pass",
+    line: "Scores sampled tasks.",
+    of: "scorers",
+  },
+  {
+    icon: "benchmarks",
+    title: "A benchmark",
+    line: "Runs a fixed suite.",
+    of: "benchmarks",
+  },
 ] as const;
 
 export function NewAutomation({ factory }: { readonly factory: string }) {
   const back = placeOf(factory, "automations");
+  const shows = useShows();
   return (
     <FormPage>
       <ThingHead
@@ -66,7 +84,10 @@ export function NewAutomation({ factory }: { readonly factory: string }) {
                 <FormHint text="The runner fires a schedule and a poll, and reads a schedule in UTC. A git hook is not built yet." />
               </FormGroup>
               <FormGroup label="What it starts">
-                <StartCards label="What it starts" cards={STARTS} />
+                <StartCards
+                  label="What it starts"
+                  cards={STARTS.filter(({ of }) => shows(of))}
+                />
                 <FormMore>
                   <TextArea label="Request" rows={3} {...off} />
                 </FormMore>

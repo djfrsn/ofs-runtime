@@ -45,6 +45,12 @@ const state = (
   ...(place !== "" && { at: `settings/${place}` }),
 });
 
+/** In a browser where the experimental features are switched on. */
+const withExperimental = (page: PageState): PageState => ({
+  ...page,
+  experimental: true,
+});
+
 const FROM_MAIN = [[sourcePath(SHOP.id), ON_BRANCH]] as const;
 const NOTICES = "integrations/notifications";
 const CUSTOM = [["/api/themes", WITH_CUSTOM]] as const;
@@ -80,6 +86,16 @@ export const BENCH: PageBench = new Map([
   ["agents", state("Agents", SET_UP, "agents", [[tasksPath(SHOP.id), STARTS]])],
   ["agents-nothing", state("Agents, nothing set up", NOTHING_SET_UP, "agents")],
   ["gates", state("Gates and autonomy", SET_UP, "gates")],
+  [
+    "gates-experimental",
+    withExperimental(
+      state(
+        "Gates and autonomy, the experimental features on",
+        SET_UP,
+        "gates",
+      ),
+    ),
+  ],
   [
     "gates-no-delegate",
     state("Gates and autonomy, no delegate", NOTHING_SET_UP, "gates"),
@@ -132,6 +148,10 @@ export const BENCH: PageBench = new Map([
     },
   ],
   ["app", state("App", SET_UP, "app")],
+  [
+    "app-experimental",
+    withExperimental(state("App, the experimental features on", SET_UP, "app")),
+  ],
   ["app-custom", state("App, a theme of the person's", SET_UP, "app", CUSTOM)],
   [
     "one-appearance",

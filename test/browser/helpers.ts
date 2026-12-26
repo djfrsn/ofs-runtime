@@ -182,6 +182,16 @@ export async function watchedPage(
   };
 }
 
+/**
+ * Has the page's browser show the experimental features (`app/src/shell/experimental.ts`), as a
+ * person does with the switch in Settings, App. To be called before the page is opened.
+ */
+export const withExperimental = (page: Page) =>
+  page.addInitScript(
+    // A document in a frame of its own origin may keep nothing.
+    "try { localStorage.setItem('ofs-app-experimental', 'on'); } catch {}",
+  );
+
 /** Nothing left the origin, nothing was logged as an error, no dialog opened, no policy broke. */
 export async function expectClean(w: Watched): Promise<void> {
   expect(w.outside, "requests to another origin").toEqual([]);

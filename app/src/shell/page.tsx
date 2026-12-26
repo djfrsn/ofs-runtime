@@ -25,7 +25,8 @@ import type {
   PageProps,
 } from "../pages/registry.ts";
 import { homeAddress, type PageId } from "./address.ts";
-import { OWN_PAGES, type PluginPage } from "./navigation.ts";
+import { switchAddress } from "./experimental.ts";
+import { nameOfPage, type PluginPage } from "./navigation.ts";
 import {
   Awaited,
   CannotLoad,
@@ -39,6 +40,12 @@ export type Shown =
   | {
       readonly kind: "view";
       readonly view: PluginPage;
+      readonly factory: string;
+    }
+  /** The page of an experimental feature, while those are switched off (`experimental.ts`). */
+  | {
+      readonly kind: "switched-off";
+      readonly page: PageId;
       readonly factory: string;
     }
   | { readonly kind: "loading" }
@@ -60,7 +67,9 @@ export function titleOf(
     case "page":
       if (shown.task !== undefined)
         return named(shown.task) ?? `Task ${shown.task}`;
-      return OWN_PAGES.find(({ id }) => id === shown.page)?.label ?? shown.page;
+      return nameOfPage(shown.page);
+    case "switched-off":
+      return nameOfPage(shown.page);
     case "view":
       return shown.view.title;
     case "loading":
@@ -277,6 +286,21 @@ function bodyOf(shown: Shown): ReactNode {
       return <NotBuilt page={shown.page} event={shown.event} />;
     case "view":
       return <PluginPagePlace factory={shown.factory} view={shown.view.id} />;
+    case "switched-off":
+      return (
+        <Empty
+          what="Experimental, switched off"
+          action={
+            <Link
+              text="Experimental settings"
+              to={{
+                kind: "inside",
+                path: switchAddress(shown.factory),
+              }}
+            />
+          }
+        />
+      );
     case "loading":
       return <Awaited label="Loading the factories" />;
     case "unavailable":

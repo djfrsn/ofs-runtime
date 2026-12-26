@@ -167,6 +167,11 @@ export const GATES: GroupPart = {
   sections: [
     { id: "answering", title: "Answering in this app", Body: Answering },
     { id: "autonomy", title: "Autonomy", Body: Autonomy },
-    { id: "improvement", title: "Improvement", Body: Improvement },
+    {
+      id: "improvement",
+      title: "Improvement",
+      of: "improvement",
+      Body: Improvement,
+    },
   ],
 };

@@ -4,8 +4,8 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/settings/`](../../app/src/pages/settings).
 
 The page at `/<factory>/settings`: what this machine is set up as, the few settings of it that are
-[changed here](#what-is-changed-here), and the two that are the page's own: its look, and whether
-the browser tells of a gate. It reads `GET /api/doctor`, `GET /api/themes`, for the factory's two
+[changed here](#what-is-changed-here), and the three that are the page's own: its look, whether
+the browser tells of a gate, and whether [experimental features](#the-experimental-features) are shown. It reads `GET /api/doctor`, `GET /api/themes`, for the factory's two
 thresholds `GET /api/improve`, for its landing `GET /api/factory/<id>/landing`, for where it is
 read from `GET /api/factory/<id>/source`, and its tasks and plugins. A setting of the machine is in
 its `config.yaml` and can be changed by a person; a setting of the factory is in its repository and
@@ -50,7 +50,8 @@ An address with a part the settings do not have says so, with a link back.
   session is drawn off, and no PIN or lock is drawn; then the delegates the machine config
   declares, each with the gates it may answer, the factories whose changed files it may accept and
   the commands it may run for a factory's tasks, and the command a gate is answered with.
-  *Autonomy*: drawn, off. *Improvement*: the factory's two thresholds (`x-ofs.improve`).
+  *Autonomy*: drawn, off. *Improvement*, only while experimental features are on: the
+  factory's two thresholds (`x-ofs.improve`). While they are off its address says "Experimental, switched off".
 - **Landing.** What the factory's own `factory.yaml` sets, each part with the line it is set on
   ("Set in factory.yaml:42, so it can't be changed here"). *How a change lands*: the merge queue
   or the factory's own check; merging without a queue and waiting for a person are said where the
@@ -180,6 +181,13 @@ The contrast of every pair of colours is held in light and in dark by `app/src/t
 and axe runs on every state of every page in both. The card of the page's own theme keeps its
 colours under a person's theme: they are tokens of that part, held equal to the semantic ones by
 a test.
+
+## The experimental features
+
+**App**, *Experimental*, at `/<factory>/settings/app/experimental`, has one switch, "Scorers, benchmarks and
+self-improvement". It is off until a person turns it on, takes effect at once and works for every session, also one that may not act.
+The browser keeps it in its `localStorage` (`ofs-app-experimental`); nothing is sent to the server.
+[What it hides](../ui.md#experimental-features), and what is shown either way, is said there.
 
 ## What the server says
 

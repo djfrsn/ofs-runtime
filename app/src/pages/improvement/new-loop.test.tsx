@@ -78,15 +78,13 @@ const noteOf = (name: string) =>
     field(name).getAttribute("aria-describedby")?.split(" ").at(-1) ?? "",
   )?.textContent;
 
-test.each(["automations/five", "automations/none", "improvement/to-review"])(
-  "New loop in the head of %s leads to the form (AC7)",
-  async (state) => {
-    await open(state);
-    expect(
-      within(main()).getByRole("link", { name: "New loop" }),
-    ).toHaveProperty("pathname", `/${FACTORY.id}/improvement/new`);
-  },
-);
+test("New loop on the page leads to the form (AC7)", async () => {
+  await open("improvement/to-review");
+  expect(within(main()).getByRole("link", { name: "New loop" })).toHaveProperty(
+    "pathname",
+    `/${FACTORY.id}/improvement/new`,
+  );
+});
 
 test("a loop that is filled in is created off, as the file beside it says, and its page opens (AC1)", async () => {
   const server = await open("improvement/new-loop");

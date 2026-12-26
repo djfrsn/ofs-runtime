@@ -12,7 +12,7 @@ import { taskId } from "./fixture.js";
 import { servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 
-const { on, served, factory } = servedShell();
+const { on, served, factory } = servedShell({ experimental: true });
 
 const ROW = ".kit-case";
 const DONE = ".kit-cases-done";

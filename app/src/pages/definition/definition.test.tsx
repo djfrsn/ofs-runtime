@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { switchExperimental } from "../../shell/experimental.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { FACTORY } from "./seed.ts";
@@ -167,5 +168,18 @@ test("no files, a folder that cannot be read, a server that has not answered", a
   await open("loading");
   expect(main().querySelector('[role="status"]')?.textContent).toBe(
     "Loading the files",
+  );
+});
+
+test("the files are named by the core of the factory, and by scorers and benchmarks while those are shown", async () => {
+  const { services } = await open("files");
+  expect(main().textContent).toContain(
+    "define this factory: blueprint, workers and automations.",
+  );
+  // The files that are there are listed all the same.
+  expect(within(tree()).getByRole("button", { name: /scorers/ })).toBeDefined();
+  act(() => switchExperimental(services.openStorage, true));
+  expect(main().textContent).toContain(
+    "define this factory: blueprint, workers, scorers, automations and benchmarks.",
   );
 });

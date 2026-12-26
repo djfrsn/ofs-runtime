@@ -57,9 +57,10 @@ Three views, named in the address (`?tab=definition`, `?tab=tasks`):
   the same for every worker; the card says so, since the runtime has no permissions per worker.
   *Shared instructions*: the body of the worker's file, drawn as Markdown with every safeguard
   the task page's Markdown has (text nodes only, links not followed). *Staffed on*: its stages,
-  each a link to the Blueprint. *Scorer results*: the cost per task of the worker's own turns, in the same words as the list, with
+  each a link to the Blueprint. *Spend*: the cost per task of the worker's own turns, in the same words as the list, with
   what it is of under it;
-  **Quality**, **Defects** and **View scorers** are off. *Recent tasks*: up to six tasks that
+  while [experimental features](../ui.md#experimental-features) are on the card is *Scorer results*, and
+  **Quality**, **Defects** and **View scorers** stand in it, off. *Recent tasks*: up to six tasks that
   stand at one of its stages, newest change first, each a link to the task.
 - **Definition**: the file as it is written, with line numbers, as on the Factory definition page.
   A shared worker has no file in this factory, and the tab is off and says that.

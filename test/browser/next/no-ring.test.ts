@@ -152,10 +152,11 @@ describe("a page that was just loaded", () => {
       const artifacts = page.getByRole("tab", { name: "Artifacts" });
       await expect.poll(() => focused(artifacts)).toBe(true);
       expect(await artifacts.getAttribute("aria-selected")).toBe("true");
-      // Metrics has kinds of measures that are not built, each a tab that is off.
+      // Metrics has kinds of measures that are not built, each a tab that is off. Scorers is one
+      // more, only while the experimental features are on.
       await page.goto(`${base}/${factory.id}/metrics`);
       await drawn(page);
-      expect(await page.locator(OFF).count()).toBe(3);
+      expect(await page.locator(OFF).count()).toBe(2);
       expect(await tabStops(page, 80)).toEqual(["Reliability"]);
       // The workbench draws the kit's rows of tabs in every look and on every surface, and the row
       // of a side card, each with a tab that is off: Tab stops at none of them.

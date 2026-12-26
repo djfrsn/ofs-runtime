@@ -30,6 +30,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["agents", /CLAUDE_CODE_OAUTH_TOKEN; ANTHROPIC_API_KEY set and not passed/],
   ["agents-nothing", /Program not found/],
   ["gates", /release-desk-bot/],
+  ["gates-experimental", /Unvalidated scorers/],
   ["gates-no-delegate", /this machine declares none/],
   ["landing", /factory\.yaml:42/],
   ["landing-own-check", /No other system checks a change/],
@@ -49,6 +50,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["notices-denied", /Desktop notification/],
   ["notices-none", /gives this page no notifications/],
   ["app", /Follows the system/],
+  ["app-experimental", /Scorers, benchmarks and self-improvement/],
   ["app-custom", /Harvest/],
   ["one-appearance", /Colour theme/],
   ["one-sessions", /claude plugin install ofs@ofs-runtime/],
@@ -139,7 +141,7 @@ describe("over the fixture home", () => {
         await page.getByRole("tab", { name: group, exact: true }).click();
         await expect
           .poll(() => page.locator("main h2").count())
-          .toBeGreaterThan(2);
+          .toBeGreaterThan(1);
         said.push(await mainText(page));
         expect(await axeFinds(page), group).toEqual([]);
       }
@@ -176,7 +178,38 @@ describe("over the fixture home", () => {
       await page.goBack();
       await expect
         .poll(() => page.locator("main h2").allInnerTexts())
-        .toEqual(["Appearance", "Tour", "About"]);
+        .toEqual(["Appearance", "Tour", "Experimental", "About"]);
+    });
+  });
+});
+
+/** The experimental pages the sidebar has, and every page it has. */
+const EXPERIMENTAL = ["Scorers", "Self-improvement", "Benchmarks"];
+const labels = (page: Page) =>
+  page
+    .getByRole("navigation", { name: "storefront", exact: true })
+    .locator(".kit-nav-label")
+    .allInnerTexts();
+const shown = async (page: Page) =>
+  (await labels(page)).filter((label) => EXPERIMENTAL.includes(label));
+
+describe("the experimental features, in a browser that has never opened the page", () => {
+  it("an address of one leads to the switch, which shows them at once, also after a reload, and hides them again", async () => {
+    const base = `/${factory("storefront")}`;
+    await on(`${base}/benchmarks`, async (page) => {
+      await page.getByText("Experimental, switched off").waitFor();
+      await expect.poll(() => labels(page)).toContain("Metrics");
+      expect(await shown(page)).toEqual([]);
+      await page.getByRole("link", { name: "Experimental settings" }).click();
+      const toggle = page.getByRole("switch", {
+        name: "Scorers, benchmarks and self-improvement",
+      });
+      await toggle.click();
+      await expect.poll(() => shown(page)).toEqual(EXPERIMENTAL);
+      await page.reload();
+      await expect.poll(() => shown(page)).toEqual(EXPERIMENTAL);
+      await toggle.click();
+      await expect.poll(() => shown(page)).toEqual([]);
     });
   });
 });

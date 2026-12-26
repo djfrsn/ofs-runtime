@@ -171,7 +171,7 @@ test("what is not built is drawn, switched off: no link, and it says so", async 
   }
   cleanup();
   await open("complete");
-  expect(main()).toContain("ScorersNot built yet");
+  expect(main()).not.toContain("Scorers");
   expect(main()).toContain("SummaryNot built yet");
 });
 

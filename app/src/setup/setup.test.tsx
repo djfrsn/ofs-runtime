@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { madeUpCard, madeUpOverview } from "../data/made-up.ts";
+import { switchExperimental } from "../shell/experimental.ts";
 import { shell } from "./acts.ts";
 import { isSetup, readSetup, stepAddress } from "./address.ts";
 import { STATES, seededSetup } from "./seed.ts";
@@ -235,7 +236,7 @@ test.each([
 ])(
   "the last step in the state %s is titled %j",
   async (state, words, start) => {
-    await open(state);
+    const { services } = await open(state);
     expect(title()).toBe(words);
     expect(command()).toBe(start);
     const checks = screen.getByRole("list", { name: "Checks of this machine" });
@@ -246,6 +247,10 @@ test.each([
     );
     const next = screen.getByRole("link", { name: /start your first task/ });
     expect(next.getAttribute("href")).toBe(`/${ID}/new-task`);
+    expect(document.body.textContent).not.toMatch(/scorer|improvement/i);
+    act(() => switchExperimental(services.openStorage, true));
+    expect(document.body.textContent).toContain("ScorersNot built yet");
+    expect(document.body.textContent).toContain("ImprovementNot built yet");
     expect(off(screen.getByRole("switch", { name: "Improvement" }))).toBe(true);
     for (const radio of screen.getAllByRole("radio"))
       expect(off(radio)).toBe(true);

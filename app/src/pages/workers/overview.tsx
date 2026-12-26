@@ -21,6 +21,7 @@ import {
 import { PlainOff } from "../../kit/worker-parts.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { pageAddress } from "../../shell/address.ts";
+import { useShows } from "../../shell/experimental.ts";
 import { useServices } from "../../shell/services.ts";
 import { lookOfStage } from "./looks.ts";
 import {
@@ -178,7 +179,14 @@ export function Overview(props: {
   const { data: numbers } = useQuery(numbersQuery(ask, factory));
   const { data: tasks } = useQuery(tasksQuery(ask, factory));
   const staffed = staffedBy(worker, map);
+  const scored = useShows()("scorers");
   const cost = costOf(turnsOf(worker.id, numbers));
+  const costFigure = {
+    label: "Cost",
+    value: cost.text ?? "No data",
+    unit: cost.unit,
+    note: cost.note,
+  };
   const recent = tasksAt(stagesOf(worker), tasks).slice(0, RECENT);
   return (
     <Stack gap="medium">
@@ -221,21 +229,20 @@ export function Overview(props: {
               )}
             </Section>
             <Section
-              title="Scorer results"
+              title={scored ? "Scorer results" : "Spend"}
               look="list"
-              action={<WayOn text="View scorers" />}
+              action={scored && <WayOn text="View scorers" />}
             >
               <Figures
-                figures={[
-                  { label: "Quality", note: "" },
-                  {
-                    label: "Cost",
-                    value: cost.text ?? "No data",
-                    unit: cost.unit,
-                    note: cost.note,
-                  },
-                  { label: "Defects", note: "" },
-                ]}
+                figures={
+                  scored
+                    ? [
+                        { label: "Quality", note: "" },
+                        costFigure,
+                        { label: "Defects", note: "" },
+                      ]
+                    : [costFigure]
+                }
               />
             </Section>
           </>

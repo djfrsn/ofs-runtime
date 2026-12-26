@@ -60,8 +60,8 @@ every registered factory, in the registry's order. The head of a group has the f
 mark of its state, its name, and at its end what needs saying: how many of its gates wait, else
 "Can't run here", how many errors its files have, or "Can't be shown" for one whose state cannot be
 read. Under the head is the branch its files are read from ("Viewing main"; "Viewing its folder"
-outside git) and its pages: Tasks with the number of its tasks that wait for a person, Blueprint,
-Self-improvement with the number of proposals to answer (of the factory you are in), Benchmarks,
+outside git) and its pages: New task, Tasks with the number of its tasks that wait for a person, Blueprint, Workers, Automations,
+while [experimental features](#experimental-features) are on Scorers, Self-improvement with the number of proposals to answer (of the factory you are in) and Benchmarks,
 Metrics, the views of plugins (each with a plug at its end), and Factory settings. One group is open
 at a time: the factory you are in. A click on another head opens that group and closes the open one,
 and a click on the open head closes it. On the Dashboard, which is of no one factory, the group that
@@ -127,7 +127,8 @@ built yet", and lead nowhere: the search beside the Dashboard.
 Besides `/api/overview` and the three numbers the frame reads three routes of its own, all only after the overview has
 answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
 actor name and the recent tasks; about a millisecond), `GET /api/frame/proposals?factory=<id>` (how
-many proposals of the factory of the address await an answer: the number beside Self-improvement)
+many proposals of the factory of the address await an answer: the number beside Self-improvement, asked only while
+experimental features are on)
 and `GET /api/frame/factories` (for each registered factory its branch, the number of errors in its
 files and whether this machine can run it). The last loads every factory's files: with six
 registered copies of this repository's own factory it took 108 ms the first time and 17 to 21 ms after. The page asks for it when it opens,
@@ -202,6 +203,18 @@ names each and whose palette it is) or the colours of a file given with `--theme
 keeps both (`localStorage`), nothing of them is sent to the server, and a small script of the
 page's own origin (`/first-paint.js`, no inline script: the policy is as it was) puts them on the
 root before the first frame, so a page that is opened again never shows in other colours first.
+
+### Experimental features
+
+A feature is experimental here when it works and is not finished: Scorers, Self-improvement and
+Benchmarks. The page keeps them out of sight until a person switches them on in
+[Factory settings, App](ui/settings.md#the-experimental-features). While they are off, their pages have no item in
+the sidebar, no count, and no card, tab or choice on another page; an address of one says "Experimental, switched off",
+leads to the switch and reads nothing of the feature. What can run, cost money or wait for a person is shown either way: a
+self-improvement loop is among the [automations](ui/automations.md) with its switch, a proposal that is a task waits among the tasks,
+what a scorer cost is named where it is in a sum, and a task's timeline has every event. A proposal that an older version
+made is a record and no task: with the features off, the terminal has it (`ofs improve list`). Every `ofs` command
+works the same. `app/src/shell/experimental.ts` has the one list of these features and is what every page asks.
 
 ### Keyboard shortcuts
 

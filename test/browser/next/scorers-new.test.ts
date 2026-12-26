@@ -15,7 +15,7 @@ import {
 import { PERSON, room } from "../../app/act-helpers.js";
 import { DRAFT_PR_URL, scratch } from "../../app/draft-scratch.js";
 import { gitIn, useTemp } from "../../runtime/helpers.js";
-import { SHOTS } from "../helpers.js";
+import { SHOTS, withExperimental } from "../helpers.js";
 
 /** The page as built (`npm run test:browser` builds first). */
 const PAGE = join(import.meta.dirname, "../../../dist/app/page");
@@ -46,6 +46,7 @@ describe("a new scorer, drafted and published from the page", () => {
     });
     try {
       const page = await context.newPage();
+      await withExperimental(page);
       const changing: string[] = [];
       const errors: string[] = [];
       page.on("request", (request) => {

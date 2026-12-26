@@ -139,6 +139,13 @@ describe("the window of a task's timeline", () => {
     await on("/workbench/shell?state=task/complete", async (page) => {
       await page.setViewportSize(WIDE);
       await page.locator("main h1").waitFor();
+      // Higher than the page, however many cards the facts of a task have.
+      await page
+        .locator(".ofs-record-page-side .ofs-side-card")
+        .first()
+        .evaluate((card, least) => {
+          card.style.minHeight = `${least}px`;
+        }, WIDE.height);
       await settled(page);
       const beyond = (part: string) =>
         measure(page, part, "one.scrollHeight - one.clientHeight");

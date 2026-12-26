@@ -9,7 +9,6 @@ import {
   SideCard,
   SideTabs,
 } from "../../kit/record.tsx";
-import { Text } from "../../kit/text.tsx";
 import { looksFinishedFacts } from "./looks-finished.tsx";
 import {
   checkpointFacts,
@@ -365,14 +364,6 @@ export function Side(props: {
         small={props.small}
         stages={props.stages}
       />
-      {task.status === "completed" && (
-        <SideCard title="Scorers">
-          <Text
-            look="note"
-            text="Not built yet: nothing scores a task that completed."
-          />
-        </SideCard>
-      )}
     </>
   );
 }

@@ -9,6 +9,8 @@
  * declared by the plugin, and drawn by `plugin-tab.tsx`.
  */
 import type { PluginData } from "../../contributions/reads.ts";
+import type { PageId } from "../../shell/address.ts";
+import type { Shows } from "../../shell/experimental.ts";
 import type {
   GroupData,
   MeasureData,
@@ -104,6 +106,8 @@ export interface GroupPlace {
 export interface Tab {
   readonly id: string;
   readonly label: string;
+  /** The page of the feature it is of, where it is shown only with that (`shell/experimental.ts`). */
+  readonly of?: PageId;
   /** It is a plugin's: its tab has the mark of one. */
   readonly plugin?: true;
   /**
@@ -335,7 +339,7 @@ export const TABS: readonly Tab[] = [
   { id: "spend", label: "Spend", spend: true },
   { id: "efficiency", label: "Efficiency", spend: true },
   { id: "productivity", label: "Productivity", plugin: true },
-  { id: "scorers", label: "Scorers" },
+  { id: "scorers", label: "Scorers", of: "scorers" },
   { id: "autonomy", label: "Autonomy" },
   {
     id: "reliability",
@@ -350,13 +354,17 @@ export const TABS: readonly Tab[] = [
  * for the factory. A group is its plugin's alone: of two tabs of one name each plugin's has the
  * plugin's name after it. The tab of the design that is a plugin's gives way to a plugin that has it.
  */
-export function tabsWith(plugins: readonly PluginData[]): readonly Tab[] {
+export function tabsWith(
+  plugins: readonly PluginData[],
+  shows: Shows,
+): readonly Tab[] {
   const groups = plugins.flatMap(({ id, name, enabled }) =>
     (enabled?.groups ?? []).map((group) => ({ id, group, from: name })),
   );
   const own = TABS.filter(
-    ({ plugin, label }) =>
-      plugin !== true || !groups.some(({ group }) => group === label),
+    ({ plugin, label, of }) =>
+      (of === undefined || shows(of)) &&
+      (plugin !== true || !groups.some(({ group }) => group === label)),
   );
   const labels = [
     ...own.map(({ label }) => label),

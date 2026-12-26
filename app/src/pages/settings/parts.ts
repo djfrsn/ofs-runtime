@@ -1,5 +1,6 @@
 /** What every group of the Settings page is given, and what a group is. */
 import type { ComponentType } from "react";
+import type { PageId } from "../../shell/address.ts";
 import type { DoctorData, RegisteredData } from "./reads.ts";
 
 export interface Shown {
@@ -16,6 +17,8 @@ export interface SectionPart {
   /** In the address: `/settings/<group>/<id>`. */
   readonly id: string;
   readonly title: string;
+  /** The page of the feature it is of, where it is shown only with that (`shell/experimental.ts`). */
+  readonly of?: PageId;
   readonly Body: ComponentType<Shown>;
 }
 

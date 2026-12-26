@@ -243,7 +243,8 @@ describe("the sidebar", () => {
 
 describe("the rows of the sidebar", () => {
   it("a click on a page of a second factory moves and resizes nothing: only the fill of the row the reader is at changes", async () => {
-    await on(SEEDED, async (page) => {
+    // The count that arrives is of proposals, which an experimental page has.
+    await on("/workbench/shell?state=experimental", async (page) => {
       await arrived(page);
       await page.locator(".shell-head", { hasText: "docs-site" }).click();
       const pages = page.getByRole("navigation", { name: "docs-site" });

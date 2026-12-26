@@ -9,6 +9,7 @@ import {
   proposalsQuery,
 } from "../data/reads.ts";
 import type { PageId, Place } from "./address.ts";
+import { type Shows, useShows } from "./experimental.ts";
 import { type FactoryGroup, groupsOf } from "./groups.ts";
 import type { PluginPage } from "./navigation.ts";
 import type { Shown } from "./page.tsx";
@@ -47,12 +48,16 @@ function shownIn(
   place: Exclude<Place, { kind: "start" }>,
   { data, all, factory }: Known,
   pluginPages: readonly PluginPage[],
+  shows: Shows,
 ): Shown {
   const notFound: Shown = { kind: "not-found", home: all[0]?.id };
   if (place.kind === "unknown") return notFound;
   // Until the server has answered, the address is believed.
   if (data !== undefined && factory === undefined) return notFound;
-  if (place.kind === "page") return place;
+  if (place.kind === "page")
+    return shows(place.page)
+      ? place
+      : { kind: "switched-off", page: place.page, factory: place.factory };
   const view = pluginPages.find(({ id }) => id === place.view);
   return view === undefined
     ? notFound
@@ -86,9 +91,10 @@ export function useKnown(place: Place): Known & {
   const named = place.kind === "start" ? undefined : place.factory;
   const factory = all.find(({ id }) => id === named);
   const start = useStart(place.kind === "start" ? place.hash : undefined, home);
+  const shows = useShows();
   const { data: proposals } = useQuery({
     ...proposalsQuery(ask, factory?.id ?? ""),
-    enabled: factory !== undefined,
+    enabled: factory !== undefined && shows("improvement"),
   });
   const { data: frame } = useQuery(frameQuery(ask, data !== undefined));
   const { data: states } = useQuery(
@@ -107,6 +113,7 @@ export function useKnown(place: Place): Known & {
       proposals,
       pluginPages: given,
       added: factory && { factory: factory.id, pages: added.pages },
+      shows,
     });
   const known = { data, failed, all, factory };
   const shown = (): Shown => {
@@ -118,7 +125,7 @@ export function useKnown(place: Place): Known & {
       const started = given.some(({ id }) => id === place.view);
       if (!started) return { kind: "loading" };
     }
-    return shownIn(place, known, pluginPages);
+    return shownIn(place, known, pluginPages, shows);
   };
   return { ...known, groups, frame, viewed, shown: shown() };
 }

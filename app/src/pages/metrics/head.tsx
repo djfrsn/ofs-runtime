@@ -9,6 +9,7 @@ import { FilterPill, FilterRow } from "../../kit/metric-filter.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import { useContributed } from "../../contributions/places.tsx";
+import { useShows } from "../../shell/experimental.ts";
 import { CLOSED, RANGES, useChoices } from "./choices.ts";
 import { FIRST_TAB, isBuilt, type Tab, tabsWith } from "./measures.ts";
 
@@ -97,7 +98,8 @@ const HeadEnd = () => (
  */
 export function useTabs(factory: string) {
   const { data, isFetched } = useContributed(factory);
-  return { tabs: tabsWith(data?.plugins ?? []), awaited: !isFetched };
+  const shows = useShows();
+  return { tabs: tabsWith(data?.plugins ?? [], shows), awaited: !isFetched };
 }
 
 /**

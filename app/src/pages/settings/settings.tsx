@@ -12,6 +12,11 @@ import { Stack } from "../../kit/layout.tsx";
 import { Settings } from "../../kit/settings.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
+import {
+  type Shows,
+  switchAddress,
+  useShows,
+} from "../../shell/experimental.ts";
 import { placeOf, useGo } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
 import type { Crumb, PageProps } from "../registry.ts";
@@ -46,10 +51,16 @@ interface Place {
   readonly unknown: boolean;
 }
 
-function placeAt(rest: readonly string[]): Place {
+/** The groups with the sections that are shown: one of an experimental feature may not be. */
+const groupsShown = (shows: Shows): readonly GroupPart[] =>
+  GROUPS.map((group) => ({
+    ...group,
+    sections: group.sections.filter(({ of }) => of === undefined || shows(of)),
+  }));
+
+function placeAt(rest: readonly string[], groups: readonly GroupPart[]): Place {
   const [groupId, sectionId, ...more] = rest;
-  const group =
-    groupId === undefined ? MACHINE : GROUPS.find(({ id }) => id === groupId);
+  const group = groups.find(({ id }) => id === (groupId ?? MACHINE.id));
   const section = group?.sections.find(({ id }) => id === sectionId);
   const unknown =
     group === undefined ||
@@ -59,8 +70,8 @@ function placeAt(rest: readonly string[]): Place {
 }
 
 /** Where the reader is: the page, and the section that is shown alone. */
-export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
-  const { group, section, unknown } = placeAt(rest);
+function useCrumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
+  const { group, section, unknown } = placeAt(rest, groupsShown(useShows()));
   if (unknown || group === undefined || section === undefined)
     return [{ label: TITLE }];
   return [
@@ -68,6 +79,8 @@ export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
     { label: section.title },
   ];
 }
+
+export { useCrumbs as crumbs };
 
 /** Laid out and not shown while the real answer loads, so that each part holds a place. */
 const PLACEHOLDER: DoctorData = {
@@ -115,8 +128,10 @@ function Drawn(props: {
   readonly factory: string;
   readonly doctor: DoctorData;
   readonly place: Place;
+  /** The address names a section of an experimental feature, and those are switched off. */
+  readonly switchedOff: boolean;
 }) {
-  const { factory, doctor, place } = props;
+  const { factory, doctor, place, switchedOff } = props;
   const go = useGo();
   const here = doctor.factories.find(({ id }) => id === factory);
   const name = here?.name ?? factory;
@@ -129,7 +144,12 @@ function Drawn(props: {
         about={`Settings for ${name}.`}
         aboutLook="line"
       />
-      {unknown || group === undefined ? (
+      {switchedOff ? (
+        <Empty
+          what="Experimental, switched off"
+          action={<a href={switchAddress(factory)}>Experimental settings</a>}
+        />
+      ) : unknown || group === undefined ? (
         <Empty
           what="The settings have no such part."
           next="The address names a group or a section this page does not have."
@@ -147,8 +167,8 @@ function Drawn(props: {
             value: one.id,
             label: one.label,
             content:
-              one === group ? (
-                <Group group={one} only={section} shown={shown} />
+              one.id === group.id ? (
+                <Group group={group} only={section} shown={shown} />
               ) : null,
           }))}
         />
@@ -160,7 +180,9 @@ function Drawn(props: {
 export function Page({ factory, rest = HERE }: PageProps) {
   const { ask } = useServices();
   const query = useQuery(doctorQuery(ask));
-  const place = placeAt(rest);
+  const place = placeAt(rest, groupsShown(useShows()));
+  const switchedOff = place.unknown && !placeAt(rest, GROUPS).unknown;
+  const at = { factory, place, switchedOff };
   const { data: known, isError, dataUpdatedAt } = query;
   if (known === undefined && isError)
     return (
@@ -176,7 +198,7 @@ export function Page({ factory, rest = HERE }: PageProps) {
   if (known === undefined)
     return (
       <Content state={{ kind: "loading", label: "Loading the settings" }}>
-        <Drawn factory={factory} doctor={PLACEHOLDER} place={place} />
+        <Drawn {...at} doctor={PLACEHOLDER} />
       </Content>
     );
   return (
@@ -187,7 +209,7 @@ export function Page({ factory, rest = HERE }: PageProps) {
           : { kind: "ready" }
       }
     >
-      <Drawn factory={factory} doctor={known} place={place} />
+      <Drawn {...at} doctor={known} />
     </Content>
   );
 }

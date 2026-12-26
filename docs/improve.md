@@ -529,7 +529,7 @@ open at a time:
 ### Making a loop
 
 A loop is one file, so it can be written by hand, as above. A person can also make one with a form:
-**New loop**, on the Automations page and over the loops of the Self-improvement page of the control room
+**New loop**, over the loops of the Self-improvement page of the control room
 ([ui/improvement.md](ui/improvement.md#a-new-loop)). The form writes
 `automations/<name>/automation.md`, with the folder made from the loop's name, and shows the file as it will be
 written.

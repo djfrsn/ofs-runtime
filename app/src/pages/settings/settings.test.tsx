@@ -8,10 +8,12 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { switchExperimental } from "../../shell/experimental.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { rememberedMode } from "../../theme/mode.ts";
 import { rememberedTheme, THEME_IDS } from "../../theme/theme.ts";
+import { SHOP } from "./seed.ts";
 import { BENCH } from "./settings.bench.ts";
 import { GROUPS } from "./settings.tsx";
 
@@ -88,7 +90,7 @@ test("the page has the boards' six groups, each with its sections in the board's
       ],
     ],
     ["Integrations", ["Plugins", "CI", "Notifications"]],
-    ["App", ["Appearance", "Tour", "About"]],
+    ["App", ["Appearance", "Tour", "Experimental", "About"]],
   ]);
 });
 
@@ -170,6 +172,10 @@ test("for a session that changes nothing, every control of the machine is off", 
         // A command is copied, a tab is opened, and the look of the page is the reader's own.
         control.closest(".kit-command, [role=tablist], .ofs-choices") ===
           null &&
+        // So is what the page shows: the experimental features.
+        !control
+          .getAttribute("aria-label")
+          ?.startsWith("Scorers, benchmarks") &&
         // The runner is started and stopped here, by a session that may (runner-acts.test.tsx).
         !/^(Start|Stop) runner$/.test(control.textContent),
     );
@@ -215,8 +221,8 @@ test("Agents says how each stands, its credential by the name of a variable, and
   );
 });
 
-test("Gates and autonomy lists the delegates, draws no PIN and no lock, and reads the factory's thresholds", async () => {
-  await open("gates");
+test("Gates and autonomy lists the delegates, draws no PIN and no lock, and reads the factory's thresholds while improvement is shown", async () => {
+  const { services } = await open("gates");
   const answering = region("Answering in this app").textContent;
   expect(answering).toContain(
     "release-desk-botanswers ship in storefront with approve; accepts changed files in storefront; runs retry and say in storefront",
@@ -227,7 +233,12 @@ test("Gates and autonomy lists the delegates, draws no PIN and no lock, and read
   );
   expect(answering).not.toMatch(/answers no gate|sends no message/);
   expect(within(main()).queryByText(/Lock now|Auto-lock|Unlocked/)).toBeNull();
+  expect(screen.queryByRole("region", { name: "Improvement" })).toBeNull();
+  expect(main().textContent).not.toMatch(/scorer|improvement/i);
+  act(() => switchExperimental(services.openStorage, true));
+  await pass();
   const improvement = region("Improvement").textContent;
+  expect(improvement).toContain("Unvalidated scorers");
   expect(improvement).toContain(
     "A pattern is a candidate atHow many signals of one kind it takes.3 signals",
   );
@@ -284,6 +295,23 @@ test("a part the settings do not have is said, with the way back", async () => {
       .getByRole("link", { name: "Open the settings" })
       .getAttribute("href"),
   ).toMatch(/\/settings$/);
+});
+
+test("the address of the Improvement section says that it is switched off, until the switch is on", async () => {
+  const { services } = await open("gates");
+  const [, factory] = services.addresses.current().split("/");
+  act(() => services.addresses.go(`/${factory}/settings/gates/improvement`));
+  await pass();
+  expect(words()).toContain("Experimental, switched off");
+  expect(words()).not.toContain("no such part");
+  expect(
+    within(main())
+      .getByRole("link", { name: "Experimental settings" })
+      .getAttribute("href"),
+  ).toBe(`/${factory}/settings/app/experimental`);
+  act(() => switchExperimental(services.openStorage, true));
+  await pass();
+  expect(headings()).toEqual(["Improvement"]);
 });
 
 test("until the server has said which themes it has, the cards hold their place and none is said to be chosen", async () => {
@@ -392,4 +420,21 @@ test("loading, a server that does not answer, and an answer that cannot be read"
   expect(words()).toContain(
     "The server's answer about this machine cannot be read.",
   );
+});
+
+test("the experimental features are switched by a session that may not act too", async () => {
+  await open("app-experimental");
+  const experimental = region("Experimental");
+  const name = "Scorers, benchmarks and self-improvement";
+  expect(experimental.textContent).toBe(`Experimental${name}`);
+  const toggle = within(experimental).getByRole("switch", { name });
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  cleanup();
+  const { services } = await open("machine-delegate");
+  act(() => services.addresses.go(`/${SHOP.id}/settings/app/experimental`));
+  await pass();
+  const off = within(region("Experimental")).getByRole("switch", { name });
+  expect(off.getAttribute("aria-disabled")).toBeNull();
+  fireEvent.click(off);
+  expect(off.getAttribute("aria-checked")).toBe("true");
 });

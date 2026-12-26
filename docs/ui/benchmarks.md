@@ -2,6 +2,7 @@
 
 A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/benchmarks/`](../../app/src/pages/benchmarks).
+It is [experimental](../ui.md#experimental-features): out of sight until it is switched on in Factory settings, App.
 
 The page of one factory at `/<factory>/benchmarks/<suite>` (without a suite, the first), built to
 the boards `Benchmarks`, `BenchResult`, `BenchNew`, `BenchRunning` and `BenchCancelled`. The head has the suite, chosen from a menu over the

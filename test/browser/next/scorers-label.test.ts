@@ -13,7 +13,7 @@ import { LABEL_PATH } from "../../../src/app/act-label.js";
 import { PERSON, room } from "../../app/act-helpers.js";
 import { closeHolders } from "../../runtime/helpers.js";
 import { FIXTURE_HOOK_MS } from "../../ui/helpers.js";
-import { browserFixture, SHOTS } from "../helpers.js";
+import { browserFixture, SHOTS, withExperimental } from "../helpers.js";
 
 /** The page as built (`npm run test:browser` builds first). */
 const PAGE = join(import.meta.dirname, "../../../dist/app/page");
@@ -54,6 +54,7 @@ async function onWalk(
   });
   try {
     const page = await context.newPage();
+    await withExperimental(page);
     const changing: string[] = [];
     const errors: string[] = [];
     page.on("request", (request) => {

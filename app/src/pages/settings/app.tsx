@@ -1,6 +1,6 @@
 /**
- * App: how the control room looks, its tour, and what it is. The theme and the mode are the one
- * setting of this page that is its own: they are kept in this browser and sent to no server.
+ * App: how the control room looks, its tour, whether it shows the experimental features, and what
+ * it is. The theme, the mode and that switch are kept in this browser and sent to no server.
  */
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
@@ -14,9 +14,16 @@ import {
   SettingFacts,
   SettingNote,
   SettingsSection,
+  SettingSwitch,
   SettingValue,
 } from "../../kit/settings.tsx";
 import { type ThemeCard, ThemeCards } from "../../kit/theme-cards.tsx";
+import {
+  EXPERIMENTAL,
+  switchExperimental,
+  useExperimentalOn,
+} from "../../shell/experimental.ts";
+import { nameOfPage } from "../../shell/navigation.ts";
 import { useServices } from "../../shell/services.ts";
 import {
   chooseMode,
@@ -188,6 +195,31 @@ const Tour = () => (
   </SettingsSection>
 );
 
+const LIST = new Intl.ListFormat("en-GB");
+
+/** `Scorers, benchmarks and self-improvement`: the features of the one list of them. */
+const FEATURES = LIST.format(
+  EXPERIMENTAL.map((page, at) =>
+    at === 0 ? nameOfPage(page) : nameOfPage(page).toLowerCase(),
+  ),
+);
+
+function Experimental() {
+  const { openStorage } = useServices();
+  const on = useExperimentalOn();
+  return (
+    <SettingsSection title="Experimental">
+      <Setting label={FEATURES}>
+        <SettingSwitch
+          on={on}
+          about={FEATURES}
+          onChange={(wanted) => switchExperimental(openStorage, wanted)}
+        />
+      </Setting>
+    </SettingsSection>
+  );
+}
+
 const NOT_SAID = <SettingValue text="The server does not say" look="quiet" />;
 
 function About({ doctor }: Shown) {
@@ -223,6 +255,7 @@ export const APP: GroupPart = {
   sections: [
     { id: "appearance", title: "Appearance", Body: Appearance },
     { id: "tour", title: "Tour", Body: Tour },
+    { id: "experimental", title: "Experimental", Body: Experimental },
     { id: "about", title: "About", Body: About },
   ],
 };

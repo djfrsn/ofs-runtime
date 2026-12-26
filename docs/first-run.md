@@ -74,7 +74,8 @@ Where the design has them, greyed, with the tooltip "Not built yet":
 - **Search repositories**, **Add all**, **Add a folder** and the **avatars** (step 2): the
   repositories are those `factory.yaml` declares, and a factory has no picture of its own.
 - **Replay the tour** (step 3): the Blueprint page has no tour yet.
-- The **model configuration** and the **Improvement** switch (step 4): both are set in files.
+- The **model configuration** and the **Improvement** switch (step 4): both are set in files. The switch, and the
+  rows **Scorers** and **Improvement** beside it, are drawn only while [experimental features](ui.md#experimental-features) are on.
 - **Choose agent** (Dashboard): the page does not write roles or agents into the machine config.
 
 The runner is started from step 4 with **Start runner**, the button the Dashboard has: a person's

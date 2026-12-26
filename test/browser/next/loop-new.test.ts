@@ -13,7 +13,7 @@ import {
 import { registerFactory } from "../../../src/registry/registry.js";
 import { PERSON, room } from "../../app/act-helpers.js";
 import { personEnv, useTemp, writeFactory } from "../../runtime/helpers.js";
-import { SHOTS } from "../helpers.js";
+import { SHOTS, withExperimental } from "../helpers.js";
 
 /** The page as built (`npm run test:browser` builds first). */
 const PAGE = join(import.meta.dirname, "../../../dist/app/page");
@@ -40,6 +40,7 @@ it("a person makes a loop, which is written off, and switches it on from its pag
   });
   try {
     const page = await context.newPage();
+    await withExperimental(page);
     const sent: string[] = [];
     const errors: string[] = [];
     page.on("request", (request) => {

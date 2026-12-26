@@ -1,8 +1,8 @@
 /**
  * The last step (board Wiz4): whether this machine can run the factory now, check by check, and
  * the way to a first task. A person starts the runner here, with the frame's own button; its
- * command is shown beside it. The model choice and the Improvement switch of the design are not
- * built, and are drawn off.
+ * command is shown beside it. The model choice of the design is not
+ * built, and is drawn off; so is its Improvement switch, while experimental features are shown.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { overviewQuery } from "../data/reads.ts";
@@ -29,6 +29,8 @@ import {
   WizardOption,
   WizardOptions,
 } from "../kit/wizard.tsx";
+import type { PageId } from "../shell/address.ts";
+import { type Shows, useShows } from "../shell/experimental.ts";
 import { StartRunner } from "../shell/runner-acts.tsx";
 import { useServices } from "../shell/services.ts";
 import { readAgain } from "./acts.ts";
@@ -61,12 +63,11 @@ function termsOf(
   machine: Machine,
   { blueprint }: Factory,
   repositories: readonly string[] | null | undefined,
+  shows: Shows,
 ): SummaryTerm[] {
-  const none = (term: string): SummaryTerm => ({
-    term,
-    value: NOT_BUILT,
-    off: true,
-  });
+  /** The row of an experimental feature, while those are shown. */
+  const none = (term: string, of: PageId): SummaryTerm[] =>
+    shows(of) ? [{ term, value: NOT_BUILT, off: true }] : [];
   return [
     {
       term: "Repos",
@@ -81,13 +82,13 @@ function termsOf(
       value: blueprint === undefined ? "none" : workersOf(blueprint).join(", "),
       mono: true,
     },
-    none("Scorers"),
+    ...none("Scorers", "scorers"),
     {
       term: "Blueprint",
       value: blueprint === undefined ? "does not validate" : sizeOf(blueprint),
     },
     { term: "Models", value: modelsOf(machine) },
-    none("Improvement"),
+    ...none("Improvement", "improvement"),
   ];
 }
 
@@ -100,6 +101,7 @@ export function Ready(props: {
   const { factory, readiness } = props.factory;
   const { ask } = useServices();
   const client = useQueryClient();
+  const shows = useShows();
   const { data: repositories } = useQuery(repositoriesQuery(ask, factory.id));
   const overview = useQuery(overviewQuery(ask));
   const alive = machine.runner.alive;
@@ -126,7 +128,7 @@ export function Ready(props: {
                 : "Not ready on this machine"
             }
             runner={alive}
-            terms={termsOf(machine, props.factory, repositories)}
+            terms={termsOf(machine, props.factory, repositories, shows)}
           />
           <PictureNext
             title="Next: start your first task"
@@ -162,22 +164,24 @@ export function Ready(props: {
             notBuilt
           />
         </WizardOptions>
-        <WizardBox>
-          <WizardBoxHead
-            top
-            icon="improvement"
-            tint="third"
-            title="Improvement"
-            text={
-              <>
-                Scorers read a sample of the tasks and propose changes, as
-                branches for you to approve.
-                <WizardNote text="It is not switched from here yet. Self-improvement, in the factory's pages, has what it proposes." />
-              </>
-            }
-            end={<WizardSwitchOff label="Improvement" />}
-          />
-        </WizardBox>
+        {shows("improvement") && (
+          <WizardBox>
+            <WizardBoxHead
+              top
+              icon="improvement"
+              tint="third"
+              title="Improvement"
+              text={
+                <>
+                  Scorers read a sample of the tasks and propose changes, as
+                  branches for you to approve.
+                  <WizardNote text="It is not switched from here yet. Self-improvement, in the factory's pages, has what it proposes." />
+                </>
+              }
+              end={<WizardSwitchOff label="Improvement" />}
+            />
+          </WizardBox>
+        )}
         <WizardBox>
           <WizardBoxHead
             icon="workers"

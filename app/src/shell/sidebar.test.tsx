@@ -80,9 +80,6 @@ test("a factory's pages are drawn in the design's order, each with its count; on
     ["Blueprint", `${shop}/blueprint`],
     ["Workers", `${shop}/workers`],
     ["Automations", `${shop}/automations`],
-    ["Scorers", `${shop}/scorers`],
-    ["Self-improvement1 proposal to answer", `${shop}/improvement`],
-    ["Benchmarks", `${shop}/benchmarks`],
     ["Metrics", `${shop}/metrics`],
     ["Quality from the plugin example.qa", `${shop}/views/example.qa/quality`],
     ["Factory definition", `${shop}/definition`],
@@ -90,14 +87,21 @@ test("a factory's pages are drawn in the design's order, each with its count; on
   ]);
   expect(item(/Quality/).getAttribute("aria-current")).toBe("page");
   expect(heading()).toBe("Quality");
-  // Another factory is a closed head until it is opened, which closes this one. It has no count
-  // of proposals: those are asked for of the factory the reader is in.
+  // Another factory is a closed head until it is opened, which closes this one.
   expect(screen.queryByRole("navigation", { name: "docs-site" })).toBeNull();
   fireEvent.click(head(/^docs-site/));
   expect(screen.queryByRole("navigation", { name: "storefront" })).toBeNull();
   expect(item(/Tasks/, "docs-site").getAttribute("href")).toBe(
     "/docs-site-00000002/tasks",
   );
+});
+
+test("proposals are counted in the factory the reader is in, and not in another", async () => {
+  await open("experimental");
+  expect(item(/Self-improvement/).textContent).toBe(
+    "Self-improvement1 proposal to answer",
+  );
+  fireEvent.click(head(/^docs-site/));
   expect(item(/Self-improvement/, "docs-site").textContent).toBe(
     "Self-improvement",
   );

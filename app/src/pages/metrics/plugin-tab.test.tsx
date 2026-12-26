@@ -104,7 +104,6 @@ test("the group is a tab after the runtime's own, with every kind of card", asyn
   expect(tabs()).toEqual([
     "Spend",
     "Efficiency",
-    "Scorers: Not built yet",
     "Autonomy: Not built yet",
     "Reliability",
     "Productivity",
@@ -192,19 +191,22 @@ const plugin = (id: string, name: string, groups?: string[]): PluginData => ({
 
 test("two groups of one name are two tabs, each with its plugin's name", () => {
   const { enabled: _, ...disabled } = plugin("d", "D", ["Hidden"]);
-  const added = tabsWith([
-    plugin("a", "Checks", ["Quality", "Reliability"]),
-    plugin("b", "Review", ["Quality", "Speed"]),
-    plugin("c", "Nothing"),
-    disabled,
-  ]).slice(TABS.length);
+  const added = tabsWith(
+    [
+      plugin("a", "Checks", ["Quality", "Reliability"]),
+      plugin("b", "Review", ["Quality", "Speed"]),
+      plugin("c", "Nothing"),
+      disabled,
+    ],
+    () => true,
+  ).slice(TABS.length);
   expect(added.map(({ id, label }) => [id, label])).toEqual([
     ["a/Quality", "Quality (Checks)"],
     ["a/Reliability", "Reliability (Checks)"],
     ["b/Quality", "Quality (Review)"],
     ["b/Speed", "Speed"],
   ]);
-  expect(tabsWith([])).toEqual(TABS);
+  expect(tabsWith([], () => true)).toEqual(TABS);
 });
 
 test("a chart is in one unit, the longest its largest length of time has", () => {

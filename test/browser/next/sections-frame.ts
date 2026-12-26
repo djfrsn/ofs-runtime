@@ -59,6 +59,8 @@ export const SECTIONS: DrawnSection[] = [
       "An address with no page",
       "With the page of a plugin",
       "A factory with a plugin's view",
+      "Experimental features switched on",
+      "An experimental page, switched off",
       "Nothing finished in 30 days",
       "Long numbers of 30 days",
       "The numbers of 30 days are not here yet",

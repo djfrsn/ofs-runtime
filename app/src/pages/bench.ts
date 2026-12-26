@@ -27,6 +27,8 @@ export interface PageState {
   readonly act?: MadeUpAct;
   /** What this browser kept from an earlier visit: a draft, by its key in the storage. */
   readonly kept?: ReadonlyMap<string, string>;
+  /** The experimental features are switched on; they always are at a page of one of them. */
+  readonly experimental?: true;
   /** What the browser says of notices before the reader is asked, and what the reader answers. */
   readonly notices?: { readonly before: Allowed; readonly answer?: Allowed };
 }

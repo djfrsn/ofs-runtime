@@ -14,7 +14,8 @@ stands a tab for each group of measures of a plugin that is enabled for the fact
   window it wraps.
 - **The tabs** are Spend, Efficiency, Productivity, Scorers, Autonomy and Reliability, in the board's
   order: buttons with an edge, the open one filled. Productivity, which the design gives to a plugin
-  and marks as one, Scorers and Autonomy are drawn switched off, with the tooltip "Not built yet". The
+  and marks as one, Scorers and Autonomy are drawn switched off, with the tooltip "Not built yet"; Scorers only while
+  [experimental features](../ui.md#experimental-features) are on. The
   tabs of plugins come after them, each marked as a plugin's.
 - **The filters**, in one row: Repo, Automation and Worker, and at the end of the row the range
   (Today, Last 7 days, Last 30 days, Last 90 days where the page opens, All time). **Automation**
@@ -205,7 +206,8 @@ for each completed task still stands. `deliver.synced` with the outcome `merged`
 taking its target in, and a delivered task is not a merged one; neither is counted.
 
 **Spend** has three numbers (Reported spend with its change, Daily average over the days of the
-range, Scorer spend: the turns of kind `judge`, apart), **Spend by week** as columns with the
+range, Scorer spend: the turns of kind `judge`, apart, which is left out when experimental features are off and
+no such turn is in the range with a cost or without a reported one), **Spend by week** as columns with the
 running week lighter, and **Spend by model** as bars, a model named as each turn's event names it, or as
 a later correction of the turn does ([`scripts/correct-models.mjs`](../cli.md#correcting-the-model-of-past-turns)):
 a name without a digit (`opus`) is an alias and its row says "version not recorded" under it, a model with only estimated cost is striped and marked `~`, one whose turns reported nothing has their

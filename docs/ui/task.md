@@ -310,7 +310,7 @@ the tooltip "Not built yet":
 | **Compare on GitHub** | The notice of a task found by what its branch changes | Compare its branch with the branch that has the work |
 | **Queue** | The facts of a queued task | Its place among the queued tasks, which the task's answer does not say |
 | The clock and **Add a file** in the reply | Under what happened | Choose whether a message waits for the turn or interrupts it; attach a file |
-| **Scorers**, **Summary** | A completed task | Each is a card that says "Not built yet"; **Summary** stands before the rows of the timeline |
+| **Summary** | A completed task | A card that says "Not built yet"; it stands before the rows of the timeline |
 
 **Criteria at a gate.** Where the server says an answer may change the task's criteria
 (`criteria` in `GET /api/session/gate/<gate id>`: an answer that sends the task back to work, or

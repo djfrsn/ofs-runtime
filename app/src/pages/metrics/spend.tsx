@@ -8,6 +8,7 @@ import { Grid } from "../../kit/layout.tsx";
 import { MetricNote, MetricPair } from "../../kit/metric.tsx";
 import { type AmountRow, AmountRows } from "../../kit/metric-money.tsx";
 import { WeekPlot } from "../../kit/week-plot.tsx";
+import { useShows } from "../../shell/experimental.ts";
 import {
   type Headline,
   HeadlineCard,
@@ -31,10 +32,14 @@ import {
   tickText,
 } from "./spend-words.ts";
 
-function headlines(data: SpendData): Headline[] {
+/** Whether a scorer's turn is in the sums: one that reported no cost is among what they leave out. */
+const scorersCost = ({ scorers: { cost } }: SpendData) =>
+  (cost.usd ?? 0) > 0 || (cost.estimatedUsd ?? 0) > 0 || cost.notReported > 0;
+
+function headlines(data: SpendData, withScorers: boolean): Headline[] {
   const { spend, scorers, days, dailyUsd, previous } = data;
   const judged = scorers.tasks.length;
-  return [
+  const all: Headline[] = [
     {
       id: "spend",
       label: "Reported spend",
@@ -54,7 +59,9 @@ function headlines(data: SpendData): Headline[] {
           ? "No turn in this range"
           : `Over ${tasksWords(days, "day")}`,
     },
-    {
+  ];
+  if (withScorers)
+    all.push({
       id: "scorerSpend",
       label: "Scorer spend",
       about: ["scorerSpend"],
@@ -63,8 +70,8 @@ function headlines(data: SpendData): Headline[] {
         judged === 0
           ? "No scorer judged a task in this range"
           : `Judges scoring ${tasksWords(judged)}`,
-    },
-  ];
+    });
+  return all;
 }
 
 /** The colours of the rows, in the order the board gives them. */
@@ -111,7 +118,10 @@ function reworkFoot(shown: SpendShown) {
 
 export function SpendTab({ shown }: { readonly shown: SpendShown }) {
   const { data } = shown;
-  const items = headlines(data);
+  const shows = useShows();
+  // Switched off or not, a sum that holds a scorer's cost says so.
+  const withScorers = shows("scorers") || scorersCost(data);
+  const items = headlines(data, withScorers);
   const weeks = weeksOf(data, ({ spend, current }) => ({
     value: spend.usd,
     said: amountText(spend),
@@ -147,7 +157,7 @@ export function SpendTab({ shown }: { readonly shown: SpendShown }) {
         narrow={
           <SpendCard
             title="Spend by model"
-            under="Stages and scorers together"
+            under={withScorers ? "Stages and scorers together" : "All stages"}
             shown={shown}
           >
             <AmountRows

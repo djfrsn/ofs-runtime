@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readAddress } from "../../shell/address.ts";
+import { switchExperimental } from "../../shell/experimental.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { FACTORY } from "./seed.ts";
@@ -165,11 +166,10 @@ test("one worker: its set-up, the factory's policy, its instructions as text, wh
       (stage) => `/${FACTORY.id}/blueprint?at=stage%3A${stage}`,
     ),
   );
-  const figures = card("Scorer results");
+  const figures = card("Spend");
   expect(figures.textContent).toContain(
     "Cost$6.10per taskIts own 311 turns in 165 tasks in 30 days",
   );
-  expect(figures.querySelectorAll('[aria-disabled="true"]')).toHaveLength(3);
   const recent = within(card("Recent tasks")).getAllByRole("listitem");
   expect(recent.map((row) => row.textContent)).toEqual([
     "Waiting for you: Add a gift message to the orderImplement$1.844m ago",
@@ -287,14 +287,14 @@ function cost(worker: string) {
 
 test("the cost of a worker is of its own turns: a lower bound, an estimate or not reported where turns report none", async () => {
   await open("worker-no-cost");
-  const none = card("Scorer results").textContent;
+  const none = card("Spend").textContent;
   expect(none).toContain(
     "CostNot reportedIts own 13 turns in 12 tasks in 30 days. None reported a cost",
   );
   expect(none).not.toContain("per task");
   cleanup();
   await open("worker-warned");
-  expect(card("Scorer results").textContent).toContain(
+  expect(card("Spend").textContent).toContain(
     "Cost≥ $0.42per taskIts own 240 turns in 154 tasks in 30 days. At least this: 7 turns reported no cost",
   );
   cleanup();
@@ -313,4 +313,15 @@ test("the cost of a worker is of its own turns: a lower bound, an estimate or no
   ]);
   // No turn of it in the 30 days: the only one of which there is no data.
   expect(cost("release-notes")).toEqual(["No data", "No turn in 30 days"]);
+});
+
+test("the cost of a worker has a card of its own, and is among the scorer results while scorers are shown", async () => {
+  const { services } = await open("worker");
+  expect(card("Spend").textContent).toContain("Cost$6.10per task");
+  expect(main().textContent).not.toMatch(/scorer|Quality|Defects/i);
+  act(() => switchExperimental(services.openStorage, true));
+  expect(screen.queryByRole("region", { name: "Spend" })).toBeNull();
+  const figures = card("Scorer results");
+  expect(figures.textContent).toContain("Cost$6.10per task");
+  expect(figures.querySelectorAll('[aria-disabled="true"]')).toHaveLength(3);
 });

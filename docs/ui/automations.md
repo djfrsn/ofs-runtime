@@ -5,7 +5,7 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 
 The page of one factory at `/<factory>/automations`: every automation of its files, what fires
 each, when it last started a task and when it is due next. One can be run now, and switched on or off on
-its own page, a self-improvement loop also in [the list of loops](improvement.md#the-loops); **New loop** leads to the form of a self-improvement loop. Nothing else is changed
+its own page, a self-improvement loop also in [the list of loops](improvement.md#the-loops). Nothing else is changed
 from here, and a control for what is not built is drawn where the design has it, off, and says "Not
 built yet". It is built to the
 owner's boards `Automations`, `AutomationPoll` and `AutomationNew`.
@@ -65,8 +65,7 @@ not. The switch of the agents' complaints there (`ComplaintsSwitch`, in the same
 
 ## The list
 
-The head with **New loop**, which leads to [the form of a loop](improvement.md#a-new-loop), and **New
-automation**, which leads to the form below. A line that says whether a runner is on
+The head with **New automation**, which leads to the form below. A line that says whether a runner is on
 and how many automations fire by themselves. Then one card for each automation: its picture by kind, its
 name (which leads to its page), what fires it, the first line of its text, when it
 last started a task, when it is due next, and its file. At its end are **Run now** and whether it is on,
@@ -105,7 +104,8 @@ starts nothing until it is, and why.
 ## The form
 
 At `/<factory>/automations/new/automation` (two parts, so an automation named `new` keeps its
-page). Every field of the board is drawn, empty and off; **Cancel** leads back. The one automation that can
+page). Every field of the board is drawn, empty and off; **Cancel** leads back. Of what it can start, a scorer pass and a
+benchmark are drawn only while [experimental features](../ui.md#experimental-features) are on. The one automation that can
 be made from the page today is a self-improvement loop, by [its own form](improvement.md#a-new-loop).
 
 ## Differences from the boards

@@ -8,6 +8,7 @@ import {
   expectClean,
   setup,
   watchedPage,
+  withExperimental,
   type Setup,
   type Watched,
 } from "../helpers.js";
@@ -17,6 +18,8 @@ interface Opened {
   colorScheme?: "light" | "dark";
   reducedMotion?: "reduce";
   clipboard?: boolean;
+  /** The browser has the experimental features switched on. */
+  experimental?: boolean;
   /** Runs before the page is opened. */
   before?: (page: Page) => Promise<void>;
 }
@@ -30,9 +33,10 @@ export async function framed(page: Page): Promise<void> {
 /**
  * Serves the control room for the tests of a file. `on` opens an address of it, runs `body`, and
  * checks that nothing broke the policy, was logged as an error or changed the runtime: every
- * request of the page is a GET.
+ * request of the page is a GET. With `experimental` every test of the file has the experimental
+ * features switched on, for a file that is about one of them.
  */
-export function servedShell() {
+export function servedShell({ experimental: always = false } = {}) {
   let s: Setup;
   beforeAll(async () => {
     s = await setup();
@@ -43,7 +47,7 @@ export function servedShell() {
   const on = async (
     address: string,
     body: (page: Page, w: Watched) => Promise<void>,
-    { reducedMotion, before, ...options }: Opened = {},
+    { reducedMotion, before, experimental = always, ...options }: Opened = {},
   ): Promise<void> => {
     const w = await watchedPage(s, options);
     try {
@@ -55,6 +59,7 @@ export function servedShell() {
       await w.page.setViewportSize({ width: 1280, height: 860 });
       if (reducedMotion !== undefined)
         await w.page.emulateMedia({ reducedMotion });
+      if (experimental) await withExperimental(w.page);
       await before?.(w.page);
       await w.page.goto(s.base + address);
       await framed(w.page);

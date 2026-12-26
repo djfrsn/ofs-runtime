@@ -16,7 +16,7 @@ import {
   proposalsOf,
   proposed,
 } from "../../app/act-improve-helpers.js";
-import { SHOTS } from "../helpers.js";
+import { SHOTS, withExperimental } from "../helpers.js";
 
 /** The page as built (`npm run test:browser` builds first). */
 const PAGE = join(import.meta.dirname, "../../../dist/app/page");
@@ -47,6 +47,7 @@ async function atProposal(
   });
   try {
     const page = await context.newPage();
+    await withExperimental(page);
     const changing: string[] = [];
     const errors: string[] = [];
     page.on("request", (request) => {

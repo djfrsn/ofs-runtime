@@ -32,7 +32,14 @@ const STATES = [
 ];
 
 const groups = (states: typeof STATES | undefined) =>
-  groupsOf({ data: DATA, states, viewed: "a", proposals: 4, pluginPages: [] });
+  groupsOf({
+    data: DATA,
+    states,
+    viewed: "a",
+    proposals: 4,
+    pluginPages: [],
+    shows: () => true,
+  });
 
 test("the groups are in the registry's order, each with the state the server gave", () => {
   expect(

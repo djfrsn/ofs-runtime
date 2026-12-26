@@ -21,9 +21,11 @@ import {
 import type { Ask } from "../data/reads.ts";
 import { type PageBench, type PageState, PlainText } from "../pages/bench.ts";
 import { BENCHES } from "../pages/benches.ts";
+import { isExperimental, switchExperimental } from "./experimental.ts";
 import type { PluginPage } from "./navigation.ts";
 import { keptAddresses } from "./kept-addresses.ts";
 import type { Allowed, Notice } from "./notices.ts";
+import { keeping, SeededStream } from "./seed-browser.ts";
 import type { SeedNumbers } from "./seed-headlines.ts";
 import { headlinesIn, NUMBER_STATES } from "./seed-headlines.ts";
 import type { Services } from "./services.ts";
@@ -68,6 +70,8 @@ interface Seed {
   /** Whether the server has the routes of the frame; an older one has not. */
   readonly frame: boolean;
   readonly pluginPages: readonly PluginPage[];
+  /** Whether this browser has the experimental features switched on. */
+  readonly experimental: boolean;
   /** What it says of the numbers of 30 days, where that is not each factory's plain ones. */
   readonly numbers?: SeedNumbers;
   /** The state of a page: what the server says of it. */
@@ -88,6 +92,7 @@ const PLAIN: Seed = {
   answers: "yes",
   frame: true,
   pluginPages: [],
+  experimental: false,
 };
 
 const LONG_NAME =
@@ -184,9 +189,18 @@ export const SEEDS: ReadonlyMap<string, Difference> = new Map<
     },
   ],
   ["nothing-recent", { name: "Nothing recent", recent: [] }],
-  ["counts-0", { name: "Counts of 0", gates: 0, proposals: 0 }],
-  ["counts-1", { name: "Counts of 1", gates: 1, proposals: 1 }],
-  ["counts-over-99", { name: "Counts over 99", gates: 132, proposals: 100 }],
+  [
+    "counts-0",
+    { name: "Counts of 0", gates: 0, proposals: 0, experimental: true },
+  ],
+  [
+    "counts-1",
+    { name: "Counts of 1", gates: 1, proposals: 1, experimental: true },
+  ],
+  [
+    "counts-over-99",
+    { name: "Counts over 99", gates: 132, proposals: 100, experimental: true },
+  ],
   ["gate-opens", { name: "A gate opens", opening: 1 }],
   ["gates-open", { name: "Several gates open at once", opening: 3 }],
   ["rail", { name: "Collapsed to a rail", rail: true, factories: PROBLEMS }],
@@ -211,6 +225,14 @@ export const SEEDS: ReadonlyMap<string, Difference> = new Map<
       pluginPages: [{ id: "example.qa/qa-cycles", title: "QA cycles" }],
     },
   ],
+  [
+    "experimental",
+    { name: "Experimental features switched on", experimental: true },
+  ],
+  [
+    "switched-off",
+    { name: "An experimental page, switched off", at: "scorers" },
+  ],
   ...NUMBER_STATES,
   ["loading", { name: "Not answered yet", answers: "not yet" }],
   [
@@ -232,7 +254,9 @@ function differenceOf(
   if (page === undefined) return SEEDS.get(id);
   const { name, at = of, server: answers = "yes" } = page;
   const stream = answers === "no" ? "never" : "live";
-  return { name, at, page, answers, stream };
+  // A page of an experimental feature is there only while those are switched on.
+  const experimental = page.experimental ?? isExperimental(of);
+  return { name, at, page, answers, stream, experimental };
 }
 
 const TASKS = ["checkout-limits", "search-index", "gift-message"];
@@ -326,32 +350,6 @@ function alwaysOf(seed: Seed, overview: OverviewResponse, path: string) {
   if (path === "/api/frame") return frameOf(seed, overview);
   return path === "/api/frame/factories" ? statesOf(seed) : undefined;
 }
-
-/** A stream that opens and fails as it is told. */
-class SeededStream extends EventTarget {
-  /** Connecting, as an `EventSource` is while it retries by itself. */
-  readonly readyState = 0;
-  readonly #closed: (stream: SeededStream) => void;
-
-  constructor(closed: (stream: SeededStream) => void) {
-    super();
-    this.#closed = closed;
-  }
-
-  say(type: string, data?: string): void {
-    this.dispatchEvent(new MessageEvent(type, { data }));
-  }
-
-  close(): void {
-    this.#closed(this);
-  }
-}
-
-/** A storage that holds what it is given until the page is closed. */
-const keeping = (kept: Map<string, string>) => ({
-  getItem: (key: string) => kept.get(key) ?? null,
-  setItem: (key: string, value: string) => void kept.set(key, value),
-});
 
 export interface SeededServer {
   /** Of the state. */
@@ -465,6 +463,7 @@ export function seededServer(
   const storage = keeping(
     new Map([["ofs-app-rail", String(seed.rail)], ...(seed.page?.kept ?? [])]),
   );
+  if (seed.experimental) switchExperimental(() => storage, true);
   const session = keeping(new Map());
   const said: Notice[] = [];
   // The reader has not been asked yet, and answers as the state says.

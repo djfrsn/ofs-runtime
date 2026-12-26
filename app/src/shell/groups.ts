@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import type { FactoryState, OpenGate, OverviewData } from "../data/reads.ts";
 import type { OpenStorage } from "../theme/mode.ts";
+import type { Shows } from "./experimental.ts";
 import {
   type NavigationItem,
   navigation,
@@ -62,8 +63,10 @@ export function groupsOf(props: {
   readonly added?:
     | { factory: string; pages: readonly PluginPage[] }
     | undefined;
+  /** Whether a page is shown (`experimental.ts`). */
+  readonly shows: Shows;
 }): FactoryGroup[] {
-  const { data, states, viewed, proposals, pluginPages, added } = props;
+  const { data, states, viewed, proposals, pluginPages, added, shows } = props;
   const hidden = new Set(data.problems.map(({ id }) => id));
   // The overview lists those it cannot read last; the states are in the registry's order.
   const place = (id: string) => states?.findIndex((one) => one.id === id) ?? 0;
@@ -90,6 +93,7 @@ export function groupsOf(props: {
           id === added?.factory
             ? [...pluginPages, ...added.pages]
             : pluginPages,
+        shows,
       }),
     };
   });

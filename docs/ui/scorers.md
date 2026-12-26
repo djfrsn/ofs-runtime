@@ -2,6 +2,7 @@
 
 A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/scorers/`](../../app/src/pages/scorers).
+It is [experimental](../ui.md#experimental-features): out of sight until it is switched on in Factory settings, App.
 
 The page of one factory at `/<factory>/scorers`: the rubrics that grade a sample of its tasks. It
 reads `GET /api/measure?factory=<id>`, and changes one thing: a person's labels, in

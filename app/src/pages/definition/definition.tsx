@@ -33,6 +33,9 @@ import { PageHead } from "../../kit/page-head.tsx";
 import type { Crumb } from "../registry.ts";
 import { Text } from "../../kit/text.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
+import type { PageId } from "../../shell/address.ts";
+import { type Shows, useShows } from "../../shell/experimental.ts";
+import { nameOfPage } from "../../shell/navigation.ts";
 import { useServices } from "../../shell/services.ts";
 import {
   type FilesData,
@@ -44,8 +47,22 @@ import {
 } from "./reads.ts";
 
 const TITLE = "Factory definition";
-const ABOUT =
-  "The files in your repository that define this factory: blueprint, workers, scorers, automations and benchmarks.";
+/** What the files are, by the page of each: those of an experimental feature are named while it is shown. */
+const DEFINED_BY: readonly PageId[] = [
+  "blueprint",
+  "workers",
+  "scorers",
+  "automations",
+  "benchmarks",
+];
+
+const LIST = new Intl.ListFormat("en-GB");
+
+const aboutOf = (shows: Shows) =>
+  `The files in your repository that define this factory: ${LIST.format(
+    DEFINED_BY.filter(shows).map((page) => nameOfPage(page).toLowerCase()),
+  )}.`;
+
 const NOTE =
   "The repository is the source of truth. Edits happen in your editor; this page reads the files again when it is opened.";
 const HERE = "http://control-room.invalid";
@@ -185,10 +202,17 @@ function Pane(props: { readonly factory: string; readonly name: string }) {
 }
 
 /** What was found in the files, counted from what the server listed and resolved. */
-function checksOf(files: FilesData, map: MapData): string[] {
+function checksOf(files: FilesData, map: MapData, shows: Shows): string[] {
   const of = (kind: string) =>
     files.files.filter((file) => file.kind === kind).length;
   const stages = map.blueprint?.stages.length;
+  /** The files of an experimental feature are counted where there are any, or while it is shown. */
+  const ofFeature = (page: PageId, kind: string) => {
+    const count = of(kind);
+    return count > 0 || shows(page)
+      ? `${counted(count, `${kind} file`, `${kind} files`)} found`
+      : "";
+  };
   return [
     errorsOf(map).length === 0 ? "No error in the factory's files" : "",
     stages === undefined
@@ -196,9 +220,9 @@ function checksOf(files: FilesData, map: MapData): string[] {
       : `${counted(stages, "stage", "stages")} in the blueprint`,
     `${counted(map.workers.length, "worker", "workers")} resolved`,
     `${counted(of("stage"), "stage prompt", "stage prompts")} found`,
-    `${counted(of("scorer"), "scorer file", "scorer files")} found`,
+    ofFeature("scorers", "scorer"),
     `${counted(of("automation"), "automation file", "automation files")} found`,
-    `${counted(of("benchmark"), "benchmark file", "benchmark files")} found`,
+    ofFeature("benchmarks", "benchmark"),
   ].filter((check) => check !== "");
 }
 
@@ -219,6 +243,7 @@ function Diagnostics(props: {
   readonly failed: boolean;
 }) {
   const { files, map } = props;
+  const shows = useShows();
   return (
     <Section
       title="Diagnostics"
@@ -244,7 +269,7 @@ function Diagnostics(props: {
           {map.diagnostics.length > 0 && (
             <FileFindings findings={findingsOf(map)} />
           )}
-          <FileChecks checks={checksOf(files, map)} />
+          <FileChecks checks={checksOf(files, map, shows)} />
         </>
       )}
     </Section>
@@ -255,7 +280,12 @@ function Diagnostics(props: {
 export const crumbs = (): readonly Crumb[] => [{ label: TITLE }];
 
 const Head = () => (
-  <PageHead title={TITLE} about={ABOUT} lead action={<Action />} />
+  <PageHead
+    title={TITLE}
+    about={aboutOf(useShows())}
+    lead
+    action={<Action />}
+  />
 );
 
 export function Page({ factory }: { readonly factory: string }) {
