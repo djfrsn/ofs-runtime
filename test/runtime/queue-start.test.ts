@@ -416,6 +416,12 @@ it("counts a task that is run by hand in the lane Unplanned, which has no slots,
   await byHand.asked;
   byHand.go();
   await runs.said(new RegExp(`${byHand.id} waiting_gate`));
+  // The runner says how a run ended before it gives its slot back.
+  await until(() =>
+    status().slots.some(({ taskId }) => taskId === byHand.id)
+      ? undefined
+      : true,
+  );
   expect((await list()).unplanned).toBeUndefined();
 });
 

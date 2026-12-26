@@ -140,7 +140,8 @@ describe("addresses", () => {
     const shop = factory("storefront");
     for (const address of [
       `/${shop}/no-such-page`,
-      `/${shop}/inbox/much/deeper/than/that`,
+      // Of a page that has no places of its own, as the Inbox has.
+      `/${shop}/blueprint/much/deeper/than/that`,
       "/no-such-factory/inbox",
       "/#/no-such-old-page",
       // The page that proved the libraries, until it was removed.

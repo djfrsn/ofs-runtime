@@ -95,7 +95,8 @@ function start(given: Setup) {
 function folders(store: Store, taskId: string): string[] {
   const workspace = realpathSync.native(taskWorkspacePath(store.paths, taskId));
   const line = (name: string, output: TextRef) => {
-    const [printed = ""] = store.readText(output).trim().split(/\r?\n/);
+    // The last line: Git Bash on Windows may print a warning of its own before the command runs.
+    const printed = store.readText(output).trim().split(/\r?\n/).at(-1) ?? "";
     const folder = relative(workspace, realpathSync.native(printed));
     return `${name} ${folder.replaceAll("\\", "/") || "."}`;
   };
