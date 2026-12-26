@@ -402,6 +402,7 @@ groups:
     done: true
   - key: X-page-polish-three
     title: Third batch of small control room fixes
+    done: true
 releases:
 - needs:
   - task-page
