@@ -15,6 +15,9 @@ groups:
   - key: X-server-memory
     title: 'The page server reads the event log in pages: under 450 MB on a long history'
     note: Owner's go 12-26; cause found by the architect
+  - key: X-slot-first
+    title: Accepted work goes first for a run slot
+    note: Owner's yes 12-26
 - group: reviewers
   title: Choosing reviewers
   tasks:
