@@ -43,7 +43,7 @@ import {
 import { permissionAnswer } from "./permissions-answer.js";
 import { canonicalPath } from "./permissions-paths.js";
 import { savedOutputFolder } from "./permissions-saved.js";
-import { decideTurnPermission } from "./permissions-turn.js";
+import { decideTurnPermission, isTextOnly } from "./permissions-turn.js";
 import { resolvePrices, type PriceTable } from "./prices.js";
 import { AgentProcessPool } from "./process-pool.js";
 import { freshAnswers } from "./session-retry.js";
@@ -222,7 +222,7 @@ export class AcpAgentDriver implements AgentDriver {
     }
     this.live.delete(request.sessionKey);
 
-    const textOnly = request.kind === "title";
+    const textOnly = isTextOnly(request.kind);
     const meta = sessionMeta(adapter, request.worker, textOnly);
     const mcpServers = toAcpMcpServers(request.worker.mcpServers);
     // Configured through a watch that keeps the options the agent last gave (405).

@@ -4,6 +4,7 @@
  * Nothing here can refuse a result or decide where a task goes.
  */
 import { join, relative } from "node:path";
+import { COMPLAINT_KINDS, givenKind } from "./complaint-kinds.js";
 import { isObject } from "../load/json.js";
 import type { Json, JsonObject } from "../model/types.js";
 import { textOf } from "../numbers/payload.js";
@@ -36,6 +37,7 @@ export function complaintsPrompt(asked: boolean, stage: StageSettings): string {
 const ASK = [
   'What slowed you down? Beside `outputs`, the block of a `done` result may carry the worst two things at most: `"complaints": [{"what": "<what happened>", "how": "<how to see it again>", "cost": "<minutes, turns or runs>"}]`. None is a good answer.',
   "A complaint is about the repository, its tests, scripts or documents, or the factory, never about the request or a person. Do not fix it, do not spend a turn finding out more, and do not repeat one you gave before.",
+  `Name its kind too, as "kind": ${COMPLAINT_KINDS.map(({ id }) => `\`${id}\``).join(", ")}.`,
 ].join("\n");
 
 /** One part of a complaint without control characters, cut to its limit; undefined when it says nothing. */
@@ -58,7 +60,10 @@ export function readComplaints(value: Json | undefined): Complaint[] {
       const cost = part(entry["cost"]);
       if (what === undefined || how === undefined || cost === undefined)
         return [];
-      return [{ what, how, cost }];
+      const complaint: Complaint = { what, how, cost };
+      const kind = givenKind(textOf(entry["kind"]));
+      if (kind !== undefined) complaint.kind = kind;
+      return [complaint];
     })
     .slice(0, MOST);
 }
@@ -103,7 +108,7 @@ export function complaintEvents(
     if (said.has(what) || inVisit.length + events.length >= MOST) continue;
     said.add(what);
     const { visit } = at;
-    const payload = { visit, what, how: inside(one.how), cost: one.cost };
+    const payload = { ...one, visit, what, how: inside(one.how) };
     events.push(newEvent("complaint.reported", payload, ctx));
   }
   return events;

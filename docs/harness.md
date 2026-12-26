@@ -619,7 +619,7 @@ policy:
 - deny the other commands that no agent of a task may run (decision 240): `ofs cancel`, `ofs retry`, `ofs accept`
   (decision 257), `ofs say`,
   `ofs improve`, `ofs improve dismiss` and `ofs improve compare` (`dismiss` and `compare`
-  whatever follows them), `ofs complaints dismiss` and `ofs complaints fix`; `ofs improve --report`,
+  whatever follows them), `ofs complaints dismiss`, `ofs complaints take-out` and `ofs complaints fix`; `ofs improve --report`,
   `ofs improve list`, `ofs improve show`, `ofs improve diff`, `ofs complaints` and `ofs complaints <group>` only read and
   stay allowed. `ofs` (or `ofs-runtime`) must be
   a word of its own followed by the subcommand, so a path such as
@@ -813,6 +813,7 @@ whole task, and one worker can staff both a scope and a stage.
 | `gate` | the same | everything else: "a turn that decides whether a gate opens only reads: …" |
 | `judge` | the same (its workspace is an empty folder, or a [copy of the code](measure.md#the-copy-of-the-code) for a scorer's judge) | everything else: "a judge's turn only reads: …" |
 | `title` ([cli.md](cli.md#a-title-written-by-a-model)) | nothing | everything: "a turn that writes a task's title uses no tools". The `claude-code` preset also opens its session without tools and with the runtime's prompt in place of the agent's own, whose length is most of what the turn would cost |
+| `sort` ([complaints.md](complaints.md#sorting)) | nothing | everything: "a turn that sorts complaints uses no tools". Its session is opened as that of `title` |
 
 These rules only deny, and they are not rules of the policy: **no override can loosen them** —
 neither `x-ofs.permissions` nor the machine config's `permissions`, not with `mode: replace` and

@@ -33,10 +33,10 @@ const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry|accept|say)${END}`;
 const IMPROVE = `${PROGRAM}${GAP}improve${END}(?:\\s+['"]?(?:dismiss|compare)${END}|(?!\\s+['"]?(?:list|show|diff)${END})(?![^;&|\\n]*\\s['"]?--report${END}))`;
 
 /**
- * `ofs complaints dismiss` and `ofs complaints fix`: a person decides about a group of complaints
+ * `ofs complaints dismiss`, `take-out` and `fix`: a person decides about a group of complaints
  * and starts its fix. The list and one group (`ofs complaints`, `ofs complaints <group>`) only read.
  */
-const COMPLAINTS = `${PROGRAM}${GAP}complaints${END}[^;&|\\n]*\\s['"]?(?:dismiss|fix)${END}`;
+const COMPLAINTS = `${PROGRAM}${GAP}complaints${END}[^;&|\\n]*\\s['"]?(?:dismiss|take-out|fix)${END}`;
 
 /** Text that names a variable deciding where the state is or who is asking. */
 const STATE_VARIABLES = [
@@ -79,7 +79,7 @@ export function runtimeStateRules(
       commands: [CANCEL_RETRY, IMPROVE, COMPLAINTS],
       tools: ["ofs[\\w-]*(?:cancel|retry|accept)", "ofs[\\w-]*[_-]say$"],
       reason:
-        "an agent of a task must not cancel, retry, write to or accept a factory change for a task, start or dismiss a proposal, or dismiss complaints or start their fix",
+        "an agent of a task must not cancel, retry, write to or accept a factory change for a task, start or dismiss a proposal, or dismiss or regroup complaints or start their fix",
     },
     {
       action: "deny",

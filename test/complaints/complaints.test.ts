@@ -212,6 +212,17 @@ describe("what an agent says when its work is done", () => {
       expect(course(t.events(id))).not.toContain("output.rejected");
   });
 
+  it("is listed under its kind, or under something else (AC1)", async () => {
+    const t = await setup();
+    const known = { ...FLAKY, kind: "slow-or-flaky-test" };
+    await t.task([known, { ...STALE, kind: "no such kind" }]);
+    await t.task([{ ...STALE, what: "The build is old", kind: 7 }]);
+    const { out } = await t.ofs(["complaints"]);
+    expect(out).toMatch(/cart\.test\.ts\n.*kind: Slow or unreliable test/);
+    expect(out.match(/kind: Something else/g)).toHaveLength(2);
+    expect(t.calls).toHaveLength(2);
+  });
+
   it("is recorded once when the stage is asked again, and names a file without the task's folder", async () => {
     const t = await setup();
     // The first result fails the stage's check, so the agent gives the whole result again.
@@ -227,7 +238,7 @@ describe("what an agent says when its work is done", () => {
   it("is asked for by default, and not in a factory that turned it off (AC8)", async () => {
     const on = await setup();
     await on.task([FLAKY]);
-    expect(on.calls[0]?.prompt).toContain("What slowed you down?");
+    expect(on.calls[0]?.prompt).toMatch(/slowed you down\?[^]*`setup`/);
     expect((await on.list()).asked).toBe(true);
 
     const off = await setup("x-ofs:\n  complaints: false\n");
@@ -474,7 +485,7 @@ describe("ofs complaints fix", () => {
     const from = await t.task([FLAKY]);
     const before = t.events(from);
     const id = await t.group();
-    for (const act of ["fix", "dismiss"]) {
+    for (const act of ["fix", "dismiss", "take-out"]) {
       const r = await t.ofs(["complaints", act, id], {
         OFS_AGENT_SESSION: "1",
       });

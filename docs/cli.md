@@ -2626,25 +2626,35 @@ anyone may run it. Exit 2 when there is no such proposal or it kept no change (a
 ### `ofs complaints [<group>] [--factory F] [--json]`
 
 What agents said slowed them down in the factory, similar complaints as one group
-([`complaints.md`](complaints.md)): the most reported first, then the one reported last. With a
-group's id it prints that group's complaints with their tasks, also of a group that is dismissed.
+([`complaints.md`](complaints.md)): what slows the work most first, then what the most tasks met, then the
+one reported last. With a group's id it prints that group's complaints with their ids and tasks, also of a
+group that is dismissed.
 Without `--factory` it is the factory of the current directory. Read-only; anyone may run it. Exit 2
 when there is no such group.
 
 ```console
 $ ofs complaints
 complaints of web-factory: 1 group
-  c-1a2b3c4d  2 reports, 2 tasks  test/cart.test.ts
+  c-1a2b3c4d  2 reports, 2 tasks  The cart test fails without a cause
+      kind: Slow or unreliable test
+      slows the work: high (Each time costs several runs)
       cost: 3 runs, 10 minutes; 4 runs
       first 2026-03-04T10:01:00.000Z, last 2026-03-04T10:02:00.000Z
       a fix is running: t-abc123 (queued)
-one group: ofs complaints <group>; a person decides: ofs complaints fix <group>, or dismiss <group>
+sorted 2026-03-04T10:02:30.000Z by claude-code/claude-haiku-5-5; all sortings: $0.0020 reported
+one group: ofs complaints <group>; a person decides: ofs complaints fix <group>, dismiss <group>, or take-out <complaint>
 ```
 
 ### `ofs complaints dismiss <group> [--reason "..."] [--factory F] [--json]`
 
 Takes the group off the list until a new complaint of it comes in; the list then says that it was
 dismissed before. A group that is dismissed already stays as it is, with exit 0. Human only: see
+[Who can answer a gate](#who-can-answer-a-gate).
+
+### `ofs complaints take-out <complaint> [--factory F] [--json]`
+
+Takes one complaint out of its group, into one of its own, where no later sorting moves it. The id is the
+one `ofs complaints <group>` shows. One that is alone in its group stays, with exit 0. Human only: see
 [Who can answer a gate](#who-can-answer-a-gate).
 
 ### `ofs complaints fix <group> [--factory F] [--json]`
@@ -2769,14 +2779,14 @@ in the log. A delegate may also accept a changed factory for a task, when you de
 `cancel`, `resolve <task>` and `say` a task, each when you give it that command
 ([below](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
 `accept --all`, `improve` (without `--report`), `improve dismiss`, `improve compare`,
-`complaints dismiss`, `complaints fix`, `bench <suite>`, `bench now`, `bench cancel`, `bench accept`
+`complaints dismiss`, `complaints take-out`, `complaints fix`, `bench <suite>`, `bench now`, `bench cancel`, `bench accept`
 and `bench leave-out` have no delegate:
 they stay a person's.
 
 ### A person: `ofs answer <gate> <choice>`
 
 `ofs answer`, `accept`, `cancel`, `retry`, `resolve <task>` and `say` without `--as`, and `improve`,
-`improve dismiss`, `improve compare`, `complaints dismiss`, `complaints fix`, `bench <suite>`,
+`improve dismiss`, `improve compare`, `complaints dismiss`, `complaints take-out`, `complaints fix`, `bench <suite>`,
 `bench now`, `bench cancel`, `bench accept` and `bench leave-out`, refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);

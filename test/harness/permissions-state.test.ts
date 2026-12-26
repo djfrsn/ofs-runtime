@@ -200,6 +200,7 @@ describe("the human-only commands", () => {
     const commands = [
       "ofs complaints dismiss c-1a2b3c4d",
       "ofs complaints fix c-1a2b3c4d",
+      "ofs complaints take-out e-k3m9qa2b7c",
       "npx ofs complaints fix c-1a2b3c4d --json",
       "ofs complaints --factory web fix c-1a2b3c4d",
       "node dist/cli/main.js complaints dismiss c-1a2b3c4d --reason done",

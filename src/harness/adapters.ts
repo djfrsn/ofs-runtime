@@ -89,7 +89,7 @@ export interface AdapterConfig {
    */
   savedOutput?: SavedOutputLayout;
   /**
-   * Merged over `sessionMeta` for a turn that only writes a line of text (`TurnKind` `title`): it
+   * Merged over `sessionMeta` for a turn that only writes text (`TurnKind` `title` and `sort`): it
    * takes the agent's own tools away, whose description is most of what such a turn would cost.
    * Set by a preset, not by the machine config.
    */

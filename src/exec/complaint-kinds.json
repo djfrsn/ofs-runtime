@@ -1,0 +1,37 @@
+[
+  {
+    "id": "command-refused",
+    "label": "Refused command",
+    "holds": "a command that does no harm was refused by a rule or a permission"
+  },
+  {
+    "id": "slow-or-flaky-test",
+    "label": "Slow or unreliable test",
+    "holds": "a test or a check that takes long, or fails without a cause in the change"
+  },
+  {
+    "id": "broken-tool",
+    "label": "Missing or broken tool",
+    "holds": "a tool or a script that is not there, does not run or does the wrong thing"
+  },
+  {
+    "id": "unclear-instructions",
+    "label": "Unclear instructions",
+    "holds": "an instruction or a document that is unclear, wrong, out of date or missing"
+  },
+  {
+    "id": "setup",
+    "label": "Setup or old build",
+    "holds": "packages, an environment or a build that is missing, stale or slow to prepare"
+  },
+  {
+    "id": "unhelpful-error",
+    "label": "Unhelpful error message",
+    "holds": "an error message that does not say what is wrong or what to do"
+  },
+  {
+    "id": "other",
+    "label": "Something else",
+    "holds": "whatever none of the others holds"
+  }
+]

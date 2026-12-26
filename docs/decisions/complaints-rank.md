@@ -1,0 +1,8 @@
+| D-complaints-rank-1 | The rule of `about.ts` still places each complaint at once, and the model sorts afterwards. | The list is never empty or late, and it works the same where no model can be used. |
+| D-complaints-rank-2 | Two complaints with different kinds are never one group; one without a kind goes with any. | A complaint stays listed under the kind its agent gave, and the old ones without a kind can still join a new one of the same problem. |
+| D-complaints-rank-3 | A person's decision about a group holds its complaints there: no later sorting moves them. | A dismissal or a fix is about what the person read. If the model could move that away, the decision would stand on another group. |
+| D-complaints-rank-4 | A complaint that joins a dismissed group brings it back, also when it was made before the dismissal. | The person did not see it there. Otherwise a wrong answer, or a complaint that asks for it, could hide a problem. |
+| D-complaints-rank-5 | An answer that does not fit is dropped as a whole and not asked for again; what a model failed on waits for the next new complaint. | One turn an hour is the limit, and a list the model cannot sort must not cost a turn every hour. |
+| D-complaints-rank-6 | A sorting is an event of its own with its usage, and no `turn.completed` of a task. | It is of the factory. As a task's turn it would raise that task's cost and time. The list shows the sum. |
+| D-complaints-rank-7 | Only `ofs start` sorts. | One runner is on for a home at a time, so no second process asks the model about the same complaints. |
+| D-complaints-rank-8 | A new group keeps the id its first complaint was listed under, when no other group has it. | An id a person has just read still names the problem. |

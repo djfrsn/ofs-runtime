@@ -1,8 +1,8 @@
 /**
  * Acts for the human: answer a gate, cancel a task, retry a failed or cancelled task, write to a
  * worker of a running task (`ofs say`), accept a change of a factory's files for a task, start or dismiss a
- * factory proposal (`ofs improve`, which spends the allowance), dismiss a group of complaints or
- * start its fix (`ofs complaints`). Marking a failed task as finished
+ * factory proposal (`ofs improve`, which spends the allowance), dismiss a group of complaints, take
+ * one out of it or start its fix (`ofs complaints`). Marking a failed task as finished
  * by hand (`ofs resolve`) acts for the human too and lives in `resolve.ts`, which uses the guards below. Only the CLI and the acting folder
  * of the control room's server (`src/app/server/act/`) import this module; the read/start API
  * (`api.ts`) does not, so an agent-facing interface built on that API cannot reach these
@@ -45,8 +45,10 @@ import { sessionMarker } from "./agent-marker.js";
 import {
   dismissGroup,
   startFix,
+  takeOut,
   type DismissedGroup,
   type GroupFix,
+  type TakenOut,
 } from "./complaints.js";
 import {
   dismissImprovement as writeDismiss,
@@ -83,7 +85,7 @@ export class HumanOnlyError extends Error {
   /** `delegable`: the command, when the message is to say that a delegate can be given it. */
   constructor(action: string, why: string, delegable?: DelegableCommand) {
     super(
-      `refusing to ${action}: ${why}. Without --as, only a person answers gates, cancels, retries or resolves tasks, writes to a running task, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, dismisses complaints or starts their fix, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.${delegable === undefined ? "" : delegateHint(delegable)}`,
+      `refusing to ${action}: ${why}. Without --as, only a person answers gates, cancels, retries or resolves tasks, writes to a running task, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, dismisses or regroups complaints or starts their fix, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.${delegable === undefined ? "" : delegateHint(delegable)}`,
     );
   }
 }
@@ -294,6 +296,17 @@ export async function dismissComplaints(
 ): Promise<DismissedGroup> {
   assertHuman(runtime, "dismiss complaints");
   return dismissGroup(runtime, group, { ...options, who: whoOf(runtime, who) });
+}
+
+/** Takes one complaint out of its group (`ofs complaints take-out`). */
+export async function takeComplaintOut(
+  runtime: Runtime,
+  complaint: string,
+  options: { factory?: string } = {},
+  who: HumanActor = {},
+): Promise<TakenOut> {
+  assertHuman(runtime, "take a complaint out of its group");
+  return takeOut(runtime, complaint, { ...options, who: whoOf(runtime, who) });
 }
 
 /** Starts the one task that fixes a group of complaints (`ofs complaints fix`). */
