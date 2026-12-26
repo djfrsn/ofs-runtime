@@ -15,6 +15,7 @@ import type { LimitWait } from "./agent-limits.js";
 import { isSimulatedCrash } from "./errors.js";
 import { askedForByPerson, localTime } from "./limit-wait.js";
 import type { Store } from "./store.js";
+import { isSmallTurn } from "./title-log.js";
 
 /** The turn a limit is in the way of. */
 type LimitedTurn = Pick<
@@ -70,15 +71,15 @@ export class LimitedDriver implements AgentDriver {
   }
 
   /**
-   * Whether the turn may be asked now; throws `AgentLimitError` when its task has to wait. A title
-   * or a sorting of complaints is not worth the try: neither is asked for while a limit stands.
+   * Whether the turn may be asked now; throws `AgentLimitError` when its task has to wait. A turn
+   * of the small model is not worth the try: none is asked for while a limit stands.
    */
   admit(turn: LimitedTurn): Admitted {
     const { agentLimits } = this.store;
     const agent = this.limitKey(turn.worker);
     const wait = agentLimits.standing(agent);
     if (wait === undefined) return "free";
-    if (turn.kind !== "title" && turn.kind !== "sort") {
+    if (!isSmallTurn(turn.kind)) {
       if (askedForByPerson(this.store, turn.taskId, wait.since)) return "try";
       const may = agentLimits.take(agent, turn.taskId);
       if (may !== "wait") return may;

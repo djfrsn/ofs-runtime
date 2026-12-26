@@ -127,6 +127,12 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
       expect((await mcp.call("get_task", { task: taskId })).json).toMatchObject(
         { targetBranch: "epic" },
       );
+      const auto = await mcp.call("start_task", { ...ask, branch: "auto" });
+      expect(auto.isError).toBeFalsy();
+      const queued = StartResult.parse(auto.json).task.taskId;
+      expect((await mcp.call("get_task", { task: queued })).json).toMatchObject(
+        { branchChoice: { use: "pending" } },
+      );
     } finally {
       await mcp.close();
     }

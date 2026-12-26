@@ -20,6 +20,7 @@ import type { TaskDelivery } from "../deliver/types.js";
 import type { Actor } from "../exec/actor.js";
 import { answererText } from "../exec/answerer.js";
 import { attendedHolds } from "../exec/attended.js";
+import { branchChoiceOf, type BranchChoiceView } from "../exec/branch-log.js";
 import { taskEffort, type TaskEffort } from "../exec/effort.js";
 import { factoryState } from "../exec/factory-digest.js";
 import type { TaskCause } from "../exec/events/task.js";
@@ -140,10 +141,12 @@ export interface TaskSummary {
    */
   onto?: TaskOnto;
   /**
-   * The branch the task starts from and lands on, when one was named for it or its factory
-   * declared one (`ofs run --branch`). Absent for a task on the default branch.
+   * The branch the task starts from and lands on, when one was named or chosen for it or its
+   * factory declared one (`ofs run --branch`). Absent for a task on the default branch.
    */
   targetBranch?: string;
+  /** What a model chose for its branch, and why; only for a task that asked for that (`auto`). */
+  branchChoice?: BranchChoiceView;
   /**
    * The reasoning level the task asked for, per role (`ofs run --effort`, `start_task`'s
    * `effort`), read from its log. Absent for a task that asked for none (docs/cli.md).
@@ -253,8 +256,7 @@ export function taskSummary(
   if (delivery !== undefined) out.delivery = delivery;
   const onto = taskOnto(events);
   if (onto !== undefined) out.onto = onto;
-  const targetBranch = taskTarget(events);
-  if (targetBranch !== undefined) out.targetBranch = targetBranch;
+  Object.assign(out, branchFields(events));
   const effort = taskEffort(events);
   if (Object.keys(effort).length > 0) out.effort = effort;
   const stack = taskStack(events);
@@ -264,6 +266,18 @@ export function taskSummary(
   const nearMatch = waitingNearMatch(store, task);
   if (nearMatch !== undefined) out.nearMatch = nearMatch;
   return Object.assign(out, createdFields(events));
+}
+
+/** The branch the task starts from and lands on, and what a model chose, from its log. */
+function branchFields(
+  events: readonly OfsEvent[],
+): Pick<TaskSummary, "targetBranch" | "branchChoice"> {
+  const targetBranch = taskTarget(events);
+  const branchChoice = branchChoiceOf(events);
+  return {
+    ...(targetBranch !== undefined && { targetBranch }),
+    ...(branchChoice !== undefined && { branchChoice }),
+  };
 }
 
 type CreatedFields = Pick<TaskSummary, "createdBy" | "causedBy">;

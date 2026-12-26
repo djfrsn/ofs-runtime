@@ -6,6 +6,7 @@
 import type { LimitWait } from "./agent-limits.js";
 import type { OfsEvent, PayloadMap } from "./events.js";
 import type { Store, TaskRecord } from "./store.js";
+import { isSmallTurn } from "./title-log.js";
 
 type Limited = PayloadMap["turn.limited"];
 
@@ -141,7 +142,7 @@ export function describeLimitedEvent(e: OfsEvent): string | undefined {
 /**
  * Whether a person had the task tried again (`ofs retry`) after the limit was met at `since`, and it
  * has asked no agent yet: its next turn then asks at once. A retry from before the limit was about
- * something else. A title is no turn of the task's own.
+ * something else. A turn of the small model is none of the task's own.
  */
 export function askedForByPerson(
   store: Store,
@@ -150,6 +151,8 @@ export function askedForByPerson(
 ): boolean {
   const last = store
     .eventsOf(taskId, ["task.retried", "turn.limited", "turn.completed"])
-    .findLast((e) => e.type !== "turn.completed" || e.payload.kind !== "title");
+    .findLast(
+      (e) => e.type !== "turn.completed" || !isSmallTurn(e.payload.kind),
+    );
   return last?.type === "task.retried" && Date.parse(last.time) > since;
 }

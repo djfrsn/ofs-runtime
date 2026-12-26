@@ -1,5 +1,5 @@
 /** Dependencies loaded when the runtime assembles a validated factory. */
-import type { ExecutorOptions } from "../exec/executor.js";
+import type { BranchAsk, ExecutorOptions } from "../exec/executor.js";
 import type { WorkGate } from "../exec/work.js";
 import type { ForgeFetch } from "../identity/forge.js";
 import type { Identities } from "../identity/tokens.js";
@@ -13,7 +13,8 @@ import type { AdapterConfig } from "../harness/adapters.js";
 import { keepingOut } from "../harness/factory-policy.js";
 import type { PermissionPolicy } from "../harness/permissions.js";
 import { launchedBy } from "../harness/sandbox.js";
-import type { DriverApart } from "./factory-runtime.js";
+import type { DriverApart, FactoryRuntime } from "./factory-runtime.js";
+import type { Runtime } from "./runtime.js";
 import type { WorkTiming } from "./work-pool.js";
 
 export { factoryDefaults } from "../exec/config.js";
@@ -96,6 +97,16 @@ export function ofMachine(
     work: work(env, config, timing),
     defaultHarnessType: config.defaultHarness,
   };
+}
+
+/** Chooses a task's branch, loaded with the first task that asks for it. */
+export async function chooseBranch(
+  runtime: Runtime,
+  prepared: FactoryRuntime,
+  ask: BranchAsk,
+): Promise<void> {
+  const choice = await import("./branch-choice.js");
+  await choice.chooseBranch(runtime, prepared, ask);
 }
 
 /** What the task of an approved proposal may not change, loaded when such a task is checked. */

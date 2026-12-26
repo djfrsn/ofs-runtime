@@ -19,6 +19,7 @@ import { taskWorkspacePath } from "./home.js";
 import { rootRunId } from "./ids.js";
 import { openScratch, taskScratchPath } from "./scratch.js";
 import type { Store } from "./store.js";
+import { isSmallTurn } from "./title-log.js";
 import type {
   PreparedWorkspace,
   WorkspaceProvider,
@@ -82,8 +83,8 @@ async function preparedAsLogged(
   const agentRan = events.some(
     (e) =>
       e.type === "turn.started" ||
-      // The turn that writes the task's title works in no workspace, and may come before one.
-      (e.type === "turn.completed" && e.payload.kind !== "title"),
+      // A turn of the small model works in no workspace, and may come before one.
+      (e.type === "turn.completed" && !isSmallTurn(e.payload.kind)),
   );
   let record: WorkspacePreparedPayload;
   if (started?.type === "stage.started")

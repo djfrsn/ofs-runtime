@@ -18,7 +18,7 @@ const MAX_CLOSE = 5;
 const TRIES = 4;
 
 /** The remote of the checkout, or undefined when it has none. */
-async function remoteOf(checkout: string): Promise<string | undefined> {
+export async function remoteOf(checkout: string): Promise<string | undefined> {
   const names = remoteNames((await git(checkout, ["remote"])).stdout);
   const remote = chooseRemoteName(names);
   if (remote === undefined && names.length > 0)
@@ -42,14 +42,14 @@ async function known(checkout: string, prefix: string): Promise<string[]> {
 }
 
 /** The branches there are, and where that was read. */
-interface Branches {
+export interface Branches {
   names: string[];
   where: string;
   /** The remote did not answer: a branch that is not among the names may be there all the same. */
   unasked?: true;
 }
 
-async function branchesOf(checkout: string): Promise<Branches> {
+export async function branchesOf(checkout: string): Promise<Branches> {
   const remote = await remoteOf(checkout);
   const heads = "refs/heads/";
   if (remote === undefined)

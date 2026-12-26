@@ -90,12 +90,22 @@ describe("edge, gate and judge turns: read and search inside the workspace only"
     });
   }
 
-  it("title: uses no tool at all, whatever an override says", () => {
-    for (const kind of ["read", "search", "edit", "execute", "fetch", "other"])
-      expect(
-        decide("title", query(kind, { path: "src/a.ts" }), { policy: LOOSEST }),
-      ).toBe("deny");
-  });
+  it.each(["title", "branch"] as const)(
+    "%s: uses no tool at all, whatever an override says",
+    (small) => {
+      for (const kind of [
+        "read",
+        "search",
+        "edit",
+        "execute",
+        "fetch",
+        "other",
+      ])
+        expect(
+          decide(small, query(kind, { path: "src/a.ts" }), { policy: LOOSEST }),
+        ).toBe("deny");
+    },
+  );
 
   it("says why in one sentence", () => {
     const edge = decideTurnPermission(

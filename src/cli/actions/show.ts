@@ -3,6 +3,7 @@ import { assessmentText, voteText } from "../../autonomy/text.js";
 import { nothingText } from "../../deliver/state.js";
 import { actorText } from "../../exec/actor.js";
 import { approvalText, doneByText } from "../../exec/answerer.js";
+import { branchChoiceText } from "../../exec/branch-log.js";
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
@@ -109,6 +110,12 @@ const targetLine = ({ targetBranch }: TaskDetail, what: string): string =>
     ? ""
     : `  target branch: ${targetBranch} (${what})\n`;
 
+/** What a model chose for the task's branch, and why; nothing when none was asked. */
+const choiceLine = ({ branchChoice }: TaskDetail): string =>
+  branchChoice === undefined
+    ? ""
+    : `  branch chosen: ${branchChoiceText(branchChoice)}\n`;
+
 /**
  * The pull request the runtime delivered and the stack it is in, or nothing when it delivered
  * none. The task a task is on top of is its own line, whether it has delivered yet or not
@@ -117,7 +124,7 @@ const targetLine = ({ targetBranch }: TaskDetail, what: string): string =>
 function deliveryLine(t: TaskDetail): string {
   const onto =
     t.onto === undefined
-      ? targetLine(t, "starts from it and lands on it")
+      ? `${targetLine(t, "starts from it and lands on it")}${choiceLine(t)}`
       : `  on top of: task ${t.onto.task} (branch ${t.onto.branch})\n${targetLine(t, "lands on it after that task")}`;
   const d = t.delivery;
   if (d === undefined) return onto;

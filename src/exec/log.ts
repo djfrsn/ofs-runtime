@@ -18,6 +18,7 @@ import { describeFindingsEvent } from "./findings.js";
 import { describeGateEvent } from "./gate-log.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
+import { describeBranchEvent } from "./branch-log.js";
 import { describeRenameEvent, startNameText } from "./rename-log.js";
 import { choiceWords } from "../review/assigned-words.js";
 import { describePostReviewEvent } from "../review/post-log.js";
@@ -394,6 +395,7 @@ function describeResolvedEvent(e: OfsEvent): string | undefined {
 const DESCRIBERS = [
   describeTaskEvent,
   describeRenameEvent,
+  describeBranchEvent,
   describeResolvedEvent,
   describeInterventionEvent,
   describeScopeEvent,

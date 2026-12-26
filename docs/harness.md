@@ -813,6 +813,7 @@ whole task, and one worker can staff both a scope and a stage.
 | `gate` | the same | everything else: "a turn that decides whether a gate opens only reads: …" |
 | `judge` | the same (its workspace is an empty folder, or a [copy of the code](measure.md#the-copy-of-the-code) for a scorer's judge) | everything else: "a judge's turn only reads: …" |
 | `title` ([cli.md](cli.md#a-title-written-by-a-model)) | nothing | everything: "a turn that writes a task's title uses no tools". The `claude-code` preset also opens its session without tools and with the runtime's prompt in place of the agent's own, whose length is most of what the turn would cost |
+| `branch` ([delivery.md](delivery.md#a-branch-chosen-by-a-model)) | nothing | everything: "a turn that chooses a task's branch uses no tools". Its session is opened as that of `title` |
 | `sort` ([complaints.md](complaints.md#sorting)) | nothing | everything: "a turn that sorts complaints uses no tools". Its session is opened as that of `title` |
 
 These rules only deny, and they are not rules of the policy: **no override can loosen them** —

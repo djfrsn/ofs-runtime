@@ -45,7 +45,7 @@ export const runCommand: CliCommand = {
       )
       .option(
         "--branch <name>",
-        "the branch of the repository this task starts from and lands on: its work begins from that branch's newest commit on the remote and its pull request is opened against it (default: the branch the factory declares, else the default branch; docs/delivery.md)",
+        "the branch of the repository this task starts from and lands on: its work begins from that branch's newest commit on the remote and its pull request is opened against it (default: the branch the factory declares, else the default branch). auto: a small model reads the request and takes the branch that fits, or makes a new one (docs/delivery.md)",
       )
       .option(
         "--caused-by <task>",

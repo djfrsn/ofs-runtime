@@ -170,7 +170,9 @@ together with `stage` are tool errors before the task is created, each with its 
 **The branch** (`start_task`): `branch` names the branch of the repository the task starts from and
 lands on, as [`ofs run --branch`](delivery.md#the-branch-of-a-task) does. One the repository does not
 have is a tool error that names the ones that come close, and so is `branch` together with `onto`; no
-task is created then. The task's record has it as `targetBranch`.
+task is created then. The task's record has it as `targetBranch`. `auto` has a small model choose or
+name the branch when the task begins ([`delivery.md`](delivery.md#a-branch-chosen-by-a-model)); the
+record then says what and why in `branchChoice`.
 
 **Documents** (`start_task`): `documents: [{ name, content }]` attaches a spec, a design or a
 mock-up to the task, the same way `ofs run --attach <file>` does

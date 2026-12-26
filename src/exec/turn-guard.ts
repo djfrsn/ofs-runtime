@@ -172,6 +172,7 @@ const WHY = {
   gate: "a turn that decides a gate does not change files",
   judge: "a judge's turn does not change files",
   title: "a turn that writes a task's title does not change files",
+  branch: "a turn that chooses a task's branch does not change files",
   sort: "a turn that sorts complaints does not change files",
   stage: "a review stage's turn does not change files",
 } satisfies Record<TurnKind, string>;

@@ -307,9 +307,7 @@ export class Runtime {
     await this.pool?.release(entry.id, true);
   }
 
-  /**
-   * Has a model write the title of a task nobody named (`title.ts`), beside its work. Returns at
-   * once and never throws. `prepared` is the factory's build where the caller has one. */
+  /** Has a model title a task nobody named (`title.ts`), beside its work. Returns at once, never throws. */
   writeTitle(
     entry: RegisteredFactory,
     taskId: string,
@@ -475,6 +473,7 @@ export class Runtime {
       commands: { parent: this.env, pass: config.commands.env.pass },
       ...assembly.ofMachine(config, this.env, this.forge, this.options.timing),
       changeLimits: assembly.changeLimitsOf(entry, config, this.env),
+      chooseBranch: (on, ask) => assembly.chooseBranch(this, on, ask),
       leaseTtlMs: this.options.leaseTtlMs,
       cancelPollMs: this.pollMs,
     };

@@ -4,6 +4,7 @@
  * must not run it.
  */
 import { noteActor, type Actor } from "../exec/actor.js";
+import type { BranchChoiceView } from "../exec/branch-log.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import type { TaskResolution } from "../exec/resolution.js";
 import {
@@ -173,6 +174,8 @@ export interface AgentTask {
   onto?: string;
   /** The branch it starts from and lands on; absent for a task on the default branch. */
   targetBranch?: string;
+  /** What a model chose for its branch, and why, when the task asked for that; else absent. */
+  branchChoice?: BranchChoiceView;
   /**
    * The reasoning level the task asked for, per role (`ofs run --effort`, `start_task`'s
    * `effort`), when it asked for one.
@@ -192,9 +195,11 @@ export interface AgentTask {
 const startOf = ({
   onto,
   targetBranch,
-}: TaskSummary): Pick<AgentTask, "onto" | "targetBranch"> => ({
+  branchChoice,
+}: TaskSummary): Pick<AgentTask, "onto" | "targetBranch" | "branchChoice"> => ({
   ...(onto !== undefined && { onto: onto.task }),
   ...(targetBranch !== undefined && { targetBranch }),
+  ...(branchChoice !== undefined && { branchChoice }),
 });
 
 export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {

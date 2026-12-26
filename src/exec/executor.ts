@@ -110,7 +110,7 @@ import { postStageReview } from "../review/post-step.js";
 import type { Identities } from "../identity/tokens.js";
 import { deliveredOutputs } from "../deliver/outputs.js";
 import { deliverPrompt } from "../deliver/prompt.js";
-import { syncedTarget, taskOnto, taskTarget } from "../deliver/state.js";
+import { syncedTarget, taskTarget } from "../deliver/state.js";
 import { syncTarget } from "../deliver/sync.js";
 import { advanceToMerge } from "../deliver/sync-advance.js";
 import { attemptSyncs, newestMerge } from "../deliver/sync-log.js";
@@ -167,7 +167,8 @@ import {
   type StandingRunTo,
 } from "./run-to.js";
 import { shellArgv } from "./shells.js";
-import { taskBranchName, taskCreatedBranch } from "./task-branch.js";
+import { taskBranchName } from "./task-branch.js";
+import { owesBranch, startsFrom } from "./branch-log.js";
 import {
   isSimulatedCrash,
   LeaseLostError,
@@ -360,6 +361,21 @@ export interface ExecutorOptions {
     events: readonly OfsEvent[],
     workspace: PreparedWorkspace,
   ) => Promise<string | undefined>;
+  /**
+   * Chooses the branch of a task that asked for it, before its workspace is prepared, and records
+   * what came of it (`src/runtime/branch-choice.ts`). Default: none, and such a task begins from
+   * the factory's branch.
+   */
+  chooseBranch?: (ask: BranchAsk) => Promise<void>;
+}
+
+/** What `ExecutorOptions.chooseBranch` is asked with, under the task's lease. */
+export interface BranchAsk {
+  taskId: string;
+  /** Aborted: the task was cancelled, its runner quits or lost the task. */
+  signal: AbortSignal;
+  /** For the fetch of the branch a new one is cut from. */
+  locks: LockAsk;
 }
 
 /** How the process that runs a task ends the run from outside (`ofs stop`, docs/cli.md). */
@@ -982,28 +998,19 @@ export class Executor {
   ): Promise<void> {
     const { signal, stopping } = signals;
     if (stopping()) return;
+    const run = { taskId, owner: runner.owner, signal };
+    // Loaded here: `ofs doctor` loads the executor and runs no task.
+    const { lockAsk } = await import("./workspace-locks.js");
+    const locks = lockAsk(this.store, run, this.lockTimes);
+    if (!(await this.branchChosen({ taskId, signal, locks }, at))) return;
     const ask: WorkspaceRequest = {
       paths: this.store.paths,
       repositories: this.factory.repositories,
       taskId,
       request: this.taskRecord(taskId).request,
+      ...startsFrom(this.store, taskId),
+      locks,
     };
-    // One read of `task.created` answers all: the task this one is started on top of, whose
-    // branch its workspace is prepared from (docs/delivery.md), else the branch it starts from,
-    // and the name of its own branch,
-    // decided when it was created. A task created before this was recorded has no name there and is prepared
-    // on `ofs/<task id>` (decision 404).
-    const created = this.store.eventsOf(taskId, ["task.created"]);
-    const startAt = created[0]?.payload.startAt;
-    const branch = taskCreatedBranch(created);
-    const targetBranch = taskTarget(created);
-    const onto = taskOnto(created);
-    Object.assign(ask, defined({ onto, branch, startAt, targetBranch }));
-    const run = { taskId, owner: runner.owner, signal };
-    // Loaded here: `ofs doctor` loads the executor and runs no task.
-    const { lockAsk } = await import("./workspace-locks.js");
-    const locks = lockAsk(this.store, run, this.lockTimes);
-    ask.locks = locks;
     const workspace = await prepareWorkspace(
       this.store,
       this.workspaces,
@@ -1046,6 +1053,19 @@ export class Executor {
       this.steps += 1;
       this.onStep?.({ taskId, step: commit.step, count: this.steps });
     }
+  }
+
+  /** Has the task's branch chosen when it asked for that; false when a cancel or a quit ended it. */
+  private async branchChosen(ask: BranchAsk, at: RunAt): Promise<boolean> {
+    if (!owesBranch(this.store, ask.taskId)) return true;
+    const { during } = at;
+    at.during = "choose branch";
+    await this.options.chooseBranch?.(ask);
+    // Nothing was chosen then, and nothing failed.
+    if (stoppedFor(ask.signal) !== undefined) return false;
+    ask.signal.throwIfAborted();
+    at.during = during;
+    return true;
   }
 
   /**

@@ -43,3 +43,23 @@ test("a rename says the new name, or that it was taken away, and who did it", ()
     "The task's name was taken away · human via cli",
   );
 });
+
+test("the choice of a branch says which, what it was cut from and why, or what was wrong", () => {
+  expect(
+    said("branch.making", { branch: "epic/gifts", from: "main", why: "Long." }),
+  ).toBe("Making the branch epic/gifts · from main");
+  expect(
+    said("branch.chosen", {
+      use: "new",
+      branch: "epic/gifts",
+      from: "main",
+      why: "Long.",
+    }),
+  ).toBe("Branch chosen: epic/gifts · new, from main · Long.");
+  expect(
+    said("branch.chosen", { use: "existing", branch: "epic", why: "Fits." }),
+  ).toBe("Branch chosen: epic · Fits.");
+  expect(said("branch.chosen", { use: "default", problem: "No block." })).toBe(
+    "Branch chosen: the factory's · No block.",
+  );
+});

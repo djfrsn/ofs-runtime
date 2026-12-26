@@ -122,6 +122,13 @@ describe("starting a task for a branch", () => {
     const sent = await r.act(START_PATH, { ...body, branch: "epic" });
     expect(sent.status, sent.body).toBe(200);
     const { task } = Started.parse(JSON.parse(sent.body));
+    // The word that has a model choose goes the same way; nothing is asked before the task runs.
+    const auto = await r.act(START_PATH, { ...body, branch: "auto" });
+    expect(auto.status, auto.body).toBe(200);
+    const queued = Started.parse(JSON.parse(auto.body)).task;
+    expect((await created(dir, queued.id))?.payload).toMatchObject({
+      chooseBranch: true,
+    });
     // The branch it starts from, and not the name of its own.
     expect((await created(dir, task.id))?.payload).toMatchObject({
       targetBranch: "epic",

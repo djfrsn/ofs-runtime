@@ -7,24 +7,13 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RUNTIME_ACTOR } from "../exec/actor.js";
-import { isUnattended } from "../exec/attended.js";
-import {
-  newEvent,
-  type EventContext,
-  type NewEvent,
-  type PayloadMap,
-} from "../exec/events.js";
+import { owesBranch } from "../exec/branch-log.js";
+import { newEvent, type NewEvent } from "../exec/events.js";
 import { rootRunId, shortId } from "../exec/ids.js";
 import { AgentLimitError } from "../exec/limited-driver.js";
-import { TERMINAL_STATUSES, type NewTurn, type Store } from "../exec/store.js";
+import { TERMINAL_STATUSES } from "../exec/store.js";
 import { wantsTitle } from "../exec/title-log.js";
-import { reportedContext } from "../exec/turn-cost.js";
 import { describeError } from "../harness/errors.js";
-import type {
-  AgentDriver,
-  EffectiveWorker,
-  TurnResult,
-} from "../model/types.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { FactoryRuntime } from "./factory-runtime.js";
 import { pidAlive } from "./machine.js";
@@ -32,9 +21,11 @@ import type { Runtime } from "./runtime.js";
 import {
   inEmptyFolder,
   mayBeOfTheModel,
-  unattendedWorkers,
+  smallAgent,
+  smallTurn,
+  type SmallTurn,
+  type SmallWork,
 } from "./small-model.js";
-import { titleAgent, type TitleAgent } from "./title-model.js";
 import {
   readTitle,
   titleAgainPrompt,
@@ -46,8 +37,6 @@ import {
 const AT_ONCE = 2;
 /** How often the model is asked at most. */
 const ATTEMPTS = 2;
-/** The turn takes seconds: one that takes longer than this is given up. */
-const LIMITS = { stallMs: 60_000, maxMs: 60_000 };
 /** When a task is looked at again whose title could not be begun, or that another process has. */
 const AGAIN_MS = 60_000;
 
@@ -60,122 +49,40 @@ interface TitleAsk {
 }
 
 /** Everything one title is written with. */
-interface Writing {
-  store: Store;
-  taskId: string;
+interface Writing extends SmallWork {
   request: string;
-  agent: TitleAgent;
-  driver: AgentDriver;
-  cwd: string;
-  signal: AbortSignal;
 }
 
-/** One turn: which model is asked what, in which conversation. */
-interface TitleTurn {
-  attempt: number;
-  model: string;
-  sessionKey: string;
-  prompt: string;
-}
-
-const titleWorker = (adapter: string, model: string): EffectiveWorker => ({
-  id: "title",
-  local: false,
-  role: "title",
-  prompt: TITLE_SYSTEM_PROMPT,
-  harness: { type: adapter, model },
-  secrets: [],
-  mcpServers: {},
-  requiredRepos: [],
-  hooks: [],
-  ext: {},
-});
-
-/** The turn's transcript row and its `turn.completed`: what it cost counts in the task's cost. */
-function recordTurn(
-  { store, taskId }: Writing,
-  turn: TitleTurn,
-  result: TurnResult,
-  context: EventContext,
-  durationMs: number,
-): void {
-  const { sessionKey, attempt, prompt } = turn;
-  const { text, toolCalls, resumed, sessionId, usage, stopReason, limits } =
-    result;
-  const row: NewTurn = {
-    taskId,
-    sessionKey,
-    kind: "title",
-    attempt,
-    prompt,
-    text,
-    toolCalls,
-    resumed,
-  };
-  if (sessionId !== undefined) row.sessionId = sessionId;
-  if (usage !== undefined) row.usage = usage;
-  if (stopReason !== undefined) row.stopReason = stopReason;
-  store.transaction(() => {
-    const completed: PayloadMap["turn.completed"] = {
-      kind: "title",
-      sessionKey,
-      attempt,
-      prompt: store.putText(prompt),
-      reply: store.putText(text),
-      toolCalls: toolCalls.length,
-      durationMs,
-    };
-    if (usage !== undefined) completed.usage = usage;
-    if (limits !== undefined) completed.limits = limits;
-    if (stopReason !== undefined) completed.stopReason = stopReason;
-    store.insertTurn(row);
-    store.append(taskId, [newEvent("turn.completed", completed)], context);
-  });
-}
+type TitleTurn = Omit<SmallTurn, "kind" | "system">;
 
 /** Asks once and records the turn; the title in the answer or why it holds none, and the model that ran. */
 async function askOnce(writing: Writing, turn: TitleTurn) {
-  const { driver, taskId, agent, cwd, signal } = writing;
-  const worker = titleWorker(agent.adapter, turn.model);
-  const began = Date.now();
-  const result = await driver.runTurn({
-    taskId,
-    kind: "title",
-    worker,
-    sessionKey: turn.sessionKey,
-    cwd,
-    prompt: turn.prompt,
-    meta: { attempt: turn.attempt },
-    limits: LIMITS,
-    signal,
-  });
-  const context = reportedContext(
-    {
-      runId: rootRunId(taskId),
-      worker: worker.id,
-      adapter: agent.adapter,
-      model: turn.model,
-    },
-    result,
-  );
-  recordTurn(writing, turn, result, context, Date.now() - began);
-  const stopped = result.stopReason ?? "end_turn";
-  const answer =
-    stopped === "end_turn"
-      ? readTitle(result.text)
-      : {
-          ok: false as const,
-          error: `the turn did not end by itself (${stopped})`,
-        };
-  return { answer, model: context.model ?? turn.model };
+  const ask = { kind: "title", system: TITLE_SYSTEM_PROMPT, ...turn } as const;
+  const { reply, model } = await smallTurn(writing, ask);
+  return { answer: reply.ok ? readTitle(reply.value) : reply, model };
 }
 
 /** Writes the title, or that there is none, unless the task was named meanwhile. */
-function settleTitle({ store, taskId }: Writing, event: NewEvent): void {
+function settleTitle({ store, taskId }: SmallWork, event: NewEvent): void {
   store.transaction(() => {
     if (!wantsTitle(store, taskId)) return;
     store.append(taskId, [event], { runId: rootRunId(taskId) });
   });
+}
+
+/** Names the task by the title a model of the work's agent wrote. */
+export function titleTask(work: SmallWork, name: string, model: string): void {
+  const { adapter } = work.agent;
+  settleTitle(
+    work,
+    newEvent("task.renamed", {
+      name,
+      by: RUNTIME_ACTOR.kind,
+      channel: RUNTIME_ACTOR.via,
+      actor: RUNTIME_ACTOR,
+      writtenBy: { adapter, model },
+    }),
+  );
 }
 
 /** Asks for the title, at most twice, and records what came of it. An abort decides nothing: the turns that returned stay recorded. */
@@ -196,19 +103,7 @@ async function writeOne(writing: Writing): Promise<void> {
     const attempt = turn.attempt + 1;
     try {
       const { answer, model } = await askOnce(writing, turn);
-      if (answer.ok) {
-        const { adapter } = agent;
-        return settleTitle(
-          writing,
-          newEvent("task.renamed", {
-            name: answer.value,
-            by: RUNTIME_ACTOR.kind,
-            channel: RUNTIME_ACTOR.via,
-            actor: RUNTIME_ACTOR,
-            writtenBy: { adapter, model },
-          }),
-        );
-      }
+      if (answer.ok) return titleTask(writing, answer.value, model);
       reason = answer.error;
       next = { ...turn, attempt, prompt: titleAgainPrompt(reason) };
     } catch (error) {
@@ -229,12 +124,6 @@ async function writeOne(writing: Writing): Promise<void> {
     turn = next;
   }
 }
-
-/** The workers whose agents may write the task's title: of a task nobody attends, not every one. */
-const workersFor = (prepared: FactoryRuntime, taskId: string) =>
-  isUnattended(prepared.store, taskId)
-    ? unattendedWorkers(prepared)
-    : prepared.effective.workers;
 
 /** The process that wrote the claim, while it lives. */
 function claimedBy(file: string): number | undefined {
@@ -280,6 +169,8 @@ export class Titles {
   write(ask: TitleAsk): void {
     const key = this.keyOf(ask);
     if (this.stopped.signal.aborted) return;
+    // The turn that chooses the task's branch gives its title too (`branch-choice.ts`).
+    if (owesBranch(this.runtime.store(ask.entry), ask.taskId)) return;
     if ((this.notBefore.get(key) ?? 0) > Date.now()) return;
     this.notBefore.set(key, Number.POSITIVE_INFINITY);
     if (!this.wanted(ask)) return;
@@ -368,14 +259,10 @@ export class Titles {
     taskId: string,
     cwd: string,
   ): Promise<void> {
-    const { store, effective, createDriver } = prepared;
+    const { store, createDriver } = prepared;
     const { signal } = this.stopped;
     const task = store.getTask(taskId);
-    const agent = titleAgent(
-      { foreman: effective.foreman, workers: workersFor(prepared, taskId) },
-      this.runtime.config(),
-      this.runtime.env,
-    );
+    const agent = smallAgent(this.runtime, prepared, taskId);
     if (!task || !agent || !createDriver || signal.aborted) return;
     const { request } = task;
     await inEmptyFolder(prepared, createDriver, cwd, (driver) =>

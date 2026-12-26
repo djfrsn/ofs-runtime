@@ -128,6 +128,7 @@ function workOf(
 ): TaskWork {
   const events = store.eventsOf(task.id, [
     "task.created",
+    "branch.chosen",
     "workspace.prepared",
     "deliver.pull_request",
     "deliver.synced",

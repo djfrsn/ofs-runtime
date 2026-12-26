@@ -825,7 +825,9 @@ $ ofs run "Add the gift message to the order form" --onto t-k3m9qa
 on the remote, and its pull request is opened against it. Without it the task takes the branch its
 factory declares (`x-ofs.deliver.base`), else the default branch. A branch the repository does not
 have is a usage error (exit 2) that names the ones that come close, and so is `--branch` together with
-`--onto`: the parent says where its child starts and lands. No task is created then.
+`--onto`: the parent says where its child starts and lands. No task is created then. `--branch auto`
+has a small model take the branch that fits the request, or make a new one, when the task begins
+([`delivery.md`](delivery.md#a-branch-chosen-by-a-model)).
 
 ```console
 $ ofs run "Add the gift message to the order form" --branch epic/gifts
@@ -911,6 +913,9 @@ room shows it as one that does.
 - **It is beside the task's work.** No run waits for it, it takes no run slot, and a task that
   waits for a slot in `ofs start` gets its title meanwhile. One process has at most two titles
   written at once.
+- **A task started with [`--branch auto`](delivery.md#a-branch-chosen-by-a-model)** gets its title from
+  the turn that chooses its branch, which comes when the task has its slot. It is asked for by itself
+  only when that answer held none.
 - **It replaces a derived name only.** A name a person or an agent gave, the title of a poll's item
   and whatever `ofs rename` did, also while the model was at it, stay.
 - **Which model.** The turn runs on an adapter the factory's workers use, with its sign-in: the

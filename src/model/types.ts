@@ -292,17 +292,15 @@ export type TurnKind =
   | "gate"
   /** LLM judge (scorers, benchmark success criteria). */
   | "judge"
-  /** Beside the tasks' work: title a task nobody named, or sort complaints (`src/runtime/small-model.ts`). */
+  /** A small model's: title a task, sort complaints, choose a task's branch (`runtime/small-model.ts`). */
   | "title"
-  | "sort";
+  | "sort"
+  | "branch";
 
 export interface TurnRequest {
   taskId: string;
   kind: TurnKind;
-  /**
-   * A turn of a review stage (`x-ofs.review`): the driver refuses its edits, deletes and moves
-   * (docs/harness.md). Omitted for every other turn.
-   */
+  /** A turn of a review stage (`x-ofs.review`): its edits, deletes and moves are refused (docs/harness.md). */
   review?: boolean;
   /**
    * A turn of a delivering stage (`x-ofs.deliver`): it only writes the pull request's description.

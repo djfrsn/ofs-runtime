@@ -16,6 +16,8 @@ export const DELIVER_LOG_TYPES = [
   // The task a task is on top of is recorded with `task.created`, so one read of the log by type
   // answers everything a reader shows about a delivery (docs/delivery.md).
   "task.created",
+  // What came of the choice of its branch (`taskTarget`).
+  "branch.chosen",
   // The newest name of the task, for the same read.
   "task.renamed",
   "deliver.started",
@@ -89,14 +91,22 @@ export function taskOnto(events: readonly OfsEvent[]): TaskOnto | undefined {
   return undefined;
 }
 
+/** The events `taskTarget` reads. */
+export const TARGET_LOG_TYPES = ["task.created", "branch.chosen"] as const;
+
 /**
- * The branch the task starts from and lands on, from its `task.created`. Undefined for a task on
- * the default branch, and for one from before it was recorded: its delivery then finds the base.
+ * The branch the task starts from and lands on: the one chosen for it (`branch.chosen`), else the
+ * one of its `task.created`. Undefined for a task on the default branch, and for one from before it
+ * was recorded: its delivery then finds the base.
  */
 export function taskTarget(events: readonly OfsEvent[]): string | undefined {
-  for (const event of events)
-    if (event.type === "task.created") return event.payload.targetBranch;
-  return undefined;
+  let target: string | undefined;
+  for (const event of events) {
+    if (event.type === "task.created") target = event.payload.targetBranch;
+    if (event.type === "branch.chosen" && event.payload.use !== "default")
+      target = event.payload.branch;
+  }
+  return target;
 }
 
 /**

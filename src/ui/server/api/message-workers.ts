@@ -13,6 +13,7 @@ import {
 } from "../../../exec/factory-digest.js";
 import type { Store } from "../../../exec/store.js";
 import type { RunningTurn } from "../../../exec/times-running.js";
+import { isSmallTurn } from "../../../exec/title-log.js";
 import {
   type AdapterConfig,
   resolveAdapters,
@@ -74,7 +75,7 @@ function lastTurns(store: Store, taskId: string): Map<string, TurnEvent> {
   for (const event of events) {
     if (event.type === "turn.corrected" || event.worker === undefined) continue;
     const { kind } = event.payload;
-    if (kind === "judge" || kind === "title") continue;
+    if (kind === "judge" || isSmallTurn(kind)) continue;
     last.set(event.worker, asCorrected(event, models));
   }
   return last;

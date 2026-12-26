@@ -43,6 +43,11 @@ export interface TaskPayloadMap {
      */
     targetBranch?: string;
     /**
+     * Set when a model is to choose the branch before the work begins (`ofs run --branch auto`):
+     * `branch.chosen` says what came of it. Absent: nobody asks a model.
+     */
+    chooseBranch?: true;
+    /**
      * The reasoning level this task asked for, per role (`ofs run --effort`, `start_task`'s
      * `effort`): it replaces the role's configured `reasoningLevel` for this task only
      * (docs/cli.md, `src/exec/effort.ts`).
@@ -113,6 +118,31 @@ export interface TaskPayloadMap {
     actor?: Actor;
   };
   "task.near_match": NearMatchFound | NearMatchRefused;
+}
+
+/** A new branch: its name, what it is cut from, and the commit in each repository. */
+export interface NewBranch {
+  branch: string;
+  /** The branch it is cut from. */
+  from: string;
+  commits: StartAt[];
+  /** The model's sentence of why. */
+  why: string;
+}
+
+/** The branch a task that asked for a choice begins from and lands on. */
+export type BranchChoice =
+  /** The factory's branch: chosen (`why`), or taken because nothing else could be (`problem`). */
+  | { use: "default"; why?: string; problem?: string }
+  | { use: "existing"; branch: string; why: string }
+  | ({ use: "new" } & NewBranch);
+
+/** The events of a task started with `--branch auto` (`src/runtime/branch-choice.ts`). */
+export interface BranchPayloadMap {
+  /** Written before the runtime pushes a new branch, so that a run that is cut off finishes it. */
+  "branch.making": NewBranch;
+  /** Written once, before the workspace is prepared. */
+  "branch.chosen": BranchChoice;
 }
 
 type Created = TaskPayloadMap["task.created"];

@@ -96,6 +96,25 @@ export const SAYS_FLOW = {
     str(p["name"]) === undefined
       ? plain("edit", "The task's name was taken away", ...quiet(who(p)))
       : plain("edit", "Task renamed: ", str(p["name"]) ?? "", ...quiet(who(p))),
+  "branch.making": (p) =>
+    plain(
+      "play",
+      "Making the branch ",
+      { code: str(p["branch"]) ?? "" },
+      ...quiet(str(p["from"]) && `from ${str(p["from"])}`),
+    ),
+  "branch.chosen": (p) =>
+    plain(
+      "info",
+      "Branch chosen: ",
+      str(p["branch"]) === undefined
+        ? "the factory's"
+        : { code: str(p["branch"]) ?? "" },
+      ...quiet(
+        str(p["from"]) && `new, from ${str(p["from"])}`,
+        str(p["why"]) ?? str(p["problem"]),
+      ),
+    ),
   "task.near_match": (p) => {
     const refused = p["kind"] === "refused";
     return plain(

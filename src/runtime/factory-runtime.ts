@@ -5,7 +5,12 @@
  * branch, 414), or of the copy a task runs under.
  */
 import type { CommandEnvRule } from "../exec/command-env.js";
-import type { Executor, ExecutorOptions, StepInfo } from "../exec/executor.js";
+import type {
+  BranchAsk,
+  Executor,
+  ExecutorOptions,
+  StepInfo,
+} from "../exec/executor.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import type { Store } from "../exec/store.js";
 import type { WorkGate } from "../exec/work.js";
@@ -40,6 +45,8 @@ export interface FactoryRuntimeOptions {
   defaultHarnessType: string;
   /** What the task of an approved proposal may not change (docs/improve.md). */
   changeLimits: NonNullable<ExecutorOptions["changeLimits"]>;
+  /** Chooses the branch of a task that asked for it, on the build the task runs on. */
+  chooseBranch: (prepared: FactoryRuntime, ask: BranchAsk) => Promise<void>;
   /** Digest of the factory as its files resolve, before this machine's roles (decision 256). */
   digest: string;
   /** The executor's class; `assemble` loads `exec/executor.ts` when it prepares a factory (373). */
@@ -138,6 +145,7 @@ export class FactoryRuntime {
       commands: options.commands,
       defaultHarnessType: options.defaultHarnessType,
       changeLimits: options.changeLimits,
+      chooseBranch: (ask) => options.chooseBranch(this, ask),
       onStep: (info) => {
         for (const listener of this.listeners) listener(info);
       },

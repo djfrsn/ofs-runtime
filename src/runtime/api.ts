@@ -284,10 +284,9 @@ async function startOn(
     harness: chosenHarness(runtime),
     entryStage: entryStageOf(prepared, { entryStage, purpose, criteria }),
     onto: parent,
-    targetBranch:
-      parent === undefined
-        ? await targetFor(runtime, prepared, options)
-        : targetOfParent(prepared, parent.task),
+    ...(parent === undefined
+      ? await targetFor(runtime, prepared, options)
+      : { targetBranch: targetOfParent(prepared, parent.task) }),
   };
   const cause = causeOf(runtime, entry, options);
   const task = prepared.store.transaction(() => {

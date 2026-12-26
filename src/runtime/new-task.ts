@@ -57,7 +57,8 @@ export interface NewTask {
   onto?: string | undefined;
   /**
    * The branch of the repository the task starts from and lands on (`ofs run --branch`), in place
-   * of the one its factory declares or the default branch (`task-target.ts`).
+   * of the one its factory declares or the default branch (`task-target.ts`). `auto`: a model
+   * chooses it when the task begins (`branch-choice.ts`).
    */
   targetBranch?: string | undefined;
   /** The landed task that caused what this one is to mend (`cause.ts`). */

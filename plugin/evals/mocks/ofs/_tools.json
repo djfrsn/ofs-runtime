@@ -78,7 +78,7 @@
           "branch": {
             "type": "string",
             "minLength": 1,
-            "description": "The branch of the repository the task starts from and lands on, when the user names one: its work begins from that branch's newest commit on the remote, and its pull request goes against it. Omit for the branch the factory declares, else the default branch. One that does not exist is refused with the names that come close. Not together with onto."
+            "description": "The branch of the repository the task starts from and lands on, when the user names one: its work begins from that branch's newest commit on the remote, and its pull request goes against it. Omit for the branch the factory declares, else the default branch. One that does not exist is refused with the names that come close. `auto` has a small model read the request when the task begins and take the branch that fits, or make a new one: use it when the user leaves the choice to the factory. Not together with onto."
           },
           "documents": {
             "type": "array",

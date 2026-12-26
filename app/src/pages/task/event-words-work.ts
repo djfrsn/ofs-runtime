@@ -51,6 +51,8 @@ function turnKind(p: Payload): string {
       return `decides gate ${str(p["gate"]) ?? ""}`.trim();
     case "judge":
       return "judges the work";
+    case "branch":
+      return "chooses the branch";
     default:
       return "the stage's work";
   }

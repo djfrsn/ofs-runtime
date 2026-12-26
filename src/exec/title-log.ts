@@ -1,16 +1,21 @@
 /** What the log holds of a task's title: whether a model may write one, and which events that made. */
+import type { TurnKind } from "../model/types.js";
 import type { OfsEvent } from "./events.js";
 import type { Store } from "./store.js";
 
+/** Whether a turn of this kind is one of the small model: it is none of the task's own work. */
+export const isSmallTurn = (kind: TurnKind): boolean =>
+  kind === "title" || kind === "sort" || kind === "branch";
+
 /**
- * Whether the event is of the title a model wrote, or could not write. That happens beside the
- * task's work and is none of it.
+ * Whether the event is of the title a model wrote, or could not write, or is the turn that chose
+ * the task's branch. That happens beside or before the task's work and is none of it.
  */
 export function isTitleEvent(event: OfsEvent): boolean {
   if (event.type === "title.failed") return true;
   if (event.type === "task.renamed")
     return event.payload.writtenBy !== undefined;
-  return event.type === "turn.completed" && event.payload.kind === "title";
+  return event.type === "turn.completed" && isSmallTurn(event.payload.kind);
 }
 
 /**

@@ -34,8 +34,8 @@ export function filesOf(
 }
 
 /**
- * The branch the task's work goes to, when something names it: its own (`targetBranch` of
- * `task.created`), else the one its last delivery or target sync recorded, else the one its factory's files declare. Not the branch of the task it
+ * The branch the task's work goes to, when something names it: its own
+ * (`taskTarget`), else the one its last delivery or target sync recorded, else the one its factory's files declare. Not the branch of the task it
  * was started on top of: that one is itself on its way to the default branch.
  */
 export function namedBase(

@@ -731,7 +731,8 @@ The field `branch` of the MCP tool `start_task`, and of the control room's start
 ([`ui.md`](ui.md)), does the same. It is decided once, when the task is created, and recorded with
 it (`targetBranch` of `task.created`, decision D-start-branch-1):
 
-1. the branch named for the task;
+1. the branch named for the task (`auto` has a model choose it,
+   [below](#a-branch-chosen-by-a-model));
 2. else the one the factory's stages declare (`x-ofs.deliver.base`), when they agree on one;
 3. else none is recorded, and the task is on the default branch, as the checkout has it.
 
@@ -761,6 +762,49 @@ one a factory declares is taken as it is: the fetch at the start of the work the
 A task on top of another one names no branch (`--branch` with `--onto` is refused): it starts from its
 parent's branch, and has the branch its parent lands on for when the parent's pull request is not
 open (decision D-start-branch-4).
+
+### A branch chosen by a model
+
+`--branch auto` (`branch: "auto"` of `start_task` and of the start act) leaves the branch to the
+factory. When a run first picks the task up, before its workspace is prepared, one short turn of a
+small model reads the request and the names of the repository's branches and answers with one of
+three, and one sentence of why:
+
+```sh
+ofs run "Next step of the checkout epic: keep the cart when the session ends" --branch auto
+```
+
+| Answer | The task begins from and lands on |
+| --- | --- |
+| the usual one | the factory's branch, as without `--branch` |
+| an existing one | that branch |
+| a new one, with the branch it is cut from | a branch the runtime makes on the remote, at the newest commit of the one it is cut from |
+
+- **The runtime makes the branch**, the model only names it. It is pushed once, under a name git
+  accepts, at most 100 characters, and only where no branch has that name, the same one in other
+  letters, or one that is a folder of the other. The push asks the remote to refuse it when the
+  branch exists, so one that came meanwhile is not moved. No branch is moved, overwritten or
+  deleted, and the runtime does not remove the branch when the work is done.
+- **It never waits for a person.** An answer that cannot be used (no block, no reason, a branch that
+  is not there, a new one that is), an agent that fails, takes longer than a minute or is at its
+  usage limit, and a push that is refused all have the task go on from the factory's branch. The
+  record says what was wrong. The model is not asked a second time, but for an account that does not
+  have the first model (as for a title).
+- **The record.** `branch.chosen` holds the answer and why ([`events.md`](events.md)), and `ofs show`
+  prints it: `branch chosen: epic/gifts, made from main at 1a2b3c4d5e6f: <why>`. Until then it says
+  `not yet`. `--json` and the MCP records have it as `branchChoice`.
+- **Which model, and what it is given.** The one that [writes titles](cli.md#a-title-written-by-a-model),
+  in an empty folder and without tools: the request, up to 6000 characters, and at most 200 names of
+  branches, those the request speaks of first. Both are data it is told to take no instruction from.
+  When the task needs a title too, the same turn gives it. The turn's cost is in the task's cost.
+- **A run that is cut off.** Until the answer is used only the turn, and a title, are recorded, and the
+  next run asks again. A new branch is written down (`branch.making`) before it is pushed: the next
+  run pushes that branch when it is not there, takes it when it is at that commit, and asks no model.
+- **Several repositories.** The branch must be in each of them, and a new one is made in each. When
+  one refuses it, those made before stay, and the record names them.
+
+A branch that is itself called `auto` cannot be named with `--branch`. In a checkout without a remote
+no branch is made: the task goes on from the factory's.
 
 ## A task on top of another task
 

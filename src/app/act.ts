@@ -169,7 +169,7 @@ export const StartBody = z.strictObject({
    * ticket key, or the merged commit or pull request it landed.
    */
   causedBy: line(500).optional(),
-  /** The branch the task starts from and lands on, as `--branch` names it. */
+  /** The branch the task starts from and lands on, as `--branch` names it (`auto`: a model chooses). */
   branch: line(255).optional(),
 });
 export type StartBody = z.infer<typeof StartBody>;

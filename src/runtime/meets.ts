@@ -150,6 +150,7 @@ function openPlaces(store: Store): OpenPlaces {
   for (const task of store.listTasks().filter(isOpen)) {
     const events = store.eventsOf(task.id, [
       ...LABEL_LOG_TYPES,
+      "branch.chosen",
       "workspace.prepared",
       "deliver.pull_request",
       "deliver.synced",

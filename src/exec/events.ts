@@ -13,7 +13,7 @@ import type { MeasurePayloadMap } from "./events/measure.js";
 import type { ProofPayloadMap } from "./events/proof.js";
 import type { ReviewPayloadMap } from "./events/review.js";
 import type { RunnerPayloadMap } from "./events/runner.js";
-import type { TaskPayloadMap } from "./events/task.js";
+import type { BranchPayloadMap, TaskPayloadMap } from "./events/task.js";
 import type { TurnPayloadMap } from "./events/turn.js";
 import type { HoldPayloadMap } from "./hold-types.js";
 import type { TurnGuardPayloadMap } from "./turn-guard-types.js";
@@ -57,6 +57,7 @@ export type TaskStatusValue =
  */
 export interface PayloadMap
   extends TaskPayloadMap,
+    BranchPayloadMap,
     RunnerPayloadMap,
     GraphPayloadMap,
     TurnPayloadMap,

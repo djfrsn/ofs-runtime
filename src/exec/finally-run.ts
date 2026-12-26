@@ -9,7 +9,7 @@
  */
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { taskTarget } from "../deliver/state.js";
+import { TARGET_LOG_TYPES, taskTarget } from "../deliver/state.js";
 import { LOCAL_PLACE } from "../model/place.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
 import {
@@ -366,7 +366,7 @@ export async function runSetupSteps(
   const context: FinallyContext = {
     taskId,
     branch: branchOf(options),
-    target: taskTarget(store.eventsOf(taskId, ["task.created"])) ?? "",
+    target: taskTarget(store.eventsOf(taskId, TARGET_LOG_TYPES)) ?? "",
     end: "running",
     reason: "",
     outputs: store.outputs(taskId),

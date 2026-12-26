@@ -2266,7 +2266,8 @@ the agent now gives; when it gives none, the time they had stays. A retry from b
 was met does not count: that task waits like the others. `ofs cancel` works as on any task.
 
 A model role with nothing to wait for does without: the title of a task is not written
-(`title.failed`). A benchmark's trial is cut and run again when the limit is over
+(`title.failed`), and one started with `--branch auto` begins from the factory's branch
+([delivery.md](delivery.md#a-branch-chosen-by-a-model)). A benchmark's trial is cut and run again when the limit is over
 ([measure.md](measure.md#a-queued-run)).
 
 **Whose limit.** Two sign-ins of one agent are told apart by the folder variable the agent keeps
