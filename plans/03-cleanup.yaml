@@ -50,6 +50,7 @@ groups:
     - X-start-branch
   - key: X-refused-commands
     title: Harmless commands of agents are no longer refused
+    done: true
 - group: survey
   title: Safe cleanup, no decision needed
   tasks:
