@@ -105,6 +105,9 @@ groups:
     after:
     - X-task-fixes
     note: Owner's brief 12-26, high priority
+  - key: X-conversation-results
+    title: The runtime keeps what came back from each call, thinking and the to-do list
+    note: Owner agreed 14 days, size limits and secrets, 12-26
 - group: merged-to-running
   title: From merged to running
   tasks:
